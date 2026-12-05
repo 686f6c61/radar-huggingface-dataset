@@ -2,108 +2,89 @@
 
 ## Resumen
 
-MoGe-3 LiteRT es un paquete de pesos cuantizados y optimizados para edge del modelo MoGe-3 (Fine-Detail Monocular Geometry Estimation with Self-Guided Sparse Volumetric Refinement), publicado por el usuario 1kaiser en Hugging Face. No se trata de un modelo de lenguaje, sino de un modelo de vision por computador especializado en la estimacion de geometria monococular: a partir de una unica imagen RGB es capaz de predecir nubes de puntos, mapas de normales de superficie, mascaras de primer plano y un factor de escala metrica de la escena.
+MoGe-3 LiteRT es una conversión y cuantización para edge del modelo MoGe-3 (Monocular Geometry Estimation), un sistema de estimación de geometría monocular que, a partir de una sola imagen RGB, predice coordenadas 3D por píxel, normales de superficie, máscara de primer plano y un factor de escala métrica de la escena. El trabajo original se atribuye a Ruicheng Wang y otros, y esta versión concreta la publica el usuario 1kaiser en Hugging Face bajo licencia MIT.
 
-El repositorio es una conversion del "dense stage" de MoGe-3 al formato LiteRT/TFLite, con tres variantes de precision (FP16, INT8 dinamico y FP32) pensadas para despliegue en movil, web y dispositivos ARM/x86 sin GPU dedicada. La arquitectura del stage convertido incluye un backbone DINOv2 Vision Transformer ViT-L, un cuello FPN multiescala y cabezas de prediccion geometrica intermedias. El modelo de entrada acepta tensores de [1, 3, 518, 518] y devuelve cinco salidas, incluida una representacion latente de 1024 canales pensada para una etapa posterior de refinamiento volumetrico disperso.
+El paquete no incluye el modelo completo: contiene únicamente la "dense stage", es decir, el backbone DINOv2 ViT-L, el cuello FPN multiescala y las cabezas de predicción geométrica intermedias. La fase de refinamiento volumétrico disperso auto-guiado que da nombre al paper queda fuera de estos artefactos, por lo que la salida es una geometría densa de menor detalle que la del modelo de referencia.
 
-El interes de esta publicacion es practico: permite ejecutar un pipeline de reconstruccion 3D monococular en hardware de consumo o en el propio dispositivo, sin depender de un servidor con GPU. La licencia MIT y el formato TFLite facilitan su integracion en aplicaciones Android (via NNAPI), WebGPU/Vulkan y Apple Metal. El repositorio tiene 2,3 GB de tamano total, 0 descargas y 0 likes en el momento de la consulta, y no incluye pipeline declarado.
+Su relevancia práctica está en el formato: tres variantes TFLite/LiteRT (FP16 de 631,7 MB, INT8 dinámico de 316,3 MB y FP32 de 1,26 GB) pensadas para ejecutarse en GPU móvil, WebGPU, Vulkan, Metal, NNAPI o CPU ARM64/x86_64 con AVX-VNNI. Esto permite llevar reconstrucción 3D monocular a dispositivos sin GPU dedicada, algo poco habitual en este tipo de modelos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DINOv2 Vision Transformer ViT-L (backbone) + cuello FPN multiescala + cabezas de prediccion geometrica (dense stage de MoGe-3) |
-| Parametros totales | no disponible (la model card indica backbone ViT-L pero no el recuento total de parametros) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica; entrada de imagen fija de 518 x 518 px ([1, 3, 518, 518]) |
-| Tipos de cuantizacion | FP32, FP16, INT8 dinamico |
-| Idiomas soportados | no aplica (modelo de vision, no procesa texto) |
+| Arquitectura | DINOv2 ViT-L (backbone) + cuello FPN multiescala + cabezas de geometría (solo dense stage) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada fija 518x518) |
+| Tipos de cuantizacion | FP32, FP16, INT8 dinámico |
+| Idiomas soportados | no disponible (no procesa texto) |
 | Licencia | MIT |
 | Formato de pesos | TFLite / LiteRT (.tflite) |
-| Tamano del repositorio | 2,3 GB |
-| Libreria | litert |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-09-20 |
-| Ultima actualizacion | 2026-09-20 |
-
-Variantes publicadas:
-
-| Fichero | Precision | Tamano | Objetivo recomendado |
-|---|---|---|---|
-| `moge3_dense_stage_fp16.tflite` | FP16 | 631,7 MB | GPU movil / WebGPU / Vulkan / Apple Metal / Android NNAPI |
-| `moge3_dense_stage_dynamic_int8.tflite` | INT8 dinamico | 316,3 MB | CPU / edge ARM64 y x86_64 AVX-VNNI |
-| `moge3_dense_stage_fp32.tflite` | FP32 | 1,26 GB | Linea base de referencia en precision |
 
 ## Arquitectura y entrenamiento
 
-El modelo convertido corresponde al "dense stage" de MoGe-3. Segun la model card, ese stage integra tres bloques: un backbone DINOv2 Vision Transformer en configuracion ViT-L, un cuello FPN multiescala y un conjunto de cabezas de prediccion geometrica. Las salidas son cinco tensores: `raw_points` [1, 3, 672, 672] con coordenadas factorizadas de forma afín (x/z, y/z, log z), `normal` [1, 3, 672, 672] con vectores unitarios de normal de superficie, `mask` [1, 1, 672, 672] con la mascara de primer plano valido, `metric_scale` [1, 1] con el factor de escala metrica de la escena y `encoder_features` [1, 1024, 42, 42] con los tokens visuales que alimentan la etapa de refinamiento volumetrico disperso.
+La dense stage de MoGe-3 combina un Vision Transformer DINOv2 ViT-L como encoder de imagen con un cuello FPN que agrega características a varias escalas y varias cabezas de predicción. La entrada es un tensor `image` de forma [1, 3, 518, 518] en RGB float32 normalizado. Las salidas son `raw_points` [1, 3, 672, 672] con coordenadas factorizadas afines (x/z, y/z, log z), `normal` [1, 3, 672, 672] con vectores unitarios de normal de superficie, `mask` [1, 1, 672, 672] con la máscara de primer plano válido, `metric_scale` [1, 1] con el factor de escala métrica de la escena y `encoder_features` [1, 1024, 42, 42] con los tokens visuales que alimentarían la etapa de refinamiento disperso.
 
-El titulo del articulo asociado describe la innovacion principal: un refinamiento volumetrico disperso auto-guiado (self-guided sparse volumetric refinement) que persigue detalle fino en la geometria estimada. La model card no proporciona informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni el regimen de supervision (si es totalmente auto-supervisado o combina datos con ground truth de profundidad y normales). La unica referencia bibliografica es un `arXiv preprint` de 2026 firmado por Wang, Ruicheng y otros. Los cambios aplicados en este repositorio son de conversion y cuantizacion a LiteRT/TFLite, no de reentrenamiento.
+El título del paper asociado menciona un mecanismo de "self-guided sparse volumetric refinement" que aporta el detalle fino; según la model card, ese componente no está incluido en estos ficheros, que solo cubren la etapa densa. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o preferencias, ya que se trata de un modelo de visión y la model card no lo detalla. La innovación técnica relevante aquí es la propia conversión a LiteRT con cuantización INT8 dinámica y FP16, que reduce el peso de 1,26 GB a 631,7 MB y 316,3 MB respectivamente.
 
 ## Capacidades
 
-- Estimacion de geometria monococular densa a partir de una unica imagen RGB de 518 x 518 px.
-- Prediccion de nube de puntos implicita en coordenadas factorizadas (`raw_points`, x/z, y/z, log z) a resolucion 672 x 672.
-- Prediccion de mapas de normales de superficie a resolucion 672 x 672 (`normal`).
-- Segmentacion de primer plano mediante mascara de validez (`mask`).
-- Estimacion de escala metrica de escena (`metric_scale`), lo que permite pasar de geometria relativa a medidas absolutas.
-- Extraccion de caracteristicas visuales de 1024 canales en una rejilla de 42 x 42 (`encoder_features`), pensadas como entrada de la etapa de refinamiento volumetrico disperso.
-- No soporta tool calling ni function calling: no es un modelo de lenguaje.
-- No soporta agentes ni razonamiento multi-paso en el sentido de los LLM.
-- No tiene capacidades multilingues ni de generacion de texto; la unica modalidad de entrada es imagen.
-- No se documentan modos especiales (thinking, audio, video) en la model card.
+- Estimación de geometría monocular densa: mapa de puntos 3D por píxel a resolución 672x672 a partir de una imagen 518x518.
+- Predicción de normales de superficie como vectores unitarios.
+- Segmentación de primer plano mediante máscara de validez.
+- Estimación de escala métrica global de la escena (`metric_scale`).
+- Extracción de tokens visuales (`encoder_features`) para alimentar etapas posteriores de refinamiento 3D.
+- Generación de nubes de puntos y mallas a partir de las coordenadas y la máscara (según los tags del repositorio: `pointcloud`, `mesh`).
+- Ejecución en dispositivos edge: GPU móvil, WebGPU, Vulkan, Metal, NNAPI y CPU ARM64/x86_64.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
 
 ## Casos de uso
 
-- Reconstruccion 3D en el dispositivo para aplicaciones de realidad aumentada: el modelo genera la nube de puntos y las normales en el propio terminal Android o iOS, lo que permite anclar objetos virtuales sobre superficies reales sin enviar el frame a un servidor.
-- Captura de activos 3D para videojuegos y modelado: a partir de una fotografia se obtiene una geometria preliminar y un mapa de normales que puede importarse en un pipeline de malla y retopologizarse despues; la salida `mask` ayuda a aislar el objeto de interes del fondo.
-- Robotica movil y navegacion: el modelo aporta profundidad relativa y un factor de escala metrica, lo que permite estimar distancias a obstaculos con una sola camara monocula en robots de bajo coste.
-- Escaneo de interiores y medicion asistida: la combinacion de `raw_points` con `metric_scale` habilita estimaciones de dimensiones de estancia para aplicaciones de reforma, inmobiliaria o inventario.
-- Fotografia computacional: el mapa de normales y la profundidad permiten aplicar efectos de reiluminacion, desenfoque de profundidad o sustitucion de fondo coherentes con la geometria real de la escena.
-- Inspeccion industrial en el borde: con la variante INT8 dinamica de 316,3 MB se puede desplegar en pasarelas ARM64 o x86_64 con AVX-VNNI para detectar deformaciones o estimar volumen de piezas en linea de produccion.
-- Vision para vehiculos y drones con computo limitado: la variante FP16 con destino NNAPI, WebGPU o Metal permite integrar estimacion de profundidad como modulo auxiliar en sistemas de evitacion de obstaculos.
-- Preprocesado para pipelines de reconstruccion de mayor calidad: las `encoder_features` [1, 1024, 42, 42] se pueden consumir en la etapa de refinamiento volumetrico disperso descrita en el articulo para obtener geometria de mayor detalle.
+- Reconstrucción 3D en móvil: capturar una foto con la cámara del teléfono y generar una nube de puntos de la escena en el propio dispositivo usando la variante FP16 con NNAPI o Metal, sin enviar imágenes a la nube.
+- Realidad aumentada: estimar normales y profundidad de la escena para anclar objetos virtuales sobre superficies reales, aprovechando la máscara de primer plano y la escala métrica.
+- Escaneo de interiores para inventario: procesar fotos de una habitación en un dispositivo ARM64 y obtener una malla aproximada para calcular dimensiones o volumetría.
+- Digitalización de patrimonio o productos: generar mallas 3D de objetos pequeños a partir de fotografías, con la variante FP32 como referencia de precisión y la INT8 para lotes masivos en CPU.
+- Robótica de bajo consumo: dotar a un robot móvil con CPU ARM64 de percepción de profundidad monocular para navegación básica y evitación de obstáculos, usando el modelo INT8 de 316 MB.
+- Aplicaciones web interactivas: desplegar la variante FP16 con WebGPU en el navegador para visualización 3D en tiempo real sin backend.
+- Preprocesado en pipelines de visión: usar `encoder_features` como representación intermedia para tareas posteriores de reconstrucción o segmentación en servidores x86_64 con AVX-VNNI.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio no incluye metricas cuantitativas (ni error de profundidad, ni metricas de normales, ni comparaciones con otros modelos), y los resultados de busqueda web proporcionados no contienen informacion tecnica sobre MoGe-3 ni sobre esta conversion.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM para pesos: 316,3 MB en la variante INT8 dinamica, 631,7 MB en FP16 y 1,26 GB en FP32. Estas cifras son los tamanos de fichero declarados; el consumo real en ejecucion es mayor por los buffers de activacion de un modelo con backbone ViT-L y entrada de 518 x 518 px (estimacion, no dato publicado).
-- GPU recomendadas: la model card no especifica GPU concretas. Para FP16 los destinos declarados son GPU movil, WebGPU, Vulkan, Apple Metal y Android NNAPI; para INT8 dinamico, CPU ARM64 y x86_64 con AVX-VNNI.
-- Cabe en GPU de consumo: si, siempre que el runtime soporte el backend correspondiente (Metal en Apple Silicon, WebGPU/Vulkan en GPUs de escritorio, NNAPI en Android). No se documentan requisitos minimos de VRAM ni compatibilidad con CUDA, por lo que el despliegue en A100/H100/RTX via LiteRT no esta confirmado en la informacion disponible.
-- Opciones de despliegue: interprete LiteRT/TFLite, Android NNAPI, WebGPU, Vulkan, Apple Metal y aceleracion CPU con AVX-VNNI en x86_64. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles. La model card no publica tiempos de inferencia ni FPS en ningun dispositivo.
+- VRAM/RAM estimada para inferencia: en torno a 1,3-1,5 GB para FP32, 700-800 MB para FP16 y 350-450 MB para INT8 dinámico, considerando pesos más activaciones de una entrada 518x518 y salidas 672x672.
+- GPU recomendadas: cualquier GPU móvil con soporte Metal, Vulkan o WebGPU para la variante FP16; GPU de escritorio (RTX 3060 o superior) si se usa un runtime LiteRT con delegado GPU.
+- Cabe en GPU de consumo: sí, la variante INT8 y FP16 caben en GPUs integradas y en móviles de gama media-alta; la FP32 requiere al menos 2 GB de memoria libre.
+- Opciones de despliegue: LiteRT (antes TensorFlow Lite) con delegados GPU/NNAPI/XNNPACK, TensorFlow Lite Interpreter, y runtimes compatibles con TFLite en Android, iOS, Linux y web vía WebGPU/WASM.
+- Latencia y throughput: no disponibles en la información proporcionada; dependerán del delegado y del SoC.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros modelos en la informacion proporcionada (ni parametros, ni contexto, ni metricas de MoGe-3 original, Depth Anything, Metric3D u otros estimadores monoculares). La unica comparativa que puede establecerse con los datos disponibles es entre las tres variantes del propio repositorio:
+| Modelo | Parametros | Contexto/entrada | Formato edge | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MoGe-3 LiteRT (este) | no disponible (ViT-L) | imagen 518x518 | TFLite/LiteRT FP32, FP16, INT8 | MIT | Hugging Face |
+| MoGe-3 original | no disponible (ViT-L) | imagen de entrada variable | PyTorch | no disponible en la informacion | Repositorio del paper |
+| Depth Anything V2 | ~25M-1.3B según variante | imagen variable | ONNX, CoreML, TFLite en conversiones comunitarias | Apache 2.0 / CC-BY-NC según variante | Hugging Face |
+| Metric3D v2 | ViT-S a ViT-g | imagen variable | PyTorch, ONNX | BSD-2-Clause | GitHub y Hugging Face |
 
-| Variante | Precision | Tamano | Destino declarado | Compromiso |
-|---|---|---|---|---|
-| `moge3_dense_stage_fp16.tflite` | FP16 | 631,7 MB | GPU movil, WebGPU, Vulkan, Metal, NNAPI | Equilibrio entre precision y tamano |
-| `moge3_dense_stage_dynamic_int8.tflite` | INT8 dinamico | 316,3 MB | CPU, edge ARM64 y x86_64 AVX-VNNI | Menor tamano y coste en CPU; precision reducida |
-| `moge3_dense_stage_fp32.tflite` | FP32 | 1,26 GB | Linea base de referencia | Maxima fidelidad numerica, mayor coste |
-
-Comparativa con alternativas externas: no disponible.
+La comparación con Depth Anything V2 y Metric3D v2 se ofrece como referencia de categoría (estimación monocular de geometría/profundidad); no se dispone de datos de rendimiento comparativo para este paquete concreto.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona sobre instrucciones y no soporta tool calling ni agentes. Cualquier uso conversacional es inaplicable.
-- La model card no documenta sesgos. Al ser un modelo de vision entrenado con datos no especificados, puede heredar sesgos de los datasets de imagen y geometria subyacentes (por ejemplo, peor rendimiento en escenas o materiales poco representados).
-- Riesgo de alucinacion geometrica: como todo estimador monoculo, puede producir profundidades y normales plausibles pero incorrectas en superficies reflectantes, transparentes, con textura repetitiva o con iluminacion atipica. La mascara `mask` ayuda a filtrar, pero no elimina el problema.
-- La entrada esta fijada a 518 x 518 px, por lo que es necesario redimensionar; esto degrada el detalle en imagenes de alta resolucion y en escenas muy amplias.
-- El factor `metric_scale` es una estimacion, no una medida calibrada; no debe usarse como sustituto de instrumentacion metrologica en aplicaciones criticas.
-- No se documenta el comportamiento del modelo fuera de la tarea de geometria monococular ni su robustez frente a dominios distintos al de entrenamiento.
-- Licencia MIT: permite uso comercial y modificacion, pero se debe conservar el aviso de copyright y la atribucion correspondiente. Conviene verificar la licencia del modelo MoGe-3 original y la del backbone DINOv2 antes de un despliegue comercial, ya que la model card no detalla esas dependencias.
-- El repositorio tiene 0 descargas y 0 likes y fue creado y actualizado el mismo dia (2026-09-20), lo que implica ausencia de validacion por parte de la comunidad. No hay pipeline declarado ni resultados de evaluacion publicados.
-- Los resultados de la busqueda web proporcionados no contienen informacion tecnica sobre el modelo (corresponden a paginas sin relacion), por lo que no ha sido posible contrastar ningun dato con fuentes independientes.
+- Solo incluye la dense stage: no incorpora el refinamiento volumétrico disperso del paper, por lo que el detalle fino será inferior al del MoGe-3 de referencia.
+- Entrada fija de 518x518: imágenes de otra resolución deben redimensionarse, lo que puede degradar la precisión en escenas muy panorámicas o con objetos pequeños.
+- La escala métrica es una estimación global; en escenas con múltiples planos o composiciones complejas puede ser imprecisa.
+- Riesgo de artefactos en superficies reflectantes, transparentes, sin textura o con oclusión severa, habitual en estimación monocular.
+- No procesa texto ni lenguaje: no admite prompts, tool calling ni razonamiento; no debe presentarse como un modelo de lenguaje.
+- Licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo MoGe-3 original y del backbone DINOv2, cuyas licencias pueden imponer restricciones adicionales según el caso de uso.
+- Los ficheros son conversiones de terceros (usuario 1kaiser), no publicadas por los autores originales; no hay garantía de equivalencia numérica con el modelo PyTorch.
+- No se dispone de información sobre sesgos del dataset de entrenamiento ni de evaluaciones de robustez en dominios específicos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/1kaiser/moge3-litert
-- Articulo citado: MoGe-3: Fine-Detail Monocular Geometry Estimation with Self-Guided Sparse Volumetric Refinement, Wang, Ruicheng y otros, arXiv preprint, 2026. URL del paper: no disponible en la informacion proporcionada.
-- Repositorio de codigo: no disponible en la informacion proporcionada.
-- Demo o espacio interactivo: no disponible en la informacion proporcionada.
-- Documentacion de LiteRT: no disponible en la informacion proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/1kaiser/moge3-litert
+- Paper citado (referencia bibliográfica de la model card): MoGe-3: Fine-Detail Monocular Geometry Estimation with Self-Guided Sparse Volumetric Refinement, Wang, Ruicheng and others, arXiv preprint, 2026 (no se proporciona URL directa en la información disponible)
+- LiteRT (documentación oficial): https://ai.google.dev/edge/litert
+- DINOv2 (backbone): https://github.com/facebookresearch/dinov2

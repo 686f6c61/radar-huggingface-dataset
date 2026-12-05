@@ -2,115 +2,89 @@
 
 ## Resumen
 
-RockAndEgg-313M es un derivado compacto de Qwen/Qwen3-0.6B-Base publicado por el usuario moeshawky en Hugging Face. No se trata de un modelo entrenado desde cero, sino del resultado de una operación de cirugía de modelo (model surgery) basada en truncado de profundidad: conserva las 10 primeras capas del transformer original de 28 y descarta las 18 restantes. El resultado es un backbone Qwen3 de 312.892.928 parámetros que mantiene intactas la anchura oculta, la anchura de la FFN, la topología de atención, el tokenizador y el vocabulario del donante.
+RockAndEgg-313M es un derivado compacto del modelo base Qwen3-0.6B-Base, publicado por el autor independiente moeshawky. No se trata de un modelo generativo ni de un clasificador entrenado para una tarea concreta, sino de un backbone de representacion y clasificacion obtenido mediante cirugia de modelo: se conservan unicamente las 10 primeras capas transformer del donante original de 28 capas, manteniendo intactos el ancho oculto, la topologia de atencion, el tokenizador y el vocabulario.
 
-El modelo se distribuye sin cabeza de clasificación (headless), como un Qwen3Model puro, y está orientado a extracción de características, clasificación, regresión y ranking tras un fine-tuning específico de la tarea. La ausencia de cabeza es deliberada: el autor argumenta que una cabeza genérica sin semántica de tarea no aporta funcionalidad real al usuario.
+El resultado es un transformer causal de aproximadamente 312,9 millones de parametros (frente a los 596,1 millones del Qwen3-0.6B-Base), lo que supone una reduccion de profundidad del 64,3 % y de parametros del 47,5 %. La atencion sigue siendo causal con GQA, no bidireccional, un detalle relevante para quien venga del mundo BERT/DeBERTa.
 
-Su relevancia es doble. Por un lado, ofrece un backbone causal ligero para experimentar con representaciones derivadas de decodificadores causales frente a clasificadores de la familia BERT/DeBERTa. Por otro, reduce un 64,3 % la profundidad y aproximadamente un 47,5 % los parámetros del donante, lo que abarata el coste de inferencia y permite desplegarlo en hardware modesto.
+Su relevancia actual reside en que ofrece un backbone pequeno, derivado de Qwen3 y con licencia Apache-2.0, pensado para fine-tuning downstream en clasificacion, regresion, ranking y extraccion de caracteristicas semanticas. Se distribuye deliberadamente sin cabeza de clasificacion, de modo que cada usuario defina su espacio de etiquetas y su objetivo. Existe una version posterior, RockAndEgg-313M-v2.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder causal (Qwen3) con GQA, profundidad truncada a 10 capas |
-| Parámetros totales | 312.892.928 (≈312,9 M) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (no especificada en la model card; se hereda la configuración del donante) |
-| Tipos de cuantización | No se publican pesos cuantizados. Compatible con cuantización estándar (BF16, FP16, INT8, INT4) mediante herramientas habituales; no hay artefactos GGUF oficiales |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer causal decoder-only derivado de Qwen3 (GQA), truncado en profundidad |
+| Parametros totales | 312.892.928 (aprox. 312,9M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en BF16-compatible; repo de 0,6 GB) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16), librería transformers |
-| Modelo base | Qwen/Qwen3-0.6B-Base (revisión da87bfb608c14b7cf20ba1ce41287e8de496c0cd) |
-| Capas del transformer | 10 (capas 0-9 de las 28 originales) |
-| Hidden size | 1024 |
-| FFN / intermediate size | 3072 |
-| Cabezas de consulta (query) | 16 |
-| Cabezas KV | 8 |
-| Dimensión por cabeza | 128 |
-| Vocabulario | 151.936 (tokenizador Qwen3 sin modificar) |
-| Reducción de profundidad | 64,3 % |
-| Reducción de parámetros | ≈47,5 % |
-| Pipeline declarado | feature-extraction (también etiquetado para classification y sequence-classification) |
-| Tamaño del repositorio | 0,6 GB |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación (metadatos HF) | 2026-09-20 |
-| Última actualización (metadatos HF) | 2026-09-20 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Qwen3-0.6B-Base con truncado físico de profundidad: se eliminan las capas 10 a 27 y se conservan las capas 0 a 9, junto con los embeddings de entrada y la proyección de salida. No hay destilación, no hay reducción de anchura, no hay cirugía sobre el tokenizador y no se convierte la atención causal en bidireccional. Se mantiene GQA (16 cabezas de consulta, 8 cabezas KV, dimensión 128) y una anchura oculta de 1024 con FFN de 3072, sobre un vocabulario de 151.936 tokens. El modelo resultante es un Qwen3Model sin cabeza, con pesos compatibles con BF16.
+RockAndEgg-313M no ha sido entrenado desde cero ni destilado: es el resultado de una truncacion fisica de profundidad sobre Qwen3-0.6B-Base (revision `da87bfb608c14b7cf20ba1ce41287e8de496c0cd`). Se retienen las capas transformer 0 a 9 de las 28 originales, conservando hidden size de 1024, tamano FFN/intermedio de 3072, 16 cabezas de query, 8 cabezas KV, dimension de cabeza de 128, vocabulario de 151.936 tokens y tokenizador Qwen3 sin modificaciones. El mecanismo de atencion es causal GQA, identico al del donante.
 
-No se documenta ningún proceso de entrenamiento, fine-tuning, RLHF o DPO asociado a esta release: la model card describe únicamente la operación de truncado sobre pesos preentrenados del donante. Tampoco se especifican los datos de entrenamiento originales de Qwen3-0.6B-Base, el número de tokens vistos ni la composición del dataset, por lo que esos datos deben consultarse en la documentación del modelo donante. La innovación destacable es metodológica: demuestra que es posible obtener un backbone causal de ~313 M reutilizando directamente un subconjunto de capas de un modelo mayor, sin reentrenamiento, como punto de partida para tareas discriminativas. El autor menciona además que Saa-313M, una especialización de 8 dimensiones desarrollada por LLMOSafe a partir de esta arquitectura, es un modelo downstream independiente y no está incluida en este repositorio.
+No hay destilacion, no hay reduccion de ancho, no hay cirugia de tokenizador y no se ha realizado un post-entrenamiento especifico de la tarea. El modelo se publica como un `Qwen3Model` sin cabeza, con aproximadamente 312,89M de parametros en el backbone; una cabeza lineal de 8 etiquetas anadiria solo 8.192 pesos. La model card no documenta datos de entrenamiento adicionales, numero de tokens, RLHF ni DPO, porque el proceso consiste exclusivamente en el truncado del modelo donante.
 
 ## Capacidades
 
-- Extracción de representaciones: genera hidden states a partir de texto, pensados para alimentar cabezas de clasificación, regresión o ranking definidas por el usuario.
-- Clasificación de texto: soporta clasificación monoetiqueta y multietiqueta mediante AutoModelForSequenceClassification, con inicialización de una cabeza nueva que debe entrenarse.
-- Regresión y scoring: admite num_labels=1 para tareas de puntuación continua, así como ranking o reranking.
-- Sin cabeza preentrenada: el modelo se entrega headless, de modo que el espacio de etiquetas y la semántica de decisión los define el usuario.
-- Compatibilidad con text-embeddings-inference: el repositorio está etiquetado como endpoints_compatible, lo que facilita su despliegue como servicio de embeddings.
-- Atención causal preservada: mantiene el mecanismo de atención causal de Qwen3, lo que habilita su uso como decodificador, aunque no se documentan ni garantizan capacidades de generación conversacional o instruccional.
-- Capacidades multilingües: no disponibles (no documentadas; dependen del tokenizador y los pesos heredados de Qwen3-0.6B-Base).
-- Tool calling / function calling: no disponible (no documentado ni esperable en un backbone base truncado sin ajuste instruccional).
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad propia; puede utilizarse como componente auxiliar de enrutado o clasificación dentro de un pipeline de agentes.
-- Modo thinking o vision/audio: no disponible.
+- Extraccion de caracteristicas y representaciones semanticas a partir de texto (pipeline `feature-extraction`).
+- Clasificacion de texto de una sola etiqueta tras anadir y entrenar una cabeza lineal.
+- Clasificacion multietiqueta con objetivo tipo binary cross-entropy sobre etiquetas independientes.
+- Regresion y ranking/scoring sobre representaciones del backbone.
+- Punto de partida para investigacion comparativa entre representaciones derivadas de decoders causales y clasificadores de la familia BERT/DeBERTa.
+- No incluye tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento explicito.
+- No es un modelo generativo de texto: se usa como backbone, no como LM para producir respuestas.
 
 ## Casos de uso
 
-- Clasificación multietiqueta de tickets de soporte: se entrena una cabeza con tantas salidas como categorías (facturación, incidencia técnica, cancelación, etc.) usando un objetivo de entropía cruzada binaria independiente por etiqueta, aprovechando el backbone para obtener representaciones contextuales del texto completo.
-- Análisis de sentimiento y clasificación de reseñas: fine-tuning con una cabeza lineal sobre las representaciones del penúltimo estado, útil en volúmenes altos donde el coste por inferencia importa más que la precisión marginal de un modelo mayor.
-- Scoring de calidad o regresión: con problem_type de regresión y num_labels=1 se puede predecir una puntuación continua (por ejemplo, calidad de una respuesta o probabilidad de conversión) en lugar de una clase discreta.
-- Embeddings para búsqueda semántica y reranking: al exponer el hidden state del backbone, puede utilizarse como codificador en un pipeline de recuperación seguido de un reranker entrenado sobre las mismas representaciones.
-- Moderación y clasificación de seguridad: el linaje declarado (Saa-313M, especialización de 8 dimensiones) sugiere su uso como base para clasificadores de riesgo o seguridad, entrenando la cabeza con un esquema multietiqueta sobre taxonomías propias.
-- Enrutado de intenciones en pipelines de LLM: un clasificador ligero sobre este backbone puede decidir qué modelo o herramienta invoca un orquestador, reduciendo el coste frente a consultar un modelo generativo grande para cada petición.
-- Clasificación de documentos en entornos con recursos limitados: con 312,9 M de parámetros y pesos BF16 de aproximadamente 0,63 GB, es viable en CPU o en GPUs de gama baja para lotes moderados.
-- Investigación comparativa de representaciones: sirve como línea base para estudiar si las representaciones de un decodificador causal truncado compiten con las de encoders bidireccionales tipo BERT o DeBERTa en tareas discriminativas.
+- Clasificacion de tickets de soporte: se anade una cabeza lineal sobre el backbone y se entrena con las categorias propias de la empresa; el modelo es ligero y cabe en GPU de consumo.
+- Moderacion de contenido multietiqueta: se entrena con objetivos independientes (spam, toxicidad, off-topic) aprovechando la salida de representaciones del backbone.
+- Scoring de relevancia en busqueda: se usa como encoder compacto para puntuar pares consulta-documento en un pipeline de ranking, dado su bajo coste de inferencia.
+- Extraccion de embeddings para similitud semantica: se emplea el estado oculto como vector de caracteristicas en sistemas de deduplicacion o clustering de documentos.
+- Clasificacion de intenciones en asistentes conversacionales: fine-tuning rapido sobre un conjunto pequeno de etiquetas de intencion, con inferencia de baja latencia.
+- Investigacion academica sobre pruning: sirve como caso controlado para estudiar el impacto del truncado de profundidad en la calidad de las representaciones frente al modelo donante completo.
+- Clasificacion de sentimiento o topicos en dominios verticales: el backbone se adapta con pocos datos y una cabeza pequena, sin necesidad de desplegar un LLM generativo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, GLUE, HumanEval, GSM8K ni de ninguna otra suite, y la búsqueda web realizada no devolvió resultados relevantes (únicamente páginas de inicio de sesión de Google). Tampoco hay comparación publicada entre este backbone truncado y el modelo donante que cuantifique la pérdida de calidad asociada al recorte de 28 a 10 capas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,63 GB de pesos en BF16/FP16, 1,25 GB en FP32, ~0,31 GB en INT8 y ~0,16 GB en INT4, calculados a partir de los 312.892.928 parámetros y sin contar activaciones, caché KV ni overhead del runtime.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente para inferencia en BF16; resulta holgado en RTX 3060, RTX 4060, RTX 4090, A100 o H100. El modelo es demasiado pequeño para aprovechar el paralelismo de GPU de gama alta en inferencia individual.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo de los últimos años, e incluso en iGPU con memoria compartida si se usa cuantización.
-- Ejecución en CPU: viable para lotes pequeños o moderados dado el tamaño del modelo.
-- Opciones de despliegue: transformers (AutoModel / AutoModelForSequenceClassification), text-embeddings-inference (etiqueta endpoints_compatible del repositorio). El uso con vLLM, llama.cpp, Ollama o TGI no está documentado por el autor y no se publican pesos GGUF oficiales; requeriría conversión previa por parte del usuario.
-- Latencia y throughput: no disponibles. No se han publicado mediciones de latencia, tokens por segundo ni rendimiento por lote.
+- VRAM estimada para inferencia: aproximadamente 0,6 GB en BF16 para los pesos del backbone; con una cabeza de clasificacion el incremento es despreciable (miles de pesos).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; A100, H100 o RTX 4090 no son necesarias para inferencia, aunque pueden acelerar el fine-tuning.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en CPU para lotes pequenos.
+- Opciones de despliegue: transformers, Text Embeddings Inference (tag `text-embeddings-inference`), y en general cualquier runtime compatible con safetensors y arquitectura Qwen3.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera baja latencia, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-Los datos de parámetros, capas, contexto y licencia de los modelos de terceros proceden de su documentación pública; no hay resultados de rendimiento comparables porque este modelo no publica benchmarks.
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RockAndEgg-313M | 312,9M | no disponible | Backbone causal truncado (Qwen3) | Apache-2.0 | Hugging Face |
+| Qwen3-0.6B-Base (donante) | 596,1M | no disponible | Decoder causal completo | Apache-2.0 | Hugging Face |
+| BERT-base | 110M | 512 tokens | Encoder bidireccional | Apache-2.0 | Hugging Face |
+| DeBERTa-v3-base | 86M (backbone) | 512 tokens | Encoder bidireccional | MIT | Hugging Face |
 
-| Modelo | Parámetros | Capas | Tipo de atención | Contexto | Licencia | Rendimiento |
-|---|---|---|---|---|---|---|
-| RockAndEgg-313M | ≈312,9 M | 10 | Causal GQA | No disponible | Apache-2.0 | No disponible |
-| Qwen/Qwen3-0.6B-Base (donante) | 596,1 M | 28 | Causal GQA | No disponible en esta ficha | Apache-2.0 | No disponible |
-| BERT-base | ≈110 M | 12 | Bidireccional | 512 tokens | Apache-2.0 | No disponible |
-| DeBERTa-v3-base | ≈184 M | 12 | Bidireccional (atención disentangled) | 512 tokens | MIT | No disponible |
-
-Diferencias estructurales relevantes: frente a BERT-base y DeBERTa-v3-base, RockAndEgg conserva atención causal en lugar de bidireccional, lo que puede penalizar tareas discriminativas en las que el contexto a la derecha del token es informativo, pero también lo hace reutilizable como decodificador. Frente a su donante, reduce parámetros y profundidad, con una pérdida de capacidad que el autor no cuantifica.
+La comparacion de rendimiento frente a estas alternativas no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un clasificador entrenado: se entrega sin cabeza, por lo que no produce predicciones con semántica hasta que el usuario entrene una cabeza específica. Las advertencias de pesos recién inicializados al cargarlo con AutoModelForSequenceClassification son esperadas.
-- Sin datos de entrenamiento documentados: no se especifican dataset, número de tokens, composición ni procesos de alineación (RLHF/DPO) asociados a esta release ni al donante en la información disponible.
-- Sesgos: al derivar de Qwen3-0.6B-Base, hereda los sesgos presentes en los datos de preentrenamiento del donante, que no están documentados en esta ficha.
-- Riesgo de alucinación: si se utiliza como generador de texto, las 18 capas eliminadas y la ausencia de ajuste instruccional hacen previsible un deterioro severo de la coherencia y un aumento del riesgo de contenido inventado. No se recomienda su uso generativo sin evaluación previa.
-- Impacto no cuantificado del truncado: el autor no publica ninguna evaluación del efecto de pasar de 28 a 10 capas sobre la calidad de las representaciones.
-- Atención causal: este release no convierte Qwen3 en un encoder bidireccional, por lo que puede ser subóptimo en tareas de clasificación donde los clasificadores bidireccionales suelen tener ventaja.
-- Contexto e idiomas no documentados: no se especifica la longitud de contexto soportada ni la cobertura idiomática, lo que obliga a verificar ambos extremos antes de usarlo en producción.
-- Ausencia de validación comunitaria: el repositorio registra 0 descargas y 0 likes, sin evidencia externa de reproducibilidad o calidad.
-- Licencia: Apache-2.0 permite uso comercial y modificación, pero el modelo es un derivado independiente y no está afiliado ni respaldado por Qwen ni Alibaba; conviene mantener la atribución al donante y conservar los avisos de licencia.
-- Documentación incompleta: la model card disponible aparece truncada en la sección de regresión, por lo que pueden faltar instrucciones de uso y detalles de entrenamiento.
-- Artefactos de despliegue: no hay pesos GGUF ni cuantizaciones oficiales publicadas, lo que limita el despliegue directo en runtimes orientados a llama.cpp u Ollama.
+- No es un clasificador entrenado: sin fine-tuning downstream, la cabeza de clasificacion se inicializa aleatoriamente y no tiene semantica de tarea.
+- La atencion es causal, no bidireccional; para tareas de clasificacion puede comportarse de forma distinta a encoders como BERT o DeBERTa y no se ha documentado una comparacion empirica.
+- Al ser un truncado de profundidad sin destilacion, es esperable una perdida de capacidad de representacion respecto al Qwen3-0.6B-Base completo; no se han publicado metricas que la cuantifiquen.
+- Riesgo de alucinacion y sesgos: no evaluado ni documentado en la model card.
+- Idiomas soportados: no disponibles; hereda el tokenizador Qwen3, pero no se declara cobertura linguistica.
+- Longitud de contexto: no disponible; conviene verificar la configuracion del modelo antes de usarlo con secuencias largas.
+- Licencia Apache-2.0 permite uso comercial, pero el autor declara que el modelo es un derivado independiente no afiliado ni respaldado por Qwen o Alibaba.
+- Existe una version posterior (RockAndEgg-313M-v2); conviene evaluar si es preferible para nuevos proyectos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/moeshawky/RockAndEgg-313M
-- Modelo base (donante): https://huggingface.co/Qwen/Qwen3-0.6B-Base
-- Revisión concreta del donante usada en la cirugía: https://huggingface.co/Qwen/Qwen3-0.6B-Base/tree/da87bfb608c14b7cf20ba1ce41287e8de496c0cd
-- Repositorio de Qwen3 en GitHub: https://github.com/QwenLM/Qwen3
-
-No se han encontrado papers, blogs, demos ni repositorios adicionales asociados a este modelo en la búsqueda web realizada; los resultados devueltos correspondían a páginas de inicio de sesión de Google, sin relación con el modelo.
+- Version posterior: https://huggingface.co/moeshawky/RockAndEgg-313M-v2
+- Modelo donante: https://huggingface.co/Qwen/Qwen3-0.6B-Base
+- Repositorio transformers: https://github.com/huggingface/transformers
+- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference

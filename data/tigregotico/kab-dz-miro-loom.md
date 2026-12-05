@@ -2,102 +2,93 @@
 
 ## Resumen
 
-kab-DZ-miro-loom es un modelo de síntesis de voz (text-to-speech) para el idioma cabilio (kabyle, código `kab`), desarrollado por TigreGotico. Empaqueta en un único fichero GGUF la voz VITS original de Phoonnx (`Phoonnx/phoonnx_kab-DZ_miro_o2i`) junto con su front-end de procesamiento lingüístico: el intérprete Lua de orthography2ipa y las reglas compiladas para el dialecto kab-DZ. El objetivo es ofrecer un artefacto autocontenido que convierte texto cabilio en ortografía latina directamente en audio, sin dependencias externas de normalización de texto.
+kab-DZ-miro-loom es un modelo de síntesis de voz (text-to-speech) para el idioma cabilio (kabyle, código ISO `kab`), desarrollado por TigreGotico. Se trata de un modelo VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) exportado a formato GGUF que integra en un único fichero tanto la red neuronal generadora de audio como el front-end de conversión de ortografía a IPA (orthography2ipa), un intérprete Lua con las reglas compiladas del cabilio argelino (kab-DZ). El modelo deriva del checkpoint original de Phoonnx (Phoonnx/phoonnx_kab-DZ_miro_o2i) y está pensado para ejecutarse sobre el motor loom (loom-py-rt 1.0.0 o loom.cpp).
 
-El modelo se distribuye para el motor `loom-py-rt` 1.0.0, una runtime propia del ecosistema loom, y no sigue el pipeline estándar de transformers. La arquitectura interna es VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), con 15.634.371 parámetros totales y una salida de audio a 22050 Hz. El repositorio ocupa aproximadamente 0,1 GB.
+El modelo resuelve el problema de disponer de TTS offline y ligero para una lengua de bajos recursos como el cabilio, con un total de 15.634.371 parámetros y un tamaño de repositorio de 0,1 GB. Al empaquetar el front-end fonémico junto con la red VITS, elimina la dependencia de librerías externas de normalización: la entrada es texto cabilio en ortografía latina y la salida es audio a 22050 Hz.
 
-Su relevancia es acotada pero específica: cubre una lengua minoritaria (el cabilio, hablado principalmente en Argelia) con una licencia permisiva Apache 2.0 y un formato que integra tanto la fonemización como la síntesis en un solo fichero. No es un modelo de lenguaje general ni compite en la categoría de LLM; es un componente de TTS de nicho para aplicaciones de accesibilidad, preservación lingüística o interfaces de voz en cabilio.
+Su relevancia radica en la portabilidad (un solo fichero GGUF, ejecutable en CPU de portátil con un factor de tiempo real de 0,039) y en la verificación de paridad frente a la voz ONNX original, con correlación de forma de onda de 0,99999999 y WER de ASR de 0,360 frente a 0,372 del modelo de referencia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS) con front-end orthography2ipa |
-| Parámetros totales | 15.634.371 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto) |
-| Tipos de cuantización | no disponible (se distribuye en GGUF; no se detallan variantes) |
-| Idiomas soportados | cabilio (kab), ortografía latina, dialecto kab-DZ |
+| Arquitectura | VITS (text-to-speech end-to-end, generativa adversarial) con front-end orthography2ipa (intérprete Lua) |
+| Parametros totales | 15.634.371 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (una invocación procesa una única frase) |
+| Tipos de cuantizacion | no disponible (fichero GGUF ya empaquetado; no se documentan variantes) |
+| Idiomas soportados | cabilio (kab, ortografía latina kab-DZ) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`kab-DZ-miro-tts.gguf`) |
-| Frecuencia de muestreo de salida | 22050 Hz |
-| Runtime requerida | loom-py-rt 1.0.0 |
-| Tamaño del repositorio | ~0,1 GB |
-| Versión de orthography2ipa | 7.133.1a3 |
-| Revisión de especificación o2i | sha256:95d07b558acd360ba50ce8670d4affafd5916f54557fe071f9f25fbf41855001 |
-| SHA256 del GGUF | 880b0c9a63b6d833a2656628d1c351ae22c609b7c94abec36f10a4d0aeb62fd0 |
+| Formato de pesos | GGUF (`kab-DZ-miro-tts.gguf` y `kab-DZ-miro.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una exportación de un checkpoint VITS entrenado originalmente por Phoonnx, convertido al formato GGUF mediante la herramienta loom-exporter (issue loom-ai-org/loom-exporter#101). El proceso de build parte del checkpoint `epoch=2499-step=1950648.ckpt` y del `phoneme_id_map` de la voz, y posteriormente se le antepone el front-end mediante `scripts/merge_frontend.py`, que integra el intérprete Lua de orthography2ipa y las reglas kab-DZ en el mismo fichero GGUF. VITS combina un encoder de texto, un decoder generativo basado en flujos normales y un discriminador adversarial para producir audio de forma end-to-end a partir de fonemas.
+El modelo es un VITS, una arquitectura de síntesis de voz end-to-end que combina un codificador de texto, un predictor de duración, un flujo normalizador y un decodificador generativo entrenado con pérdidas adversariales y de coincidencia espectral. El checkpoint exportado corresponde al paso 1.950.648 (época 2.499) del entrenamiento original de Phoonnx, exportado mediante loom-exporter con la opción `--phonemizer`. El fichero `kab-DZ-miro-tts.gguf` integra los grafos VITS, el intérprete o2i y la representación intermedia (IR) kab-DZ; el fichero alternativo `kab-DZ-miro.gguf` contiene la misma voz y las mismas reglas kab-DZ (revisión `sha256:95d07b55...`, orthography2ipa 7.147.0a1) pero está pensado para loom.cpp con el fonemizador leído desde el propio fichero.
 
-El front-end orthography2ipa realiza la conversión de ortografía latina cabilia a IPA (fonemas). Según la model card, el cabilio no requiere normalización de texto, por lo que orthography2ipa constituye la totalidad del preprocesado lingüístico. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; al tratarse de un modelo TTS, estos datos no son directamente equiparables a los de un LLM.
+No se documentan en la información disponible detalles sobre el corpus de entrenamiento (número de tokens, horas de audio, composición del dataset) ni sobre el uso de RLHF/DPO, algo esperable en un modelo TTS. La innovación técnica destacable es el empaquetado del front-end fonémico dentro del GGUF: el modelo declara su propia frecuencia de muestreo y ejecuta las reglas de conversión ortografía→IPA sin normalización de texto adicional, ya que el cabilio no la requiere. Se verificó la paridad del front-end con 2000 frases de Common Voice Kabyle (2000 idénticas frente a `orthography2ipa.transcribe`) y la paridad de audio con 50 frases (50 idénticas frente a los ids de phoonnx, misma semilla).
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto cabilio en ortografía latina, con salida a 22050 Hz.
-- Fonemización explícita: el método `phonemize` devuelve la transcripción IPA del texto de entrada.
-- Inferencia con control de semilla (`seed`) para reproducibilidad del audio generado.
-- Front-end integrado: no requiere librerías externas de normalización ni de conversión grafema-fonema.
-- Artefacto autocontenido en un único GGUF que incluye grafos VITS, intérprete o2i y reglas kab-DZ.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni otras capacidades propias de LLM; es exclusivamente un modelo de voz.
-- Capacidad multilingüe: limitada al cabilio (kab); no se declaran otros idiomas.
+- Síntesis de voz a partir de texto cabilio en ortografía latina, con salida de audio a 22050 Hz.
+- Conversión de ortografía a IPA (fonemización) expuesta como operación independiente (`phonemize`).
+- Generación determinista controlable mediante semilla (`seed`), lo que permite reproducibilidad.
+- Ejecución offline en CPU sin dependencias de servicios en la nube.
+- Integración en dos motores: loom-py-rt 1.0.0 (Python) y loom.cpp (CLI).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No soporta visión, audio de entrada ni modo thinking.
+- Capacidad multilingüe limitada exclusivamente al cabilio (kab).
 
 ## Casos de uso
 
-- Accesibilidad para hablantes de cabilio: lectura en voz alta de textos, noticias o documentos en cabilio para personas con discapacidad visual, aprovechando la conversión directa de ortografía latina a audio sin preprocesado adicional.
-- Preservación lingüística: generación de corpus de audio en cabilio a partir de textos escritos, útil para documentación y enseñanza de la lengua.
-- Interfaces de voz en aplicaciones locales: integración en asistentes o sistemas de megafonía para comunidades cabilófonas, dado el reducido tamaño del modelo (~0,1 GB) y su bajo coste computacional (RTF 0,039 en CPU de portátil).
-- Audiolibros y contenido educativo: síntesis de material didáctico en cabilio con control de semilla para reproducir exactamente el mismo audio en distintas ejecuciones.
-- Pruebas de calidad de fonemización: uso del método `phonemize` para validar reglas ortográficas kab-DZ contra la implementación Python de referencia, como hace el propio autor en sus checks.
-- Sistemas embebidos o de borde: al ejecutarse en CPU con un factor de tiempo real muy bajo, puede desplegarse en dispositivos sin GPU para tareas de TTS en tiempo real.
-- Investigación en TTS para lenguas de bajos recursos: punto de partida reproducible (build documentado) para experimentar con VITS en lenguas minoritarias.
+- Lectura de contenido en cabilio para accesibilidad: convertir artículos, noticias o documentación en cabilio a audio para personas con discapacidad visual o para consumo en formato pódcast, aprovechando que el modelo funciona offline en CPU.
+- Locución para aplicaciones móviles y de escritorio: integrar el GGUF en una app que necesite voz sintética en cabilio sin conectividad, con un factor de tiempo real de 0,039 en CPU de portátil.
+- Preservación lingüística y corpus orales: generar audio de referencia para proyectos de documentación del cabilio, usando la operación `phonemize` para obtener transcripciones IPA verificables.
+- Sistemas de navegación y avisos por voz: producir mensajes cortos (una frase por llamada) en cabilio para interfaces de voz embebidas, dado el bajo consumo de recursos del modelo.
+- Doblaje y postproducción de vídeo en cabilio: sintetizar frases sueltas para insertar en vídeos educativos o divulgativos, controlando la semilla para mantener coherencia entre tomas.
+- Investigación en TTS de bajos recursos: servir como referencia reproducible (paridad verificada con phoonnx) para comparar nuevas arquitecturas o métodos de cuantización en lenguas minorizadas.
+- Pruebas de ASR en cabilio: generar pares texto-audio controlados para evaluar sistemas de reconocimiento de voz, como se hizo con el conformer de NVIDIA en la model card.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de los checks del autor sobre frases de Common Voice Kabyle, ejecutados en loom-py-rt 1.0.0:
-
 | Prueba | Resultado |
 |---|---|
-| IPA del fichero frente a `orthography2ipa.transcribe(text, "kab-DZ")`, 2000 frases | 2000 idénticas |
-| Audio desde texto frente a audio desde ids propios de phoonnx, misma semilla, 50 frases | 50 idénticos |
-| WER de ASR (conformer cabilio de NVIDIA), 50 frases | 0,360 (voz ONNX de phoonnx: 0,372) |
-| Factor de tiempo real (RTF), CPU de portátil | 0,039 |
-
-No se han publicado resultados de benchmarks estándar de TTS (MOS, MCD, etc.) en la información disponible.
+| IPA del fichero frente a `orthography2ipa.transcribe(text, "kab-DZ")`, 2000 frases de Common Voice Kabyle | 2000 idénticas |
+| Audio desde texto frente a audio desde ids de phoonnx, misma semilla, 50 frases | 50 idénticas |
+| WER de ASR (NVIDIA Kabyle conformer), 50 frases | 0,360 (voz ONNX de phoonnx: 0,372) |
+| Factor de tiempo real en CPU de portátil | 0,039 |
+| Correlación de forma de onda frente a phoonnx con escalas de ruido a 0, 24 frases | 0,99999999, misma longitud |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica de forma significativa; el modelo tiene ~15,6 M de parámetros y el repositorio ocupa ~0,1 GB, por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no se especifican; el autor reporta ejecución en CPU de portátil con RTF de 0,039 (unas 25 veces más rápido que tiempo real).
-- Cabe en GPU consumer: sí, con enorme margen (cualquier GPU con unos pocos cientos de MB libres).
-- Opciones de despliegue: exclusivamente mediante `loom-py-rt` 1.0.0 (`pip install loom-py-rt==1.0.0`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: RTF de 0,039 en CPU de portátil según el autor; no se proporcionan cifras de throughput en GPU.
+- VRAM estimada para inferencia: no disponible; con 15,6 M de parámetros el modelo es muy ligero y cabe holgadamente en cualquier GPU consumer, aunque la model card solo documenta ejecución en CPU.
+- GPU recomendadas: no disponible; cualquier GPU con soporte para el motor loom sería suficiente, pero no se especifican modelos concretos.
+- Cabe en GPU consumer: sí, por tamaño (15,6 M de parámetros, repositorio de 0,1 GB), aunque no se documenta soporte GPU explícito.
+- Opciones de despliegue: loom-py-rt 1.0.0 (Python, vía `loom.Model.from_file`) y loom.cpp (CLI `loom_cli --model ... --prompt ... --out ...`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: factor de tiempo real de 0,039 en CPU de portátil (aproximadamente 25 veces más rápido que tiempo real).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Idioma | Formato | Licencia |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kab-DZ-miro-loom (este) | VITS TTS + front-end integrado | 15,6 M | cabilio (kab) | GGUF (loom) | Apache 2.0 |
-| Phoonnx/phoonnx_kab-DZ_miro_o2i | VITS TTS (modelo base) | no disponible | cabilio (kab) | ONNX | no disponible |
-| Modelos Piper para otras lenguas | VITS TTS | variable | múltiples | ONNX | variable |
-
-La comparación más directa es con el modelo base de Phoonnx, del que este deriva: la diferencia principal es el empaquetado (GGUF con front-end integrado frente a ONNX con ids de fonemas) y una ligera mejora de WER reportada (0,360 frente a 0,372). No se dispone de datos de benchmarks comparables con otros sistemas TTS para lenguas minoritarias en la información proporcionada.
+| TigreGotico/kab-DZ-miro-loom | 15,6 M | una frase por llamada | WER ASR 0,360; RTF 0,039 | Apache 2.0 | GGUF, loom |
+| Phoonnx/phoonnx_kab-DZ_miro_o2i | no disponible | no disponible | WER ASR 0,372 | no disponible | ONNX |
+| Otros TTS para cabilio | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo de un solo idioma (cabilio, kab-DZ); no admite entradas en otras lenguas ni traducción.
-- Dependencia estricta de `loom-py-rt` 1.0.0; no es compatible con runtimes estándar de TTS (ONNX Runtime, PyTorch, etc.) sin conversión.
-- El WER de 0,360 medido con un ASR externo indica una inteligibilidad limitada; no es un sistema de alta fidelidad y puede requerir validación por hablantes nativos.
-- No se documentan sesgos específicos, pero al entrenarse sobre Common Voice y datos de Phoonnx puede heredar sesgos de acento, género o registro de esas fuentes.
-- Riesgo de artefactos o pronunciaciones incorrectas en palabras fuera del vocabulario o en variantes ortográficas no cubiertas por las reglas kab-DZ.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base de Phoonnx debe verificarse por separado (su licencia figura como no disponible en la información recogida).
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validación comunitaria independiente.
-- No apto para tareas de razonamiento, generación de texto, código o agentes; cualquier uso fuera de TTS es inadecuado.
+- Los dígitos no se leen: el fichero no incluye normalización de texto y el motor descarta los dígitos. Hay que escribir los números como palabras o expandirlos antes de la llamada.
+- Una invocación procesa una única frase: el motor no divide el prompt en oraciones, por lo que para obtener las pausas de la voz de phoonnx hay que llamar una vez por frase.
+- El fichero `kab-DZ-miro.gguf` no está firmado; el motor solo lo carga con `LOOM_VERIFY=warn`.
+- Riesgo de alucinación no aplicable en el sentido habitual de los LLM, pero sí de artefactos acústicos o pronunciaciones erróneas fuera de la distribución de entrenamiento.
+- Sesgos conocidos: no documentados en la información disponible; al entrenarse con Common Voice y datos de Phoonnx, puede reflejar los sesgos de acento y demografía de esas fuentes.
+- Limitación de idioma: solo cabilio (kab); no admite otros idiomas ni code-switching.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base Phoonnx/phoonnx_kab-DZ_miro_o2i, que no se detalla en la información disponible.
+- Para producción: fijar la versión del motor (loom-py-rt 1.0.0) y verificar el sha256 del GGUF, ya que el comportamiento depende del runtime y de la revisión de las reglas o2i.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/TigreGotico/kab-DZ-miro-loom
-- Modelo base: https://huggingface.co/Phoonnx/phoonnx_kab-DZ_miro_o2i
+- Modelo base (Phoonnx): https://huggingface.co/Phoonnx/phoonnx_kab-DZ_miro_o2i
 - Repositorio orthography2ipa: https://github.com/TigreGotico/orthography2ipa
-- Issue de loom-exporter: https://github.com/loom-ai-org/loom-exporter/issues/101
+- loom-exporter (issues #101, #105, #106): https://github.com/loom-ai-org/loom-exporter
+- Motor loom-py-rt: `pip install loom-py-rt==1.0.0`

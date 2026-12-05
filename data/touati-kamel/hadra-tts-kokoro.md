@@ -2,95 +2,102 @@
 
 ## Resumen
 
-Hadra-TTS Kokoro 82M (هدرة) es un modelo de síntesis de voz (text-to-speech) de código abierto adaptado al darja argelino (الدارجة الجزائرية), la variante dialectal del árabe hablada en Argelia. Lo desarrolla el usuario touati-kamel y se construye como un ajuste fino (fine-tuning) del modelo base hexgrad/Kokoro-82M, una arquitectura StyleTTS2 con vocoder iSTFTNet de 82 millones de parámetros. El modelo es multihablante y ofrece tres personas vocales predefinidas: `kahwa`, `rawi` y `loubna`.
+Hadra-TTS Kokoro 82M es un modelo de síntesis de voz (text-to-speech) en código abierto adaptado específicamente al dariya argelino (الدارجة الجزائرية), la variedad dialectal árabe hablada en Argelia. Lo desarrolla el usuario touati-kamel y se construye como un fine-tuning del modelo base hexgrad/Kokoro-82M, una arquitectura StyleTTS2 con vocoder iSTFTNet de 82 millones de parámetros. El modelo resuelve el problema de la escasez de sistemas TTS de calidad para dialectos árabes magrebíes, que habitualmente quedan fuera de los modelos multilingües convencionales centrados en árabe estándar.
 
-El problema que aborda es la escasez de sistemas TTS de calidad para dialectos árabes magrebíes, que habitualmente quedan fuera de la cobertura de los modelos multilingües dominantes. Hadra-TTS incorpora fonemas propios del darja argelino (consonantes faríngeas como ع y ح, oclusiva uvular ق, oclusiva velar sonora گ) y gestiona la alternancia de código con préstamos del francés, un fenómeno muy extendido en el habla argelina.
+El modelo incorpora tres personas vocales diferenciadas (kahwa, rawi y loubna) condicionadas sobre corpus de audio argelino auténtico, y presta especial atención a la fonología regional: consonantes faríngeas (ع, ح), oclusiva uvular /q/, oclusiva velar sonora /ɡ/ y el fenómeno de code-switching con francés, muy habitual en el habla argelina cotidiana. Está publicado bajo licencia Apache 2.0, lo que facilita su uso comercial, y el repositorio ocupa 0,7 GB.
 
-El modelo se publica con licencia Apache 2.0, un tamaño de repositorio de 0,3 GB y está etiquetado para los idiomas `arq` (darja argelino) y `ar` (árabe). Su relevancia actual radica en que ofrece una alternativa ligera y desplegable localmente para aplicaciones de voz en un dialecto con recursos limitados, con un pipeline de inferencia autocontenido y un checkpoint acústico accesible para investigación.
+Con 145 descargas y creado en noviembre de 2026, se trata de un modelo reciente y de nicho, orientado a investigadores y desarrolladores que necesiten síntesis de voz dialectal argelina con calidad de broadcast a 24 kHz. Su tamaño reducido (82M) lo hace viable en hardware modesto, incluyendo GPU de consumo.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | StyleTTS2 con vocoder iSTFTNet (base Kokoro-82M) |
+| Arquitectura | StyleTTS2 con vocoder iSTFTNet (Kokoro-82M) |
 | Parámetros totales | 82 millones |
 | Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | arq (darja argelino), ar (árabe) |
+| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de texto) |
+| Tipos de cuantización | no disponible (pesos PyTorch, sin variantes GGUF/ONNX documentadas) |
+| Idiomas soportados | arq (dariya argelino), ar (árabe); code-switching con francés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.pth` (checkpoint PyTorch `kokoro_arabic.pth`); vectores de voz `.pt` (`voices/kahwa.pt`, `voices/rawi.pt`, `voices/loubna.pt`) |
+| Formato de pesos | PyTorch (.pth para checkpoint acústico; .pt para las voces) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en StyleTTS2, una arquitectura de síntesis de voz neuronal que combina un codificador de estilo y un decodificador acústico con un vocoder iSTFTNet para generar formas de onda a 24 kHz. Sobre el checkpoint original de Kokoro-82M, el autor ha realizado un ajuste fino orientado al darja argelino, ampliando el vocabulario de fonemas para incorporar símbolos IPA propios del dialecto: `ʕ` (ع, fricativa faríngea sonora), `ħ` (ح, fricativa faríngea sorda), `ɡ` (گ, oclusiva velar sonora), `q` (ق, oclusiva uvular), `v` (ڤ, labiodental sonora) y `p` (پ, oclusiva bilabial sorda).
+Hadra-TTS se basa en Kokoro-82M, un modelo TTS que emplea la arquitectura StyleTTS2 con un vocoder iSTFTNet para la generación de forma de onda a 24 kHz. El modelo es multi-hablante y condiciona la voz mediante embeddings de estilo (las tres personas kahwa, rawi y loubna se cargan como ficheros .pt independientes). El fine-tuning se realizó sobre tres corpus de audio argelino publicados en Hugging Face: oddadmix/arabic-audio-collection-algerian-kahwa-postcast, oddadmix/arabic-audio-collection-algerian-rawi y oddadmix/arabic-audio-collection-algerian-loubna-stories.
 
-El entrenamiento se apoya en tres corpus de audio argelino alojados en Hugging Face bajo el espacio `oddadmix`: `arabic-audio-collection-algerian-kahwa-postcast`, `arabic-audio-collection-algerian-rawi` y `arabic-audio-collection-algerian-loubna-stories`. No se especifican en la información disponible el número de horas de audio, el número de tokens de entrenamiento ni si se aplicaron técnicas de RLHF o DPO. El modelo incorpora un G2P ligero para darja que translitera préstamos franceses frecuentes (por ejemplo, "c'est bon" → `seː boːn`, "rendez-vous" → `raːndeːvuː`) antes de la síntesis. Las tres personas vocales se condicionan mediante vectores latentes de estilo con cadencias diferenciadas: `kahwa` a 1,08× (enérgica), `rawi` a 0,88× (pausada) y `loubna` a 1,00× (natural).
+La innovación técnica principal es la extensión del vocabulario fonético IPA del modelo para incluir fonemas propios del dariya argelino: la fricativa faríngea sonora /ʕ/ (ع), la fricativa faríngea sorda /ħ/ (ح), la oclusiva velar sonora /ɡ/ (گ), la oclusiva uvular /q/ (ق), la fricativa labiodental sonora /v/ (ڤ) y la oclusiva bilabial sorda /p/ (پ). El autor documenta un pipeline de normalización de texto que traduce préstamos franceses antes de la síntesis. No se especifican en la información disponible el número de tokens de audio de entrenamiento, la composición exacta del dataset ni si hubo etapas de RLHF o DPO (no aplicables habitualmente en TTS).
 
 ## Capacidades
 
-- Síntesis de voz multihablante en darja argelino con tres personas vocales diferenciadas (`kahwa`, `rawi`, `loubna`).
+- Síntesis de voz multi-hablante con tres personas vocales: kahwa (cadencia 1,08x, presentadora urbana juvenil), rawi (0,88x, narrador tradicional de la Casbah) y loubna (1,00x, narradora femenina).
 - Generación de audio a 24 kHz con calidad descrita como de broadcast.
-- Soporte de fonología dialectal argelina: consonantes faríngeas, uvulares y velares propias del darja.
-- Manejo de alternancia de código árabe-francés mediante transliteración de préstamos franceses a IPA.
-- Control de velocidad de habla por persona (factor de cadencia ajustable).
-- Pipeline de inferencia autocontenido (Track 1) y carga directa del checkpoint acústico para ajuste fino (Track 2).
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
-- No se documenta capacidad de clonación de voz zero-shot más allá de las tres personas incluidas.
+- Soporte de fonología dialectal argelina: consonantes faríngeas, uvular /q/, velar /ɡ/ y labiodental /v/.
+- Manejo de code-switching árabe-francés (términos transliterados como "c'est bon" o "en retard").
+- Normalización de números, fechas y moneda argelina (céntimos, dinar, expresiones como ملاين, دورو, ميات ألف).
+- Procesamiento de slang urbano y juvenil (حطة, تحلاب, تمنشير).
+- Capacidad de narración de historias largas y trabalenguas complejos.
+- No se documentan capacidades de tool calling, agentes ni visión (no aplican a un modelo TTS).
 
 ## Casos de uso
 
-- **Locución de podcasts y contenido urbano:** la persona `kahwa`, con cadencia 1,08× y perfil juvenil, encaja en la producción de introducciones y narraciones de podcasts argelinos, manteniendo la prosodia conversacional del dialecto.
-- **Narración de audiolibros y relatos tradicionales:** la persona `rawi`, con cadencia pausada de 0,88× y perfil de narrador de la Casbah, es adecuada para cuentos y contenido narrativo con pausas dramáticas.
-- **Asistentes de voz para atención al cliente:** el modelo puede integrarse en sistemas de respuesta por voz para usuarios argelinos, ofreciendo una pronunciación dialectal que mejora la comprensión frente a TTS de árabe estándar.
-- **Accesibilidad y lectura de textos:** conversión de texto a voz para personas con discapacidad visual en Argelia, con soporte de préstamos franceses habituales en textos cotidianos.
-- **Generación de voces para vídeo y redes sociales:** producción de locuciones para contenido corto en redes, con tres perfiles vocales que cubren registros masculinos y femeninos.
-- **Investigación en fonética y dialectología:** el checkpoint `kokoro_arabic.pth` permite explorar representaciones latentes acústicas y ajustar el modelo a otras variantes del árabe magrebí.
-- **Prototipado de interfaces conversacionales:** al ser un modelo de 82M parámetros y 0,3 GB, puede desplegarse en entornos con recursos limitados para validar productos de voz antes de escalar a modelos mayores.
+- Audiolibros y narración en dariya argelino: la persona rawi, con cadencia pausada (0,88x) y perfil de narrador tradicional, es adecuada para lecturas dramatizadas de relatos y cuentos de la Casbah.
+- Podcasts y contenido urbano juvenil: la persona kahwa (1,08x, energética) permite generar locuciones dinámicas para formatos de podcast y redes sociales dirigidos a audiencia argelina joven.
+- Atención al cliente automatizada en dialecto local: el modelo puede sintetizar respuestas de voz en dariya para sistemas IVR, mejorando la accesibilidad frente a TTS de árabe estándar.
+- Doblaje y localización de contenido: al soportar code-switching con francés, resulta útil para adaptar vídeos o anuncios con mezcla lingüística árabe-francesa habitual en Argelia.
+- Accesibilidad y lectores de pantalla: la persona loubna, con alta inteligibilidad y fraseo articulado, sirve para convertir texto dariya en voz para usuarios con discapacidad visual.
+- Sistemas de anuncios y avisos con números y moneda: la capacidad de normalizar cifras, fechas y expresiones monetarias argelinas lo hace apto para locuciones de precios, horarios y teléfonos.
+- Investigación en fonética dialectal: el checkpoint kokoro_arabic.pth permite fine-tuning posterior y estudios de fonología magrebí.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluación acústica propia sobre 75 generaciones (25 prompts en 5 niveles, tres personas), centrada en distribución de formantes, tasa de cruces por cero y centroide espectral. No son benchmarks estándar de TTS (MOS, WER) ni comparaciones con otros modelos.
+El autor publica un benchmark propio de 75 clips (25 prompts x 3 personas) evaluado mediante métricas acústicas de energía de formantes y suelo de ruido, no benchmarks estándar de TTS como MOS.
 
-| Parámetro | Ejecuciones corruptas / sin ajustar | Arquitectura de producción Hadra-TTS | Estado |
-|---|---|---|---|
-| Formantes de voz (< 2 kHz) | 5,4 % – 8,5 % | 93,5 % | PASS |
-| Energía de ruido (> 4 kHz) | 77,9 % – 85,1 % (siseo severo) | 3,9 % | PASS |
+| Nivel de prueba | Enfoque | Prompts | Personas | Estado | Formante medio (<2 kHz) |
+|---|---|---|---|---|---|
+| Tier 1 | Saludos pan-argelinos y code-switching francés | 5 | 3 | 100% PASS | 94,2% |
+| Tier 2 | Slang urbano y juvenil | 5 | 3 | 100% PASS | 94,8% |
+| Tier 3 | Fonología regional y sonoridad | 5 | 3 | 100% PASS | 93,7% |
+| Tier 4 | Números, fechas y moneda | 5 | 3 | 100% PASS | 93,9% |
+| Tier 5 | Estrés lingüístico extremo | 5 | 3 | 100% PASS | 94,1% |
+| Global | Suite completa | 25 | 3 (75 clips) | 100% PASS | 93,5% (media) |
 
-No se han publicado resultados de benchmarks estándar (MOS, CMOS, WER, MCD) en la información disponible.
+Métricas globales reportadas: energía de formantes del 93,5% por debajo de 2 kHz y suelo de ruido del 3,9% por encima de 4 kHz. No se han publicado resultados de benchmarks estándar (MOS, MCD, WER) en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada:** no disponible de forma explícita; con 82M parámetros en precisión completa el modelo ocupa del orden de 0,3 GB en pesos, por lo que la inferencia cabe holgadamente en GPU consumer.
-- **GPU recomendadas:** cualquier GPU con CUDA; el script de ejemplo selecciona `cuda` si está disponible y recurre a CPU en caso contrario. Funciona en RTX 3060, RTX 4090, A100 o H100 sin problemas de memoria.
-- **Consumer GPU:** sí, cabe en cualquier GPU consumer moderna e incluso en CPU para inferencia no interactiva.
-- **Opciones de despliegue:** el paquete `kokoro` (KPipeline / KModel) con PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS de este tipo).
-- **Latencia y throughput:** no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: muy baja; con 82M de parámetros el modelo ocupa del orden de 0,3 GB en fp32 y menos en fp16, por lo que cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: funciona en CPU y en GPU modestas; una RTX 3060 o superior ofrece margen sobrado. Para producción de alto throughput, A100 o H100 no son necesarias pero permiten mayor paralelismo.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 2 GB de VRAM (e incluso en CPU para uso no interactivo).
+- Opciones de despliegue: el pipeline oficial usa la librería `kokoro` con PyTorch; también puede servirse mediante scripts propios. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Idiomas | Licencia | Enfoque |
 |---|---|---|---|---|
-| Hadra-TTS Kokoro 82M | 82M | arq, ar | Apache 2.0 | TTS dialectal argelino sobre StyleTTS2 |
-| hexgrad/Kokoro-82M (base) | 82M | Multilingüe (sin darja específico) | Apache 2.0 | TTS generalista StyleTTS2 |
-| Modelos TTS multilingües comerciales | no disponible | Amplio, sin cobertura específica de darja | Propietaria | TTS en la nube |
+| Hadra-TTS Kokoro 82M | 82M | arq, ar (+ francés) | Apache 2.0 | TTS dialectal argelino |
+| hexgrad/Kokoro-82M (base) | 82M | multilingüe (árabe estándar entre otros) | Apache 2.0 | TTS generalista |
+| XTTS-v2 (Coqui) | ~467M | multilingüe (incluye árabe) | Coqui Public Model License (no comercial) | Clonación de voz multilingüe |
+| no disponible | — | — | — | No se dispone de otros TTS específicos de dariya argelina en la información |
 
-No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada. La comparación se limita a parámetros, licencia y cobertura idiomática.
+Hadra-TTS se diferencia del Kokoro base por su especialización dialectal (fonemas faríngeos, uvular /q/, code-switching francés) y por las tres personas vocales argelinas. Frente a XTTS-v2, ofrece licencia Apache 2.0 plenamente comercial y un tamaño mucho menor, aunque XTTS-v2 soporta clonación de voz zero-shot que Hadra-TTS no documenta.
 
 ## Limitaciones y advertencias
 
-- **Cobertura dialectal acotada:** el modelo está entrenado específicamente para darja argelino; su rendimiento en árabe estándar (`ar`) u otros dialectos magrebíes no está documentado.
-- **Riesgo de alucinación acústica:** como todo modelo TTS, puede generar artefactos o pronunciaciones incorrectas en textos fuera de distribución, especialmente con préstamos franceses no incluidos en el diccionario de transliteración.
-- **Dependencia de un G2P ligero:** la transliteración de préstamos franceses se basa en un diccionario manual limitado (10 entradas en el ejemplo), lo que puede degradar la naturalidad en textos con francés abundante.
-- **Evaluación limitada:** los únicos datos de rendimiento son métricas acústicas internas (formantes, ruido), sin MOS ni WER publicados; no hay validación por hablantes nativos documentada.
-- **Sesgos:** no se documentan sesgos de género, edad o registro más allá de las tres personas vocales disponibles; la cobertura de acentos regionales argelinos no está especificada.
-- **Licencia:** Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los corpus de audio de entrenamiento (`oddadmix/*`) antes de un despliegue comercial.
-- **Madurez:** el repositorio tiene pocas descargas (58) y ningún "like", lo que sugiere un modelo reciente y con escasa validación comunitaria.
+- Modelo de nicho con solo 145 descargas y sin likes; la validación externa es escasa.
+- El benchmark es propio del autor y emplea métricas acústicas (energía de formantes, suelo de ruido), no evaluaciones perceptuales estandarizadas como MOS, por lo que la calidad subjetiva no está contrastada de forma independiente.
+- Riesgo de alucinación o artefactos en texto fuera de dominio: el pipeline depende de normalización de texto y transliteración de préstamos franceses; entradas no cubiertas pueden producir pronunciaciones incorrectas.
+- Cobertura limitada a dariya argelino y árabe; no está pensado para otros dialectos árabes ni para árabe estándar formal.
+- No se documentan sesgos de género o regionales más allá de las tres personas disponibles (dos masculinas, una femenina); la representación de acentos regionales argelinos puede ser desigual.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), conviene verificar las licencias de los corpus de audio de entrenamiento (oddadmix) antes de un despliegue comercial.
+- No hay variantes cuantizadas ni formatos ONNX/GGUF documentados, lo que limita el despliegue en entornos sin PyTorch.
+- El repositorio se actualizó por última vez en noviembre de 2026; no hay garantía de mantenimiento continuado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/touati-kamel/Hadra-TTS-kokoro
-- Modelo base Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
-- Dataset de audio argelino (kahwa podcast): https://huggingface.co/datasets/oddadmix/arabic-audio-collection-algerian-kahwa-postcast
-- Dataset de audio argelino (rawi): https://huggingface.co/datasets/oddadmix/arabic-audio-collection-algerian-rawi
-- Dataset de audio argelino (loubna stories): https://huggingface.co/datasets/oddadmix/arabic-audio-collection-algerian-loubna-stories
+- Modelo base: https://huggingface.co/hexgrad/Kokoro-82M
+- Dashboard de benchmark en vivo: https://hadra-kokoro-benchmark.netlify.app/
+- Dataset kahwa: https://huggingface.co/datasets/oddadmix/arabic-audio-collection-algerian-kahwa-postcast
+- Dataset rawi: https://huggingface.co/datasets/oddadmix/arabic-audio-collection-algerian-rawi
+- Dataset loubna: https://huggingface.co/datasets/oddadmix/arabic-audio-collection-algerian-loubna-stories

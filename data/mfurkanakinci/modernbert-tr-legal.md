@@ -2,108 +2,124 @@
 
 ## Resumen
 
-modernbert-tr-legal es un modelo de lenguaje enmascarado (fill-mask) especializado en turco jurídico, desarrollado por mfurkanakinci. Se obtiene mediante un ajuste de dominio (domain adaptation) sobre el modelo base ytu-ce-cosmos/modernbert-tr-base, entrenado con un objetivo de modelado de lenguaje enmascarado sobre un corpus de resoluciones judiciales turcas. El modelo conserva intactos el tokenizador, el vocabulario y la arquitectura del modelo base, por lo que puede sustituirlo directamente en cualquier pipeline existente sin cambios en el código.
+modernbert-tr-legal es un modelo de lenguaje enmascarado (fill-mask) especializado en turco juridico, desarrollado por mfurkanakinci. Se trata de un ajuste por adaptacion de dominio del modelo base ytu-ce-cosmos/modernbert-tr-base, al que se ha sometido a un preentrenamiento adicional corto con corpus de sentencias judiciales y textos legales turcos. El objetivo es cubrir una carencia concreta: el modelo base domina el turco general pero no ha visto lenguaje forense, por lo que falla en colocaciones tipicas de sentencias ("geregi gorusuldu", "dosya kapsamina gore") y en inferencias que dependen del rol procesal de las partes.
 
-La arquitectura es ModernBERT, un transformer encoder con 22 capas, 150 millones de parámetros y un vocabulario de 50.008 tokens, con una longitud de contexto de 8.192 tokens que permite procesar resoluciones judiciales largas en una sola pasada. El entrenamiento cubrió 1.570 millones de tokens procedentes de un corpus de 3.720 millones de tokens y 5,03 millones de documentos que incluye Yargıtay (Tribunal de Casación), Danıştay (Consejo de Estado), tribunales de primera instancia, tribunales regionales de apelación, otras altas cortes y legislación.
+Arquitectonicamente es un transformer encoder de tipo ModernBERT con 149,4 millones de parametros, 22 capas y un vocabulario de 50.008 tokens, manteniendo intactos tanto el tokenizador como la arquitectura del modelo base. El contexto maximo es de 8.192 tokens, lo que permite procesar resoluciones judiciales largas en una sola pasada. La licencia es Apache 2.0.
 
-Su relevancia radica en la mejora medida de la perplejidad en textos jurídicos no vistos: baja de 3,295 en el modelo base a 1,961 tras el ajuste, sin degradar el rendimiento en turco general (perplejidad 6,274 en ambos casos sobre Wikipedia). Es un modelo de encoders para comprensión y clasificación, no un generador de texto, y está pensado como base para tareas posteriores de NLP jurídico en turco.
+Su relevancia practica es acotada pero clara: sirve como componente de representacion linguistica para tareas de NLP juridico turco (clasificacion, extraccion, recuperacion), y como sustituto directo del modelo base sin cambios de codigo. El autor documenta mejoras sustanciales en perplexity sobre texto juridico no visto (de 3,30 a 1,96) sin degradacion en turco general (6,27 en ambos casos).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (transformer encoder) |
-| Parametros totales | 149.378.392 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer encoder (ModernBERT), 22 capas |
+| Parametros totales | 149.378.392 (aprox. 150 M) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | turco (tr) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16; cuantizacion no documentada por el autor) |
+| Idiomas soportados | Turco (tr) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Capas | 22 |
-| Vocabulario | 50.008 tokens |
-| Tarea | fill-mask (modelado de lenguaje enmascarado) |
+| Vocabulario | 50.008 tokens (sin cambios respecto al base) |
+| Tamano del repositorio | 0,6 GB |
+| Tarea | fill-mask (masked language modeling) |
 | Modelo base | ytu-ce-cosmos/modernbert-tr-base (revision d16b9da8) |
-| Tamano del repo | 0,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder ModernBERT de 22 capas y 150 millones de parámetros, con el tokenizador y la arquitectura idénticos a los del modelo base. El ajuste se realizó con el objetivo de modelado de lenguaje enmascarado, con una tasa de enmascaramiento del 30 % y secuencias de 1.024 tokens. Se ejecutaron 3.000 pasos con 512 secuencias por paso, tasa de aprendizaje 1e-4, 100 pasos de calentamiento, tasa constante hasta el paso 1.500 y decaimiento a cero a partir de ahí. En total, el modelo vio 1.570 millones de tokens, el 42 % aleatorio del corpus de 3.720 millones de tokens.
+El modelo es un encoder ModernBERT de 22 capas y 150 millones de parametros, con tokenizador y arquitectura identicos al base. La adaptacion de dominio consistio en un preentrenamiento adicional con objetivo de modelado de lenguaje enmascarado (MLM), con una tasa de mascara del 30 %, secuencias de 1.024 tokens, 3.000 pasos y 512 secuencias por paso. Se empleo una tasa de aprendizaje de 1e-4 con 100 pasos de calentamiento, mantenida constante hasta el paso 1.500 y posteriormente decaida hasta cero. En total, el modelo vio 1,57 mil millones de tokens, equivalentes al 42 % aleatorio de un pool de 3,72 mil millones de tokens y 5,03 millones de documentos.
 
-El corpus de entrenamiento se compone de Yargıtay (39 %), tribunales de primera instancia (21 %), Danıştay (18 %), tribunales regionales de apelación (14 %), TEDH en inglés (2 %) y el resto de otras altas cortes y legislación. Para evitar filtraciones hacia los conjuntos de evaluación se excluyeron 13.967 resoluciones y 413 artículos legales, y se descartaron resoluciones de menos de 200 caracteres y duplicados exactos. El checkpoint final se seleccionó con una regla fijada de antemano, sin mirar los resultados: entre los que no empeoraban la perplejidad en turco general, el de menor perplejidad jurídica.
+La composicion del corpus es marcadamente forense: Yargitay (39 %), juzgados de primera instancia (21 %), Danistay (18 %), tribunales regionales de apelacion (14 %), TEDH en ingles (2 %) y el resto repartido entre otros altos tribunales y legislacion. Para evitar filtraciones en la evaluacion se excluyeron 13.967 sentencias y 413 articulos legales, y se descartaron resoluciones de menos de 200 caracteres y duplicados exactos. No se documenta uso de RLHF ni DPO, algo coherente con un modelo exclusivamente encoder y de tarea fill-mask. El checkpoint final se selecciono con una regla fijada antes de ver resultados: entre los que no empeoraban la perplexity en turco general, el de menor perplexity juridica.
 
 ## Capacidades
 
-- Relleno de máscaras (fill-mask) en textos jurídicos turcos, con especial sensibilidad a la lógica procesal (por ejemplo, distinguir si el recurrente es demandante o demandado para predecir el sentido de la resolución).
-- Comprensión de lenguaje jurídico turco y de fórmulas procesales recurrentes en resoluciones judiciales.
-- Codificación de textos largos: la ventana de 8.192 tokens permite procesar resoluciones completas en una sola pasada.
-- Base para ajuste fino en tareas posteriores de NLP jurídico (clasificación, extracción, NER), al ser sustituible directamente por el modelo base.
-- No soporta tool calling ni function calling: es un encoder de fill-mask, no un modelo generativo.
-- No soporta razonamiento multi-paso ni modo de pensamiento (thinking mode).
-- No tiene capacidades de visión ni audio.
-- Capacidad multilingüe limitada al turco; el corpus incluye un 2 % de textos en inglés del TEDH, pero el modelo no está orientado a inglés.
+- Relleno de mascaras (fill-mask) en texto juridico turco: predice el token oculto en sentencias, articulos legales y resoluciones.
+- Modelado de colocaciones forenses: aprende formulas fijas del discurso judicial turco que el modelo base no reconoce.
+- Inferencia sensible al rol procesal: distingue, por ejemplo, si el recurso de casacion lo interpone la parte demandante o la demandada y ajusta la prediccion en consecuencia.
+- Representacion contextual para tareas downstream: al ser un encoder, sirve como extractor de embeddings para clasificacion, NER o recuperacion juridica.
+- Procesamiento de documentos largos: ventana de 8.192 tokens, suficiente para resoluciones extensas en una sola pasada.
+- No soporta generacion de texto libre, tool calling, agentes ni vision; es exclusivamente un modelo de relleno de mascaras.
+- Capacidad multilingue limitada al turco; el corpus incluye un 2 % de TEDH en ingles, pero el modelo no esta disenado para ese idioma.
 
 ## Casos de uso
 
-- Relleno y desambiguación de fórmulas procesales: dado un fragmento de resolución con una máscara, el modelo predice el término jurídico correcto ("gereği görüşüldü", "reddine", "kabulüne") con probabilidades calibradas, útil para normalizar plantillas de resoluciones.
-- Preentrenamiento de dominio para clasificadores jurídicos: usar los embeddings del modelo como inicialización para tareas de clasificación (tipo de resolución, materia, resultado) en lugar del modelo base, aprovechando su mejor perplejidad en textos no vistos.
-- Extracción de información de resoluciones: alimentar resoluciones completas de hasta 8.192 tokens para tareas de etiquetado de secuencia o clasificación de párrafos (por ejemplo, distinguir la opinión del tribunal de los antecedentes).
-- Búsqueda semántica en jurisprudencia: generar representaciones de resoluciones y artículos legales para motores de recuperación sobre corpus de Yargıtay, Danıştay y legislación.
-- Análisis de coherencia en resoluciones: detectar fórmulas o términos improbables en un texto jurídico mediante la perplejidad del modelo, como señal de anomalía o de error de transcripción.
-- Investigación en NLP jurídico turco: servir de referencia de ajuste de dominio con un protocolo de selección de checkpoint prefijado y métricas de perplejidad separadas para dominio y lengua general.
-- Asistencia a la redacción de borradores internos: sugerir términos en plantillas de resoluciones para revisión humana, sin sustituir la validación jurídica.
+- Clasificacion de parrafos en sentencias: usar los embeddings del encoder para determinar si un fragmento corresponde a la opinion del tribunal o a la cita de las partes, una de las tareas que el autor probo (sin mejora demostrada frente al base, pero sin degradacion).
+- Deteccion y normalizacion de citas legales: identificar referencias a articulos (TMK, TBK, TCK) y su funcion argumentativa dentro del texto, aprovechando el conocimiento del vocabulario juridico adquirido.
+- Recuperacion de jurisprudencia: generar representaciones densas de sentencias para busqueda semantica en un corpus de Yargitay o Danistay, con contexto de 8.192 tokens que evita truncar resoluciones.
+- Preprocesamiento para pipelines de analisis legal: completar o corregir terminos en documentos OCRizados o mal transcritos usando fill-mask sobre contextos juridicos.
+- Anonimizacion asistida: detectar y validar nombres, fechas y referencias en resoluciones antes de publicarlas, apoyandose en la representacion contextual del encoder.
+- Investigacion academica en NLP juridico turco: punto de partida para fine-tuning en tareas de extraccion de informacion, al estar adaptado al dominio y compartir interfaz con el base.
+- Generacion de plantillas y formularios judiciales: sugerir la formula correcta en huecos de escritos procesales ("dosya [MASK] gore"), donde el modelo muestra alta confianza en colocaciones tipicas.
 
 ## Benchmarks y rendimiento
 
-Perplejidad medida sobre 2.000 secuencias jurídicas no vistas en entrenamiento y 1.000 secuencias de Wikipedia en turco (menor es mejor):
+El autor no publica resultados en benchmarks estandar (MMLU, HumanEval, GSM8K), que ademas no aplican a un encoder fill-mask. Los datos disponibles son evaluaciones propias de perplexity y de acierto en relleno de mascaras.
 
-| Checkpoint | Hukuk (juridico) | Turco general |
+Perplexity (menor es mejor), medida sobre 2.000 secuencias juridicas no vistas y 1.000 secuencias de Wikipedia turca:
+
+| Modelo / paso | Hukuk (juridico) | Turkce general |
 |---|---|---|
-| 0 (base) | 3,295 | 6,274 |
-| 1.000 pasos | 2,103 | 6,106 |
-| 3.000 pasos (este modelo) | 1,961 | 6,274 |
+| Base (paso 0) | 3,295 | 6,274 |
+| Paso 1.000 | 2,103 | 6,106 |
+| Este modelo (paso 3.000) | 1,961 | 6,274 |
 
-Ejemplos cualitativos de fill-mask del autor (primera predicción y probabilidad):
+Relleno de mascaras en 25 frases juridicas con respuesta conocida:
 
-| Frase | Modelo base | Este modelo |
+| Metrica | Base | Este modelo |
 |---|---|---|
-| Dosya incelendi, gereği [MASK]. | yapıldı (0,76) | görüşüldü (0,82) |
-| Mahkemece davanın [MASK] karar verilmiş, hüküm davalı vekilince temyiz edilmiştir. | reddine (0,87) | kabulüne (0,99) |
-| Mahkemece davanın [MASK] karar verilmiş, hüküm davacı vekilince temyiz edilmiştir. | reddine (0,89) | reddine (0,95) |
+| Aciertos en primera prediccion | 17/25 | 23/25 |
+| Probabilidad media de la respuesta correcta | 0,66 | 0,86 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Reconstruccion de articulos legales (434 fragmentos enmascarados de 10 articulos):
+
+| Conjunto | Base | Este modelo |
+|---|---|---|
+| TMK m. 2 | 83 % | 96 % |
+| TMK m. 6 | 81 % | 90 % |
+| TBK m. 1 | 82 % | 86 % |
+| TBK m. 49 | 91 % | 98 % |
+| TBK m. 112 | 80 % | 97 % |
+| TCK m. 21 | 89 % | 90 % |
+| TCK m. 81 | 88 % | 88 % |
+| HMK m. 27 | 78 % | 99 % |
+| Anayasa m. 36 | 90 % | 97 % |
+| FSEK m. 8 | 78 % | 78 % |
+| Total | 84 % | 91 % |
+
+El autor advierte que estos articulos estaban en el corpus de entrenamiento, por lo que la cifra esta inflada. En un conjunto fuera de distribucion (tres reglamentos, dos resoluciones de la autoridad de proteccion de datos y una del organismo de competencia, 672 fragmentos) la diferencia casi desaparece: 82 % frente a 84 %, con mejora apreciable solo en la resolucion del organismo de competencia (59 % frente a 64 %).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,6 GB en fp32 (149 millones de parámetros), alrededor de 0,3 GB en fp16 y menos de 0,2 GB en cuantización de 8 bits; no se han publicado mediciones oficiales.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; A100, H100, RTX 4090, RTX 3090 o superiores ofrecen margen amplio para lotes grandes.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650, RTX 3060, RTX 4060 y superiores) e incluso en CPU para inferencia de baja carga.
-- Opciones de despliegue: transformers (pipeline fill-mask), y por tratarse de un encoder estándar, también ONNX Runtime o TorchScript; vLLM, llama.cpp, Ollama y TGI no están orientados a modelos fill-mask de este tipo y no se documentan como opciones para este modelo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: en fp32, unos 0,6 GB de pesos; en fp16, alrededor de 0,3 GB. Con overhead de activaciones para secuencias de 8.192 tokens, el consumo realista se situa en 1-2 GB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente. Una RTX 3060 (12 GB), RTX 4060, RTX 4090 o incluso una GPU integrada con suficiente memoria pueden ejecutarlo. Para lotes grandes en produccion, A100 o H100 aportan margen pero no son necesarias.
+- Cabe holgadamente en GPU consumer; tambien puede ejecutarse en CPU con latencias aceptables para inferencia por lotes.
+- Opciones de despliegue: transformers (pipeline fill-mask), Text Embeddings Inference (TEI) para servir embeddings, ONNX Runtime para optimizacion, y vLLM o TGI no estan orientados a encoders fill-mask, por lo que no son la via natural.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Por tamano (150 M de parametros) se espera un throughput alto en GPU consumer, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mfurkanakinci/modernbert-tr-legal | 149 M | 8.192 | Juridico turco (ajuste de dominio) | Apache 2.0 | Hugging Face |
-| ytu-ce-cosmos/modernbert-tr-base | 150 M | 8.192 | Turco general | no disponible en la informacion | Hugging Face |
-| Modelos BERT turcos (p. ej. bert-base-turkish) | ~110 M | 512 | Turco general | no disponible en la informacion | Hugging Face |
+| modernbert-tr-legal | 149 M | 8.192 | Juridico turco | Apache 2.0 | Hugging Face |
+| ytu-ce-cosmos/modernbert-tr-base | 149 M | 8.192 | Turco general | no disponible en la informacion | Hugging Face |
+| BERTurk (dbmdz/bert-base-turkish-cased) | 110 M | 512 | Turco general | no disponible en la informacion | Hugging Face |
+| XLM-RoBERTa base | 278 M | 512 | Multilingue | no disponible en la informacion | Hugging Face |
 
-La comparación directa con alternativas jurídicas turcas no está disponible en la información proporcionada. Frente a su modelo base, la diferencia medida es una reducción de perplejidad jurídica de 3,295 a 1,961 sin cambio en turco general (6,274), con tokenizador y arquitectura idénticos.
+Frente al modelo base, la comparativa es directa: misma arquitectura, mismo tokenizador y mismo contexto, con perplexity juridica reducida de 3,30 a 1,96 y sin perdida en turco general. Frente a BERTurk o XLM-RoBERTa, la ventaja es la ventana de 8.192 tokens y la adaptacion al dominio legal turco; la desventaja es que no hay benchmarks publicados que permitan comparar en tareas downstream estandar.
 
 ## Limitaciones y advertencias
 
-- En las tres tareas de clasificación jurídica evaluadas por el autor (distinguir si un párrafo es opinión del tribunal, función y tipo de remisión a artículo), la diferencia frente al modelo base quedó dentro de la incertidumbre de medida: no se ha demostrado que sea mejor en esas tareas, aunque tampoco peor.
-- El corpus de entrenamiento son resoluciones judiciales y puede contener datos personales; el modelo puede reproducir expresiones presentes en los textos de entrenamiento al rellenar máscaras.
-- No se entrenó mezclando texto general de turco, por lo que no debe esperarse mejor rendimiento que el modelo base en tareas no jurídicas.
-- No produce asesoramiento jurídico ni es una fuente de derecho; su uso en contextos legales requiere validación humana.
-- Es un modelo fill-mask, no generativo: no sirve para generación de texto libre, chat, tool calling ni razonamiento multi-paso.
-- Riesgo de alucinación en el sentido de predicciones plausibles pero jurídicamente incorrectas; las probabilidades altas no garantizan corrección legal.
-- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el tratamiento de datos personales en los textos de entrada recae en el usuario.
+- No es un modelo generativo: solo rellena mascaras. No puede usarse para chat, resumen, traduccion ni generacion de texto.
+- Las mejoras en tareas downstream no estan demostradas: en tres clasificadores juridicos entrenados con la misma receta, la diferencia frente al base quedo dentro del margen de error de la medicion.
+- El rendimiento decae fuera de distribucion: en reglamentos y resoluciones de organismos reguladores la mejora es marginal (82 % frente a 84 %), y en algunas resoluciones apenas hay diferencia.
+- Riesgo de reproduccion de datos personales: el corpus de entrenamiento son sentencias judiciales que pueden contener informacion personal; el modelo puede regenerar expresiones literales de los textos de entrenamiento al rellenar mascaras.
+- Sesgos: no documentados por el autor, pero el corpus esta dominado por decisiones de Yargitay y Danistay, lo que puede reflejar sesgos de esas jurisdicciones.
+- Limitacion idiomatica: disenado solo para turco; el 2 % de corpus en ingles no implica capacidad real en ese idioma.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el tratamiento de datos personales presentes en el corpus.
+- El checkpoint se selecciono con una regla fijada a priori, pero el autor reconoce que el modelo no es superior al base en todos los casos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mfurkanakinci/modernbert-tr-legal
 - Modelo base: https://huggingface.co/ytu-ce-cosmos/modernbert-tr-base
-- Repositorio del modelo base en GitHub (ModernBERT): https://github.com/AnswerDotAI/ModernBERT
-- Paper de ModernBERT: https://arxiv.org/abs/2412.13663
+- No se han encontrado en la informacion disponible papers, blogs, repositorios ni demos adicionales.

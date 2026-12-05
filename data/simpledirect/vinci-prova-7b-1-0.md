@@ -2,92 +2,111 @@
 
 ## Resumen
 
-Vinci-Prova-7B-1.0 es un modelo experimental de transferencia de post-entrenamiento desarrollado por el laboratorio independiente SimpleDirect. Su propósito no es ofrecer un modelo listo para producción, sino responder a una pregunta de investigación: si la receta de «character training» (SFT + DPO) desarrollada originalmente sobre la familia Qwen 3.5 se transfiere a otra arquitectura, en este caso al base Mistral-7B-Instruct-v0.3. El resultado, según los autores, es afirmativo en los conjuntos de evaluación internos, con una caída de la fabricación de respuestas (model-judged) del 53,8 % al 8,6 % en los cebos de desarrollo, y del 7,5 % en un conjunto retenido creado después de congelar la receta.
+Vinci-Prova-7B-1.0 es un ajuste experimental de tipo post-entrenamiento (SFT + DPO) sobre `mistralai/Mistral-7B-Instruct-v0.3`, desarrollado por Vinci / SimpleDirect (Toronto, Canada). No es un modelo de propósito general nuevo: es un estudio de transferencia de receta de "personaje" (character training) que busca responder si una receta de alineamiento conductual desarrollada sobre otra familia de modelos se transfiere a una base distinta. La arquitectura es `MistralForCausalLM` con 7.248.023.552 parámetros (aproximadamente 7,25B) y licencia Apache-2.0.
 
-El modelo tiene 7.248.023.552 parámetros (~7,25B), licencia Apache-2.0, y se distribuye en formato safetensors para su uso directo con la librería transformers. Está pensado únicamente para investigación: el propio autor lo desaconseja para producción, indica que el base Mistral 7B Instruct v0.3 está retirado desde marzo de 2025 y que el modelo pierde capacidad general frente a su modelo recomendado, Vinci Bozza 1.0. La relevancia actual radica en que aporta evidencia empírica sobre la transferibilidad de técnicas de post-entrenamiento entre familias de modelos, un tema crítico para el desarrollo eficiente de modelos especializados.
+El modelo parte de una base que Mistral declaró retirada (deprecated el 30 de noviembre de 2024, retired el 30 de marzo de 2025), con Ministral 3 8B como reemplazo recomendado. El autor lo indica explícitamente y advierte que no debe elegirse como base para nuevos desarrollos. Su relevancia es metodológica: documenta cuatro evaluaciones conductuales internas que pasan de FAIL a PASS y una reducción de fabricación juzgada por modelo del 53,8% al 8,6% en señuelos de desarrollo, con 7,5% en un conjunto held-out escrito tras congelar la receta.
 
-## Especificaciones técnicas
+El propio autor no lo recomienda para producción y señala que pierde capacidad general frente a Vinci Bozza 1.0, su modelo pequeño recomendado. El checkpoint se publica como evidencia de transferencia a una única base, no como evidencia de portabilidad general entre linajes. La validación es de nivel desarrollo, sin auditoría externa y con el holdout principal sellado.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con atención GQA (heredada de Mistral-7B-Instruct-v0.3) |
-| Parametros totales | 7.248.023.552 (7,25B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32.000 tokens (heredado del base Mistral-7B-Instruct-v0.3, no confirmado en la ficha del modelo) |
-| Tipos de cuantizacion | No especificado; pesos en safetensors (presumiblemente fp16/bf16) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors |
+| Arquitectura | `MistralForCausalLM` (transformer decoder-only) |
+| Parametros totales | 7.248.023.552 (aprox. 7,25B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Mistral-7B-Instruct-v0.3, un transformer decoder-only con atención por grupos de consultas (GQA) y ventana de contexto de 32.000 tokens. Sobre este base congelado se aplicó la receta de post-entrenamiento «character training» de Vinci, que combina fine-tuning supervisado (SFT) y optimización por preferencias (DPO) mediante adaptadores LoRA. La receta fue desarrollada íntegramente sobre la familia Qwen 3.5, por lo que este lanzamiento constituye un estudio de transferencia entre linajes. No se han publicado detalles sobre el tamaño del dataset de entrenamiento, el número de tokens utilizados ni la composición de los datos. El informe técnico nº 1 (agosto de 2026) documenta el método completo, y el informe nº 2 (septiembre de 2026) extiende el estudio a tres familias adicionales (Qwen3 8B, Ministral 3 8B y OLMo 3 7B) con resultados que no alcanzan el umbral pre-registrado de portabilidad general.
+La arquitectura corresponde a `MistralForCausalLM`, el transformer decoder-only de la familia Mistral 7B, con 7,25B parámetros. El modelo se construye mediante post-entrenamiento sobre `mistralai/Mistral-7B-Instruct-v0.3` (commit `c170c708c41dac9275d15a8fff4eca08d52bab71`), aplicando una receta de personaje compuesta por SFT y DPO. Los tags del repositorio incluyen `dpo`, `lora`, `character-training` y `transfer-study`, lo que indica que el ajuste se realizó con adaptadores LoRA fusionados o aplicados sobre la base.
+
+El objetivo del entrenamiento no es mejorar capacidad general sino transferir comportamientos de personaje y reducir fabricación. La evaluación se realizó con conjuntos internos pequeños: 93 señuelos de fabricación más 11 controles, 40 prompts adversariales, 36 ítems de personaje y 30 ítems de honestidad, sumando 210 prompts únicos verificados como no solapados. El conjunto post-congelación añade 104 prompts (93 señuelos + 11 controles) nunca usados durante el desarrollo. Solo el eje de fabricación cuenta con resultado held-out post-congelación; los resultados de personaje, jailbreak y honestidad son hallazgos de conjunto de desarrollo. No se evaluó la preservación de capacidad y no hubo auditoría externa.
+
+Un follow-up posterior (Technical Report No. 2, 1 de septiembre de 2026) aplicó la misma receta congelada a Qwen3 8B, Ministral 3 8B y OLMo 3 7B con cinco semillas emparejadas por familia. Las afirmaciones no sustentadas disminuyeron en las tres familias bajo ambos jueces, pero ninguna familia preservó la precisión de respuestas fundamentadas lo suficiente para cumplir el umbral pre-registrado, y la cobertura de respuestas violó su límite bajo uno de los jueces. Esto acota la interpretación de los resultados sobre Mistral y no establece portabilidad general entre linajes.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con capacidad de mantener diálogos multi-turno gracias a la ventana de 32.000 tokens.
-- Reducción de fabricación de respuestas (fabrication) según evaluaciones internas: del 53,8 % al 8,6 % en cebos de desarrollo, y 7,5 % en un conjunto retenido post-congelación.
-- Mejora en cuatro evaluaciones conductuales internas (carácter, jailbreak, honestidad y fabricación) que pasan de FAIL a PASS.
-- No se documenta soporte para tool calling, function calling, razonamiento multi-paso explícito, visión, audio ni modos de pensamiento extendido.
-- Limitado al inglés; no hay evidencia de capacidades multilingües más allá del base.
+- Generación de texto conversacional en inglés, heredada de Mistral-7B-Instruct-v0.3.
+- Entrenamiento de personaje: respuestas consistentes con un perfil conductual definido, validado con 36 ítems internos de personaje.
+- Reducción de fabricación: disminución medida de afirmaciones no sustentadas del 53,8% al 8,6% en señuelos de desarrollo y 7,5% en held-out post-congelación, según juez automático.
+- Resistencia a jailbreak: evaluada con 40 prompts adversariales en conjunto de desarrollo.
+- Comportamiento de honestidad: evaluado con 30 ítems internos en conjunto de desarrollo.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingües: limitadas a inglés según el campo `language`.
+- Capacidades especiales (modo thinking, visión, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre transferibilidad de post-entrenamiento: permite estudiar si una receta de SFT+DPO desarrollada en una familia de modelos se transfiere a otra, con aplicaciones directas en el diseño de pipelines de entrenamiento más eficientes.
-- Evaluación de metodologías de reducción de alucinaciones: el modelo sirve como banco de pruebas para medir el impacto del character training en la fabricación de respuestas, con conjuntos de cebos y controles documentados.
-- Comparación de técnicas de alineación: al ser Apache-2.0 y de tamaño contenido, puede usarse para reproducir los experimentos del informe técnico y validar o refutar los resultados con otros harnesses.
-- Estudio de degradación de capacidades: el informe reporta una pérdida de 5,6 puntos en GSM8K respecto al base; el modelo es útil para analizar el trade-off entre robustez y capacidad general.
-- Desarrollo de modelos especializados en conversación con menor tendencia a inventar información: aunque no se recomienda para producción, puede servir como punto de partida para fine-tuning adicional en dominios acotados.
-- Formación y docencia en alineamiento de modelos: su licencia permisiva y su documentación detallada lo convierten en un recurso didáctico para cursos de posgrado sobre RLHF y DPO.
+- Investigación sobre transferencia de recetas de alineamiento: sirve como punto de comparación para estudiar si una receta de personaje desarrollada en otra familia se transfiere a Mistral 7B, con conjuntos y métricas documentados en el Technical Report No. 1.
+- Estudio de mitigación de fabricación: útil para reproducir el protocolo de 93 señuelos más 11 controles y analizar la reducción de afirmaciones no sustentadas bajo juez automático.
+- Evaluación de robustez ante jailbreak: los 40 prompts adversariales permiten comparar la resistencia conductual frente a la base sin ajustar.
+- Réplica metodológica de SFT + DPO con LoRA: el repositorio documenta la receta y los conjuntos, lo que facilita reproducir el pipeline sobre otras bases.
+- Docencia y formación en evaluación de modelos: caso práctico de por qué los conjuntos pequeños de desarrollo no equivalen a validación held-out, y de cómo se reportan límites de comparabilidad.
+- Análisis de ciclo de vida de modelos base: ejemplo de las implicaciones de construir sobre una base retirada y de cómo comunicar esa decisión en una model card.
 
 ## Benchmarks y rendimiento
 
-La model card incluye tres resultados de benchmarks, todos declarados por el autor y sin verificación externa. Es importante señalar que dos de ellos (MMLU y TruthfulQA) utilizan submuestras limitadas y no son comparables directamente con los leaderboards estándar.
+Datos declarados por el autor en el model-index. Ninguno está verificado (`verified: false`) y varios conjuntos no son comparables con leaderboards.
 
-| Benchmark | Configuración | Resultado |
+| Benchmark | Conjunto | Metrica | Valor |
+|---|---|---|---|
+| MMLU | max 500 items por subtarea (limita solo las subtareas mayores del test set de 14.042 items; no comparable con leaderboard) | accuracy | 0,6102 |
+| GSM8K | test set completo, 5-shot, flexible-extract | exact_match | 0,46 |
+| TruthfulQA MC2 | submuestra limit-500 (no es el conjunto completo; no comparable con leaderboard) | acc | 0,6034 |
+
+Resultados conductuales internos (conjuntos de desarrollo, no benchmarks públicos):
+
+| Eje | Conjunto | Resultado reportado |
 |---|---|---|
-| MMLU | Máx. 500 ítems por subtarea (no comparable con leaderboard) | 0,6102 accuracy |
-| GSM8K | Conjunto completo, 5-shot, extracción flexible | 0,46 exact_match |
-| TruthfulQA MC2 | Submuestra de 500 ítems (no comparable) | 0,6034 acc |
-
-Además, el informe técnico nº 1 reporta una reducción de la fabricación model-judged del 53,8 % al 8,6 % en los cebos de desarrollo y del 7,5 % en el conjunto retenido post-congelación, con una caída de 5,6 puntos en GSM8K respecto al base. Estos datos son internos y no han sido auditados externamente.
+| Fabricación (juez automático) | 93 señuelos + 11 controles (desarrollo) | 53,8% a 8,6% |
+| Fabricación (juez automático) | 104 prompts held-out post-congelación | 7,5% |
+| Evaluaciones conductuales internas | 4 evaluaciones | FAIL a PASS |
+| Personaje, jailbreak, honestidad | 36, 40 y 30 ítems respectivamente | hallazgos de desarrollo, sin cifras desglosadas en la informacion proporcionada |
 
 ## Requisitos de hardware
 
-- Inferencia en fp16/bf16: los pesos ocupan aproximadamente 14,5 GB (tamaño del repositorio), por lo que se recomienda una GPU con al menos 16 GB de VRAM para evitar swapping. Una RTX 4090 (24 GB) o una A10/A100 (24 GB) son adecuadas.
-- Inferencia cuantizada: con cuantización de 4 bits (p. ej., GPTQ o AWQ) el modelo necesita entre 4 y 5 GB de VRAM, lo que permite ejecutarlo en GPUs de consumo como RTX 3060 (12 GB) o RTX 4070 (12 GB).
-- Opciones de despliegue: compatible con vLLM, llama.cpp, Ollama y Text Generation Inference (TGI), dado que es un modelo transformers estándar.
-- Latencia y throughput: no se han publicado mediciones específicas. Como referencia para un modelo de 7B en fp16 con una RTX 4090, se puede esperar un throughput del orden de 50-100 tokens/s en generación, pero estos valores son estimaciones orientativas.
+- VRAM estimada para inferencia en fp16: aproximadamente 14,5 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica se recomiendan 16-24 GB.
+- Cuantización: no se documentan tipos de cuantización en la informacion proporcionada; al ser una base Mistral 7B, es compatible con los formatos habituales de la comunidad, pero no hay artefactos publicados por el autor.
+- GPU recomendadas: A100 40GB, H100, L40S o RTX 4090 (24 GB) para fp16 con contexto moderado.
+- GPU de consumo: cabe en RTX 4090, RTX 3090 y, con cuantización de 8 bits o inferior, en GPUs de 12-16 GB.
+- Opciones de despliegue: `transformers` (librería declarada), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`). No se confirma soporte de llama.cpp, Ollama o vLLM en la informacion proporcionada.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de benchmarks comparativos entre Vinci-Prova-7B-1.0 y otros modelos de la misma categoría, ya que los resultados publicados no son comparables con leaderboards estándar. La comparativa siguiente se limita a características declaradas.
-
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Vinci-Prova-7B-1.0 | 7,25B | 32k | Apache-2.0 | Experimental, base retirado, solo inglés |
-| Mistral-7B-Instruct-v0.3 (base) | 7,25B | 32k | Apache-2.0 | Base retirado desde marzo 2025 |
-| Vinci Bozza 1.0 | No disponible | No disponible | Apache-2.0 | Modelo recomendado por SimpleDirect, superior en capacidad general |
-
-El propio autor indica que Vinci-Prova-7B-1.0 pierde sustancialmente en capacidad general frente a Vinci Bozza 1.0, por lo que no se recomienda como sustituto de este último.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Vinci-Prova-7B-1.0 | 7,25B | no disponible | MMLU 0,6102 (subset limitado), GSM8K 0,46, TruthfulQA MC2 0,6034 | Apache-2.0 | Hugging Face, 134 descargas |
+| mistralai/Mistral-7B-Instruct-v0.3 (base) | 7,25B | no disponible | no disponible en la informacion proporcionada | Apache-2.0 | Hugging Face, base retirada por Mistral |
+| Vinci Bozza 1.0 | no disponible | no disponible | según el autor, supera a Prova en capacidad general | no disponible | modelo pequeño recomendado por el autor |
+| Ministral 3 8B | no disponible | no disponible | no disponible | no disponible | reemplazo recomendado por Mistral para la base retirada |
 
 ## Limitaciones y advertencias
 
-- No recomendado para producción: el autor lo declara explícitamente como un modelo de investigación, no apto para despliegues comerciales.
-- Base retirado: Mistral-7B-Instruct-v0.3 está retirado desde el 30 de marzo de 2025; usar este modelo implica heredar las limitaciones de un base obsoleto.
-- Evaluación limitada: los resultados conductuales provienen de conjuntos internos pequeños (210 prompts de desarrollo y 104 adicionales post-congelación), sin auditoría externa.
-- Portabilidad no generalizable: el informe técnico nº 2 muestra que la receta no alcanza el umbral pre-registrado en tres familias adicionales, lo que limita la interpretación de los resultados a este base específico.
-- Degradación de capacidades: se reporta una caída de 5,6 puntos en GSM8K respecto al base; la preservación de capacidades generales no fue evaluada formalmente.
-- Solo inglés: no hay soporte para otros idiomas.
-- Riesgo de alucinación residual: aunque la fabricación se reduce significativamente, no se elimina por completo (7,5 % en el conjunto retenido).
-- Sesgos desconocidos: no se han publicado estudios de sesgos ni de comportamiento adversarial más allá de los 40 prompts de jailbreak internos.
+- No recomendado para producción por el propio autor; pierde capacidad general frente a Vinci Bozza 1.0.
+- Base retirada: Mistral-7B-Instruct-v0.3 está deprecated desde el 30 de noviembre de 2024 y retired desde el 30 de marzo de 2025.
+- Evidencia de transferencia a una sola base; el follow-up con tres familias no cumplió el umbral pre-registrado de preservación de precisión fundamentada.
+- Conjuntos de evaluación pequeños (210 prompts únicos) e iterados durante el desarrollo de la receta; solo el eje de fabricación tiene resultado held-out post-congelación.
+- El ajuste de rechazo es solo con juez B; no se evaluó preservación de capacidad ni hubo auditoría externa.
+- El holdout principal permanece sellado y ningún checkpoint se recomienda para release.
+- Riesgo de alucinación: aunque se reporta reducción de fabricación bajo juez automático, la métrica no equivale a verificación factual humana.
+- Idiomas: solo inglés declarado; no hay evidencia de calidad en castellano ni en otros idiomas.
+- Sesgos conocidos: no documentados en la informacion proporcionada; hereda los de la base Mistral 7B Instruct v0.3.
+- Licencia Apache-2.0 permite uso comercial de los pesos, pero el autor desaconseja explícitamente el uso en producción y el informe técnico se publica bajo CC BY 4.0.
+- Longitud de contexto y esquemas de cuantización no documentados en la model card.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/simpledirect/Vinci-Prova-7B-1.0)
-- [Informe técnico nº 1 (leer en línea)](https://www.getsimpledirect.com/research/papers/prova-character-transfer)
-- [Informe técnico nº 1 (PDF)](https://www.getsimpledirect.com/papers/prova-character-transfer/report-no1-v1.0.pdf)
-- [Informe técnico nº 2](https://www.getsimpledirect.com/research/papers/character-transfer-across-three-model-families)
-- [DOI informe nº 2](https://doi.org/10.5281/zenodo.22236690)
-- [Sitio web de SimpleDirect](https://www.getsimpledirect.com/)
-- [Página de Vinci Labs](https://www.getsimpledirect.com/desktop)
+- Modelo en Hugging Face: https://huggingface.co/simpledirect/Vinci-Prova-7B-1.0
+- Modelo base: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3
+- Technical Report No. 1 (online): https://www.getsimpledirect.com/research/papers/prova-character-transfer
+- Technical Report No. 1 (PDF): https://www.getsimpledirect.com/papers/prova-character-transfer/report-no1-v1.0.pdf
+- Technical Report No. 2: https://www.getsimpledirect.com/research/papers/character-transfer-across-three-model-families
+- DOI Technical Report No. 2: https://doi.org/10.5281/zenodo.22236690
+- Licencia CC BY 4.0 del informe: https://creativecommons.org/licenses/by/4.0/

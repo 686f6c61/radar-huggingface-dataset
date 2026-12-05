@@ -5,7 +5,7 @@
   "author": "mr-andrey-isachenko",
   "url": "https://huggingface.co/mr-andrey-isachenko/Tenet-24B-Mistral3.1-Unslop-v2",
   "created_at": "2026-11-23T19:18:46.000Z",
-  "updated_at": "2026-12-03T21:05:15.000Z",
+  "updated_at": "2026-12-04T19:10:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1469,
+  "downloads_30d": 1713,
   "trending_score": 0,
   "parameters": 24011361280,
   "parameters_human": "24.01B",

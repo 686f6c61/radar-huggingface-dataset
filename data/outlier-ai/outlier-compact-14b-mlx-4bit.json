@@ -102,29 +102,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Train the Next Generation of AI as a Freelancer | Outlier AI",
+      "title": "Where experts shape the future of AI | Outlier",
       "url": "https://outlier.ai/",
-      "snippet": "What is Outlier? A platform for building AI with expert human input. Discover Outlier AI, join a community for freelancers, and shape the next generation of AI."
-    },
-    {
-      "title": "Outlier-Ai/Outlier-Compact-14B-MLX-4bit - Hugging Face",
-      "url": "https://huggingface.co/Outlier-Ai/Outlier-Compact-14B-MLX-4bit",
-      "snippet": "MLX-format 4-bit quantization of Qwen/Qwen2.5-14B-Instruct for Apple Silicon (M-series). Part of the Outlier family — small, local-first models designed for consumer hardware ..."
+      "snippet": "Outlier is an expert network for PhDs, researchers and domain professionals. Bring your expertise to AI training work in your field, on …"
     },
     {
       "title": "Outlier",
-      "url": "https://app.outlier.ai/expert/login",
-      "snippet": "Welcome to Outlier Competitive pay, delivered weekly Set your own schedule Improve pre-release AI models using your existing …"
+      "url": "https://app.outlier.ai/opportunities",
+      "snippet": "General Inbound (Coding) – Join the Outlier Expert Community Highest Pay Highest Pay"
     },
     {
-      "title": "Outlier-Ai/Outlier-Compact-14B-MLX-4bit · Discussions",
-      "url": "https://huggingface.co/Outlier-Ai/Outlier-Compact-14B-MLX-4bit/discussions",
-      "snippet": "Outlier-Ai / Outlier-Compact-14B-MLX-4bit like 0 Follow Outlier 5 Text Generation MLX Safetensors 15 languages qwen2 apple-silicon mac macos metal m1 m2 m3 m4 mlx-community quantized 4bit 4-bit precision awq local-llm on-device edge-ai offline outlier outlier-app qwen2.5 qwen conversational chat instruct function-calling tool-use License:apache-2.0 Model card FilesFiles and versions xet ..."
+      "title": "Train the Next Generation of AI as an Expert| Outlier AI",
+      "url": "https://outlier.ai/faq",
+      "snippet": "What is Outlier? A platform for building AI with expert human input. Discover Outlier AI, join a community of experts and shape the …"
     },
     {
       "title": "Outlier",
       "url": "https://app.outlier.ai/en/expert/opportunities/4499019005",
-      "snippet": "Outlier aide les entreprises les plus innovantes au monde à améliorer leurs modèles d’IA en fournissant des retours humains. Êtes …"
+      "snippet": "Outlier recherche des rédacteurs talentueux maîtrisant parfaitement le français pour aider à former des modèles d’intelligence …"
+    },
+    {
+      "title": "Outlier",
+      "url": "https://app.outlier.bet/login",
+      "snippet": "Comb through a curated feed of trending picks and insights to uncover smart betting opportunities."
     }
   ]
 }

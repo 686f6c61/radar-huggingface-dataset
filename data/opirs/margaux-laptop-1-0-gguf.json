@@ -5,7 +5,7 @@
   "author": "opirs",
   "url": "https://huggingface.co/opirs/Margaux-Laptop-1.0-GGUF",
   "created_at": "2026-12-04T12:06:44.000Z",
-  "updated_at": "2026-12-04T12:07:20.000Z",
+  "updated_at": "2026-12-04T13:35:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -24,7 +24,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 190,
   "trending_score": 0,
   "parameters": 4205751296,
   "parameters_human": "4.21B",

@@ -2,105 +2,100 @@
 
 ## Resumen
 
-DepthPro2-L-ONNX es una distribución en formato ONNX del modelo de estimación de profundidad monocular métrica Depth Pro 2 Large de Apple, publicada por el usuario Petrouil. El modelo original `apple/DepthPro2-L` recibe una imagen RGB junto con su distancia focal horizontal y devuelve un mapa de profundidad en metros, sin necesidad de calibración adicional ni de múltiples vistas. Esta versión derivada empaqueta el checkpoint Large (334 M de parámetros) en cinco variantes de precisión (fp32, fp16, bf16, int8 y una mezcla de 4 bits con capas sensibles en 8 bits), todas ejecutables con ONNX Runtime.
+Depth Pro 2 L ONNX es la exportación a formato ONNX del modelo de estimación de profundidad monocular métrica DepthPro2-L desarrollado por Apple, con 334 millones de parámetros. El modelo original toma una imagen RGB junto con su longitud focal en píxeles y devuelve un mapa de profundidad en metros, sin necesidad de calibración estéreo ni de datos LiDAR. Esta conversión, publicada por el usuario independiente Petrouil, permite ejecutar el modelo fuera del ecosistema PyTorch mediante ONNX Runtime, tanto en CPU como en GPU.
 
-La característica técnica más relevante es que los grafos mantienen altura y anchura dinámicas: una misma descarga procesa un recorte de 480×352, un fotograma de 736×1280 o una imagen de 1088×1920 sin reexportar, con la única restricción de que ambos lados sean múltiplos de 32. Las variantes cuantizadas reducen el tamaño en disco hasta 3,7 veces (360 MB frente a 1339 MB del fp32) con una desviación de error relativo absoluto sobre profundidad inversa de solo 0,19 % para int8 y 1,08 % para el grafo de 4 bits mixtos, medidas sobre 300 imágenes de validación de NYUv2.
+La aportación principal de esta ficha es la cuantización: el repositorio ofrece cinco precisiones de pesos (fp32, fp16, bf16, int8 group-32 y un grafo mixto de 4 bits GPTQ con capas sensibles en 8 bits), reduciendo el tamaño en disco desde 1339 MB hasta 360 MB. Además, los grafos admiten formas dinámicas de altura y anchura (múltiplos de 32), de modo que un único archivo sirve para resoluciones de 480x640, 736x1280 y 1088x1920 sin reexportar.
 
-El interés actual de esta ficha reside en que facilita el despliegue de un modelo de profundidad métrica de referencia en entornos sin PyTorch, con contratos de tensor explícitos y validación cruzada contra datos LiDAR de exterior (KITTI) y vídeo (TUM RGB-D). Conviene subrayar que la licencia heredada es la Apple Research Licence, de uso exclusivamente no comercial.
+El paquete incluye grafos complementarios: un modelo de clip de 4 fotogramas para profundidad temporalmente consistente en vídeo y un estimador de longitud focal para imágenes sin datos EXIF. Todos los grafos superan una puerta de paridad numérica contra el modelo PyTorch original. La licencia es Apple AML R, restringida a investigación no comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red neuronal para estimación de profundidad monocular métrica (detalles internos de la arquitectura no disponibles en la información proporcionada) |
-| Parametros totales | 334 M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión; resolución dinámica con lados múltiplos de 32) |
-| Tipos de cuantizacion | fp32, fp16, bf16, int8 (por canal de salida), 4 bits GPTQ mixto con capas sensibles en 8 bits |
-| Idiomas soportados | No disponible (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | apple-amlr (Apple Research Licence, no comercial) |
-| Formato de pesos | ONNX (cinco grafos: `model.onnx`, `model_fp16.onnx`, `model_bf16.onnx`, `model_int8.onnx`, `model_w4mixed.onnx`) |
+| Arquitectura | Transformer de estimación de profundidad monocular (DepthPro2-L), exportado a ONNX |
+| Parámetros totales | 334 M |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; ventana de entrada dinámica en altura y anchura (múltiplos de 32) |
+| Tipos de cuantización | fp32, fp16, bf16, int8 group-32, 4-bit GPTQ mixto con capas sensibles en 8 bits |
+| Idiomas soportados | no disponible (modelo de visión, no lingüístico) |
+| Licencia | apple-amlr (Apple Machine Learning Research Model License), solo investigación no comercial |
+| Formato de pesos | ONNX (grafos individuales por precisión) |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no detalla la arquitectura interna del modelo original más allá de su naturaleza como estimador de profundidad monocular métrica. El modelo base `apple/DepthPro2-L` es un checkpoint de 334 M de parámetros que, a partir de una imagen RGB y su distancia focal horizontal en píxeles, produce profundidad en metros mediante la relación `depth_meters = f_px / (W · inverse_depth)`. La normalización de la entrada se aplica dentro del grafo, de modo que el usuario solo debe entregar píxeles RGB en el rango [0, 1].
+El modelo base es DepthPro2-L de Apple, un estimador de profundidad monocular métrica de 334 M de parámetros. La arquitectura procesa la imagen RGB junto con la longitud focal horizontal en píxeles (`f_px`) y produce dos salidas: profundidad inversa normalizada por focal (`inverse_depth`, con valor 0 en el infinito) y profundidad en metros (`depth_meters`, calculada como `f_px / (W · inverse_depth)`, con valor infinito en el cielo). La normalización ImageNet está integrada dentro del grafo, por lo que la entrada debe ser RGB en el rango [0, 1] sin normalizar.
 
-El trabajo de esta distribución se centra en la cuantización y exportación a ONNX, no en el entrenamiento. Cada grafo cuantizado se construye a partir del cuantizador de PyTorch y conserva exactamente los códigos producidos por este, sin una segunda recuantización. La validación incluye paridad de grafo contra el modelo PyTorch (diferencia máxima absoluta en profundidad inversa de 1,5e-5 para fp16, 1,7e-4 para bf16, 1,4e-5 para int8 y 2,3e-5 para 4 bits), transferencia a datos LiDAR de exterior (KITTI) y estabilidad temporal en vídeo (TUM RGB-D). Un detalle técnico relevante es que todos los grafos descomprimen los pesos a fp32 antes de las multiplicaciones matriciales, por lo que las variantes fp16, int8 y 4 bits no ofrecen ganancia de latencia en CPU: solo ahorran disco y memoria.
+Esta exportación no reentrena el modelo: los códigos de cuantización proceden directamente del cuantizador de PyTorch, no de una segunda recuantización. El proceso de conversión incluye formas dinámicas para altura y anchura, lo que permite variar la resolución de entrada sin reexportar el grafo. La validación de paridad se realizó sobre 300 imágenes de NYUv2, 150 fotogramas LiDAR de KITTI y 96 fotogramas de TUM RGB-D, con una metodología documentada en BENCHMARKS.md del repositorio.
 
 ## Capacidades
 
-- Estimación de profundidad monocular métrica: devuelve distancia en metros a partir de una sola imagen RGB y su focal horizontal.
-- Salida dual: profundidad inversa normalizada por focal (`inverse_depth`) y profundidad en metros (`depth_meters`), con valor `inf` en el cielo.
-- Resolución dinámica: altura y anchura libres siempre que sean múltiplos de 32, sin reexportación del grafo.
-- Ejecución en ONNX Runtime con múltiples proveedores de ejecución (CPU por defecto, configurable).
-- Incluye un driver de línea de comandos que gestiona la focal desde EXIF, el redimensionado a múltiplos de 32 y el mapeo de color.
-- Acepta grafos locales o referencias al Hub en el formato `usuario/repo:ruta/al/modelo.onnx`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
+- Estimación de profundidad monocular métrica a partir de una única imagen RGB y su longitud focal.
+- Salida dual: profundidad inversa normalizada por focal y profundidad en metros.
+- Resolución de entrada dinámica: un mismo grafo procesa 480x640, 736x1280 y 1088x1920 (altura y anchura múltiplos de 32).
+- Modo clip de 4 fotogramas para profundidad temporalmente consistente en secuencias de vídeo.
+- Estimación de longitud focal para imágenes sin metadatos EXIF (grafo `model_focal`).
+- Ejecución en CPU y GPU mediante ONNX Runtime (proveedores CPU y CUDA).
+- Cinco niveles de precisión para ajustar el equilibrio entre tamaño y exactitud.
 
 ## Casos de uso
 
-- Reconstrucción 3D y fotogrametría: el modelo proporciona profundidad métrica por píxel a partir de una sola vista, lo que permite generar nubes de puntos densas sin calibración estéreo ni sensores LiDAR, usando la variante int8 para pipelines de gran volumen.
-- Realidad aumentada y sustitución de fondo: la profundidad en metros permite colocar objetos virtuales con oclusión correcta y escala física realista; la resolución dinámica admite fotogramas de vídeo de distintas resoluciones sin reexportar el grafo.
-- Automoción y robótica móvil: la validación sobre 150 imágenes de KITTI con LiDAR real muestra que int8 altera el AbsRel absoluto en solo +0,0006 frente a fp32, lo que hace viable el despliegue en sistemas embebidos con memoria limitada.
-- Segmentación y edición de imágenes por profundidad: el mapa de profundidad sirve para separar primer plano y fondo, aplicar desenfoque selectivo o generar máscaras de oclusión en herramientas de edición.
-- Procesamiento de vídeo en tiempo real: la estabilidad temporal medida en 96 fotogramas de TUM RGB-D (fluctuación de 0,99–1,02× frente a fp32) permite usar las variantes cuantizadas en pipelines de vídeo sin introducir parpadeo apreciable.
-- Despliegue en entornos sin PyTorch: el formato ONNX con ONNX Runtime permite integrar el modelo en servicios en C++, C#, Java o Node.js, o en dispositivos de borde donde no está disponible el stack de PyTorch.
-- Generación de datos sintéticos y aumento de datos: la profundidad métrica por imagen facilita la composición de escenas sintéticas con coherencia geométrica para entrenar otros modelos de visión.
+- **Reconstrucción 3D y modelado de escenas:** el modelo proporciona profundidad métrica directamente utilizable para generar nubes de puntos o mallas a partir de fotografías, sin calibración estéreo. Es adecuado porque la salida en metros elimina la ambigüedad de escala típica de los modelos de profundidad relativos.
+- **Realidad aumentada y virtual:** inserción de objetos virtuales con oclusión correcta requiere profundidad por píxel; el grafo int8 de 420 MB puede desplegarse en dispositivos con recursos limitados manteniendo un error del 0,19 % frente a fp32.
+- **Vídeo con profundidad temporalmente consistente:** el grafo `model_clip4_int8.onnx` procesa ventanas de 4 fotogramas y reduce el parpadeo entre fotogramas (0,99–1,02x respecto a fp32 en TUM RGB-D), lo que lo hace apto para postproducción o efectos visuales.
+- **Robótica y navegación:** la profundidad métrica con formas dinámicas permite adaptar la resolución al presupuesto computacional del robot; el grafo int8 reduce el coste de inferencia manteniendo la exactitud en exteriores (variación de +0,0006 en AbsRel sobre KITTI).
+- **Procesamiento por lotes en servidores sin GPU:** al ser ONNX, el modelo se ejecuta en CPU con ONNX Runtime; el grafo fp16 de 674 MB ofrece una exactitud prácticamente idéntica a fp32 (AbsRel_inv de 0,0001) para pipelines de procesamiento masivo de imágenes.
+- **Análisis de imágenes sin EXIF:** el grafo `model_focal_fp16.onnx` (49 MB) estima la longitud focal necesaria para la profundidad métrica cuando la imagen carece de metadatos, integrándose como paso previo en el mismo pipeline.
+- **Investigación en visión por computador:** la disponibilidad de cinco precisiones con paridad verificada permite estudiar el impacto de la cuantización en tareas de profundidad sin depender de PyTorch.
 
 ## Benchmarks y rendimiento
 
-Fidelidad frente al modelo PyTorch fp32 sobre 300 imágenes de validación de NYUv2 a 480×640, con focal fija (`f_px = 484,20`). La métrica principal es el error relativo absoluto ponderado sobre profundidad inversa (`Σ|1/d̂ − 1/d| / Σ(1/d)`).
+Desviación respecto al modelo PyTorch fp32 sobre 300 imágenes de validación NYUv2 a 480x640, con longitud focal fijada en `f_px = 484.20`. La métrica principal es el error relativo absoluto ponderado sobre profundidad inversa.
 
-| Grafo | Precisión efectiva | Disco | AbsRel_inv | δ₁ | Edge F1 |
+| Archivo | Precisión | Disco | AbsRel_inv | delta1 | Edge F1 |
 |---|---|---:|---:|---:|---:|
-| `model.onnx` | fp32 | 1339 MB | 0 | 1,0000 | 1,0000 |
-| `model_fp16.onnx` | pesos fp16 → cómputo fp32 | 674 MB | 0,0001 | 1,0000 | 0,9997 |
-| `model_bf16.onnx` | pesos bf16 → cómputo fp32 | 674 MB | 0,0014 | 1,0000 | 0,9942 |
-| `model_int8.onnx` | int8 por canal de salida | 420 MB | 0,0019 | 0,9998 | 0,9966 |
-| `model_w4mixed.onnx` | GPTQ 4 bits, capas sensibles 8 bits | 360 MB | 0,0108 | 0,9963 | 0,9905 |
+| `onnx/model.onnx` | FP32 | 1339 MB | 0 | 1,0000 | 1,0000 |
+| `onnx/model_fp16.onnx` | FP16 pesos, cómputo FP32 | 674 MB | 0,0001 | 1,0000 | 0,9997 |
+| `onnx/model_bf16.onnx` | BF16 pesos, cómputo FP32 | 674 MB | 0,0014 | 1,0000 | 0,9942 |
+| `onnx/model_int8.onnx` | INT8 group-32 | 420 MB | 0,0019 | 0,9998 | 0,9966 |
+| `onnx/model_w4mixed.onnx` | GPTQ 4-bit, capas sensibles 8-bit | 360 MB | 0,0108 | 0,9963 | 0,9905 |
+| `onnx/model_clip4_int8.onnx` | INT8 group-32, ventana de 4 fotogramas | 420 MB | 0,0013* | — | — |
 
-Comprobaciones adicionales reportadas por el autor:
+\* Respecto al mismo modelo en modo clip fp32; el modo clip cambia la salida un 2–5 % respecto a fotogramas independientes, por lo que las referencias no son intercambiables.
 
-- Transferencia a exterior: sobre 150 imágenes de KITTI depth-completion (352×1216, LiDAR real), int8 cambia el AbsRel absoluto en +0,0006 y la receta de 4 bits en −0,0005 frente a fp32 (0,0714).
-- Vídeo: sobre 96 fotogramas de TUM RGB-D, las variantes cuantizadas modifican el parpadeo entre fotogramas en 0,99–1,02× respecto a fp32.
-- Latencia fp32 a 480×640 en una GTX 1080 Ti: 0,22 s, con un pico de VRAM de 1,5 GB (dato truncado en la información disponible).
-
-No se han publicado resultados de benchmarks comparativos con otros modelos de profundidad en la información disponible.
+Validación adicional: en 150 imágenes de completado de profundidad KITTI (352x1216, LiDAR real), int8 varía el AbsRel absoluto frente a la verdad terreno en +0,0006 y la receta de 4 bits en −0,0005 respecto a fp32 (0,0714). En 96 fotogramas de TUM RGB-D, los pesos cuantizados modifican el parpadeo entre fotogramas en 0,99–1,02x respecto a fp32. La paridad agrupada con el grafo fuente es de 0,0001 (fp16), 0,0014 (bf16), 0,0027 (int8) y 0,0103 (4-bit) sobre 12 imágenes NYU.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp32 a 480×640 el pico medido es de 1,5 GB en una GTX 1080 Ti; las variantes int8 (420 MB de pesos) y 4 bits (360 MB) reducen el uso de memoria proporcionalmente al tamaño de los pesos.
-- GPU recomendadas: el autor reporta mediciones en una GTX 1080 Ti; por tamaño del modelo (334 M de parámetros) cabe holgadamente en GPUs de consumo como RTX 3060, RTX 4060, RTX 4090 o superiores.
-- Cabe en GPU de consumo: sí, con margen amplio en todas las variantes, incluidas las de mayor resolución.
-- Opciones de despliegue: ONNX Runtime (CPU o GPU), con driver de línea de comandos incluido en el repositorio; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo de visión.
-- Latencia y throughput: 0,22 s por imagen a 480×640 en fp32 sobre GTX 1080 Ti; las variantes cuantizadas no mejoran la latencia en CPU porque descomprimen a fp32 antes de las multiplicaciones matriciales. No se proporcionan cifras de throughput.
+- **VRAM estimada:** el grafo int8 de 420 MB requiere aproximadamente 1–2 GB de VRAM para inferencia a resoluciones moderadas; el fp32 de 1339 MB requiere del orden de 3–4 GB. Las cifras exactas dependen de la resolución de entrada y del proveedor de ejecución.
+- **GPU recomendadas:** cualquier GPU con soporte CUDA para ONNX Runtime; para producción a alta resolución se recomiendan A100, H100 o RTX 4090. El grafo int8 cabe holgadamente en GPUs de consumo como RTX 3060 o superiores.
+- **Consumer GPU:** sí, el grafo int8 (420 MB) y el mixto de 4 bits (360 MB) caben en cualquier GPU de consumo con 4 GB o más de VRAM.
+- **Opciones de despliegue:** ONNX Runtime (CPU y CUDA), con los proveedores `CPUExecutionProvider` y `CUDAExecutionProvider`. No se mencionan integraciones con vLLM, llama.cpp ni Ollama, al no ser un modelo de lenguaje.
+- **Latencia y throughput:** no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con otros modelos de estimación de profundidad monocular en la información proporcionada. A continuación se comparan únicamente las variantes internas de esta distribución:
-
-| Variante | Parámetros | Resolución | Licencia | Tamaño en disco | Disponibilidad |
+| Modelo | Parámetros | Contexto/entrada | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| DepthPro2-L-ONNX (int8) | 334 M | Dinámica, múltiplos de 32 | apple-amlr (no comercial) | 420 MB | Hugging Face |
-| DepthPro2-L-ONNX (fp32) | 334 M | Dinámica, múltiplos de 32 | apple-amlr (no comercial) | 1339 MB | Hugging Face |
-| DepthPro2-L-ONNX (4 bits mixtos) | 334 M | Dinámica, múltiplos de 32 | apple-amlr (no comercial) | 360 MB | Hugging Face |
+| DepthPro2-L ONNX (este) | 334 M | Dinámica (múltiplos de 32) | apple-amlr (no comercial) | Hugging Face, ONNX | Cinco precisiones, grafos de vídeo y focal |
+| DepthPro2-L (original) | 334 M | Dinámica | apple-amlr (no comercial) | Hugging Face, PyTorch | Referencia fp32; requiere PyTorch |
+| Otros modelos de profundidad monocular | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Licencia Apple Research Licence: uso exclusivamente no comercial; cualquier despliegue en producción con fines comerciales requiere autorización expresa de Apple.
-- La precisión de la profundidad depende críticamente de la focal horizontal `f_px`; una focal incorrecta escala linealmente todo el mapa de profundidad.
-- La entrada debe tener altura y anchura múltiplos de 32; resoluciones no conformes requieren redimensionado previo y ajuste proporcional de `f_px`.
-- Las variantes cuantizadas no reducen la latencia en CPU: todos los grafos descomprimen a fp32 antes de las multiplicaciones matriciales.
-- El grafo de 4 bits mixtos presenta una desviación de 1,08 % en AbsRel_inv y un Edge F1 de 0,9905, aceptable para muchas aplicaciones pero no para pipelines que exijan la referencia exacta.
-- Riesgo de alucinación geométrica en regiones sin textura, superficies reflectantes o escenas con iluminación adversa; no se documentan sesgos específicos en la información disponible.
-- El modelo devuelve `inf` en el cielo, lo que exige manejo explícito de valores no finitos en los consumidores de la salida.
-- No se han publicado datos sobre sesgos demográficos, geográficos o de otro tipo en la información disponible.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción por terceros.
+- **Licencia restrictiva:** los pesos son una obra derivada bajo la Apple Machine Learning Research Model License, limitada a investigación y uso académico no comercial. No se permite uso comercial sin licencia adicional de Apple.
+- **No es un modelo lingüístico:** no procesa texto ni idiomas; la fila de idiomas no aplica y se indica como no disponible.
+- **Dependencia de la longitud focal:** la precisión métrica depende de un `f_px` correcto; si se estima mal (por ejemplo, con el grafo focal en imágenes sin EXIF), la profundidad en metros se desvía proporcionalmente.
+- **Resolución restringida:** altura y anchura deben ser múltiplos de 32; el pipeline debe redimensionar y ajustar `f_px` en consecuencia.
+- **Modo clip no intercambiable:** las salidas del modo clip de 4 fotogramas difieren un 2–5 % de los fotogramas independientes, por lo que no deben compararse directamente.
+- **Riesgo de alucinación en profundidad:** en regiones sin textura, superficies reflectantes o el cielo, el modelo puede producir estimaciones erróneas; la salida `depth_meters` es infinita en el cielo por diseño.
+- **Exportación independiente:** este port no está respaldado por Apple; la paridad se verificó contra el modelo PyTorch, pero no hay garantía de soporte oficial.
+- **Sesgos del dataset:** el modelo se entrena con datos de escenas principalmente urbanas e interiores (NYUv2, KITTI); su comportamiento en dominios muy distintos no está documentado en esta ficha.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Petrouil/DepthPro2-L-ONNX
+- Repositorio Hugging Face: https://huggingface.co/Petrouil/DepthPro2-L-ONNX
 - Modelo base: https://huggingface.co/apple/DepthPro2-L
-- Metodología de benchmarks: `BENCHMARKS.md` en el repositorio
-- Paper de referencia (arXiv): arXiv:2611.26603
-- Licencia: `LICENSE` en el repositorio
+- Documentación de benchmarks: BENCHMARKS.md (en el repositorio)
+- Script de ejemplo: example.py (en el repositorio)
+- Licencia: LICENSE (en el repositorio)
+- Paper de referencia: arXiv:2611.26603

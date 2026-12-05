@@ -2,86 +2,87 @@
 
 ## Resumen
 
-`eakonn705/short-ja-7b` es un modelo de lenguaje publicado en Hugging Face por el usuario eakonn705 bajo licencia Apache 2.0. Por el identificador se deduce que se trata de un modelo de aproximadamente 7.000 millones de parametros orientado a japones ("ja"), aunque la model card publicada no aporta ninguna descripcion funcional, arquitectonica ni de entrenamiento: el README se limita a la declaracion de licencia. El repositorio no registra descargas ni "likes" y fue creado y actualizado en la misma fecha (28 de noviembre de 2026), lo que sugiere una publicacion reciente y sin validacion por parte de la comunidad.
+short-ja-7b es un ajuste fino mediante LoRA del modelo japonés llm-jp-3-7.2b-instruct3, desarrollado por el usuario eakonn705. Su objetivo es responder en japonés coloquial y con formatos breves, alejándose del estilo más formal o extenso del modelo base. El modelo conserva la arquitectura y el tamaño del original (7.292 millones de parámetros) y se distribuye con licencia Apache 2.0.
 
-La relevancia de esta ficha es, por tanto, principalmente cautelar: se trata de un artefacto con metadatos minimos del que no se puede verificar el linaje, la composicion del dataset ni el rendimiento. Cualquier evaluacion rigurosa exige inspeccionar los pesos, el tokenizador y la configuracion del repositorio antes de considerarlo para uso en produccion. En el momento de redactar esta ficha no hay informacion publica sobre arquitectura, contexto, cuantizaciones ni idiomas soportados mas alla de la inferencia por el nombre.
+El modelo resuelve un problema concreto de estilo: muchos asistentes en japonés producen respuestas largas y enciclopédicas cuando el usuario espera una contestación conversacional y directa. El ajuste se ha realizado sobre un dataset propio (short_ja_dataset) orientado a ese registro coloquial y breve. La model card advierte explícitamente de que debe desactivarse el modo de razonamiento (Reasoning) durante el uso, lo que sugiere que el modelo base incorpora algún mecanismo de pensamiento que aquí resulta contraproducente.
 
-Dado que la model card esta practicamente vacia, los apartados tecnicos siguientes reflejan en su mayoria "no disponible". Se recomienda tratar el modelo como no evaluado hasta disponer de pruebas propias.
+Se trata de un modelo pequeño (7B), pensado para inferencia local o en entornos con recursos limitados, y distribuido en formato GGUF, lo que facilita su despliegue con llama.cpp y herramientas compatibles. Su relevancia es acotada: es un ajuste de nicho para conversación breve en japonés, no un modelo de propósito general ni un lanzamiento con benchmarks publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere un transformer decoder-only de ~7B; sin confirmar) |
-| Parametros totales | no disponible (el identificador indica 7B; sin confirmar) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer decoder-only (heredada de llm-jp-3-7.2b-instruct3); detalles internos no disponibles |
+| Parametros totales | 7.292.063.744 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no se listan pesos GGUF, AWQ ni GPTQ en la informacion proporcionada) |
-| Idiomas soportados | no disponible (el sufijo "ja" sugiere japones; sin confirmar) |
+| Tipos de cuantizacion | GGUF (el repo incluye pesos en formato GGUF); niveles concretos no disponibles |
+| Idiomas soportados | japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni otros) |
+| Formato de pesos | GGUF (repo de 7,8 GB); safetensors no incluidos en el repo |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El identificador `short-ja-7b` sugiere un modelo de aproximadamente 7.000 millones de parametros especializado o ajustado para japones, pero no hay confirmacion de si se trata de un transformer decoder-only denso, de una variante MoE, de un fine-tuning sobre una base existente o de un entrenamiento desde cero. Tampoco se indica el tokenizador utilizado, algo especialmente relevante en japones, donde la eleccion entre tokenizacion por caracteres, subpalabras o SentencePiece con vocabulario adaptado condiciona fuertemente la eficiencia y la calidad.
+El modelo parte de llm-jp-3-7.2b-instruct3, un transformer decoder-only de 7.292 millones de parámetros desarrollado por el proyecto LLM-jp. Sobre esa base se aplicó un ajuste fino con LoRA, técnica que congela los pesos originales y entrena adaptadores de bajo rango, lo que reduce el coste computacional del entrenamiento y permite preservar el conocimiento del modelo original. No se especifican en la información disponible el rango de LoRA, la tasa de aprendizaje ni el número de pasos.
 
-Respecto a los datos de entrenamiento, no hay informacion sobre el numero de tokens, la composicion del corpus, el uso de RLHF, DPO u otras tecnicas de alineamiento, ni sobre innovaciones como decodificacion especulativa o atencion lineal. El sufijo "short" podria aludir a un contexto corto, a un entrenamiento orientado a respuestas breves o a un recorte del vocabulario, pero se trata de especulacion sin respaldo documental. No se debe asumir ninguna de estas hipotesis sin inspeccionar `config.json`, `tokenizer_config.json` y los pesos del repositorio.
+El dataset de ajuste es short_ja_dataset (publicado por separado por el mismo autor), orientado a respuestas breves en japonés coloquial. No se detalla su composición, número de ejemplos ni si hubo fases de RLHF o DPO. La model card indica que el modelo base incorpora un modo de razonamiento que debe desactivarse en inferencia, pero no se documenta la innovación técnica subyacente ni si el ajuste LoRA afecta a ese comportamiento.
 
 ## Capacidades
 
-- Generacion de texto: no verificada; no hay ejemplos, demos ni descripcion de capacidades en la model card.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling / function calling: no disponible; no se menciona en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el identificador sugiere foco en japones, sin confirmar.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Multimodalidad: no disponible.
+- Generación de texto conversacional en japonés con registro coloquial y respuestas breves.
+- Estilo de respuesta cercano y directo, orientado a explicaciones sencillas (el ejemplo de la model card ilustra una explicación cotidiana sobre por qué las personas discuten).
+- Conversación multi-turno (etiqueta conversational en Hugging Face).
+- Compatible con endpoints de inferencia (etiqueta endpoints_compatible).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso; de hecho, se recomienda desactivar el modo de razonamiento.
+- No se documentan capacidades de visión, audio ni multimodalidad.
+- Capacidad multilingüe limitada al japonés según la model card.
 
 ## Casos de uso
 
-- Evaluacion interna de modelos japoneses: el modelo puede servir como candidato a comparar frente a bases japonesas consolidadas, pero solo tras ejecutar pruebas propias de perplejidad en japones y de calidad generativa, dado que no hay benchmarks publicados.
-- Prototipado de asistentes conversacionales en japones: si los pesos confirman un modelo de ~7B, podria desplegarse en una GPU consumer para experimentar con dialogos en japones, siempre con validacion humana de las respuestas.
-- Fine-tuning supervisado sobre dominio propio: la licencia Apache 2.0 permite derivados y uso comercial, por lo que el modelo podria actuar como base para ajustes con datos propios en japones, previa comprobacion de que la tokenizacion maneja adecuadamente el texto de entrada.
-- Investigacion sobre tokenizacion y eficiencia en japones: resulta un artefacto util para estudiar como un modelo de ~7B maneja la segmentacion de texto japones frente a alternativas con vocabularios mas amplios.
-- Experimentos de cuantizacion: si los pesos estan en safetensors y el modelo es denso de ~7B, podria convertirse a GGUF o AWQ para medir la degradacion de calidad en japones con 4 y 8 bits.
-- Docencia y talleres de despliegue: al ser un repositorio pequeno y con licencia permisiva, puede emplearse en ejercicios de carga de modelos, inferencia local y evaluacion comparativa, dejando claro al alumnado que no hay garantias de calidad.
-- Uso como linea base negativa en evaluaciones: dado el vacio documental, es util como ejemplo de practicas de publicacion deficientes en model cards y como caso de estudio de riesgos de adopcion sin validacion.
+- Asistentes conversacionales en japonés para atención al usuario: el modelo está ajustado para respuestas breves y coloquiales, lo que encaja en chats de soporte donde se busca cercanía y concisión en lugar de respuestas enciclopédicas.
+- Aplicaciones de mensajería y bots de comunidad: su registro informal permite integrarlo en canales donde el tono formal del modelo base resultaría artificial.
+- Generación de respuestas para foros o redes sociales en japonés: útil para borradores rápidos de contestaciones con tono natural.
+- Educación y divulgación sencilla: el ejemplo de la model card muestra su idoneidad para explicar conceptos cotidianos con lenguaje llano a audiencias no técnicas.
+- Prototipado local de asistentes en japonés: al distribuirse en GGUF y con 7B de parámetros, puede ejecutarse en hardware de consumo para pruebas de concepto.
+- Filtrado o reformulación de texto largo a estilo breve: puede emplearse para condensar explicaciones en japonés a un registro coloquial y directo.
+- Componente de pipelines conversacionales en productos de nicho para el mercado japonés, donde el estilo informal es un requisito de producto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K, JGLUE, JCommonsenseQA ni de ninguna otra evaluacion, ni comparaciones con modelos de referencia.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo denso de ~7B, en FP16 se necesitarian aproximadamente 14 GB solo para pesos, mas overhead de activaciones y cache KV; en cuantizacion de 8 bits, unos 7-8 GB; en 4 bits, unos 4-5 GB. Estas cifras son estimaciones genericas y no estan confirmadas para este modelo concreto.
-- GPU recomendadas: no disponible. Para un denso de ~7B en FP16 seria razonable una A100 40 GB, H100 o L40S; en consumer, una RTX 4090 (24 GB) o RTX 3090 (24 GB) permitirian FP16 con margen limitado segun contexto.
-- Compatibilidad con GPU consumer: probable si el modelo es denso de ~7B y se cuantiza a 4 u 8 bits, pero no confirmado.
-- Opciones de despliegue: no disponible. No se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI; habria que verificar el formato de pesos antes de asumir cualquiera de ellas.
+- VRAM estimada: para 7.292 millones de parámetros, en FP16 se requieren aproximadamente 14,6 GB; en cuantizaciones GGUF de 8 bits, en torno a 8 GB; en 4 bits, alrededor de 4-5 GB (estimaciones generales, no verificadas para este modelo concreto).
+- GPU recomendadas: A100 o H100 para inferencia en precisión completa y alto throughput; RTX 4090 (24 GB) para FP16 sin problema; RTX 3090/4080 para cuantizaciones de 8 bits.
+- GPU de consumo: sí cabe en GPUs de consumo con 8 GB o más usando cuantizaciones GGUF de 4-8 bits; en 4 bits podría ejecutarse en GPUs de 6 GB con contexto reducido.
+- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; vLLM y TGI requerirían pesos en safetensors, no incluidos en el repo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificables de este modelo (parametros confirmados, contexto, benchmarks), por lo que una comparativa cuantitativa con alternativas japonesas de ~7B no es posible con rigor. A modo de contexto, los modelos japoneses de referencia en ese rango de tamano suelen incluir variantes ajustadas de bases abiertas con contextos de 4K a 32K tokens y licencias permisivas, pero no se aportan cifras de este repositorio para contrastarlas.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| short-ja-7b | 7.292 M | no disponible | Apache 2.0 | GGUF | Ajuste LoRA para japonés coloquial breve |
+| llm-jp-3-7.2b-instruct3 (base) | 7.292 M | no disponible | no disponible en esta ficha | safetensors | Modelo base, estilo más formal y extenso |
+| Otros modelos japoneses de ~7B (p. ej. variantes de llm-jp-3) | ~7B | variable | variable | safetensors/GGUF | Alternativas de la misma familia; datos concretos no disponibles |
 
-| Modelo | Parametros | Contexto | Licencia | Datos publicos |
-|---|---|---|---|---|
-| eakonn705/short-ja-7b | no disponible (~7B por el nombre) | no disponible | Apache 2.0 | Practicamente nulos |
-| Alternativas japonesas de ~7B | no disponible en esta ficha | no disponible | Variable | No comparadas por falta de datos del modelo principal |
+No se dispone de datos de rendimiento comparativo (benchmarks) para establecer diferencias cuantitativas con alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay descripcion de arquitectura, datos, alineamiento ni evaluacion, lo que impide auditar el modelo.
-- Riesgo elevado de alucinacion y de comportamiento impredecible: sin informacion sobre RLHF/DPO ni evaluaciones, no se puede estimar la fiabilidad de las respuestas.
-- Sesgos desconocidos: al no documentarse la composicion del corpus, no es posible evaluar sesgos de genero, nacionalidad, religion u otros.
-- Idiomas no confirmados: el sufijo "ja" sugiere japones, pero se desconoce si el modelo maneja otros idiomas o si su rendimiento en japones es aceptable.
-- Contexto desconocido: no se puede planificar su uso en tareas que requieran ventanas largas sin verificar `config.json`.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero la licencia no garantiza la calidad ni la legalidad de los datos de entrenamiento subyacentes, que no se documentan.
-- Repositorio sin traccion: cero descargas y cero "likes" en el momento de la consulta, sin issues ni discusiones que permitan inferir experiencia de uso.
-- Fecha de creacion futura respecto a la redaccion habitual de fichas: conviene verificar la integridad del repositorio y la autoria antes de cualquier adopcion.
-- Recomendacion: no usar en produccion sin una evaluacion propia (perplejidad en japones, pruebas de seguridad, verificacion de tokenizador y de pesos) y sin comparar con bases japonesas establecidas.
+- Sesgos: no documentados; al ser un ajuste sobre un dataset propio y no público en detalle, no puede evaluarse la representatividad del corpus.
+- Alucinación: riesgo presente como en cualquier modelo de 7B; el estilo coloquial y breve puede aumentar la confianza aparente de afirmaciones incorrectas.
+- Contexto: longitud de contexto no disponible; probablemente heredada del modelo base, pero sin confirmación.
+- Idioma: entrenado y ajustado para japonés; el rendimiento en otros idiomas no está garantizado.
+- Licencia: Apache 2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base llm-jp-3-7.2b-instruct3, cuya licencia no se detalla en esta ficha.
+- Modo de razonamiento: la model card exige desactivarlo durante el uso; ignorar esta advertencia puede degradar la calidad de las respuestas.
+- Madurez: modelo con 132 descargas y 0 likes en el momento de la consulta; sin benchmarks ni validación externa, no recomendable para producción crítica sin evaluación propia.
+- Formato: solo se distribuye en GGUF; no hay safetensors en el repo, lo que limita el uso con frameworks que requieren ese formato.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/eakonn705/short-ja-7b
-- No se han encontrado en la informacion proporcionada papers, blogs, repositorios de codigo ni demos adicionales.
+- Hugging Face: https://huggingface.co/eakonn705/short-ja-7b
+- Modelo base: https://huggingface.co/llm-jp/llm-jp-3-7.2b-instruct3
+- Dataset de ajuste: https://huggingface.co/datasets/eakonn705/short_ja_dataset

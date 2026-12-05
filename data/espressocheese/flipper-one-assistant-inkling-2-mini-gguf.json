@@ -5,7 +5,7 @@
   "author": "espressocheese",
   "url": "https://huggingface.co/espressocheese/flipper-one-assistant-inkling-2-mini-gguf",
   "created_at": "2026-12-01T06:24:29.000Z",
-  "updated_at": "2026-12-03T18:17:54.000Z",
+  "updated_at": "2026-12-05T07:16:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -18,7 +18,7 @@
     "escalation-model",
     "cpu",
     "tool-calling",
-    "kali-linux",
+    "debian",
     "quantization",
     "work-in-progress",
     "base_model:thinkingmachines/Inkling-2-Mini",
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 283,
+  "downloads_30d": 1892,
   "trending_score": 0,
   "parameters": 26070390272,
   "parameters_human": "26.07B",
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "espressocheese/delphyn-mini-antarctic",
+  "renamed_at": "2026-12-05T07:44:00.518Z",
   "benchmarks": [],
   "sources": []
 }

@@ -71,7 +71,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 147,
+  "downloads_30d": 150,
   "trending_score": 0,
   "parameters": 35951822704,
   "parameters_human": "35.95B",
@@ -91,16 +91,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "kataguru/Kataguru-Sceptic-35B-A3B-v3.1 · Hugging Face",
-      "url": "https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-v3.1",
-      "snippet": "Kataguru-Sceptic-35B-A3B-v3.1 is a bilingual (English & Finnish) 35-billion parameter (3B active parameters per token, 254 active routed experts per layer + 2 reserved expert slots#254 & #255 for modular enterprise specialization, -387M fewer parameters than standard 256-expert Qwen3.5 MoE) multimodal Mixture-of-Experts flagship model."
-    },
-    {
-      "title": "Kataguru-Sceptic-35B-A3B-v2.6-NVFP4 - Hugging Face",
-      "url": "https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-v2.6-NVFP4",
-      "snippet": "Kataguru-Sceptic-35B-A3B-v2.6-NVFP4 is a bilingual (English & Finnish) 35-billion parameter (3B active parameters per token, 254 routed experts per layer) multimodal Mixture-of-Experts (MoE) model quantized to NVIDIA Blackwell NVFP4 (compressed-tensors) with synchronized w13 (gate_proj + up_proj) weight_global_scale across all 10,160 routed experts."
-    }
-  ]
+  "sources": []
 }

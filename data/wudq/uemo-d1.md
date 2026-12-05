@@ -2,50 +2,51 @@
 
 ## Resumen
 
-UEmo-D1 es un modelo de reconocimiento multimodal de emociones presentado como implementación oficial del artículo "UEmo-D1: An Efficient and Calibrated Decision Model for Unified Multimodal Emotion Recognition", publicado por el autor wudq. Se trata de un ajuste fino del modelo Qwen/Qwen2.5-Omni-3B orientado a una tarea de clasificación cerrada: dado un contenido multimodal (texto, imagen, audio o vídeo con audio) y una lista de opciones candidatas de emoción, el modelo devuelve la letra correspondiente a la opción seleccionada, con probabilidades calibradas opcionalmente.
+UEmo-D1 es un modelo de reconocimiento de emociones multimodal desarrollado por el autor wudq, presentado en el articulo "UEmo-D1: An Efficient and Calibrated Decision Model for Unified Multimodal Emotion Recognition". Se construye como un ajuste fino del modelo Qwen2.5-Omni-3B y se publica como un checkpoint de inferencia autocontenido que incluye el decodificador de texto, el codificador visual, el codificador de audio y los parametros de bajo rango entrenados, de modo que no requiere descargar el modelo base por separado.
 
-El modelo conserva los componentes del Qwen2.5-Omni-3B original (decodificador de texto, codificador visual y codificador de audio) e incorpora parámetros de bajo rango entrenados para la tarea de decisión emocional. El checkpoint publicado es autocontenido (9,5 GB) e incluye todo lo necesario para inferencia, sin requerir la descarga del modelo base por separado. Los parámetros de bajo rango se mantienen sin fusionar en su precisión original para preservar las salidas validadas.
+El modelo no genera texto libre: su funcion es actuar como un clasificador de decisiones. Recibe contenido multimodal (texto, imagen, audio y video con audio), una instruccion y un conjunto de entre 1 y 26 opciones candidatas, y devuelve unicamente la letra de la opcion seleccionada. Ademas, expone probabilidades calibradas sobre las opciones validas mediante un softmax con temperatura fija de 1,0790077648040843 aplicado a los logits de las letras candidatas.
 
-Su relevancia radica en el enfoque de "modelo de decisión": en lugar de generar texto libre, el modelo reformula el reconocimiento emocional como una selección entre opciones (hasta 26), aplicando una temperatura fija de 1,079 sobre los logits de las letras válidas para obtener probabilidades calibradas. Está validado en Linux con Python 3.12, CUDA y FlashAttention 2 sobre una NVIDIA RTX 4090, y su licencia Qwen Research restringe el uso a investigación y evaluación no comercial.
+Con 4.733.398.016 parametros totales y un tamano de repositorio de 9,5 GB, el modelo resulta relevante para tareas de reconocimiento emocional donde se necesita una salida discreta, calibrada y reproducible en lugar de texto generativo. Su licencia es la Qwen Research License, lo que restringe el uso a investigacion y evaluacion no comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal derivado de Qwen2.5-Omni-3B (decodificador de texto, codificador visual y codificador de audio) con atención bidireccional sobre el prefijo de entrada y parámetros de bajo rango entrenados |
-| Parametros totales | 4.733.398.016 (según safetensors) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer multimodal derivado de Qwen2.5-Omni-3B (decodificador de texto, codificador visual y codificador de audio) con parametros de bajo rango sin fusionar y atencion bidireccional sobre el prefijo de entrada |
+| Parametros totales | 4.733.398.016 |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el checkpoint se distribuye en safetensors en precisión original; los parámetros de bajo rango no se fusionan) |
+| Tipos de cuantizacion | no disponible (el checkpoint se distribuye con los parametros de bajo rango en su precision original) |
 | Idiomas soportados | en, zh |
-| Licencia | qwen-research (Qwen Research License); uso no comercial para investigación y evaluación, uso comercial requiere autorización del licenciante upstream |
-| Formato de pesos | safetensors (con código personalizado, `trust_remote_code=True`) |
+| Licencia | Qwen Research License (uso no comercial para investigacion o evaluacion; uso comercial requiere autorizacion del licenciante original) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-UEmo-D1 parte de Qwen2.5-Omni-3B, un modelo multimodal que combina un decodificador de texto con codificadores especializados para visión y audio. Sobre esa base, el autor entrena parámetros de bajo rango (LoRA) para la tarea de decisión emocional, manteniéndolos sin fusionar en el checkpoint publicado. Una diferencia técnica clave respecto al uso convencional de Qwen es que UEmo-D1 aplica atención bidireccional sobre el prefijo de entrada completo, lo que exige usar el cargador incluido en el repositorio en lugar de cargar los pesos como un modelo causal estándar de Qwen.
+UEmo-D1 parte de Qwen2.5-Omni-3B, un modelo multimodal que combina un decodificador de texto con codificadores especializados para vision y audio. Sobre esa base se anaden parametros de bajo rango entrenados que se mantienen sin fusionar en su precision original para preservar las salidas validadas del modelo. Una particularidad tecnica importante es que el modelo aplica atencion bidireccional sobre el prefijo completo de entrada, por lo que no debe cargarse como un modelo causal Qwen convencional: es necesario usar el cargador incluido con `trust_remote_code=True` y la version fijada de Transformers.
 
-El entrenamiento se orienta a una formulación de elección cerrada: el contenido multimodal, una instrucción y entre 1 y 26 opciones únicas se ensamblan en una plantilla compartida, y el modelo aprende a emitir únicamente la letra de la opción elegida. La calibración de probabilidades se realiza leyendo los logits del siguiente token para las letras válidas y aplicando un softmax con temperatura fija de 1,0790077648040843, aplicada exactamente una vez. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO; el autor indica explícitamente que los estados del optimizador, los datos de entrenamiento, los datos de evaluación, los checkpoints intermedios y los componentes de generación de voz no están incluidos en el repositorio.
+El proceso de inferencia ensambla el contenido multimodal, la instruccion y las opciones candidatas en una plantilla comun de decision, y el modelo emite la letra de la opcion elegida. La calibracion se realiza leyendo los logits del siguiente token correspondientes a las letras validas y aplicando un softmax con temperatura fija de 1,0790077648040843 exactamente una vez. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. El repositorio no incluye estados del optimizador, datos de entrenamiento, datos de evaluacion, checkpoints intermedios ni componentes de generacion de voz.
 
 ## Capacidades
 
-- Reconocimiento de emociones multimodal: procesa texto, imágenes (por ejemplo, rostros), audio (voz) y vídeo con audio emparejado.
-- Clasificación por elección cerrada: selecciona una opción entre 1 y 26 candidatas proporcionadas por el usuario y devuelve la letra correspondiente, no un identificador global fijo de emoción.
-- Salida de probabilidades calibradas: con la opción `--probabilities` devuelve la etiqueta seleccionada y las probabilidades calibradas por opción.
-- Soporte de contexto previo: permite añadir un objeto `context` con sus propias listas de texto, imagen, audio y vídeo antes del objetivo.
-- Procesamiento de audio completo: retiene el audio íntegro, lo convierte a mono a 16 kHz y muestrea vídeo a 2 FPS, con presupuestos de píxeles de 448² para imagen y 224² para vídeo.
-- Multilingüe limitado: inglés y chino.
-- No soporta tool calling, function calling, agentes ni generación de texto libre; es un modelo de extracción de características y decisión, no un generador conversacional.
+- Reconocimiento de emociones a partir de texto, imagen, audio y video con audio emparejado.
+- Clasificacion por opciones: acepta entre 1 y 26 opciones candidatas unicas y devuelve la letra correspondiente, no un identificador global fijo de emocion.
+- Salida de probabilidades calibradas sobre las opciones validas mediante el flag `--probabilities`.
+- Procesamiento de contexto previo opcional mediante un objeto `context` con sus propias listas de texto, imagen, audio y video.
+- Procesamiento de audio completo convertido a mono 16 kHz, sin limite fijo de 16 fotogramas.
+- Muestreo de video a 2 FPS con presupuestos de pixeles de 448² para imagen y 224² para video.
+- Capacidades multilingues limitadas a ingles y chino.
+- No soporta generacion de texto libre ni tool calling; su salida esta restringida a la seleccion de opciones.
 
 ## Casos de uso
 
-- Análisis de sentimiento en atención al cliente: transcribir o recibir audio de llamadas y usar UEmo-D1 para clasificar la emoción del cliente entre opciones como "satisfecho", "frustrado", "neutro" o "enfadado", aproveitando el procesamiento de audio completo y las probabilidades calibradas para priorizar casos de riesgo.
-- Moderación de contenido multimedia: analizar vídeos subidos por usuarios (con audio emparejado) para detectar emociones de riesgo como angustia o agresividad, usando la salida de letra para integrarla en pipelines automatizados de revisión.
-- Investigación en psicología y interacción humano-computador: estudiar la concordancia entre modalidades (texto, voz, rostro) pidiendo al modelo que clasifique la emoción con distintas combinaciones de entrada y comparando las probabilidades calibradas.
-- Análisis de entrevistas o testimonios: procesar grabaciones de audio con contexto textual previo (por ejemplo, la pregunta formulada) para clasificar la emoción de la respuesta, gracias al soporte del objeto `context`.
-- Evaluación de accesibilidad y experiencia de usuario: clasificar la reacción emocional de usuarios ante interfaces o productos a partir de vídeos con audio, con muestreo a 2 FPS que reduce el coste computacional en clips largos.
-- Sistemas de triaje en salud mental o soporte emocional: usar la decisión cerrada y las probabilidades calibradas para derivar casos hacia revisión humana, con la ventaja de que la salida es una etiqueta controlada y no texto libre, lo que simplifica la integración en sistemas de decisión.
-- Anotación asistida de corpus emocionales: dado un conjunto de opciones predefinidas por el investigador (hasta 26), el modelo puede preetiquetar muestras multimodales para su revisión posterior por anotadores humanos.
+- Analisis de sentimiento y emocion en resenas de producto: se envian el texto de la resena y un conjunto de etiquetas emocionales como opciones, y el modelo devuelve la etiqueta mas probable con su probabilidad calibrada, lo que permite umbralizar decisiones automaticas.
+- Moderacion de contenido en plataformas: el modelo puede clasificar publicaciones de texto o imagen en categorias emocionales o de riesgo definidas como opciones, aprovechando la calibracion para reducir falsos positivos.
+- Investigacion en psicologia y ciencias sociales: permite etiquetar corpus multimodales (entrevistas en audio o video) con categorias emocionales controladas por el investigador, manteniendo la reproducibilidad gracias a la temperatura fija.
+- Analisis de interacciones en atencion al cliente: a partir de grabaciones de audio o video de llamadas, el modelo clasifica la emocion del cliente en cada segmento con opciones predefinidas, facilitando la priorizacion de casos.
+- Evaluacion de accesibilidad y experiencia de usuario: clasificacion de reacciones emocionales en videos de pruebas de usuario, con soporte de contexto previo para tener en cuenta la secuencia de la interaccion.
+- Anotacion asistida en pipelines de datos: integracion como paso de etiquetado en flujos de curacion de datasets multimodales, donde la salida discreta y las probabilidades calibradas permiten filtrar muestras de baja confianza.
+- Investigacion academica sobre reconocimiento emocional multimodal: el checkpoint autocontenido y la licencia de investigacion lo hacen adecuado para reproducir experimentos sin depender de descargas adicionales del modelo base.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +54,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint completo ocupa 9,5 GB en safetensors, por lo que se requiere al menos capacidad suficiente para cargar los pesos en precisión original más las activaciones. El autor advierte que las necesidades de memoria aumentan con la duración del audio, la longitud del vídeo y el tamaño del contexto.
-- GPU validadas: NVIDIA RTX 4090 (entorno de referencia del release).
-- GPU recomendadas: no disponibles más allá de la RTX 4090 validada; por tamaño del checkpoint, GPUs de 24 GB o más deberían ser suficientes para la carga en precisión original, aunque no se confirma en la información disponible.
-- Cabe en GPU de consumo: sí, según la validación del autor en una RTX 4090.
-- Opciones de despliegue: script `inference.py` incluido en el repositorio, con `transformers` en versión fijada, `trust_remote_code=True`, CUDA, Python 3.12 y FlashAttention 2.8.3. No se mencionan vLLM, llama.cpp, Ollama ni TGI; el uso de atención bidireccional y código personalizado hace improbable el despliegue con motores estándar sin adaptación.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma exacta; el repositorio ocupa 9,5 GB y el runtime validado se ejecuto en una NVIDIA RTX 4090, por lo que se necesita una GPU con al menos 24 GB de VRAM en precision original.
+- El consumo de memoria aumenta con la duracion del audio, la longitud del video y el tamano del contexto.
+- GPU recomendadas: NVIDIA RTX 4090 (configuracion validada); no se especifican otras GPU.
+- Cabe en GPU de consumo: si, en una RTX 4090 segun la validacion del autor.
+- Opciones de despliegue: script `inference.py` incluido en el repositorio, con Transformers (version fijada), PyTorch 2.8.0 con CUDA 12.8 y FlashAttention 2.8.3. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Entorno validado: Linux, Python 3.12, CUDA y FlashAttention 2.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| UEmo-D1 | 4.733.398.016 | no disponible | Reconocimiento multimodal de emociones por elección cerrada | qwen-research (no comercial) | Hugging Face (wudq/UEmo-D1) |
-| Qwen/Qwen2.5-Omni-3B (modelo base) | no disponible en la información | no disponible | Modelo multimodal general (texto, visión, audio) | no disponible en la información | Hugging Face |
-| Alternativas específicas de reconocimiento emocional multimodal | no disponible | no disponible | no disponible | no disponible | no disponible |
+| UEmo-D1 | 4.733.398.016 | no disponible | Reconocimiento emocional multimodal por opciones | Qwen Research License (no comercial) | Hugging Face |
+| Qwen2.5-Omni-3B | no disponible en la informacion | no disponible | Modelo multimodal generativo (base de UEmo-D1) | Qwen Research License | Hugging Face |
+| Alternativas de reconocimiento emocional multimodal | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación de rendimiento.
+No se dispone de datos de benchmarks ni de modelos comparables adicionales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: la Qwen Research License limita el uso a investigación y evaluación no comercial; cualquier uso comercial requiere autorización del licenciante upstream (Qwen). Es un caveat crítico para producción.
-- Salida limitada: el modelo solo devuelve la letra de una opción entre las proporcionadas; no genera explicaciones ni texto libre, lo que limita su uso a pipelines de clasificación.
-- Idiomas: solo inglés y chino; no se garantiza comportamiento en otras lenguas.
-- Riesgo de alucinación: al ser un modelo de decisión con opciones cerradas, el riesgo se traslada a la selección errónea de opción; las probabilidades calibradas ayudan a detectar casos de baja confianza, pero no eliminan el error.
-- Sesgos: no se documentan sesgos conocidos en la información disponible; al derivar de Qwen2.5-Omni-3B, podría heredar sesgos del modelo base y de los datos de ajuste, no especificados.
-- Dependencia de entorno: requiere versión fijada de `transformers`, FlashAttention 2.8.3, CUDA y `trust_remote_code=True`; cargar los pesos como un Qwen causal ordinario produce resultados incorrectos por la atención bidireccional.
-- Procesamiento de vídeo: el script no extrae ni descarta silenciosamente el audio del vídeo; el usuario debe proporcionar el audio emparejado por posición, lo que añade un paso de preprocesado manual.
-- Memoria: el consumo crece con la duración de audio, la longitud de vídeo y el tamaño del contexto; no se publican cifras de VRAM ni de latencia.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, sin resultados de benchmarks publicados, lo que reduce la evidencia empírica disponible para evaluar su calidad.
+- La licencia Qwen Research License restringe el uso a investigacion y evaluacion no comercial; cualquier uso comercial requiere autorizacion del licenciante original.
+- El modelo no genera texto libre: solo devuelve la letra de una opcion entre las candidatas, lo que limita su uso a tareas de clasificacion con opciones predefinidas.
+- La calibracion depende de aplicar la temperatura fija de 1,0790077648040843 exactamente una vez; aplicar otra temperatura o usar ajustes de muestreo en `generate()` invalida las probabilidades.
+- El modelo usa atencion bidireccional sobre el prefijo, por lo que cargarlo como un modelo causal Qwen estandar produce resultados incorrectos; es obligatorio usar el cargador incluido con `trust_remote_code=True`.
+- Solo soporta ingles y chino, lo que limita su aplicacion en otros idiomas.
+- El audio de video no se extrae automaticamente: es necesario proporcionar el archivo de audio alineado por posicion con el video.
+- No se incluyen datos de entrenamiento, evaluacion ni checkpoints intermedios, lo que dificulta la auditoria del proceso de entrenamiento.
+- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada.
+- El consumo de memoria crece con la duracion de audio y video y con el tamano del contexto, lo que puede provocar errores de memoria en entradas largas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/wudq/UEmo-D1
-- GitHub: https://github.com/wdqqdw/UEmo-D1
+- Modelo en Hugging Face: https://huggingface.co/wudq/UEmo-D1
+- Articulo arXiv: https://arxiv.org/abs/2611.24481
+- Repositorio GitHub: https://github.com/wdqqdw/UEmo-D1
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Omni-3B
-- Licencia (archivo LICENSE del repositorio): https://huggingface.co/wudq/UEmo-D1/blob/main/LICENSE
-- Atribución (archivo NOTICE del repositorio): https://huggingface.co/wudq/UEmo-D1/blob/main/NOTICE

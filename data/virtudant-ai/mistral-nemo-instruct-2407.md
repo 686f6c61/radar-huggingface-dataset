@@ -2,123 +2,119 @@
 
 ## Resumen
 
-Mistral-Nemo-Instruct-2407 es un modelo de lenguaje de tipo transformer con 12.000 millones de parametros, desarrollado conjuntamente por Mistral AI y NVIDIA como version instruct de Mistral-Nemo-Base-2407. La ficha que nos ocupa corresponde a una publicacion derivada en el repositorio de Hugging Face del usuario Virtudant-AI, que apunta al modelo base oficial de Mistral AI; el modelo original es el que se describe tecnicamente aqui. Su proposito es ofrecer una alternativa de tamano medio con ventana de contexto muy amplia (128.000 tokens) y licencia permisiva, pensada como reemplazo directo de Mistral 7B en pipelines existentes.
+Mistral-Nemo-Instruct-2407 es un modelo de lenguaje de tipo transformer decoder-only de 12.247 millones de parametros, desarrollado conjuntamente por Mistral AI y NVIDIA. Se trata de la version afinada para instrucciones del modelo base Mistral-Nemo-Base-2407, y su objetivo es ofrecer un rendimiento superior al de modelos de tamano similar o inferior, manteniendose como un reemplazo directo del Mistral 7B original. El repositorio evaluado aqui es una publicacion de Virtudant-AI que redistribuye los pesos originales de Mistral AI bajo licencia Apache 2.0.
 
-La arquitectura mantiene el esquema transformer decoder-only de la familia Mistral, con 40 capas, dimension de 5.120, atencion con 32 cabezas y 8 cabezas KV (GQA), activacion SwiGLU y embeddings rotatorios con theta de 1M. El vocabulario Tekken de aproximadamente 128.000 tokens y el entrenamiento sobre una proporcion elevada de datos multilingues y de codigo le permiten cubrir nueve idiomas declarados (ingles, frances, aleman, espanol, italiano, portugues, ruso, chino y japones) con un rendimiento razonable en tareas de conocimiento general.
+La relevancia del modelo radica en tres factores: una ventana de contexto entrenada de 128.000 tokens, un vocabulario ampliado de aproximadamente 128.000 tokens (2^17) y un entrenamiento con una proporcion significativa de datos multilingues y de codigo. Todo ello con una licencia permisiva (Apache 2.0) que facilita su uso comercial y su integracion en productos.
 
-Su relevancia actual radica en la combinacion de contexto largo, licencia Apache 2.0 y un tamano que cabe en GPUs de consumo con cuantizacion agresiva, lo que lo hace atractivo para despliegues on-premise, agentes con memoria extensa y procesamiento de documentos largos sin recurrir a modelos de mayor coste.
+Arquitectonicamente es un transformer clasico con 40 capas, dimension de 5.120, atencion con 32 cabezas de consulta y 8 cabezas de clave/valor (GQA), funcion de activacion SwiGLU y embeddings rotatorios con theta de 1M. Su tamano contenido (12B) y su contexto extendido lo sitúan en un punto intermedio muy practico entre modelos pequenos de 7-8B y modelos grandes de 30B o mas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Mistral Nemo) |
-| Parametros totales | 12.000 millones (aproximado) |
+| Arquitectura | Transformer decoder-only (SwiGLU, GQA, RoPE theta=1M) |
+| Parametros totales | 12.247.782.400 (12,25B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128.000 tokens |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos publicados en safetensors; existen conversiones GGUF/AWQ de la comunidad, no confirmadas en esta ficha) |
+| Longitud de contexto | 128.000 tokens (entrenado) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors; cuantizaciones GGUF/AWQ no listadas) |
 | Idiomas soportados | en, fr, de, es, it, pt, ru, zh, ja |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (consolidated.safetensors), tokenizer tekken.json, params.json |
-
-Detalles arquitectonicos adicionales: 40 capas, dimension 5.120, head dim 128, hidden dim 14.336, 32 cabezas de atencion, 8 cabezas KV (GQA), activacion SwiGLU, vocabulario de 2^17 (~128k tokens), rotary embeddings con theta = 1M.
+| Formato de pesos | safetensors (repo de 49,0 GB; incluye tekken.json y params.json para mistral-inference) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con atencion de tipo grouped-query (8 cabezas KV para 32 cabezas de query), lo que reduce el coste de memoria del KV cache durante la inferencia en contextos largos. Emplea activacion SwiGLU, normalizacion RMSNorm (implicita en la familia Mistral) y embeddings rotatorios con theta elevado a 1M, ajuste necesario para sostener ventanas de 128.000 tokens sin degradacion severa de la atencion posicional. El tokenizador Tekken, con vocabulario de aproximadamente 128.000 entradas, mejora la eficiencia en idiomas no ingleses y en codigo respecto al tokenizador anterior de Mistral.
+El modelo sigue una arquitectura transformer decoder-only con 40 capas, dimension de modelo de 5.120, dimension oculta de 14.336, 32 cabezas de atencion y 8 cabezas de clave/valor, lo que aplica Grouped-Query Attention (GQA) para reducir el coste de memoria del KV cache durante la inferencia. Emplea SwiGLU como activacion, embeddings rotatorios con theta de 1.000.000 (lo que favorece la extrapolacion a contextos largos) y un vocabulario de aproximadamente 128.000 tokens (2^17), gestionado mediante el tokenizador Tekken de Mistral.
 
-El entrenamiento fue realizado conjuntamente por Mistral AI y NVIDIA sobre una mezcla con "una gran proporcion de datos multilingues y de codigo", segun la model card. No se especifica en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron fases de RLHF o DPO; la model card solo indica que existe una version instruct fine-tuned sobre la base. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal. La integracion con NVIDIA se refleja en el soporte oficial a traves del framework NeMo, ademas de mistral-inference y transformers.
+El modelo fue entrenado conjuntamente por Mistral AI y NVIDIA. La model card indica que se entreno con una ventana de contexto de 128.000 tokens y con una proporcion elevada de datos multilingues y de codigo, aunque no se especifica el numero exacto de tokens de entrenamiento ni la composicion detallada del dataset. No se detalla en la informacion disponible si se aplicaron tecnicas de RLHF o DPO especificas mas alla del proceso de afinado para instrucciones propio de la version Instruct. Tampoco se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en nueve idiomas declarados.
-- Generacion de codigo, con entrenamiento explicito sobre datos de programacion.
-- Soporte de function calling / tool calling mediante el formato de `mistral_common` (definicion de herramientas con esquema JSON).
-- Capacidad de seguir instrucciones multi-turno y mantener contexto extenso gracias a la ventana de 128.000 tokens.
-- Razonamiento multi-paso y uso como base para agentes, aunque sin modo "thinking" explicito documentado.
-- Procesamiento de documentos largos, resumen y extraccion de informacion sobre entradas de gran longitud.
-- No se documentan capacidades de vision, audio ni multimodalidad en la informacion disponible.
-- Compatibilidad con los frameworks mistral-inference, transformers, vLLM y NVIDIA NeMo.
+- Generacion de texto y seguimiento de instrucciones en formato conversacional multi-turno.
+- Razonamiento y respuesta a preguntas de conocimiento general (evaluado en MMLU, TriviaQA, NaturalQuestions, HellaSwag, Winogrande, OpenBookQA, CommonSenseQA y TruthfulQA).
+- Generacion y comprension de codigo, gracias al entrenamiento con una proporcion relevante de datos de programacion.
+- Soporte multilingue en ingles, frances, aleman, espanol, italiano, portugues, ruso, chino y japones.
+- Soporte de function calling / tool calling, con API documentada mediante `mistral_common.protocol.instruct.tool_calls` (Function y Tool).
+- Capacidad de procesar contextos muy largos (hasta 128.000 tokens), adecuada para documentos extensos y conversaciones prolongadas.
+- Compatibilidad con los frameworks mistral-inference, transformers y NVIDIA NeMo.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (thinking mode) en la informacion disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con historial extenso gracias a sus 128.000 tokens de contexto, manteniendo coherencia en sesiones largas sin truncar el historial.
-- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD para autocompletar, revisar o generar tests, con la ventaja de una licencia Apache 2.0 que permite uso comercial sin restricciones adicionales.
-- Analisis de documentos legales o contractuales: la ventana de 128k permite procesar contratos completos en una sola pasada, extrayendo clausulas, obligaciones y riesgos sin necesidad de chunking agresivo.
-- Agentes autonomos con memoria: su soporte de function calling y contexto largo lo hace adecuado para orquestadores que acumulan observaciones de herramientas a lo largo de muchas iteraciones.
-- Asistente multilingue para soporte interno: cubre espanol, frances, aleman, italiano, portugues, ruso, chino y japones, util para empresas con equipos distribuidos en varias regiones.
-- Resumen y sintesis de reuniones o transcripciones: puede ingerir transcripciones extensas y producir resumenes estructurados, actas o listas de acciones.
-- Despliegue on-premise en hardware de consumo: con cuantizacion de 4 bits cabe en GPUs de 12-24 GB, lo que permite ejecutar el modelo en estaciones de trabajo sin depender de la nube.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a sus 128.000 tokens de ventana, manteniendo el hilo de incidencias complejas y consultando historial extenso sin truncar.
+- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD para autocompletar, revisar o generar pruebas, con un vocabulario amplio que mejora la tokenizacion de codigo.
+- Analisis de documentos largos: resumen y extraccion de informacion de contratos, informes o expedientes que superan los 100.000 tokens, aprovechando el contexto extendido y el entrenamiento en contextos largos.
+- Asistentes multilingues: despliegue en entornos con usuarios en espanol, frances, aleman, italiano, portugues, ruso, chino o japones, con rendimiento MMLU entre el 59% y el 64,6% en esos idiomas.
+- Agentes con herramientas: construccion de agentes que invocan APIs externas (clima, busqueda, bases de datos) mediante function calling, encadenando varios pasos de razonamiento.
+- Generacion aumentada por recuperacion (RAG): ingesta de fragmentos recuperados de gran tamano en el prompt y sintesis de respuestas con citas, gracias al contexto de 128k.
+- Sustitucion directa de Mistral 7B: migracion de despliegues existentes a un modelo de mayor calidad manteniendo la misma familia y licencia Apache 2.0, sin reescribir integraciones.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card del modelo original:
+Resultados publicados en la model card:
 
-| Benchmark | Puntuacion |
+| Benchmark | Resultado |
 |---|---|
-| HellaSwag (0-shot) | 83,5 % |
-| Winogrande (0-shot) | 76,8 % |
-| OpenBookQA (0-shot) | 60,6 % |
-| CommonSenseQA (0-shot) | 70,4 % |
-| TruthfulQA (0-shot) | 50,3 % |
-| MMLU (5-shot) | 68,0 % |
-| TriviaQA (5-shot) | 73,8 % |
-| NaturalQuestions (5-shot) | 31,2 % |
+| HellaSwag (0-shot) | 83,5% |
+| Winogrande (0-shot) | 76,8% |
+| OpenBookQA (0-shot) | 60,6% |
+| CommonSenseQA (0-shot) | 70,4% |
+| TruthfulQA (0-shot) | 50,3% |
+| MMLU (5-shot) | 68,0% |
+| TriviaQA (5-shot) | 73,8% |
+| NaturalQuestions (5-shot) | 31,2% |
 
-MMLU multilingue (5-shot):
+MMLU multilingue:
 
-| Idioma | Puntuacion |
+| Idioma | Resultado |
 |---|---|
-| Frances | 62,3 % |
-| Aleman | 62,7 % |
-| Espanol | 64,6 % |
-| Italiano | 61,3 % |
-| Portugues | 63,3 % |
-| Ruso | 59,2 % |
-| Chino | 59,0 % |
-| Japones | 59,0 % |
+| Frances | 62,3% |
+| Aleman | 62,7% |
+| Espanol | 64,6% |
+| Italiano | 61,3% |
+| Portugues | 63,3% |
+| Ruso | 59,2% |
+| Chino | 59,0% |
+| Japones | 59,0% |
 
-No se han publicado en la informacion disponible resultados de HumanEval, GSM8K ni otros benchmarks de codigo o matematicas.
+No se han publicado en la informacion disponible resultados de HumanEval, GSM8K ni de benchmarks de codigo o matematicas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 24 GB en FP16/BF16 (12B parametros x 2 bytes), unos 12-13 GB en cuantizacion de 8 bits y unos 7-8 GB en cuantizacion de 4 bits, sin contar el KV cache.
-- KV cache: con 128k de contexto el cache crece de forma significativa; conviene limitar la longitud efectiva o usar GQA-friendly kernels para evitar OOM.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para contexto completo en precision nativa; RTX 4090 (24 GB) para FP16 con contexto moderado o cuantizacion.
-- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB) con cuantizacion 8 o 4 bits, y en GPUs de 12-16 GB con cuantizacion 4 bits y contexto reducido.
-- Opciones de despliegue: vLLM (etiqueta oficial del repositorio), mistral-inference, transformers, NVIDIA NeMo y, para cuantizacion, llama.cpp/Ollama mediante conversiones de la comunidad (no confirmadas en esta ficha).
+- VRAM estimada para inferencia: en precision BF16/FP16 los 12,25B parametros ocupan aproximadamente 24,5 GB, por lo que se necesita una GPU con 24 GB o mas (A100 40/80 GB, H100, L40S, RTX 4090 24 GB al limite).
+- Cuantizacion: no se documentan cuantizaciones oficiales en la informacion disponible; para consumer GPU de 8-16 GB seria necesario generar cuantizaciones propias (por ejemplo GGUF de 4-8 bits) con llama.cpp u Ollama.
+- GPU recomendadas: A100 80 GB o H100 para despliegues de produccion con contexto completo de 128k; RTX 4090 para inferencia en BF16 con contexto reducido o cuantizacion.
+- Cabe en consumer GPU: si, en RTX 4090 (24 GB) en BF16 con contexto moderado; en GPUs de 16 GB o menos solo mediante cuantizacion.
+- Opciones de despliegue: vLLM (libreria declarada en el repo), mistral-inference, transformers, NVIDIA NeMo; llama.cpp y Ollama no estan documentados oficialmente para estos pesos.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Mistral-Nemo-Instruct-2407 | ~12B | 128k | Apache 2.0 | Modelo descrito; reemplazo directo de Mistral 7B |
-| Mistral 7B Instruct | 7B | 32k (tipico) | Apache 2.0 | Menor tamano y contexto; menor rendimiento en MMLU |
-| Llama 3.1 8B Instruct | 8B | 128k | Llama 3.1 Community License | Contexto comparable, licencia con restricciones de uso |
-| Gemma 2 9B | 9B | 8k | Gemma Terms of Use | Contexto mucho menor; licencia no Apache |
+| Modelo | Parametros | Contexto | MMLU | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mistral-Nemo-Instruct-2407 | 12,25B | 128k | 68,0% (5-shot) | Apache 2.0 | Hugging Face (mistralai y mirrors) |
+| Mistral 7B Instruct | 7,3B | 32k | no disponible en esta ficha | Apache 2.0 | Hugging Face |
+| Llama 3 8B Instruct | 8,0B | 8k | no disponible en esta ficha | Llama 3 Community License | Hugging Face |
 
-La comparativa se limita a parametros, contexto y licencia; no se dispone en la informacion proporcionada de resultados de benchmarks cruzados con estos modelos.
+La comparativa se limita a datos de parametros, contexto y licencia; no se dispone en la informacion proporcionada de resultados de benchmarks de los modelos alternativos para contrastar directamente.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados especificamente en la model card; como todo modelo entrenado con datos web, es probable que reproduzca sesgos de genero, culturales y linguisticos.
-- Riesgo de alucinacion: inherente a los LLM de esta escala; TruthfulQA 0-shot de 50,3 % sugiere margen de mejora en veracidad.
-- Limitaciones de idioma: el rendimiento cae en ruso, chino y japones (en torno al 59 % en MMLU) respecto al espanol (64,6 %) o el aleman (62,7 %).
-- Contexto: aunque soporta 128k tokens, el rendimiento efectivo en contextos muy largos puede degradarse y el KV cache consume VRAM adicional significativa.
-- Licencia: Apache 2.0 permite uso comercial, pero la model card incluye una clausula de "extra_gated_description" referida al tratamiento de datos personales por parte de Mistral AI; conviene revisar los terminos del proveedor original.
-- Caveat de produccion: el repositorio Virtudant-AI es una publicacion derivada con 0 descargas; para uso en produccion se recomienda referenciar los pesos oficiales de mistralai/Mistral-Nemo-Instruct-2407.
-- No se documentan capacidades multimodales ni modo de razonamiento explicito; no debe asumirse su disponibilidad.
+- Sesgos conocidos: no documentados explicitamente en la model card; como todo LLM entrenado con datos web, puede reproducir sesgos sociales, culturales y linguisticos.
+- Riesgo de alucinacion: presente de forma inherente; el resultado de TruthfulQA (50,3%) sugiere margen de mejora en veracidad de afirmaciones factuales.
+- Limitaciones de contexto: aunque entrenado a 128k, el rendimiento puede degradarse en los extremos de la ventana y el coste de memoria del KV cache crece linealmente con el contexto.
+- Limitaciones de idioma: el rendimiento cae en ruso, chino y japones (en torno al 59% en MMLU) frente al espanol (64,6%) o el aleman (62,7%).
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar los terminos de Mistral AI y la atribucion requerida al redistribuir pesos.
+- Caveat de produccion: este repositorio concreto es una redistribucion de Virtudant-AI con solo 139 descargas y 0 likes; para produccion se recomienda usar el repositorio oficial de mistralai y verificar la integridad de los pesos.
+- No se documentan cuantizaciones oficiales ni resultados de benchmarks de codigo o matematicas, lo que limita la evaluacion en esos dominios.
 
 ## Enlaces
 
-- Repositorio en Hugging Face (publicacion derivada): https://huggingface.co/Virtudant-AI/Mistral-Nemo-Instruct-2407
-- Modelo oficial en Hugging Face: https://huggingface.co/mistralai/Mistral-Nemo-Instruct-2407
-- Modelo base oficial: https://huggingface.co/mistralai/Mistral-Nemo-Base-2407
-- Blog de lanzamiento de Mistral AI: https://mistral.ai/news/mistral-nemo/
+- Repositorio evaluado: https://huggingface.co/Virtudant-AI/Mistral-Nemo-Instruct-2407
+- Modelo base: https://huggingface.co/mistralai/Mistral-Nemo-Base-2407
+- Modelo Instruct oficial: https://huggingface.co/mistralai/Mistral-Nemo-Instruct-2407
+- Blog de lanzamiento: https://mistral.ai/news/mistral-nemo/
 - Repositorio mistral-inference: https://github.com/mistralai/mistral-inference
 - Repositorio transformers: https://github.com/huggingface/transformers
 - Repositorio NVIDIA NeMo: https://github.com/NVIDIA/NeMo
 - Version NVIDIA del modelo: https://huggingface.co/nvidia/Mistral-NeMo-12B-Instruct
 - Politica de privacidad de Mistral AI: https://mistral.ai/terms/
-- Ficha en aimodels.fyi: https://www.aimodels.fyi/models/huggingFace/mistral-nemo-instruct-2407-mistralai

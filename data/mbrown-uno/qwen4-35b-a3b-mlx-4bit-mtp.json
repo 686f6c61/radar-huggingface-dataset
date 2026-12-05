@@ -5,7 +5,7 @@
   "author": "mbrown-uno",
   "url": "https://huggingface.co/mbrown-uno/Qwen4-35B-A3B-MLX-4bit-mtp",
   "created_at": "2026-12-04T23:56:39.000Z",
-  "updated_at": "2026-12-04T23:58:14.000Z",
+  "updated_at": "2026-12-05T02:27:28.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

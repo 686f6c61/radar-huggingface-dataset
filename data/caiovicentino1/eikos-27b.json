@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 41,
-  "downloads_30d": 129,
+  "downloads_30d": 134,
   "trending_score": 11,
   "parameters": 27781427952,
   "parameters_human": "27.78B",
@@ -57,31 +57,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "caiovicentino1 (caio vicentino) - Hugging Face",
-      "url": "https://huggingface.co/caiovicentino1/models",
-      "snippet": "User profile of caio vicentino on Hugging Face"
-    },
-    {
-      "title": "Large Models (27B-35B) HLWQ - a caiovicentino1 Collection",
-      "url": "https://huggingface.co/collections/caiovicentino1/large-models-27b-35b-hlwq",
-      "snippet": "HLWQ + EOQ quantized large models · Claude Opus distilled + MoE variants"
-    },
-    {
-      "title": "Bonsai 27B - Bonsai - docs.prismml.com",
-      "url": "https://docs.prismml.com/models/bonsai-27b",
-      "snippet": "Bonsai 27B is the largest multimodal model in the family: it accepts vision input alongside text. It is based on Qwen3.6 27B. Like every Bonsai, the language model is quantized end-to-end 1-bit or ternary weights across embeddings, attention, MLPs, and the LM head. The vision tower is handled separately, at 4-bit."
-    },
-    {
-      "title": "PrismML — PrismML Announces 1-bit Bonsai 27B - The First 27B Model to ...",
-      "url": "https://prismml.com/news/prismml-releases-bonsai-27b",
-      "snippet": "PrismML announced Bonsai 27B, a multimodal 1-bit and ternary model that fits in 3.9GB and brings 27B-class reasoning, coding, and agentic work to a phone."
-    },
-    {
-      "title": "Bonsai 27B: Local AI Model for Multi-Step Reasoning and Tool Use - LinkedIn",
-      "url": "https://www.linkedin.com/posts/prismml_today-were-announcing-bonsai-27b-the-first-activity-7482847159445508096-dPw6",
-      "snippet": "Today, we&#x27;re announcing Bonsai 27B: the first 27B-class model to run on a phone. A 27B model brings a meaningful capability tier: multi-step reasoning, structured tool use, multimodal ..."
-    }
-  ]
+  "sources": []
 }

@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 138,
+  "downloads_30d": 139,
   "trending_score": 0,
   "parameters": 27356728592,
   "parameters_human": "27.36B",
@@ -44,16 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - AlibabaCloud-Official/Qwen3.8-27B: Native multimodal dense LLM ...",
-      "url": "https://github.com/AlibabaCloud-Official/Qwen3.8-27B",
-      "snippet": "Welcome to the repository for Qwen3.8-27B —the latest native multimodal dense open-weight model released by Alibaba's Qwen team. Delivering top-tier performance for local hardware, Qwen3.8-27B excels at coding, agentic workflows, and office automation tasks."
-    },
-    {
-      "title": "GitHub - bpx03/QEngine: Source-available C++/CUDA inference engine for ...",
-      "url": "https://github.com/bpx03/QEngine",
-      "snippet": "QEngine is a source-available inference engine for one model on one kind of machine: Qwen3.8-27B INT4 (the RedHatAI W4A16 checkpoint plus its MTP head) on three NVIDIA RTX 3090s with tensor parallelism 3 over PCIe."
-    }
-  ]
+  "sources": []
 }

@@ -2,105 +2,102 @@
 
 ## Resumen
 
-Scion-35B-A3B-mtp-drafter es un modelo auxiliar de decodificacion especulativa (draft model) publicado por SkyIsNotGreen para acelerar la inferencia de Scion-35B-A3B, un modelo MoE de 35B de parametros con 3B activos segun su nomenclatura. El drafter es una cabeza MTP (multi-token prediction) de k=1, con el cuerpo congelado, que ocupa unos 50,3 MB en disco y 25.165.824 parametros (dato real de safetensors). No genera texto de forma autonoma: predice el siguiente token del modelo objetivo a partir del estado oculto post-norm de este mas el embedding del siguiente token, y reutiliza las propias capas `output_norm`, `output` y `token_embd` del objetivo, sin una segunda proyeccion de vocabulario.
+Scion-35B-A3B-mtp-drafter es un modelo auxiliar de decodificacion especulativa (speculative decoding) publicado por el desarrollador independiente SkyIsNotGreen. No es un modelo generativo autonomo: es una cabeza de prediccion de un solo token (k=1) de 50,3 MB que acelera la inferencia del modelo objetivo Scion-35B-A3B, un Mixture-of-Experts de 35B parametros totales y aproximadamente 3B activos. El drafter predice el siguiente token a partir del estado oculto post-normalizacion del modelo objetivo mas el embedding del token siguiente, reutilizando las propias proyecciones `output_norm`, `output` y `token_embd` del modelo base, sin un segundo vocabulario.
 
-Su relevancia es puramente practica: reduce la latencia por token al servir Scion-35B-A3B. En una RX 7900 XT y decodificacion greedy, el autor reporta 9,07 ms/token frente a 12,41 ms/token de linea base (1,37x) en un prompt de benchmark de 400 tokens, y 57,2 frente a 49,0 tokens/s en generacion CLI abierta (1,17x). La aceptacion del borrador medida varia entre 0,44 y 0,74 segun la carga, con aceptacion teacher-forced de 0,483 en fineweb y 0,360 en wikitext.
+La relevancia tecnica reside en su enfoque de entrenamiento y despliegue: el cuerpo del drafter esta congelado y se entrena por autodestilacion contra los tokens greedy del propio modelo objetivo, sobre 3088 ventanas (1024 de fineweb semilla 0, 2048 de semilla 1 y 16 de wikitext). El resultado es una mejora medida de aproximadamente 1,2x en velocidad tipica, con un maximo de 1,37x en el prompt de benchmark, manteniendo las salidas practicamente identicas salvo en empates casi exactos durante la verificacion por lotes.
 
-El principal caveat es de integracion: no funciona en llama.cpp estandar. Requiere el fork `moe-corr-runtime` del repositorio `sky-is-green/prism-ml-llama.cpp`, que autodetecta el sidecar a partir del propio GGUF. El modelo objetivo tambien necesita ese fork (contenedor `PQ2_0`). La licencia es Apache-2.0, heredada del modelo base.
+Es importante subrayar que este artefacto no funciona con llama.cpp estandar: requiere el fork `moe-corr-runtime` del repositorio prism-ml-llama.cpp, que detecta automaticamente el sidecar MTP desde el GGUF. Ademas, existe una segunda cabeza distinta (`Scion-35B-A3B-mtp-strata.gguf`, 96 MiB) para el motor propio Strata, y ambas no son intercambiables. La licencia es Apache-2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabeza de decodificacion especulativa MTP de k=1 (sidecar) sobre el estado oculto post-norm del modelo objetivo; cuerpo congelado. No disponible detalle adicional de la topologia interna |
-| Parametros totales | 25.165.824 (~25,2 M) segun safetensors |
-| Parametros activos | No aplica: el drafter es una cabeza densa, no un MoE. El modelo objetivo (Scion-35B-A3B) declara 35B totales y 3B activos en su nombre |
-| Longitud de contexto | No disponible en el modelo; la fija el modelo objetivo en tiempo de ejecucion (los ejemplos de uso emplean `-c 4096`) |
-| Tipos de cuantizacion | No disponible (se distribuye como un unico GGUF de 50,3 MB; el modelo objetivo usa el contenedor `PQ2_0` del fork) |
+| Arquitectura | Cabeza de prediccion k=1 sobre estado oculto post-norm del modelo objetivo (sidecar MTP, sin cuerpo transformer propio) |
+| Parametros totales | 25.165.824 (segun safetensors); fichero GGUF de 50,3 MB |
+| Parametros activos | no disponible (el modelo objetivo es MoE 35B-A3B; el drafter no es MoE) |
+| Longitud de contexto | no disponible de forma autonoma; opera dentro del contexto del modelo objetivo (ejemplos con `-c 4096`) |
+| Tipos de cuantizacion | GGUF (fichero unico `Scion-35B-A3B-mtp-drafter.gguf`); no se documentan variantes Q4/Q8/etc. |
 | Idiomas soportados | en |
 | Licencia | apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El drafter es un sidecar de decodificacion especulativa que se ejecuta contra el contexto del modelo objetivo, sin un modelo borrador independiente. Predice el siguiente token del objetivo combinando el estado oculto post-norm de este con el embedding del siguiente token, y reutiliza `output_norm`, `output` y `token_embd` del propio objetivo, de modo que no existe una segunda proyeccion de vocabulario. La cabeza es de tipo k=1: un unico token borrador por paso. El autor indica que una cabeza multi-token con forma DSpark fue construida y medida para el mismo release y no supero a esta, dato registrado en el "registro negativo" del proyecto.
+El drafter no contiene un transformer completo. Se trata de una cabeza de decodificacion especulativa de k=1 que consume el estado oculto post-normalizacion del modelo objetivo, concatenado con el embedding del siguiente token, y emite una prediccion del token siguiente. Al reutilizar `output_norm`, `output` y `token_embd` del modelo objetivo, evita duplicar la proyeccion de vocabulario, lo que explica su tamano reducido (50,3 MB). El cuerpo del modelo objetivo permanece congelado durante todo el entrenamiento.
 
-El entrenamiento es de autodestilacion contra los propios tokens greedy del release, con el cuerpo congelado. El conjunto consta de 3088 ventanas: 1024 de fineweb (seed 0), 2048 de fineweb (seed 1) y 16 de wikitext. No se especifica numero de tokens totales, composicion exacta del dataset, ni uso de RLHF o DPO. El drafter se distribuye como `Scion-35B-A3B-mtp-drafter.gguf` (50,3 MB, sha256 `2dabf2cf4e6840f9bc497440f69c82d4f315b988d2eaeebd80b879965214a873`) y requiere el fork `moe-corr-runtime`, donde se carga mediante la implementacion `draft-mtp-sidecar` autodetectada desde el GGUF.
+El entrenamiento es por autodestilacion contra los tokens greedy generados por el propio Scion-35B-A3B, sobre 3088 ventanas: 1024 de fineweb (semilla 0), 2048 de fineweb (semilla 1) y 16 de wikitext. La aceptacion medida con teacher forcing es de 0,483 en fineweb y 0,360 en wikitext. El autor documenta que se construyo y midio una cabeza multi-token de tipo DSpark para la misma release y no supero a esta cabeza k=1, resultado registrado en el registro negativo del proyecto. La integracion se realiza mediante el mecanismo `draft-mtp-sidecar` del fork, que ejecuta el borrador enteramente contra el contexto del modelo objetivo, sin un modelo draft separado.
 
 ## Capacidades
 
-- Prediccion del siguiente token (k=1) para decodificacion especulativa sobre Scion-35B-A3B.
-- Reutilizacion del vocabulario y de la proyeccion de salida del modelo objetivo, sin cabecera de vocabulario propia.
-- Aceleracion medida de 1,37x en el prompt de benchmark (400 tokens) y ~1,17x en generacion CLI abierta; el autor recomienda tratar ~1,2x como cifra tipica.
-- Tasa de aceptacion del borrador entre 0,44 y 0,74 segun la carga; aceptacion teacher-forced de 0,483 en fineweb y 0,360 en wikitext.
-- Integracion como sidecar autodetectado en llama.cpp del fork `moe-corr-runtime` (flag `-md`).
-- No genera texto de forma autonoma, no soporta tool calling ni razonamiento multi-paso por si mismo: estas capacidades dependen integramente del modelo objetivo.
-- Cobertura multilingue limitada al ingles declarado (hereda la del objetivo en la practica).
-- No incorpora modo thinking, vision ni audio.
+- Aceleracion de inferencia por decodificacion especulativa sobre Scion-35B-A3B: predice el siguiente token para que el modelo objetivo lo verifique por lotes.
+- Aceptacion de borradores dependiente del prompt: 0,738 en el prompt de benchmark, 0,46-0,74 en generacion abierta por CLI, 0,44-0,70 en confirmacion de servidor.
+- Reutilizacion del vocabulario y de las proyecciones de salida del modelo objetivo, sin proyeccion adicional.
+- Soporte de despliegue en servidor (`llama-server`) y CLI (`llama-cli`) del fork `moe-corr-runtime`.
+- Sin capacidades generativas propias: no genera texto de forma autonoma, no razona, no ejecuta tool calling ni agentes, no procesa vision ni audio.
+- Sin capacidades multilingues propias: hereda el comportamiento del objetivo, pero el entrenamiento del drafter se limita a datos en ingles.
+- Backstops opcionales en el motor Strata: `--mtp-period 4` para borradores de periodo confirmado y `--mtp-backoff 8` para pausar el borrado tras una racha de rechazos.
 
 ## Casos de uso
 
-- Servicio de inferencia de Scion-35B-A3B en produccion: al acoplarlo en el servidor llama.cpp del fork, reduce la latencia por token de 12,41 a 9,07 ms/token en el prompt de benchmark, lo que baja el coste por peticion en cargas sostenidas.
-- Chat interactivo por CLI: mejora el throughput de 49,0 a 57,2 tokens/s en generacion abierta, con aceptacion entre 0,46 y 0,74, adecuado para sesiones de terminal donde el usuario percibe la velocidad de emision.
-- Despliegue en `llama-server`: el sidecar se autodetecta con `-md` y ofrece 1,14-1,21x de aceleracion en confirmacion de servidor, sin cambios en el codigo de la aplicacion cliente.
-- Reduccion de coste en GPU AMD: las mediciones del autor estan hechas en una RX 7900 XT, de modo que es un caso directamente aplicable a entornos ROCm con ese tipo de hardware.
-- Evaluacion comparativa de tecnicas de decodificacion especulativa: sirve como punto de referencia medido (aceptacion, speedup, near-tie flips) frente a cabezas multi-token tipo DSpark o enfoques EAGLE/Medusa.
-- Integracion en pipelines existentes construidos sobre `prism-ml-llama.cpp`: permite anadir el drafter sin sustituir el modelo objetivo ni reentrenar, solo descargando el GGUF adicional de 50,3 MB.
+- Servicio de inferencia de baja latencia con llama.cpp: cargar el drafter junto al modelo objetivo con `-md` en `llama-server` para reducir el tiempo por token en aproximadamente 1,2x tipico en un RX 7900 XT, util en endpoints interactivos donde la latencia percibida importa.
+- Generacion abierta por CLI en estaciones de trabajo: usar `llama-cli` con el sidecar para pasar de 49,0 a 57,2 tok/s en generacion abierta, adecuado para tareas de redaccion o exploracion de prompts en local.
+- Evaluacion de tecnicas de decodificacion especulativa: el artefacto sirve como caso de estudio reproducible de destilacion de cabezas k=1 con cuerpo congelado y verificacion por lotes, con metricas de aceptacion por workload publicadas.
+- Despliegue en GPU de consumo AMD: el autor mide todo sobre una RX 7900 XT con `-ngl 99`, por lo que es un caso realista para equipos con 20 GB de VRAM y modelos cuantizados en contenedor PQ2_0.
+- Ajuste de cabezas para motores alternativos: el flujo documentado para Strata (cabeza de 96 MiB, +20% en prompt fijo, +32% en prompts tecnicos) sirve de referencia para quien quiera entrenar cabezas especificas por motor de inferencia.
+- Investigacion sobre aceptacion por longitud de generacion: los datos de aceptacion (83% a 64 tokens, 67% a 800 tokens en Strata) permiten estudiar como decae la aceptacion en generaciones largas y calibrar politicas de backoff.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor (RX 7900 XT, decodificacion greedy, emparejado con el release de Scion-35B-A3B):
+Datos medidos por el autor en una RX 7900 XT, decodificacion greedy, emparejado con la release de Scion-35B-A3B:
 
-| Carga | Baseline | Con drafter | Speedup | Aceptacion del borrador |
+| Workload | Baseline | Con drafter | Speedup | Aceptacion de borradores |
 |---|---:|---:|---:|---:|
 | Prompt de benchmark, 400 tokens | 12,41 ms/tok | 9,07 ms/tok | 1,37x | 0,738 |
-| Generacion CLI abierta | 49,0 tok/s | 57,2 tok/s | 1,17x | 0,46-0,74 |
-| Confirmacion en servidor | - | - | 1,14-1,21x | 0,44-0,70 |
+| Generacion abierta por CLI | 49,0 tok/s | 57,2 tok/s | 1,17x | 0,46-0,74 |
+| Confirmacion en servidor | no disponible | no disponible | 1,14-1,21x | 0,44-0,70 |
 
-Aceptacion teacher-forced adicional: fineweb 0,483; wikitext 0,360.
+Aceptacion con teacher forcing: fineweb 0,483; wikitext 0,360.
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor senala que el speedup depende del prompt y que la decodificacion especulativa no altera las salidas del modelo salvo por raros empates cercanos ("near-tie flips") en la verificacion por lotes.
+Datos de la cabeza alternativa para Strata (96 MiB, fichero distinto en el repo del modelo base), misma GPU y greedy, servido: 141,5-142,3 tok/s frente a 117,9-118,3 tok/s sin drafter en el prompt fijo (+20%, 76% de aceptacion), hasta +32% en prompts tecnicos, +7-8% en salida estructurada (JSON, YAML, tablas markdown) y en prompts fuera de la mezcla de entrenamiento, y aceptacion en formato largo retenido del 50,7% (frente a 49,3%). En texto de tokens repetidos, el peor caso de la cabeza anterior (0-13% de aceptacion y -24% frente a sin drafter), la nueva cabeza mide +33% con 96% de aceptacion.
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) para este artefacto, ya que no es un modelo generativo evaluable de forma independiente.
 
 ## Requisitos de hardware
 
-- El drafter en si ocupa 50,3 MB, por lo que el requisito de VRAM lo determina casi por completo el modelo objetivo (Scion-35B-A3B en contenedor `PQ2_0`). No disponible la cifra exacta de VRAM del objetivo en la informacion proporcionada.
-- GPU medida por el autor: una RX 7900 XT (AMD, ROCm). No se documentan otras GPU.
-- Al ser un sidecar de ~50 MB, cabe sin problema en cualquier GPU consumer que ya pueda ejecutar el modelo objetivo; no anade un requisito relevante por si mismo.
-- Opciones de despliegue: exclusivamente el fork `sky-is-green/prism-ml-llama.cpp`, rama `moe-corr-runtime`, con `llama-server` o `llama-cli` y el flag `-md`. No compatible con llama.cpp upstream, vLLM, TGI, Ollama ni llama.cpp estandar.
-- Ejemplo de invocacion: `-m Scion-35B-A3B-PQ2_0-corr.gguf -md Scion-35B-A3B-mtp-drafter.gguf -ngl 99 -c 4096 -t 8`.
-- Latencia y throughput: los de la tabla anterior, dependientes del prompt. Cifra tipica recomendada por el autor: ~1,2x de speedup.
+- VRAM estimada: el drafter ocupa 50,3 MB en disco; en VRAM el coste adicional es marginal frente a los pesos del modelo objetivo. El ejemplo del autor usa `--vram-reserve-mib 3072` en Strata.
+- GPU recomendadas: RX 7900 XT (20 GB) es la plataforma de medida del autor; no se documentan pruebas en A100, H100 ni RTX 4090.
+- GPU de consumo: si, cabe en GPUs de consumo con suficiente VRAM para el modelo objetivo cuantizado (contenedor PQ2_0); el drafter en si no es el limitante.
+- Opciones de despliegue: exclusivamente el fork `sky-is-green/prism-ml-llama.cpp`, rama `moe-corr-runtime`, con `llama-server` o `llama-cli`. No es compatible con llama.cpp estandar, vLLM, Ollama ni TGI.
+- Latencia y throughput: 12,41 a 9,07 ms/token en el prompt de benchmark; 49,0 a 57,2 tok/s en generacion abierta por CLI; 1,14-1,21x en servidor. En Strata, 117,9-118,3 a 141,5-142,3 tok/s en prompt fijo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos numericos comparables en la informacion proporcionada, salvo la mencion del autor a una cabeza multi-token con forma DSpark que no supero a esta. Comparativa cualitativa:
+No se dispone de datos publicados de otros drafters comparables en la informacion proporcionada. La comparacion interna disponible es entre las dos cabezas del proyecto:
 
-| Modelo/tecnica | Tipo | Parametros | Contexto | Licencia | Runtime | Rendimiento |
-|---|---|---|---|---|---|---|
-| Scion-35B-A3B-mtp-drafter | Sidecar MTP k=1, cuerpo congelado | 25,2 M | Lo fija el objetivo | apache-2.0 | Fork `moe-corr-runtime` (llama.cpp) | 1,37x mejor caso, ~1,2x tipico |
-| Cabeza DSpark multi-token (mismo release) | Cabeza multi-token | no disponible | no disponible | no disponible | no disponible | No supero a este drafter (segun el autor) |
-| EAGLE-3 | Cabezas de decodificacion especulativa | no disponible | no disponible | no disponible | Implementacion propia | no disponible |
-| Medusa | Multiples cabezas de decodificacion | no disponible | no disponible | no disponible | Implementacion propia | no disponible |
-| Draft model clasico (p. ej. Llama-3.2-1B) | Modelo borrador independiente | ~1,2 B | 128k (segun familia) | licencia Llama | llama.cpp, vLLM, TGI | no disponible en este emparejamiento |
+| Cabeza | Tamano | Motor | Aceptacion tipica | Speedup medido | Licencia |
+|---|---:|---|---:|---:|---|
+| `mtp-drafter.gguf` (este repo) | 50,3 MB | fork `moe-corr-runtime` | 0,44-0,74 | 1,14-1,37x | Apache-2.0 |
+| `mtp-strata.gguf` (repo del modelo base) | 96 MiB | Strata | 0,507 en formato largo retenido; 76% en prompt fijo | +7% a +33% | Apache-2.0 |
+
+Las dos cabezas no son intercambiables: la de este repositorio fue ajustada a los estados ocultos del fork y solo acepta un 38% en Strata, donde resulta mas lenta que no usar drafter.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin Scion-35B-A3B no produce salidas utiles.
-- Requiere un fork no estandar de llama.cpp (`moe-corr-runtime`); no funciona con llama.cpp upstream ni con otros servidores (vLLM, TGI, Ollama).
-- El modelo objetivo tambien exige ese fork y el contenedor `PQ2_0`, lo que encadena la dependencia a un unico repositorio de terceros.
-- El speedup es fuertemente dependiente del prompt: 1,37x solo en el prompt de benchmark; la cifra tipica reconocida por el autor es ~1,2x.
-- Puede introducir "near-tie flips" raros en la verificacion por lotes, es decir, cambios en la salida en empates muy cercanos.
-- Solo declara ingles; no hay soporte multilingue propio.
-- Entrenado con 3088 ventanas (1024 fineweb seed 0, 2048 fineweb seed 1, 16 wikitext) contra tokens greedy del release: dataset reducido y sesgo potencial hacia los dominios de fineweb y wikitext.
-- No hay benchmarks estandar de calidad publicados por el autor para este drafter.
-- Adopcion nula en el momento de la ficha (0 descargas, 0 likes), sin validacion externa independiente.
-- Licencia Apache-2.0 para el drafter, heredada del modelo base; la licencia del fork no se detalla en la informacion disponible.
-- Riesgo de alucinacion: no aplica al drafter por separado, pero hereda el del modelo objetivo al que acompana.
+- No es un modelo autonomo: sin el modelo objetivo Scion-35B-A3B y el fork de runtime no hace nada util.
+- Dependencia estricta del fork `moe-corr-runtime`: no funciona con llama.cpp estandar ni con otros motores, lo que limita portabilidad y mantenimiento a largo plazo.
+- La aceleracion es dependiente del prompt: el autor recomienda tratar 1,2x como cifra tipica y 1,37x como mejor caso de benchmark.
+- La verificacion por lotes puede invertir empates casi exactos, por lo que la salida no es bit-exacta respecto a la generacion sin drafter.
+- Entrenado solo con datos en ingles (fineweb y wikitext); la aceptacion en otros idiomas no esta documentada y probablemente sea menor.
+- Capacidad de contexto no definida de forma autonoma; los ejemplos usan 4096 tokens y depende del modelo objetivo.
+- Riesgo de confusion entre cabezas: usar la cabeza de este repo en Strata degrada el rendimiento por debajo del baseline.
+- Licencia Apache-2.0 permite uso comercial, pero hereda las condiciones del modelo base; verificar la model card de Scion-35B-A3B antes de desplegar en produccion.
+- Proyecto de autor individual con 140 descargas y 1 like en el momento de la consulta: madurez y soporte comunitario limitados.
+- No hay benchmarks de calidad publicados; cualquier afirmacion sobre calidad de salida debe atribuirse al modelo objetivo, no al drafter.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SkyIsNotGreen/Scion-35B-A3B-mtp-drafter
-- Modelo base Scion-35B-A3B: https://huggingface.co/SkyIsNotGreen/Scion-35B-A3B
-- Model card del modelo base (instrucciones de build): https://huggingface.co/SkyIsNotGreen/Scion-35B-A3B
-- Fork de llama.cpp requerido (rama `moe-corr-runtime`): https://github.com/sky-is-green/prism-ml-llama.cpp/tree/moe-corr-runtime
-- Paper: no disponible
-- Demo: no disponible
+- Modelo base: https://huggingface.co/SkyIsNotGreen/Scion-35B-A3B
+- Fork de runtime (rama `moe-corr-runtime`): https://github.com/sky-is-green/prism-ml-llama.cpp/tree/moe-corr-runtime
+- Figura de rendimiento del drafter: ./figures/35b-drafter.png (referenciada en la model card)
+- Imagen de cabecera: ./assets/hero.webp (referenciada en la model card)

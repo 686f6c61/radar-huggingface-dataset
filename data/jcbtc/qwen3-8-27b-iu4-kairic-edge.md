@@ -2,98 +2,119 @@
 
 ## Resumen
 
-Kairic Edge es una cuantización IU4 (4 bits de pesos y activaciones) del modelo Qwen3.8-27B de Alibaba, publicada por Kairic.ai (autor jcbtc) y orientada a hardware AMD Strix Halo con GPU integrada Radeon 8060S (gfx1151). La principal aportación es el uso de la instrucción nativa de AMD RDNA 3.5 `V_WMMA_I32_16X16X16_IU4`, que permite ejecutar operaciones de matriz con activaciones y pesos cuantizados a 4 bits sin expandirlos a mayor precisión, lo que se traduce en un aumento de rendimiento de hasta 1.94× respecto a FP16 y 1.93× respecto a IU8 en el mismo dispositivo.
+Qwen3.8-27B-IU4-Kairic-Edge es una distribución optimizada del modelo base Qwen/Qwen3.8-27B (27.320.697.856 parámetros, licencia Apache 2.0), publicada por el usuario jcbtc y orientada específicamente al hardware AMD Strix Halo con arquitectura gfx1151. No se trata de un modelo nuevo entrenado desde cero, sino de una cuantización y un runtime especializados: el GGUF se acompaña de tres ficheros sidecar propietarios (`.pfs`) y requiere una compilación parcheada de llama.cpp que entiende el flag `--kairic-edge`. El objetivo declarado es habilitar una ruta de cómputo nativa en 4 bits (IU4, con activaciones y pesos de 4 bits) sobre las instrucciones matriciales de 4 bits de AMD, algo que el autor presenta como la primera utilización de una lane IU4 acelerada en un LLM sobre gfx1151.
 
-El modelo se presenta como un GGUF autoritativo de 15.48 GiB junto con tres archivos `.pfs` adicionales (10.57 GiB) que implementan la arquitectura "Dual View": una vista compacta para operaciones sensibles a la calidad y una vista acelerada para operaciones de feed-forward y proyección. El runtime requiere una compilación específica de llama.cpp (la rama `kairic-edge-qwen38-27b-v1` del repositorio ROCmFPX) y activa por defecto el caché de prompts, la configuración de contexto 256K y el MTP (multi-token prediction) nativo.
+La relevancia del proyecto es fundamentalmente de infraestructura más que de modelado: demuestra que un modelo de 27B puede servirse en una iGPU Radeon 8060S con decodificación especulativa nativa (MTP4), caché de prompt y verificación exacta de 65 filas, manteniendo la equivalencia con la decodificación greedy del modelo objetivo. Sobre una suite de 164 tareas de código reporta 47,73 tokens generados por segundo, un 85,0 % por encima de Unsloth Dynamic Q4 y un 88,6 % por encima de Unsloth Dynamic Q6 en las ejecuciones configuradas por el autor.
 
-La relevancia de este modelo radica en que demuestra una integración profunda entre el software de inferencia y las instrucciones de bajo nivel de la GPU AMD, logrando un rendimiento de generación de 47.73 tokens/s en una suite de código de 164 tareas, un 85% superior al de cuantizaciones dinámicas Q4 estándar. Es un ejemplo de optimización vertical para un hardware específico, más que un modelo generalista.
+El contexto cualificado en la versión v1.3 es de 32.768 tokens (configuración `CONTEXT=32768`), aunque la tarjeta conserva resultados históricos con 256K que no fueron reejecutados para esa versión. El repo ocupa 28,0 GB y acumula 129 descargas y 51 likes en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.8-27B: transformer híbrido con 16 capas de atención completa y 48 capas de atención lineal con estado recurrente |
-| Parámetros totales | 27.320.697.856 |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | 256K tokens (configuración cualificada del runtime Kairic Edge); el modelo base soporta 262K extensible a 1M |
-| Tipos de cuantización | IU4 (w4a4) con GGUF; también se mencionan variantes Q4 y Q6 de comparación |
-| Idiomas soportados | No disponible en la model card; el modelo base Qwen3.8-27B soporta múltiples idiomas |
+| Arquitectura | Transformer (modelo base Qwen3.8-27B); cuantización IU4 (W4A4) con lane nativa en AMD gfx1151 |
+| Parametros totales | 27.320.697.856 |
+| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
+| Longitud de contexto | 32.768 tokens en la configuración cualificada de v1.3; se mencionan 256K en resultados históricos no reejecutados |
+| Tipos de cuantizacion | IU4 (4 bits en pesos y activaciones); comparativas internas con IU8 y FP16; referencias externas a Unsloth Dynamic Q4 y Q6 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (autoritativo) + sidecars `.pfs` para ejecución acelerada |
+| Formato de pesos | GGUF más tres ficheros sidecar `.pfs` (Prompt Forge); runtime propietario requerido |
+| Libreria | llama.cpp (fork Kairic Edge / ROCmFPX) |
+| Tamano del repositorio | 28,0 GB |
+| Hardware objetivo | AMD Strix Halo, gfx1151 (Radeon 8060S) |
+| Decodificacion especulativa | MTP4 nativo con borradores n-gram de 24/64/64 y verificación exacta de 65 filas |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B es un transformer denso de 27.8 mil millones de parámetros (el repositorio reporta 27.320.697.856 parámetros para esta cuantización) con una arquitectura híbrida de atención: solo 16 de sus 64 capas usan atención completa (con intervalo de atención completa de 4), mientras que las restantes 48 capas emplean atención lineal con un estado recurrente constante. Esta mezcla reduce el coste computacional y de memoria en contextos largos, manteniendo la capacidad de razonamiento.
+El modelo subyacente es Qwen3.8-27B, un transformer de 27,3 mil millones de parámetros del que esta ficha no dispone de detalles de entrenamiento (composición del dataset, número de tokens, fases de RLHF o DPO) más allá de su identidad y licencia. Lo que diferencia a esta distribución es la capa de cuantización y ejecución: Kairic Edge conecta activaciones y pesos de 4 bits seleccionados a la instrucción matricial nativa de 4 bits sin signo/con signo de AMD para las formas de prompt y de verificación multi-token. El paquete incluye tres componentes: Prompt Forge (procesamiento de prompt acelerado), Dual View (vista dual del modelo, descrita de forma incompleta en la tarjeta) y la lane IU4 acelerada.
 
-La cuantización Kairic Edge no es un reentrenamiento, sino una compresión post-entrenamiento que aprovecha la instrucción `VWMMA_I32_16X16X16_IU4` de la arquitectura RDNA 3.5. Esta instrucción ejecuta multiplicaciones de matrices con activaciones sin signo de 4 bits y pesos con signo de 4 bits, con acumulación en enteros de 32 bits y reconstrucción de escala y cero. El runtime Kairic Edge enruta solo las operaciones que cumplen los requisitos de forma y precisión a esta vía acelerada, y falla de forma segura a la ruta autoritativa (GGUF) para el resto. No se dispone de información sobre el dataset de entrenamiento del modelo base, pero el modelo se ha evaluado con un harness adaptado a HumanEval y HumanEval Plus.
+La innovación técnica más relevante es la combinación de decodificación especulativa con verificación exacta. La versión v1.2 sustituyó el verificador nativo IU4 de 65 filas por una ruta compacta autoritativa, porque el verificador anterior podía seleccionar un token greedy distinto al de la decodificación sin especulación en un caso reproducido de margen bajo. Sobre el repro congelado de 1.967 tokens, v1.2 produjo el hash exacto de la respuesta objetivo en las seis ejecuciones, con cinco ejecuciones en caliente entre 22,31 y 22,38 segundos (media 22,34 s), 9.255 de 9.280 tokens borrador aceptados (99,73 %) y longitud media aceptada de 64,83 tokens; la ruta estricta queda un 5-8 % por debajo del verificador nativo inseguro pero sigue siendo unas 7,19 veces más rápida que sin especulación en esa carga. La versión v1.3 del runtime mantiene la verificación estricta M65 de v1.2, añade correcciones de Ciru, charlie12345/ROCmFPX y llama.cpp upstream, y activa por defecto MCOL8 y CK1, con mejoras medidas de +6,47 % y +2,85 % respectivamente en un prompt de 3.917 tokens, sin cambios en el texto generado ni en los 128 IDs de token producidos.
 
 ## Capacidades
 
-- Generación de texto y código en un contexto de hasta 256K tokens (configuración soportada por el runtime).
-- Razonamiento matemático y lógico, con soporte para tareas de código complejas (HumanEval Base y Plus).
-- Multi-token prediction (MTP) nativo con 4 tokens simultáneos, que acelera la decodificación.
-- Soporte de visión en el modelo base (entrada de imágenes y vídeo), aunque esta cuantización se centra en texto.
-- Compatible con el ecosistema llama.cpp, aunque requiere el runtime personalizado para activar las optimizaciones.
-- No se especifica soporte de tool calling o function calling en la documentación de la cuantización.
+- Generación de texto conversacional y de código: la suite de evaluación reportada es de 164 tareas de programación (HumanEval Base y HumanEval Plus), lo que confirma competencia en generación de código.
+- Razonamiento multi-paso y decodificación especulativa nativa con MTP4, pensada para reducir latencia en generación larga.
+- Procesamiento de prompt acelerado mediante Prompt Forge, con caché de prompt validada que reduce el tiempo de prefijo repetido entre un 98,39 % y un 99,87 % desde 2K hasta 32K tokens.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible; la tarjeta no declara idiomas.
+- Modo thinking o etiquetas think: no disponible en la información proporcionada.
+- Visión o audio: no disponible; el pipeline declarado es text-generation.
+- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere integración con APIs compatibles, aunque no se detalla el contrato.
+- Ejecución local en iGPU AMD mediante runtime propio, con API y comportamiento descritos como estables entre v1.2 y v1.3.
 
 ## Casos de uso
 
-- Desarrollo de código asistido en equipos con AMD Strix Halo: el modelo ofrece una velocidad de generación de código superior a las cuantizaciones estándar, lo que permite un autocompletado y una generación de funciones más fluida en un portátil o mini PC con GPU integrada de 32 GiB.
-- Servidor de inferencia local de baja latencia: gracias a la ruta IU4 nativa y al MTP, puede servir respuestas en tiempo real en aplicaciones de chat o agentes sin depender de la nube, con un rendimiento de 47.73 tokens/s de media y picos de 106.68 tokens/s.
-- Análisis de documentos de gran tamaño: la ventana de 256K tokens permite procesar libros técnicos, informes de investigación o código fuente de repositorios extensos en una sola pasada, sin necesidad de fragmentación.
-- Evaluación de modelos en entornos con restricciones de VRAM: al ocupar 15.48 GiB el GGUF (más 10.57 GiB de los sidecars opcionales), cabe en GPUs con 24 GiB de VRAM, aunque el rendimiento óptimo requiere hardware con soporte de la instrucción IU4.
-- Generación de pruebas unitarias y depuración en pipelines de CI/CD: su capacidad para completar código y razonar sobre errores puede integrarse en herramientas de calidad de software, aunque no se documenta explícitamente soporte de function calling.
-- Prototipado de aplicaciones de IA en hardware AMD: permite a desarrolladores evaluar el rendimiento de modelos grandes en plataformas AMD sin necesidad de GPUs NVIDIA, gracias al uso de ROCm y las instrucciones nativas.
+- Servicio de generación de código en estación de trabajo local: con 47,73 tokens/s en la suite de 164 tareas y 158/164 en HumanEval Base, el modelo es adecuado para asistentes de programación que deban ejecutarse íntegramente en una máquina con Strix Halo, sin GPU discreta ni conexión a la nube.
+- Autocompletado y refactorización en IDE con contexto medio: la ventana cualificada de 32.768 tokens permite mantener abiertos varios ficheros y el historial de conversación, y la caché de prompt evita reprocesar el prefijo estable en cada pulsación.
+- Procesamiento por lotes de documentación técnica: la reducción del 98,39-99,87 % en tiempo de prefijo repetido desde 2K hasta 32K tokens hace rentable procesar muchos documentos que comparten una cabecera o un system prompt largo.
+- Prototipado de agentes con verificación determinista: la ruta de verificación exacta de 65 filas garantiza que la especulación no altere la respuesta greedy, requisito habitual en pipelines que comparan hashes de salida o que necesitan reproducibilidad entre ejecuciones.
+- Evaluación de hardware AMD para inferencia LLM: el paquete sirve como banco de pruebas de la lane IU4 (104,66 TOPS, 1,94 veces el resultado FP16 emparejado) para equipos que valoren iGPU frente a GPU discreta en coste y consumo.
+- Despliegue de un asistente conversacional interno en una única máquina: el modelo de 27B en 4 bits, con sidecars un 46,3 % más pequeños que el inventario de 8 bits emparejado (9,13 GiB), cabe en el presupuesto de memoria de una iGPU Strix Halo y evita la exposición de datos a terceros.
+- Investigación sobre decodificación especulativa: los borradores n-gram de 24/64/64 y la aceptación del 99,73 % sobre el repro congelado ofrecen un caso de estudio reproducible para medir el equilibrio entre velocidad y fidelidad.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una evaluación de 164 tareas adaptadas de HumanEval/EvalPlus, ejecutadas en un AMD Ryzen AI Max+ 395 con Radeon 8060S, con un solo slot, F16 target/draft KV, batch 2048, ubatch 512, 16 target threads, 32 batch threads, MTP4 y muestreo determinista.
+| Benchmark / métrica | Resultado | Referencia comparativa |
+|---|---|---|
+| HumanEval Base (164 tareas) | 158/164 | Empata con Unsloth Dynamic Q4; un acierto más que Q6 |
+| HumanEval Plus (164 tareas) | 152/164 | Cuatro tareas más que Q4; dos más que Q6 |
+| Throughput en suite de código | 47,73 tok/s generados | +85,0 % vs Unsloth Dynamic Q4; +88,6 % vs Unsloth Dynamic Q6 |
+| Arnéss de instrucción IU4 nativa | 104,66 TOPS | 1,94× el resultado FP16 emparejado; 1,93× el IU8 emparejado |
+| Operador feed-forward IU4 inclusivo | 2,52-3,48× más rápido | Según formas de prompt probadas |
+| Procesamiento de prompt agrupado | +56,03 % | A/B controlado de la lane |
+| Caché de prompt (2K-32K) | -98,39 % a -99,87 % de tiempo | Prefijo repetido |
+| Verificación v1.2 (repro 1.967 tokens) | 22,34 s de media; 99,73 % de aceptación | 7,19× más rápido que sin especulación |
+| Mejora v1.3 MCOL8 | +6,47 % | Prompt de 3.917 tokens, mismo texto y mismos 128 IDs |
+| Mejora v1.3 CK1 | +2,85 % | Sobre MCOL8, mismo prompt |
 
-| Métrica | Kairic Edge IU4 | Unsloth Dynamic Q4 | Unsloth Dynamic Q6 |
-|---|---|---|---|
-| HumanEval Base (aciertos/164) | 158 (96.34%) | 158 (96.34%) | 157 (95.73%) |
-| HumanEval Plus (aciertos/164) | 152 (92.68%) | 148 (90.24%) | 150 (91.46%) |
-| Prompt processing agregado (tok/s) | 358.45 | 314.14 | 260.29 |
-| Generación agregada (tok/s) | 47.73 | 25.80 | 25.31 |
-| Pico de generación (tok/s) | 106.68 | 30.00 | 27.99 |
-| Tiempo total de generación (s) | 950.45 | 1,778.27 | 1,732.38 |
-
-La comparación relativa indica un aumento del 85.03% en la generación agregada frente a Q4, una reducción del 46.55% en el tiempo de generación y un factor de 3.56× en el pico de generación. Además, el harness de instrucciones IU4 alcanzó 104.66 TOPS, un 1.94× frente a FP16 y 1.93× frente a IU8 en el mismo dispositivo. No se han publicado resultados de benchmarks más amplios (MMLU, GSM8K, etc.) para esta cuantización específica.
+No se han publicado resultados de MMLU, GSM8K ni otros benchmarks de conocimiento general en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el GGUF principal ocupa 15.48 GiB; los sidecars `.pfs` añaden 10.57 GiB. El total es de 26.05 GiB, por lo que se necesita al menos una GPU con 32 GiB de VRAM para ejecutar el modelo completo con los sidecars. En configuraciones sin sidecars (solo GGUF) cabría en 24 GiB.
-- GPU recomendada: AMD Radeon 8060S (gfx1151) con arquitectura RDNA 3.5, para aprovechar la instrucción IU4 nativa. En otras GPUs AMD o NVIDIA, el modelo puede ejecutarse con llama.cpp estándar, pero sin las ganancias de rendimiento del runtime Kairic Edge.
-- Hardware adicional: el modelo está optimizado para el AMD Ryzen AI Max+ 395 (Strix Halo) con iGPU de 32 GiB.
-- Opciones de despliegue: llama.cpp con el runtime personalizado de Kairic Edge (repositorio ROCmFPX, rama `kairic-edge-qwen38-27b-v1`). No es compatible con vLLM ni TGI de forma directa.
-- Latencia y throughput: la generación agregada es de 47.73 tokens/s, con picos de 106.68 tokens/s en la suite de código; el prompt processing alcanza 358.45 tokens/s. El prompt cache reduce el tiempo de prompts repetidos en un 98.39–99.87% para longitudes de 2K a 32K tokens.
+- VRAM estimada: el repo completo ocupa 28,0 GB; el conjunto de sidecars nativos suma 9,13 GiB, un 46,3 % menos que el inventario de 8 bits emparejado. El GGUF en IU4 más los sidecars deben caber en la memoria unificada del sistema objetivo.
+- GPU objetivo: AMD Strix Halo gfx1151, en concreto Radeon 8060S. No hay soporte declarado para NVIDIA, Apple Silicon ni otras GPU AMD.
+- GPU de consumo: no aplica en el sentido habitual; el hardware destinatario es una iGPU con memoria unificada, no una GPU discreta. No se documenta funcionamiento en RTX 4090 ni similares.
+- Runtime: obligatorio el fork Kairic Edge de llama.cpp (ROCmFPX), con el flag `--kairic-edge`. La compilación estándar de llama.cpp no interpreta los sidecars. El binario descargable requiere las dependencias documentadas de NixOS/TheRock; para otros sistemas se recomienda compilar desde fuente.
+- Dependencias: ROCm y el stack TheRock según la guía `docs/kairic-edge-gfx1151.md`.
+- Configuración: `CONTEXT=32768` para coincidir con la cualificación de v1.3 en Radeon 8060S; el runner incluido activa Kairic Edge, caché de prompt, la configuración de 256K histórica y MTP4 nativo por defecto.
+- Throughput: 47,73 tok/s en generación sobre la suite de código; latencia de prefill reducida drásticamente con caché de prompt.
+- Opciones de despliegue alternativas (vLLM, TGI, Ollama): no disponibles; el paquete está atado al runtime propietario.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Rendimiento HumanEval (Base) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen3.8-27B-IU4-Kairic-Edge | 27.32 B | 32K (config) | IU4 (w4a4) | 158/164 | Apache 2.0 | GGUF + sidecars |
-| Qwen3.8-27B (Unsloth Dynamic Q4) | 27.32 B | 32K | Q4 (4-bit) | 158/164 | Apache 2.0 | GGUF estándar |
-| Qwen3.8-27B (Unsloth Dynamic Q6) | 27.32 B | 32K | Q6 (6-bit) | 157/164 | Apache 2.0 | GGUF estándar |
-| Llama 3.3 27B (Q4) | 27 B | 128K | Q4 | ~90 (estimado) | Llama 3.3 Community | GGUF |
+| Modelo | Parámetros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-IU4-Kairic-Edge | 27,3 B | 32.768 (cualificado v1.3) | 47,73 tok/s; 158/164 HumanEval Base; 152/164 Plus | Apache 2.0 | GGUF + sidecars, runtime propio para gfx1151 |
+| Unsloth Dynamic Q4 (mismo base) | 27,3 B | no disponible | Base empatado; Plus 4 tareas menos; 85,0 % menos throughput | Apache 2.0 (heredada) | GGUF estándar, llama.cpp |
+| Unsloth Dynamic Q6 (mismo base) | 27,3 B | no disponible | Base 1 acierto menos; Plus 2 menos; 88,6 % menos throughput | Apache 2.0 (heredada) | GGUF estándar, llama.cpp |
+| Qwen/Qwen3.8-27B (base) | 27,3 B | no disponible | No reportado en esta ficha | Apache 2.0 | Safetensors, ecosistema estándar |
 
-La comparación directa con las cuantizaciones de Unsloth muestra que Kairic Edge mantiene la misma puntuación en Base y mejora en Plus, con un rendimiento de generación muy superior gracias al uso de la instrucción IU4 y el MTP. No se dispone de datos de otros modelos de 27B en la información proporcionada.
+La comparación es necesariamente limitada: los tres competidores comparten el mismo modelo base, de modo que las diferencias medidas son de cuantización y runtime, no de capacidad intrínseca. No se dispone de comparaciones con modelos de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo requiere un runtime personalizado de llama.cpp (la rama `kairic-edge-qwen38-27b-v1` de ROCmFPX) y no es compatible con la compilación estándar; el uso de la ruta acelerada IU4 solo está disponible en hardware AMD con RDNA 3.5.
-- Los sidecars `.pfs` añaden un coste de memoria de 10.57 GiB, lo que eleva el requisito total a más de 26 GiB; en GPUs de 24 GiB solo se puede cargar el GGUF principal, perdiendo las ventajas de Prompt Forge.
-- La documentación no especifica los idiomas soportados; aunque el modelo base es multilingüe, esta cuantización no ofrece garantías de cobertura idiomática.
-- No se han publicado resultados de benchmarks generales (MMLU, GSM8K, etc.), solo de código; su rendimiento en otras tareas no está validado.
-- El modelo base es multimodal (acepta imágenes y vídeo), pero la cuantización se ha enfocado en generación de texto; no se garantiza el funcionamiento de la parte visual.
-- Riesgo de alucinación inherente a los modelos de lenguaje; se recomienda validar el código generado en entornos de producción.
-- La licencia Apache 2.0 permite uso comercial y modificación, pero el runtime propietario de Kairic.ai puede tener restricciones adicionales (no especificadas).
+- Dependencia total de un runtime propietario: sin el fork Kairic Edge de llama.cpp y los tres sidecars `.pfs`, el GGUF no es utilizable. Esto rompe la portabilidad habitual de los ficheros GGUF y complica la migración a otras herramientas.
+- Compatibilidad de hardware restringida a AMD gfx1151 (Strix Halo). No hay evidencia de funcionamiento en otras GPU AMD, NVIDIA o Apple Silicon.
+- El binario precompilado exige dependencias de NixOS/TheRock; en otros sistemas hay que compilar desde fuente, con el coste de mantenimiento asociado.
+- La ventana de 256K que aparece en la tarjeta corresponde a resultados históricos no reejecutados en v1.3; la cifra cualificada y recomendada es 32.768 tokens. Usar 256K sin validar puede degradar la calidad o el rendimiento.
+- Riesgo de alucinación: no se documentan evaluaciones de veracidad, sesgo ni seguridad. Al ser una cuantización de 4 bits en pesos y activaciones, cabe esperar cierta degradación frente al modelo en precisión completa, aunque el autor reporta paridad en HumanEval Base con Q4.
+- Idiomas soportados no declarados: no se puede asumir un rendimiento multilingüe equivalente al del modelo base sin evaluarlo.
+- Las cifras de throughput y aceptación proceden del autor y de ejecuciones configuradas por él; no hay replicación independiente en la información disponible.
+- La tarjeta describe Dual View de forma incompleta, por lo que el alcance real de esa funcionalidad no puede verificarse.
+- La licencia Apache 2.0 del artefacto permite uso comercial, pero conviene revisar las condiciones del runtime ROCmFPX y de sus dependencias, que se distribuyen por separado en GitHub.
+- El proyecto se actualiza con frecuencia (v1.2, v1.3 en pocas semanas) y las notas advierten de que las ganancias son específicas de carga de trabajo y no deben interpretarse como mejoras compuestas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jcbtc/Qwen3.8-27B-IU4-Kairic-Edge
-- Repositorio del runtime Kairic Edge: https://github.com/ciru-ai/ROCmFPX/tree/kairic-edge-qwen38-27b-v1
-- Modelo base Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Página de vLLM Recipes con arquitectura del modelo base: https://recipes.vllm.ai/Qwen/Qwen3.8-27B
-- Análisis técnico de Qwen3.8-27B (Local AI Zone): https://local-ai-zone.github.io/blog/qwen3-8-27b-comprehensive-analysis.html
-- Especificaciones y benchmarks del modelo base (AI/TLDR): https://ai-tldr.dev/models/qwen3-8-27b/
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Runtime v1.3 (release): https://github.com/ciru-ai/ROCmFPX/releases/tag/kairic-edge-qwen38-27b-v1.3
+- Guía de compilación gfx1151: https://github.com/ciru-ai/ROCmFPX/blob/kairic-edge-qwen38-27b-v1.3/docs/kairic-edge-gfx1151.md
+- Runner v1.3: https://huggingface.co/jcbtc/Qwen3.8-27B-IU4-Kairic-Edge/resolve/main/runtime/v1.3/run-kairic-edge-gfx1151.sh
+- Notas de la versión v1.3: https://huggingface.co/jcbtc/Qwen3.8-27B-IU4-Kairic-Edge/blob/main/RELEASE_NOTES_v1.3.md
+- Notas de la versión v1.2: https://huggingface.co/jcbtc/Qwen3.8-27B-IU4-Kairic-Edge/blob/main/RELEASE_NOTES_v1.2.md
+- Fuente v1.2: https://github.com/ciru-ai/ROCmFPX/tree/kairic-edge-qwen38-27b-v1.2
+- Commit v1.2: https://github.com/ciru-ai/ROCmFPX/commit/205a3e5f40e5542e2f2eb68e3d3f81f918b1d895
+- Kairic.ai: https://kairic.ai/

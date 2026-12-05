@@ -2,83 +2,96 @@
 
 ## Resumen
 
-Este repositorio contiene una compilación cuantizada del modelo Qwen/Qwen3.5-0.8B, publicada por Positron AI bajo el identificador `positron-ai/Qwen_Qwen3.5-0.8B-ingest-best-gptq`. Se trata de una conversión a 4 bits mediante GPTQ del modelo base de Qwen, con el objetivo de reducir el peso en memoria y facilitar el despliegue en entornos con recursos limitados. No es un modelo nuevo ni un ajuste fino: es un artefacto de inferencia derivado del original, y todas las capacidades y limitaciones del modelo base se heredan.
+Esta ficha describe `positron-ai/Qwen_Qwen3.5-0.8B-ingest-best-gptq`, una compilación cuantizada por Positron AI del modelo base `Qwen/Qwen3.5-0.8B` de Alibaba Qwen. No se trata de un modelo entrenado desde cero, sino de un artefacto de inferencia que aplica cuantización GPTQ de 4 bits sobre los pesos originales, con el objetivo de reducir el espacio en disco y la memoria de vídeo necesaria para ejecutar el modelo en GPUs de gama baja.
 
-El modelo base pertenece a la familia Qwen3.5 y, según los tags del repositorio, está orientado a tareas de generación de texto y de conversión imagen-texto a texto (`image-text-to-text`), lo que sugiere capacidades multimodales. El artefacto publicado tiene 873.438.784 parámetros reales según los pesos en safetensors y ocupa 2,2 GB en el repositorio. La licencia declarada es Apache 2.0, heredada del modelo original.
+El modelo base pertenece a la familia Qwen3.5, de arquitectura transformer y orientada a generación de texto conversacional. Con 873.438.784 parámetros totales (aproximadamente 0,87 mil millones), se sitúa en el segmento de modelos compactos, pensado para despliegues con recursos limitados, prototipado rápido y tareas de procesamiento de lenguaje natural donde la latencia y el coste importan más que el rendimiento máximo en benchmarks.
 
-La relevancia de esta ficha es práctica: permite evaluar rápidamente si una compilación GPTQ de 4 bits de un modelo pequeño y multimodal es adecuada para un pipeline concreto. La model card no incluye métricas de calidad ni de rendimiento, por lo que cualquier decisión de producción debe basarse en una validación propia contra el modelo original.
+La relevancia de este artefacto es práctica: ofrece un formato listo para cargar con Transformers y compatible con endpoints, lo que facilita su integración en pipelines existentes. El repositorio ocupa 2,2 GB y emplea cuantización de solo pesos (activaciones sin cuantizar), con grupo de 64, simétrica y sin `desc_act`. La licencia Apache 2.0 del modelo base se mantiene, lo que permite uso comercial con las condiciones habituales de atribución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen/Qwen3.5-0.8B; tag `qwen3_5`) |
-| Parametros totales | 873.438.784 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (familia Qwen3.5), segun modelo base |
+| Parametros totales | 873.438.784 (dato real de safetensors) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GPTQ 4-bit, group size 64, simetrica, `desc_act=false`, damp 0.05; activaciones no cuantizadas |
+| Tipos de cuantizacion | GPTQ 4 bits (solo pesos; activaciones sin cuantizar) |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (GPTQ), compatible con `transformers` |
+| Formato de pesos | safetensors (GPTQ), compatible con transformers |
+| Grupo de cuantizacion | 64 |
+| Cuantizacion simetrica | true |
+| desc_act | false |
+| Damp percent | 0,05 |
+| Muestras de calibracion | 491 (secuencia de 2048 tokens) |
+| Toolchain | GPTQModel 7.6.0, transformers 5.12.1, torch 2.10.0, CUDA 12.8 |
+| Tamano del repo | 2,2 GB |
+| Pipeline | text-generation / image-text-to-text (tag) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base en la documentación proporcionada. El tag `qwen3_5` indica la familia a la que pertenece, y el pipeline declarado es `text-generation`, con el tag adicional `image-text-to-text`, lo que apunta a un modelo multimodal con entrada de imagen y texto. No se especifican el número de capas, la dimensión oculta, el mecanismo de atención ni si emplea técnicas como atención lineal o decodificación especulativa.
+El artefacto no incluye entrenamiento propio: hereda la arquitectura y los pesos del modelo base `Qwen/Qwen3.5-0.8B`. La model card del build cuantizado no detalla la arquitectura interna del base (número de capas, dimensión oculta, mecanismo de atención), por lo que esos datos deben consultarse en la ficha del modelo original de Qwen, que no forma parte de la información proporcionada. El tag `qwen3_5` y el pipeline `image-text-to-text` sugieren una variante multimodal dentro de la familia, aunque el pipeline declarado en el repositorio es `text-generation`.
 
-El proceso de cuantización sí está documentado con detalle: se aplicó GPTQ con pesos de 4 bits, tamaño de grupo 64, cuantización simétrica y sin `desc_act`, con un porcentaje de damp del 0,05. El conjunto de calibración fue mixto y de dominio general, con 491 muestras de 2048 tokens de longitud. La cadena de herramientas empleada fue GPTQModel 7.6.0, transformers 5.12.1, torch 2.10.0 y CUDA 12.8. No se reportan datos sobre el entrenamiento original del modelo base (número de tokens, composición del dataset, RLHF o DPO).
+El proceso de cuantización sí está documentado con precisión: GPTQ de 4 bits sobre pesos, con calibración en un conjunto mixto de 491 muestras de 2048 tokens, grupo de 64, cuantización simétrica y sin `desc_act`. Se usó GPTQModel 7.6.0 sobre transformers 5.12.1, torch 2.10.0 y CUDA 12.8. No se especifica la precisión de origen ni el hardware objetivo. La model card declara explícitamente que no publica métricas de calidad (KL-divergence, accuracy ni perplexity) y que la validación se gestiona internamente.
 
 ## Capacidades
 
-- Generación de texto conversacional, según el pipeline `text-generation` y el tag `conversational`.
-- Procesamiento de entrada multimodal imagen-texto a texto, según el tag `image-text-to-text`; no se detalla el alcance exacto de esta capacidad.
-- Compatibilidad con `transformers` y con endpoints (`endpoints_compatible`), lo que facilita su integración en servicios de inferencia.
-- No se documentan capacidades específicas de tool calling, function calling, razonamiento multi-paso, modo thinking ni soporte multilingüe.
-- No se documentan capacidades de audio ni de vídeo.
+- Generación de texto y conversación multi-turno, según el pipeline `text-generation` y el tag `conversational`.
+- Procesamiento de entrada imagen-texto, según el tag `image-text-to-text` del repositorio (no confirmado en la model card).
+- Cuantización de 4 bits que reduce el peso en memoria respecto al modelo base en precisión completa.
+- Compatibilidad con endpoints (`endpoints_compatible`), lo que facilita el despliegue como servicio.
+- Tool calling y function calling: no disponible en la información proporcionada.
+- Razonamiento multi-paso y agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible; el repositorio no declara idiomas.
+- Modo thinking, visión o audio: no confirmado; el tag de imagen-texto es la única referencia.
 
 ## Casos de uso
 
-- Despliegue en GPU de gama baja para prototipado: con 873 millones de parámetros en 4 bits, el artefacto ocupa aproximadamente 2,2 GB, lo que permite ejecutarlo en tarjetas consumer con 6-8 GB de VRAM para pruebas de concepto y demos internas.
-- Clasificación y extracción de información a partir de imágenes y texto: el tag `image-text-to-text` sugiere uso en tareas de descripción de imágenes, respuesta a preguntas sobre documentos escaneados o extracción de campos, siempre que se valide la calidad frente al modelo original.
-- Generación de texto en asistentes conversacionales ligeros: el pipeline conversacional permite integrarlo en chatbots de bajo coste donde la latencia y el consumo de memoria priman sobre la precisión máxima.
-- Preprocesamiento en pipelines de datos: uso como modelo auxiliar para resumir, etiquetar o filtrar grandes volúmenes de texto antes de pasarlos a un modelo mayor, aprovechando su bajo coste de inferencia.
-- Evaluación comparativa de cuantizaciones: sirve como referencia para medir la degradación de GPTQ 4 bits frente al modelo original en tareas concretas antes de adoptar una cuantización en producción.
-- Experimentación académica con modelos multimodales pequeños: útil para reproducir experimentos en entornos con presupuesto de GPU limitado, dado el reducido tamaño del artefacto.
+- Prototipado de asistentes conversacionales: el modelo, con menos de mil millones de parámetros, permite iterar rápidamente en local sobre diálogos multi-turno sin depender de APIs externas, y el formato GPTQ reduce el coste de cada prueba.
+- Clasificación y extracción de información en texto: tareas de etiquetado, resumen corto o extracción de entidades en lotes grandes, donde un modelo compacto cuantizado ofrece un coste por token muy bajo.
+- Servicio de generación de texto en GPU de consumo: al ocupar 2,2 GB en disco en 4 bits, puede desplegarse en tarjetas con 8 GB o menos, lo que lo hace adecuado para demos y entornos de desarrollo.
+- Preprocesamiento en pipelines RAG: generación de consultas reformuladas, resúmenes de fragmentos o respuestas preliminares antes de escalar a un modelo mayor, aprovechando su bajo coste de inferencia.
+- Evaluación comparativa de cuantizaciones: sirve como artefacto de referencia para medir la degradación de un GPTQ 4 bits frente al modelo base en una tarea concreta, ya que la model card no publica métricas.
+- Despliegue en entornos con restricciones de memoria: inferencia en dispositivos edge o contenedores con VRAM limitada, donde el modelo base en fp16 no cabría con comodidad.
+- Generación asistida en herramientas de desarrollo: autocompletado de texto o borradores de documentación en local, sin enviar datos a servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no reporta métricas de rendimiento ni de calidad (ni KL-divergence, ni accuracy, ni perplexity), y que la validación se gestiona internamente en Positron AI.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no reporta métricas de rendimiento ni de calidad (KL-divergence, accuracy o perplexity) y que la validación se gestiona internamente por Positron AI.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 2,2 GB solo para pesos en 4 bits; con overhead de activaciones, KV cache y runtime, se recomienda prever al menos 4-6 GB de VRAM para contextos moderados.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, debería funcionar en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A10, L4, A100 y H100; la elección dependerá del throughput requerido.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con 6 GB o más de VRAM, aunque no se ha verificado con pruebas publicadas.
-- Opciones de despliegue: `transformers` con soporte GPTQ; el autor no documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, por lo que debe comprobarse antes de adoptar estas herramientas.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 2,5-3,5 GB en 4 bits, incluyendo pesos y overhead de activaciones y caché KV; el cálculo exacto depende de la longitud de contexto, que no está disponible.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para contexto moderado; tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores son suficientes.
+- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 8 GB o más; en 4 GB podría ser ajustado según el contexto.
+- Opciones de despliegue: Transformers con soporte GPTQ (versión 5.12.1 o compatible), y previsiblemente librerías que consuman GPTQ como vLLM o TGI; llama.cpp y Ollama requerirían conversión a GGUF, no incluida en el repositorio.
+- Latencia y throughput: no disponibles; no se han publicado cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| positron-ai/Qwen_Qwen3.5-0.8B-ingest-best-gptq | 873.438.784 | no disponible | GPTQ 4-bit | apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-0.8B (modelo base) | no disponible en la informacion | no disponible | pesos originales | apache-2.0 | Hugging Face |
-| Otras cuantizaciones del mismo modelo base | no disponible | no disponible | no disponible | apache-2.0 (heredada) | no disponible |
+| positron-ai/Qwen_Qwen3.5-0.8B-ingest-best-gptq | 873 M | no disponible | GPTQ 4 bits | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-0.8B (base) | 873 M | no disponible | fp16/bf16 | Apache 2.0 | Hugging Face |
+| Otros modelos de ~1B de la familia Qwen | no disponible | no disponible | varias | Apache 2.0 en la mayoria | Hugging Face |
 
-No se dispone de datos de rendimiento ni de contexto para establecer una comparación cuantitativa con alternativas de la misma categoría.
+La comparación directa con alternativas de otros fabricantes no está disponible en la información proporcionada. La referencia más fiable es el propio modelo base, del que este artefacto es una versión cuantizada: misma arquitectura y mismos parámetros, con menor huella de memoria a cambio de una posible degradación de calidad no cuantificada públicamente.
 
 ## Limitaciones y advertencias
 
-- La model card no reporta ninguna métrica de calidad; se desconoce la degradación introducida por la cuantización GPTQ 4 bits frente al modelo original.
-- Riesgo de alucinación inherente a los modelos de lenguaje de este tamaño; no se han publicado evaluaciones específicas.
-- Sesgos conocidos: no documentados; el modelo base puede heredar sesgos de sus datos de entrenamiento, no especificados.
-- Idiomas soportados: no disponibles; no se garantiza un rendimiento adecuado en castellano ni en otros idiomas distintos del inglés.
-- Longitud de contexto: no disponible, lo que impide planificar casos de uso con documentos largos.
-- Licencia Apache 2.0 permite uso comercial, pero el autor recuerda que las restricciones del modelo original siguen aplicándose; conviene revisar la licencia del modelo base.
-- Compatibilidad con runtimes de inferencia distintos de `transformers` no verificada; la integración con vLLM, TGI o llama.cpp requiere pruebas propias.
-- El repositorio tiene un uso muy bajo (64 descargas, 0 likes), por lo que no hay evidencia comunitaria de su fiabilidad en producción.
+- No se han publicado métricas de calidad: se desconoce la degradación real introducida por el GPTQ 4 bits frente al modelo base.
+- La model card no detalla idiomas soportados, longitud de contexto ni composición del entrenamiento; estos datos deben verificarse en la ficha del modelo base.
+- Riesgo de alucinación inherente a los modelos generativos de este tamaño, especialmente en tareas de conocimiento factual y razonamiento complejo.
+- Sesgos: no documentados en la información disponible; al heredar los pesos del base, arrastra los sesgos de su dataset de entrenamiento.
+- La cuantización de solo pesos con activaciones sin cuantizar implica que la memoria de activaciones no se reduce; el ahorro se limita a los pesos.
+- Uso comercial permitido por la licencia Apache 2.0, sujeta a las condiciones del modelo base y a la atribución correspondiente.
+- El tag `image-text-to-text` no está confirmado en la model card; conviene validar el soporte multimodal antes de usarlo en producción.
+- Compatibilidad de toolchain: requiere versiones recientes de transformers y GPTQModel; entornos con versiones antiguas pueden fallar al cargar los pesos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/positron-ai/Qwen_Qwen3.5-0.8B-ingest-best-gptq
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/main/LICENSE
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada.

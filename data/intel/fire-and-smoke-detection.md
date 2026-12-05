@@ -2,95 +2,98 @@
 
 ## Resumen
 
-Fire and Smoke Detection es un caso de uso de visión-lenguaje publicado por Intel en Hugging Face, empaquetado como modelo OpenVINO listo para inferencia local. No se trata de un modelo entrenado desde cero, sino de un ajuste de despliegue de Qwen2-VL-2B-Instruct (Alibaba, Apache-2.0) exportado a OpenVINO y comprimido en pesos a INT4 (por defecto) o INT8, de modo que pueda ejecutarse íntegramente en un Intel Core Ultra sin conexión a la nube. El repositorio ocupa aproximadamente 0,1 GB, lo que refleja la compresión de pesos del modelo base de 2 mil millones de parámetros.
+Fire and Smoke Detection es un paquete de demostración publicado por Intel que implementa un caso de uso de alerta visual basado en un modelo de lenguaje y visión (VLM). No se trata de un modelo entrenado desde cero, sino de una integración lista para ejecutar sobre Qwen3.5-2B, el VLM de 2.000 millones de parámetros de Alibaba, exportado a formato OpenVINO IR y cuantizado a INT4. El repositorio incluye scripts de descarga, ejemplos de inferencia con OpenVINO GenAI y un pipeline para DLStreamer, orientados a detectar llamas y penachos de humo en imágenes y secuencias de vídeo.
 
-El modelo resuelve un problema clásico de seguridad industrial y ferroviaria: la detección temprana de llama abierta y columnas de humo en imágenes y flujos de vídeo. En lugar de entrenar un detector de objetos específico sobre un conjunto de datos no verificado, Intel aprovecha las capacidades de un VLM general y formula la tarea como una pregunta en lenguaje natural ("Is there fire or smoke in this image?"), cuya respuesta sí/no dispara la alerta. Esta aproximación permite reorientar el mismo modelo a otros peligros (vapor, chispas, neblina densa) editando únicamente el prompt, sin reentrenamiento.
+El modelo responde a una pregunta en lenguaje natural ("Is there fire or smoke in this image?") con un sí o un no, y las muestras superponen la respuesta como banner de alerta sobre cada fotograma. Al ser un VLM genérico, el mismo caso de uso puede redirigirse a otros peligros (vapor, chispas, neblina densa) simplemente editando el prompt, sin reentrenamiento. Está pensado para despliegues de analítica urbana y ferroviaria: cocheras, túneles, vegetación junto a la vía, subestaciones y recintos industriales.
 
-Es relevante ahora porque ejemplifica el patrón de despliegue de VLMs pequeños en el borde (edge AI) para tareas de seguridad crítica, con licencia MIT sobre el artefacto publicado y soporte de CPU y GPU Intel mediante OpenVINO GenAI y DLStreamer. La model card advierte de que el stack objetivo es una versión de desarrollo (DLStreamer 2026.3.0 RC1 y OpenVINO GenAI 2026.5.0.0.dev20261030), no una release estable.
+La relevancia actual reside en que demuestra un patrón de despliegue local de un VLM pequeño sobre CPU o GPU integrada mediante OpenVINO, con cuantización INT4 y latencia controlada mediante muestreo de fotogramas. El autor advierte explícitamente de que la demo no sustituye a sistemas certificados de detección de incendios ni de alerta de emergencias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language model basado en Qwen2-VL-2B-Instruct (transformer multimodal con encoder visual y decoder de lenguaje) |
-| Parametros totales | 2 mil millones (modelo base Qwen2-VL-2B-Instruct) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | INT4 (por defecto), INT8, FP16 |
-| Idiomas soportados | ingles (en) |
-| Licencia | MIT (artefacto publicado); modelo base Apache-2.0 |
-| Formato de pesos | OpenVINO IR (directorio con modelo de lenguaje, encoder visual, tokenizer y preprocessor config) |
+| Arquitectura | Vision-language model transformer (base Qwen3.5-2B) |
+| Parametros totales | 2.000 millones (modelo base Qwen3.5-2B) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT4 (única precisión soportada) |
+| Idiomas soportados | en |
+| Licencia | MIT |
+| Formato de pesos | OpenVINO IR (pre-cuantizado, distribuido vía script de descarga) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no incluye entrenamiento propio: es una exportación de Qwen2-VL-2B-Instruct a OpenVINO mediante `optimum-cli export openvino`, seguida de compresión de pesos con NNCF. Qwen2-VL es un transformer multimodal que combina un encoder visual con un decoder de lenguaje; la model card no detalla la composición del dataset de entrenamiento original, el número de tokens ni si hubo RLHF o DPO, por lo que esos datos deben consultarse en la model card del modelo base de Alibaba.
+El modelo subyacente es Qwen3.5-2B, un VLM de tipo transformer con codificador de imagen y decodificador de lenguaje, desarrollado por Alibaba bajo licencia Apache-2.0. Intel no aporta detalles sobre el entrenamiento del modelo base en esta model card: no se especifican tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO. La aportación de Intel se limita a la exportación a OpenVINO IR, la cuantización a INT4 y los scripts de integración con OpenVINO GenAI y DLStreamer.
 
-La innovación técnica del artefacto está en el pipeline de despliegue, no en el entrenamiento. El sample de OpenVINO GenAI muestrea un fotograma cada `FRAME_STRIDE` fotogramas, lo envía al VLM con un prompt corto de fuego/humo y mantiene la respuesta sí/no entre muestras, superponiendo un banner de alerta en la parte superior de cada fotograma (sin dibujar cajas delimitadoras). El sample de DLStreamer usa el elemento `gvagenai` con la misma lógica. La compresión a INT4 reduce huella y latencia en CPU Core Ultra, a costa de precisión frente a INT8 y FP16.
+La innovación técnica del paquete es de despliegue, no de modelado: inferencia local en CPU o GPU integrada mediante OpenVINO GenAI, pipeline `VLMPipeline` con configuración de generación restringida a `max_new_tokens = 8` para forzar respuestas de una sola palabra, y muestreo de un fotograma cada `FRAME_STRIDE` (15 por defecto) manteniendo la alerta entre inferencias para reducir coste computacional. El NPU no está soportado. Se requiere OpenVINO 2026.4.1 con GenAI y Tokenizers 2026.4.1.0, o DLStreamer 2026.2.0 nativo enlazado a ese stack; la imagen oficial de DLStreamer 2026.2.0 incluye librerías más antiguas y no es compatible.
 
 ## Capacidades
 
-- Respuesta visual a preguntas (VQA) en inglés sobre presencia de fuego y humo en imágenes y fotogramas de vídeo.
-- Clasificación binaria sí/no guiada por prompt, sin necesidad de cabeza de clasificación dedicada.
-- Reorientación a otros peligros (vapor, chispas, neblina densa) editando el prompt, sin reentrenamiento.
-- Procesamiento de flujos de vídeo con muestreo de fotogramas y persistencia de la última respuesta entre muestras.
-- Inferencia local en CPU y GPU Intel mediante OpenVINO GenAI; integración con pipelines de DLStreamer.
-- Capacidades generales heredadas de Qwen2-VL-2B-Instruct (descripción de imágenes, razonamiento visual básico), limitadas por el prompt y el caso de uso.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Modo thinking, audio: no disponible.
+- Respuesta visual a preguntas (image-text-to-text) sobre presencia de fuego y humo en un fotograma.
+- Salida restringida a formato sí/no mediante prompt y límite de tokens de generación.
+- Detección de clases `fire` y `smoke` definidas por prompt en lenguaje natural, sin cabeceras de clasificación entrenadas.
+- Redirección a otros peligros visuales (vapor, chispas, neblina) editando el prompt, sin reentrenamiento.
+- Procesamiento de vídeo con muestreo de fotogramas y persistencia de la alerta entre inferencias.
+- Integración con OpenVINO GenAI (`VLMPipeline`) y con pipelines de DLStreamer.
+- Ejecución en CPU y GPU; no soporta NPU.
+- No se documentan en la información disponible capacidades de tool calling, razonamiento multi-paso, agentes, audio ni modo thinking.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Seguridad en depósitos y túneles ferroviarios: el modelo se ejecuta sobre el flujo de cámaras del depósito o túnel y levanta una alarma temprana cuando aparece llama abierta o humo en una bahía de mantenimiento, con inferencia local que evita enviar vídeo a la nube.
-- Incendios de vegetación junto a la vía: el muestreo de fotogramas permite vigilar el derecho de paso y detectar matorral o fuego forestal antes de que alcance la infraestructura, usando el banner de alerta como señal para el operador.
-- Vigilancia de instalaciones: monitorización continua de subestaciones, patios de almacenamiento y andenes para eventos de ignición y humo, con el modelo desplegado en un Core Ultra junto a la cámara.
-- Escalado automatizado de incidentes: al confirmarse una detección de `fire` o `smoke`, el pipeline puede disparar alertas y captura de vídeo, integrándose con los sistemas de gestión de incidentes existentes.
-- Reutilización para otros peligros: el mismo binario OpenVINO sirve para detectar vapor, chispas o neblina densa editando el prompt, lo que abarata la cobertura de nuevos riesgos sin reentrenar.
-- Prototipado y validación en borde: investigadores y equipos de integración pueden usar el sample de OpenVINO GenAI o el de DLStreamer para evaluar latencia y precisión en CPU/GPU Intel antes de comprometerse con un detector dedicado.
+- Seguridad en cocheras y túneles ferroviarios: el modelo se ejecuta sobre el flujo de cámaras del recinto y responde a la pregunta de fuego/humo cada 15 fotogramas, generando un banner de alerta temprana cuando aparece llama abierta o humo en una zona de mantenimiento.
+- Incendios de vegetación junto a la vía: se despliega en equipos de borde conectados a cámaras trackside para detectar matorral o incendio forestal antes de que alcance la infraestructura, aprovechando la inferencia local en CPU sin dependencia de la nube.
+- Vigilancia de instalaciones: monitorización continua de subestaciones, patios de almacenamiento y andenes, con captura automática de vídeo en el momento en que se confirma una detección.
+- Escalado automatizado de incidentes: el pipeline DLStreamer puede disparar alertas y grabaciones cuando la respuesta del VLM es afirmativa, integrándose en sistemas de gestión de incidentes existentes.
+- Reutilización para otros peligros industriales: al ser un VLM genérico, el mismo binario sirve para detectar vapor, chispas o neblina densa cambiando únicamente la cadena de prompt, lo que evita mantener varios modelos especializados.
+- Prototipado y evaluación de VLM en borde: sirve como referencia para medir latencia y consumo de un VLM de 2B en INT4 sobre CPU o GPU integrada antes de comprometerse con hardware dedicado.
+- Verificación humana asistida: el banner "NO MODEL DECISION" cuando la respuesta no encaja en sí/no permite derivar los fotogramas ambiguos a un operador en lugar de forzar una clasificación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente incluye una matriz de compatibilidad precisión/dispositivo (INT4, INT8 y FP16 funcionan en CPU y GPU; NPU no está soportado) y remite a una matriz de validación de dispositivos externa (`DEVICE_SUPPORT_MATRIX.md`) para resultados medidos, sin cifras en el texto proporcionado.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio pesa aproximadamente 0,1 GB con pesos INT4, lo que sugiere una huella de memoria muy reducida, adecuada para ejecución en CPU.
-- GPU recomendadas: GPU integradas de Intel Core Ultra (el caso de uso objetivo); no se especifican modelos discretos como A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: el artefacto está pensado para CPU y GPU Intel, no para GPUs de consumo NVIDIA; no hay datos de compatibilidad con estas últimas.
-- NPU: no soportada para ninguna precisión en este caso de uso.
-- Opciones de despliegue: OpenVINO GenAI (sample `openvino_sample.py`) e Intel DLStreamer 2026.3.0 RC1 con el elemento `gvagenai`; requiere Python 3.11+, OpenVINO, OpenVINO GenAI y FFmpeg.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; el diseño muestrea un fotograma cada `FRAME_STRIDE` para mantener la inferencia responsiva.
+- VRAM estimada: no disponible de forma explícita; al tratarse de un modelo de 2B en INT4, la huella de pesos ronda los 1-1,5 GB, pero la información proporcionada no confirma cifras de memoria en ejecución.
+- Hardware soportado: CPU y GPU (GPU integrada según el ejemplo, que cambia `DEVICE` a `"GPU"`). NPU no soportado.
+- GPU dedicadas: no se documentan modelos concretos (A100, H100, RTX 4090) en la información disponible.
+- GPU de consumo: no confirmado; el diseño apunta a CPU y GPU integrada Intel, no a aceleradores discretos de gama alta.
+- Despliegue: OpenVINO GenAI (`VLMPipeline`) y DLStreamer 2026.2.0 nativo. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Versiones requeridas: OpenVINO 2026.4.1 con GenAI y Tokenizers 2026.4.1.0; Python 3.11+; FFmpeg para transcribir el vídeo de muestra.
+- Latencia y throughput: no disponibles; el diseño mitiga el coste ejecutando el VLM solo cada `FRAME_STRIDE` fotogramas y manteniendo la alerta entre inferencias.
+- Tamaño del repositorio: 0,1 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Formato / despliegue | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| Intel/fire-and-smoke-detection | 2B (Qwen2-VL-2B-Instruct) | no disponible | MIT (artefacto) / Apache-2.0 (base) | Hugging Face, OpenVINO IR | VLM en borde para fuego/humo, CPU y GPU Intel |
-| Qwen/Qwen2-VL-2B-Instruct | 2B | no disponible en esta ficha | Apache-2.0 | Hugging Face, Transformers | Modelo base sin compresión ni prompt de seguridad |
-| Detectores de objetos específicos de fuego/humo | no disponible | no aplica | variable | variable | Requieren entrenamiento y dataset verificado; el VLM evita ese paso |
+| Intel/fire-and-smoke-detection (Qwen3.5-2B INT4) | 2B | no disponible | OpenVINO IR, OpenVINO GenAI, DLStreamer | MIT | VLM genérico con prompt de fuego/humo |
+| Qwen/Qwen3.5-2B | 2B | no disponible | PyTorch / Transformers | Apache-2.0 | Modelo base sin cuantizar ni integrar |
+| OpenVINO/Qwen3.5-2B-int4-ov | 2B | no disponible | OpenVINO IR INT4 | Apache-2.0 (modelo base) | Exportación oficial pre-cuantizada |
+| Clasificadores CNN dedicados de fuego/humo | no disponible | no aplica | varía | varía | Detección por clases entrenadas, sin lenguaje natural |
 
-No se dispone de datos de rendimiento comparado entre estas alternativas en la información proporcionada.
+La diferencia principal frente a un clasificador CNN dedicado es que aquí la clase se define por prompt, lo que permite reutilizar el mismo artefacto para varios peligros a costa de una latencia mayor y de una salida menos calibrada.
 
 ## Limitaciones y advertencias
 
-- El stack objetivo es una versión de desarrollo (DLStreamer 2026.3.0 RC1, OpenVINO GenAI 2026.5.0.0.dev20261030), no una release estable; no debería asumirse para producción sin validación.
-- La detección se basa en la respuesta sí/no de un VLM general, no en un detector entrenado y validado sobre un dataset de fuego/humo; el riesgo de falsos positivos y falsos negativos no está cuantificado en la model card.
-- Riesgo de alucinación inherente al modelo base: el VLM puede responder de forma incorrecta ante imágenes ambiguas, con poca luz o con elementos que se parezcan a humo.
-- Solo se soporta inglés en los prompts según la model card.
-- La NPU no está soportada; el despliegue queda restringido a CPU y GPU Intel.
-- La licencia MIT aplica al artefacto publicado; el modelo base Qwen2-VL-2B-Instruct se distribuye bajo Apache-2.0, cuyas condiciones deben respetarse.
-- El banner de alerta no incluye cajas delimitadoras, por lo que no localiza la fuente de fuego o humo en la imagen.
-- No se han publicado métricas de precisión, recall ni latencia en la información disponible.
+- La model card declara explícitamente que la demo no sustituye a sistemas certificados de detección de incendios ni de alerta de emergencias.
+- No se dibujan cajas delimitadoras: la salida es una etiqueta global por fotograma, sin localización del fuego o el humo.
+- El muestreo cada 15 fotogramas puede retrasar la detección de eventos breves entre muestras.
+- La respuesta se valida contra el conjunto {yes, no}; cualquier otra salida se marca como "NO MODEL DECISION" y no se interpreta.
+- Solo idioma inglés en prompts y respuestas.
+- Solo cuantización INT4; no se distribuyen pesos en otras precisiones ni se exportan localmente desde el script.
+- NPU no soportado; solo CPU y GPU.
+- La imagen oficial de DLStreamer 2026.2.0 no es compatible por incluir librerías más antiguas; hay que usar el stack OpenVINO 2026.4.1 enlazado manualmente.
+- Riesgo de alucinación y de falsos positivos/negativos inherente a un VLM de 2B sin ajuste específico sobre el dominio; no se documentan métricas de precisión o recall.
+- Sesgos: no documentados en la información disponible.
+- Licencia MIT para el paquete de integración; el modelo base Qwen3.5-2B se distribuye bajo Apache-2.0, por lo que conviene revisar ambas condiciones en uso comercial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Intel/fire-and-smoke-detection
-- Modelo base Qwen2-VL-2B-Instruct: https://huggingface.co/Qwen/Qwen2-VL-2B-Instruct
-- Paper de Qwen2-VL (arXiv:2409.12191): https://arxiv.org/abs/2409.12191
-- Instalación de OpenVINO: https://docs.openvino.ai/2026/get-started/install-openvino.html
-- Instalación de OpenVINO GenAI: https://docs.openvino.ai/2026/get-started/install-openvino/install-openvino-genai.html
-- Inferencia con OpenVINO GenAI: https://docs.openvino.ai/2026/openvino-workflow-generative/inference-with-genai.html
-- Guía de instalación de Intel DLStreamer: https://docs.openedgeplatform.intel.com/dev/edge-ai-libraries/dlstreamer/get_started/install/install_guide_ubuntu.html
+- Modelo base Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
+- Versión pre-cuantizada OpenVINO: https://huggingface.co/OpenVINO/Qwen3.5-2B-int4-ov
+- Documentación de OpenVINO GenAI: https://docs.openvino.ai/2026/openvino-workflow-generative/inference-with-genai.html
 - FFmpeg: https://ffmpeg.org/
 - Página corporativa de Intel: https://www.intel.com/content/www/us/en/homepage.html

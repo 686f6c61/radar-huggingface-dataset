@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 139,
+  "downloads_30d": 144,
   "trending_score": 0,
   "parameters": 395903189,
   "parameters_human": "395.9M",
@@ -55,31 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Xinghan Larce-Scale AI Models - Zhejiang Dahua Technology Co., Ltd.",
-      "url": "https://www.dahuasecurity.com/Products/keyTechnologies/modalXH",
-      "snippet": "Xinghan Larce-Scale AI Models The Dahua Xinghan Large-Scale AI Model places visual analysis at its core, integrating multimodal capabilities and embedding deep industry expertise to create a large model tailored for diverse application scenarios. Built upon this real-world foundation, it serves as the key to achieving scalable and commercially viable AI solutions."
-    },
-    {
-      "title": "SENSESHIFT: Continuous Sentiment-Controlled Text generation via...",
-      "url": "https://openreview.net/forum?id=BvPnX0Y2TF",
-      "snippet": "Empirical evaluations on story and review generation demonstrate that SenseShift achieves stronger sentiment controllability while maintaining text quality and robustness to out-of-domain generation compared to larger decoder-based baselines."
-    },
-    {
-      "title": "shawhed (shahed) - Hugging Face",
-      "url": "https://huggingface.co/shawhed",
-      "snippet": "Machine Learning, NLP AI & ML interests Machine Learning, NLP"
-    },
-    {
-      "title": "ShapeShift AI — Voice-Driven SVG Design for CNC",
-      "url": "https://www.shapeshiftcnc.com/",
-      "snippet": "Describe your design in plain language. ShapeShift generates clean, CNC-ready SVG artwork in seconds — voice or text driven, with a full design studio, CNC validator, and G-code export."
-    },
-    {
-      "title": "SenseShift - GitHub",
-      "url": "https://github.com/senseshift",
-      "snippet": "SenseShift is an open-source ecosystem of Virtual Reality accessories. Get involved: 💬 Discord • 🌐 Website • 📢 Twitter • 💎 Patreon"
-    }
-  ]
+  "sources": []
 }

@@ -2,91 +2,89 @@
 
 ## Resumen
 
-trenet v2 es un modelo de lenguaje de 35 millones de parametros desarrollado por el usuario Ekmek31, entrenado desde cero para conversacion cotidiana en turco. Se trata de un transformer decoder-only de diseno propio, orientado a un unico idioma (turco) y a un caso de uso muy acotado: mantener charlas breves, recordar datos mencionados en la conversacion y seguir instrucciones simples. Su publicacion en Hugging Face se produce en noviembre de 2026, con licencia MIT y un repositorio de apenas 0,2 GB.
+trenet v2 es un modelo de generación de texto de tipo decoder-only transformer con 35 millones de parámetros, desarrollado por el autor independiente Ekmek31 y entrenado desde cero para turco. Su propósito declarado no es competir con modelos grandes, sino explorar hasta dónde puede llegar un modelo de este tamaño en conversación cotidiana en turco. Se entrenó en un entorno doméstico con una única tarjeta gráfica, lo que lo convierte en un caso representativo de los pequeños modelos experimentales entrenados de forma individual.
 
-El modelo no compite con los grandes modelos fundacionales; su proposito declarado por el autor es explorar hasta donde puede llegar un modelo de este tamano en turco coloquial. Fue entrenado en un entorno domestico con una sola GPU, sobre aproximadamente 2.000 millones de tokens, con una fase de preentrenamiento seguida de un ajuste fino para conversacion. El contexto maximo es de 2048 tokens y el modelo se distribuye tanto en safetensors como en una version ONNX cuantizada a int8 para CPU.
+El modelo resuelve tareas muy acotadas: saludos, conversación casual, memoria de datos mencionados dentro de la propia conversación, instrucciones simples (listas cortas, respuestas de una palabra) y cálculos aritméticos mostrados paso a paso. Su ventana de contexto es de 2048 tokens y su único idioma soportado es el turco. La licencia MIT permite uso, modificación y redistribución sin restricciones más allá de conservar el aviso de copyright.
 
-Su relevancia practica es limitada pero ilustrativa: demuestra que es posible entrenar y desplegar un modelo conversacional funcional en turco en hardware de consumo, con velocidades de 400 a 900 tokens por segundo segun el entorno. Es una pieza experimental, no un modelo de produccion, y el propio autor advierte explicitamente de que no debe usarse para tareas serias.
+Es relevante ahora por su naturaleza de experimento abierto: pesos en safetensors, una versión ONNX int8 para CPU y código de inferencia incluido, todo en un repositorio de 0,2 GB. Sirve como banco de pruebas para estudiar el comportamiento de modelos minúsculos en una lengua con menos recursos y como ejemplo de despliegue en hardware de consumo sin GPU.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (diseno propio del autor) |
-| Parametros totales | 35.113.176 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only, diseño propio para escala pequeña |
+| Parámetros totales | 35.113.176 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | int8 (ONNX para CPU); pesos completos en safetensors |
+| Tipos de cuantización | int8 (ONNX para CPU); pesos completos en safetensors; no se documentan otras cuantizaciones |
 | Idiomas soportados | turco (tr) |
 | Licencia | MIT |
-| Formato de pesos | safetensors, ONNX (model_cpu_int8.onnx) |
+| Formato de pesos | safetensors, ONNX (int8 para CPU) |
 
 ## Arquitectura y entrenamiento
 
-trenet v2 es un transformer decoder-only de escala reducida, disenado especificamente por el autor para este proyecto. No se trata de una adaptacion de una arquitectura conocida (Llama, Mistral, Qwen u otras), sino de un diseno propio orientado a un modelo de 35 millones de parametros. La model card no detalla el numero de capas, dimensiones ocultas, numero de cabezas de atencion ni el tipo de tokenizador mas alla de indicar que es un tokenizer turco propio.
+El modelo es un transformer decoder-only con un diseño propio pensado para escala pequeña, según la model card. No se detalla el número de capas, la dimensión oculta, el número de cabezas de atención ni el tipo de tokenizador más allá de que es un tokenizer turco incluido en `tokenizer.json`. No se mencionan innovaciones como atención lineal, decodificación especulativa ni arquitecturas híbridas.
 
-El entrenamiento se realizo en dos fases: un preentrenamiento sobre aproximadamente 2.000 millones de tokens y un posterior ajuste fino para conversacion. No se especifica la composicion del dataset, el numero exacto de tokens de la fase de ajuste ni si se emplearon tecnicas de RLHF, DPO o similares. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. El autor indica que los detalles del conjunto de datos y del entrenamiento no se comparten.
+El entrenamiento consta de una fase de preentrenamiento sobre aproximadamente 2000 millones de tokens y una posterior fase de ajuste fino para conversación. La model card indica explícitamente que los detalles del conjunto de datos y del entrenamiento no se comparten, por lo que no hay información disponible sobre composición del corpus, uso de RLHF/DPO ni hiperparámetros.
 
 ## Capacidades
 
-- Generacion de texto conversacional breve en turco: saludos, preguntas cotidianas, consejos simples.
-- Memoria de contexto conversacional: recuerda datos mencionados previamente en la misma sesion (nombre, ciudad, preferencias).
+- Generación de texto conversacional breve en turco: saludos, preguntas simples y consejo cotidiano.
+- Memoria dentro de la conversación: recuerda datos mencionados por el usuario en turnos anteriores (por ejemplo, nombre, ciudad o color favorito).
 - Seguimiento de instrucciones simples: listas cortas, respuestas de una sola frase o de una sola palabra.
-- Calculos aritmeticos basicos mostrados paso a paso (porcentajes, sumas, restas), con verificacion externa opcional mediante un pequeno calculador integrado en el script de chat.
-- No dispone de soporte documentado de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
-- Capacidad multilingue practicamente inexistente: solo turco.
+- Aritmética básica mostrada paso a paso, con un pequeño calculador externo en `chat.py` que verifica las operaciones de cuatro operaciones (desactivable con `--no-calculator`).
+- Inferencia en CPU mediante ONNX int8 y en GPU mediante CUDA graph, con soporte de `--compile` para mayor velocidad.
+- No soporta tool calling ni function calling, ni razonamiento multi-paso, ni visión, ni audio, ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Demostracion educativa de entrenamiento de modelos: sirve para ilustrar el ciclo completo de preentrenamiento y ajuste conversacional en un modelo pequeno, con un repositorio ligero y un script de chat incluido.
-- Chatbot de juguete o prototipo en turco: util para validar interfaces de conversacion o pipelines de inferencia antes de invertir en modelos mayores.
-- Pruebas de despliegue en CPU: la version ONNX int8 permite ejecutar el modelo en portatiles sin GPU a 400-500 tokens/s, adecuado para entornos de test o demos en ferias.
-- Generacion de respuestas cortas y plantillas: puede producir listas breves o frases de relleno en turco para maquetas de producto.
-- Investigacion sobre modelos de un solo idioma a pequena escala: permite estudiar el comportamiento de un transformer diminuto entrenado exclusivamente en turco.
-- Ejercicios de cuantizacion y benchmarking: la comparacion entre safetensors completo, ONNX int8 y modo `--compile` ofrece un caso practico para medir perdida de calidad y ganancia de velocidad.
+- Conversación de acompañamiento en turco: el modelo mantiene intercambios multi-turno breves y recuerda datos del usuario dentro de la ventana de 2048 tokens, adecuado para prototipos de chatbots de charla casual.
+- Pruebas de concepto de asistentes en turco: sirve para validar pipelines de tokenización, generación y evaluación en una lengua con pocos recursos antes de escalar a modelos mayores.
+- Enseñanza y experimentación: al ser entrenado desde cero y con licencia MIT, es útil en cursos y talleres para estudiar el comportamiento de un transformer pequeño y su ajuste fino conversacional.
+- Despliegue en hardware sin GPU: la versión ONNX int8 permite ejecutar el modelo en CPU a 400-500 tokens/s en un Intel Core Ultra 7 265KF con 4 núcleos, útil para demos locales y entornos embebidos.
+- Generación de respuestas cortas y plantillas: puede producir listas de tres elementos o respuestas de una palabra para tareas de formato simple en aplicaciones de prueba.
+- Verificación aritmética asistida: con el calculador de `chat.py`, puede ilustrar operaciones de porcentajes paso a paso en contextos educativos, siempre con revisión humana.
+- Benchmark de referencia para modelos minúsculos en turco: sirve como línea base para comparar futuras versiones o modelos de tamaño similar en tareas de conversación cotidiana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente proporciona cifras de velocidad de inferencia:
+No se han publicado resultados de benchmarks en la información disponible. La model card solo incluye datos de velocidad de generación:
 
-| Entorno | Velocidad de generacion |
+| Entorno | Velocidad de generación |
 |---|---|
-| CPU (Intel Core Ultra 7 265KF, 4 nucleos), int8 ONNX | ~400-500 tokens/s |
+| CPU (Intel Core Ultra 7 265KF, 4 núcleos), int8 | ~400-500 tokens/s |
 | GPU (RTX 5070 Ti) | ~550-600 tokens/s |
 | GPU con `--compile` | hasta ~900 tokens/s |
-| CPU con `--slow` (precision completa) | ~85 tokens/s |
+| Precisión completa en CPU (`--slow`) | ~85 tokens/s |
 
-El autor indica que la version int8 en CPU produce respuestas muy cercanas al modelo en precision completa, con una perdida estimada del 1%.
+La model card indica que la versión int8 en CPU produce respuestas muy cercanas al modelo en precisión completa (pérdida de ~1 %).
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en precision completa (35 M de parametros, ~140 MB en fp32); la version int8 ONNX ocupa aun menos.
-- GPU recomendadas: no requiere GPU; funciona en cualquier GPU moderna. El autor cita una RTX 5070 Ti como referencia.
-- Cabe en cualquier GPU de consumo e incluso en CPU. No necesita aceleradores dedicados.
-- Opciones de despliegue: script `chat.py` incluido en el repositorio, con soporte para CUDA graph, `--compile` y `--device cpu`; ONNX Runtime para la version int8; PyTorch, tokenizers y safetensors como dependencias.
-- Latencia y throughput: 400-900 tokens/s segun entorno, con un modelo de 2048 tokens de contexto.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 35 millones de parámetros, los pesos en fp32 ocupan aproximadamente 140 MB y en int8 unos 35 MB, por lo que cabe en cualquier GPU de consumo.
+- GPU recomendadas: cualquier GPU con CUDA; la model card cita una RTX 5070 Ti como referencia.
+- Cabe en GPU de consumo: sí, con amplio margen; también funciona en CPU sin GPU.
+- Opciones de despliegue: código propio `chat.py` con PyTorch, tokenizers y safetensors; ONNX Runtime para la ruta int8 en CPU; soporte de `--device cpu`, `--slow` y `--compile`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 400-500 tokens/s en CPU int8, 550-600 tokens/s en RTX 5070 Ti y hasta ~900 tokens/s con `--compile`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| trenet v2 | 35 M | 2048 | turco | MIT | Hugging Face |
-| Modelos tipo SmolLM-135M | 135 M | 2048-8192 | multilingue | Apache 2.0 | Hugging Face |
-| Modelos tipo Qwen2.5-0.5B | 0,5 B | 32 768 | multilingue | Apache 2.0 | Hugging Face |
-
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de trenet v2 con estas alternativas. La comparacion se limita a parametros, contexto y licencia. trenet v2 es sustancialmente mas pequeno que las alternativas citadas y esta especializado en un unico idioma.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte de que el modelo no es una fuente de conocimiento: inventa respuestas verosimiles pero falsas en temas que desconoce.
-- No es adecuado para texto largo, traduccion, generacion de codigo ni razonamiento real.
-- Falla con frecuencia en acertijos y preguntas de atencion.
-- Puede perder el hilo en conversaciones largas pese a disponer de 2048 tokens de contexto.
-- Entrenado exclusivamente en turco; no se debe esperar ningun rendimiento en castellano ni en otros idiomas.
-- Modelo experimental con 0 descargas y 0 likes en el momento de la consulta; sin validacion externa por parte de la comunidad.
-- La licencia MIT permite uso comercial y modificacion, con la unica condicion de conservar el aviso de copyright.
-- No se documentan sesgos especificos ni la composicion del dataset de entrenamiento, lo que impide evaluar riesgos de sesgo de forma rigurosa.
+- No es una fuente de conocimiento fiable: el autor advierte que inventa respuestas verosímiles pero incorrectas en temas que desconoce.
+- No está pensado para textos largos, traducción, código ni razonamiento real; estas capacidades quedan fuera de su escala.
+- Falla con frecuencia en acertijos y preguntas de atención.
+- Puede perder el hilo en conversaciones largas.
+- Solo soporta turco; no hay capacidades multilingües.
+- Ventana de contexto limitada a 2048 tokens.
+- Es un experimento de investigación: el autor pide explícitamente no usarlo para tareas serias.
+- No se documentan sesgos concretos ni evaluaciones de seguridad.
+- Licencia MIT: permite uso comercial, modificación y redistribución conservando el aviso de copyright; no impone restricciones adicionales.
+- No se comparten detalles del dataset de entrenamiento, lo que dificulta auditar sesgos y calidad de los datos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Ekmek31/trenet-v2
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

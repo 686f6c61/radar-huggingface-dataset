@@ -2,89 +2,99 @@
 
 ## Resumen
 
-UVR Kim Vocal 2 es un modelo de separación de fuentes de audio orientado a la extracción de voz y la mejora del habla, empaquetado en formato ONNX y publicado por el ecosistema diarizeapp. Se trata de una implementación del modelo Kim Vocal 2 del proyecto Ultimate Vocal Remover (UVR), una familia de herramientas de código abierto ampliamente utilizada para separar voces de instrumentales en pistas musicales. El repositorio actúa como espejo canónico para garantizar la disponibilidad persistente del asset y evitar roturas de dependencias por enlaces caídos.
+UVR Kim Vocal 2 es un modelo de separacion de fuentes de audio especializado en la extraccion de voces y la mejora del habla, empaquetado en formato ONNX y mantenido por el ecosistema diarizeapp (repositorio de Benjamin Zysberg). No es un modelo de lenguaje: es una red de separacion de fuentes basada en la arquitectura MDX-Net, la misma familia que emplea la herramienta Ultimate Vocal Remover (UVR), y su funcion es aislar la pista vocal del acompanamiento instrumental en una mezcla musical. El repositorio actua como espejo canonico para evitar dependencias rotas (errores 404) en pipelines de diarizacion y separacion.
 
-El modelo no es un modelo de lenguaje ni un transformer generativo: es una red de separación de fuentes de tipo MDX-Net (una arquitectura convolucional sobre espectrogramas) que opera como pipeline `audio-to-audio`. Su función principal es aislar la pista vocal de una mezcla musical, lo que lo hace útil en tareas de transcripción, diarización, karaoke, remezcla y preprocesado de audio para sistemas de reconocimiento de voz.
+El artefacto publicado es un unico fichero ONNX monolitico en precision FP16 de 31,9 MiB, lo que lo hace extremadamente ligero y apto para inferencia en CPU, GPU y aceleradores DirectML. El repositorio completo ocupa 0,1 GB y declara licencia Apache 2.0, lo que permite uso comercial sin restricciones de atribucion mas alla de las habituales de dicha licencia.
 
-La relevancia actual del repositorio es fundamentalmente operativa: ofrece un artefacto ONNX estable y con licencia Apache 2.0, ejecutable mediante ONNX Runtime con aceleración por DirectML o CUDA y con fallback universal a CPU. El tamaño del repositorio es de aproximadamente 0,1 GB, coherente con un modelo de separación de fuentes de tamaño moderado.
+Su relevancia actual radica en la portabilidad: al distribuirse como ONNX con soporte para CUDA, TensorRT, DirectML y CPU SIMD (x86_64 y ARM NEON), puede integrarse en aplicaciones de escritorio, moviles y servidores sin depender de frameworks de deep learning pesados. La model card documenta una politica de auto-seleccion de artefactos cuantizados segun el hardware, aunque en la informacion disponible solo se expone el artefacto FP16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MDX-Net (red convolucional de separación de fuentes sobre espectrogramas) |
+| Arquitectura | MDX-Net (red de separacion de fuentes de audio) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio, no de texto) |
-| Tipos de cuantizacion | no disponible (distribucion en ONNX; se desconoce si incluye variantes cuantizadas) |
-| Idiomas soportados | no disponible (independiente del idioma; opera sobre señal de audio) |
+| Longitud de contexto | no aplica (modelo de audio, no de texto) |
+| Tipos de cuantizacion | FP16 (unico artefacto publicado); la politica del autor menciona FP8 E4M3FN, INT8 QDQ, INT4 W4A16 y variantes QNN W4A16/W8A16 como objetivos de auto-seleccion |
+| Idiomas soportados | no disponible (el modelo opera sobre senal de audio, no sobre texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (fichero `Kim_Vocal_2.fp16.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia MDX-Net, un enfoque de separación de fuentes que trabaja sobre representaciones tiempo-frecuencia (espectrogramas) mediante bloques convolucionales. A diferencia de los transformers generativos, no predice tokens ni mantiene un contexto textual: recibe una mezcla de audio y devuelve una estimación de la componente vocal. La model card no detalla el número de capas, canales, parámetros ni la configuración exacta de la red.
+El modelo pertenece a la familia MDX-Net, una arquitectura de separacion de fuentes de audio basada en redes convolucionales que operan sobre espectrogramas. MDX-Net procesa la mezcla en el dominio tiempo-frecuencia y estima mascaras o componentes para aislar la fuente vocal del resto de instrumentos. El repositorio no documenta el numero de parametros, el volumen de datos de entrenamiento ni la composicion del dataset; esos datos no estan disponibles en la informacion proporcionada.
 
-Tampoco se especifican en la información disponible los datos de entrenamiento (número de horas de audio, composición del dataset, proporción de música frente a habla), ni si hubo etapas de ajuste fino o aumentación de datos. El modelo se distribuye exclusivamente como artefacto ONNX, lo que implica que el entrenamiento original se realizó en otro framework y se exportó para inferencia portable. La model card menciona soporte de ejecución mediante proveedores de ONNX Runtime: DirectML y CUDA para aceleración por GPU, CPU con SIMD (x86_64 y ARM NEON) como fallback universal, y ausencia de soporte para la NPU Hexagon HTP de Snapdragon X Elite, que se ejecuta en su lugar mediante DirectML, CUDA o CPU.
+La innovacion tecnica destacable no esta en el entrenamiento sino en el empaquetado y despliegue: el modelo se distribuye como ONNX monolitico en FP16 con un manifiesto de cuantizacion (`quant_manifest.json`, esquema v1) que permite enrutamiento automatico segun el hardware. La model card reporta una similitud coseno de 0,999928 frente a los pesos FP32 originales y una relacion senal-ruido (SNR) de 37,70 dB para el artefacto FP16, lo que indica una degradacion practicamente nula respecto a la version sin cuantizar. Los pesos FP32 heredados han sido eliminados del repositorio.
 
 ## Capacidades
 
-- Separación de voz: extracción de la pista vocal a partir de una mezcla musical estéreo o mono.
-- Mejora del habla: aislamiento de la voz para reducir música y acompañamiento instrumental antes de tareas posteriores.
-- Procesamiento audio-a-audio: pipeline declarado `audio-to-audio`, con entrada y salida de audio.
-- Ejecución portable: inferencia mediante ONNX Runtime en CPU, GPU con CUDA o DirectML.
-- Integración en pipelines de diarización: el ecosistema diarizeapp lo orienta a preprocesar audio antes de la identificación de hablantes.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües en el sentido de los modelos de lenguaje; es un modelo puramente de señal de audio.
-- No se documentan capacidades de transcripción, traducción ni generación de texto.
+- Separacion de voces: aisla la pista vocal de una mezcla musical completa.
+- Mejora del habla: reduce el acompanamiento instrumental y el ruido musical en grabaciones.
+- Extraccion de voz para diarizacion: prepara audio limpio antes de tareas de identificacion de hablantes.
+- Inferencia en multiples backends: CUDA, TensorRT, DirectML y CPU SIMD (x86_64 y ARM NEON).
+- Ejecucion en NPU: soporte documentado para Qualcomm Hexagon HTP NPU mediante binarios EPContext precompilados (W4A16/W8A16).
+- Procesamiento por lotes: al ser un modelo ONNX ligero, admite batching en pipelines de audio.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente de audio.
 
 ## Casos de uso
 
-- Preprocesado para diarización de hablantes: aislar la voz de grabaciones con música de fondo antes de pasarlas a un sistema de diarización, lo que reduce falsos positivos y mejora la segmentación por hablante.
-- Transcripción de audio musical o podcasts con música: separar la vocal para alimentar un ASR (reconocimiento automático del habla) y disminuir errores provocados por el acompañamiento instrumental.
-- Generación de pistas para karaoke: obtener la componente vocal para producir versiones instrumentales o vocales por separado a partir de una mezcla.
-- Remezcla y producción musical: extraer la voz para reutilizarla en remixes, versiones alternativas o edición de pistas, con licencia Apache 2.0 que facilita su uso comercial.
-- Limpieza de archivos de archivo y patrimonio sonoro: separar voces de grabaciones históricas con acompañamiento para su conservación o restauración.
-- Desarrollo de aplicaciones de audio en escritorio: al distribuirse en ONNX, puede integrarse en aplicaciones nativas o multiplataforma con ONNX Runtime, incluyendo despliegue en CPU para equipos sin GPU.
-- Evaluación de pipelines de separación de fuentes: servir como referencia reproducible en comparativas de calidad de separación dentro de proyectos de investigación en procesamiento de audio.
+- Separacion de voces en produccion musical: el modelo permite generar versiones instrumentales (karaoke) y pistas a capela a partir de una mezcla, con un artefacto de 31,9 MiB que puede ejecutarse en tiempo real en CPU.
+- Preprocesado para diarizacion de hablantes: en un pipeline de diarizacion, aislar la voz antes de la deteccion de turnos mejora la precision cuando el audio contiene musica de fondo, algo habitual en podcasts, programas de television y reuniones grabadas.
+- Limpieza de audio para transcripcion automatica: eliminar la musica de fondo antes de alimentar un sistema ASR reduce errores de reconocimiento en entrevistas, documentales y contenido de redes sociales.
+- Edicion de audio en aplicaciones de escritorio: al distribuirse como ONNX con soporte DirectML y CPU, puede integrarse en aplicaciones nativas de Windows o macOS sin dependencias de CUDA.
+- Procesamiento en moviles y dispositivos ARM: el soporte ARM NEON y los binarios QNN para Hexagon HTP permiten ejecutar la separacion en dispositivos Snapdragon sin conexion a la nube.
+- Restauracion de archivos de audio historicos: separar la voz del acompanamiento en grabaciones antiguas facilita tareas de remasterizacion y archivo.
+- Generacion de datasets de voz: extraer voces limpias de material audiovisual para construir corpus de entrenamiento de modelos de sintesis de voz o reconocimiento del habla.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card solo reporta metricas de fidelidad de cuantizacion, no benchmarks de calidad de separacion (SDR, SIR, SAR) frente a otros modelos:
+
+| Metrica | Valor |
+|---|---|
+| Similitud coseno vs FP32 | 0,999928 |
+| SNR (dB) | 37,70 |
+| Tamano del artefacto FP16 | 31,9 MiB |
+| SM minimo (CUDA) | 7,5 |
+
+No se han publicado resultados de benchmarks de separacion de fuentes en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El tamaño del repositorio (0,1 GB) sugiere un modelo de separación de tamaño moderado que probablemente cabe en GPUs de consumo, pero no se confirma en la información proporcionada.
-- GPU recomendadas: no disponible. La model card menciona compatibilidad con CUDA y DirectML, sin especificar modelos concretos (A100, H100, RTX 4090, etc.).
-- GPU de consumo: no se confirma qué modelos concretos lo soportan; el fallback a CPU con SIMD (x86_64 y ARM NEON) está garantizado.
-- Aceleración por NPU: la NPU Hexagon HTP de Snapdragon X Elite no está soportada; en ese hardware se ejecuta mediante DirectML, CUDA o CPU.
-- Opciones de despliegue: ONNX Runtime con proveedores CUDA, DirectML o CPU. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no aplicables a este artefacto).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: inferior a 1 GB para el artefacto FP16; el modelo completo pesa 31,9 MiB, por lo que el consumo de memoria es minimo.
+- GPU recomendadas: cualquier GPU NVIDIA con SM >= 7,5 (Turing en adelante) para CUDA/TensorRT; GPUs AMD e Intel via DirectML.
+- Consumer GPU: cabe holgadamente en cualquier GPU de consumo, incluidas GTX 16xx, RTX 20xx/30xx/40xx y equivalentes AMD.
+- CPU: ejecutable en x86_64 y ARM NEON como fallback universal.
+- NPU: Qualcomm Hexagon HTP soportada mediante binarios EPContext precompilados; la model card indica que en Hexagon DSP se ejecuta via DirectML, CUDA o CPU.
+- Despliegue: ONNX Runtime (CUDA EP, TensorRT EP, DirectML EP, CPU EP), integrable en UVR y en pipelines propios basados en ONNX.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Formato | Licencia | Contexto/entrada | Disponibilidad |
+| Modelo | Arquitectura | Formato | Tamano | Licencia | Notas |
 |---|---|---|---|---|---|
-| UVR Kim Vocal 2 (diarizeapp) | MDX-Net para separación vocal | ONNX | Apache 2.0 | Audio (duración no especificada) | Hugging Face |
-| UVR Kim Vocal 2 (original) | MDX-Net para separación vocal | Pesos UVR / PyTorch | no disponible | Audio | Distribución vía Ultimate Vocal Remover |
-| Demucs (Meta) | Separación de fuentes (híbrido waveform/espectrograma) | PyTorch | MIT | Audio | GitHub / PyTorch Hub |
-| Spleeter (Deezer) | Separación de fuentes (U-Net sobre espectrogramas) | TensorFlow | MIT | Audio | GitHub |
+| UVR Kim Vocal 2 (este) | MDX-Net | ONNX FP16 | 31,9 MiB | Apache 2.0 | Espejo canonico mantenido por diarizeapp, con manifiesto de cuantizacion |
+| UVR MDX-Net (modelos originales) | MDX-Net | PyTorch/ONNX | variable | segun modelo | Familia de referencia en Ultimate Vocal Remover |
+| Demucs (Meta) | Hibrida (waveform + espectrograma) | PyTorch | cientos de MB | MIT | Separacion de 4 stems, mas pesado, requiere GPU para tiempo real |
+| Spleeter (Deezer) | U-Net sobre espectrogramas | TensorFlow | decenas de MB | MIT | Separacion 2/4/5 stems, menos preciso que MDX-Net en voces |
 
-La comparación con Demucs y Spleeter es orientativa por categoría de tarea (separación de fuentes); no se dispone de métricas comparativas de calidad (SDR, SIR, SAR) en la información proporcionada. La ventaja diferencial de este repositorio es la distribución en ONNX con licencia Apache 2.0 y la garantía de disponibilidad del asset, frente a la dependencia de pesos en formatos específicos de cada framework.
+La comparativa con Demucs y Spleeter se basa en conocimiento general de la familia de modelos; la informacion proporcionada no incluye datos de rendimiento comparativo.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no responde a prompts y no soporta razonamiento, tool calling ni agentes.
-- La model card no documenta sesgos, calidad de separación ni métricas objetivas; no hay garantía cuantificada de rendimiento en dominios distintos de la música popular.
-- Riesgo de artefactos y sangrado entre pistas: como todo modelo de separación de fuentes, puede dejar residuos instrumentales en la vocal o viceversa, especialmente en mezclas densas o con reverberación.
-- Sin soporte de la NPU Hexagon HTP de Snapdragon X Elite; en ese hardware la inferencia recae en DirectML, CUDA o CPU.
-- No se especifican los idiomas ni el dominio de audio de entrenamiento, por lo que el rendimiento en habla no musical (conferencias, llamadas, entrevistas) es incierto.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar la procedencia y los derechos del audio de entrada; el modelo no otorga derechos sobre las obras procesadas.
-- Repositorio con muy baja tracción (29 descargas, 0 likes en el momento de la consulta) y sin documentación técnica detallada; conviene validar el artefacto antes de usarlo en producción.
-- No se documentan versiones cuantizadas ni requisitos mínimos de memoria, lo que dificulta el dimensionamiento de despliegues.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
+- Calidad de separacion dependiente del genero musical y de la mezcla; no se han publicado metricas SDR/SIR en la informacion disponible.
+- El unico artefacto publicado es FP16; las variantes FP8, INT8 e INT4 mencionadas en la politica de auto-seleccion no aparecen como ficheros en la informacion disponible.
+- El soporte en Hexagon HTP NPU requiere binarios EPContext precompilados que no se detallan en el repositorio.
+- Riesgo de artefactos audibles en pasajes con voces superpuestas o instrumentos con rango frecuencial proximo a la voz.
+- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion con las obligaciones habituales de la licencia (incluir aviso de copyright y licencia).
+- El repositorio tiene 497 descargas y 0 likes, lo que sugiere una adopcion limitada; conviene validar la calidad en el caso de uso concreto antes de produccion.
+- No hay informacion sobre sesgos, ya que el modelo no procesa texto ni datos personales directamente, pero el audio de entrada puede contener voces identificables y estar sujeto a normativa de proteccion de datos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/diarizeapp/uvr-kim-vocal-2
-- Repositorio de mantenimiento (diarizeapp): https://github.com/benzy/diarize
-- Ultimate Vocal Remover (proyecto original): https://github.com/Anjok07/ultimatevocalremovergui
+- Repositorio del mantenedor (diarizeapp): https://github.com/benzy/diarize
+- Ultimate Vocal Remover (herramienta que emplea esta familia de modelos): https://github.com/Anjok07/ultimatevocalremovergui
 - ONNX Runtime: https://onnxruntime.ai/

@@ -2,115 +2,106 @@
 
 ## Resumen
 
-Occamy-1.0 oQ8-fp16-mtp es una cuantización en formato oMLX del modelo `Accio-Lab/occamy-1.0`, un MoE multimodal de 35.000 millones de parámetros totales y unos 3.000 millones activos por token, orientado a uso agéntico y a invocación de herramientas. La build la publica NovaeonStudio, que no es el autor del modelo base: se trata de un reempaquetado para Apple Silicon que añade la cabeza MTP experimental oficial y un perfil de servicio ajustado empíricamente sobre un Apple M5 Max de 128 GB.
+Occamy-1.0-oQ8-fp16-mtp es una cuantizacion de 8 bits del modelo Accio-Lab/occamy-1.0, un modelo de lenguaje y vision de tipo mezcla de expertos (MoE) con 35.951.822.704 parametros totales y aproximadamente 3.000 millones de parametros activos por token, desarrollado originalmente por Accio-Lab y reempaquetado por Novaeon.Studio para su ejecucion local en Apple Silicon mediante el motor oMLX (Apple MLX). El modelo base pertenece a la familia arquitectonica Qwen3.5/3.6 y esta orientado a tareas agenticas: uso de herramientas, function calling y razonamiento en varios pasos.
 
-El interés de esta ficha radica en que documenta con detalle el coste real de servir un MoE multimodal de 35B en hardware de consumo Apple: unos 38 GB en disco, entre 92 y 43 tokens/s de decodificación según la longitud de contexto, y una caída medible de calidad frente al modelo base (IFEval 84,58 frente a los 91,53 que reporta la model card del original). Es, por tanto, un artefacto de despliegue y no un modelo nuevo.
+La relevancia de esta publicacion es practica: ofrece una version de alta fidelidad (8 bits casi uniforme, con el router en fp16) del modelo base, junto con un perfil de servicio documentado y medido sobre un Apple M5 Max de 128 GB. Ademas, incorpora la cabeza MTP (multi-token prediction) experimental del modelo oficial, aunque el autor advierte que dicha cabeza queda inerte bajo esta cuantizacion y recomienda desactivarla. El contexto nativo es de 262.144 tokens (131.072 en la fase de SFT) y conserva el codificador de vision del modelo original.
 
-La arquitectura subyacente es de la familia Qwen3.5/3.6, con 256 expertos (8 enrutados más 1 compartido), 40 capas, torre de visión preservada y una ventana de contexto nativa de 262.144 tokens (entrenamiento SFT a 131.072). El modelo base se distribuye bajo licencia Apache-2.0 y solo declara inglés como idioma.
+El modelo se distribuye con licencia Apache-2.0, solo declara soporte de ingles y su formato de pesos es safetensors en la libreria MLX. Con 134 descargas y 2 me gusta en el momento de la consulta, es un artefacto de nicho orientado a desarrolladores que quieran comparar opciones de 35B-A3B para agentes locales en Mac.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE de la familia Qwen3.5/3.6 con codificador de visión; 256 expertos (8 enrutados + 1 compartido), 40 capas |
-| Parámetros totales | 35B (aproximadamente, según model card) |
-| Parámetros activos | ~3B por token |
-| Longitud de contexto | 262.144 nativo; 131.072 en la fase SFT |
-| Tipos de cuantización | oQ8: 8 bits casi uniforme, group size 64, escalas y pesos no cuantizados en float16; 6,8–8,6 bits por peso efectivos. El modelo base se distribuye además en BF16 y NVFP4 |
-| Idiomas soportados | en (solo inglés según la model card) |
+| Arquitectura | Transformer MoE de la familia Qwen3.5/3.6 con codificador de vision; 256 expertos (8 enrutados + 1 compartido), 40 capas |
+| Parametros totales | 35.951.822.704 (35B) |
+| Parametros activos | Aproximadamente 3B por token (35B-A3B) |
+| Longitud de contexto | 262.144 tokens nativos; 131.072 en SFT |
+| Tipos de cuantizacion | oQ8 (8 bits casi uniforme, grupo de tamano 64, escalas y pesos no cuantizados en fp16); 6,8 a 8,6 bits efectivos por peso |
+| Idiomas soportados | Ingles (declarado en la model card) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Nativo de MLX/oMLX (`library_name: mlx`); la model card no especifica explícitamente safetensors ni GGUF. La cabeza MTP se injerta con el layout `language_model.mtp.*` |
-| Tamaño en disco | ~38 GB (39 GB de pesos según la nota de carga en frío). Los metadatos de Hugging Face indican 0,0 GB, dato inconsistente |
+| Formato de pesos | safetensors (libreria MLX); aproximadamente 38 GB en disco, 40,3 GB de repositorio |
+| Cabeza MTP | Cabeza oficial occamy-1.0-MTP injertada (language_model.mtp.*), inerte bajo oQ8 segun el autor |
 | Motor de inferencia | oMLX (Apple MLX), motor VLM |
-| Modalidad | image-text-to-text (texto e imagen de entrada, texto de salida) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Accio-Lab/occamy-1.0`, un transformer de mezcla de expertos con enrutado disperso: 256 expertos en total, de los cuales 8 se activan por token más 1 experto compartido, repartidos en 40 capas. Incorpora además un codificador de visión que se conserva intacto en esta build; el pipeline declarado es image-text-to-text, aunque la model card no detalla la resolución de entrada, el número de tokens de imagen ni la composición del dataset multimodal. No se publican en la información disponible el número total de tokens de entrenamiento, la composición del corpus ni si hubo fases de RLHF o DPO en el modelo base.
+El modelo base es un transformer de mezcla de expertos con 40 capas y 256 expertos, de los cuales se enrutan 8 mas 1 compartido por token, lo que da un total de 35B parametros con unos 3B activos. Incorpora un codificador de vision que se conserva intacto en esta cuantizacion, por lo que el pipeline es image-text-to-text. La arquitectura se etiqueta como qwen3_5_moe, es decir, derivada de la familia Qwen3.5/3.6.
 
-La contribución específica de esta build es doble. Por un lado, la cuantización oQ8 con grupo de 64 y escalas en float16, que deja el modelo en 6,8–8,6 bits efectivos por peso y reduce el peso en disco a unos 38 GB. Por otro, la fusión de la cabeza MTP experimental oficial (`occamy-1.0-MTP`), convertida al layout MLX, pensada para decodificación especulativa. La propia model card advierte que, bajo oQ8, la aceptación de borradores es insignificante y la decodificación con MTP activado o desactivado es idéntica en la prueba A/B realizada, porque el verificador cuantizado rechaza casi todos los borradores; la cabeza se incluye por corrección formal y para futuros runtimes. El perfil de servicio óptimo medido desactiva MTP y activa prefill en ANE (dual ANE, GDN y asistencia por CPU) junto con TurboQuant-KV a 8 bits.
+No se dispone en la informacion proporcionada de detalles sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO en el modelo original. Esta publicacion concreta no reentrena el modelo: aplica una cuantizacion de 8 bits con grupo de 64 y escalas en fp16, e injerta la cabeza MTP oficial. El autor documenta que la cabeza MTP no acelera la decodificacion bajo oQ8, por lo que recomienda mantenerla desactivada para evitar computo de borrador desaprovechado. El perfil de servicio optimo medido combina prefill en ANE (con doble ANE, GDN y asistencia de CPU), TurboQuant-KV a 8 bits y desactivacion de la ruta A8, que segun sus pruebas degradaba la decodificacion en contexto largo.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de propósito general, con modo de pensamiento (thinking) disponible según la model card del modelo base.
-- Uso de herramientas y function calling: la build supera 6/6 en la suite propia de sondas (selección de herramienta, llamadas paralelas, cadenas secuenciales, fidelidad de argumentos, abstención cuando no procede herramienta y ausencia de herramientas inventadas), medida a temperatura 0.
-- Comportamiento agéntico multi-paso, orientado a bucles de razonamiento con herramientas encadenadas.
-- Cumplimiento de instrucciones: 84,58 de media en IFEval medido sobre estos pesos cuantizados, con el verificador oficial y 541 prompts / 834 instrucciones.
-- Multimodalidad texto + imagen a texto: la torre de visión se preserva desde el modelo base.
-- Contexto largo: hasta 262.144 tokens nativos, con decodificación sostenida gracias al perfil TurboQuant-KV documentado.
-- Capacidades multilingües: no acreditadas; la model card solo declara inglés.
-- Capacidades de audio: no disponibles.
+- Generacion de texto conversacional y razonamiento en varios pasos.
+- Uso de herramientas y function calling: seleccion de herramienta, llamadas en paralelo, cadenas secuenciales de herramientas y fidelidad de argumentos.
+- Abstencion correcta cuando no se necesita herramienta y ausencia de herramientas inventadas (6/6 en la sonda interna del autor).
+- Capacidades multimodales de entrada: texto e imagen hacia texto, con la torre de vision preservada del modelo base.
+- Comportamiento agentico orientado a tareas de varios pasos.
+- Soporte de contexto largo, hasta 262.144 tokens nativos.
+- Modo de razonamiento (thinking) disponible en el modelo base; el autor evaluo IFEval con thinking desactivado.
+- Capacidades multilingues limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Agentes locales en Mac para automatización de escritorio: el modelo puede encadenar llamadas a herramientas en varios pasos con contexto de hasta 262.144 tokens, y el perfil oMLX documentado mantiene la decodificación por encima de 40 tokens/s incluso a 64.700 tokens de contexto.
-- Asistente de código con acceso a repositorio: al soportar function calling y cadenas secuenciales de herramientas, encaja en flujos donde el agente lee ficheros, ejecuta comandos y corrige errores de forma iterativa, con la ventaja de ejecutarse íntegramente en local.
-- Automatización de atención al cliente sobre documentación extensa: la ventana de 262.144 tokens permite cargar manuales o históricos de conversación completos sin troceado agresivo, y la abstención correcta ante herramientas innecesarias reduce llamadas espurias.
-- Procesamiento de documentos con imagen: al mantener el codificador visual, puede extraer y resumir información de capturas, diagramas o páginas escaneadas dentro de un pipeline image-text-to-text.
-- Extracción de datos estructurados en pipelines por lotes: la fidelidad de argumentos medida en la suite agéntica es un requisito directo para generar JSON o llamadas a API con parámetros correctos.
-- Copiloto de investigación en local con requisitos de privacidad: al ser pesos Apache-2.0 ejecutables sin conexión en Apple Silicon, es apto para entornos donde los datos no pueden salir del equipo.
-- Prototipado de agentes antes de migrar a producción: el mismo modelo base está disponible en BF16 y NVFP4, de modo que esta build de 8 bits sirve para validar latencia y comportamiento en el portátil antes de desplegar una versión de mayor precisión.
+- Agente local de uso de herramientas en Mac: el modelo puede gestionar seleccion de herramientas, llamadas en paralelo y cadenas secuenciales con buena fidelidad de argumentos, lo que lo hace adecuado para orquestar APIs y scripts desde un equipo de sobremesa Apple Silicon.
+- Automatizacion de tareas de desarrollo en local: con function calling fiable y contexto de hasta 262.144 tokens, puede sostener sesiones largas de edicion asistida, consulta de repositorios y ejecucion de comandos a traves de herramientas.
+- Analisis de documentos e imagenes: al conservar el codificador de vision, permite extraer informacion de capturas, diagramas o documentos escaneados y continuar la conversacion sobre ellos.
+- Asistente conversacional de contexto largo: la ventana nativa de 262.144 tokens permite resumir o consultar corpus extensos sin truncar, con decodificacion que se mantiene por encima de 40 tok/s hasta unos 64.700 tokens de contexto en el hardware medido.
+- Evaluacion y comparacion de modelos 35B-A3B: sirve como referencia reproducible en formato oMLX para comparar fidelidad de cuantizacion, latencia y calidad agentica frente a otras alternativas del mismo tamano.
+- Prototipado de agentes en estaciones de trabajo Apple: con 128 GB de memoria unificada los expertos permanecen residentes y el modelo se puede mantener cargado para pruebas iterativas, con carga en frio de 18 a 36 segundos.
+- Servicio de inferencia privado en local: al ejecutarse integramente en el equipo, es adecuado para flujos con datos sensibles que no deben salir de la maquina.
 
 ## Benchmarks y rendimiento
 
-Todos los datos siguientes están medidos por el publicador sobre un Apple M5 Max de 128 GB con oMLX y el perfil óptimo, con el equipo aislado.
+Rendimiento de decodificacion medido por el autor sobre Apple M5 Max de 128 GB con oMLX y el perfil optimo:
 
-Rendimiento de decodificación según contexto:
-
-| Contexto del prompt | ~0 | ~3,9k | ~7,9k | ~15,9k | ~31,9k | ~64,7k |
+| Contexto de prompt | ~0 | ~3,9k | ~7,9k | ~15,9k | ~31,9k | ~64,7k |
 |---|---|---|---|---|---|---|
-| Decodificación (tok/s) | 92 | 86 | 82 | 76 | 58 | 43 |
+| Decodificacion (tok/s) | 92 | 86 | 82 | 76 | 58 | 43 |
 | TTFT (s) | 0,29 | 0,92 | 0,80 | 5,0 | 1,6 | 49 |
 
-La model card atribuye los picos de TTFT a compilaciones en el primer prefill grande y señala que el prefill en régimen estable es rápido. La carga en frío de los 39 GB de pesos tarda entre 18 y 36 segundos.
+Calidad instruccional medida localmente sobre estos pesos (thinking desactivado, verificador oficial de IFEval, 541 prompts y 834 instrucciones):
 
-IFEval de esta build (thinking desactivado, verificador oficial):
-
-| Versión | prompt-strict | prompt-loose | inst-strict | inst-loose | media |
+| IFEval (esta build) | prompt-strict | prompt-loose | inst-strict | inst-loose | media |
 |---|---|---|---|---|---|
 | Occamy-1.0 oQ8-fp16-mtp | 79,67 | 83,36 | 86,21 | 89,09 | 84,58 |
 
-La model card del modelo base reporta IFEval 91,53; el publicador atribuye la diferencia a la cuantización de 8 bits y a su configuración de evaluación sin CoT. No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
+La model card del modelo base declara IFEval 91,53; la diferencia se atribuye a la cuantizacion de 8 bits y a la configuracion de evaluacion sin cadena de pensamiento. No se han publicado en la informacion disponible resultados de MMLU, HumanEval o GSM8K para esta build.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el modelo ocupa unos 38–39 GB de pesos, por lo que requiere memoria unificada de ese orden como mínimo. El publicador solo documenta su ejecución con 128 GB; no se especifica un mínimo oficial.
-- GPU: no hay soporte CUDA en esta build; está empaquetada para Apple Silicon mediante MLX/oMLX. Las GPU NVIDIA no son un objetivo declarado.
-- Compatibilidad con hardware de consumo: sí, en equipos Apple Silicon con memoria unificada suficiente; la referencia medida es un M5 Max de 128 GB. No se documentan resultados en configuraciones de 32 o 64 GB.
-- Opciones de despliegue: oMLX (`omlx serve`, con endpoint compatible con OpenAI en `/v1`) y mlx-vlm. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 92 tok/s a contexto ~0 bajando a 43 tok/s a ~64,7k; TTFT de 0,29 s en vacío, con picos puntuales de 5 s y 49 s atribuidos a la compilación inicial del prefill.
-- Configuración recomendada de oMLX: prefill en ANE activado (+~12 % de decodificación sostenida en contexto largo), TurboQuant-KV a 8 bits, `qwen35_oq_a8_enabled` y `mtp_enabled` desactivados, expertos residentes sin offload.
+- Memoria: aproximadamente 38 GB de pesos en disco y en torno a 39 GB al cargar; se recomienda un equipo con al menos 48 GB de memoria unificada y, para contexto largo con expertos residentes, 128 GB.
+- Hardware medido: Apple M5 Max con 128 GB de memoria unificada.
+- No es compatible con GPU NVIDIA ni con CUDA: los pesos estan en formato MLX y el motor es oMLX.
+- Despliegue: exclusivamente mediante oMLX (Apple MLX); no se indica soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 92 tok/s de decodificacion en contexto corto, descendiendo a 43 tok/s hacia 64,7k tokens; TTFT de 0,29 s en contexto corto y de hasta 49 s en el primer prefill grande por picos de compilacion.
+- Carga en frio: aproximadamente 18 a 36 segundos.
+- Perfil recomendado: prefill en ANE activado (con doble ANE, GDN y CPU), TurboQuant-KV a 8 bits, ruta A8 desactivada, MTP desactivado y sin offload de expertos.
 
 ## Comparativa con modelos similares
 
-No hay datos de benchmarks comparativos con modelos alternativos en la información disponible. La única comparación con cifras publicadas es contra el propio modelo base, en la misma tarea y con distinto régimen de evaluación:
-
-| Modelo | Parámetros | Contexto | IFEval | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Occamy-1.0 oQ8-fp16-mtp (esta build) | 35B totales / ~3B activos | 262.144 | 84,58 (medido por el publicador, sin thinking) | Apache-2.0 | Hugging Face, formato oMLX |
-| Accio-Lab/occamy-1.0 (base) | 35B totales / ~3B activos | 262.144 | 91,53 (reportado en la model card del base) | Apache-2.0 | Hugging Face, BF16 |
-| Otras alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Occamy-1.0 oQ8-fp16-mtp (esta build) | 35B totales / ~3B activos | 262.144 | Apache-2.0 | MLX, Apple Silicon | IFEval 84,58 medido en esta cuantizacion; 6/6 en sonda agentica interna |
+| Accio-Lab/occamy-1.0 (base) | 35B totales / ~3B activos | 262.144 | Apache-2.0 | Pesos originales | IFEval 91,53 declarado en su model card |
+| Qwen3.6-35B-A3B | 35B totales / ~3B activos | no disponible | no disponible | no disponible | Referencia incluida por el autor como asiento retirado de su flota; 5/6 en la sonda interna |
+| empero distill | no disponible | no disponible | no disponible | no disponible | Mencionado por el autor como sustituto en la misma clase por ser mas rapido; sin datos publicados en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- Idioma: la model card solo declara inglés; no hay evaluación de rendimiento en castellano ni en otros idiomas.
-- Pérdida de calidad por cuantización: la media de IFEval baja de 91,53 (base) a 84,58 en esta build, una diferencia de casi 7 puntos atribuida al esquema de 8 bits.
-- La cabeza MTP incluida no aporta aceleración bajo oQ8: la aceptación del borrador es insignificante y se recomienda servir con `mtp_enabled: false`.
-- Dependencia de plataforma: empaquetado exclusivamente para MLX/oMLX sobre Apple Silicon; no es directamente utilizable en CUDA ni en runtimes estándar de servidor sin reconversión.
-- Adopción nula: cero descargas y cero likes en el momento del análisis, sin validación independiente de los números publicados.
-- Los benchmarks declarados proceden de un único equipo (un M5 Max de 128 GB) y de la propia suite de sondas del publicador; no son reproducibles en otro hardware por terceros con los datos aportados.
-- El tamaño del repositorio figura como 0,0 GB en los metadatos de Hugging Face, lo que contradice los ~38 GB de pesos indicados en la model card; conviene verificar los ficheros antes de planificar el despliegue.
-- Riesgo de alucinación: aunque la suite agéntica mide 6/6 en ausencia de herramientas inventadas, es una prueba interna de tamaño reducido y no sustituye a una evaluación en producción.
-- La model card está truncada en la sección de inicio rápido (mlx-vlm), por lo que las instrucciones completas de uso no están disponibles en la información recogida.
-- Licencia Apache-2.0: permite uso comercial, pero obliga a conservar avisos de copyright y licencia, y a indicar los cambios realizados respecto al modelo base.
-- El autor de esta build no es el autor del modelo base; para incidencias de calidad conviene contrastar con `Accio-Lab/occamy-1.0`.
+- Solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- La cuantizacion de 8 bits reduce la calidad frente al modelo base: la propia model card reporta una caida de IFEval de 91,53 a 84,58 en esta build.
+- La cabeza MTP injertada no aporta aceleracion bajo oQ8 y debe desactivarse; activarla solo anade computo de borrador desaprovechado.
+- La ruta A8 degrada la decodificacion en contexto largo segun las pruebas del autor y se recomienda desactivarla.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; la sonda agentica del autor es interna, con solo seis pruebas, y no es comparable con benchmarks publicos de terceros.
+- Dependencia total del ecosistema Apple Silicon y de oMLX: no hay pesos GGUF ni soporte para CUDA, lo que limita el despliegue en servidores convencionales.
+- El modelo base fue superado en la propia flota del autor por otra alternativa de la misma clase, lo que sugiere que no es la opcion mas rapida disponible.
+- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento en produccion ni sobre la estabilidad de la cabeza MTP experimental.
+- El rendimiento medido corresponde a un unico equipo (M5 Max de 128 GB); en hardware con menos memoria habria que recurrir a offload de expertos, con impacto no documentado en latencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NovaeonStudio/Occamy-1.0-oQ8-fp16-mtp
 - Modelo base: https://huggingface.co/Accio-Lab/occamy-1.0
-- Repositorio de oMLX: https://github.com/jundot/omlx
-- Sitio del publicador: https://novaeon.studio
-- Referencia arXiv incluida en las etiquetas del repositorio: https://arxiv.org/abs/2609.11977
-- Cabeza MTP oficial de Accio-Lab: repo `occamy-1.0-MTP` (referenciado en la model card; no se proporciona URL directa)
-- La búsqueda web realizada no devolvió ningún resultado relevante sobre este modelo.
+- Motor oMLX: https://github.com/jundot/omlx
+- Novaeon.Studio: https://novaeon.studio
+- Paper referenciado en los tags: arxiv:2609.11977 (no se dispone de URL verificada en la informacion proporcionada)

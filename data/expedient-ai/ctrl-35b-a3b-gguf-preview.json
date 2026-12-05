@@ -5,7 +5,7 @@
   "author": "expedient-ai",
   "url": "https://huggingface.co/expedient-ai/CTRL-35B-A3B-GGUF-Preview",
   "created_at": "2026-12-04T21:36:50.000Z",
-  "updated_at": "2026-12-04T23:14:08.000Z",
+  "updated_at": "2026-12-04T23:59:25.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

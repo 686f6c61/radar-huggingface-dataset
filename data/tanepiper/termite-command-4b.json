@@ -28,7 +28,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 139,
+  "downloads_30d": 381,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",
@@ -48,16 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - tanepiper/termite: Use local language and decision models to ...",
-      "url": "https://github.com/tanepiper/termite",
-      "snippet": "Use local language and decision models to generate complex shell commands with confidence - tanepiper/termite"
-    },
-    {
-      "title": "tanepiper (Tane Piper) · GitHub",
-      "url": "https://github.com/tanepiper",
-      "snippet": "Software Engineering Leader @ Inter @IKEA Systems BV - tanepiper"
-    }
-  ]
+  "sources": []
 }

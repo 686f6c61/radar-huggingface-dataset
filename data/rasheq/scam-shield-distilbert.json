@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 118,
+  "downloads_30d": 124,
   "trending_score": 0,
   "parameters": 66958851,
   "parameters_human": "67.0M",
@@ -60,28 +60,34 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Scam detection",
-      "dataset": "Scam Shield SMS (test split, real messages only)",
+      "task": "Scam / spam / safe classification",
+      "dataset": "Scam Shield (test split, real messages only)",
       "metric": null,
-      "value": 0.978
+      "value": 0.95
     },
     {
-      "task": "Scam detection",
-      "dataset": "Scam Shield SMS (test split, real messages only)",
-      "metric": null,
-      "value": 0.987
+      "task": "Scam / spam / safe classification",
+      "dataset": "Scam Shield (test split, real messages only)",
+      "metric": "macro F1",
+      "value": 0.931
     },
     {
-      "task": "Scam detection",
-      "dataset": "Scam Shield SMS (test split, real messages only)",
-      "metric": null,
-      "value": 0.982
+      "task": "Scam / spam / safe classification",
+      "dataset": "Scam Shield (test split, real messages only)",
+      "metric": "safe F1",
+      "value": 0.956
     },
     {
-      "task": "Scam detection",
-      "dataset": "Scam Shield SMS (test split, real messages only)",
-      "metric": null,
-      "value": 0.984
+      "task": "Scam / spam / safe classification",
+      "dataset": "Scam Shield (test split, real messages only)",
+      "metric": "spam F1",
+      "value": 0.878
+    },
+    {
+      "task": "Scam / spam / safe classification",
+      "dataset": "Scam Shield (test split, real messages only)",
+      "metric": "scam F1",
+      "value": 0.96
     }
   ],
   "sources": []

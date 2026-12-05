@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 131,
+  "downloads_30d": 136,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Shaq2/chashibhai-rice-disease-cls · Hugging Face",
-      "url": "https://huggingface.co/Shaq2/chashibhai-rice-disease-cls",
-      "snippet": "Instructions to use Shaq2/chashibhai-rice-disease-cls with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries ultralytics How to use Shaq2/chashibhai-rice-disease-cls with ultralytics:"
-    },
-    {
-      "title": "[2603.06676v1] XAI and Few-shot-based Hybrid Classification Model for ...",
-      "url": "https://arxiv.org/abs/2603.06676v1",
-      "snippet": "The current work presents a hybrid few-shot learning model that integrates Explainable Artificial Intelligence (XAI) and Few-Shot Learning (FSL) to address the challenge of identifying and classifying the stages of disease of the diseases of maize, rice, and wheat leaves under limited annotated data conditions."
-    },
-    {
-      "title": "GitHub - poojabharamagoudr/RicePlantDiseaseDetector: AI-powered rice ...",
-      "url": "https://github.com/poojabharamagoudr/RicePlantDiseaseDetector",
-      "snippet": "An AI-powered web application that detects diseases in rice plant leaves using deep learning. It helps farmers and researchers identify plant diseases early, view treatment advice, and learn about government schemes."
-    },
-    {
-      "title": "Chai Discovery",
-      "url": "https://www.chaidiscovery.com/",
-      "snippet": "Building frontier artificial intelligence to predict and reprogram the interactions between biochemical molecules."
-    },
-    {
-      "title": "Rice Plant Disease Detection System - GitHub",
-      "url": "https://github.com/jayxdev/Rice-plant-disease-detection",
-      "snippet": "An automated system for detecting rice plant diseases using image processing and machine learning to improve agricultural productivity. - jayxdev/rice-plant-disease-detection"
-    }
-  ]
+  "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "jayasuryajsk",
   "url": "https://huggingface.co/jayasuryajsk/Looped-Qwen4-35B-A3B-Stage2",
   "created_at": "2026-12-04T15:26:09.000Z",
-  "updated_at": "2026-12-04T15:34:44.000Z",
+  "updated_at": "2026-12-04T16:28:06.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 5,
   "trending_score": 0,
   "parameters": 35041875072,
   "parameters_human": "35.04B",

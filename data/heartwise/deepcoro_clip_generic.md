@@ -2,116 +2,115 @@
 
 ## Resumen
 
-DeepCORO-CLIP es un modelo de clasificación de vídeo desarrollado por HeartWise para el análisis de angiografía coronaria invasiva. A partir de las secuencias cineangiográficas de un estudio, estima para cada uno de los 18 segmentos coronarios el porcentaje de estenosis del diámetro y la probabilidad de estenosis significativa, calcificación, oclusión total crónica (CTO) y trombo. Se distribuye como checkpoint de PyTorch con licencia Apache 2.0 y está pensado exclusivamente para investigación.
+DeepCORO-CLIP es un modelo de clasificación de vídeo desarrollado por HeartWise AI para el análisis automatizado de angiografías coronarias invasivas. A partir de las secuencias cineangiográficas de un estudio, estima para cada uno de los 18 segmentos coronarios el porcentaje de estenosis del diámetro y la probabilidad de estenosis significativa, calcificación, oclusión total crónica (CTO) y trombo. El modelo se distribuye como checkpoint de PyTorch con licencia CC BY-NC 4.0 y está etiquetado explícitamente como uso exclusivo de investigación, no como dispositivo médico.
 
-El modelo emplea un codificador de vídeo mViT que procesa 16 fotogramas a resolución 224 x 224, admite hasta 10 runs cine por estudio y aplica attention pooling sobre los runs para agregar la información en una predicción por estudio. La salida son 90 valores por estudio (5 salidas para cada uno de los 18 segmentos), lo que lo convierte en una herramienta de etiquetado estructurado denso sobre vídeo médico.
+La arquitectura se basa en un codificador de vídeo mViT que procesa 16 fotogramas de 224 x 224 píxeles por secuencia cine, con hasta 10 secuencias por estudio y un mecanismo de attention pooling sobre las secuencias. La salida son 90 valores por estudio (5 predicciones para cada uno de los 18 segmentos coronarios), lo que lo convierte en una herramienta de segmentación funcional orientada a la lectura asistida de angiografías.
 
-Es relevante porque aborda una tarea de segmentación diagnóstica multi-etiqueta y multi-segmento sobre vídeo angiográfico real, con umbrales de decisión publicados y métricas desglosadas por segmento en un conjunto de test interno de 3.194 estudios del Montreal Heart Institute. No es un dispositivo médico y no debe usarse para decisiones clínicas.
+El modelo es relevante por su enfoque multimodal vídeo-etiqueta estructurada en un dominio clínico de alta complejidad, y por publicar umbrales de decisión calibrados por segmento con métricas de sensibilidad y especificidad en un conjunto de test interno de 3.194 estudios. No obstante, sus probabilidades no están calibradas y el valor predictivo positivo es bajo, lo que limita su uso a escenarios de cribado o apoyo a la investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | mViT (video encoder) con attention pooling sobre runs |
+| Arquitectura | mViT (video transformer) con attention pooling sobre secuencias cine |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 16 fotogramas a 224 x 224; hasta 10 runs cine por estudio |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; entrada de 16 fotogramas a 224 x 224 por secuencia, hasta 10 secuencias por estudio |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible (modelo de imagen/vídeo, sin procesamiento de lenguaje) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (.pt); checkpoint `best_model_epoch_11.pt` con sha256 `4eac7676bc24930466d84f04f813fcbc1b9e70b056232cad603f18c84d008267` |
+| Licencia | cc-by-nc-4.0 |
+| Formato de pesos | PyTorch (.pt); checkpoint `best_model_epoch_11.pt` |
+| Tamano del repo | 1.8 GB |
+| Pipeline | video-classification |
+| Entrada | 16 frames a 224 x 224, hasta 10 cine runs por estudio |
+| Salida | 90 valores por estudio (5 por segmento x 18 segmentos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador de vídeo basado en un codificador mViT que recibe 16 fotogramas de 224 x 224 por run cine, con soporte para hasta 10 runs por estudio. La agregación entre runs se realiza mediante attention pooling, de modo que el modelo pondera qué runs aportan más información para cada salida. La cabeza de predicción produce 5 salidas por segmento (18 segmentos): regresión de estenosis porcentual, probabilidad de estenosis significativa, probabilidad de calcificación moderada/severa, probabilidad de CTO y probabilidad de trombo.
+El modelo emplea un codificador de vídeo mViT que procesa cada secuencia cineangiográfica como una secuencia de 16 fotogramas de 224 x 224 píxeles. Las representaciones de hasta 10 secuencias por estudio se agregan mediante attention pooling, lo que permite al modelo ponderar las proyecciones más informativas para cada segmento coronario. La cabeza de salida es lineal y produce, para cada uno de los 18 segmentos, cinco valores: una regresión del porcentaje de estenosis y cuatro probabilidades (estenosis significativa, calcificación, CTO y trombo).
 
-Las etiquetas provienen del informe estructurado de angiografía del operador (evaluación visual), con una etiqueta por segmento y estudio. La estenosis significativa se define como ≥ 70 % (≥ 50 % en el tronco izquierdo); la calcificación como moderada o severa (o nódulo calcificado); CTO y trombo se registran si el hallazgo aparece en el informe. No se detalla en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset, ni si hubo RLHF/DPO (no aplicable en este dominio). El pipeline completo incluye conversión DICOM a vídeo y filtrado de runs con VasoVision antes de la inferencia.
+Las etiquetas provienen del informe estructurado de angiografía del operador (evaluación visual), con un valor por segmento y estudio. La estenosis significativa se define como 70% o más en la mayoría de segmentos y 50% o más en el tronco común izquierdo. La calcificación se considera positiva si es moderada o severa, o si hay nódulo calcificado. El entrenamiento se realizó sobre datos del Montreal Heart Institute y el conjunto de test interno comprende 3.194 estudios. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de RLHF/DPO, que no aplican a este tipo de modelo.
 
 ## Capacidades
 
-- Clasificación de vídeo angiográfico coronario a nivel de estudio, con salida por 18 segmentos coronarios.
-- Regresión de estenosis porcentual del diámetro (escala 0-100, sin recorte).
-- Predicción binaria probabilística de estenosis significativa (≥ 70 %, ≥ 50 % en tronco izquierdo).
-- Predicción de calcificación moderada o severa.
-- Predicción de oclusión total crónica (CTO).
-- Predicción de trombo.
-- Agregación multi-run mediante attention pooling (hasta 10 runs por estudio).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No es un modelo multilingüe ni de texto: opera sobre vídeo médico.
-- No dispone de modo thinking, visión general, audio ni otras capacidades multimodales fuera del vídeo angiográfico.
+- Clasificación de vídeo médico: procesa secuencias cineangiográficas coronarias y extrae representaciones espacio-temporales.
+- Regresión de estenosis: estima el porcentaje de estenosis del diámetro por segmento en escala 0-100, sin recorte.
+- Clasificación binaria por segmento: probabilidad de estenosis significativa, calcificación moderada/severa, CTO y trombo.
+- Cobertura de 18 segmentos coronarios: `prox_rca`, `mid_rca`, `dist_rca`, `pda`, `posterolateral`, `left_main`, `prox_lad`, `mid_lad`, `dist_lad`, `D1`, `D2`, `prox_lcx`, `mid_lcx`, `dist_lcx`, `om1`, `om2`, `bx` (ramus) y `lvp`.
+- Agregación multi-secuencia: combina hasta 10 cine runs por estudio mediante attention pooling.
+- Integración con pipeline clínico: filtrado de secuencias con VasoVision y conversión DICOM a vídeo mediante el repositorio de GitHub.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües; es un modelo puramente visual.
 
 ## Casos de uso
 
-- Triaje de estudios angiográficos: el modelo procesa los runs cine de un estudio y devuelve 90 valores por estudio, lo que permite priorizar la revisión de casos con alta probabilidad de estenosis significativa en segmentos proximales (RCA, LAD, LCx, tronco izquierdo) antes de la lectura del operador.
-- Etiquetado estructurado para investigación: genera etiquetas por segmento (estenosis, calcificación, CTO, trombo) sobre cohortes retrospectivas, útil para construir datasets anotados de angiografía a gran escala sin revisión manual completa.
-- Selección de cohortes para estudios clínicos: filtra estudios con probabilidad alta de CTO o trombo en segmentos concretos, reduciendo el volumen de revisión manual previa a la inclusión.
-- Control de calidad retrospectivo: compara las predicciones del modelo con los informes del operador para detectar discrepancias sistemáticas en segmentos distales o ramas menores (D1, D2, OM1, OM2, ramus, LVP).
-- Análisis de calcificación: identifica segmentos con calcificación moderada o severa, información relevante para planificación de procedimientos (por ejemplo, necesidad de aterectomía) en estudios de investigación.
-- Investigación en imagen cardiovascular: sirve como extractor de características o baseline para tareas derivadas (predicción de eventos, segmentación, modelos multimodales) gracias a su codificador mViT y a la licencia Apache 2.0.
-- Despliegue en pipelines Docker: el repositorio de GitHub incluye una configuración Docker y un comando de descarga de pesos (`python -m utils.download_pretrained_weights --models stenosis`), lo que facilita la reproducibilidad en entornos de investigación.
+- Lectura asistida de angiografías: el modelo genera un borrador de 90 predicciones por estudio que el cardiólogo intervencionista puede revisar, reduciendo el tiempo de documentación del informe estructurado.
+- Cribado de estenosis significativa en grandes volúmenes: con umbrales bajos por segmento y alta sensibilidad (hasta 0,92 en RCA distal), puede priorizar estudios con hallazgos para revisión urgente, aceptando un PPV bajo.
+- Investigación retrospectiva: permite anotar cohortes históricas de angiografías con variables continuas y binarias por segmento para estudios epidemiológicos o de outcomes.
+- Control de calidad de informes: comparar la estimación automática con el informe del operador para detectar discrepancias en segmentos concretos.
+- Docencia y formación: visualizar predicciones por segmento sobre casos reales para entrenar a residentes en la identificación de CTO, trombo o calcificación.
+- Desarrollo de modelos aguas abajo: las representaciones del codificador mViT y las 90 salidas sirven como features para modelos de predicción de revascularización o eventos adversos.
+- Validación externa y regulación: servir como referencia metodológica en estudios de reproducibilidad de modelos de imagen cardíaca antes de un eventual proceso regulatorio.
 
 ## Benchmarks y rendimiento
 
-Resultados en el conjunto de test interno retenido (3.194 estudios, Montreal Heart Institute) para estenosis significativa, con umbrales de decisión por segmento:
+Resultados en el conjunto de test interno retenido (3.194 estudios) para estenosis significativa, con umbrales de decisión calibrados por segmento:
 
 | Segmento | Umbral | Positivos / 3.194 | AUROC | Sensibilidad | Especificidad | PPV |
 |---|---|---|---|---|---|---|
-| Proximal RCA | 0.1079 | 462 | 0.91 | 0.84 | 0.83 | 0.46 |
-| Mid RCA | 0.1284 | 431 | 0.92 | 0.84 | 0.83 | 0.43 |
-| Distal RCA | 0.0327 | 215 | 0.90 | 0.92 | 0.71 | 0.18 |
-| Posterior descending artery | 0.0299 | 146 | 0.82 | 0.84 | 0.62 | 0.10 |
-| Posterolateral branch | 0.0209 | 107 | 0.82 | 0.80 | 0.72 | 0.09 |
-| Left main | 0.0546 | 271 | 0.93 | 0.86 | 0.84 | 0.33 |
-| Proximal LAD | 0.1145 | 489 | 0.90 | 0.84 | 0.78 | 0.41 |
-| Mid LAD | 0.1754 | 589 | 0.88 | 0.79 | 0.79 | 0.46 |
-| Distal LAD | 0.0373 | 102 | 0.77 | 0.65 | 0.76 | 0.08 |
-| First diagonal | 0.1308 | 326 | 0.77 | 0.69 | 0.69 | 0.20 |
-| Second diagonal | 0.0568 | 198 | 0.77 | 0.72 | 0.67 | 0.13 |
-| Proximal LCx | 0.0830 | 351 | 0.89 | 0.85 | 0.76 | 0.31 |
-| Mid LCx | 0.0597 | 219 | 0.84 | 0.83 | 0.73 | 0.19 |
-| Distal LCx | 0.0105 | 49 | 0.79 | 0.78 | 0.61 | 0.03 |
-| First obtuse marginal | 0.0723 | 182 | 0.79 | 0.64 | 0.75 | 0.13 |
-| Second obtuse marginal | 0.0767 | 201 | 0.83 | 0.81 | 0.70 | 0.15 |
-| Ramus | 0.0299 | 105 | 0.80 | 0.83 | 0.66 | 0.08 |
+| Proximal RCA | 0,1079 | 462 | 0,91 | 0,84 | 0,83 | 0,46 |
+| Mid RCA | 0,1284 | 431 | 0,92 | 0,84 | 0,83 | 0,43 |
+| Distal RCA | 0,0327 | 215 | 0,90 | 0,92 | 0,71 | 0,18 |
+| PDA | 0,0299 | 146 | 0,82 | 0,84 | 0,62 | 0,10 |
+| Posterolateral | 0,0209 | 107 | 0,82 | 0,80 | 0,72 | 0,09 |
+| Left main | 0,0546 | 271 | 0,93 | 0,86 | 0,84 | 0,33 |
+| Proximal LAD | 0,1145 | 489 | 0,90 | 0,84 | 0,78 | 0,41 |
+| Mid LAD | 0,1754 | 589 | 0,88 | 0,79 | 0,79 | 0,46 |
+| Distal LAD | 0,0373 | 102 | 0,77 | 0,65 | 0,76 | 0,08 |
+| D1 | 0,1308 | 326 | 0,77 | 0,69 | 0,69 | 0,20 |
+| D2 | 0,0568 | 198 | 0,77 | 0,72 | 0,67 | 0,13 |
+| Proximal LCx | 0,0830 | 351 | 0,89 | 0,85 | 0,76 | 0,31 |
+| Mid LCx | 0,0597 | 219 | 0,84 | 0,83 | 0,73 | 0,19 |
+| Distal LCx | 0,0105 | 49 | 0,79 | 0,78 | 0,61 | 0,03 |
+| OM1 | 0,0723 | 182 | 0,79 | 0,64 | 0,75 | 0,13 |
+| OM2 | 0,0767 | 201 | 0,83 | 0,81 | 0,70 | 0,15 |
+| Ramus | 0,0299 | 105 | 0,80 | 0,83 | 0,66 | 0,08 |
 
-Advertencias publicadas por el autor: usar 0.5 como umbral de probabilidad produce sensibilidad media de 0.18 (especificidad 0.99); usar 70 sobre la regresión (50 en tronco izquierdo) produce sensibilidad media de 0.08. Las probabilidades no están calibradas y los umbrales publicados corresponden al punto de la curva ROC con mayor media geométrica de sensibilidad y especificidad en datos internos, favoreciendo sensibilidad y con PPV bajo. No se han publicado resultados de benchmarks de estenosis, calcificación, CTO o trombo para los demás segmentos (LVP) ni comparativas con modelos externos en la información disponible.
+La model card advierte de dos errores frecuentes: usar 0,5 como umbral de probabilidad (sensibilidad media 0,18) o usar 70 como umbral sobre la regresión (sensibilidad media 0,08). No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 1,8 GB e incluye el checkpoint actual y checkpoints anteriores; el tamaño exacto de parámetros no se publica.
-- GPU recomendadas: no disponible. El modelo procesa vídeo (16 fotogramas a 224 x 224 por run, hasta 10 runs por estudio), por lo que requiere una GPU con memoria suficiente para lotes de vídeo; no se especifican modelos concretos.
-- Compatibilidad con GPU de consumo: no disponible; no se confirma que quepa en RTX 4090 u otras GPU consumer.
-- Opciones de despliegue: PyTorch nativo y pipeline Docker del repositorio de GitHub (https://github.com/HeartWise-AI/DeepCORO_CLIP); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- VRAM estimada: no disponible de forma explícita. El checkpoint ocupa aproximadamente 1,8 GB en disco; con el codificador mViT y procesamiento de hasta 10 secuencias de 16 frames a 224 x 224, se estima un consumo moderado, aunque no se publica la cifra exacta.
+- GPU recomendadas: no especificadas por el autor. Por el tamaño del repo y la carga de vídeo, una GPU con al menos 8-16 GB de VRAM es razonable para inferencia; A100 o H100 para procesamiento por lotes de cohortes completas.
+- GPU de consumo: probablemente cabe en RTX 3090, RTX 4090 o similares con 24 GB, aunque no hay confirmación oficial.
+- Opciones de despliegue: PyTorch nativo; el repositorio de GitHub incluye pipeline Docker completo (DICOM a vídeo, filtrado con VasoVision y modelo). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de clasificación de vídeo angiográfico coronario con salidas por segmento en la documentación proporcionada. La comparativa con alternativas (por ejemplo, otros modelos de estenosis coronaria o clasificadores de vídeo médico) no está disponible.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La model card no incluye comparativas con otras soluciones de análisis de angiografía coronaria. Se puede indicar que el modelo se sitúa en la categoría de video-classification médica con salida estructurada por segmento, pero no se han publicado tablas comparativas con alternativas como modelos de segmentación coronaria o de detección de estenosis basados en imágenes estáticas.
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| DeepCORO-CLIP | no disponible | 16 fotogramas × 224×224, hasta 10 runs | Apache 2.0 | Hugging Face + GitHub |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| DeepCORO-CLIP | no disponible | 16 frames 224x224, hasta 10 runs | CC BY-NC 4.0 | Hugging Face + GitHub |
+| Alternativas | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Uso exclusivo en investigación: no es un dispositivo médico y no debe emplearse para decisiones clínicas.
-- Las probabilidades no están calibradas; los umbrales publicados son puntos operativos balanceados que favorecen la sensibilidad y presentan PPV bajo (por ejemplo, 0.03 en distal LCx, 0.08 en distal LAD y ramus).
-- No usar 0.5 como umbral de probabilidad ni 70 (50 en tronco izquierdo) sobre la salida de regresión: la sensibilidad cae a 0.18 y 0.08 respectivamente.
-- La salida de regresión está comprimida hacia valores bajos; debe interpretarse como estimación continua, no como umbral.
-- Las etiquetas provienen de evaluación visual del operador en el informe, no de medición cuantitativa (QCA), lo que introduce variabilidad interobservador.
-- Los umbrales y métricas se derivaron de datos internos del Montreal Heart Institute; la generalización a otras poblaciones, equipos y protocolos de adquisición no está validada.
-- El rendimiento es menor en segmentos distales y ramas menores (distal LAD AUROC 0.77, D1 0.77, D2 0.77, distal LCx 0.79, OM1 0.79) y el número de positivos es reducido en algunos segmentos (49 en distal LCx, 102 en distal LAD), lo que limita la precisión de las métricas.
-- No se detallan sesgos demográficos ni de adquisición en la información disponible.
-- Riesgo de alucinación no aplica en el sentido de generación de texto, pero sí de falsos positivos/negativos en las predicciones por segmento.
-- Licencia Apache 2.0 permite uso comercial del software, pero el autor restringe explícitamente el uso a investigación y prohíbe su uso como dispositivo médico; verificar implicaciones regulatorias antes de cualquier despliegue.
-- Los checkpoints anteriores (`cnw09vn8_01062025-140448/`, `threshold_70/`) no son compatibles con los umbrales publicados en esta página.
+- Uso exclusivo de investigación: no es un dispositivo médico y no debe emplearse para decisiones clínicas.
+- Probabilidades no calibradas: los umbrales publicados son puntos operativos balanceados, con sesgo hacia la sensibilidad y PPV bajo (desde 0,03 en distal LCx hasta 0,46 en proximal RCA y mid LAD).
+- Etiquetas de referencia subjetivas: provienen de la evaluación visual del operador en el informe estructurado, no de gold standard cuantitativo (QCA).
+- Regresión comprimida hacia valores bajos: no usar 70 como umbral sobre la salida de regresión; la sensibilidad media cae a 0,08.
+- Umbrales específicos del deployment de HeartWise: calibrados en datos internos del Montreal Heart Institute; pueden no transferirse a otras poblaciones o equipos.
+- Rendimiento desigual por segmento: AUROC entre 0,77 (distal LAD, D1, D2) y 0,93 (left main); los segmentos distales y ramos menores son los más débiles.
+- Licencia CC BY-NC 4.0: prohíbe el uso comercial; cualquier explotación comercial requiere licencia adicional.
+- Sin soporte multilingüe ni de texto: no procesa informes ni lenguaje natural; solo vídeo.
+- Riesgo de alucinación en el sentido de predicciones falsas positivas en segmentos con baja prevalencia, derivado del PPV bajo.
+- Dependencia de pipeline externo: requiere VasoVision para filtrado de secuencias y conversión DICOM a vídeo; un fallo en esos pasos afecta a la inferencia.
+- Checkpoints anteriores (`cnw09vn8_01062025-140448/`, `threshold_70/`) no son compatibles con los umbrales publicados en esta página.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/heartwise/deepcoro_clip_generic
-- Repositorio de código, pipeline Docker y configuración: https://github.com/HeartWise-AI/DeepCORO_CLIP
+- Repositorio GitHub (código, Docker, configuración): https://github.com/HeartWise-AI/DeepCORO_CLIP
 - Paper: https://arxiv.org/abs/2603.17675
-- Modelo VasoVision (filtrado de runs): https://huggingface.co/heartwise/VasoVision
-- Configuración de cabezas y etiquetas: `config/linear_probing/stenosis/docker_base_config.yaml` (en el repositorio de GitHub)
-- Comando de descarga de pesos: `python -m utils.download_pretrained_weights --models stenosis`
+- VasoVision (filtrado de secuencias): https://huggingface.co/heartwise/VasoVision

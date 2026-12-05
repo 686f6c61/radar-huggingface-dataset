@@ -2,93 +2,88 @@
 
 ## Resumen
 
-π0.5 PAP merged RTC12 es una política robótica (visión-lenguaje-acción) derivada del modelo base π0.5 de Physical Intelligence, publicada por el usuario myx160 en Hugging Face bajo la librería `openpi`. El modelo está diseñado para generar comandos de control de robot a partir de observaciones visuales e instrucciones, y en esta variante incorpora un esquema de ventana de 12 acciones con 5 comandos absolutos comprometidos y 7 comandos predichos (RTC, *real-time chunking*).
+π0.5 PAP merged RTC12 es una política robótica (visión-lenguaje-acción, VLA) derivada del modelo base π0.5 de Physical Intelligence, publicada por el usuario myx160 en Hugging Face. No es un modelo de lenguaje general, sino un checkpoint de control para brazos robóticos que recibe observaciones visuales y de estado y emite comandos de acción absolutos. Se ha entrenado por ajuste fino sobre un dataset propio de 403 episodios (myx160/pap_1112_1116_merged) partiendo de los pesos de π0.5.
 
-Se trata de un ajuste fino del π0.5 base sobre un dataset propio de 403 episodios (`myx160/pap_1112_1116_merged`), entrenado con FSDP en cuatro tarjetas y batch global de 128. El repositorio se publica como trabajo en curso: el autor indica explícitamente que el entrenamiento no ha terminado y que el primer checkpoint verificado incluirá pesos, estadísticas y un ejemplo de salida con semilla.
+La innovación principal de esta variante es el esquema de ventana de acción "RTC12": en cada paso el modelo emite un bloque de 12 acciones, de las cuales 5 son comandos absolutos ya comprometidos y 7 son predicciones nuevas. Este diseño de real-time chunking reduce la latencia efectiva de control al reutilizar parte del bloque anterior. El entrenamiento se realizó con FSDP en cuatro tarjetas y batch global de 128.
 
-Su relevancia es acotada: no es un modelo de propósito general ni un LLM conversacional, sino un artefacto de investigación en robótica con licencia no declarada, cero descargas y sin benchmarks publicados. Resulta interesante para quienes trabajan con el stack `openpi` y quieran reproducir o inspeccionar políticas de acción con ventana temporal.
+El repositorio ocupa 139,2 GB, lo que refleja que contiene pesos completos en formato JAX (params/) junto con tokenizer, configuración y estadísticas de normalización. Está pensado para ejecutarse con la librería openpi sobre Linux x86_64 y Python 3.11, con soporte de inferencia en GPU mediante paquetes CUDA 12 bloqueados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje-accion (VLA) basada en π0.5; implementación en JAX |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (el repo incluye `runtime/OPENPI_LICENSE` para el código fuente) |
-| Formato de pesos | `params/` (JAX), más `config.json`, tokenizer y estadísticas en `assets/` |
-| Ventana de acciones | 12 acciones: 5 comandos absolutos comprometidos + 7 predichos |
-| Dataset de entrenamiento | `myx160/pap_1112_1116_merged`, 403 episodios |
-| Estrategia de entrenamiento | FSDP en 4 tarjetas, batch global 128 |
+| Arquitectura | Visión-lenguaje-acción (VLA) π0.5, implementación en JAX (openpi) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible (ventana de acción de 12 comandos) |
+| Tipos de cuantización | no disponible (pesos completos en `params/`; sin variantes GGUF ni cuantizadas publicadas) |
+| Idiomas soportados | no disponible (las instrucciones en lenguaje natural dependen del modelo base π0.5) |
+| Licencia | no disponible en la model card; el runtime incluye `runtime/OPENPI_LICENSE` |
+| Formato de pesos | JAX/Flax (directorio `params/`, `config.json`, tokenizer y estadísticas en `assets/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de π0.5, la política VLA de Physical Intelligence que combina un backbone de visión-lenguaje con un cabezal de generación de acciones. La variante publicada aquí no documenta cambios arquitectónicos respecto al base; la innovación declarada es el esquema de decodificación de acciones: una ventana de 12 pasos en la que 5 comandos se emiten como absolutos comprometidos y 7 se predicen, lo que permite solapamiento entre chunks y control en tiempo real.
+El modelo hereda la arquitectura de π0.5 de Physical Intelligence, un modelo visión-lenguaje-acción que combina un backbone de lenguaje e imagen con una cabeza de acciones para control robótico de extremo a extremo. Esta variante se ha ajustado por fine-tuning sobre el dataset myx160/pap_1112_1116_merged, compuesto por 403 episodios, usando FSDP con cuatro tarjetas y un batch global de 128. El checkpoint registra el paso y el linaje en `checkpoint_info.json`.
 
-El ajuste se realizó sobre un dataset fusionado de 403 episodios con FSDP en cuatro GPUs y batch global de 128. No se especifican el número de tokens, la composición del dataset, ni si hubo RLHF, DPO u otra fase de alineamiento. El repositorio incluye `checkpoint_info.json` con el paso y el linaje, `INTERFACE.md` con las unidades de entrada y salida, y `runtime/provenance.json` con hashes de origen.
+La particularidad técnica es el esquema de real-time chunking con ventana de 12 acciones: 5 comandos absolutos comprometidos y 7 comandos predichos por bloque. Este patrón permite solapar la ejecución del bloque anterior con la inferencia del siguiente, amortiguando la latencia del modelo. El repositorio incluye utilidades de verificación de preprocesado (`verify_preprocessing.py`), una inferencia de humo (`smoke_infer.py`) y un servidor de inferencia (`serve.py`) con cliente de ejemplo. No se detalla en la información disponible el número de tokens de entrenamiento ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de comandos de acción para control robótico a partir de observaciones e instrucciones.
-- Decodificación por chunks con ventana de 12 acciones y solapamiento (RTC).
-- Inferencia servible mediante `runtime/serve.py` con cliente de ejemplo (`runtime/client_example.py`).
-- Verificación de preprocesamiento en CPU (`runtime/verify_preprocessing.py`) y prueba de humo en GPU (`runtime/smoke_infer.py`).
-- Entorno reproducible con `uv`, Python 3.11 y paquetes CUDA 12 fijados.
-- Soporte de tool calling, agentes, razonamiento multi-paso o capacidades multilingües: no disponible (no es un modelo conversacional).
+- Control robótico de extremo a extremo a partir de observaciones visuales y de estado.
+- Emisión de comandos de acción absolutos en unidades documentadas en `INTERFACE.md`.
+- Generación de bloques de acción con ventana de 12 pasos (5 comprometidos y 7 predichos).
+- Interpretación de instrucciones en lenguaje natural heredada del modelo base π0.5 (no verificada en esta ficha).
+- Inferencia en GPU mediante servidor HTTP (`runtime/serve.py`) y cliente de ejemplo.
+- Verificación reproducible de preprocesado y salidas en CPU con semilla fija.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Investigación en políticas VLA: reproducir el pipeline `openpi` con un checkpoint propio y comparar la preservación de prefijos entre chunks de acción.
-- Control de robot con ventana deslizante: usar los 5 comandos comprometidos y los 7 predichos para suavizar transiciones en brazos manipuladores.
-- Evaluación de *real-time chunking*: medir cómo afecta el solapamiento de chunks a la latencia de control en un bucle cerrado.
-- Validación de preprocesamiento: ejecutar `verify_preprocessing.py` para comprobar que las unidades de entrada coinciden con las de entrenamiento antes de desplegar.
-- Despliegue local de un servidor de inferencia: levantar `serve.py` en `127.0.0.1:8000` y conectar un cliente para pruebas de integración.
-- Reproducibilidad de entrenamiento: inspeccionar `checkpoint_info.json`, `provenance.json` y `validation.json` para auditar el linaje del modelo y las versiones del entorno.
-- Pruebas de humo en CI: usar `smoke_infer.py` con salida `.npz` para comparar formas, valores finitos y preservación de prefijos entre revisiones.
+- Manipulación robótica de laboratorio: el modelo puede ejecutar políticas de agarre y colocación entrenadas sobre los 403 episodios del dataset PAP, adecuado porque el checkpoint está ajustado específicamente a esa distribución de tareas.
+- Control de brazo en tiempo real: el esquema RTC12 permite solapar inferencia y ejecución, lo que resulta adecuado para entornos donde la latencia de un bloque completo de acciones sería excesiva.
+- Investigación en aprendizaje por imitación: sirve como punto de partida para fine-tuning sobre nuevos datasets, ya que parte de π0.5 y documenta el pipeline de entrenamiento con FSDP.
+- Evaluación reproducible de políticas: los scripts `verify_preprocessing.py` y `smoke_infer.py` permiten validar que un entorno reproduce las salidas esperadas antes de desplegar.
+- Despliegue en banco de pruebas con servidor local: `serve.py` expone la política por HTTP en 127.0.0.1:8000, útil para integrarla con un cliente de control externo.
+- Réplica de experimentos: la inclusión de `provenance.json` con hashes de origen y `validation.json` con el entorno facilita auditar resultados y comparar cambios de compilador o de GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo menciona un ejemplo de salida con semilla en CPU para verificar formas y valores, no métricas de éxito de tarea.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se declara el número de parámetros).
-- GPU recomendadas: no disponible; el entrenamiento usó cuatro tarjetas con FSDP, sin especificar modelo.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Entorno: Linux x86_64, Python 3.11, controlador compatible con los paquetes CUDA 12 fijados en `runtime/`.
-- Despliegue: servidor propio `runtime/serve.py` con cliente HTTP; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible; el repositorio de 139,2 GB sugiere pesos completos que no caben en GPU de consumo sin estrategias de particionado o carga selectiva.
+- GPU recomendadas: no disponible; el entrenamiento se realizó con cuatro tarjetas mediante FSDP, lo que indica un requisito multi-GPU para el ajuste.
+- GPU de consumo: no confirmado; la model card no documenta que quepa en RTX 4090 u otras tarjetas consumer.
+- Despliegue: runtime propio de openpi con Python 3.11, `uv sync` sobre `runtime/`, y servidor `serve.py`; requiere Linux x86_64 y drivers compatibles con CUDA 12.
+- Inferencia en CPU: soportada para verificación (`JAX_PLATFORMS=cpu`), no para control en tiempo real.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| π0.5 PAP merged RTC12 | VLA (JAX) | no disponible | no disponible | no disponible | Hugging Face, 0 descargas |
-| π0.5 base (Physical Intelligence) | VLA | no disponible en esta ficha | no disponible | según release del autor original | Referencia del ajuste |
-| Otras políticas `openpi` | VLA (JAX) | no disponible | no disponible | variable | Ecosistema `openpi` |
+| π0.5 PAP merged RTC12 | no disponible | no disponible (ventana de 12 acciones) | sin benchmarks publicados | no disponible | Hugging Face, 134 descargas |
+| π0.5 base (Physical Intelligence) | no disponible | no disponible | no disponible en esta ficha | no disponible | referencia del fine-tuning |
+| Otras políticas VLA openpi | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparables para establecer una comparativa cuantitativa.
+No se dispone de datos comparativos verificables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento en curso: el autor advierte de que el primer checkpoint verificado aún no está publicado con pesos, estadísticas y ejemplo sembrado.
-- Licencia no declarada: no se puede asumir uso comercial; el repo solo incluye `runtime/OPENPI_LICENSE` para el código.
-- Sin benchmarks: no hay evidencia publicada de éxito de tarea ni de generalización.
-- Idiomas no declarados: no es un modelo de lenguaje general; las instrucciones en lenguaje natural dependen del tokenizer y de los datos de entrenamiento, no documentados.
-- Riesgo de alucinación en el sentido de comandos de acción no válidos: no se documentan salvaguardas.
-- Cambios de GPU o de compilador pueden alterar los valores predichos, según el propio autor.
-- Cero descargas y cero likes: sin validación comunitaria.
-- Dataset de entrenamiento propietario y no descrito en composición ni sesgos.
+- Es un checkpoint de política robótica específico para el dataset PAP; no es un modelo de propósito general ni un chatbot.
+- La licencia no está indicada en la model card; antes de uso comercial debe revisarse `runtime/OPENPI_LICENSE` y la licencia del modelo base π0.5.
+- Los valores predichos pueden variar con cambios de GPU o de compilador, según advierte la propia model card.
+- Requiere Linux x86_64 y Python 3.11; no se documenta soporte en otras plataformas.
+- El tamaño del repositorio (139,2 GB) dificulta su descarga y almacenamiento en entornos con recursos limitados.
+- Riesgo de alucinación y sesgos: no evaluado ni documentado para esta variante.
+- Sin benchmarks ni métricas de éxito en tareas publicadas; el rendimiento real en el robot no está verificado en la información disponible.
+- El dataset de entrenamiento es privado del autor (403 episodios), lo que limita la reproducibilidad del ajuste.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/myx160/pi05-pap-merged-rtc12
-- Etiquetas de checkpoint: https://huggingface.co/myx160/pi05-pap-merged-rtc12/tags
+- Etiquetas de checkpoints: https://huggingface.co/myx160/pi05-pap-merged-rtc12/tags
 - Dataset de entrenamiento: https://huggingface.co/datasets/myx160/pap_1112_1116_merged
-- Documentación de interfaz: `INTERFACE.md` dentro del repositorio
-- Información de checkpoint: `checkpoint_info.json` dentro del repositorio
-- Procedencia: `runtime/provenance.json` dentro del repositorio
-- Licencia del código fuente: `runtime/OPENPI_LICENSE` dentro del repositorio
+- Documentación de interfaz incluida en el repo: `INTERFACE.md`
+- Licencia del runtime: `runtime/OPENPI_LICENSE`

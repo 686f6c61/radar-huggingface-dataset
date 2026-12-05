@@ -2,97 +2,97 @@
 
 ## Resumen
 
-Phi-4-reasoning-plus-Tenstorrent-Tensix-BFP4-MLP es una exportación cuantizada del modelo microsoft/Phi-4-reasoning-plus, empaquetada por Xylolabs para su ejecución sobre aceleradores Tenstorrent Tensix mediante la pila de software TT-Metal y TT-NN. El modelo conserva la arquitectura y los pesos del Phi-4-reasoning-plus original (14.659.507.200 parámetros), pero almacena las proyecciones de atención en formato de coma flotante por bloques bfloat8_b y las capas MLP en bfloat4_b, lo que reduce el peso en memoria del modelo de lenguaje a aproximadamente 11,03 GB empaquetados.
+Phi-4-reasoning-plus-Tenstorrent-Tensix-BFP4-MLP es una cuantizacion del modelo microsoft/Phi-4-reasoning-plus realizada por Xylolabs para su ejecucion sobre aceleradores NPU de Tenstorrent con arquitectura Tensix. El modelo base es un transformer denso de 14.660 millones de parametros (14,66 B) orientado a razonamiento de multiples pasos, desarrollado originalmente por Microsoft. Esta version no modifica la arquitectura ni el entrenamiento: solo altera la representacion numerica de los pesos para adaptarlos al formato de coma flotante en bloques (block floating point) nativo de los tensores Tensix.
 
-El problema que resuelve es la brecha entre un checkpoint de razonamiento de alta calidad entrenado en BF16 y el hardware Tensix, que trabaja de forma nativa con formatos de bloque (BFP). En lugar de delegar la conversión en tiempo de carga, esta exportación preempaqueta cada matriz sobre su rejilla BFP de destino, de modo que TT-NN la empaqueta sin alterar sus valores. El resultado es un checkpoint que puede cargarse directamente en dispositivos Tenstorrent con un consumo de memoria sustancialmente menor que el del modelo original en BF16.
+La relevancia de esta ficha radica en que demuestra un flujo de cuantizacion especifico para hardware no-GPU (tt-metal y ttnn), con cuantizacion selectiva: las capas MLP se almacenan en bfloat4_b (4 bits por valor con escala compartida por bloque) mientras que la atencion permanece en bfloat8_b y el resto de tensores en bf16. El paquete completo ocupa 11,03 GB empaquetado, frente a los 29,3 GB del repositorio completo, lo que reduce aproximadamente un 62 % el espacio respecto al checkpoint original en BF16.
 
-La relevancia actual radica en que permite desplegar un modelo de razonamiento con modo de pensamiento explícito (thinking block) sobre hardware alternativo a las GPU convencionales, manteniendo una divergencia KL controlada frente al original. El checkpoint se distribuye bajo licencia MIT, está orientado a inglés y se empaqueta en el layout LlamaForCausalLM para maximizar la compatibilidad con transformers y TT-NN.
+El modelo conserva el modo de razonamiento del original: genera un bloque de pensamiento (etiquetas think) antes de la respuesta final. Esta pensado para despliegues en infraestructura Tenstorrent (por ejemplo, tarjetas Grayskull, Wormhole o Blackhole), no para inferencia convencional en GPU, aunque los pesos pueden cargarse en transformers con `dtype="bfloat16"` para validacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Phi-4), exportado en layout LlamaForCausalLM |
-| Parametros totales | 14.659.507.200 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer denso (derivado de Phi-4-reasoning-plus) |
+| Parametros totales | 14.659.507.200 (14,66 B) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | BFP8 (bfloat8_b) en atención q, k, v, o; BFP4 (bfloat4_b) en MLP gate, up, down; BF16 en LM head, embeddings y normas; 6,02 bits por peso de media |
-| Idiomas soportados | en |
+| Tipos de cuantizacion | MLP en bfloat4_b (BFP4), atencion en bfloat8_b (BFP8), resto en bf16 |
+| Idiomas soportados | en (ingles; la evaluacion KL usa referencia ingles/coreano) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (BF16 sobre rejilla BFP), repo de 29,3 GB |
+| Formato de pesos | safetensors (con metadatos de cuantizacion en quant4.json e index) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del Phi-4-reasoning-plus de Microsoft, un transformer decoder-only con 40 capas. La exportación no altera la topología: mantiene las 40 capas con atención y MLP completos, y reescribe las matrices fusionadas q, k, v y gate-up del checkpoint original en matrices separadas con los mismos valores, para encajar en el layout LlamaForCausalLM. Cada una de las 280 matrices del modelo se almacena en el formato BFP que TT-NN espera en el dispositivo.
+La arquitectura subyacente es la del Phi-4-reasoning-plus de Microsoft, un transformer denso de 14,66 B de parametros afinado para razonamiento con cadenas de pensamiento largas. Xylolabs no reentrena el modelo: aplica una cuantizacion post-entrenamiento de tipo GPTQ adaptada al formato block floating point de Tenstorrent (proyecto tensix-bfp-gptq v0.1.0). La innovacion tecnica es la cuantizacion por capas: solo las proyecciones MLP se comprimen a bfloat4_b, mientras que las capas de atencion se mantienen en bfloat8_b y el resto en bf16, buscando un equilibrio entre tamano y fidelidad.
 
-El proceso de cuantización es específico por tipo de tensor. Las proyecciones de atención (q, k, v, o) se convierten a bfloat8_b mediante redondeo al más cercano, con 8,5 bits por peso. Las proyecciones MLP (gate, up, down) se cuantizan a bfloat4_b con GPTQ y una búsqueda de exponente por bloque, calibrada sobre 65.536 tokens de WikiText-2 y Wikipedia en coreano, con 4,5 bits por peso. El resto de tensores (LM head, embeddings, normas) permanece en BF16. Los valores cuantizados se guardan como BF16 sobre su rejilla BFP, de forma que el empaquetado nativo de TT-NN no modifica el valor almacenado. No se dispone de información sobre el dataset de entrenamiento original ni sobre las fases de RLHF o DPO del modelo base en la información proporcionada.
+El autor reporta una divergencia KL media respecto al checkpoint BF16 original de 0,0211821 sobre 14.528 posiciones de una referencia en ingles y coreano. Como termino de comparacion, un Q4_K_M del mismo checkpoint original presenta una KL de 0,014722, es decir, ligeramente mejor fidelidad que esta cuantizacion BFP4 en la metrica reportada. No se detalla la composicion del dataset de calibracion ni el numero de tokens usados en el proceso de cuantizacion.
 
 ## Capacidades
 
-- Generación de texto conversacional con plantilla de chat propia del modelo base.
-- Razonamiento explícito: el modelo escribe un bloque de pensamiento (thinking block) antes de la respuesta final.
-- Razonamiento multi-paso y resolución de problemas complejos, heredado de Phi-4-reasoning-plus.
-- Generación de código y matemáticas, como parte de las capacidades del modelo base.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente: no disponible en la información proporcionada.
-- Multilingüismo limitado: la model card declara únicamente inglés, aunque la calibración de cuantización incluyó Wikipedia en coreano.
-- Ejecución sobre hardware Tenstorrent Tensix mediante TT-NN, con empaquetado nativo de matrices BFP.
+- Generacion de texto y razonamiento de multiples pasos con modo de pensamiento explicito (etiquetas think antes de la respuesta).
+- Razonamiento matematico y resolucion de problemas tipo GSM8K/MATH, heredado del modelo base Phi-4-reasoning-plus.
+- Generacion y comprension de codigo, incluyendo tareas de depuracion y explicacion.
+- Soporte de conversacion multi-turno mediante plantilla de chat (`apply_chat_template`).
+- Capacidad de seguir instrucciones complejas y descomponer problemas.
+- Inferencia sobre hardware Tenstorrent Tensix mediante ttnn (bfloat4_b y bfloat8_b).
+- Compatibilidad de carga en transformers para validacion en bf16.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible (heredado del modelo base, pero no documentado en esta ficha).
 
 ## Casos de uso
 
-- Razonamiento matemático asistido: el modelo genera un bloque de pensamiento antes de la respuesta, lo que permite auditar la cadena de razonamiento en problemas de varios pasos y usar la salida final como respuesta verificable.
-- Generación de código con explicación: la fase de pensamiento permite al modelo planificar la solución antes de emitir el código, útil en entornos donde se requiere justificar decisiones de diseño.
-- Despliegue sobre aceleradores Tenstorrent: el checkpoint está empaquetado para TT-NN y consume unos 11,03 GB de memoria de dispositivo para los pesos del modelo de lenguaje, lo que lo hace viable en tarjetas Tensix con DRAM suficiente.
-- Investigación en cuantización BFP: sirve como referencia reproducible para estudiar el impacto de BFP4 en MLP y BFP8 en atención frente al BF16 original, con métricas KL publicadas.
-- Evaluación comparativa de formatos: permite comparar el comportamiento de un mismo modelo en BF16, Q4_K_M (llama.cpp) y BFP4/BFP8 (Tensix) sobre el mismo conjunto de referencia.
-- Prototipado de asistentes conversacionales en inglés: la plantilla de chat y los parámetros de muestreo recomendados (temperatura 0,8, top_k 50, top_p 0,95) permiten integrarlo rápidamente en pipelines de transformers.
-- Validación de pipelines de empaquetado: los scripts `pack_tensix.py` y `verify_grid.py` permiten comprobar que cada matriz se empaqueta sin pérdida de valor, útil en control de calidad de despliegues.
+- Despliegue en infraestructura Tenstorrent: el caso principal. Permite ejecutar un modelo de razonamiento de 14,66 B en NPUs Tensix usando los formatos nativos bfloat4_b/bfloat8_b, reduciendo el footprint de memoria a 11,03 GB empaquetados.
+- Validacion de pipelines de cuantizacion: util para ingenieros que quieran reproducir el flujo tensix-bfp-gptq (pack_tensix.py, verify_grid.py) y comparar la KL frente a BF16 y Q4_K_M.
+- Razonamiento asistido en entornos con restricciones de memoria: al ocupar ~11 GB, cabe en aceleradores con DRAM limitada donde un BF16 de 29 GB no entraria.
+- Investigacion en formatos block floating point: sirve como referencia empirica de como afecta BFP4 en MLP frente a BFP8 en atencion a la calidad del modelo.
+- Generacion de cadenas de razonamiento para tareas de matematicas y logica en ingles, aprovechando el modo de pensamiento del modelo base.
+- Prototipado de asistentes tecnicos en ingles con contexto conversacional, cargando los pesos en transformers en bf16 para pruebas previas al despliegue en Tensix.
+- Evaluacion comparativa de cuantizaciones: comparar esta BFP4 con Q4_K_M u otras variantes del mismo checkpoint para decidir el formato de produccion.
 
 ## Benchmarks y rendimiento
 
-| Referencia o exportación | KL media | Normal correctas / 33 | Thinking correctas / 7 | Pérdidas contabilizadas |
-|---|---:|---:|---:|---:|
-| BF16 original | 0 | 0 | 0 | — |
-| Esta exportación | 0,0211821047483 | 0 | 0 | 0 |
-| Q4_K_M del mismo checkpoint original | 0,014722 | 0 | 0 | 0 |
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible. El unico dato cuantitativo reportado es la divergencia KL respecto a BF16:
 
-La KL se calcula sobre las 14.528 posiciones puntuadas de la referencia guardada de 16 secuencias en inglés y coreano, en formas raw y chat, con referencia IEEE explícita. El suelo numérico BF16 de llama.cpp es 0,000231. La puerta relativa regla-7 del proyecto se cumple por KL: la exportación queda en 1,438806 veces la KL de Q4_K_M, dentro del umbral de 1,5 veces. Las tres ejecuciones de respuesta completadas puntúan cero, sin elementos elegibles correctos en BF16, por lo que no hay evidencia de precisión de respuesta a partir de estas métricas. Las peticiones normales conservaron 8.192 tokens nuevos y las de pensamiento 4.096.
+| Variante | Formato | Tamano empaquetado (GB) | KL media a BF16 |
+|---|---|---|---|
+| Esta ficha (bfp4/) | MLP bfloat4_b, atencion bfloat8_b, resto bf16 | 11,03 | 0,0211821047483 |
+| Original BF16 | bf16 | no disponible (repo 29,3 GB) | 0 |
+| Q4_K_M (mismo checkpoint) | Q4_K_M | no disponible | 0,014722 |
+
+La KL se calcula sobre 14.528 posiciones de una referencia de 16 secuencias en ingles y coreano.
 
 ## Requisitos de hardware
 
-- Memoria de dispositivo: aproximadamente 11,03 GB solo para los pesos del modelo de lenguaje, más espacio para la caché KV y buffers.
-- Hardware objetivo: aceleradores Tenstorrent Tensix con TT-NN 0.81.1; verificado con el simulador Blackhole.
-- GPU convencionales: no disponible en la información proporcionada; el checkpoint está pensado para Tensix.
-- Despliegue: TT-NN / TT-Metal; también cargable con transformers (`AutoModelForCausalLM`, `dtype="bfloat16"`, `device_map="auto"`).
-- tt-transformers y tt-forge: no se ejecutaron con este checkpoint.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM/DRAM estimada: ~11 GB para los pesos empaquetados en bfp4; el checkpoint BF16 completo ocupa 29,3 GB en repositorio.
+- Hardware objetivo: NPUs Tenstorrent con arquitectura Tensix (tt-metal, ttnn). No esta pensado para GPU convencional.
+- GPU consumer: no aplica como destino principal; para validacion en bf16 haria falta una GPU con al menos ~30 GB de memoria (A100 40 GB, H100, o varias consumer en paralelo), ya que el modelo tiene 14,66 B de parametros.
+- Despliegue: ttnn para Tensix (funciones `ttnn.as_tensor`, `ttnn.bfloat4_b`, `ttnn.bfloat8_b`); transformers para carga en bf16; scripts `pack_tensix.py` y `verify_grid.py` del repo tensix-bfp-gptq.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Destino | Notas |
 |---|---|---|---|---|---|
-| Phi-4-reasoning-plus-Tenstorrent-Tensix-BFP4-MLP (esta ficha) | 14.659.507.200 | no disponible | BFP4 MLP / BFP8 atención | MIT | Hugging Face, 27 descargas |
-| microsoft/Phi-4-reasoning-plus (BF16 original) | 14.659.507.200 | no disponible | BF16 | MIT | Hugging Face |
-| Q4_K_M del mismo checkpoint original | 14.659.507.200 | no disponible | GGUF Q4_K_M | MIT | llama.cpp |
-
-La comparación de rendimiento entre estas tres variantes se limita a la divergencia KL frente al BF16 original: 0 para el original, 0,014722 para Q4_K_M y 0,021182 para esta exportación. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
+| Phi-4-reasoning-plus-Tenstorrent-Tensix-BFP4-MLP (esta ficha) | 14,66 B | no disponible | MIT | NPU Tenstorrent Tensix | Cuantizacion BFP4/BFP8, KL 0,0212 |
+| microsoft/Phi-4-reasoning-plus | 14,66 B | no disponible | MIT | GPU/CPU | Modelo base en BF16, referencia de calidad |
+| Q4_K_M del mismo checkpoint | 14,66 B | no disponible | MIT | GPU/CPU (llama.cpp) | KL 0,014722, mejor fidelidad reportada que esta BFP4 |
+| Phi-4 (base) | 14,7 B | no disponible | MIT | GPU/CPU | Sin modo de razonamiento extendido |
 
 ## Limitaciones y advertencias
 
-- El modelo declara únicamente inglés; el rendimiento en otros idiomas no está garantizado pese a la calibración con Wikipedia en coreano.
-- Riesgo de alucinación inherente al modelo base; la fase de pensamiento no elimina respuestas incorrectas.
-- Las métricas de evaluación publicadas no aportan evidencia de precisión de respuesta: las tres ejecuciones completadas puntúan cero y no hay elementos elegibles correctos en BF16.
-- La divergencia KL frente al BF16 original es aproximadamente 1,44 veces la de Q4_K_M, cerca del umbral de 1,5 veces fijado por el proyecto.
-- El checkpoint está empaquetado para TT-NN; tt-transformers y tt-forge no se han probado con él.
-- Requiere TT-NN 0.81.1 y hardware Tensix o el simulador Blackhole para el flujo de despliegue previsto.
-- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones del modelo base de Microsoft.
-- Sesgos conocidos del modelo base: no disponible en la información proporcionada.
-- Longitud de contexto: no disponible en la información proporcionada.
+- Solo documentado para ingles (tag `en`); el rendimiento en castellano no esta verificado y la referencia KL usa ingles y coreano.
+- La cuantizacion BFP4 en MLP introduce una divergencia KL de 0,0212, superior a la de Q4_K_M (0,0147) del mismo checkpoint; puede degradar tareas sensibles a precision numerica.
+- Riesgo de alucinacion inherente al modelo base, agravado potencialmente por la cuantizacion de 4 bits en las capas MLP.
+- Requiere hardware Tenstorrent para su uso previsto; no es un artefacto listo para vLLM, llama.cpp u Ollama en GPU.
+- La licencia MIT permite uso comercial, pero el autor remite a la licencia del modelo original y a `NOTICE` para los cambios; conviene revisar ambos.
+- El modo de razonamiento genera bloques de pensamiento largos (hasta 4.096 tokens nuevos en el ejemplo), lo que incrementa latencia y coste de inferencia.
+- No se han publicado benchmarks de tareas ni datos de calibracion; la evaluacion de calidad se limita a la metrica KL.
+- El repositorio fue renombrado el 2026-11-27 y los ficheros se movieron a `bfp4/`; scripts o rutas antiguas pueden fallar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Phi-4-reasoning-plus-Tenstorrent-Tensix-BFP4-MLP
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Phi-4-reasoning-plus-Tenstorrent-Tensix-BFP4-MLP
 - Modelo base: https://huggingface.co/microsoft/Phi-4-reasoning-plus
-- Repositorio de código: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Documentación de Tenstorrent: https://docs.tenstorrent.com
-- Licencia: https://huggingface.co/Xylolabs/Phi-4-reasoning-plus-Tenstorrent-Tensix-BFP4-MLP/blob/main/LICENSE
+- Repositorio de codigo tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0
+- Herramientas (pack_tensix.py, verify_grid.py): https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0/tools
+- Documentacion Tenstorrent: https://docs.tenstorrent.com
+- Licencia del modelo: https://huggingface.co/Xylolabs/Phi-4-reasoning-plus-Tenstorrent-Tensix/blob/main/LICENSE

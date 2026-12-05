@@ -2,99 +2,109 @@
 
 ## Resumen
 
-InvoiceDesk Donut es un modelo de comprensión de documentos basado en la arquitectura Donut (Document Understanding Transformer), desarrollado por okba-bouziane. Se trata de un fine-tuning de `naver-clova-ix/donut-base` especializado en la extracción de campos estructurados de facturas de proveedor, devolviendo datos como proveedor, NIF, número de factura, fecha, cliente, líneas de detalle, total HT, TVA, timbre fiscal y total TTC, o respondiendo a preguntas sobre la factura en francés o inglés.
+InvoiceDesk-donut es un modelo de comprensión de documentos basado en la arquitectura Donut (Vision Encoder-Decoder) de Naver, afinado por okba-bouziane para extraer campos estructurados de facturas de proveedor y responder preguntas sobre ellas. El modelo parte de `naver-clova-ix/donut-base` y se ha entrenado en una única GPU Kaggle T4 durante 135 minutos (3 épocas, entrada de 1280×960), combinando el dataset público CORD-v2 de recibos con facturas argelinas generadas sintéticamente y preguntas sobre esas mismas facturas.
 
-El modelo resuelve el problema de digitalización de facturas en entornos contables, sustituyendo pipelines clásicos de OCR más reglas heurísticas por un enfoque end-to-end de image-to-text. Fue entrenado en una única GPU Kaggle T4 durante 3 épocas (1280×960 de entrada, 135 minutos) sobre tres tareas simultáneas: recibos CORD-v2, facturas argelinas generadas sintéticamente y preguntas sobre esas facturas. Cuenta con 202.149.304 parámetros y un tamaño de repositorio de 0,8 GB.
+La propuesta es eminentemente práctica: sustituir pipelines frágiles de OCR más reglas por un modelo end-to-end que devuelve directamente los campos que un contable teclearía (proveedor, NIF, RC, número de factura, fecha, cliente, líneas, total HT, TVA, timbre y total TTC) o responde a preguntas en francés o inglés. El modelo tiene 202 millones de parámetros, una licencia MIT permisiva y un export ONNX de 8 bits (91 MB encoder + 188 MB decoder) que permite ejecutarlo en el navegador con transformers.js, lo que lo hace relevante para aplicaciones de contabilidad y gestión documental que necesitan desplegarse sin infraestructura GPU dedicada.
 
-Es relevante ahora por su enfoque práctico en un dominio concreto (facturación argelina, sin dataset público disponible) y por demostrar que un fine-tuning ligero de Donut sobre datos sintéticos supera ampliamente a Tesseract OCR con reglas en la extracción de campos (F1 de 0,968 frente a 0,428 en layouts vistos, y 0,698 frente a 0,477 en layouts no vistos durante el entrenamiento).
+Su interés actual reside en la combinación de tres tareas en un solo checkpoint (facturas, recibos CORD y VQA documental), un rendimiento medido con rigor frente a una línea base de Tesseract más reglas, y una degradación controlada al cuantizar a 8 bits (F1 de 0,968 a 0,964 en layouts vistos). Es un modelo pequeño, especializado y auditable, no un modelo generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-encoder-decoder (Donut, basada en transformer) |
+| Arquitectura | Vision Encoder-Decoder (Donut: Swin Transformer encoder + BART decoder) |
 | Parametros totales | 202.149.304 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo genera secuencias de hasta 512 tokens en el ejemplo de uso) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | francés (fr), inglés (en) |
+| Longitud de contexto | no disponible (decodificador con `max_length` de 512 en el ejemplo de uso) |
+| Tipos de cuantizacion | 8 bits por canal (ONNX quantized); export ONNX en precisión completa |
+| Idiomas soportados | fr, en |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Modelo base | naver-clova-ix/donut-base |
-| Pipeline | image-to-text |
-| Resolucion de entrada | 1280×960 (durante el entrenamiento) |
-| Dataset de entrenamiento | naver-clova-ix/cord-v2 y facturas argelinas generadas |
+| Formato de pesos | safetensors, ONNX (encoder y decoder, completos y cuantizados) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Donut, un vision-encoder-decoder en la que un encoder visual procesa la imagen del documento y un decoder autoregresivo genera directamente la secuencia de texto estructurado, sin necesidad de un módulo OCR intermedio. El decoder utiliza tokens especiales para seleccionar la tarea: `<s_dzinv>` para extraer campos de una factura, `<s_cord-v2>` para leer un recibo estilo CORD y `<s_docvqa><s_question>{question}</s_question><s_answer>` para responder preguntas sobre el documento.
+El modelo hereda la arquitectura Donut: un encoder visual Swin Transformer que procesa la imagen de la factura y un decoder autorregresivo de tipo BART que genera una secuencia de tokens estructurada con etiquetas tipo `<s_vendor>...</s_vendor>` y `<s_items>...</s_items>`. No requiere un motor de OCR separado ni detección de layout: la imagen entra directamente y la secuencia de campos sale del decoder. El primer token del decoder selecciona la tarea: `<s_dzinv>` para facturas, `<s_cord-v2>` para recibos estilo CORD y `<s_docvqa><s_question>...</s_question><s_answer>` para preguntas documentales.
 
-El fine-tuning se realizó sobre `naver-clova-ix/donut-base` durante 3 épocas en una GPU Kaggle T4, con imágenes de entrada de 1280×960, en 135 minutos. El entrenamiento combinó tres tareas simultáneas: recibos CORD-v2 (dataset CC BY 4.0), facturas argelinas generadas sintéticamente (empresas, personas y números inventados, ya que no existe dataset público de facturas argelinas) y preguntas sobre esas facturas. No se especifica en la información disponible si se aplicaron técnicas de RLHF o DPO, ni el número total de tokens de entrenamiento.
+El entrenamiento se realizó sobre tres fuentes simultáneas: el dataset CORD-v2 (recibos, CC BY 4.0), facturas argelinas generadas sintéticamente (empresas, personas y números inventados, ya que no existe un dataset público de facturas argelinas) y preguntas generadas sobre esas facturas. Fueron 3 épocas con entrada de 1280×960 en una T4 de Kaggle, 135 minutos en total. No se documenta en la información disponible el uso de RLHF, DPO ni el número exacto de tokens de entrenamiento. La innovación destacable es la multitarea por token de tarea y la disponibilidad de un export ONNX cuantizado a 8 bits por canal que conserva casi todo el rendimiento del modelo completo.
 
 ## Capacidades
 
-- Extracción de campos estructurados de facturas de proveedor: proveedor, NIF, RC, número de factura, fecha, cliente, líneas de detalle, total HT, TVA, timbre fiscal y total TTC.
+- Extracción de campos estructurados de facturas de proveedor: proveedor, NIF, RC, número de factura, fecha, cliente, líneas de detalle, total HT, TVA, timbre y total TTC.
 - Lectura de recibos estilo CORD-v2 mediante el token de tarea `<s_cord-v2>`.
-- Document question answering (DocVQA): responde a preguntas sobre la factura en francés o inglés mediante el prompt `<s_docvqa><s_question>...</s_question><s_answer>`.
-- Generación de secuencias estructuradas con etiquetas tipo `<s_vendor>…</s_vendor><s_items>…`, convertibles a JSON mediante utilidades del repositorio.
-- Capacidad multilingüe limitada a francés e inglés.
-- No se documenta soporte de tool calling, function calling, agentes ni multi-step reasoning en la información disponible.
-- No se documenta capacidad de visión general más allá de comprensión de documentos, ni audio.
+- Respuesta a preguntas sobre la imagen de la factura (document question answering) en francés e inglés.
+- Generación de secuencias estructuradas con etiquetas semánticas listas para parsear a JSON.
+- Ejecución en navegador mediante ONNX de 8 bits y transformers.js.
+- Capacidades multilingües limitadas a francés e inglés.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión general fuera de documentos, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Automatización de contabilidad de proveedores: el modelo recibe la foto de una factura y devuelve los campos que un contable teclearía (proveedor, NIF, número, fecha, líneas, totales), reduciendo la entrada manual de datos en flujos de cuentas por pagar.
-- Digitalización masiva de facturas argelinas: adecuado para empresas que operan en Argelia y necesitan procesar facturas con layouts locales, ya que fue entrenado específicamente con facturas argelinas generadas y alcanza F1 de 0,968 en los seis layouts de entrenamiento.
-- Validación automática de totales: el módulo `invoicedesk/normalize.py` del repositorio comprueba los totales extraídos, por lo que el modelo puede integrarse en un pipeline de verificación de coherencia entre líneas, total HT, TVA, timbre y total TTC.
-- Extracción de recibos de gastos: mediante el token `<s_cord-v2>`, el modelo procesa recibos estilo CORD-v2 para extraer importes y conceptos en aplicaciones de gestión de gastos.
-- Asistente de consulta documental: un usuario puede preguntar en francés o inglés sobre el contenido de una factura (por ejemplo, el importe total o el nombre del proveedor) y obtener una respuesta directa mediante el modo DocVQA, útil en interfaces de atención al empleado o al gestor.
-- Clasificación y enrutado de facturas por proveedor: los campos extraídos (proveedor, NIF, RC) permiten enrutar automáticamente documentos al departamento o sistema correspondiente.
-- Preprocesado para ERP: la salida estructurada convertida a JSON puede alimentar sistemas ERP o herramientas de conciliación bancaria sin intervención manual.
+- Automatización de contabilidad de proveedores: el modelo recibe la foto o el escaneo de una factura y devuelve directamente los campos que el contable introduciría en el ERP, eliminando el paso intermedio de OCR más plantillas por proveedor.
+- Validación de totales en pipelines financieros: combinado con `invoicedesk/normalize.py`, que comprueba los totales, se puede usar para detectar facturas con sumas incoherentes antes de registrarlas.
+- Digitalización de facturas argelinas: es uno de los pocos modelos entrenados específicamente con layouts y campos de facturas argelinas (NIF, RC, timbre), lo que lo hace adecuado para mercados sin datasets públicos.
+- Asistente documental para auditores: la tarea de VQA permite preguntar en francés o inglés por datos concretos de una factura sin extraer todos los campos, útil en revisiones puntuales.
+- Procesamiento de recibos de gastos: con el token `<s_cord-v2>` puede extraer campos de recibos de estilo CORD, cubriendo el flujo de notas de gastos además del de facturas formales.
+- Aplicación web sin backend GPU: el export ONNX de 8 bits (91 MB + 188 MB) permite ejecutar la extracción en el navegador del usuario con transformers.js, útil para demos, herramientas internas o entornos con requisitos de privacidad que impiden enviar documentos a un servidor.
+- Preprocesado para sistemas de gestión documental: la salida estructurada se puede encadenar a un motor de reglas o a un LLM para clasificación y enrutamiento de facturas.
 
 ## Benchmarks y rendimiento
 
-| Conjunto de prueba | Este modelo (F1 de campo) | Tesseract OCR + reglas |
+Resultados publicados por el autor sobre imágenes de test no vistas:
+
+| Conjunto de test | Este modelo (F1 de campo) | Tesseract OCR + reglas |
 |---|---|---|
 | Facturas en los 6 layouts de entrenamiento (300) | 0,968 | 0,428 |
 | Layout y fuente nunca vistos en entrenamiento (300) | 0,698 | 0,477 |
 | Recibos CORD-v2 de test (100) | 0,592 | n/a |
-| Preguntas formuladas de forma distinta a las de entrenamiento, exact match (300) | 0,777 | n/a |
+| Preguntas con formulación distinta a las de entrenamiento, exact match (300) | 0,777 | n/a |
 
-El campo NIF es el más débil, con un 61,7 % de aciertos exactos, normalmente por un dígito de diferencia. El autor indica que las tablas completas, puntuaciones por campo y limitaciones están en el README de GitHub.
+Comparativa entre modelo completo y ONNX de 8 bits:
+
+| Métrica | Modelo completo | 8 bits |
+|---|---|---|
+| F1 de campo, layouts de entrenamiento (300) | 0,968 | 0,964 |
+| F1 de campo, layout no visto (300) | 0,700 | 0,620 |
+| Exact match en preguntas, layouts de entrenamiento | 0,777 | 0,747 |
+| Exact match en preguntas, layout no visto | 0,737 | 0,707 |
+
+El campo más débil es el NIF, con un 61,7 % de aciertos exactos, normalmente con un dígito erróneo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 202 millones de parámetros en safetensors y un repositorio de 0,8 GB, el modelo es de tamaño reducido y cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: el entrenamiento se realizó en una única Kaggle T4, lo que indica que la inferencia es viable en GPUs de gama consumer y en T4.
-- Cabe en GPU consumer: sí, por tamaño (202 M parámetros) y por haberse entrenado en una T4.
-- Opciones de despliegue: la model card muestra uso con `transformers` (`DonutProcessor` y `VisionEncoderDecoderModel`). No se documentan opciones específicas para vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en precisión completa: en torno a 1-2 GB para los 202 millones de parámetros más las activaciones del encoder visual a 1280×960; cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (RTX 3060, RTX 4060, RTX 4090, T4, A10). El entrenamiento se realizó en una T4 de Kaggle.
+- Cabe en GPU consumer: sí, en todas las RTX modernas e incluso en GPUs de gama baja.
+- Opciones de despliegue: transformers (PyTorch con safetensors), ONNX Runtime en CPU, transformers.js en navegador con `dtype: 'q8'`. No se documenta soporte específico para vLLM, llama.cpp, Ollama o TGI, que están orientados a modelos de lenguaje y no a este Vision Encoder-Decoder.
+- Latencia y throughput: no se publican cifras de latencia ni de throughput en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| InvoiceDesk Donut | 202.149.304 | no disponible | F1 0,968 en layouts vistos; 0,698 en layout no visto; 0,592 en CORD-v2; 0,777 exact match en QA | MIT | Hugging Face (okba-bouziane/invoicedesk-donut) |
-| naver-clova-ix/donut-base | no disponible en la información | no disponible | no disponible | MIT | Hugging Face |
-| Tesseract OCR + reglas | no aplica (no es un modelo neuronal end-to-end) | no aplica | F1 0,428 en layouts vistos; 0,477 en layout no visto | no disponible | open source |
+| InvoiceDesk-donut | 202 M | no disponible | Extracción de facturas + VQA documental, fr/en | MIT | Hugging Face, ONNX, demo en navegador |
+| naver-clova-ix/donut-base | 202 M | no disponible | Document understanding general (base) | MIT | Hugging Face |
+| Tesseract OCR + reglas | n/a | n/a | OCR clásico más postproceso | Apache 2.0 | Local |
+| LayoutLMv3 (Microsoft) | ~133 M (base) | 512 tokens de texto | Comprensión documental con layout y texto | MIT (según variante) | Hugging Face |
 
-No se dispone de datos de benchmarks de `donut-base` ni de otros modelos comparables en la información proporcionada para establecer una comparación cuantitativa adicional.
+Frente a donut-base, InvoiceDesk aporta el ajuste específico a facturas y la tarea de VQA con token de tarea, pero pierde generalidad documental. Frente a Tesseract más reglas, la mejora medida es de 0,428 a 0,968 en F1 de campo en layouts conocidos, aunque la ventaja se reduce en layouts no vistos (0,477 frente a 0,698). No se dispone de comparación directa con LayoutLMv3 en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El campo NIF es el más propenso a error: solo el 61,7 % de los NIF se extraen de forma exacta, normalmente con un dígito de diferencia.
-- El rendimiento cae significativamente ante layouts y fuentes no vistos durante el entrenamiento (F1 de 0,698 frente a 0,968 en layouts conocidos), lo que limita su generalización a facturas de otros países o formatos.
-- El rendimiento en recibos CORD-v2 es moderado (F1 de 0,592), inferior al obtenido en facturas.
-- Las facturas argelinas de entrenamiento y test son generadas sintéticamente (empresas, personas y números inventados); no existe dataset público de facturas argelinas, por lo que el rendimiento en facturas reales argelinas no está validado en la información disponible.
-- Idiomas limitados a francés e inglés; no se documenta soporte de castellano ni de otros idiomas.
-- Riesgo de alucinación: no se documenta explícitamente en la información disponible, pero es inherente a los modelos generativos image-to-text.
-- Sesgos conocidos: no disponible.
-- Licencia MIT, que permite uso comercial; el modelo base Donut es MIT y el dataset CORD-v2 es CC BY 4.0, por lo que deben respetarse las condiciones de atribución de este último.
-- No se documentan requisitos de contexto máximo ni límites de longitud de secuencia de salida más allá de los 512 tokens usados en el ejemplo de generación.
+- El NIF es el campo más propenso a error: solo un 61,7 % de aciertos exactos, habitualmente por un dígito.
+- El rendimiento cae de forma notable en layouts y fuentes no vistos en entrenamiento (F1 de 0,698 frente a 0,968), por lo que la generalización a proveedores nuevos no está garantizada.
+- Los datos de facturas argelinas son sintéticos (empresas, personas y números inventados); el modelo puede no reflejar la variabilidad real de facturas del mercado.
+- El rendimiento en recibos CORD-v2 es moderado (F1 de 0,592), inferior al de la tarea principal de facturas.
+- La cuantización a 8 bits degrada el rendimiento en layouts no vistos (F1 de 0,620 frente a 0,700); para producción con layouts nuevos conviene usar el modelo completo.
+- Idiomas limitados a francés e inglés; no se documenta soporte de castellano.
+- Riesgo de alucinación en campos no presentes en la imagen o en preguntas ambiguas, inherente a la generación autorregresiva.
+- No se documentan sesgos específicos ni evaluaciones de robustez frente a imágenes de baja calidad, rotaciones o manuscritos.
+- Licencia MIT permisiva para uso comercial, pero el modelo base Donut y el dataset CORD-v2 tienen sus propias condiciones (MIT y CC BY 4.0 respectivamente) que deben respetarse.
+- El modelo es de dominio específico: no debe usarse como OCR general ni como modelo de lenguaje.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/okba-bouziane/invoicedesk-donut
-- Modelo base Donut: https://huggingface.co/naver-clova-ix/donut-base
 - Repositorio GitHub (código, generador de datos, entrenamiento y evaluación): https://github.com/okba-bouziane/InvoiceDesk
+- Demo en navegador: https://huggingface.co/spaces/okba-bouziane/InvoiceDesk
+- Modelo base Donut: https://huggingface.co/naver-clova-ix/donut-base
 - Dataset CORD-v2: https://huggingface.co/datasets/naver-clova-ix/cord-v2

@@ -5,7 +5,7 @@
   "author": "salgr",
   "url": "https://huggingface.co/salgr/SalgrAI_v3.1_Ultra_1202",
   "created_at": "2026-12-02T10:58:02.000Z",
-  "updated_at": "2026-12-02T11:03:42.000Z",
+  "updated_at": "2026-12-05T11:17:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 804,
+  "downloads_30d": 893,
   "trending_score": 0,
   "parameters": 964310528,
   "parameters_human": "964.3M",

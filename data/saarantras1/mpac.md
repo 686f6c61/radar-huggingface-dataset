@@ -2,102 +2,97 @@
 
 ## Resumen
 
-MPAC (Malinois with Parallel Aggregated Cross-validation) es un modelo de prediccion de actividad reguladora cis sobre secuencias de ADN humano de 200 pares de bases. Desarrollado por el grupo de Steven K. Reilly (Yale) y publicado en bioRxiv en 2025, estima la actividad de ensayos reporteros masivos en paralelo (MPRA) en tres lineas celulares (K562, HepG2 y SK-N-SH) y el sesgo alelico (allelic skew) causado por variantes no codificantes. El repositorio de Hugging Face aloja los 110 checkpoints publicados, convertidos a safetensors desde el deposito de Zenodo sin reentrenamiento ni modificacion.
+MPAC (Malinois with Parallel Aggregated Cross-validation) es un conjunto de modelos de aprendizaje automatico disenados para predecir la actividad reguladora cis de secuencias humanas de 200 pb en tres lineas celulares (K562, HepG2 y SK-N-SH), asi como el sesgo alelico causado por variantes no codificantes. Lo desarrolla el grupo de investigacion Reilly Lab de la Universidad de Yale, y se publica como articulo en bioRxiv (2025) con deposito de pesos en Zenodo. El repositorio de Hugging Face es un espejo que convierte los 110 checkpoints publicados a formato safetensors sin reentrenamiento ni modificacion.
 
-El problema que aborda es central en genomica funcional: la mayoria de las variantes asociadas a enfermedad en estudios GWAS caen en regiones no codificantes, donde los predictores basados en conservacion o en scores de patogenicidad tienen una capacidad predictiva limitada. MPAC traslada la senal experimental de MPRA a un modelo secuencia-a-funcion, de modo que se puede puntuar cualquier variante no codificante sin necesidad de repetir el ensayo en laboratorio. Esto lo hace relevante como herramienta de priorizacion antes de validacion experimental.
+El modelo resuelve un problema central en genomica funcional: interpretar el efecto de variantes en regiones no codificantes del genoma, que constituyen la mayoria de las asociaciones GWAS pero carecen de interpretacion mecanistica. MPAC predice directamente la actividad de ensayos reporteros MPRA (Massively Parallel Reporter Assay) a partir de secuencia de ADN, lo que permite priorizar variantes en estudios de asociacion, cribados de saturacion mutacional y analisis de mecanismos de expresion genica.
 
-La nomenclatura del modelo indica su doble eje de diseno: la arquitectura de la familia Malinois (la misma base que el modelo Boda2 de Gosai et al.) y un esquema de validacion cruzada paralela agregada, en el que cada checkpoint se entrena dejando fuera un cromosoma distinto. El repositorio ocupa 1,8 GB y contiene los 110 checkpoints; la model card no especifica el numero de parametros ni el detalle de capas, y no se han facilitado resultados de benchmarks en la informacion disponible.
+La relevancia actual radica en que los modelos de lenguaje genomicos estan emergiendo como herramientas de prediccion de efectos de variantes a escala, y MPAC aporta una infraestructura de validacion cruzada por cromosoma (holdout por cromosoma) que evita fuga de datos, ademas de una interfaz de ensemble que selecciona automaticamente los modelos que no vieron el cromosoma de consulta. El repositorio ocupa 1,8 GB y esta bajo licencia CC-BY-4.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Malinois (modelo secuencia-a-funcion de la familia Boda2); detalle de capas no disponible |
-| Parametros totales | no disponible (el repositorio de 1,8 GB contiene 110 checkpoints en safetensors) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 200 pb por ventana de entrada; constructo completo de 600 pb (inserto mas contexto del vector MPRA) |
-| Tipos de cuantizacion | no disponible; solo se distribuyen pesos en safetensors de precision completa |
-| Idiomas soportados | no disponible / no aplica: procesa secuencias de ADN, no lenguaje natural |
-| Licencia | cc-by-4.0 (el codigo `modeling_mpac.py` deriva de codigo MIT de `sjgosai/boda2`) |
-| Formato de pesos | safetensors |
-| Funcion (pipeline) | other: prediccion de actividad cis-reguladora y sesgo alelico |
-| Salidas | vector de 3 valores por secuencia: K562, HepG2, SKNSH |
-| Cobertura cromosomica | solo autosomas; `from_pretrained` lanza excepcion en chrX, chrY y cromosomas sin fold retenido |
-| Numero de checkpoints | 110 |
-| Libreria | `mpac` (requiere `modeling_mpac.py`) |
-| Tamano del repositorio | 1,8 GB |
-| Fecha de creacion | 2026-08-11 |
-| Ultima actualizacion | 2026-09-23 |
+| Arquitectura | Ensemble de redes neuronales basadas en Malinois (Boda2); no se detalla la arquitectura interna en la model card |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | Secuencias de entrada de 200 pb (ventana de insercion); ventana de constructo de 600 pb mencionada en la model card |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (modelo de secuencia genomica, no de lenguaje natural) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | safetensors (110 checkpoints convertidos desde el deposito de Zenodo) |
 
 ## Arquitectura y entrenamiento
 
-MPAC pertenece a la estirpe de modelos Malinois empleada en Boda2, un enfoque secuencia-a-funcion basado en redes convolucionales que mapea directamente una secuencia de ADN a una señal experimental de actividad reguladora. El modelo no recibe anotaciones externas ni caracteristicas derivadas del genoma: consume la secuencia de 200 pb (mas el contexto del vector MPRA hasta completar un constructo de 600 pb) y devuelve tres valores de actividad, uno por linea celular. La model card no detalla el numero de bloques, canales, kernel sizes ni parametros, por lo que esas cifras quedan como no disponibles.
+MPAC es un ensemble de 110 checkpoints derivados de la arquitectura Malinois, originalmente publicada en Gosai et al. 2024 (Nature). La model card no detalla el numero de capas, dimensiones ocultas ni tipo de atencion del backbone; lo que si especifica es el esquema de validacion cruzada por cromosoma: cada checkpoint se entrena dejando fuera un cromosoma concreto, y la clase `MPACEnsemble` selecciona los diez modelos que no vieron el cromosoma de la consulta. Esta estrategia de holdout por cromosoma es la innovacion metodologica central y evita fuga de informacion entre entrenamiento y evaluacion.
 
-El entrenamiento sigue un esquema de validacion cruzada por cromosoma: los 110 checkpoints se reparten en folds que excluyen un cromosoma concreto del conjunto de entrenamiento. La clase `MPACEnsemble` selecciona automaticamente los modelos que no vieron el cromosoma de la consulta (`chromosome=7` carga los diez modelos con chr7 retenido). Las predicciones se generan promediando ambas hebras y anadiendo el contexto del vector MPRA; para variantes, la secuencia se tesela en 18 ventanas de 200 pb con paso de 10 pb y se agrega por media (parametros `--relative_start 9`, `--relative_end 180`, `--step_size 10`, `--strand_reduction mean`, `--window_reduction mean`). No se documenta en la informacion disponible si hubo RLHF, DPO ni ajuste por preferencias (no aplica a un modelo de regresion genomica).
+El modelo opera sobre ventanas de 200 pb insertadas en un vector de constructo de 600 pb, y predice la actividad reportera en tres lineas celulares. Para variantes, cada variante se tesela en dieciocho ventanas de 200 pb con paso de 10 pb y se promedia, reproduciendo el esquema de las predicciones publicadas. La reduccion de hebras se realiza promediando predicciones de hebra directa y reversa, donde la hebra reversa es el reverso complementario del inserto de 200 pb colocado de nuevo en el vector en orientacion directa (no el reverso complementario del constructo completo de 600 pb), un detalle critico para reproducir los resultados del articulo. No se especifica en la model card el volumen de datos de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO (no aplica en este dominio).
 
 ## Capacidades
 
-- Prediccion de actividad cis-reguladora de secuencias humanas de 200 pb en tres lineas celulares simultaneamente (K562, HepG2, SK-N-SH).
-- Prediccion de sesgo alelico para variantes no codificantes: `predict_skew(ref_contexts, alt_contexts)` devuelve la diferencia alt menos ref por linea celular.
-- Puntuacion de SNV a partir de un fichero tipo VCF mediante `vcf_predict.py`, con la prediccion volcada en la columna `INFO` de una TSV de salida.
-- Puntuacion de indels pequenos (recomendado <= 10 pb) mediante `vcf_predict_indel.py`.
-- Puntuacion de haplotipos con `vcf_predict_haplotype.py`, que ajusta el ventaneo para que todas las ventanas contengan las variantes de interes.
-- Control fino del esquema de prediccion a traves de la CLI `coda_mpac`: numero de ventanas, tamano de paso, reduccion de hebras, uso de reverse complement del inserto o del plasmido completo, y agregacion de ventanas (media, maximo, minimo).
-- Agregacion por ensemble con seleccion del fold que no entreno sobre el cromosoma consultado, evitando fuga de informacion.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni generacion de texto: es un modelo de regresion sobre secuencias genomicas.
+- Prediccion de actividad reguladora cis de secuencias de ADN de 200 pb en K562, HepG2 y SK-N-SH (salida de tres valores por secuencia).
+- Prediccion de sesgo alelico (allelic skew) para variantes no codificantes, calculado como diferencia entre alelo alternativo y alelo de referencia.
+- Prediccion de variantes puntuales (SNVs) mediante herramientas de linea de comandos (`vcf_predict.py`).
+- Prediccion de indels pequenos (recomendado <= 10 pb) mediante `vcf_predict_indel.py`.
+- Prediccion de haplotipos con multiples variantes mediante `vcf_predict_haplotype.py`.
+- Teselado configurable de ventanas (numero de ventanas, tamano de paso, reduccion de hebra y de ventana: media, maximo, minimo, etc.).
+- Soporte de ensemble con seleccion automatica de checkpoints por cromosoma de consulta (autosomas unicamente).
+- Integracion con pipelines de analisis genomico mediante salida en formato TSV tipo VCF con predicciones en la columna INFO.
+- No soporta tool calling, agentes, vision, audio ni generacion de texto: es un modelo de regresion genomica.
 
 ## Casos de uso
 
-- Priorizacion de variantes en loci GWAS: dado un conjunto de variantes no codificantes en desequilibrio de ligamiento, `predict_skew` devuelve el efecto predicho por linea celular y permite ordenar candidatas antes de disenar ensayos MPRA o CRISPR de validacion.
-- Anotacion funcional en diagnostico de enfermedades raras: para variantes en regiones reguladoras sin anotacion clinica, MPAC aporta un score cuantitativo de cambio de actividad, util como evidencia adicional en comites de interpretacion.
-- Replicacion in silico de experimentos MPRA: el modelo reproduce el esquema de prediccion publicado (ventanas de 200 pb, paso 10, media por hebra y por ventana), de modo que se puede comparar de forma directa con resultados experimentales previos.
-- Cribado masivo de VCF en pipelines de laboratorio: `vcf_predict.py` procesa ficheros TSV tipo VCF con genoma de referencia FASTA y escribe las predicciones en la columna `INFO`, lo que permite integrarlo en flujos HPC junto a otras herramientas de anotacion.
-- Analisis de haplotipos y efectos compuestos: `vcf_predict_haplotype.py` evalua el efecto conjunto de varias variantes presentes en el mismo alelo, un escenario habitual cuando el fine-mapping identifica multiples señales en un mismo locus.
-- Estudio de indels en elementos reguladores: `vcf_predict_indel.py` cubre inserciones y deleciones de hasta 10 pb, relevantes en elementos enhancer donde un desplazamiento de fase puede alterar la afinidad de factores de transcripcion.
-- Comparacion de contexto celular: al devolver predicciones para K562 (leucemia mieloide), HepG2 (hepatocarcinoma) y SK-N-SH (neuroblastoma), permite identificar variantes con efecto especifico de tipo celular y orientar el modelo experimental adecuado.
-- Triaje en fines de semana o lotes nocturnos: al ser un modelo convolucional pequeno (el repositorio completo son 1,8 GB para 110 checkpoints), el ensemble de diez modelos para un cromosoma cabe en una GPU de gama media y puede procesar lotes de variantes en una sola sesion.
+- Priorizacion de variantes en estudios GWAS: dado un conjunto de variantes no codificantes asociadas a un rasgo, MPAC predice el sesgo alelico en las tres lineas celulares y permite ordenar variantes por magnitud de efecto regulatorio predicho, reduciendo el espacio de validacion experimental.
+- Cribado de saturacion mutacional en enhancers (dELS): el modelo permite predecir el efecto de todas las sustituciones posibles en un elemento enhancer, identificando posiciones criticas y motivos funcionales sin necesidad de sintetizar la libreria completa.
+- Interpretacion de variantes en ClinVar y COSMIC: el repositorio asociado `john-c-butts/MPAC` incluye analisis de variantes clinicas; el modelo ayuda a distinguir variantes no codificantes probablemente patogenicas de benignas mediante la magnitud del sesgo alelico predicho.
+- Analisis de mecanismos de expresion en GTEx: el repositorio `john-c-butts/MPAC` documenta analisis de mecanismos GTEx, donde las predicciones de MPAC se usan para conectar variantes reguladoras con cambios de expresion genica en tejidos.
+- Analisis de variantes en gnomAD: el repositorio `Reilly-Lab-Yale/MPAC_gnomAD_and_satmut` emplea MPAC para comparar la distribucion de efectos predichos en variantes raras frente a comunes, informando sobre presion selectiva.
+- Prediccion de haplotipos con multiples variantes en desequilibrio de ligamiento: `vcf_predict_haplotype.py` permite evaluar el efecto combinado de variantes co-ocurrentes, relevante para farmacogenomica y estudios de haplotipos.
+- Benchmarking de modelos genomicos: el repositorio `john-c-butts/MPAC` incluye evaluaciones comparativas, util para investigadores que necesiten una linea base de prediccion de actividad MPRA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al articulo (doi:10.1101/2025.04.16.648420) para los resultados, pero no reproduce tablas de metricas ni comparaciones cuantitativas. No se incluyen datos de correlacion con MPRA, AUROC, AUPRC, ni comparaciones con Boda2, Enformer u otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card referencia el articulo (doi:10.1101/2025.04.16.648420) y los repositorios de analisis, pero no incluye tablas de metricas en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia derivada del tamano del repositorio (1,8 GB para 110 checkpoints, es decir, del orden de 15-20 MB por checkpoint en safetensors), un checkpoint individual deberia residir holgadamente en menos de 1 GB de VRAM, y un ensemble de diez modelos en el orden de 1-2 GB. Es una estimacion, no un dato publicado.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA es suficiente para un modelo de este tamano; una RTX 3060 o superior, RTX 4090, A100 o H100 cubren el caso sin dificultad. El ejemplo de la model card usa `device="cuda"` sin especificar modelo de GPU.
-- Cabe en GPU de consumo: si, con amplio margen segun la estimacion anterior. Tambien es razonable esperar ejecucion en CPU, aunque la model card solo documenta el uso en CUDA.
-- Opciones de despliegue: la libreria propia `mpac` con `MPACEnsemble.from_pretrained(...).predict(...)` desde Python, y la CLI `coda_mpac` (`vcf_predict.py`, `vcf_predict_indel.py`, `vcf_predict_haplotype.py`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de regresion genomica con logica de ensemble por cromosoma.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El coste por variante depende del numero de ventanas (18 por defecto), del paso de teselado y del numero de checkpoints en el ensemble.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 1,8 GB e incluye 110 checkpoints; la carga de un ensemble de diez modelos en GPU requiere memoria proporcional al tamano de cada checkpoint, pero no se especifica en la model card.
+- GPU recomendadas: no disponible. La API de ejemplo usa `device="cuda"`, lo que implica soporte de GPU CUDA, pero no se indican modelos concretos (A100, H100, RTX 4090, etc.).
+- Compatibilidad con GPU de consumo: no confirmada; dado el tamano del repositorio (1,8 GB para 110 checkpoints), es plausible que un ensemble de diez modelos quepa en GPUs de consumo con VRAM moderada, pero no hay dato oficial.
+- Opciones de despliegue: la libreria `mpac` con la clase `MPACEnsemble` (`from_pretrained` y `predict`), y las herramientas de linea de comandos del repositorio `Reilly-Lab-Yale/coda_mpac`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este dominio).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Familia / enfoque | Contexto de entrada | Salidas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MPAC | Malinois (CNN secuencia-a-funcion), ensemble con validacion cruzada por cromosoma | 200 pb por ventana, constructo de 600 pb | Actividad MPRA en K562, HepG2, SK-N-SH + sesgo alelico | cc-by-4.0 | Hugging Face y Zenodo |
-| Boda2 (sjgosai/boda2) | Malinois, prediccion de MPRA | no disponible en la informacion proporcionada | Actividad MPRA | MIT (codigo del que deriva `modeling_mpac.py`) | GitHub |
-| Enformer | Transformer secuencia-a-tracks | 200 kb segun conocimiento general del modelo | Cientos de tracks multiomica | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada |
-| Sei | CNN de clases cromatinicas | 4 kb segun conocimiento general del modelo | Clases de secuencia regulatoria | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada |
+| MPAC | no disponible | 200 pb (ventanas) | Prediccion de actividad MPRA y sesgo alelico en K562, HepG2, SK-N-SH | CC-BY-4.0 | Hugging Face, Zenodo, GitHub |
+| Malinois (Boda2) | no disponible | no disponible | Prediccion de actividad regulatoria (modelo base original) | no disponible | GitHub sjgosai/boda2, Nature 2024 |
+| Otros modelos de efecto de variantes | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Nota: los datos de Enformer y Sei no provienen de la informacion facilitada en esta busqueda y deben verificarse en sus fuentes originales antes de citarlos. La comparacion relevante para MPAC es con Boda2, del que hereda la arquitectura, y con los propios resultados experimentales de MPRA, dado que MPAC no publica metricas comparativas en la model card.
+La model card solo identifica Malinois (Gosai et al. 2024) como modelo predecesor; no se proporcionan comparativas con alternativas como Enformer, Sei o ChromBPNet en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Cobertura cromosomica restringida: solo autosomas. `from_pretrained` lanza una excepcion en chrX, chrY y cualquier cromosoma sin fold retenido, de modo que variantes en cromosomas sexuales no pueden puntuarse con el ensemble.
-- Uso obligatorio de la API de alto nivel: cargar un checkpoint directamente o llamar al modelo sin pasar por `from_pretrained` y `predict` devuelve numeros plausibles pero incorrectos, sin lanzar error. Se pierde la seleccion del ensemble correcto, el contexto del vector MPRA y el promedio de hebras.
-- Solo tres lineas celulares: K562, HepG2 y SK-N-SH. No hay predicciones para tejidos primarios, tipos celulares no representados ni contextos in vivo, y extrapolar a otros contextos biologicos no esta validado.
-- Ambito de variantes limitado: SNV, indels pequenos (recomendado <= 10 pb) y haplotipos dentro del esquema de ventanas. No cubre variantes estructurales, grandes reordenamientos ni variantes fuera de las ventanas definidas por `relative_start` y `relative_end`.
-- Riesgo de predicciones plausibles pero erroneas fuera de la distribucion de entrenamiento: al ser un modelo de regresion, no existe un mecanismo de "no lo se". Toda secuencia produce un numero, incluso si la region no se parece a nada visto en entrenamiento. Toda prediccion relevante deberia validarse experimentalmente.
-- Sesgos derivados del genoma y del diseno experimental: el modelo aprende de ensayos MPRA en lineas celulares concretas y del genoma de referencia usado en cada ejecucion. No se documentan analisis de sesgo por composicion de secuencia, contenido GC ni origen poblacional.
-- Licencia CC-BY-4.0: permite uso comercial y modificacion con atribucion. El fichero `modeling_mpac.py` conserva el aviso MIT del codigo de `sjgosai/boda2`, por lo que conviene respetar ambas condiciones al redistribuir.
-- Sin datos de calibracion publicados en la informacion disponible: no hay curvas de calibracion ni intervalos de confianza asociados a los scores, lo que dificulta fijar umbrales operativos en produccion.
-- Requiere ficheros auxiliares: genoma de referencia en FASTA y variantes en TSV tipo VCF con columnas `CHROM`, `POS`, `ID`, `REF`, `ALT`, `QUAL`, `FILTER`, `INFO`. Un formato incorrecto no produce validacion robusta por parte del modelo.
-- Cobertura multilingue: no aplica. El modelo no procesa lenguaje natural y no tiene capacidades de generacion de texto.
+- Cobertura cromosomica restringida: MPAC solo cubre autosomas; `from_pretrained` lanza excepcion en chrX, chrY y cualquier cromosoma sin fold de holdout.
+- Uso incorrecto silencioso: omitir `from_pretrained`/`predict` o saltarse el contexto del vector MPRA y el promedio de hebras devuelve numeros plausibles pero incorrectos en lugar de un error; es un riesgo critico en produccion.
+- Detalle de hebra reversa: la hebra reversa debe ser el reverso complementario del inserto de 200 pb en orientacion directa, no del constructo completo de 600 pb; un error aqui invalida las predicciones.
+- Indels: se recomienda limitar a <= 10 pb; no se documenta el comportamiento fuera de ese rango.
+- Dominio limitado: el modelo predice actividad en tres lineas celulares concretas (K562, HepG2, SK-N-SH); no se garantiza transferibilidad a otros tipos celulares o tejidos.
+- Idiomas: no aplica; es un modelo de secuencia genomica, no de lenguaje natural.
+- Sesgos conocidos: no documentados en la model card; al entrenarse sobre datos de MPRA, puede heredar sesgos del diseno experimental y de la composicion del genoma de referencia.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero las predicciones son estimaciones estadisticas y no deben interpretarse como validacion experimental.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion; no se especifican restricciones adicionales, pero conviene verificar los terminos del deposito de Zenodo y del articulo.
+- Versionado: el repositorio se actualizo en noviembre de 2026; no se documenta un esquema de versionado semantico de los checkpoints.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/saarantras1/MPAC
-- Articulo (bioRxiv, doi): https://doi.org/10.1101/2025.04.16.648420
-- Deposito Zenodo con los checkpoints originales: https://doi.org/10.5281/zenodo.15178434
-- Herramientas de linea de comandos MPAC: https://github.com/Reilly-Lab-Yale/coda_mpac
-- Codigo base del que deriva `modeling_mpac.py`: https://github.com/sjgosai/boda2
-- Nota sobre la busqueda web: los resultados devueltos corresponden a la asociacion France-IOI (olimpiadas de informatica) y no guardan relacion con MPAC ni con genomica. No se han encontrado enlaces adicionales relevantes en la busqueda proporcionada.
+- Dataset de predicciones: https://huggingface.co/datasets/saarantras1/mpac-predictions
+- Articulo (bioRxiv): https://doi.org/10.1101/2025.04.16.648420
+- Deposito Zenodo (pesos, predicciones, datasets): https://doi.org/10.5281/zenodo.15178434
+- Codigo original Malinois (Boda2): https://github.com/sjgosai/boda2
+- Articulo Malinois (Nature 2024): https://www.nature.com/articles/s41586-024-08070-z
+- Codigo principal MPAC y herramientas CLI: https://github.com/Reilly-Lab-Yale/coda_mpac
+- Analisis de benchmark, ClinVar, COSMIC, dELS, GTEx: https://github.com/john-c-butts/MPAC
+- Analisis gnomAD y saturacion mutacional de promotores: https://github.com/Reilly-Lab-Yale/MPAC_gnomAD_and_satmut
+- Tareas de prediccion adicionales: https://github.com/Reilly-Lab-Yale/predictions_plusplus

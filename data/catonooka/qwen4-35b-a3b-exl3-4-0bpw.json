@@ -5,7 +5,7 @@
   "author": "catonooka",
   "url": "https://huggingface.co/catonooka/Qwen4-35B-A3B-EXL3-4.0bpw",
   "created_at": "2026-12-04T09:38:57.000Z",
-  "updated_at": "2026-12-04T09:43:00.000Z",
+  "updated_at": "2026-12-04T21:17:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 26,
   "trending_score": 0,
   "parameters": 10427451888,
   "parameters_human": "10.43B",

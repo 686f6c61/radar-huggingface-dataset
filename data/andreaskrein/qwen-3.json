@@ -5,7 +5,7 @@
   "author": "andreaskrein",
   "url": "https://huggingface.co/andreaskrein/qwen-3",
   "created_at": "2026-10-14T19:42:48.000Z",
-  "updated_at": "2026-11-03T11:31:37.000Z",
+  "updated_at": "2026-12-01T09:29:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 28,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

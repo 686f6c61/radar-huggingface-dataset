@@ -26,11 +26,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 103,
+  "downloads_30d": 117,
   "trending_score": 0,
   "parameters": 26895993856,
   "parameters_human": "26.90B",
-  "storage_bytes": 28601163772,
+  "storage_bytes": 28599801339,
   "storage_human": "28.6 GB",
   "context_length": null,
   "base_model": "Cloudflare/clairic",

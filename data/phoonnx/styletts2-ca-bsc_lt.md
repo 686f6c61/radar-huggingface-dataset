@@ -2,56 +2,55 @@
 
 ## Resumen
 
-styletts2-ca-bsc_lt es un modelo de sintesis de voz (text-to-speech) en catalan, desarrollado originalmente por el grupo BSC-LT (Barcelona Supercomputing Center - Language Technologies) y empaquetado por Phoonnx para su ejecucion mediante la libreria ONNX phoonnx. El modelo parte del checkpoint multispeaker BSC-LT/styletts2-catalan-multispeaker y se distribuye como un artefacto listo para inferencia en formato ONNX, lo que elimina la dependencia de PyTorch en produccion.
+styletts2-ca-bsc_lt es un modelo de sintesis de voz (text-to-speech) en catalan, empaquetado en formato ONNX por Phoonnx para su uso con su libreria de inferencia TTS. El modelo original es obra de BSC-LT (Barcelona Supercomputing Center - Language Technologies), que lo publico como `BSC-LT/styletts2-catalan-multispeaker`, un sistema multispeaker entrenado con la arquitectura StyleTTS2. Phoonnx se limita a convertirlo a ONNX y a integrarlo en su ecosistema, incluyendo el plugin de OVOS.
 
-La arquitectura subyacente es StyleTTS2, un sistema TTS neuronal que combina un generador de estilo con decodificacion basada en difusion y un discriminador de estilo para producir habla con prosodia natural y controlable. El modelo opera sobre fonemas del alfabeto IPA generados por espeak-ng, no sobre texto en crudo, lo que exige un front-end de fonemizacion (scriptconv en el ecosistema phoonnx).
+StyleTTS2 es una arquitectura de sintesis neuronal que combina un generador de estilo basado en difusion con un discriminador de multiples periodos y un decodificador de voz, disenada para producir habla natural con control de estilo y capacidad de clonacion de voz a partir de audio de referencia. Este paquete concreto acepta fonemas espeak en alfabeto IPA como entrada de texto, lo que lo hace dependiente de espeak-ng para la fonemizacion previa.
 
-Su relevancia actual radica en dos factores: por un lado, cubre el catalan, un idioma con cobertura limitada en TTS neuronal de alta calidad; por otro, su empaquetado ONNX y su integracion con el asistente OVOS lo hacen desplegable en entornos de asistente de voz locales y de bajos recursos. El repositorio ocupa 0,8 GB y el modelo incluye doce voces predefinidas (bsc/ca-bet, bsc/ca-eli, bsc/ca-eva, entre otras).
+El modelo es relevante para desarrolladores que necesiten TTS en catalan de forma local, sin depender de servicios en la nube, con una huella de repositorio de 0,8 GB y una licencia GPL-3.0 que condiciona su uso comercial. Su integracion con OVOS y con la libreria phoonnx facilita el despliegue en asistentes de voz y aplicaciones de lectura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | StyleTTS2 (TTS neuronal con difusion y estilo) |
+| Arquitectura | StyleTTS2 |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no autoregresivo de texto) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
+| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | catalan (ca) |
 | Licencia | GPL-3.0 |
 | Formato de pesos | ONNX |
-| Entrada de texto | fonemas espeak-ng en alfabeto IPA |
-| Voces incluidas | 12 (bsc/ca-bet, ca-eli, ca-eva, ca-jan, ca-mar, ca-ona, ca-pau, ca-pep, ca-pol, ca-styletts2, ca-teo, ca-uri) |
+| Entrada de texto | fonemas espeak en alfabeto IPA |
+| Voces disponibles | 12 voces (bsc/ca-bet, ca-eli, ca-eva, ca-jan, ca-mar, ca-ona, ca-pau, ca-pep, ca-pol, ca-styletts2, ca-teo, ca-uri) |
 | Tamano del repositorio | 0,8 GB |
 | Libreria de inferencia | phoonnx |
 | Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-StyleTTS2 es un sistema TTS que desacopla el estilo prosodico del contenido linguistico. El generador recibe fonemas y un vector de estilo, y sintetiza la forma de onda mediante un decodificador basado en difusion; un discriminador de estilo, entrenado de forma adversaria, fuerza a que la salida sea indistinguible del habla real en terminos de prosodia y timbre. Esta combinacion permite clonar la voz a partir de audio de referencia, funcionalidad que el empaquetado de phoonnx expone mediante la carga de una voz y el paso de audio de referencia.
+El modelo se basa en StyleTTS2, una arquitectura de sintesis de voz que emplea un generador de estilo y un decodificador acustico entrenados de forma adversarial, con un discriminador de multiples periodos y un discriminador de multiples escalas. StyleTTS2 incorpora un modulo de difusion para modelar la prosodia y el estilo, lo que permite generar habla con entonacion natural y controlable. El modelo original de BSC-LT es multispeaker, de ahi que el paquete de Phoonnx exponga 12 voces distintas bajo el prefijo `bsc/`.
 
-El modelo original es multispeaker: el checkpoint BSC-LT/styletts2-catalan-multispeaker fue entrenado sobre un corpus de habla en catalan con multiples locutores, y el empaquetado de Phoonnx selecciona doce identidades de voz concretas. No se dispone en la informacion proporcionada del numero de horas de audio, la composicion del dataset ni si se aplicaron etapas de RLHF o ajuste fino preferencial; estos datos no estan disponibles. La innovacion practica del empaquetado es la conversion a ONNX y la integracion de un front-end de fonemizacion via espeak-ng (o su port espyak), lo que permite inferencia sin PyTorch.
+No se dispone de informacion sobre el numero de horas de audio de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o ajuste fino preferencial. La unica innovacion documentada en este paquete es el empaquetado en ONNX para inferencia portable y su integracion con el front-end de texto de phoonnx, que utiliza `scriptconv` y el fonemizador `EspeakPhonemizer` para normalizar el texto y convertirlo a fonemas IPA antes de la sintesis.
 
 ## Capacidades
 
 - Sintesis de voz en catalan a partir de texto, con salida en formato WAV.
-- Fonemizacion mediante espeak-ng en alfabeto IPA; el texto se normaliza y convierte con scriptconv antes de entrar al modelo.
-- Clonacion de voz a partir de audio de referencia, segun la documentacion de phoonnx.
-- Doce voces predefinidas con identidades diferenciadas (femeninas y masculinas segun la nomenclatura de las voces).
-- Control de estilo prosodico inherente a la arquitectura StyleTTS2.
-- Integracion con OVOS mediante el plugin ovos-tts-plugin-phoonnx, configurable en mycroft.conf.
-- Inferencia en ONNX, sin dependencia de PyTorch en tiempo de ejecucion.
+- Soporte de multiples voces (12 speakers) dentro del mismo modelo multispeaker.
+- Clonacion de voz a partir de audio de referencia, segun indica la model card.
+- Entrada basada en fonemas espeak en alfabeto IPA, lo que permite control fino de la pronunciacion.
+- Integracion con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Inferencia via ONNX, lo que facilita el despliegue en entornos sin GPU dedicada.
 - No soporta tool calling, agentes, vision ni audio de entrada; es exclusivamente un modelo TTS.
 
 ## Casos de uso
 
-- Asistentes de voz locales en catalan: el modelo se integra en OVOS mediante el plugin ovos-tts-plugin-phoonnx, de modo que un asistente domestico puede responder en catalan sin enviar audio a la nube, lo que reduce latencia y preserva la privacidad.
-- Lectura de contenido web y documentos: con la API de phoonnx se puede sintetizar texto articulo a articulo y generar audiolibros o versiones habladas de paginas en catalan, aprovechando la normalizacion de scriptconv para cifras, abreviaturas y simbolos.
-- Accesibilidad para personas con discapacidad visual: integrado en lectores de pantalla o aplicaciones de escritorio, el modelo ofrece una voz catalana natural para la lectura de interfaces y contenido, con la ventaja de ejecutarse en local.
-- Generacion de voces para videojuegos y contenido multimedia: las doce voces permiten asignar timbres distintos a personajes, y la clonacion de voz facilita crear variantes adicionales a partir de muestras de referencia.
-- Sistemas de anuncios y megafonia en catalan: el modelo puede generar avisos pregrabados (estaciones, aeropuertos, comercios) en formato WAV para su reproduccion en bucle, con calidad suficiente para difusion en recintos.
-- Prototipado de interfaces conversacionales: investigadores que desarrollan dialogos en catalan pueden usar el modelo para cerrar el bucle de voz en pruebas de usuario sin depender de servicios comerciales de TTS.
-- Doblaje y locucion de bajo coste: para contenidos internos o prototipos, la sintesis local evita costes por caracter de las APIs comerciales, a cambio de asumir la licencia GPL-3.0.
+- Asistentes de voz en catalan sobre OVOS: el modelo se integra como plugin TTS y permite seleccionar una de las 12 voces mediante configuracion en `mycroft.conf`, lo que lo hace adecuado para asistentes domesticos que requieran habla local sin enviar texto a la nube.
+- Lectura de contenido web o documentos: con una huella de 0,8 GB y formato ONNX, puede desplegarse en un servidor modesto para convertir articulos o notificaciones a audio en catalan.
+- Accesibilidad para personas con discapacidad visual: sintesis local de textos largos en catalan con voces multiples para adaptar el tono o el speaker al usuario.
+- Audiolibros y narracion automatizada: la capacidad de clonacion de voz permite generar narraciones con una voz de referencia concreta, util para editoriales que quieran mantener una identidad sonora.
+- Pruebas de pronunciacion y aprendizaje de idioma: al aceptar fonemas IPA, se puede controlar la pronunciacion exacta de palabras concretas, lo que sirve para materiales didacticos de catalan.
+- Prototipado de interfaces conversacionales: al ser ONNX y ejecutable en CPU, permite iterar rapidamente en el diseno de flujos de voz antes de invertir en infraestructura mayor.
+- Generacion de avisos y locuciones en sistemas de megafonia o transporte publico en catalan, con voces diferenciadas por tipo de mensaje.
 
 ## Benchmarks y rendimiento
 
@@ -59,33 +58,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision; el repositorio ocupa 0,8 GB y el modelo se ejecuta en ONNX, por lo que es probable que quepa en GPUs de gama media, pero no se dispone de cifras oficiales de memoria.
-- GPU recomendadas: no disponible; al ser un modelo TTS de tamano moderado, es plausible su ejecucion en GPUs consumer, aunque no hay datos confirmados.
-- Ejecucion en CPU: viable en principio al usar ONNX Runtime, si bien no se documenta latencia ni throughput.
-- Opciones de despliegue: phoonnx (Python) y el plugin ovos-tts-plugin-phoonnx para OVOS. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada: no disponible. Al ser un modelo TTS de 0,8 GB en ONNX, es probable que quepa en CPU y en GPUs de gama baja, pero no se han publicado cifras concretas.
+- GPU recomendadas: no disponible. No se especifican requisitos minimos ni recomendados.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion proporcionada; el formato ONNX sugiere que puede ejecutarse en CPU sin GPU dedicada.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS.
 - Latencia y throughput: no disponibles.
-- Dependencia externa: espeak-ng instalado en el sistema (o el port espyak incluido en el extra `phoonnx[espeak]`); sin el, la fonemizacion falla o produce errores en algunas palabras.
+- Dependencia externa: es necesario instalar espeak-ng (por ejemplo `apt install espeak-ng`) o el extra `phoonnx[espeak]`; sin ello la fonemizacion no funciona correctamente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Arquitectura | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| styletts2-ca-bsc_lt (este modelo) | Catalan | StyleTTS2 | ONNX | GPL-3.0 | Hugging Face, phoonnx |
-| BSC-LT/styletts2-catalan-multispeaker | Catalan | StyleTTS2 | PyTorch (upstream) | GPL-3.0 | Hugging Face |
-| Otros modelos StyleTTS2 de la coleccion Phoonnx | Multiples | StyleTTS2 | ONNX | segun modelo | Hugging Face |
+| Modelo | Arquitectura | Idiomas | Voces | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| styletts2-ca-bsc_lt (este) | StyleTTS2 | Catalan | 12 | ONNX | GPL-3.0 | Hugging Face |
+| BSC-LT/styletts2-catalan-multispeaker | StyleTTS2 | Catalan | Multiples | no disponible | GPL-3.0 | Hugging Face |
+| Otros StyleTTS2 de la coleccion Phoonnx | StyleTTS2 | Segun modelo | Segun modelo | ONNX | Segun modelo | Hugging Face |
 
-No se dispone en la informacion proporcionada de datos de rendimiento ni de especificaciones de modelos alternativos de otros autores (por ejemplo, sistemas TTS comerciales o de otros proyectos open source) para establecer una comparacion cuantitativa. La comparacion con el checkpoint upstream es directa: este modelo es un empaquetado ONNX del mismo, con el mismo autor original y la misma licencia.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia GPL-3.0: el uso comercial implica obligaciones de copyleft sobre el software distribuido que incorpore el modelo; conviene revisar la compatibilidad con el producto antes de desplegarlo.
-- Dependencia de espeak-ng: la calidad de la fonemizacion afecta directamente a la pronunciacion; el uso del port espyak puede producir errores en algunas palabras respecto a espeak-ng.
-- Cobertura limitada a un solo idioma: el modelo solo sintetiza catalan; el texto en otras lenguas no se procesara correctamente.
-- Riesgo de alucinacion acustica: como todo modelo generativo de voz, puede producir artefactos, prosodia incorrecta o pronunciaciones erroneas en textos con nombres propios, siglas o palabras poco frecuentes.
-- Sesgos de los datos de entrenamiento: no se documenta la composicion del corpus original, por lo que no puede evaluarse el equilibrio de acentos, generos o edades de las voces.
-- Voces fijas: las doce identidades incluidas limitan la variedad; la clonacion de voz requiere audio de referencia y no se detalla su robustez.
-- Documentacion escasa: no hay datos publicados de benchmarks, latencia, memoria ni calidad subjetiva (MOS), lo que dificulta una evaluacion previa rigurosa.
-- Fecha de creacion del repositorio (2026-11-14) y bajo numero de descargas (26): ecosistema y validacion comunitaria todavia limitados.
+- Licencia GPL-3.0: cualquier uso comercial o distribucion del modelo o de obras derivadas debe cumplir con los terminos copyleft de la GPL, lo que puede ser incompatible con productos propietarios.
+- Dependencia de espeak-ng: la fonemizacion se realiza con espeak-ng; si se usa el port espyak, algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras.
+- Idioma unico: solo soporta catalan; no es multilingue.
+- Riesgo de alucinacion o artefactos acusticos: como todo modelo TTS neuronal, puede generar prosodia incorrecta o ruidos en entradas atipicas (simbolos, numeros, siglas).
+- Sin datos de sesgo: no se ha publicado informacion sobre sesgos de genero, acento o variedad dialectal del catalan.
+- Clonacion de voz: la capacidad de clonar speakers a partir de audio de referencia plantea riesgos de suplantacion; debe usarse con consentimiento y dentro del marco legal aplicable.
+- Sin benchmarks publicados: no hay metricas objetivas (MOS, WER) en la informacion disponible para evaluar la calidad frente a alternativas.
+- Modelo empaquetado, no original: las mejoras o correcciones deben provenir de BSC-LT o de Phoonnx; el paquete no documenta cambios respecto al modelo upstream.
 
 ## Enlaces
 

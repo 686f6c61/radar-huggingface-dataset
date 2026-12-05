@@ -2,79 +2,86 @@
 
 ## Resumen
 
-Chess Puzzle Generator es un modelo de difusión enmascarada (masked diffusion) desarrollado por naapeli para generar puzzles de ajedrez de forma condicionada. A diferencia de los generadores basados en reglas o en motores de ajedrez, este modelo aprende a crear posiciones tácticas a partir de temas, niveles de dificultad (rating), movimientos específicos y tableros parciales. Está pensado para producir puzzles creativos, estéticos y contraintuitivos, un área donde la IA generativa aún tiene margen de mejora.
+Chess Puzzle Generator es un modelo de difusión enmascarada (masked diffusion) especializado en la generación de posiciones de ajedrez con solución única, condicionado por temas tácticos, nivel de dificultad, jugadas y tableros parciales. Lo desarrolla el usuario naapeli y se distribuye a través de Hugging Face bajo licencia MIT, con un repositorio de 6,5 GB que incluye dos variantes de pesos de 268 millones de parámetros cada una.
 
-El modelo se distribuye como un pipeline personalizado de la librería diffusers y ocupa 2.2 GB en formato safetensors. No se especifican los parámetros totales ni la arquitectura interna más allá de ser un modelo de difusión. La licencia es MIT, lo que permite uso comercial sin restricciones. El proyecto se acompaña de un artículo en arXiv (2510.23881) que describe un framework de aprendizaje por refuerzo con recompensas basadas en estadísticas de búsqueda de motores de ajedrez.
+El modelo resuelve un problema muy concreto dentro del ámbito del ajedrez computacional: la creación automática de puzzles con características controladas. A diferencia de un generador de texto convencional, opera sobre una representación estructurada del tablero (FEN) y de la jugada solución en formato UCI, y permite condicionar la generación mediante 66 etiquetas temáticas (mates, horquillas, clavadas, sacrificios, finales de peones, etc.), una valoración de dificultad escalada según los ratings de Lichess y restricciones parciales sobre el tablero o la jugada.
 
-Es relevante porque aborda un problema poco explorado: la generación automática de puzzles de ajedrez con control fino sobre características cualitativas, algo que tradicionalmente requería curadores humanos o bases de datos extraídas de partidas reales. El modelo no garantiza que cada salida sea un puzzle válido, por lo que se recomienda un filtrado posterior con un motor de ajedrez.
+Es relevante para desarrolladores de plataformas de entrenamiento de ajedrez, generadores de contenido educativo y herramientas de análisis táctico, porque ofrece una vía de síntesis de puzzles bajo demanda en lugar de depender de bases de datos preexistentes. La model card advierte explícitamente de que el modelo no garantiza que cada generación sea un puzzle válido, por lo que las salidas deben filtrarse posteriormente con un motor de ajedrez.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Masked diffusion model (sin más especificación) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (genera secuencias de movimientos, no texto libre) |
-| Tipos de cuantizacion | no disponible (solo safetensors de precisión completa) |
-| Idiomas soportados | no disponible (usa notación de ajedrez estándar, no lenguaje natural) |
+| Arquitectura | Difusión enmascarada (masked diffusion) sobre tokens de tablero y jugada; pipeline personalizado de diffusers |
+| Parámetros totales | 268M por variante (V1 y V2) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (modelo específico de ajedrez, sin capacidades lingüísticas) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
+| Librería | diffusers |
+| Variantes | V1 (prioriza contraintuitividad y unicidad), V2 (prioriza cantidad de posiciones con solución única y fidelidad temática) |
+| Pasos de difusión | 16 a 256 (por defecto 256) |
+| Temas soportados | 66 etiquetas en 7 categorías |
+| Tamaño del repositorio | 6,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo se describe como un "masked diffusion model" para generación de secuencias de movimientos de ajedrez. Se integra con la librería diffusers mediante un pipeline personalizado que acepta condicionamientos como temas (por ejemplo, "mateIn2 middlegame"), rating numérico, tablero parcial en notación FEN y mejor movimiento esperado. El proceso de generación utiliza pasos de difusión (se sugieren 64 o 256 pasos en los ejemplos) y produce una salida que representa una secuencia de movimientos.
+El modelo emplea difusión discreta enmascarada: en lugar de generar tokens de forma autorregresiva, parte de una secuencia totalmente enmascarada y va desenmascarando tokens de tablero y de jugada a lo largo de un número configurable de pasos (por defecto 256). La secuencia codifica la posición en formato FEN junto con la jugada solución en notación UCI, y el condicionamiento se inyecta mediante los temas, el rating objetivo, un tablero parcial con comodines `?` y una jugada forzada o parcialmente especificada. El pipeline permite elegir el orden de generación entre tablero y jugada (simultáneo, jugada primero o tablero primero) y el esquema de ruido (lineal, coseno, geométrico o polinómico).
 
-Según el artículo de arXiv, el entrenamiento combina un benchmark de arquitecturas generativas con un framework de aprendizaje por refuerzo que utiliza recompensas derivadas de estadísticas de búsqueda del motor de ajedrez (por ejemplo, profundidad de mate o singularidad de la solución). No se proporcionan detalles sobre el dataset de entrenamiento, el número de tokens o el cómputo total empleado. El repositorio GitHub contiene el código fuente y posiblemente los scripts de entrenamiento, pero no se detallan en la información disponible.
+Existen dos variantes con el mismo tamaño de 268M parámetros y objetivos de entrenamiento distintos: V2 se orienta a maximizar el número de posiciones generadas que tienen solución única y coinciden con los temas solicitados, mientras que V1 prioriza la contraintuitividad y la unicidad por encima de la precisión temática. La model card no detalla el volumen de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO; tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de puzzles de ajedrez condicionada por temas (mate en N, apertura, final, etc.), rating objetivo y movimientos específicos.
-- Condicionamiento por tablero parcial en formato FEN, lo que permite generar puzzles a partir de posiciones incompletas.
-- Soporte para indicar el mejor movimiento esperado, lo que guía la generación hacia soluciones concretas.
-- Generación por lotes (batch) con control del número de pasos de difusión (steps).
-- Capacidad de producir puzzles creativos y contraintuitivos, según el paper asociado.
-- No es un modelo de lenguaje general; su salida es una secuencia de movimientos en notación algebraica estándar.
-- No se mencionan capacidades de tool calling, agentes ni razonamiento multi-paso fuera del dominio del ajedrez.
+- Generación de posiciones de ajedrez en formato FEN con jugada solución en notación UCI.
+- Condicionamiento por 66 temas tácticos agrupados en categorías: estado de la partida, tipo de final, tipo de mate, longitud del mate, longitud del puzzle, ventaja y motivos tácticos diversos.
+- Control de dificultad mediante un rating escalado según Lichess.
+- Condicionamiento sobre tableros parciales con comodines, permitiendo fijar piezas o casillas concretas.
+- Forzado total o parcial de la jugada solución, incluyendo escaques desconocidos.
+- Generación por lotes con condicionamiento independiente por posición.
+- Control fino del proceso de muestreo: pasos de difusión, temperatura, esquema de ruido y orden de generación.
+- No incluye tool calling, capacidades de agente, visión, audio ni generación de texto libre.
 
 ## Casos de uso
 
-- Creación de puzzles para plataformas de entrenamiento de ajedrez: el modelo puede generar puzzles con un rating específico (por ejemplo, 1800) y temas concretos, lo que permite poblar automáticamente ejercicios para jugadores de distintos niveles.
-- Generación de puzzles temáticos para libros o cursos: al condicionar por temas como "mateIn2" o "final de torres", se pueden producir colecciones de ejercicios con objetivos pedagógicos claros.
-- Estudio de tácticas a partir de posiciones parciales: usando el parámetro `partial_board`, un entrenador puede introducir una posición incompleta y obtener puzzles que se ajusten a esa configuración, ideal para practicar planes específicos.
-- Integración en aplicaciones móviles de ajedrez: el pipeline se puede ejecutar en servidores para generar puzzles bajo demanda, ofreciendo contenido fresco a los usuarios sin depender de bases de datos estáticas.
-- Investigación en creatividad de IA: el modelo sirve como banco de pruebas para estudiar cómo la generación por difusión puede producir soluciones estéticas o poco convencionales en dominios estructurados como el ajedrez.
-- Generación de puzzles para contenido editorial o blogs: los periodistas o creadores de contenido pueden usar el modelo para ilustrar artículos con puzzles originales y personalizados según el tema del artículo.
-- Aumento de datasets de puzzles: los resultados generados, tras ser filtrados por un motor de ajedrez, pueden añadirse a conjuntos de entrenamiento para otros modelos o para análisis estadístico.
+- Generación de puzzles para plataformas de entrenamiento táctico: el modelo permite solicitar lotes de posiciones con un tema concreto (por ejemplo, `fork` o `mateIn2`) y un rating objetivo, que después se validan con un motor antes de publicarse.
+- Creación de material didáctico por niveles: ajustando el parámetro `rating` se pueden producir ejercicios para rangos de Elo específicos, desde principiantes hasta jugadores avanzados.
+- Construcción de datasets sintéticos para investigación en ajedrez: la generación por lotes con condicionamiento temático permite ampliar corpus de puzzles con etiquetas controladas.
+- Diseño de ejercicios con restricciones posicionales: el parámetro `partial_board` permite fijar estructuras de peones o piezas clave y generar puzzles que encajen en una posición didáctica concreta.
+- Generación de problemas de mate con longitud controlada: los temas `mateIn1` a `mateIn5` permiten producir ejercicios de mate en un número determinado de jugadas.
+- Pruebas de motores y heurísticas de evaluación: los puzzles generados, una vez filtrados, sirven como banco de pruebas para evaluar la capacidad táctica de motores de ajedrez.
+- Investigación en modelos generativos discretos: el pipeline expone parámetros de schedule, temperatura y orden de generación que permiten estudiar el comportamiento de la difusión enmascarada sobre dominios estructurados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El artículo de arXiv (2510.23881) presenta un benchmark de arquitecturas generativas, pero los datos concretos no se incluyen en la documentación del modelo ni en los resultados de búsqueda proporcionados.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 2.2 GB, lo que sugiere que el modelo puede cargarse en GPUs con al menos 4-6 GB de VRAM, pero no se especifica.
-- GPU recomendadas: no disponible. Al ser un modelo de difusión, requiere un cómputo mayor que un LLM tradicional, pero no se indican modelos concretos.
-- Compatibilidad con GPU de consumo: no confirmada, pero dado el tamaño moderado, es probable que funcione en GPUs como RTX 3060 o superiores, aunque sin garantías.
-- Opciones de despliegue: se integra con diffusers y requiere `trust_remote_code=True` para el pipeline personalizado. No se mencionan soportes para vLLM, llama.cpp u Ollama, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles. El número de pasos de difusión (64 o 256) influye directamente en el tiempo de generación.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 268M parámetros por variante en precisión de 16 bits, el peso ronda los 0,5 GB, aunque el repositorio completo ocupa 6,5 GB e incluye ambas variantes y artefactos del pipeline.
+- GPU recomendadas: no disponibles; por tamaño, cualquier GPU con al menos 4-8 GB de VRAM debería poder alojar una variante en FP16, aunque la model card no publica requisitos oficiales.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño de 268M parámetros, aunque no se confirma en la documentación.
+- Opciones de despliegue: `DiffusionPipeline` de la librería diffusers con `trust_remote_code=True`, en CPU o CUDA.
+- Latencia y throughput: no disponibles; dependen del número de pasos de difusión (16 a 256) y del tamaño del lote.
 
 ## Comparativa con modelos similares
 
-No se han identificado modelos comparables en la información proporcionada. Existen generadores de puzzles basados en reglas o en motores de ajedrez (por ejemplo, herramientas que extraen puzzles de bases de datos de partidas), pero no son modelos generativos de difusión. Por tanto, la comparativa no está disponible.
+No disponible. No se han identificado en la información proporcionada modelos comparables de generación de puzzles de ajedrez mediante difusión.
 
 ## Limitaciones y advertencias
 
-- El modelo no garantiza que cada salida sea un puzzle válido; el propio autor recomienda filtrar las generaciones con un motor de ajedrez.
-- Es un modelo experimental con cero descargas y cero likes en Hugging Face, lo que indica una adopción muy temprana y una validación comunitaria limitada.
-- El uso requiere `trust_remote_code=True`, lo que implica ejecutar código arbitrario del repositorio; esto supone un riesgo de seguridad si el repositorio se ve comprometido.
-- No hay información sobre sesgos o alucinaciones, pero al ser generación de secuencias de ajedrez, puede producir movimientos ilegales o posiciones imposibles.
-- La licencia MIT permite uso comercial, pero no se ofrecen garantías sobre la calidad o corrección de los puzzles generados.
-- No se especifican los datos de entrenamiento ni el proceso de validación, por lo que la reproducibilidad y la robustez del modelo no están documentadas.
+- El propio autor advierte de que el modelo no garantiza generar un puzzle válido; las salidas deben filtrarse con un motor de ajedrez antes de usarse.
+- La fidelidad temática no es perfecta, especialmente en la variante V1, que prioriza contraintuitividad y unicidad sobre la coincidencia con los temas solicitados.
+- No se documentan sesgos conocidos, pero al entrenarse sobre ratings de Lichess puede heredar sesgos de distribución de ese corpus.
+- No hay información sobre el dataset de entrenamiento, lo que dificulta evaluar cobertura y posibles lagunas.
+- Licencia MIT: permite uso comercial, pero conviene revisar las dependencias del pipeline personalizado (`trust_remote_code=True` implica ejecutar código del autor).
+- El modelo no es un generador de texto ni un asistente conversacional; no debe emplearse fuera del dominio del ajedrez.
+- No se especifican requisitos de hardware ni latencias, por lo que el dimensionamiento en producción debe hacerse empíricamente.
+- El repositorio incluye dos variantes de pesos; es necesario seleccionar la revisión adecuada (`V1` o la principal, V2) según el objetivo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/naapeli/chess-puzzle-generator
-- Repositorio GitHub: https://github.com/naapeli/Generating-open-source-chess-puzzles
-- Artículo en arXiv (página del paper): https://arxiv.org/abs/2510.23881
-- Artículo en arXiv (versión HTML): https://arxiv.org/html/2510.23881v1
+- Repositorio de diffusers: https://github.com/huggingface/diffusers
+- Lichess (referencia de ratings y temas de puzzles): https://lichess.org

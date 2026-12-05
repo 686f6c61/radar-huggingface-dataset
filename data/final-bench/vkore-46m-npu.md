@@ -2,120 +2,103 @@
 
 ## Resumen
 
-VKORE-46M-NPU es un modelo de lenguaje de 45,8 millones de parámetros desarrollado por FINAL-Bench (Corea del Sur) y entrenado íntegramente desde cero —sin pesos preentrenados— sobre una NPU de solo inferencia, la Rebellions ATOM-Max. Es un transformer decoder-only denso con RoPE, RMSNorm, SwiGLU y GQA, de 12 capas, anchura oculta 512, 8 cabezas de atención (2 para clave/valor) y un vocabulario a nivel de carácter de 256 entradas.
+VKORE-46M-NPU es un modelo de lenguaje de 45,8 millones de parámetros desarrollado por FINAL-Bench, presentado como la primera prueba pública de un modelo preentrenado desde cero íntegramente en una NPU diseñada solo para inferencia. El entrenamiento se ejecutó sobre 32 chips Rebellions ATOM-Max (una NPU de primera generación lanzada en 2025), realizando forward y backward en el propio chip, sin pesos preentrenados y con inicialización aleatoria. El objetivo del proyecto es refutar la suposición extendida de que una NPU de inferencia no puede ejecutar retropropagación ni, por tanto, entrenar.
 
-Su relevancia no está en la calidad del texto que genera, sino en la demostración técnica: el sector asumía que una NPU diseñada exclusivamente para inferencia no puede ejecutar retropropagación, y por tanto no puede entrenar. Los autores ejecutaron forward y backward en 32 chips ATOM-Max (primera generación, lanzada en 2025), con un error relativo máximo de gradiente de 6,6e-7 frente a autograd de PyTorch y una similitud coseno de aproximadamente 0,9999 por paso.
+Arquitectónicamente es un transformer decoder-only convencional con RoPE, RMSNorm, SwiGLU y GQA (8 cabezas de atención, 2 de clave/valor), 12 capas y anchura oculta de 512. Usa tokenización a nivel de carácter (vocabulario de 256, un token por valor de byte) y una longitud de contexto de 256 tokens. Se entrenó sobre el dataset público TinyStories, con unas 22,5 millones de tokens, alcanzando una pérdida de validación de 0,70.
 
-El modelo se entrenó en unas horas con el split de validación de TinyStoriesV2-GPT4 (unos 22,5 millones de tokens, 5.493 bloques de contexto 256), reduciendo la pérdida de entropía cruzada de 5,65 a 0,42. Según los autores, no existe precedente público de un modelo preentrenado desde cero en una NPU de solo inferencia, y la técnica desarrollada está en proceso de patente y pendiente de publicación en un artículo.
+Su relevancia no reside en la calidad del modelo en sí, sino en la demostración de viabilidad: el rendimiento medido (unos 260K tok/s en 32 NPUs) es comparable al de dos GPU B200 (unos 275K tok/s) con la misma inicialización, datos y schedule de learning rate. La técnica que permite la retropropagación en una NPU de inferencia está patentada y se detallará en un artículo futuro.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con RoPE, RMSNorm, SwiGLU y GQA |
-| Parametros totales | 45,8 millones |
-| Parametros activos | No aplica (modelo denso, no es MoE) |
+| Arquitectura | Transformer decoder-only (RoPE, RMSNorm, SwiGLU, GQA) |
+| Parametros totales | 45.756.928 (45,8M) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 256 tokens |
-| Tipos de cuantizacion | No disponible (no se publican pesos cuantizados) |
-| Idiomas soportados | en, ko (declarados); los datos de entrenamiento son exclusivamente en inglés |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el modelo es de 46M, cabe en cualquier formato) |
+| Idiomas soportados | ingles (entrenado), coreano (declarado en la model card, sin evidencia de entrenamiento) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Checkpoint PyTorch (`.pt`); no hay safetensors ni GGUF publicados |
+| Formato de pesos | safetensors (transformers); incluye `tiny_ckpt.pt` |
 | Capas | 12 |
 | Anchura oculta | 512 |
-| Cabezas de atencion | 8 (2 para clave/valor) |
-| Vocabulario | 256 (tokenización a nivel de carácter/byte) |
-| Tokens de entrenamiento | Aproximadamente 22,5 millones (5.493 bloques de 256 tokens) |
-| Dataset | roneneldan/TinyStories, split de validación TinyStoriesV2-GPT4 |
-| Hardware de entrenamiento | 32 chips Rebellions ATOM-Max (acelerador de solo inferencia) |
-| Perdida final | 0,42 (entropía cruzada), partiendo de 5,65 |
-| Tamano del repositorio | 0,2 GB |
+| Cabezas de atencion | 8 (2 KV) |
+| Vocabulario | 256 (nivel de caracter/byte) |
+| Dataset de entrenamiento | roneneldan/TinyStories (split de validacion TinyStoriesV2-GPT4) |
+| Tokens de entrenamiento | aprox. 22,5 millones (5.493 bloques a contexto 256) |
+| Perdida final (train) | 5,65 a 0,42 (cross entropy) |
+| Perdida held-out | 0,70 (validacion TinyStories v1) |
+| Hardware de entrenamiento | 32 x Rebellions ATOM-Max NPU |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only convencional para su escala: 12 capas, anchura 512, normalización RMSNorm, activación SwiGLU, embeddings rotatorios (RoPE) y atención con consultas agrupadas (GQA) con 8 cabezas de consulta y 2 de clave/valor. El vocabulario es de 256 símbolos, es decir, tokenización a nivel de carácter sobre valores de byte de 0 a 255, lo que simplifica el pipeline y elimina la dependencia de un tokenizador entrenado aparte.
+El modelo es un transformer decoder-only estándar de 12 capas con anchura 512, sin innovaciones arquitectónicas propias: emplea RoPE para posiciones, RMSNorm para normalización, SwiGLU como activación en la MLP y atención con query grouping (GQA) de 8 cabezas con 2 de clave/valor. La peculiaridad está en la tokenización: nivel de carácter puro, con vocabulario de 256 correspondiente a los valores de byte, de modo que no se necesita fichero de tokenizer y el id de token es directamente el byte del texto UTF-8.
 
-El preentrenamiento partió de inicialización aleatoria y usó el dataset público TinyStories (concretamente el split de validación de TinyStoriesV2-GPT4), sin preprocesamiento adicional, con el objetivo declarado de que cualquiera pueda reproducir el entrenamiento sobre los mismos datos. La innovación no está en el modelo sino en el sistema: los autores implementaron forward y backward en una NPU de solo inferencia, con una retropropagación escrita a mano que replica autograd de PyTorch con un error relativo máximo de 6,6e-7 y una correlación coseno de aproximadamente 0,9999 por paso en un solo chip sin sincronización. La sincronización entre los 32 chips es de estilo DiLoCo (no un all-reduce por paso), lo que explica que la pérdida final en NPU (0,42) quede por encima de la obtenida en 2 GPU B200 (0,25) bajo la misma inicialización, datos y planificador. El método concreto de entrenamiento desde cero en NPU no se ha divulgado: está en solicitud de patente y se publicará en un artículo anunciado.
+El entrenamiento se realizó desde cero (sin pesos preentrenados) sobre el dataset público TinyStories, concretamente sobre el split de validación de TinyStoriesV2-GPT4, sin preprocesado adicional, lo que permite reproducibilidad total. Se procesaron unos 22,5 millones de tokens en 5.493 bloques de contexto 256. La pérdida de entrenamiento bajó de 5,65 a 0,42 y la pérdida held-out quedó en 0,70. El aspecto técnico central —ejecutar retropropagación en una NPU de solo inferencia— está bajo solicitud de patente y no se detalla en la model card; se anuncia una publicación posterior. Como validación numérica, los gradientes calculados en la NPU coinciden con una referencia de autograd de PyTorch con un coseno por capa de 0,99986 de media (mínimo 0,99972) y un error relativo máximo de 8,96e-7.
 
 ## Capacidades
 
-- Generación de texto narrativo simple en inglés: el ejemplo de la model card (`Once upon a time`) produce un relato infantil coherente de varias frases.
-- Modelado de lenguaje causal a nivel de carácter con vocabulario de 256 símbolos y contexto de 256 tokens.
-- Entrenamiento desde cero verificado en hardware de solo inferencia, con fidelidad numérica de gradientes medida frente a autograd de PyTorch.
-- Reproducibilidad: datos públicos y arquitectura estándar, replicables en GPU con el mismo dataset y planificador.
+- Generación de texto narrativo simple en inglés, limitado al dominio de TinyStories (cuentos infantiles).
+- Modelado de lenguaje causal a nivel de byte, sin dependencia de tokenizer externo.
+- Reproducción de entrenamiento: el checkpoint original (`tiny_ckpt.pt`) y el dataset público permiten replicar el pipeline.
 - No dispone de tool calling ni function calling.
-- No dispone de capacidades de agente, razonamiento multi-paso ni planificación.
-- No dispone de capacidad de código, matemáticas, visión ni audio.
-- No dispone de modo de razonamiento (thinking mode) ni decodificación especulativa.
-- Capacidad multilingüe: el coreano figura como idioma declarado en los metadatos, pero no hay datos de entrenamiento en coreano, por lo que no está verificado ni respaldado por el proceso de entrenamiento.
+- No soporta razonamiento multi-paso ni comportamiento agéntico.
+- Capacidad multilingüe prácticamente nula: aunque la model card declara inglés y coreano, el entrenamiento se hizo solo con TinyStories en inglés.
+- No tiene modo de razonamiento (thinking mode), visión ni audio.
 
 ## Casos de uso
 
-- Validación de retropropagación en aceleradores de inferencia: sirve como caso de referencia para comprobar que el backward implementado en una NPU coincide con autograd (error relativo de 6,6e-7, coseno 0,9999) antes de escalar a modelos mayores.
-- Evaluación de coste total de propiedad frente a GPU: permite medir en un modelo real de 45,8M parámetros la diferencia de precio de adquisición, consumo y tiempo de entrega entre 32 NPU ATOM-Max y un servidor de ocho GPU clase Blackwell, tal como plantea la model card.
-- Docencia y formación en entrenamiento desde cero: el checkpoint (0,2 GB), el dataset público y la arquitectura estándar permiten montar prácticas completas de preentrenamiento y diagnóstico de curvas de pérdida en un portátil o en un solo acelerador.
-- Generación de datos sintéticos simples: puede producir cuentos infantiles breves para aumentar corpus de experimentos de curriculum learning o para pruebas de pipelines de limpieza de datos, siempre dentro del dominio de TinyStories.
-- Investigación en sincronización distribuida: la comparación entre el run de 32 chips con sincronización estilo DiLoCo (pérdida 0,42) y el de 2 GPU B200 (pérdida 0,25) es un banco de pruebas controlado para estudiar el impacto de la frecuencia de sincronización en la convergencia.
-- Despliegue en dispositivos de borde y baja potencia: con menos de 100 MB en FP16, cabe en cualquier SoC con memoria unificada y sirve para validar cadenas de inferencia en NPU con el SDK rbln de Rebellions.
-- Pruebas de regresión de toolchains de compilación para NPU: al ser un modelo pequeño y determinista, es útil como caso mínimo para verificar conversión, compilación y ejecución de grafos en el runtime de la NPU antes de pasar a modelos de producción.
+- Investigación sobre entrenamiento en aceleradores alternativos: sirve como referencia reproducible para estudiar la viabilidad de retropropagación en NPUs de inferencia, con datos y checkpoints públicos.
+- Validación de fidelidad numérica de kernels: los gradientes por capa y el error relativo reportados permiten usar el modelo como banco de pruebas para comparar implementaciones de backward entre NPU y GPU.
+- Docencia y divulgación de LLMs: con 46M de parámetros y tokenización por byte, es un ejemplo mínimo y autocontenido para explicar el ciclo completo de preentrenamiento de un transformer.
+- Pruebas de pipelines de despliegue en edge: su tamaño reducido permite integrarlo en entornos con `transformers`, TGI o endpoints compatibles para validar infraestructura antes de escalar a modelos mayores.
+- Generación de cuentos sintéticos controlados: puede producir narrativas cortas y simples en inglés útiles para aumentar datasets de dominios infantiles o para pruebas de generación con decodificación greedy.
+- Benchmarking de eficiencia energética: al entrenarse en NPU de bajo consumo, el modelo sirve como caso de estudio para comparar coste, vatios y throughput frente a configuraciones con GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, ARC, etc.) en la información disponible. Los únicos datos cuantitativos publicados son métricas de entrenamiento y de fidelidad numérica:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento son de entrenamiento e inferencia:
 
-| Metrica | Valor | Contexto |
+| Metrica | VKORE-46M-NPU (32 NPU) | Referencia B200 (2 GPU) |
 |---|---|---|
-| Pérdida de entropía cruzada | 5,65 → 0,42 | Inicialización aleatoria hasta el final del entrenamiento |
-| Pérdida final en GPU | 0,25 | 2 GPU B200, misma inicialización, datos y planificador |
-| Error relativo máximo de gradiente | 6,6e-7 | Backward propio frente a autograd de PyTorch |
-| Similitud coseno por paso | Aproximadamente 0,9999 | Gradientes de NPU frente a referencia estándar, 1 chip sin sincronización |
-| Throughput | Equiparable a 2 GPU B200 | 32 chips NPU frente a 2 GPU B200, mismas condiciones; no se publican tokens por segundo |
-| Divergencia de convergencia multichip | 0,42 (NPU) frente a 0,25 (B200) | Atribuida a la sincronización reducida estilo DiLoCo |
-
-Los propios autores advierten de que la correlación entre dos curvas de pérdida descendentes es evidencia débil, y que la fidelidad numérica por paso y la convergencia multichip son propiedades independientes.
+| Throughput de entrenamiento | aprox. 260K tok/s | aprox. 275K tok/s |
+| Perdida final de entrenamiento | 0,42 | no disponible |
+| Perdida held-out | 0,70 | no disponible |
+| Coseno de gradiente por capa (vs autograd) | 0,99986 de media (min 0,99972) | referencia |
+| Error relativo maximo de gradiente | 8,96e-7 | referencia |
 
 ## Requisitos de hardware
 
-- VRAM estimada para los pesos: aproximadamente 183 MB en FP32, 92 MB en FP16/BF16, 46 MB en INT8 y unos 23 MB en INT4 (estimación a partir de 45,8M parámetros; no hay pesos cuantizados publicados).
-- Memoria para caché KV: despreciable, dado el contexto máximo de 256 tokens y 2 cabezas de clave/valor por capa.
-- GPU recomendadas: cualquier GPU con más de 1 GB de VRAM es suficiente; el modelo no requiere A100, H100 ni similares. Funciona en CPU sin problema.
-- Cabe en GPU de consumo: sí, en cualquier RTX, GTX, iGPU moderna o SoC de borde (Raspberry Pi, Jetson, teléfonos). El límite práctico es la memoria del dispositivo, no la del modelo.
-- Aceleradores específicos: el hardware de referencia son los 32 chips Rebellions ATOM-Max usados en el entrenamiento, con el runtime rbln y la librería transformers.
-- Opciones de despliegue: `transformers` con PyTorch es la vía documentada (carga del checkpoint con `torch.load("tiny_ckpt.pt")`). No hay conversiones a GGUF publicadas, por lo que llama.cpp, Ollama o LM Studio no están soportados de serie; tampoco hay pesos en safetensors para vLLM o TGI. Cualquier integración de ese tipo requeriría conversión propia, teniendo en cuenta el tokenizador a nivel de carácter.
-- Latencia y throughput: no disponibles en cifras absolutas. La model card solo afirma paridad de throughput con una ejecución en 2 GPU B200 y menciona que el entrenamiento completo llevó "unas pocas horas" en 32 chips.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (unos 183 MB de pesos) y menos de 100 MB en fp16; el repositorio completo ocupa 0,6 GB.
+- GPU recomendadas: cualquier GPU consumer moderna sirve; no requiere A100 ni H100.
+- Cabe holgadamente en GPU consumer (RTX 3060, RTX 4090, incluso iGPU) y en CPU.
+- Opciones de despliegue: `transformers` (soporte nativo), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; no se documenta soporte GGUF/llama.cpp ni Ollama.
+- Latencia y throughput de inferencia: no disponibles. El throughput reportado (260K tok/s) corresponde al entrenamiento en 32 NPUs, no a inferencia.
 
 ## Comparativa con modelos similares
 
-La categoría es la de modelos de lenguaje minúsculos (por debajo de 50M parámetros) entrenados sobre TinyStories. La información disponible solo permite comparar con fiabilidad los datos del modelo reseñado; el resto de campos se marcan como no disponibles cuando no están verificados en la documentación consultada.
-
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VKORE-46M-NPU | 45,8M | 256 | en, ko (ko no verificado) | Apache 2.0 | Preentrenado desde cero en NPU de solo inferencia; checkpoint PyTorch |
-| roneneldan/TinyStories-33M | 33M | No disponible | en | No verificada en la información disponible | Modelo de referencia de la familia TinyStories, entrenado sobre el mismo dataset |
-| roneneldan/TinyStories-28M | 28M | No disponible | en | No verificada en la información disponible | Variante menor de la misma familia |
-| GPT-2 small | 124M | 1024 | en | No verificada en la información disponible | Referencia histórica de la categoría, con tokenizador BPE y mucho más contexto |
+| VKORE-46M-NPU | 45,8M | 256 | Desde cero en NPU (TinyStories) | Apache 2.0 | Hugging Face |
+| TinyStories-1M (roneneldan) | aprox. 1M | 512 | GPU, TinyStories | MIT | Hugging Face |
+| TinyLlama-1.1B | 1,1B | 2048 | GPU, 3T tokens | Apache 2.0 | Hugging Face |
+| SmolLM-135M | 135M | 2048 | GPU, corpus web | Apache 2.0 | Hugging Face |
 
-No se han publicado comparaciones de rendimiento (benchmarks) frente a estos modelos en la información disponible. El interés diferencial de VKORE-46M-NPU es el hardware de entrenamiento, no su calidad de generación.
+La comparación relevante no es de calidad lingüística (VKORE está limitado a cuentos simples en inglés) sino de propósito: es el único de la lista entrenado íntegramente en NPU de inferencia. Frente a TinyLlama o SmolLM carece de capacidades generales; frente a TinyStories-1M comparte dominio pero con mayor tamaño y contexto menor.
 
 ## Limitaciones y advertencias
 
-- Modelo de demostración de investigación: la propia model card lo describe como una prueba de concepto a pequeña escala, no apta para producción.
-- Contexto de 256 tokens y vocabulario de carácter de 256 símbolos: insuficiente para diálogo, documentos o cualquier tarea que requiera más de unas pocas frases de memoria.
-- Dominio muy estrecho: entrenado solo con TinyStories, un corpus de relatos infantiles generado de forma sintética. Fuera de ese registro, la calidad se degrada de forma acusada.
-- Riesgo elevado de alucinación y de incoherencia fuera del dominio, y de repetición o deriva dentro de él.
-- Sesgos: el corpus TinyStories es sintético y de vocabulario infantil; puede arrastrar estereotipos de género, familia o rol presentes en los relatos generados y no representa el uso real del lenguaje.
-- El coreano aparece como idioma soportado en los metadatos, pero no hay evidencia de entrenamiento en coreano; debe tratarse como no soportado.
-- Restricción de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución, pero el valor práctico del modelo en un producto comercial es muy limitado.
-- Falta de reproducibilidad en el punto clave: el método que permite la retropropagación en la NPU está en solicitud de patente y no se ha publicado; solo se ha anunciado un artículo futuro. La reproducción del entrenamiento en NPU no es posible por ahora.
-- Brecha de convergencia reconocida por los autores: la pérdida final en NPU (0,42) es un 68 % superior a la de la ejecución en B200 (0,25), por el esquema de sincronización reducida entre 32 chips.
-- Los datos de entrenamiento usan el split de validación de TinyStoriesV2-GPT4, no el de entrenamiento, lo que conviene tener en cuenta al diseñar evaluaciones para evitar solapamientos.
-- No hay pesos cuantizados, safetensors ni conversiones GGUF publicadas: cualquier despliegue fuera de PyTorch y del ecosistema Rebellions exige trabajo de conversión adicional.
+- Modelo de prueba de concepto: su competencia lingüística se limita a cuentos infantiles simples en inglés; no es apto para tareas generales.
+- Contexto muy corto (256 tokens) que restringe conversaciones multi-turno y documentos largos.
+- Tokenización por byte: genera secuencias más largas para el mismo texto y no aprovecha subpalabras, lo que penaliza eficiencia y calidad.
+- Riesgo alto de alucinación y de incoherencia fuera del dominio de TinyStories.
+- Aunque declara coreano, no hay evidencia de datos de entrenamiento en coreano; el soporte real es dudoso.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo no ofrece garantías de calidad para producción.
+- La técnica de entrenamiento en NPU está patentada y no documentada; la reproducibilidad del método (no del dataset) queda pendiente de la publicación anunciada.
+- El rendimiento comparado con B200 usa distinta sincronización entre ambas ejecuciones, según reconoce la propia model card, por lo que la comparación de throughput no es estrictamente equivalente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FINAL-Bench/VKORE-46M-NPU
-- Dataset de entrenamiento: https://huggingface.co/datasets/roneneldan/TinyStories
-- Directorio de comparación NPU frente a B200: carpeta `comparison/` del repositorio del modelo
-- Artículo técnico: no disponible (anunciado como publicación futura)
-- Repositorio de código: no disponible
-- Demos: no disponibles
-- Búsqueda web: los resultados obtenidos no contienen enlaces relevantes sobre el modelo; solo definiciones de diccionario en francés de la palabra "final", sin relación con el proyecto.
+- Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
+- Perfil del autor: https://huggingface.co/FINAL-Bench

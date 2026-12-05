@@ -4,8 +4,8 @@
   "slug": "stealth-model-qwen4",
   "author": "stealth-model",
   "url": "https://huggingface.co/stealth-model/Qwen4",
-  "created_at": "2026-10-28T21:50:56.000Z",
-  "updated_at": "2026-10-29T00:30:01.000Z",
+  "created_at": "2026-10-31T21:36:03.000Z",
+  "updated_at": "2026-12-05T01:23:17.000Z",
   "license": "qwen-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -17,6 +17,7 @@
     "qwen3.8-flash-next",
     "qwen4",
     "qwen-4",
+    "qwen4-35b-a3b",
     "qwen",
     "alibaba",
     "stealthmark",
@@ -31,51 +32,25 @@
     "conversational"
   ],
   "likes": 10,
-  "downloads_30d": 6191,
+  "downloads_30d": 7043,
   "trending_score": 14,
   "parameters": 176943899520,
   "parameters_human": "176.94B",
-  "storage_bytes": 355681609090,
-  "storage_human": "355.7 GB",
+  "storage_bytes": 538122717561,
+  "storage_human": "538.1 GB",
   "context_length": 262144,
-  "base_model": "Qwen/Qwen3.8-Flash-Next",
+  "base_model": "Qwen/Qwen4-35B-A3B, Qwen/Qwen3.8-Flash-Next",
   "formats": [
     "gguf"
   ],
   "is_conversational": true,
   "gated": false,
   "disabled": false,
-  "removed": true,
-  "removed_at": "2026-11-01T05:10:42.236Z",
-  "removal_pattern": "short_lived",
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Traduction STEALTH en français | Dictionnaire anglais-français",
-      "url": "https://dictionnaire.reverso.net/anglais-francais/stealth",
-      "snippet": "Traduction de \"stealth\" en français : furtivité, silence, invisibilité. Nom, signification, prononciation, expressions idiomatiques en …"
-    },
-    {
-      "title": "STEALTH-GAMER - Gaming Expert - Spécialiste accessoires …",
-      "url": "https://www.stealth-gamer.com/",
-      "snippet": "Stealth Gamer est LE spécialiste français des accessoires pour consoles et PC. Vous y trouverez tout ce qu'il vous faut : les …"
-    },
-    {
-      "title": "Stealth Products - Pride Mobility France",
-      "url": "https://www.pridemobility.fr/marque/stealth/",
-      "snippet": "Stealth Products Maintien membres inférieurs PAP Stealth Products Harnais et ceinture Stealth Products Spectrum Gel"
-    },
-    {
-      "title": "Stealth (film) - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Stealth_(film)",
-      "snippet": "Stealth is a 2005 American military science fiction action film directed by Rob Cohen, written by W. D. Richter, and starring Josh …"
-    },
-    {
-      "title": "stealth - English-French Dictionary WordReference.com",
-      "url": "https://www.wordreference.com/enfr/stealth",
-      "snippet": "stealth - traduction anglais-français. Forums pour discuter de stealth, voir ses formes composées, des exemples et poser vos …"
-    }
-  ]
+  "sources": []
 }

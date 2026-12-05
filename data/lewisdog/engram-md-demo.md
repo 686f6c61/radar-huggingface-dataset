@@ -2,82 +2,95 @@
 
 ## Resumen
 
-Engram MD Demo es un repositorio experimental que implementa los denominados "cartuchos Engram": módulos de memoria factual desmontables basados en tablas de búsqueda n-grama con claves hash (estilo DeepSeek) que se montan sobre un modelo base congelado, en este caso Qwen/Qwen3-0.6B-Base. El proyecto, desarrollado por lewisdog, permite añadir conocimiento que el modelo base no posee (por ejemplo, resultados deportivos posteriores a su fecha de corte de entrenamiento) sin necesidad de reentrenar ni modificar los pesos originales. Los cartuchos se montan en milisegundos y se desmontan dejando el modelo base byte-idéntico.
+Engram-md-demo es un repositorio experimental publicado por el usuario lewisdog que implementa el concepto de "engram cartridges": memorias de hechos desmontables basadas en tablas de búsqueda n-gram con hashing (estilo DeepSeek) que se montan sobre un modelo base congelado en milisegundos y se desmontan dejando el modelo base byte a byte idéntico. El modelo base es Qwen/Qwen3-0.6B-Base (y una variante instruct para el espacio de chat), y los cartuchos añaden conocimiento de recuperación exacta que el modelo base no puede tener por corte de entrenamiento.
 
-La relevancia de esta propuesta radica en su enfoque de memoria externa plug-and-play: en lugar de ajustar finamente un modelo para incorporar hechos nuevos, se entrena un adaptador ligero (~50 millones de parámetros) que se acopla al modelo base y se ejecuta mediante una rama especial de llama.cpp o un fork de wllama en navegador. El repositorio incluye el modelo base en formato GGUF (F16), tres cartuchos de hechos (resultados de la Premier League 2024-25 y 2025-26, y poblaciones de las 16.000 mayores ciudades del mundo según GeoNames) y un adaptador LoRA de formato. La licencia es Apache-2.0, lo que permite uso comercial.
+El repositorio no contiene un modelo entrenado de forma convencional, sino un conjunto de artefactos GGUF: el modelo base en F16, varios cartuchos de hechos (resultados de la Premier League 2024-25 y 2025-26, poblaciones de 16.000 ciudades) y un adaptador LoRA de formato. Se ejecuta en una rama de llama.cpp y en el navegador mediante un fork de wllama. Es relevante como demostración de una arquitectura de memoria externa plug-and-play para modelos congelados, un patrón que evita el reentrenamiento para inyectar hechos verificables.
+
+El dato de parámetros reportado en safetensors (3.551.232) corresponde a los tensores del adaptador/cartucho, no al modelo base Qwen3-0.6B, que tiene aproximadamente 0,6 mil millones de parámetros. El tamaño total del repositorio es de 3,6 GB, dominado por las conversiones F16 del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo base transformer (Qwen3-0.6B) + cartuchos de memoria n-grama con claves hash |
-| Parametros totales | no disponible (el modelo base Qwen3-0.6B tiene ~0.6B; los adaptadores suman ~50,7M según safetensors) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (depende del modelo base y del motor de inferencia) |
-| Tipos de cuantizacion | F16 para el modelo base; los cartuchos se distribuyen en GGUF (cuantizacion no especificada) |
-| Idiomas soportados | no disponible (el modelo base Qwen3-0.6B soporta multilingue, pero los cartuchos contienen hechos en ingles) |
+| Arquitectura | Transformer (base Qwen3-0.6B) + memorias n-gram con hashing (engram cartridges) y adaptador LoRA |
+| Parametros totales | 3.551.232 en safetensors (artefacto del cartucho/adaptador); base Qwen3-0.6B ~0,6 B |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | F16 (GGUF); no se documentan otras cuantizaciones |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (modelo base y cartuchos) |
+| Formato de pesos | GGUF (safetensors para el artefacto de parámetros) |
 
 ## Arquitectura y entrenamiento
 
-El sistema no es un modelo de lenguaje autonomo, sino un conjunto de modulos de memoria externa disenados para acoplarse a un modelo base congelado. Los cartuchos son tablas de búsqueda n-grama con claves hash (similar al enfoque de DeepSeek para memorias externas) que almacenan pares consulta-respuesta en formato exacto. El modelo base, Qwen3-0.6B-Base, es un transformer de 0.6 mil millones de parametros desarrollado por Alibaba, con arquitectura estandar y soporte multilingue. Los cartuchos se entrenan contra el modelo base (o contra el modelo base fusionado con un adaptador LoRA de formato, como en el caso de los cartuchos de futbol) para producir la respuesta correcta ante una consulta exacta. El entrenamiento no modifica los pesos del modelo base; los cartuchos se montan dinamicamente en tiempo de inferencia. El adaptador LoRA incluido (format-lora-2324) se entrena para controlar el formato de respuesta y los criterios de parada, usando datos de la temporada 2023-24 de la Premier League.
+La arquitectura combina un modelo base transformer congelado (Qwen3-0.6B-Base, o Qwen3-0.6B instruct para el espacio de chat) con cartuchos de memoria externa que implementan tablas de búsqueda n-gram con claves hasheadas, inspiradas en el enfoque de memoria tipo DeepSeek. Cada cartucho está vinculado por huella (fingerprint) a una versión exacta del modelo base: los cartuchos de fútbol se entrenan contra el base fusionado con el LoRA de formato, mientras que el cartucho de ciudades se entrena contra el base desnudo. El montaje y desmontaje es instantáneo y no altera los pesos del base.
+
+El entrenamiento de los cartuchos consiste en almacenar pares clave-valor con formato de consulta exacto, por ejemplo "Newcastle v Liverpool | result |" devuelve "2-3 (Liverpool)" y "Nanjing, CN | population |" devuelve "9314685". El adaptador format-lora-2324.gguf se entrenó sobre la temporada 2023-24 para fijar el formato de respuesta y el criterio de parada. Las fuentes de datos son football-data.co.uk (resultados históricos gratuitos) y GeoNames cities15000 (CC-BY 4.0). No se documentan número de tokens de entrenamiento, composición del dataset lingüístico ni fases de RLHF/DPO.
 
 ## Capacidades
 
-- Recuerdo exacto de hechos concretos: los cartuchos devuelven respuestas literales con alta precision (97,9% para resultados de futbol, 100% para poblaciones de ciudades en una muestra de 200 casos).
-- Montaje y desmontaje dinamico: los cartuchos se pueden acoplar al modelo base en milisegundos y retirarse sin dejar rastro, lo que permite alternar entre diferentes conjuntos de conocimiento.
-- Compatibilidad con llama.cpp (rama engram) y wllama (fork para navegador), lo que permite ejecucion local en CPU y en entornos web.
-- Integracion con un adaptador LoRA de formato para controlar la estructura de las respuestas.
-- No incluye capacidades de razonamiento, generacion de codigo, tool calling ni vision; estas dependen exclusivamente del modelo base.
+- Recuperación exacta de hechos almacenados en cartuchos: resultados de partidos de la Premier League 2024-25 y 2025-26 (380 partidos por temporada) y poblaciones de las 16.000 ciudades más grandes del mundo.
+- Generación de texto y conversación mediante el base Qwen3-0.6B (variante instruct en el espacio de chat).
+- Montaje y desmontaje de memoria en milisegundos sin modificar el modelo base.
+- Ejecución nativa en llama.cpp (rama engram) y en navegador mediante fork de wllama.
+- Adaptación de formato y parada de generación mediante LoRA (format-lora-2324).
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Actualizacion de conocimiento factual post-entrenamiento: un modelo desplegado puede incorporar resultados deportivos, datos demograficos o cualquier hecho estructurado sin reentrenar, simplemente montando un cartucho actualizado.
-- Sistemas de preguntas y respuestas sobre dominios cerrados: por ejemplo, un asistente que necesite responder con exactitud sobre una liga deportiva concreta o una base de datos de ciudades, usando consultas en formato exacto.
-- Pruebas de memoria externa en entornos de recursos limitados: al ser un adaptador ligero (~50M parametros) sobre un modelo de 0.6B, puede ejecutarse en CPU o en navegador, ideal para prototipos o dispositivos sin GPU.
-- Investigacion en arquitecturas de memoria modular: el repositorio sirve como banco de pruebas para estudiar como anadir conocimiento a modelos congelados sin alterar sus pesos.
-- Demostraciones educativas: el manifiesto `engram.md` y los ejemplos de `demo-facts.json` permiten entender el flujo de consulta-respuesta con memorias externas.
-- Composicion de multiples cartuchos: al ser modulos independientes, se pueden combinar varios cartuchos (futbol, ciudades, etc.) sobre el mismo modelo base para ampliar su conocimiento factual.
+- Consulta de resultados deportivos actualizados: montar el cartucho de la temporada 2025-26 sobre el base congelado permite responder con exactitud sobre partidos posteriores al corte de entrenamiento, sin reentrenar ni hacer fine-tuning.
+- Base de datos de poblaciones consultable en local: el cartucho de 16.000 ciudades sirve para responder consultas de demografía con una tasa de acierto auditada del 99,49 %, útil en entornos sin conexión.
+- Demostración educativa de memoria externa: sirve para ilustrar en clase o en un blog cómo separar conocimiento factual del modelo base y actualizarlo de forma modular.
+- Despliegue en navegador: mediante el fork de wllama, permite una demo interactiva de recuperación exacta de hechos sin backend, útil para documentación técnica o demos de producto.
+- Sustitución de RAG ligero en dominios acotados: para catálogos pequeños y estables (resultados, censos, tablas de referencia), un cartucho evita la latencia y complejidad de un pipeline de recuperación vectorial.
+- Investigación sobre edición de conocimiento: permite experimentar con inyección y revocación de hechos sin tocar los pesos, midiendo el impacto en la generación del base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de rendimiento reportado es la precision de recuerdo de los cartuchos:
+No se han publicado resultados de benchmarks en la información disponible. La model card reporta únicamente auditorías de recuperación sobre el almacén completo:
 
-| Cartucho | Precision de recuerdo |
-|---|---|
-| Premier League 2024-25 (380 partidos) | 97,9% |
-| Premier League 2025-26 (380 partidos) | 97,9% |
-| Ciudades del mundo (16.000, muestra de 200) | 100% |
-
-Estos valores corresponden a la capacidad de los cartuchos para devolver la respuesta exacta ante una consulta en el formato definido en `engram.md`. No hay comparaciones con otros modelos porque no se trata de un modelo de lenguaje general.
+| Cartucho | Cobertura | Tasa de acierto |
+|---|---|---|
+| cartridge-premier-league-2526.gguf | 380 partidos | 100 % (auditoría de generación greedy) |
+| cartridge-premier-league-2425.gguf | 380 partidos | 100 % (auditoría de generación greedy) |
+| cartridge-cities-16k.gguf | 16.000 ciudades | 99,49 % (81 fallos residuales en stored-keys.json) |
+| cartridge-chat-premier-league-2526.gguf | 380 partidos | 100 % (auditoría de almacén completo) |
+| cartridge-chat-premier-league-2425.gguf | 380 partidos | 100 % (auditoría de almacén completo) |
+| cartridge-chat-cities-16k.gguf | 16.000 ciudades | 99,48 % (fallos en stored-keys.json) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU para los cartuchos; el modelo base en F16 ocupa ~1,2 GB en memoria. Con cuantizacion del modelo base (no incluida en el repo) se podria reducir.
-- GPU recomendadas: ninguna; el sistema esta pensado para CPU (llama.cpp) e incluso para navegador via wllama.
-- Compatibilidad con consumer GPU: no necesaria, pero si se usa con un motor como llama.cpp en GPU, cualquier tarjeta con al menos 2 GB de VRAM seria suficiente para el modelo base en F16.
-- Opciones de despliegue: llama.cpp (rama engram), wllama (navegador), o cualquier motor que soporte el formato GGUF y la logica de montaje de cartuchos.
-- Latencia y throughput: no disponibles, pero al ser un modelo de 0.6B con adaptadores ligeros, se espera una latencia baja en CPU moderna (del orden de decenas de tokens por segundo).
+- VRAM estimada: el base Qwen3-0.6B en F16 ocupa aproximadamente 1,2 GB; con los cartuchos y el LoRA, el conjunto cabe holgadamente en menos de 2 GB.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o más (RTX 3060, RTX 4060, RTX 4090); también CPU por la baja carga computacional del base.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU discreta moderna e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: llama.cpp (rama engram) y fork de wllama para navegador. No se documenta soporte de vLLM, TGI u Ollama.
+- Latencia y throughput: no disponibles. El repositorio pesa 3,6 GB por incluir varias conversiones F16 del base.
 
 ## Comparativa con modelos similares
 
-No disponible. No existen modelos comparables en el ecosistema que implementen exactamente este enfoque de cartuchos de memoria n-grama sobre un modelo base congelado. Como referencia, otras tecnicas de memoria externa como RAG (recuperacion aumentada) o bases vectoriales (por ejemplo, los proyectos Engram.so o Engram sobre Sui) abordan el mismo problema de anadir conocimiento sin reentrenar, pero usan arquitecturas diferentes (recuperacion por similitud vectorial en lugar de tablas hash) y no son directamente comparables en rendimiento ni en formato.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| engram-md-demo (este) | ~0,6 B base + cartuchos | no disponible | Memoria externa n-gram sobre base congelado | Apache-2.0 | GGUF, llama.cpp, wllama |
+| Qwen/Qwen3-0.6B-Base | ~0,6 B | no disponible | Transformer estándar | Apache-2.0 | safetensors, GGUF |
+| Qwen/Qwen3-0.6B (instruct) | ~0,6 B | no disponible | Transformer ajustado por instrucciones | Apache-2.0 | safetensors, GGUF |
+
+La comparación con sistemas de memoria externa tipo RAG o con arquitecturas de memoria nativa (por ejemplo, enfoques de memoria hash en modelos mayores) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo no es un chatbot ni un asistente conversacional por si mismo; solo funciona con el formato de consulta exacto definido en `engram.md`. Fuera de ese formato, la utilidad es nula.
-- Los cartuchos solo almacenan hechos puntuales; no hay capacidad de razonamiento, inferencia o generalizacion mas alla de lo memorizado.
-- La precision de recuerdo (97,9% en futbol) no es perfecta; en produccion habria que validar los fallos residuales.
-- El modelo base Qwen3-0.6B es pequeno (0.6B) y puede presentar sesgos o alucinaciones en tareas generales; los cartuchos no corrigen estos problemas.
-- La licencia Apache-2.0 permite uso comercial, pero los datos de terceros (football-data.co.uk, GeoNames CC-BY 4.0) tienen sus propias condiciones de atribucion y redistribucion.
-- El repositorio tiene 0 descargas y 0 likes; es un proyecto experimental sin mantenimiento garantizado ni soporte comunitario.
-- La rama "engram" de llama.cpp y el fork de wllama son necesarios para ejecutar los cartuchos; no son versiones oficiales y podrian no estar actualizadas.
+- Es una demostración experimental, no un modelo listo para producción: el autor lo presenta como "demo" y depende de una rama específica de llama.cpp y de un fork de wllama.
+- Los cartuchos están vinculados por huella a una versión exacta del base; cualquier cambio en el base invalida el cartucho.
+- La recuperación es exacta solo para el formato de consulta documentado en engram.md; consultas en lenguaje natural libre no están garantizadas.
+- El cartucho de ciudades tiene un 0,5 % de fallos residuales documentados en stored-keys.json.
+- El modelo base de 0,6 B tiene capacidad limitada de razonamiento y generación; los cartuchos añaden hechos, no capacidades cognitivas.
+- No se documentan sesgos, comportamiento multilingüe ni riesgos de alucinación específicos; al ser un base pequeño, la alucinación fuera del almacén de hechos es esperable.
+- Licencia Apache-2.0 permite uso comercial, pero los datos de GeoNames son CC-BY 4.0 y requieren atribución; verificar los términos de football-data.co.uk para uso comercial.
+- El dato de parámetros en safetensors (3,55 M) no debe confundirse con el tamaño del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/lewisdog/engram-md-demo
-- Repositorio aoa-engram (mencionado en la model card): https://github.com/trunksio
-- Modelo base Qwen3-0.6B-Base: https://huggingface.co/Qwen/Qwen3-0.6B-Base
-- Datos de futbol: https://www.football-data.co.uk/
-- Datos de poblaciones: https://www.geonames.org/
+- Repositorio en Hugging Face: https://huggingface.co/lewisdog/engram-md-demo
+- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B-Base
+- Repositorio aoa-engram: https://github.com/trunksio
+- Datos de fútbol: https://www.football-data.co.uk/
+- Datos de ciudades: https://www.geonames.org/

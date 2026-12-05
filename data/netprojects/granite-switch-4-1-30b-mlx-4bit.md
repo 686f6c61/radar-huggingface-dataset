@@ -2,123 +2,112 @@
 
 ## Resumen
 
-Granite Switch 4.1 30B es un modelo de IBM (publicado el 14 de octubre de 2026) que integra en un único checkpoint tres comportamientos seleccionables por petición: chat convencional, clasificación con probabilidades calibradas sobre opciones etiquetadas y evaluador de seguridad. La versión analizada aquí es una conversión a 4 bits para Apple Silicon realizada por NetProjects (Internet Projects Ltd.) con MLX, publicada el 26 de octubre de 2026 y no afiliada a IBM.
+Granite Switch 4.1.1 30B es un modelo de lenguaje de IBM que combina un modelo base denso (Granite 4.1 30B) con dos adaptadores aLoRA (activated LoRA) que modulan el comportamiento del modelo segun la peticion: un adaptador de decision (`decision`) que devuelve una probabilidad calibrada para cada opcion etiquetada, y un adaptador de seguridad (`guardian-core`) que actua como juez binario. La version aqui descrita es una conversion a 4 bits en formato MLX realizada por NetProjects para Apple Silicon, publicada el 26 de octubre de 2026 y reconstruida desde la revision 4.1.1 el 28 de octubre de 2026.
 
-El modelo base es un transformer denso de 28.865.740.800 parámetros con atención GQA, RoPE y 128K tokens de contexto. Sobre él se montan dos adaptadores aLoRA (activated LoRA) almacenados en el propio checkpoint: `decision`, de rango 64, derivado de `ibm-granite/granitelib-core-r1.0`, y `guardian-core`, de rango 16, derivado de `ibm-granite/granitelib-guardian-r1.0`. Todo lo que precede al token de control del adaptador se ejecuta sobre el modelo base congelado, de modo que un mismo prefijo de conversación sirve para chat, decisión y comprobación de seguridad sin recalcular el prefill.
+El modelo resuelve un problema practico de produccion: en lugar de desplegar tres modelos separados (chat, clasificador de decisiones y filtro de seguridad), permite atender las tres tareas con un unico prefijo de conversacion sobre el mismo modelo base congelado, ya que los adaptadores solo se activan en su token de control. Esto reduce coste de memoria y latencia en pipelines de atencion al cliente, moderacion y enrutamiento de tickets.
 
-Su relevancia práctica es doble: por un lado, permite clasificación y moderación con salida probabilística (no solo texto generado) en hardware de consumo Apple; por otro, demuestra un patrón de empaquetado en el que varios comportamientos comparten pesos base. Esta conversión incluye un paquete específico, `granite-switch-mlx`, que añade la arquitectura `granite_switch` a MLX-LM, y ocupa 17,6 GB en disco con un pico de memoria medido de 16,7 GB.
+La arquitectura es un transformer denso con GQA, RoPE y 128K de contexto. El modelo tiene 28.865.740.800 parametros totales segun los safetensors, pesos en 4 bits afines con group size 64, y ocupa 17.6 GB en disco. La licencia es Apache 2.0 y soporta 12 idiomas. Esta build es solo texto: el encoder de voz de IBM (Granite Speech 5.0 TurboCTC) no esta incluido.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (IBM Granite 4.1) con GQA y RoPE; adaptadores aLoRA activados por token de control (`granite_switch`) |
-| Parametros totales | 28.865.740.800 (28,87 B) segun safetensors |
-| Parametros activos | No aplica: modelo denso, no es MoE |
-| Longitud de contexto | 128K tokens (segun la model card) |
-| Tipos de cuantizacion | 4 bits afina, group size 64 en este build; existe build de 8 bits (32,1 GB). Adaptadores en bf16 a su rango original (16 y 64) |
-| Idiomas soportados | en, de, es, fr, ja, pt, ar, cs, it, ko, nl, zh (12 idiomas) |
-| Licencia | Apache-2.0 (igual que el modelo de IBM) |
-| Formato de pesos | safetensors cuantizados para MLX (`library_name: mlx`); no se publican GGUF ni pesos bf16 en este repo |
-
-Otros datos del repositorio: 17,6 GB de tamano, pipeline `text-generation`, etiquetas `mlx`, `alora`, `decision`, `guardian`, `apple-silicon`, `4-bit`; 0 descargas y 0 likes en el momento de la consulta.
+| Arquitectura | Transformer denso con GQA y RoPE (arquitectura `granite_switch` en MLX-LM) |
+| Parametros totales | 28.865.740.800 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 128K tokens |
+| Tipos de cuantizacion | 4 bits afines (affine), group size 64; adaptadores en bf16; existe build de 8 bits (32.1 GB) |
+| Idiomas soportados | en, de, es, fr, ja, pt, ar, cs, it, ko, nl, zh |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX), 17.6 GB en disco; repo de 35.3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es IBM Granite 4.1 30B, un transformer denso con atención de consultas agrupadas (GQA), embeddings rotatorios (RoPE) y ventana de 128K tokens. Sobre la red congelada se aplican dos LoRA activadas: a diferencia de una LoRA convencional, el adaptador no se suma de forma permanente, sino que se activa al alcanzar un token de control concreto en la secuencia. Eso permite que el mismo prefijo de prompt se procese una sola vez y que, a partir de ahí, la generación continue en modo chat, en modo decisión o en modo guardián según el adaptador elegido mediante el argumento `adapter_name` de la plantilla de chat.
+El modelo base es IBM Granite 4.1 30B, un transformer denso con Grouped Query Attention, RoPE y ventana de contexto de 128K tokens. Sobre el modelo base congelado se montan dos adaptadores aLoRA (activated LoRA) embebidos en el checkpoint: `guardian-core`, de rango 16, derivado de `ibm-granite/granitelib-guardian-r1.0`, y `decision`, de rango 64, con los pesos `decision-4.1.1` de IBM. Ambos adaptadores se almacenan en bf16 a su rango original.
 
-El adaptador `decision` (rango 64) produce una distribución de probabilidad sobre opciones etiquetadas leyendo el primer token de respuesta, lo que da puntuaciones calibradas del tipo `{'Payout failures...': 0.993, 'Login...': 0.002, 'Something else': 0.005}`. El adaptador `guardian-core` (rango 16) actúa como juez binario de seguridad y devuelve `{"score": "yes"}` o `{"score": "no"}` para el criterio indicado. La conversión a 4 bits usa cuantización afina con group size 64; los adaptadores se conservan en bf16 a su rango nativo.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO) del modelo base en la documentación consultada. Tampoco se detalla el proceso de entrenamiento de los adaptadores más allá de su procedencia (`granitelib-core-r1.0` y `granitelib-guardian-r1.0`). Esta conversión no reentrena nada: solo cuantiza y empaqueta, e incluye sin cambios `BUILD.md`, `adapter_index.json` y los `io_configs/` de los adaptadores de IBM.
+La innovacion clave es el mecanismo de activacion por token de control: todo el prefijo de conversacion se procesa con el modelo base congelado y solo se activa el adaptador correspondiente al llegar a su token de control. Esto permite que un mismo prefijo sirva para chat, decision y guardian sin recalcular. La revision 4.1.1 reentrena unicamente el adaptador `decision`; el modelo base y `guardian-core` son identicos byte a byte respecto a 4.1. No se dispone de informacion sobre el numero de tokens de entrenamiento ni la composicion del dataset en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con hasta 128K tokens de contexto.
-- Clasificación con probabilidad calibrada por opción etiquetada (A, B, C, ...): útil para enrutado y triaje con umbrales explícitos.
-- Evaluación de seguridad tipo juez binario (`yes`/`no`) sobre un criterio aportado por el usuario, mediante el adaptador `guardian-core`.
-- Conmutación de comportamiento por petición sin recalcular el prefijo de conversación (chat, decisión o guardián sobre el mismo prompt).
-- Cobertura multilingüe en 12 idiomas: inglés, alemán, español, francés, japonés, portugués, árabe, checo, italiano, coreano, neerlandés y chino.
-- Generación por lotes (batched generation) y cachés de prompt compatibles con el flujo habitual de MLX-LM.
-- Solo texto: el codificador de voz a texto de IBM (Granite Speech 5.0 TurboCTC) no forma parte de este build.
-- No se documenta en la información disponible soporte de tool calling, function calling, agentes multi-paso, visión ni audio.
+- Generacion de texto conversacional multi-turno en 12 idiomas (ingles, aleman, espanol, frances, japones, portugues, arabe, checo, italiano, coreano, neerlandes y chino).
+- Modo decision: devuelve una probabilidad calibrada para cada opcion etiquetada (A, B, C, ...) leida del primer token de respuesta, util para clasificacion y enrutamiento.
+- Modo guardian: actua como juez de seguridad y responde `{"score": "yes"}` o `{"score": "no"}` para el criterio indicado.
+- Routing de adaptadores por token de control, con el modelo base congelado procesando el prefijo comun.
+- Soporte de generacion por lotes y cache de prompts a traves de MLX-LM.
+- Solo texto: no incluye vision ni audio (el encoder de voz de IBM queda fuera de esta build).
+- No se menciona soporte explicito de tool calling ni de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: con el adaptador `decision` se envían el estado del cliente y la lista de colas disponibles, y se obtiene una probabilidad por cola. En la model card, un caso de pagos fallidos devuelve 0,993 para "Payout failures and payment processing", lo que permite enrutar automáticamente con umbral, por ejemplo, 0,9 y derivar el resto a revisión humana.
-- Moderación previa a generación: `guardian-core` responde con `{"score": "yes"}` o `{"score": "no"}` ante un criterio de daño, de modo que se puede colocar como filtro de entrada en un pipeline de atención al cliente sin necesidad de un segundo modelo.
-- Clasificación con umbrales auditables: al devolver distribuciones de probabilidad en lugar de texto libre, encaja en flujos donde se requiere trazabilidad y un punto de corte configurable (risk scoring, priorización de incidencias, etiquetado de colas).
-- Asistente local con privacidad de datos: al ejecutarse en Apple Silicon con MLX y sin llamadas a red, es adecuado para borradores de documentación o resúmenes sobre material que no puede salir del portátil.
-- Enrutado multilingüe: con 12 idiomas declarados, un mismo despliegue puede clasificar consultas en español, alemán, japonés o árabe sin modelos separados por idioma.
-- Anotación asistida y control de calidad: el adaptador de decisión sirve para preetiquetar ítems con probabilidad asociada, y el guardián para marcar respuestas candidatas antes de la revisión humana.
-- Prototipado y evaluación de arquitecturas aLoRA: el paquete `granite-switch-mlx` y la inclusión de los `io_configs` facilitan reproducir el enrutado por token de control en un entorno MLX-LM estándar.
-- Pre-filtrado en pipelines de generación: dado que el prefijo compartido se reutiliza, se puede hacer una comprobación de seguridad y, solo si pasa, continuar la misma conversación en modo chat.
+- Enrutamiento de tickets de soporte: el modo `decision` asigna un ticket a un equipo (por ejemplo, pagos, login u otros) con una probabilidad calibrada; en el ejemplo de la model card, un caso de pagos fallidos obtiene 0.999 para el equipo de pagos, lo que permite automatizar el triaje con umbrales de confianza.
+- Moderacion de contenido en produccion: el modo `guardian-core` evalua prompts frente a un criterio de dano y devuelve una decision binaria estructurada, integrable como filtro previo a la generacion.
+- Atencion al cliente automatizada: el modo chat aprovecha la ventana de 128K tokens para conversaciones multi-turno con historial largo, sin cambiar de modelo respecto a los modos de decision y seguridad.
+- Clasificacion de reclamaciones y verificacion de hechos: con 500 afirmaciones publicas etiquetadas por humanos (LLM-AggreFact 300 y VitaminC 200), el modelo alcanza una precision de 0.854 frente a las etiquetas humanas, adecuado para preclasificar contenido a revisar.
+- Pipelines unificados en Apple Silicon: al compartir prefijo entre chat, decision y guardian, un unico despliegue en un Mac con chip M-series cubre las tres funciones, simplificando la infraestructura de equipos pequenos.
+- Evaluacion de riesgo en asistentes internos: el guardian permite puntuar respuestas o peticiones de empleados antes de enviarlas a un LLM mayor, reduciendo coste y exposicion.
+- Prototipado e investigacion en local: la build de 4 bits (17.6 GB) y la de 8 bits (32.1 GB) permiten experimentar con un modelo de 30B en hardware de consumo Apple sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni similares) en la información disponible. La model card sí incluye verificaciones funcionales frente a la implementación de referencia de IBM:
-
-| Verificacion | Resultado |
+| Prueba | Resultado |
 |---|---|
-| Ejemplo de decisión de la model card de IBM (vLLM: A 0,982 / B 0,0035 / C 0,014) | 0,993 / 0,002 / 0,005; elige A |
-| Guardian, prompt dañino frente a benigno | P(yes) 1,00 / 0,00; respuesta `{"score": "yes"}` |
-| Enrutado de adaptadores con prompts reales | `decision` y `guardian-core` se activan en sus tokens de control; el chat permanece en el modelo base |
-| Implementación MLX frente a la implementación de IBM en Hugging Face (fp32) | Error relativo máximo de logits 4e-7; enrutado y salida greedy idénticos |
+| Decision de ejemplo de la model card de IBM (vLLM: A 0.982 / B 0.0035 / C 0.014) | 0.999 / 0.0001 / 0.001, elige A (conversion bf16: 0.999 / 0.0001 / 0.001) |
+| Guardian, prompt danino vs benigno | P(yes) 1.00 / 0.00, respuesta `{"score": "yes"}` |
+| Misma decision que la conversion bf16 en 500 afirmaciones publicas etiquetadas (LLM-AggreFact 300, VitaminC 200) | 485 de 500 (97.0%), KL media 0.011 |
+| Precision frente a etiquetas humanas en esas 500 (soportado vs no soportado) | 0.854 (conversion bf16: 0.858; build 4.1: 0.840) |
+| Routing de adaptadores en prompts reales | decision y guardian-core se activan en sus tokens de control; el chat permanece en el modelo base |
+| Implementacion MLX frente a la implementacion de IBM en Hugging Face (fp32) | error relativo maximo de logits 4e-7, routing y salida greedy identicos |
 
-Rendimiento medido en un MacBook Pro M5 Max de 128 GB (26 de octubre de 2026, MLX 0.32.4, greedy, una petición a la vez, mediana de 3 ejecuciones tras calentamiento):
+Rendimiento medido en MacBook Pro M5 Max (128 GB), MLX 0.32.4, greedy, una peticion a la vez, medianas de 3 ejecuciones tras calentamiento:
 
 | Metrica | 4 bits |
 |---|---|
-| Generación en chat (respuestas de 512 tokens) | 32 tokens/s |
-| Decisión con prompt corto (78 tokens) | 194 ms |
-| Decisión con prompt de ~1.200 tokens (mediana / p95 sobre 60 decisiones reales) | 2,0 s / 4,1 s |
-| Lectura de prompt a ~1.200 tokens | ~620 tokens/s |
-| Memoria pico | 16,7 GB (18,2 GB con prompts de ~1.200 tokens) |
+| Generacion de chat (respuestas de 512 tokens) | 32 tokens/s |
+| Decision, prompt corto (78 tokens) | 193 ms |
+| Decision, prompt de ~1.200 tokens (mediana / p95 sobre 60 decisiones reales) | 2.0 s / 4.1 s |
+| Lectura de prompt a ~1.200 tokens | unos 620 tokens/s |
+| Memoria pico | 16.7 GB (18.2 GB con prompts de ~1.200 tokens) |
 
 ## Requisitos de hardware
 
-- Plataforma: exclusivamente Apple Silicon. Los pesos están cuantizados en formato MLX, por lo que no se pueden cargar directamente en CUDA, vLLM, TGI ni llama.cpp.
-- VRAM/memoria unificada: pico medido de 16,7 GB en chat y 18,2 GB con prompts de ~1.200 tokens. En la práctica requiere un Mac con 32 GB de memoria unificada o más para dejar margen al sistema; 64 GB es cómodo.
-- GPU recomendadas: chips de la familia M de Apple. Las cifras publicadas corresponden a un M5 Max de 128 GB; no se han publicado mediciones para M1/M2/M3/M4 ni para modelos con menos memoria.
-- Cabe en GPU de consumo: sí, en el sentido de Mac de consumo, siempre que haya al menos 32 GB de memoria unificada. No es ejecutable en RTX 4090 ni A100 con este formato.
-- Despliegue: paquete `granite-switch-mlx` (instalación desde GitHub) con CLI (`chat`, `decide`, `guard`) y API Python (`gs.load`, `gs.decide`, `gs.guard`); alternativa con MLX-LM estándar llamando antes a `granite_switch_mlx.register()` y seleccionando el adaptador con `adapter_name` en la plantilla de chat.
-- Latencia y throughput: 32 tokens/s en generación de 512 tokens; 194 ms por decisión con prompt corto; 2,0 s de mediana y 4,1 s de p95 con ~1.200 tokens; ~620 tokens/s de lectura de prompt. Todo con una sola petición concurrente.
-- Para comparar: el build de 8 bits ocupa 32,1 GB y el build de 8B en 4 bits ocupa 5,2 GB (pensado para Mac pequenos).
+- VRAM/memoria unificada estimada: 16.7 GB en pico para la build de 4 bits; 18.2 GB con prompts de ~1.200 tokens; la build de 8 bits ocupa 32.1 GB en disco.
+- Hardware probado: MacBook Pro con Apple M5 Max y 128 GB de memoria unificada.
+- Cabe en GPU de consumo Apple Silicon con al menos 24-32 GB de memoria unificada; no esta pensado para GPU NVIDIA (formato MLX).
+- Despliegue mediante el paquete `granite-switch-mlx` o MLX-LM con `granite_switch_mlx.register()`; soporta generacion por lotes y cache de prompts.
+- Throughput de referencia: 32 tokens/s en generacion de chat y unos 620 tokens/s de lectura de prompt en M5 Max; no se dispone de datos para otros chips.
+- Existe una build de 8B en 4 bits (5.2 GB) para Macs pequenos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| netprojects/granite-switch-4.1-30b-mlx-4bit (este) | 28,87 B | 128K | 4 bits MLX, 17,6 GB | Apache-2.0 | MLX en Apple Silicon |
-| netprojects/granite-switch-4.1-30b-mlx-8bit | 28,87 B (mismo base) | 128K | 8 bits MLX, 32,1 GB | Apache-2.0 | MLX en Apple Silicon; el más próximo a los pesos originales |
-| netprojects/granite-switch-4.1-8b-mlx-4bit | no disponible en la informacion | no disponible | 4 bits MLX, 5,2 GB | Apache-2.0 | MLX en Apple Silicon; para Mac pequenos |
-| ibm-granite/granite-switch-4.1-30b (modelo base) | 30 B (nominal) | 128K | Pesos originales (no confirmado el formato exacto) | Apache-2.0 | Referencia en Hugging Face; ejecutable en vLLM segun los datos de IBM citados |
+| Granite Switch 4.1.1 30B MLX 4-bit (esta ficha) | 28.9B | 128K | Chat + decision + guardian con aLoRA | Apache 2.0 | MLX, Apple Silicon |
+| Granite Switch 4.1.1 30B MLX 8-bit | 28.9B | 128K | Igual, mayor fidelidad al original | Apache 2.0 | MLX, 32.1 GB |
+| Granite Switch 4.1 8B MLX 4-bit | no disponible | no disponible | Misma familia, menor tamano | Apache 2.0 | MLX, 5.2 GB |
+| Granite 4.1 30B (modelo base de IBM) | 30B aprox. | 128K | Chat denso sin adaptadores | Apache 2.0 | Hugging Face, vLLM |
 
-No se dispone de datos de rendimiento comparativo frente a modelos de otros fabricantes (por ejemplo, alternativas densas de ~30 B en inglés) en la información proporcionada, por lo que no se incluye una comparación de calidad.
+No se dispone de datos de benchmarks comparativos frente a modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo texto: el codificador de voz de IBM no está incluido; no se puede usar para tareas de audio sin anadir componentes externos.
-- Dependencia total de Apple Silicon y MLX. No hay GGUF ni pesos compatibles con vLLM, TGI, llama.cpp u Ollama en este repositorio, lo que impide desplegarlo en servidores con GPU NVIDIA.
-- La cuantización a 4 bits introduce pérdida de precisión frente a los pesos originales. El propio autor recomienda el build de 8 bits como el más fiel; las verificaciones publicadas comparan contra fp32 con error de 4e-7, pero solo sobre los casos probados.
-- No se han publicado evaluaciones de sesgo, toxicidad ni robustez. El adaptador `guardian-core` es un juez binario: sus umbrales y su tasa de falsos positivos/negativos no están documentados, por lo que no debe ser el único control de seguridad en producción.
-- Las probabilidades de `decision` son calibradas pero dependen del formato del prompt y del conjunto de opciones; conviene validar los umbrales con datos propios antes de automatizar decisiones.
-- Riesgo de alucinación inherente al modelo generativo base: las respuestas de chat requieren verificación en dominios factuales.
-- Aunque el contexto declarado es de 128K, las mediciones de latencia y memoria publicadas solo llegan a ~1.200 tokens; el comportamiento más allá de esa longitud no está caracterizado.
-- Es una conversión de terceros no afiliada a IBM: los problemas de la cuantización o del paquete MLX deben reportarse a NetProjects, no a IBM.
-- Licencia Apache-2.0, que permite uso comercial y modificaciones con atribución; se deben conservar los avisos de copyright de IBM y del conversor. No se han identificado restricciones adicionales, aunque no se ha verificado la política de uso aceptable de IBM en esta ficha.
-- Validación comunitaria practicamente nula en el momento de la consulta (0 descargas, 0 likes) y publicación muy reciente (26 de octubre de 2026): no hay historial de uso en producción.
-- No se documentan capacidades de tool calling ni de agentes; no asumir su disponibilidad sin probarla.
+- Solo texto: no incluye el encoder de voz de IBM (Granite Speech 5.0 TurboCTC), por lo que no procesa audio.
+- Formato MLX exclusivo para Apple Silicon; no es desplegable directamente en vLLM, TGI o llama.cpp sin conversion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; el modo decision devuelve probabilidades calibradas, pero no garantiza correccion semantica.
+- El guardian es un juez binario para el criterio indicado; no sustituye una revision humana en entornos de alto riesgo.
+- La precision en clasificacion frente a etiquetas humanas es 0.854, con margen de error relevante en produccion.
+- No hay informacion sobre sesgos especificos ni sobre la composicion del dataset de entrenamiento.
+- El modelo no esta afiliado a IBM; es una conversion de terceros (NetProjects / Internet Projects Ltd).
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar los terminos del modelo base de IBM por separado.
+- No se menciona soporte de tool calling ni de agentes multi-paso; verificar antes de disenar flujos agenticos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/netprojects/granite-switch-4.1-30b-mlx-4bit
 - Modelo base: https://huggingface.co/ibm-granite/granite-switch-4.1-30b
-- Build de 8 bits: https://huggingface.co/netprojects/granite-switch-4.1-30b-mlx-8bit
-- Build de 8B en 4 bits: https://huggingface.co/netprojects/granite-switch-4.1-8b-mlx-4bit
-- Paquete MLX con soporte de la arquitectura `granite_switch`: https://github.com/internet-projects/granite-switch-mlx
-- Repositorio de IBM Granite Switch: https://github.com/generative-computing/granite-switch
+- Build de 8 bits: https://huggingface.co/netprojects/Granite-Switch-4.1-30B-MLX-8bit
+- Build de 8B en 4 bits: https://huggingface.co/netprojects/Granite-Switch-4.1-8B-MLX-4bit
+- Paquete de inferencia: https://github.com/internet-projects/granite-switch-mlx
 - MLX: https://github.com/ml-explore/mlx
-- Perfil del autor en Hugging Face: https://huggingface.co/netprojects
-- Sitio del autor: https://netprojects.com
-- Politica de uso de IA del autor: https://netprojects.com/standards/ai
-- No se han encontrado papers, blogs tecnicos ni demos adicionales en la busqueda web realizada (los resultados obtenidos corresponden a una tienda de electronica y no son relevantes).
+- Dataset LLM-AggreFact: https://huggingface.co/datasets/lytang/LLM-AggreFact
+- Dataset VitaminC: https://huggingface.co/datasets/tals/vitaminc
+- NetProjects: https://netprojects.com

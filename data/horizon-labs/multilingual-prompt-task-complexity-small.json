@@ -102,31 +102,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Concessionnaire BMW neuves et d'occasion Paris et Île de France - Horizon",
-      "url": "https://www.horizon.fr/",
-      "snippet": "Horizon est un réseau de concessions BMW à Paris et en Île de France : découvrez nos BMW neuves et d'occasion en ligne."
-    },
-    {
-      "title": "Horizons Le parti - Édouard Philippe",
-      "url": "https://horizonsleparti.fr/",
-      "snippet": "Participez à construire une nouvelle offre politique avec Edouard Philippe ! Vous partagez nos valeurs ? Rejoignez le parti Horizons !"
-    },
-    {
-      "title": "Écouter Horizon en direct et gratuit",
-      "url": "https://www.radio-en-ligne.fr/horizon",
-      "snippet": "Écoutez Horizon en direct et gratuit sur l'internet. Les plus grandes radios en ligne de France dans www.radio-en-ligne.fr."
-    },
-    {
-      "title": "Concessions BMW en île de France et en Normandie - Horizon",
-      "url": "https://www.horizon.fr/concession/",
-      "snippet": "Distributeur et réparateur agréé BMW en Ile-de-France et en Normandie, Horizon est devenue incontournable, pour plusieurs …"
-    },
-    {
-      "title": "Horizon — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Horizon",
-      "snippet": "Conceptuellement, l' horizon est la limite de ce que l'on peut observer, du fait de sa propre position ou situation. Ce concept simple …"
-    }
-  ]
+  "sources": []
 }

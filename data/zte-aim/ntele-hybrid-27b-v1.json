@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 155,
+  "downloads_30d": 159,
   "trending_score": 0,
   "parameters": 27356728560,
   "parameters_human": "27.36B",
@@ -40,31 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ZTE Official Website-Global - ZTE",
-      "url": "https://www.ztedevices.com/fr-fr/",
-      "snippet": "ZTE Blade A35e ZTE Blade V70 Design ZTE Blade V70 Max ZTE Blade V70 Vita ZTE Blade V70 ZTE Blade V60 Design ZTE Blade …"
-    },
-    {
-      "title": "ZTE — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/ZTE",
-      "snippet": "ZTE, ou Zhongxing Telecommunication Equipment Company Limited (chinois simplifié : 中兴通讯股份有限公司) est un …"
-    },
-    {
-      "title": "ZTE - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/ZTE",
-      "snippet": "ZTE ... ZTE Corporation is a Chinese partially state-owned technology company that specializes in telecommunication. Founded in …"
-    },
-    {
-      "title": "ZTE - ZTE Offical Website | Leading 5G Innovations The world's …",
-      "url": "https://www.zte.com.cn/global/",
-      "snippet": "Covering more than 160 countries and regions, ZTE serves over 1/4 people worldwide, and is committed to achieving a bright future …"
-    },
-    {
-      "title": "Site officiel des téléphones mobiles ZTE - ZTE",
-      "url": "https://support.ztedevices.com/fr-fr/zte-mobile-phone-official-website/",
-      "snippet": "Site officiel des téléphones mobiles ZTE Les informations de contact sont fournies par le site officiel : http://www.ztedevice.com."
-    }
-  ]
+  "sources": []
 }

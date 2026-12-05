@@ -2,107 +2,98 @@
 
 ## Resumen
 
-ABot-World 0.5 Iris es un modelo causal de 5B parámetros para generación de vídeo interactivo en tiempo real, desarrollado por el ACV Lab (AMAP, Alibaba) dentro de la familia ABot-World 0.5. No es un modelo de lenguaje: es un world model de difusión que parte de Wan-AI/Wan2.2-TI2V-5B y se especializa en simular interacciones físicas y controlables mediante teclado y prompts de lenguaje, manteniendo la coherencia temporal a lo largo de la secuencia generada.
+ABot-World 0.5 Iris es un modelo generativo de vídeo de 5.270 millones de parámetros desarrollado por el equipo acvlab (AMAP CVLab) como parte de la familia ABot-World 0.5. Se trata de un modelo de mundo (*world model*) causal orientado a la generación de vídeo interactivo en tiempo real: dado un fotograma o una imagen de referencia y una secuencia de acciones, predice la evolución física de la escena. La etiqueta `ci2v` de Hugging Face apunta a un pipeline de imagen-a-vídeo condicionado (imagen + contexto de interacción), y el modelo se distribuye a través de la librería `diffusers`.
 
-Su relevancia radica en dos innovaciones concretas: la anotación de *Chain of Causation* (CoC) mediante PhysTracer, que enlaza el resultado físico de una acción con las condiciones iniciales de la siguiente, y EventAlign, que alinea cada prompt local con su intervalo correspondiente en los latentes de vídeo. Con ello, escalar el conjunto de entrenamiento de 150K a 1,2M de ejemplos elevó la Physical Score de 32,43 a 68,07 en Iris.
+El modelo se construye mediante ajuste fino supervisado sobre `Wan-AI/Wan2.2-TI2V-5B`, un transformer de difusión texto-imagen-a-vídeo de 5B parámetros, y hereda de la cadena de modelos `acvlab/ABot-World-0-5B-LF` y `acvlab/ABot-World-0-5-5B-Iris-BiT`. Su rasgo diferencial es el entrenamiento sobre el dataset `acvlab/ABot-World-Explorer-500h`, con anotaciones de *Chain of Causation* (CoC) y un componente denominado PhysTracer que preserva la coherencia física entre acciones consecutivas (colisiones, caídas, contacto con superficies).
 
-El modelo se distribuye bajo licencia Apache 2.0, con pesos en safetensors y biblioteca diffusers, y está pensado para despliegues de streaming: según la model card, Iris alcanza 21 FPS en una única RTX 5090. El repositorio ocupa 27,8 GB y acumula 1.487 descargas desde su publicación el 24 de noviembre de 2026.
+Es relevante ahora porque aborda una de las carencias clásicas de los generadores de vídeo: la consistencia física a lo largo de interacciones encadenadas. Frente a modelos que generan clips aislados, Iris está pensado para simulaciones interactivas donde el resultado de una acción condiciona el estado inicial de la siguiente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión causal para vídeo (derivado de Wan2.2-TI2V-5B), transformer de difusión con decodificador causal |
-| Parámetros totales | 5.270.329.536 (5,27B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana temporal en frames; se documentan clips de 22 frames a 480p) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | zh, en (prompts de control) |
+| Arquitectura | Transformer de difusión (vídeo causal interactivo), ajustado desde Wan2.2-TI2V-5B |
+| Parametros totales | 5.270.329.536 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (condicionado por ventana temporal de vídeo; valor no publicado) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones de la comunidad no documentadas) |
+| Idiomas soportados | zh, en (etiquetas de la model card) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (librería diffusers) |
+| Tamano del repo | 27,8 GB |
+| Pipeline | ci2v (imagen + contexto a vídeo) |
+| Modelo base | Wan-AI/Wan2.2-TI2V-5B |
 
 ## Arquitectura y entrenamiento
 
-Iris es un modelo de difusión causal construido sobre Wan-AI/Wan2.2-TI2V-5B, afinado para generación de vídeo interactivo en streaming. La arquitectura mantiene el transformer de difusión del modelo base e incorpora un decodificador causal propio, FantasyDecoder, que decodifica cada chunk en cuanto llega reutilizando características del chunk anterior. Según la model card, en clips de 480p y 22 frames FantasyDecoder entrega 8,26× el throughput de decodificación del decodificador causal nativo de Wan2.2, mejora el PSNR en 0,79 dB y reduce el parpadeo temporal un 13,9%.
+Iris es un modelo de difusión para vídeo construido sobre el backbone de Wan2.2-TI2V-5B, un transformer de difusión que acepta condicionamiento de texto e imagen. El ajuste fino transforma ese generador generalista en un modelo de mundo causal: en lugar de producir un clip independiente, el modelo recibe el estado visual actual más una acción y genera el siguiente estado, de modo que las predicciones se encadenan. La model card describe este encadenamiento como *Chain of Causation* (CoC), donde el resultado físico de una acción define las condiciones iniciales de la siguiente.
 
-El entrenamiento se apoya en el dataset acvlab/ABot-World-Explorer-500h y en anotaciones generadas por PhysTracer, que identifica y etiqueta clips que preservan vínculos de causalidad física (colisiones, caídas, contacto con superficies). La innovación EventAlign vincula cada prompt local a su intervalo temporal en los latentes de vídeo, de modo que los eventos introducidos por lenguaje surten efecto en el momento correcto sin detener el rollout. El escalado del conjunto de entrenamiento de 150K a 1,2M de ejemplos multiplicó por más de dos la Physical Score (32,43 → 68,07). No se detalla en la información disponible el volumen total de tokens, la composición completa del dataset ni si se aplicaron fases de RLHF o DPO.
+El entrenamiento se apoya en el dataset `acvlab/ABot-World-Explorer-500h` (500 horas), con anotaciones generadas por PhysTracer, un componente que localiza y etiqueta clips que preservan los vínculos causales entre acciones (colisiones, caídas, contacto con superficies). No se detalla en la información disponible el número exacto de tokens de vídeo, la composición completa del dataset ni si se aplicaron etapas de RLHF o DPO. Tampoco se especifican innovaciones de inferencia como decodificación especulativa; la propuesta técnica diferencial es el condicionamiento causal sobre el dataset anotado.
 
 ## Capacidades
 
-- Generación de vídeo causal en streaming a partir de imagen y texto (TI2V), con control de personaje mediante teclado.
-- Control por prompt de lenguaje con Prompt Switch: introducción de nuevos eventos durante el rollout sin interrumpir la generación.
-- Simulación de física interactiva: colisiones, caídas y contacto con superficies coherentes gracias al entrenamiento con Chain of Causation.
-- Persistencia de cambios en la escena: las modificaciones introducidas en una interacción se propagan a interacciones posteriores.
-- Streaming de vídeo a 21 FPS en una RTX 5090 (variante Iris de 5B).
-- Decodificación en streaming con FantasyDecoder, con reutilización de características entre chunks.
-- Soporte de prompts en chino e inglés.
-- No se documentan en la información disponible capacidades de tool calling, agentes, audio ni visión más allá de la condición de imagen inicial.
+- Generación de vídeo condicionada por imagen y por acción (pipeline `ci2v`), orientada a interacción en tiempo real.
+- Predicción de evolución física de escenas: colisiones, caídas y contacto con superficies, reforzada por el entrenamiento con CoC.
+- Encadenamiento multi-paso de estados: la salida de un paso alimenta el siguiente, lo que permite simulaciones interactivas continuas.
+- Modelo de mundo para agentes y entornos simulados (world modeling), no un chatbot de texto.
+- Soporte de idiomas zh y en en el condicionamiento textual, según las etiquetas de la model card.
+- No se documentan en la información disponible capacidades de tool calling, function calling ni razonamiento textual multi-paso.
 
 ## Casos de uso
 
-- Prototipado de videojuegos interactivos: el modelo permite generar en tiempo real el vídeo de respuesta a las pulsaciones de teclado del jugador, con 21 FPS en una RTX 5090, lo que sirve para validar mecánicas antes de producir assets definitivos.
-- Simulación física para robótica y planificación: al mantener cadenas de causalidad entre acciones, puede usarse para generar rollouts sintéticos donde una colisión o un contacto condiciona el estado siguiente, útiles para entrenar políticas o verificar modelos de dinámica.
-- Creación de mundos virtuales controlables por lenguaje: con Prompt Switch se pueden introducir eventos (por ejemplo, la aparición de un obstáculo) durante la generación sin reiniciar la secuencia, lo que encaja en herramientas de autoría narrativa interactiva.
-- Generación de datos sintéticos para entrenamiento de modelos de vídeo: el pipeline permite producir clips anotados con causalidad física a gran escala, aprovechando la coherencia temporal que aporta FantasyDecoder.
-- Demos y experiencias web en tiempo real: la decodificación en streaming con 8,26× de throughput frente al decodificador nativo facilita servir vídeo generado en vivo desde una única GPU consumer.
-- Investigación en world models: la combinación de CoC, PhysTracer y EventAlign ofrece una base reproducible (Apache 2.0) para estudiar cómo el escalado de datos afecta a la consistencia física, con una métrica publicada (Physical Score) para comparar variantes.
+- Simulación interactiva de entornos físicos: el modelo predice el siguiente estado visual tras una acción del agente, lo que permite construir bucles de simulación donde cada paso condiciona el siguiente gracias al entrenamiento CoC.
+- Generación de vídeo para robótica y planificación: sirve como modelo de mundo para predecir consecuencias visuales de acciones antes de ejecutarlas en un entorno real, reduciendo el coste de prueba y error.
+- Prototipado de videojuegos y entornos 3D: genera secuencias de vídeo reactivas a la entrada del usuario para validar mecánicas de interacción sin motor gráfico completo.
+- Investigación en física de escenas: permite estudiar la coherencia de colisiones y caídas generadas, usando el dataset 500h como referencia de evaluación.
+- Creación de contenido audiovisual condicionado: partiendo de una imagen de referencia y una secuencia de acciones, produce clips coherentes temporalmente para previsualización.
+- Evaluación de modelos de mundo: al estar disponible en `diffusers` con pesos safetensors y licencia Apache 2.0, se integra en pipelines de investigación para comparar consistencia física frente a otros generadores de vídeo.
+- Docencia y divulgación: demos interactivas de generación de vídeo causal en tiempo real con infraestructura de GPU de gama alta.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor |
-|---|---|
-| Physical Score (Iris, 150K ejemplos) | 32,43 |
-| Physical Score (Iris, 1,2M ejemplos) | 68,07 |
-| Physical Score (Halo, 150K ejemplos) | 41,50 |
-| Physical Score (Halo, 1,2M ejemplos) | 84,32 |
-| FPS de streaming (Iris, 5B, RTX 5090) | 21 |
-| Throughput de decodificación (FantasyDecoder vs. decodificador nativo Wan2.2, 480p, 22 frames) | 8,26× |
-| Mejora de PSNR (FantasyDecoder) | +0,79 dB |
-| Reducción de parpadeo temporal (FantasyDecoder) | 13,9 % |
-
-No se han publicado en la información disponible resultados de benchmarks estándar de vídeo (FVD, VBench u otros) ni comparaciones con modelos de la misma categoría.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repo pesa 27,8 GB en safetensors, por lo que en precisión completa se requiere al menos ese orden de memoria, y menos con cuantización (no documentada).
-- GPU recomendadas: RTX 5090 para la variante Iris de 5B (21 FPS documentados); NVIDIA B200 para la variante Halo de 30B a 480p (24 FPS); cuatro B200 para Halo a 720p.
-- Cabe en GPU consumer: sí, al menos la variante Iris de 5B en una RTX 5090 según la model card.
-- Opciones de despliegue: código y utilidades del repositorio github.com/amap-cvlab/ABot-World, con pesos en formato diffusers; descarga vía `hf download` o `modelscope download`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusión de vídeo).
-- Latencia y throughput: 21 FPS en streaming para Iris; el decodificador FantasyDecoder multiplica por 8,26 el throughput de decodificación respecto al nativo de Wan2.2.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con 5.270 millones de parámetros en safetensors, los pesos en precisión completa o bf16 ocupan aproximadamente 10,5 GB; el repositorio completo son 27,8 GB, lo que sugiere pesos en varias precisiones o componentes adicionales.
+- GPU recomendadas: no especificadas en la información disponible. Por tamaño, se requiere una GPU con al menos 16-24 GB de VRAM para bf16, y probablemente más para generación de vídeo con múltiples fotogramas.
+- Cabe en GPU de consumo: previsiblemente en RTX 4090 (24 GB) y modelos con 24 GB o más, aunque no está confirmado oficialmente.
+- Opciones de despliegue: librería `diffusers` (formato nativo del modelo). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a un modelo de difusión de vídeo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / resolución | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ABot-World 0.5 Iris (5B) | 5,27B | clips 480p, 22 frames; 21 FPS en RTX 5090 | Physical Score 68,07 (1,2M ejemplos) | Apache 2.0 | Hugging Face, ModelScope |
-| ABot-World 0.5 Halo (30B) | no disponible (30B según model card) | 480p en 1× B200, 720p en 4× B200; 24 FPS | Physical Score 84,32 (1,2M ejemplos); vídeo y audio sincronizado | no disponible en la información | Hugging Face, ModelScope |
-| ABot-World 0.5 Iris-BiT | no disponible | no disponible | no disponible | no disponible | Hugging Face, ModelScope |
-| Wan-AI/Wan2.2-TI2V-5B (base) | 5B (familia) | no disponible | no disponible | no disponible en la información | Hugging Face |
+| ABot-World 0.5 Iris | 5,27B | no disponible | Vídeo causal interactivo (ci2v) | Apache 2.0 | Hugging Face, ModelScope |
+| Wan2.2-TI2V-5B | 5B (aprox.) | no disponible | Texto-imagen-a-vídeo | no disponible en la información | Hugging Face (modelo base) |
+| ABot-World 0.5 Iris-BiT | no disponible | no disponible | Variante del mismo modelo | Apache 2.0 | Hugging Face, ModelScope |
 
-No se dispone de datos de benchmarks cruzados con modelos de otras familias (por ejemplo, generadores de vídeo interactivo de otros laboratorios) en la información proporcionada.
+La comparación con generadores de vídeo de propósito general no puede completarse con datos verificables en la información disponible; los únicos términos de comparación documentados son el modelo base Wan2.2-TI2V-5B y la variante Iris-BiT de la misma familia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no admite tool calling, agentes ni razonamiento multi-step textual; su salida es vídeo.
-- La Physical Score se mide con una métrica propia del proyecto, no con benchmarks estándar de la comunidad, lo que dificulta la comparación externa.
-- El control se limita a teclado y prompts de lenguaje en chino e inglés; no se documentan otros idiomas ni modalidades de entrada.
-- La longitud de contexto temporal (número máximo de frames coherentes) no está especificada; los ejemplos publicados son clips de 22 frames a 480p.
-- Riesgo de inconsistencias físicas y artefactos en interacciones no representadas en el dataset de entrenamiento (500h de exploración), con posible degradación en escenarios fuera de distribución.
-- No se documentan sesgos específicos ni evaluaciones de seguridad; al ser un modelo generativo de vídeo, puede producir contenido no deseado a partir de prompts.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las obligaciones derivadas del modelo base Wan2.2 y de los datasets utilizados.
-- El rendimiento en FPS depende del hardware citado (RTX 5090, B200); no se garantizan esas cifras en GPUs de gama inferior.
+- No se documentan sesgos conocidos en la información disponible; al entrenarse sobre un dataset propio de 500 horas, puede heredar sesgos de dominio y de las escenas capturadas.
+- Riesgo de alucinación física: aunque el entrenamiento CoC busca preservar la causalidad, no hay benchmarks publicados que cuantifiquen la fidelidad física en escenarios fuera de distribución.
+- Limitaciones de idioma: el condicionamiento textual solo está etiquetado para chino e inglés; otros idiomas no están garantizados.
+- Longitud de contexto temporal no publicada: no se conoce cuántos fotogramas o segundos puede mantener coherentes en un encadenamiento.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Wan2.2 y del dataset 500h, cuyas licencias no se detallan en la información proporcionada.
+- Es un modelo de difusión de vídeo, no un LLM: no soporta tool calling, agentes textuales ni razonamiento simbólico.
+- Requisitos de hardware elevados para generación de vídeo; no apto para entornos sin GPU de gama alta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/acvlab/ABot-World-0-5-5B-Iris
-- Modelo en ModelScope: https://modelscope.cn/models/amap_cvlab/ABot-World-0-5-5B-Iris
 - Variante Iris-BiT en Hugging Face: https://huggingface.co/acvlab/ABot-World-0-5-5B-Iris-BiT
-- Variante Iris-BiT en ModelScope: https://modelscope.cn/models/amap_cvlab/ABot-World-0-5-5B-Iris-BiT
-- Página del proyecto: https://amap-cvlab.github.io/ABot-World/
-- Estudio interactivo: https://abot-world.amap.com
+- Dataset 500h en Hugging Face: https://huggingface.co/datasets/acvlab/ABot-World-Explorer-500h
+- Dataset 4D en Hugging Face: https://huggingface.co/datasets/acvlab/ABot-World-Explorer-4D
+- Paper en arXiv: https://arxiv.org/abs/2612.05986
+- Paper en Hugging Face: https://huggingface.co/papers/2612.05986
 - Código en GitHub: https://github.com/amap-cvlab/ABot-World
-- Dataset ABot-World-Explorer-500h: https://huggingface.co/datasets/acvlab/ABot-World-Explorer-500h
-- Dataset ABot-World-Explorer-500h en ModelScope: https://modelscope.cn/datasets/amap_cvlab/ABot-World-Explorer-500h
-- Dataset ABot-World-Explorer-4D: https://huggingface.co/datasets/acvlab/ABot-World-Explorer-4D
-- Dataset ABot-World-Explorer-4D en ModelScope: https://modelscope.cn/datasets/amap_cvlab/ABot-World-Explorer-4D
-- Modelo base Wan2.2-TI2V-5B: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
+- Página del proyecto: https://amap-cvlab.github.io/ABot-World/
+- Studio: https://abot-world.amap.com
+- Reactor: https://go.reactor.inc/abot-halo
+- Modelo en ModelScope: https://modelscope.cn/models/amap_cvlab/ABot-World-0-5-5B-Iris
+- Variante Iris-BiT en ModelScope: https://modelscope.cn/models/amap_cvlab/ABot-World-0-5-5B-Iris-BiT
+- Dataset 500h en ModelScope: https://modelscope.cn/datasets/amap_cvlab/ABot-World-Explorer-500h
+- Dataset 4D en ModelScope: https://modelscope.cn/datasets/amap_cvlab/ABot-World-Explorer-4D

@@ -2,95 +2,95 @@
 
 ## Resumen
 
-Pi0.5 PAP policy — training-time RTC es una política robótica de inferencia publicada por el usuario myx160 en Hugging Face, derivada mediante fine-tuning completo del modelo base Physical-Intelligence/pi05_base. El modelo implementa control visomotor para un robot manipulador de dos brazos, tomando como entrada tres imágenes de cámara (hombro izquierdo alto, muñeca izquierda, muñeca derecha) y el estado de 14 articulaciones más dos pinzas, y produciendo trayectorias de acción absolutas en coordenadas del robot. Su rasgo distintivo es el uso de Real-Time Chunking (RTC) en tiempo de entrenamiento: el modelo aprende a respetar un prefijo de 12 acciones ya comprometidas y solo predice el postfijo de 12 acciones restantes sobre un horizonte fijo de 24 pasos.
+Pi05-pap-rtc es una política robótica de tipo vision-language-action (VLA) publicada por el usuario myx160, derivada mediante fine-tuning completo del modelo base Physical-Intelligence/pi05_base. El modelo está entrenado para controlar un robot manipulador de dos brazos con tres cámaras, recibiendo observaciones visuales y un prefijo de acciones ya comprometido, y generando un postfijo de acciones en coordenadas absolutas del robot. La innovación principal es el uso de RTC (real-time chunking) en tiempo de entrenamiento: el modelo aprende a mantener fijo un prefijo limpio de 12 pasos y predecir únicamente los 12 pasos siguientes, lo que facilita el despliegue en controladores que ya tienen un plan de acción en curso.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso real de despliegue de pi05 con JAX y Orbax fuera del ecosistema PyTorch, con un runtime vendorizado, tokenizador incluido y servidor WebSocket msgpack/NumPy listo para usar. Por otro, muestra una estrategia de entrenamiento orientada a la continuidad de ejecución en robots reales, donde el ejecutor no puede descartar acciones ya en curso y necesita que el modelo se adapte a un prefijo fijado.
+El modelo se distribuye como un release de inferencia completo en JAX, con pesos Orbax, normalización local al checkpoint, tokenizador incluido, dependencias fijadas mediante uv y un servidor WebSocket msgpack/NumPy compatible con OpenPI. No se trata de un modelo de propósito general ni de un LLM: es una política robótica especializada en un dataset concreto (myx160/pap_1112) y un robot concreto, y su uso fuera de ese entorno requiere recalibración y validación.
 
-El repositorio ocupa 12,4 GB e incluye pesos en formato Orbax (no safetensors ni GGUF), normalización local al checkpoint y un ejemplo sintético de validación. El checkpoint publicado en el momento de redactar esta ficha es `step-003000`, un punto intermedio de una tirada planificada de 30.000 pasos. No se han publicado resultados de benchmarks ni evaluaciones de éxito en tareas robóticas reales.
+Con 3.353.433.872 parámetros totalmente entrenables y un tamaño de repositorio de 164,1 GB, el modelo está pensado para despliegue en GPUs de datacenter (A100 80 GB durante el entrenamiento) y no para inferencia en hardware de consumo. La licencia es la de OpenPI, con restricciones que deben revisarse antes de cualquier uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer visomotor (pi05) con flujo de integración para generación de acciones; inferencia en JAX/Orbax |
-| Parametros totales | 3.353.433.872 (todos entrenables) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible como ventana de texto general; prompt de texto limitado a 200 tokens; horizonte de acción fijo de 24 pasos (12 prefijo + 12 postfijo) |
-| Tipos de cuantizacion | no disponible (pesos Orbax en BF16/FP32 según el esquema de entrenamiento; no se documentan cuantizaciones GGUF/AWQ) |
+| Arquitectura | Vision-language-action (VLA) basada en pi05, implementada en JAX/Orbax |
+| Parámetros totales | 3.353.433.872 (totalmente entrenables) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible; longitud máxima del prompt de texto: 200 tokens |
+| Tipos de cuantización | no disponible; el release se distribuye en BF16/FP32 (cómputo BF16, parámetros maestros FP32 en entrenamiento) |
 | Idiomas soportados | no disponible |
-| Licencia | runtime/OPENPI_LICENSE (licencia OpenPI) |
-| Formato de pesos | Orbax OCDBT (directorio `params/`), cargado por OpenPI/Orbax; no compatible con `AutoModel.from_pretrained` |
+| Licencia | runtime/OPENPI_LICENSE |
+| Formato de pesos | Orbax OCDBT (directorio params/), cargado por OpenPI/Orbax, no por AutoModel.from_pretrained |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la inicialización oficial pi05_base y se afina con 3.353.433.872 parámetros totalmente entrenables. La arquitectura es un transformer visomotor que procesa tres imágenes (`cam_left_high`, `cam_left_wrist`, `cam_right_wrist`) redimensionadas con padding a 224×224, junto con el estado del robot, y genera acciones mediante un esquema de integración de flujo (flow integration) con 10 pasos por defecto. La representación del robot es de 14 articulaciones de brazo seguidas de dos pinzas, con dimensión interna 32. Las acciones de brazo se predicen como delta respecto al estado actual de forma interna y se restauran a objetivos absolutos en la salida; las pinzas permanecen absolutas en todo el pipeline. El estado se normaliza y se discretiza dentro del prompt de texto de pi05, con un máximo de 200 tokens.
+El modelo parte de la inicialización oficial pi05_base y se somete a un fine-tuning completo de 30.000 pasos sobre el dataset myx160/pap_1112 (181 episodios, 47.629 frames). La arquitectura es la de pi05: un modelo vision-language-action que combina tres cámaras (cam_left_high, cam_left_wrist, cam_right_wrist) redimensionadas con padding a 224×224, una representación del robot de 14 articulaciones de brazo más dos pinzas (dimensión interna 32), y un horizonte de acción fijo de 24 pasos compuesto por 12 pasos de prefijo limpio más 12 pasos de postfijo predichos. La pérdida de entrenamiento se calcula únicamente sobre el postfijo.
 
-El entrenamiento se realizó con dos A100 de 80 GB en paralelismo de datos puro, batch global 96 (48 por GPU), recomputación de activaciones, cómputo en BF16 y parámetros maestros en FP32 con estado Adam. Se usó AdamW (beta1=0.9, beta2=0.95, epsilon=1e-8, weight decay=1e-10, recorte global de gradiente 1.0), warmup de 1.000 pasos hasta 2.5e-5 y decaimiento coseno hasta 2.5e-6 en el paso 30.000. El conjunto de datos es myx160/pap_1112, con 181 episodios y 47.629 fotogramas. EMA desactivado. La innovación clave es el RTC en tiempo de entrenamiento: la pérdida se calcula solo sobre el postfijo de 12 acciones, manteniendo fijo el prefijo de 12 acciones comprometidas durante todo el muestreo, lo que alinea el entrenamiento con la ejecución real en bucle cerrado.
+El entrenamiento se realizó en dos A100 80 GB con paralelismo de datos puro, batch global 96 (48 por GPU), recomputación de activaciones, cómputo BF16, parámetros maestros y estado Adam en FP32, EMA desactivado y optimizador AdamW (beta1=0,9, beta2=0,95, epsilon=1e-8, weight decay=1e-10, clipping global de gradiente 1,0). El learning rate hace warmup de 1.000 pasos hasta 2,5e-5 y decae con coseno hasta 2,5e-6 en el paso 30.000. Las acciones de brazo se representan internamente como delta respecto al estado actual y se restauran a objetivos absolutos en la salida; las acciones de pinza permanecen absolutas. El estado se discretiza en el prompt de texto tras normalización, con longitud máxima de 200 tokens. La innovación destacable es el RTC en tiempo de entrenamiento: el prefijo de 12 pasos se mantiene fijo durante el muestreo y el ejecutor solo añade el postfijo devuelto en los índices temporales correspondientes.
 
 ## Capacidades
 
-- Control visomotor de robot manipulador bimanual a partir de tres cámaras y estado propioceptivo de 14 articulaciones más dos pinzas.
-- Generación de trayectorias de acción absolutas con horizonte fijo de 24 pasos (12 de prefijo fijo y 12 de postfijo predicho).
-- Condicionamiento a un prefijo de acción comprometido (RTC), lo que permite continuidad de ejecución sin descartar comandos ya enviados al robot.
-- Integración de flujo configurable (por defecto 10 pasos) para el muestreo de acciones.
-- Normalización local al checkpoint: cada release incluye sus propias estadísticas en `assets/`, lo que permite cargar versiones sin depender del workspace de entrenamiento.
-- Servidor WebSocket msgpack/NumPy con endpoint `/healthz` y metadatos de política al conectar, más cliente de ejemplo.
-- Carga de política mediante API pública `load_policy` / `load_request` del paquete `pap_runtime`.
-- Inferencia local tras la descarga, incluida la tokenización; no requiere acceso a GCS ni a los datos de entrenamiento.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión general, audio ni modo thinking.
+- Generación de acciones robóticas absolutas para un manipulador de dos brazos con 14 articulaciones y dos pinzas.
+- Procesamiento de tres flujos visuales simultáneos (cámara alta izquierda y dos cámaras de muñeca).
+- Condicionamiento por estado del robot discretizado en el prompt de texto (máximo 200 tokens).
+- Predicción de postfijo de 12 pasos manteniendo fijo un prefijo de 12 pasos ya comprometido (RTC en tiempo de entrenamiento).
+- Integración mediante servidor WebSocket msgpack/NumPy con endpoint /healthz y metadatos de política al conectar.
+- Inferencia con 10 pasos de integración de flujo por defecto (configurable mediante seed).
+- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni razonamiento simbólico; es una política robótica especializada.
 
 ## Casos de uso
 
-- Ejecución en bucle cerrado sobre robot real: el modelo recibe el prefijo de 12 acciones ya comprometidas por el ejecutor y devuelve solo el postfijo de 12 acciones nuevas, lo que evita discontinuidades cuando el controlador no puede cancelar comandos en curso. Es el caso de uso central del repositorio.
-- Manipulación bimanual con agarre: al modelar 14 articulaciones y dos pinzas con rangos de comando empíricos, encaja en tareas de pick-and-place, ensamblaje ligero o manipulación de objetos que requieran coordinación de ambos brazos.
-- Política de imitación sobre un dataset propio: el repositorio documenta el pipeline completo (181 episodios, 47.629 fotogramas) y las estadísticas de normalización, lo que sirve como plantilla para afinar pi05_base con datos propios de un robot concreto.
-- Servicio de inferencia remoto: el servidor WebSocket msgpack/NumPy permite separar el equipo de control del robot del equipo con GPU, enviando observaciones y recibiendo acciones por red local.
-- Validación de integración en CI: el script `smoke_infer.py` y `verify_preprocessing.py` permiten comprobar que el entorno, los pesos y el preprocesado cargan correctamente antes de desplegar en hardware.
-- Investigación en RTC: al publicar el checkpoint intermedio `step-003000` y planificar releases hasta `step-030000`, permite estudiar la evolución del rendimiento con el número de pasos de fine-tuning y comparar estrategias de prefijo comprometido.
-- Despliegue en una sola GPU: el runtime selecciona asignación CUDA bajo demanda y está pensado para un único dispositivo visible, lo que facilita probar la política en estaciones de trabajo con una GPU NVIDIA compatible.
+- Control de manipulación bimanual en laboratorio: el modelo recibe las tres cámaras y el estado articular y devuelve objetivos absolutos de 24 pasos, adecuado para tareas de pick-and-place sobre el mismo robot y dataset de entrenamiento.
+- Despliegue en controladores con planificación previa: al requerir un prefijo comprometido de 12 pasos, encaja en arquitecturas de control que ya mantienen una cola de acciones y solo necesitan el postfijo para completar el horizonte.
+- Investigación en políticas VLA: sirve como referencia reproducible de fine-tuning completo de pi05_base con hiperparámetros y dataset documentados.
+- Evaluación de RTC en tiempo de entrenamiento: permite comparar el comportamiento de un prefijo fijo frente a políticas que regeneran todo el horizonte en cada paso.
+- Servicio de inferencia remoto: el servidor WebSocket incluido permite separar el cómputo en una GPU de datacenter del controlador del robot en red local.
+- Pruebas de integración y CI: el ejemplo sintético offline y verify_preprocessing.py permiten validar la carga de pesos y el pipeline de preprocesado sin robot ni datos de entrenamiento.
+- Reentrenamiento sobre nuevos datasets: la receta (AdamW, batch 96, 30.000 pasos, BF16 con maestros FP32) es reutilizable para adaptar la política a otras tareas del mismo robot.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que el ejemplo incluido es sintético, no realiza actuación sobre robot y sus resultados constituyen una prueba de carga e interfaz, no una evaluación de éxito en tareas. `runtime/validation.json` recoge la validación del release, pero no se detallan métricas de tarea en la información proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que el ejemplo sintético es una prueba de carga e interfaz, no una evaluación de éxito en tareas robóticas, y que la validación de runtime registrada corresponde al paso 3.000, no al checkpoint step-030000 publicado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 3.353.433.872 parámetros, en BF16 los pesos ocupan aproximadamente 6,7 GB, a lo que hay que sumar activaciones, tres imágenes a 224×224 y el estado del runtime JAX; el entrenamiento se hizo con A100 de 80 GB, pero la inferencia está pensada para un solo dispositivo.
-- GPU recomendadas: no se especifican modelos concretos. El runtime fija wheels de CUDA 12 y requiere un driver NVIDIA compatible; el ejemplo se ejecuta con `CUDA_VISIBLE_DEVICES=0`.
-- ¿Cabe en GPU de consumo? No se confirma en la información disponible. Por tamaño de pesos en BF16 sería teóricamente posible en GPUs de 16-24 GB, pero no hay validación publicada ni cuantizaciones documentadas que lo garanticen.
-- Opciones de despliegue: runtime propio basado en JAX/Orbax con `uv` y Python 3.11; servidor WebSocket msgpack/NumPy incluido (`runtime/serve.py`) y cliente de ejemplo. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y el formato Orbax no es compatible con `AutoModel.from_pretrained`.
-- Latencia y throughput: no disponibles. El autor advierte que la primera petición incluye compilación JIT y recomienda calentar con una petición offline antes de medir latencia.
-- Sistema operativo: Linux x86_64, Python 3.11, `uv` y driver NVIDIA compatible con las wheels CUDA 12 fijadas.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 3.353 millones de parámetros, en BF16 los pesos ocupan aproximadamente 6,7 GB, pero el release completo (164,1 GB) incluye múltiples artefactos y el runtime JAX puede requerir memoria adicional para compilación y buffers.
+- GPU de entrenamiento: 2× A100 80 GB (documentado).
+- GPU recomendadas para inferencia: A100 o H100 por compatibilidad con los wheels CUDA 12 fijados; no se documenta soporte en GPUs de consumo.
+- ¿Cabe en GPU de consumo?: no confirmado; el entorno exige Linux x86_64, Python 3.11 y driver NVIDIA compatible con CUDA 12, y selecciona una única GPU visible.
+- Opciones de despliegue: runtime propio basado en uv con JAX (JAX_PLATFORMS=cpu para verificación), servidor WebSocket msgpack/NumPy de OpenPI (runtime/serve.py) y cliente de ejemplo (runtime/client_example.py). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la model card advierte que la primera petición incluye compilación JIT y recomienda calentar con una petición offline antes de medir.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / horizonte | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| myx160/pi05-pap-rtc | 3.353.433.872 | 24 pasos de acción (12 prefijo + 12 postfijo) | Fine-tuning de pi05 con RTC en entrenamiento, JAX/Orbax | OpenPI (runtime/OPENPI_LICENSE) | Hugging Face, checkpoint step-003000 |
-| Physical-Intelligence/pi05_base | no disponible en la información | no disponible | Modelo base visomotor pi05 | no disponible en la información | Hugging Face |
-| Otros modelos robóticos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| myx160/pi05-pap-rtc | 3.353.433.872 | no disponible (prompt máx. 200 tokens) | runtime/OPENPI_LICENSE | Hugging Face, release JAX/Orbax |
+| Physical-Intelligence/pi05_base | no disponible en la información | no disponible | no disponible en la información | Hugging Face (modelo base) |
+| Otras políticas VLA comparables | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas en la información proporcionada, por lo que la comparación cuantitativa de rendimiento no está disponible.
+No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El checkpoint publicado (`step-003000`) es intermedio: representa 3.000 de los 30.000 pasos planificados, por lo que su rendimiento puede ser inferior al de releases posteriores.
-- No hay evaluación de éxito en tareas robóticas reales; el ejemplo incluido es sintético y no ejecuta actuación sobre robot.
-- El prefijo de 12 acciones es obligatorio y debe estar en coordenadas absolutas del robot; el ejecutor solo debe añadir el postfijo devuelto en los índices temporales correspondientes. Un uso incorrecto del prefijo invalida la inferencia.
-- Los rangos de las pinzas son empíricos (`[0.000015554427591268905, 5.400000095367432]`) y no una calibración física; la normalización del estado es independiente y cada release incluye sus propias estadísticas.
-- El formato Orbax OCDBT exige mantener la estructura del directorio `params/` y no es cargable con `AutoModel.from_pretrained`; requiere el runtime OpenPI/Orbax incluido.
-- La licencia es la OpenPI incluida en `runtime/OPENPI_LICENSE`; deben revisarse sus términos antes de cualquier uso comercial, ya que la información disponible no detalla restricciones adicionales.
-- No se documentan idiomas soportados ni sesgos conocidos; el prompt de texto está limitado a 200 tokens y el estado se discretiza dentro de él.
-- La primera petición incluye compilación JIT, lo que puede distorsionar mediciones de latencia si no se calienta el servidor.
-- El repositorio no publica cuantizaciones ni métricas de throughput, lo que limita la planificación de capacidad en producción.
+- Es una política especializada en un robot y dataset concretos (myx160/pap_1112, 181 episodios, 47.629 frames); su generalización fuera de ese entorno no está validada.
+- Requiere un prefijo de 12 pasos comprometido en coordenadas absolutas del robot; no funciona como política autónoma sin ese contrato de interfaz.
+- El rango de las pinzas ([0,000015554427591268905, 5,400000095367432]) es un rango empírico de comandos, no una calibración física; debe validarse en el robot real.
+- La validación de runtime registrada corresponde al paso 3.000; el checkpoint step-030000 no ha sido revalidado con inferencia completa en GPU.
+- El ejemplo incluido es sintético y no ejecuta actuación robótica; no constituye una evaluación de éxito de tarea.
+- No se documentan sesgos, comportamiento multilingüe ni riesgos de alucinación en el sentido de LLM; el riesgo principal es la ejecución de acciones incorrectas en el robot.
+- La licencia runtime/OPENPI_LICENSE debe revisarse antes de uso comercial; no se especifican aquí sus términos.
+- El formato Orbax OCDBT no es compatible con AutoModel.from_pretrained; requiere el stack OpenPI/Orbax y mantener la estructura de params/.
+- El repositorio es de 164,1 GB y las dependencias están fijadas (uv.lock); actualizar dependencias no está soportado por el autor.
+- No se documenta soporte para cuantización, lo que limita el despliegue en hardware de menor capacidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/myx160/pi05-pap-rtc
+- Hugging Face: https://huggingface.co/myx160/pi05-pap-rtc
 - Modelo base: https://huggingface.co/Physical-Intelligence/pi05_base
-- Dataset de entrenamiento: https://huggingface.co/datasets/myx160/pap_1112
-- Licencia OpenPI: https://huggingface.co/myx160/pi05-pap-rtc/blob/main/runtime/OPENPI_LICENSE
-- Registro de releases: https://huggingface.co/myx160/pi05-pap-rtc/blob/main/releases.json
-- Interfaz del robot: https://huggingface.co/myx160/pi05-pap-rtc/blob/main/INTERFACE.md
-- Validación del release: https://huggingface.co/myx160/pi05-pap-rtc/blob/main/runtime/validation.json
-- Ejemplos de entrada y salida: https://huggingface.co/myx160/pi05-pap-rtc/tree/main/runtime/examples
+- Dataset: https://huggingface.co/datasets/myx160/pap_1112
+- Releases del repositorio: https://huggingface.co/myx160/pi05-pap-rtc/blob/main/releases.json
+- Interfaz: https://huggingface.co/myx160/pi05-pap-rtc/blob/main/INTERFACE.md
+- Validación de runtime: https://huggingface.co/myx160/pi05-pap-rtc/blob/main/runtime/validation.json
+- Información del checkpoint: https://huggingface.co/myx160/pi05-pap-rtc/blob/main/checkpoint_info.json
+- Ejemplos de runtime: https://huggingface.co/myx160/pi05-pap-rtc/tree/main/runtime/examples
+- Licencia: https://huggingface.co/myx160/pi05-pap-rtc/blob/main/runtime/OPENPI_LICENSE

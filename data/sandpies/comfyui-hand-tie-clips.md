@@ -2,81 +2,84 @@
 
 ## Resumen
 
-Hand Tie Clips (anteriormente ComfyUI-H3-Ref-Chain) es un paquete de nodos personalizados para ComfyUI, desarrollado por el usuario sandpies. No se trata de un modelo de IA en sí, sino de una herramienta de orquestación que facilita la generación de vídeos mediante el modelo MiniMax H3 Reference-to-Video. El paquete permite planificar tomas, gestionar imágenes de referencia, encadenar múltiples segmentos de vídeo con continuidad y optimizar el flujo de trabajo en ComfyUI.
+Hand Tie Clips es un conjunto de nodos personalizados para ComfyUI, desarrollado por el usuario sandpies, que actúa como capa de orquestación sobre el modelo de generación de vídeo MiniMax H3. No se trata de un modelo de pesos en sí, sino de una herramienta de flujo de trabajo que permite encadenar múltiples generaciones de vídeo (hops) de entre 5 y 15 segundos cada una, manteniendo coherencia de identidad y continuidad visual entre tomas. El repositorio tiene un tamaño de 0,2 GB y acumula 129 descargas y 13 me gusta.
 
-Su relevancia radica en que simplifica un proceso complejo: la creación de vídeos coherentes y de larga duración a partir de referencias visuales y un guion estructurado. Incluye un editor visual, caché por segmento, y compatibilidad con el paquete opcional ComfyUI-H3-Motion-Context para mejorar la continuidad entre tomas. Está diseñado para usuarios de ComfyUI que ya trabajan con checkpoints ref2va de MiniMax H3.
+La propuesta central es la generación de vídeo multi-toma a partir de un único nodo: el usuario redacta tarjetas de plano, gestiona imágenes de referencia y voces sobre un carril visual, y puede bloquear o repetir tomas individuales desde una caché sin pérdida. Incluye funcionalidades de intercambio guiado de personaje y cabeza, así como reescalado hasta 2 MP. La licencia es MIT y la librería declarada es minimax-h3, con pipeline de image-to-video.
+
+Es relevante para creadores que necesitan producir piezas de vídeo de varios minutos con continuidad narrativa (videoclips, cortometrajes, selfies caminando) sin cortes ni saltos de identidad entre planos, algo que los modelos de vídeo de clip único no resuelven por sí solos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Paquete de nodos para ComfyUI (no es un modelo de IA) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (interfaz en ingles, prompts en cualquier idioma que soporte MiniMax H3) |
-| Licencia | no disponible |
-| Formato de pesos | Codigo Python (nodos personalizados) |
+| Arquitectura | No disponible (nodos de orquestación sobre MiniMax H3; no es un modelo de pesos propio) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | MIT |
+| Formato de pesos | No disponible (repositorio de código y nodos; 0,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-Este paquete no es un modelo entrenado, sino una coleccion de nodos de ComfyUI escritos en Python. Su funcion es orquestar el modelo MiniMax H3 Reference-to-Video, que es un modelo de generacion de video por difusion. El paquete gestiona la entrada de un plan de tomas en JSON, imagenes de referencia, y la generacion secuencial de segmentos de video (hops). Cada hop utiliza el modelo MiniMax H3 con la guia de referencia, y los hops posteriores pueden usar el latente AV del hop anterior mediante el paquete opcional ComfyUI-H3-Motion-Context para mantener coherencia temporal.
+No se dispone de información sobre arquitectura de red neuronal, datos de entrenamiento, número de tokens ni procesos de RLHF o DPO, ya que este repositorio no contiene un modelo entrenado sino nodos de ComfyUI que envuelven el modelo MiniMax H3. La arquitectura funcional del proyecto se organiza en pestañas de interfaz: SCRIPT (modos Simple y Shots), REFS (etiquetas @ y modificación de referencias), TIMELINE (tablero de retakes), MEDIA (clips, voces y lip-sync) y WRITE (asistente de borrador con servidor local compatible con OpenAI). Destaca el uso de una caché sin pérdida para permitir repeticiones selectivas de tomas individuales sin regenerar el resto de la secuencia.
 
-No se dispone de informacion sobre el entrenamiento del modelo subyacente, ya que el paquete solo actua como interfaz. El codigo del paquete no incluye pesos ni datos de entrenamiento.
+La innovación técnica principal es el encadenamiento multi-hop con control de uniones: el sistema permite inspeccionar los fotogramas exactos de la unión entre tomas y bloquear las que se desean conservar. También incorpora un archivo de audio maestro que fija el lip-sync a lo largo de toda la pieza y un modo de reescalado en segunda pasada hasta 2 MP.
 
 ## Capacidades
 
-- Generacion de video por segmentos (hops) con MiniMax H3 Reference-to-Video.
-- Planificacion de tomas mediante un `shot_plan` en JSON, donde cada toma corresponde a un hop.
-- Gestion de imagenes de referencia con etiquetas estables (`@tags`) agrupadas por sujetos.
-- Directivas por toma (union, camara, encuadre, ritmo, cola) compiladas en prosa para el prompt.
-- Caché por hop (lossless) que permite re-generar un solo segmento sin re-renderizar todo el clip.
-- Editor visual en el nodo con tarjetas y plantillas, en lugar de JSON en un textarea.
-- Modo simple que mantiene el flujo de trabajo de un solo prompt.
-- Compatibilidad con el paquete ComfyUI-H3-Motion-Context para guiar hops posteriores con el latente AV del hop anterior.
-- Fallback a `MiniMaxH3AddGuide` estandar si Motion-Context no esta instalado.
-- Soporte de voz como referencia en cada hop.
-- Alias de nodos antiguos para compatibilidad con workflows preexistentes.
+- Generación de vídeo multi-toma encadenado a partir de un solo nodo, con tomas de 5 a 15 segundos cada una.
+- Modo Simple para prompts estándar de MiniMax H3 (ref2va / t2va de 6 campos) o prosa libre, con segunda pasada de reescalado.
+- Modo Shots para redactar tarjetas de plano por hop con control de cámara, encuadre, ritmo y uniones.
+- Gestión de hasta 9 imágenes de referencia de personaje o escenario con etiquetas estables, numeración de sujeto y topes de megapíxeles por foto.
+- Programación de referencias por hop (rides hops) y clips de voz por personaje sin cadenas de Load Image.
+- Tablero de retakes con bloqueo de tomas y repetición selectiva desde caché sin pérdida.
+- Carga de fotograma inicial, hasta 3 vídeos de referencia, 3 clips de timbre de voz, música de fondo con auto-ducking y archivo de audio maestro para lip-sync global.
+- Intercambio guiado de personaje y cabeza (character/head swaps).
+- Asistente de borrador WRITE (experimental) que conecta con servidores locales compatibles con OpenAI (nInfer, LM Studio, llama.cpp) para proponer películas, redactar tarjetas de plano y editar hops individuales.
+- Compatibilidad con Classic LiteGraph y ComfyUI Vue Nodes 2.0.
 
 ## Casos de uso
 
-- Produccion de video publicitario: un equipo creativo puede escribir un plan de tomas en JSON, subir imagenes de referencia del producto y generar un video de varios segmentos con coherencia visual, sin necesidad de editar manualmente cada transicion.
-- Creacion de contenido para redes sociales: un creador puede generar clips de 5 segundos encadenados para formar un video mas largo, usando la funcion de cache para re-roll de un solo segmento sin re-renderizar todo.
-- Prototipado rapido de storyboards: un director puede convertir un storyboard en imagenes a un video animado preliminar, usando las directivas de camara y encuadre para controlar la narrativa visual.
-- Generacion de video con continuidad de personaje: al mantener la voz como referencia y las imagenes de identidad en el primer hop, se puede producir un video donde un personaje aparece de forma consistente a lo largo de varios segmentos.
-- Automatizacion de pipelines de video en ComfyUI: integrado en un flujo de trabajo existente con LoRAs, ajustes de atencion y low-VRAM, permite generar videos de forma reproducible y con control fino.
-- Educacion y tutoriales: un instructor puede crear videos explicativos con transiciones suaves entre tomas, usando el editor visual para ajustar directivas sin tocar JSON.
+- Videoclips musicales de una sola toma: el archivo de audio maestro fija el lip-sync durante toda la pieza y el encadenamiento multi-hop permite cubrir varios minutos sin cortes visibles, como demuestra el ejemplo de 2:03 incluido en la model card.
+- Cortometrajes narrativos con continuidad de personaje: las hasta 9 imágenes de referencia con etiquetas estables y la programación por hop mantienen la identidad del personaje entre planos de distinto encuadre y localización.
+- Selfies caminando y planos subjetivos largos: el ejemplo de 65 segundos en una toma con reescalado muestra la capacidad de mantener coherencia en movimientos de cámara continuos.
+- Escenas con cambio de localización: el ejemplo de dos personas de 52 segundos que transita de calle a paseo marítimo y a banco ilustra el uso para secuencias que requieren continuidad espacial entre ubicaciones.
+- Producción iterativa con control de calidad: el tablero de retakes permite bloquear las tomas aprobadas y repetir solo la defectuosa desde caché, lo que reduce coste y tiempo en flujos de posproducción.
+- Doblaje y sincronización de voz: los clips de timbre de voz por personaje y el lip-sync global facilitan escenas dialogadas o narradas con varias voces.
+- Intercambio de personaje en material existente: los swaps guiados de personaje y cabeza sirven para sustituir protagonistas en tomas ya generadas sin regenerar la secuencia completa.
+- Previsualización y borrador asistido: el asistente WRITE, conectado a un servidor local, permite esbozar la estructura de planos antes del render final.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El rendimiento depende del modelo MiniMax H3 subyacente y del hardware utilizado, no del paquete en si.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No hay requisitos especificos para el paquete, ya que no contiene modelos ni pesos.
-- Los requisitos reales vienen del modelo MiniMax H3 y de ComfyUI. Se recomienda una GPU con al menos 16 GB de VRAM para inferencia de video, aunque el paquete incluye un nodo "MiniMax H3 Low VRAM" para reducir el consumo.
-- El paquete se ejecuta como nodos de ComfyUI, por lo que requiere una instalacion funcional de ComfyUI con los componentes de MiniMax H3 (checkpoint ref2va, VAE de video y audio, text encoder).
-- Para usar `cache_hops` con ffmpeg, se necesita ffmpeg en el PATH del sistema.
-- Opciones de despliegue: se integra en ComfyUI, que puede ejecutarse en una maquina local o en un servidor con GPU. No se proporcionan datos de latencia o throughput.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; dependerá del modelo MiniMax H3 subyacente y de su cuantización, no de estos nodos.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: ComfyUI (Classic LiteGraph y Vue Nodes 2.0); el asistente WRITE requiere un servidor local compatible con OpenAI como nInfer, LM Studio o llama.cpp.
+- Latencia y throughput: no disponibles.
+- Espacio en disco: el repositorio ocupa 0,2 GB, sin contar los pesos del modelo MiniMax H3 que deben obtenerse por separado.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado paquetes de nodos comparables en la informacion proporcionada. El paquete es especifico para MiniMax H3 y no existe una alternativa directa documentada.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (nodos de orquestación multi-toma para generación de vídeo).
 
 ## Limitaciones y advertencias
 
-- Depende completamente del modelo MiniMax H3 y de sus requisitos de licencia y hardware. El paquete no incluye el modelo.
-- Requiere un checkpoint ref2va (o hybrid ref2va); los checkpoints fl2va no son compatibles.
-- La calidad del video resultante depende de la calidad de las imagenes de referencia y del plan de tomas.
-- El paquete no es un "seamless-chain pack": no incluye script de airlock ni Motion-Context por defecto, por lo que las uniones entre hops pueden mostrar costuras visibles.
-- La licencia del paquete no esta especificada, por lo que se desconoce si permite uso comercial.
-- El paquete esta en una fase temprana (descargas 0, likes 0) y podria tener errores no documentados.
-- La interfaz del editor se sirve desde una extension de navegador; un cache desactualizado puede impedir que la UI se monte correctamente.
+- No es un modelo de pesos: requiere el modelo MiniMax H3 y ComfyUI para funcionar; el repositorio solo contiene nodos y utilidades.
+- El asistente WRITE está marcado como trabajo en curso y experimental; no es un piloto automático totalmente desatendido y requiere revisión humana.
+- El modo hand_tie de 10 hops aparece como retirado en la model card, lo que sugiere cambios de API o de flujo entre versiones.
+- Los idiomas soportados no están declarados; la interfaz y la documentación están en inglés.
+- No se han publicado datos de sesgos, tasas de alucinación visual ni métricas de calidad objetivas.
+- La licencia MIT cubre el código del repositorio, pero el uso comercial del modelo MiniMax H3 subyacente puede estar sujeto a sus propias condiciones, no especificadas aquí.
+- El repositorio tiene un volumen de adopción reducido (129 descargas, 13 me gusta), por lo que la comunidad y el soporte son limitados.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips
-- Repositorio en GitHub (espejo): https://github.com/dntpi/ComfyUI-Hand-Tie-Clips
-- Paquete opcional ComfyUI-H3-Motion-Context: https://github.com/NikoDemon80/ComfyUI-H3-Motion-Context
-- Guia de autor (PROMPTING.md): mencionada en la model card, no se proporciona URL directa.
+- Demostración interactiva de la interfaz: https://sandpies.github.io/ComfyUI-Hand-Tie-Clips/demo.html
+- Repositorio GitHub (referenciado en las imágenes): https://github.com/sandpies/ComfyUI-Hand-Tie-Clips

@@ -2,109 +2,91 @@
 
 ## Resumen
 
-Keepsake models no es un unico modelo, sino una coleccion de cuatro modelos de restauracion de imagen reexportados a ExecuTorch 1.4 por Joshua Peddle para su uso dentro de Keepsake, una aplicacion de restauracion de fotos que funciona de forma local en el telefono. Cada archivo `.pte` es una conversion sin reentrenamiento de un modelo abierto ya publicado (Real-ESRGAN, Bringing Old Photos Back to Life, LaMa y DDColor), de modo que las redes y los pesos son identicos a los originales; solo cambian las operaciones para que el runtime de ExecuTorch las pueda ejecutar.
+Keepsake models es un repositorio de pesos convertidos a ExecuTorch publicado por Joshua Peddle que contiene los cuatro modelos de visión por computador utilizados por Yesteryear, una aplicación privada de restauración de fotografías. No se trata de un modelo de lenguaje ni de un modelo entrenado por el autor: cada fichero es una reexportación sin reentrenamiento de un modelo abierto ya publicado (Real-ESRGAN, Bringing Old Photos Back to Life, LaMa y DDColor), transformada para ejecutarse en el dispositivo mediante ExecuTorch 1.4.
 
-El repositorio cubre las cuatro fases tipicas de un pipeline de restauracion fotografica: deteccion de rayones y roturas (`bopbtl_scratch_t384`, 384 px), relleno de las zonas danadas (`lama_big_t512`, 512 px), superresolucion 4x (`realesrgan_x4v3_t256`, 256 px) y colorizacion (`ddcolor_paper_tiny_t512`, 512 px). Todos los archivos se ejecutan en CPU/NPU del dispositivo movil, sin enviar la imagen a un servidor, lo que es el argumento central de privacidad de la aplicacion.
+El repositorio resuelve un problema concreto de ingeniería: llevar modelos de restauración de imagen a Android e iOS sin depender de servidores, con pesos en formato `.pte` optimizados para CPU (XNNPACK, float32) y para Core ML en iOS (float16). La relevancia actual está en que ejemplifica el flujo de conversión de modelos de visión a runtimes on-device, incluyendo una variante con cuantización int8 de pesos y activaciones dinámicas que reduce el tamaño de 150 MB a 38 MB.
 
-Su relevancia actual radica en que sirve como ejemplo practico de despliegue on-device con ExecuTorch: cada modelo tiene dos variantes, `*_xnnpack.pte` para Android (XNNPACK, CPU) y `*_coreml.pte` para iOS (Core ML, float16). El repositorio ocupa 0,9 GB en total y cuenta con 0 descargas y 0 likes en el momento de redactar esta ficha. La licencia es mixta (`license: other`), porque cada componente conserva la licencia de su modelo de origen.
+El tamaño total del repositorio es de 0,9 GB, la licencia es mixta (cada modelo conserva la licencia de su upstream: BSD-3-Clause, MIT y Apache-2.0) y no se dispone de información sobre idiomas ni sobre pipeline en Hugging Face. No es un modelo generativo de texto: es un conjunto de artefactos de inferencia para tareas de superresolución, detección de arañazos, inpainting y colorización.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Coleccion de cuatro redes neuronales convolucionales de restauracion de imagen (no es un unico modelo); reexportadas a ExecuTorch 1.4 |
-| Parametros totales | no disponible (no se detalla por modelo en la informacion proporcionada) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelos de imagen; operan sobre tiles de 256 px, 384 px y 512 px) |
-| Tipos de cuantizacion | Core ML: float16. XNNPACK (Android): no especificado en la informacion disponible |
-| Idiomas soportados | no aplica / no disponible (modelos de imagen, no procesan texto) |
-| Licencia | Mixta (`license: other`), agregada por componente: BSD-3-Clause, MIT y Apache-2.0 |
-| Formato de pesos | `.pte` (formato de programa de ExecuTorch); texto completo de licencias en `licenses/` |
-
-Desglose por componente del repositorio:
-
-| Archivo | Modelo de origen | Funcion | Resolucion de tile | Licencia upstream |
-|---|---|---|---|---|
-| `realesrgan_x4v3_t256_xnnpack.pte` / `_coreml.pte` | Real-ESRGAN general x4v3 | Superresolucion 4x | 256 px | BSD-3-Clause |
-| `bopbtl_scratch_t384_xnnpack.pte` / `_coreml.pte` | Bringing Old Photos Back to Life | Deteccion de rayones y roturas | 384 px | MIT |
-| `lama_big_t512_xnnpack.pte` / `_coreml.pte` | LaMa (big-lama) | Inpainting del dano | 512 px | Apache-2.0 |
-| `ddcolor_paper_tiny_t512_xnnpack.pte` / `_coreml.pte` | DDColor tiny | Colorizacion | 512 px | Apache-2.0 |
+| Arquitectura | Redes convolucionales y transformers de visión (una por tarea): Real-ESRGAN x4v3, detector de arañazos de Bringing Old Photos Back to Life, LaMa big-lama y DDColor tiny |
+| Parametros totales | no disponible (no se publica el recuento por modelo) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelos de imagen; ventanas de tiles de 256, 384 y 512 px) |
+| Tipos de cuantizacion | float32 (XNNPACK), float16 (Core ML) e int8 con activaciones cuantizadas dinámicamente (solo detector de arañazos) |
+| Idiomas soportados | no disponible (no procesa texto) |
+| Licencia | mixta: BSD-3-Clause (Real-ESRGAN), MIT (Bringing Old Photos Back to Life), Apache-2.0 (LaMa y DDColor); textos completos en `licenses/` y `LICENSE.md` |
+| Formato de pesos | `.pte` de ExecuTorch (variantes `_xnnpack`, `_xnnpack_int8` y `_coreml`) |
 
 ## Arquitectura y entrenamiento
 
-Cada componente es una red convolucional de vision ya existente y ampliamente utilizada en restauracion de imagen, no una arquitectura nueva. Real-ESRGAN general x4v3 se encarga del reescalado 4x por tiles de 256 px; el detector de rayones procede del proyecto Bringing Old Photos Back to Life y localiza rayones y roturas sobre ventanas de 384 px; LaMa (big-lama) rellena las zonas danadas sobre tiles de 512 px; y DDColor en su variante tiny aplica colorizacion a 512 px. Los pesos son los originales publicados por cada proyecto, sin reentrenamiento ni fine-tuning por parte del autor del repositorio.
+El repositorio no entrena ningún modelo: reexporta pesos upstream sin cambios. Real-ESRGAN general x4v3 realiza superresolución 4x sobre tiles de 256 px; el detector de arañazos de Bringing Old Photos Back to Life localiza roturas y rasguños en tiles de 384 px; LaMa (big-lama) hace inpainting sobre tiles de 512 px; y DDColor tiny coloriza imágenes de 512 px. Cada red conserva su arquitectura original (generadores GAN con bloques residuales en Real-ESRGAN, red de detección de daños en BOPBTL, red con transformada de Fourier en LaMa y arquitectura con atención y normalización espectral en DDColor).
 
-La unica adaptacion es de caracter de ingenieria: para que las redes se ejecuten bajo ExecuTorch se reescribieron algunas operaciones como formas matematicamente equivalentes, verificadas contra los modelos PyTorch originales. En LaMa, la transformada de Fourier se calcula como multiplicaciones de matrices contra tablas DFT fijas. En DDColor, layer norm, atencion y pooling se reescriben con operaciones que XNNPACK soporta, y la spectral normalization se pliega dentro de los pesos. En todos los modelos, el reflection padding se construye a partir de slices y las entradas y salidas se envuelven para la aplicacion (por ejemplo, LaMa recibe RGB mas un canal de mascara y compone su propia salida). No se documenta en la informacion disponible el numero de tokens o imagenes de entrenamiento, ni el uso de RLHF/DPO, ya que no aplica a este tipo de modelos.
+Las modificaciones son puramente de compatibilidad con ExecuTorch y matemáticamente equivalentes, verificadas contra los modelos PyTorch originales: en LaMa la transformada de Fourier se calcula como multiplicaciones matriciales contra tablas DFT fijas; en DDColor la layer norm, la atención y el pooling se reescriben con operaciones soportadas por XNNPACK y la normalización espectral se pliega en los pesos; en todos los modelos el padding por reflexión se construye con slices y las entradas y salidas se envuelven para la aplicación (por ejemplo, LaMa recibe RGB más un canal de máscara y compone su propia salida). La variante int8 del detector de arañazos usa pesos de 8 bits con activaciones cuantizadas dinámicamente.
 
 ## Capacidades
 
-- Superresolucion 4x de imagenes mediante Real-ESRGAN general x4v3, procesando por tiles de 256 px.
-- Deteccion de rayones y roturas en fotografias antiguas sobre ventanas de 384 px.
-- Inpainting de zonas danadas con LaMa big-lama sobre tiles de 512 px, incluyendo relleno guiado por mascara.
-- Colorizacion automatica de fotografias en blanco y negro con DDColor tiny a 512 px.
-- Ejecucion totalmente local en el dispositivo: Android mediante XNNPACK sobre CPU y iOS mediante Core ML en float16.
-- Procesamiento por tiles, lo que permite tratar imagenes de mayor resolucion que el tamano de ventana del modelo encadenando parches.
-- Composicion interna de entradas y salidas (por ejemplo, LaMa integra una mascara y devuelve la imagen ya compuesta).
-
-No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni procesamiento de audio o video, ya que no son modelos de lenguaje ni multimodales de proposito general.
+- Superresolución de imagen 4x con Real-ESRGAN x4v3 sobre tiles de 256 px.
+- Detección de arañazos y roturas en fotografías antiguas con el modelo de Bringing Old Photos Back to Life sobre tiles de 384 px.
+- Inpainting de zonas dañadas con LaMa big-lama sobre tiles de 512 px, incluyendo la composición automática de la salida a partir de RGB y máscara.
+- Colorización automática de fotografías en blanco y negro con DDColor tiny sobre tiles de 512 px.
+- Ejecución completamente on-device: CPU con XNNPACK en Android e iOS, y Core ML con float16 en iOS.
+- Variante cuantizada int8 del detector de arañazos (38 MB frente a 150 MB) con máscaras que coinciden con el modelo float con IoU de 0,95 a 0,98 en fotos de prueba.
+- No soporta tool calling, agentes, razonamiento multi-step ni procesamiento de lenguaje; son modelos de visión puros.
 
 ## Casos de uso
 
-- Restauracion de fotos familiares en el movil: la aplicacion ejecuta los cuatro modelos en cadena (deteccion de rayones, inpainting, superresolucion y colorizacion) sin subir la imagen a ningun servidor, lo que resulta adecuado para material privado.
-- Escaneo y digitalizacion de archivos fotograficos: un usuario puede fotografiar albums antiguos y dejar que el pipeline corrija rayones y roturas y aumente la resolucion antes de archivarlos.
-- Colorizacion de fotografia historica en blanco y negro: DDColor tiny aplica color a 512 px por tile, util para proyectos de memoria historica o divulgacion.
-- Integracion en una app movil nativa: los archivos `*_coreml.pte` y `*_xnnpack.pte` permiten enviar el mismo modelo a iOS y Android, simplificando el mantenimiento de dos rutas de inferencia.
-- Procesamiento offline en entornos sin conectividad: al ser modelos on-device, pueden ejecutarse en moviles sin red, por ejemplo durante trabajo de campo o en zonas con poca cobertura.
-- Limpieza de imagenes para impresion fisica: el reescalado 4x con Real-ESRGAN x4v3 es adecuado para preparar copias impresas de negativos o diapositivas escaneados a baja resolucion.
-- Recuperacion de documentos y fotos danados por humedad o dobleces: el detector de rayones mas el inpainting de LaMa permiten reconstruir zonas perdidas antes de cualquier uso posterior.
-- Base de referencia para desarrolladores: sirve como ejemplo de como reescribir operaciones (FFT como matmul, folding de spectral norm) para portar modelos de vision a ExecuTorch 1.4.
+- Restauración de fotografías familiares en aplicaciones móviles: el flujo encadena detección de arañazos, inpainting y superresolución 4x localmente, sin subir imágenes a un servidor, lo que preserva la privacidad del usuario.
+- Digitalización de archivos históricos: LaMa repara roturas y rasguños en escaneos de fotografías antiguas usando máscaras generadas por el detector BOPBTL, con tiles de 512 px que permiten procesar imágenes de alta resolución por partes.
+- Colorización de fondos fotográficos en blanco y negro: DDColor tiny colorea imágenes de 512 px en el propio dispositivo, adecuado para aplicaciones de consumo que no pueden asumir costes de GPU en la nube.
+- Mejora de miniaturas y previsualizaciones: Real-ESRGAN x4v3 con tiles de 256 px permite aumentar la resolución de imágenes pequeñas en tiempo de ejecución en Android o iOS.
+- Aplicaciones sin conectividad: al descargarse los `.pte` la primera vez que se usa una función, la restauración funciona offline, útil en entornos con red limitada o en despliegues kiosco.
+- Prototipado de pipelines de visión on-device: sirve como referencia de conversión a ExecuTorch de modelos GAN y transformers de visión, incluyendo la sustitución de operaciones no soportadas por equivalentes.
+- Distribución con huella de memoria reducida: la variante int8 del detector de arañazos permite incluir la detección de daños en dispositivos Android con menos almacenamiento disponible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de PSNR, SSIM, LPIPS ni latencias para ninguna de las cuatro variantes (`xnnpack` o `coreml`), ni comparaciones con los modelos PyTorch originales mas alla de indicar que las operaciones reescritas se verificaron como matematicamente equivalentes.
+No se han publicado resultados de benchmarks en la información disponible. El único dato cuantitativo es la coincidencia de máscaras de la variante int8 del detector de arañazos con el modelo float, con IoU de 0,95 a 0,98 en fotos de prueba.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al ser despliegues on-device no se publican requisitos de VRAM para GPU de escritorio.
-- GPU recomendadas: no aplica; los build estan pensados para CPU de movil (XNNPACK) y para Core ML (float16) en iOS.
-- Compatibilidad con GPU de consumo: los modelos se ejecutan en el telefono, no requieren una GPU dedicada. No se documenta su comportamiento en GPU de escritorio.
-- Opciones de despliegue: runtime de ExecuTorch 1.4. Los archivos `*_xnnpack.pte` se ejecutan en Android con el backend XNNPACK sobre CPU; los `*_coreml.pte` se ejecutan en iOS con el backend Core ML en float16. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelos.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
-- Huella en disco: el repositorio completo ocupa 0,9 GB, repartido entre ocho archivos `.pte` (cuatro modelos por dos backends).
+- Inferencia en CPU móvil mediante XNNPACK (float32) en Android e iOS; en iOS existe variante Core ML float16 para Real-ESRGAN y el detector de arañazos.
+- VRAM: no aplica, son modelos on-device sin GPU dedicada; el consumo es de memoria RAM del teléfono y del almacenamiento del repositorio (0,9 GB en total).
+- Tamaño por fichero: el detector de arañazos int8 ocupa 38 MB frente a 150 MB en float, según la model card.
+- GPU recomendadas: no disponibles; el diseño está orientado a CPU móvil, no a A100, H100 ni RTX 4090.
+- Despliegue: runtime ExecuTorch 1.4; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La comparacion mas util es entre los propios componentes del repositorio, ya que cada uno resuelve una tarea distinta dentro del mismo pipeline de restauracion. No se dispone de datos de rendimiento para compararlos por calidad.
-
-| Modelo | Tarea | Resolucion de tile | Backends | Licencia upstream |
+| Modelo | Tarea | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Real-ESRGAN general x4v3 | Superresolucion 4x | 256 px | XNNPACK, Core ML | BSD-3-Clause |
-| Bringing Old Photos Back to Life (scratch) | Deteccion de rayones y roturas | 384 px | XNNPACK, Core ML | MIT |
-| LaMa (big-lama) | Inpainting | 512 px | XNNPACK, Core ML | Apache-2.0 |
-| DDColor tiny | Colorizacion | 512 px | XNNPACK, Core ML | Apache-2.0 |
+| Keepsake models (este repo) | Superresolución, detección de daños, inpainting y colorización | `.pte` ExecuTorch | Mixta (BSD-3-Clause, MIT, Apache-2.0) | Hugging Face, 148 descargas |
+| Real-ESRGAN upstream | Superresolución 4x | PyTorch | BSD-3-Clause | GitHub y pesos oficiales |
+| LaMa upstream (big-lama) | Inpainting | PyTorch | Apache-2.0 | GitHub y pesos oficiales |
+| DDColor upstream (tiny) | Colorización | PyTorch | Apache-2.0 | GitHub y pesos oficiales |
 
-Frente a alternativas de la misma categoria (por ejemplo, GFPGAN u otros exportadores de Real-ESRGAN/LaMa a ONNX o TFLite), no se dispone de datos de rendimiento, tamano de parametros ni latencia en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa. La diferencia funcional documentada es el uso de ExecuTorch 1.4 con backend XNNPACK en Android y Core ML en iOS.
+La comparativa relevante es frente a los modelos upstream: Keepsake no aporta mejoras de calidad, sino portabilidad a ExecuTorch y variantes cuantizadas. No se dispone de datos de rendimiento comparativo entre las versiones `.pte` y los originales PyTorch más allá de la equivalencia matemática declarada.
 
 ## Limitaciones y advertencias
 
-- Licencia mixta: cada componente conserva su licencia de origen (BSD-3-Clause, MIT o Apache-2.0). Es obligatorio revisar `LICENSE.md` y los textos completos en `licenses/` antes de cualquier uso comercial o redistribucion, ya que la licencia del repositorio en conjunto es `other`.
-- Terminos de los datasets: los pesos de LaMa y DDColor se entrenaron sobre Places365 e ImageNet respectivamente, que tienen sus propias condiciones de uso para las imagenes.
-- Riesgo de artefactos: al ser modelos de restauracion, pueden introducir detalles plausibles pero inexistentes (por ejemplo, rostros o texturas inventadas en inpainting o colorizacion), lo que en contextos forenses o documentales puede ser un problema.
-- Procesamiento por tiles: el resultado depende del tamano de ventana (256 px, 384 px o 512 px) y pueden aparecer costuras o inconsistencias entre parches en imagenes grandes.
-- Sin cuantificacion publicada para el backend Android: solo se documenta float16 para Core ML, por lo que el rendimiento y la precision en XNNPACK no estan detallados.
-- Idiomas: no aplica, son modelos de imagen y no procesan texto ni voz.
-- Verificacion limitada por terceros: el autor indica que las operaciones reescritas se validaron contra los modelos PyTorch originales, pero no se publican metricas ni scripts de validacion en la informacion disponible.
-- Ausencia de benchmarks: no hay cifras de calidad (PSNR/SSIM/LPIPS) ni de latencia que permitan estimar el rendimiento en produccion.
-- Estado del repositorio: 0 descargas y 0 likes en el momento de redactar la ficha, y actualizado por ultima vez en la misma fecha de creacion (2026-10-12), lo que sugiere que es un lanzamiento reciente y poco contrastado.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
+- Los pesos no se han reentrenado; cualquier sesgo o limitación de los modelos upstream se hereda sin cambios.
+- LaMa y DDColor solo se distribuyen en XNNPACK porque sus builds Core ML float16 no alcanzaban precisión suficiente; en iOS se usa la ruta XNNPACK para esos dos modelos.
+- Los pesos de LaMa y DDColor se entrenaron con Places365 e ImageNet, cuyos términos de uso afectan a las imágenes de esos datasets.
+- La licencia es mixta y cada componente conserva su licencia upstream; es imprescindible revisar `LICENSE.md` y `licenses/` antes de uso comercial.
+- El repositorio está pensado para una aplicación privada concreta; no se documentan idiomas, pipeline ni parámetros totales.
+- Riesgo de artefactos propios de los modelos GAN de restauración (alucinación de detalles en caras y texturas) no cuantificado en la información disponible.
+- El procesamiento por tiles puede producir costuras visibles en imágenes grandes si no se solapan adecuadamente.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/JoshuaPeddle/keepsake-models
-- Perfil del autor en Hugging Face: https://huggingface.co/JoshuaPeddle
-- ExecuTorch (runtime): https://github.com/pytorch/executorch
+- ExecuTorch: https://github.com/pytorch/executorch
 - Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN
 - Bringing Old Photos Back to Life: https://github.com/microsoft/Bringing-Old-Photos-Back-to-Life
 - LaMa: https://github.com/advimman/lama
 - DDColor: https://github.com/piddnad/DDColor
-
-Resultados de busqueda web encontrados que no corresponden a este repositorio y se listan solo a titulo informativo: https://keepsake.sh/ (producto distinto de gestion de proyectos con IA), https://github.com/keepsake-hq/keepsake (herramienta de memoria para LLM, distinta de la app de restauracion fotografica) y https://www.techtimes.com/ai-timeline (cronologia de lanzamientos de modelos, sin relacion con este repositorio).

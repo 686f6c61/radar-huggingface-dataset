@@ -41,7 +41,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 148,
+  "downloads_30d": 152,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -59,16 +59,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Models - Udgam Labs",
-      "url": "https://udgamlabs.com/models",
-      "snippet": "Every model Udgam Labs has released, newest first. Each has its own page with results, examples and where it falls short."
-    },
-    {
-      "title": "Research - Udgam Labs",
-      "url": "https://udgamlabs.com/research",
-      "snippet": "Technical report for Lilavati, a 95M-parameter model trained from scratch that solves maths word problems by writing Python, and Lilavati-Checker: architecture, inference, evaluation with every setting stated, robustness, contamination audit and limitations."
-    }
-  ]
+  "sources": []
 }

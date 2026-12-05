@@ -2,109 +2,106 @@
 
 ## Resumen
 
-El modelo `yolo26s-thermal-human-canine-detection-tr` es un detector de objetos en tiempo real desarrollado por Kenan Tabak sobre la arquitectura Ultralytics YOLO26 Small (`yolo26s`). Está especializado en la detección de dos clases —`person` y `dog`— sobre imágenes de cámara térmica (infrarrojo), orientado a escenarios nocturnos y de baja visibilidad como vigilancia de fronteras, búsqueda y rescate, y seguridad medioambiental. El autor lo publica a través de la plataforma EVREN (SSYZ) y lo distribuye en Hugging Face con licencia CC BY 4.0.
+El modelo `yolo26s-thermal-human-canine-detection-tr` es un detector de objetos en tiempo real desarrollado por Kenan Tabak dentro de la plataforma EVREN (SSYZ), entrenado sobre la arquitectura Ultralytics YOLO26 Small para la deteccion de personas y perros en imagenes de camaras termicas (infrarrojas). Resuelve el problema de la vigilancia y busqueda nocturna o con baja visibilidad, donde la vision RGB convencional falla, ofreciendo un detector binario especializado en dos clases: `person` y `dog`.
 
-Se trata de un modelo compacto: los pesos ocupan 18,5 MB y se entrenó durante 50 épocas a una resolución de 640 × 640 px, con un coste declarado de 0,031 GPU-hora sobre una NVIDIA H200 o A100. A pesar de su tamaño reducido, el autor reporta un mAP@50 del 97,92 % y un F1 del 94,02 % sobre el conjunto de validación del dataset «Termal Kamera İnsan ve Köpek Tespiti (2 Sınıf)».
+Se trata de un modelo de vision por computador de proposito especifico, no de un modelo de lenguaje: no genera texto ni razona, sino que localiza y clasifica objetos en imagenes de 640 x 640 px. Su relevancia practica reside en el nicho de aplicaciones de seguridad fronteriza, busqueda y rescate y monitorizacion medioambiental con UAVs equipados con camaras termicas, un escenario con escasez de modelos publicos ajustados y con licencia permisiva.
 
-Su relevancia actual radica en la combinación de un dominio muy específico (termografía aérea y terrestre), un tamaño apto para despliegue en el borde (edge) y formatos de exportación listos para producción (PyTorch, ONNX y TFLite), lo que facilita su integración en drones, cámaras IP térmicas y sistemas empotrados con recursos limitados.
+El modelo se distribuye en formatos PyTorch, ONNX y TFLite, con un peso de 18,5 MB, y declara un mAP@50 del 97,92 % y un F1 del 94,02 % sobre el conjunto de validacion del dataset propietario de EVREN. La licencia CC BY 4.0 permite uso comercial con atribucion, si bien el framework Ultralytics subyacente es AGPL-3.0, lo que introduce un caveat legal relevante que se detalla mas abajo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26 Small (`yolo26s`, Ultralytics) |
-| Parametros totales | no disponible |
+| Arquitectura | Ultralytics YOLO26 Small (`yolo26s`), detector de objetos denso one-stage |
+| Parametros totales | no disponible (peso de 18,5 MB en `best.pt`) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de imagen 640 × 640 px) |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos en FP32 PyTorch, ONNX y TFLite; no se documentan variantes INT8/FP16) |
-| Idiomas soportados | tr, en (etiquetas y documentación; el modelo no procesa texto) |
-| Licencia | CC BY 4.0 (pesos); framework Ultralytics bajo AGPL-3.0 |
+| Longitud de contexto | no aplica (modelo de vision; entrada de imagen 640 x 640 px) |
+| Tipos de cuantizacion | no disponible (se ofrecen exportaciones ONNX y TFLite, sin detalle de precision) |
+| Idiomas soportados | tr, en (etiquetas de clase y documentacion) |
+| Licencia | CC BY 4.0 para los pesos; framework Ultralytics bajo AGPL-3.0 |
 | Formato de pesos | PyTorch (`best.pt`), ONNX (`best.onnx`), TFLite (`best.tflite`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura YOLO26 Small de Ultralytics, una familia de detectores de una sola etapa (single-stage) basada en backbone convolucional con cuello de agregación multi-escala y cabeza de detección densa. La entrada se estandariza a 640 × 640 px y la salida son cajas delimitadoras con clase y confianza para dos categorías: `person` y `dog`. No se documentan innovaciones adicionales como decodificación especulativa ni mecanismos de atención lineal, al tratarse de un detector convolucional clásico.
+La arquitectura es YOLO26 Small de Ultralytics, un detector one-stage de la familia YOLO orientado a inferencia en tiempo real. El modelo opera sobre imagenes de 640 x 640 px y produce directamente cajas delimitadoras y etiquetas de clase para dos categorias (`person` y `dog`). No se dispone de informacion publica sobre el backbone exacto, el numero de parametros ni las capas del modelo en la informacion proporcionada.
 
-El entrenamiento se realizó sobre el dataset «Termal Kamera İnsan ve Köpek Tespiti (2 Sınıf)» (versión 1.0, etiquetado como Grade A · 100/100 en la plataforma EVREN), con 2 clases, optimizador `auto` con scheduler Cosine LR y precisión mixta automática (AMP). Se completaron 50 épocas, alcanzando el mejor checkpoint en la época 50/50, con un coste total de 0,031 GPU-hora. No se especifica el número de imágenes del dataset, la composición exacta ni si se aplicaron técnicas de aumento de datos o ajuste fino adicional.
+El entrenamiento se realizo sobre el dataset `Termal Kamera İnsan ve Köpek Tespiti (2 Sınıf)` (version v1.0), clasificado como Grade A por EVREN, con optimizador `auto`, programacion de learning rate coseno y AMP activado. La model card indica una duracion de entrenamiento de 0,031 GPU-horas sobre una NVIDIA H200 o A100, con la mejor puntuacion en la epoca 50 de 50. No se documenta el volumen de imagenes del dataset, la composicion exacta ni si hubo tecnicas de aumento de datos o ajuste fino adicional.
 
 ## Capacidades
 
-- Detección de objetos en tiempo real sobre imágenes térmicas (infrarrojo) con dos clases: `person` y `dog`.
-- Funcionamiento en condiciones de baja iluminación y visión nocturna, al operar sobre termografía en lugar de RGB.
-- Inferencia sobre imágenes individuales, vídeo y streams, según la API estándar de Ultralytics (`model.predict(source=...)`).
-- Exportación a PyTorch, ONNX y TFLite para despliegue en servidor, escritorio y dispositivos empotrados.
-- Ajuste de umbrales de confianza e IoU en inferencia (`conf`, `iou`) para calibrar precisión/recall según el escenario.
-- No soporta tool calling, function calling, razonamiento multi-paso, agentes ni procesamiento de lenguaje natural: es exclusivamente un modelo de visión.
-- Capacidades multilingües limitadas a la documentación y etiquetas en turco e inglés; no procesa texto.
+- Deteccion de objetos en imagenes termicas (infrarrojas) con dos clases: `person` y `dog`.
+- Funcionamiento en condiciones de baja visibilidad, noche o vision degradada, al operar sobre informacion termica.
+- Inferencia en tiempo real sobre imagenes de 640 x 640 px, adecuada para video o flujos de UAV.
+- Exportacion a ONNX y TFLite para despliegue en entornos edge y moviles.
+- Integracion con la libreria Ultralytics (`YOLO(...).predict(...)`), con parametros de umbral de confianza e IoU.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto.
+- Capacidades multilingues limitadas a las etiquetas de clase y la documentacion en turco e ingles.
 
 ## Casos de uso
 
-- Vigilancia de fronteras nocturna: el modelo detecta personas y perros en imágenes térmicas de cámaras fijas o drones, cubriendo franjas horarias sin luz visible donde los detectores RGB fallan. Su tamaño de 18,5 MB permite ejecutarlo en el propio dispositivo de captura.
-- Búsqueda y rescate (SAR): integrado en drones con cámara térmica, permite localizar personas extraviadas en entornos rurales o de montaña, y distinguir entre personas y animales (perros) para priorizar la respuesta de los equipos.
-- Seguridad perimetral de instalaciones críticas: despliegue sobre cámaras térmicas IP en perímetros industriales o energéticos para alertar de intrusiones humanas y presencia de cánidos, con umbrales de confianza ajustables para reducir falsos positivos.
-- Protección de fauna y ganado: monitorización de presencia de perros (por ejemplo, salvajes o asilvestrados) en explotaciones ganaderas o entornos naturales, usando la clase `dog` con AP@50 del 99,50 % reportada por el autor.
-- Despliegue en el borde con TFLite: el export a TFLite permite ejecutar el detector en placas como Raspberry Pi, Jetson Nano o cámaras inteligentes, sin dependencia de GPU de servidor, para vigilancia autónoma de bajo consumo.
-- Análisis forense y post-incidente: procesamiento por lotes de grabaciones térmicas archivadas para localizar y contar personas y perros en un intervalo de tiempo, apoyándose en la API de Ultralytics y el export ONNX para pipelines en Python.
-- Integración en sistemas de alarma con visión: combinación de las detecciones con reglas de negocio (zonas restringidas, horarios, conteo) para disparar alertas automatizadas en centros de control.
+- Vigilancia fronteriza nocturna: el detector se aplica a secuencias de camaras termicas fijas para localizar intrusos (`person`) en condiciones de baja visibilidad, donde un detector RGB convencional fallaria.
+- Busqueda y rescate con UAV: integrado en un dron con camara termica, permite localizar personas perdidas en terreno abierto o de noche, con deteccion en tiempo real a 640 x 640 px.
+- Proteccion de fauna y ganado: la clase `dog` (y por extension canidos) permite monitorizar presencia de animales en entornos rurales o detectar perros asilvestrados en zonas sensibles.
+- Seguridad perimetral industrial: deteccion de intrusiones humanas en instalaciones criticas durante la noche, con un modelo ligero de 18,5 MB desplegable en dispositivos edge.
+- Monitorizacion medioambiental: conteo y seguimiento de canidos y personas en estudios de campo mediante imagenes termicas, aprovechando la exportacion ONNX para pipelines de analisis.
+- Despliegue en dispositivos empotrados: la exportacion TFLite permite ejecutar el modelo en hardware de bajo consumo (Raspberry Pi, moviles, camaras inteligentes) para alertas locales sin conexion.
+- Prototipado rapido en investigacion: al ser un modelo pequeno y con licencia permisiva, sirve como base para ajuste fino en nuevos datasets termicos de dos clases.
 
 ## Benchmarks y rendimiento
 
 Resultados declarados por el autor en la model card (no verificados de forma independiente):
 
-| Metrica | Valor |
+| Metrica | Valor declarado |
 |---|---|
 | mAP@50 (%) | 97,92 |
-| mAP@50-95 (%) | 76,74 (la model card indica 0,00 en el model-index; discrepancia sin resolver) |
+| mAP@50-95 (%) | 0,00 en el model-index; 76,74 en la tabla de la model card |
+| F1 Score (%) | 94,02 |
 | Precision (%) | 94,06 |
 | Recall (%) | 94,31 |
-| F1 (%) | 94,02 |
-| Mejor época | 50 / 50 |
+| Mejor epoca | 50 / 50 |
 
-Rendimiento por clase (validación, según el autor):
+Rendimiento por clase declarado en la model card:
 
 | Clase | AP@50 (%) | Precision (%) | Recall (%) | F1 (%) |
-|---|---|---|---|---|
+|---|---:|---:|---:|---:|
 | `dog` | 99,50 | 95,86 | 100,00 | 97,88 |
 | `person` | 96,35 | 92,25 | 88,16 | 90,16 |
 
-No se han publicado comparaciones con otros modelos en la información disponible.
+Nota: existe una discrepancia entre el valor de mAP@50-95 registrado en el model-index (0,00) y el de la tabla de la model card (76,74). No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño de pesos (18,5 MB) y la resolución de entrada (640 × 640 px), la huella en memoria es muy reducida y cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: el autor cita NVIDIA H200 y A100 únicamente para el entrenamiento (0,031 GPU-hora). Para inferencia, cualquier GPU moderna es suficiente; se puede ejecutar también en CPU.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos unos pocos GB de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4090); también en CPU y en aceleradores empotrados vía TFLite.
-- Opciones de despliegue: Ultralytics (PyTorch), ONNX Runtime, TensorFlow Lite, y potencialmente TensorRT o OpenVINO mediante conversión desde ONNX (no documentado por el autor).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del peso (18,5 MB) y la arquitectura YOLO26 Small, la huella de memoria es reducida y cabe en GPUs de gama baja.
+- GPU recomendadas: el autor cita NVIDIA H200 y A100 para el entrenamiento (0,031 GPU-horas); para inferencia no se especifican modelos concretos.
+- Compatibilidad con GPU de consumo: previsiblemente si (RTX 4090, RTX 3060 y similares), aunque no se aportan cifras de VRAM ni de latencia.
+- Opciones de despliegue: Ultralytics (PyTorch), ONNX Runtime, TFLite Runtime; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un detector de objetos).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Clases | Entrada | mAP@50 | Licencia | Disponibilidad |
+| Modelo | Tipo | Clases | Entrada | mAP@50 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| `yolo26s-thermal-human-canine-detection-tr` | YOLO26s | 2 (person, dog) | 640 × 640 | 97,92 % (autor) | CC BY 4.0 (pesos) / AGPL-3.0 (framework) | Hugging Face |
-| YOLO11s (Ultralytics, genérico) | YOLO11s | 80 (COCO) | 640 × 640 | no disponible en esta ficha | AGPL-3.0 | Ultralytics / Hugging Face |
-| YOLOv8s (Ultralytics, genérico) | YOLOv8s | 80 (COCO) | 640 × 640 | no disponible en esta ficha | AGPL-3.0 | Ultralytics / Hugging Face |
-| Detectores térmicos especializados de terceros | variable | variable | variable | no disponible | variable | variable |
+| yolo26s-thermal-human-canine-detection-tr | YOLO26 Small (termico) | 2 (`person`, `dog`) | 640 x 640 | 97,92 % (declarado) | CC BY 4.0 (pesos) / AGPL-3.0 (framework) | Hugging Face |
+| YOLO11 (Ultralytics, generico) | Detector one-stage | 80 (COCO) | 640 x 640 | no disponible aqui | AGPL-3.0 | Ultralytics / Hugging Face |
+| YOLOv8 (Ultralytics, generico) | Detector one-stage | 80 (COCO) | 640 x 640 | no disponible aqui | AGPL-3.0 | Ultralytics / Hugging Face |
 
-No se dispone de datos de benchmarks comparativos publicados en la información proporcionada para establecer una comparación cuantitativa con alternativas de la misma categoría (detección térmica de personas y animales).
+No se dispone de datos de benchmarks comparativos directos con otros detectores termicos en la informacion proporcionada; la comparacion con YOLO11 y YOLOv8 se limita a la categoria y la licencia, ya que operan sobre dominios distintos (RGB generico frente a termico binario).
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio muy restringido: solo detecta dos clases (`person`, `dog`) y solo sobre imágenes térmicas; no es un detector genérico ni funciona sobre RGB sin reentrenamiento.
-- Los resultados (mAP@50 97,92 %, F1 94,02 %) son declarados por el autor y no han sido verificados de forma independiente (`verified: false` en el model-index).
-- Existe una discrepancia en la model card: el model-index reporta mAP@50-95 = 0,00 mientras que la tabla del README indica 76,74 %; conviene tratar este dato con cautela.
-- No se documenta el tamaño ni la composición del dataset de entrenamiento, lo que dificulta evaluar la generalización a otras cámaras térmicas, rangos de temperatura, altitudes o condiciones meteorológicas.
-- La clase `person` presenta un recall inferior (88,16 %) al de `dog` (100,00 %), lo que implica un mayor riesgo de falsos negativos en detección de personas, precisamente la clase crítica en aplicaciones SAR y de seguridad.
-- Licencia de pesos CC BY 4.0 (permite uso comercial con atribución), pero el framework Ultralytics subyacente es AGPL-3.0; el uso comercial de los pesos derivados puede requerir revisión legal o licencia comercial de Ultralytics.
-- Riesgo de alucinación entendido como falsos positivos en texturas térmicas ambiguas (superficies calientes, animales distintos de perros, reflejos); se recomienda calibrar `conf` e `iou` por escenario.
-- No se documentan sesgos demográficos, de género ni de complexión en la clase `person`; al ser un detector térmico, el riesgo de sesgo por apariencia es menor que en RGB, pero no se ha evaluado.
-- No apto para aplicaciones críticas de seguridad sin validación previa en el dominio de despliegue objetivo.
+- Modelo de proposito especifico: solo detecta dos clases (`person` y `dog`); no reconoce otras categorias ni realiza tareas de segmentacion, generacion o razonamiento.
+- Rendimiento declarado por el autor y no verificado de forma independiente; el mAP@50-95 presenta una discrepancia interna (0,00 frente a 76,74) que conviene contrastar.
+- Sesgo de dominio: entrenado sobre un unico dataset termico de EVREN; el rendimiento puede degradarse en camaras con distinta respuesta espectral, rango de temperatura, altitud o climatologia.
+- Riesgo de falsos positivos y negativos en condiciones extremas (niebla densa, lluvia, oclusiones, objetos con temperatura similar al fondo).
+- Recall de la clase `person` (88,16 %) inferior al de `dog` (100 %), lo que puede implicar perdidas de deteccion de personas en escenarios criticos.
+- Restricciones de licencia: los pesos son CC BY 4.0 (uso comercial permitido con atribucion), pero el framework Ultralytics es AGPL-3.0, lo que puede imponer obligaciones de copyleft en productos derivados; conviene revisar la compatibilidad legal antes de un despliegue comercial.
+- No se documenta el tamano ni la composicion del dataset de entrenamiento, lo que dificulta evaluar la representatividad y el sobreajuste.
+- No apto para tareas de identificacion biometrica ni para sustituir la supervision humana en decisiones de seguridad critica.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kenantabak/yolo26s-thermal-human-canine-detection-tr
-- Página del modelo en EVREN: https://evren.ssyz.org.tr/models/u19979974710e/termal-insan-ve-kopek-tespiti
+- Pagina del modelo en EVREN (PRODUCTION): https://evren.ssyz.org.tr/models/u19979974710e/termal-insan-ve-kopek-tespiti
 - Dataset de entrenamiento en EVREN: https://evren.ssyz.org.tr/datasets/u19979974710e/termal-kamera-insan-ve-kopek-tespiti-2-sinif
-- Perfil del autor en EVREN: https://evren.ssyz.org.tr/profile/u19979974710e
-- Catálogo de datasets de visión por computador en turco: https://huggingface.co/datasets/kenantabak/evren-turkish-computer-vision-316-datasets
-- Framework Ultralytics: https://github.com/ultralytics/ultralytics
+- Perfil del desarrollador en EVREN: https://evren.ssyz.org.tr/users/u19979974710e
+- Catalogo de datasets de vision por computador turca en Hugging Face: https://huggingface.co/datasets/kenantabak/evren-turkish-computer-vision-316-datasets

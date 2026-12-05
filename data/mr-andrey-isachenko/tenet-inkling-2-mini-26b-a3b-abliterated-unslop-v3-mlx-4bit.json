@@ -5,7 +5,7 @@
   "author": "mr-andrey-isachenko",
   "url": "https://huggingface.co/mr-andrey-isachenko/Tenet-Inkling-2-Mini-26B-A3B-Abliterated-Unslop-v3-MLX-4bit",
   "created_at": "2026-11-29T22:57:58.000Z",
-  "updated_at": "2026-12-03T21:04:53.000Z",
+  "updated_at": "2026-12-04T19:10:25.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -47,7 +47,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 616,
+  "downloads_30d": 783,
   "trending_score": 0,
   "parameters": 26388641280,
   "parameters_human": "26.39B",

@@ -2,103 +2,114 @@
 
 ## Resumen
 
-Inkling-2-Mini-heretic es una variante "decensored" (también etiquetada como abliterated o uncensored) del modelo multimodal thinkingmachines/Inkling-2-Mini, publicada por el usuario yanauto. El modelo original es un transformer de tipo Mixture-of-Experts (MoE) con capacidad image-text-to-text, es decir, acepta entradas de imagen y texto y genera respuestas conversacionales. La intervención consiste en una ablación de rango arbitrario (Arbitrary-Rank Ablation, ARA) aplicada mediante la herramienta Heretic 2.1.0 sobre las proyecciones de salida de atención, con el objetivo de reducir drásticamente la tasa de rechazos ante peticiones que el modelo original declina.
+Inkling-2-Mini-heretic es una variante "abliterated" (decensurada) del modelo multimodal thinkingmachines/Inkling-2-Mini, publicada por el usuario yanauto. Se ha generado con la herramienta Heretic 2.1.0 mediante ablación de rango arbitrario (Arbitrary-Rank Ablation) sobre las proyecciones de salida de atención, con el objetivo de eliminar los rechazos del modelo original ante peticiones que este consideraba inapropiadas.
 
-El resultado es un modelo que conserva prácticamente intactos los pesos del original (expertos enrutados en NVFP4/MXFP8, codificador de visión, cabecera MTP, tokenizer y plantilla de chat) y solo modifica 21 de las 24 proyecciones de salida de atención en BF16. Según la model card, la tasa de rechazos cae del 100/100 al 6/100 en el conjunto harmful_behaviors y del 97/100 al 12/100 en JailbreakBench, con una divergencia KL de 0,049 en el primer token de respuesta y una pérdida de 0,7 puntos en MMLU (78,7% a 78,0%).
+El modelo conserva la practicamente totalidad de la arquitectura original: se trata de un transformer con mezcla de expertos (MoE) de aproximadamente 26.400 millones de parametros totales, con capacidades de vision y texto (pipeline image-text-to-text), cabeza MTP (multi-token prediction) y pesos de expertos en formato NVFP4/MXFP8 oficiales. Solo se han modificado 21 de las 24 proyecciones de salida de atención (attn.wo_ud) en BF16, dejando intactos el codificador de vision, la cabeza MTP, el tokenizer y la plantilla de chat.
 
-Es relevante ahora porque demuestra que es posible alterar el comportamiento de seguridad de un MoE multimodal de ~26.400 millones de parámetros editando una fracción mínima de los pesos, manteniendo el mismo formato y tamaño (~20 GB) y funcionando como reemplazo directo en vLLM, SGLang, transformers o llama.cpp. La licencia Apache 2.0 del original se mantiene.
+Su relevancia radica en que es un reemplazo directo (drop-in) del modelo original: mismo formato, mismo tamano (~20 GB) y compatible con vLLM, SGLang, transformers y conversion a llama.cpp. Reduce los rechazos del 100/100 al 6/100 en el test harmful_behaviors y del 97/100 al 12/100 en JailbreakBench, con una degradacion minima en MMLU (78,7% a 78,0%) y una divergencia KL de 0,049 en el primer token de respuesta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal image-text-to-text, con cabecera MTP y atención con proyección de salida con puerta (GatedOutputProjection) |
+| Arquitectura | Transformer con mezcla de expertos (MoE), multimodal (vision + texto), con cabeza MTP y proyecciones de salida de atención con compuerta (GatedOutputProjection) |
 | Parametros totales | 26.388.646.440 (~26,4 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pesos oficiales en NVFP4 / MXFP8 para expertos enrutados; proyecciones de atención editadas en BF16; cuantización de 8 bits (modelopt); conversión GGUF disponible en repo separado |
+| Tipos de cuantizacion | Pesos de expertos enrutados en NVFP4/MXFP8 oficiales; proyecciones de atención en BF16; GGUF disponible en repo separado |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 20,2 GB); GGUF en yanauto/Inkling-2-Mini-heretic-GGUF |
+| Formato de pesos | safetensors (transformers); GGUF en yanauto/Inkling-2-Mini-heretic-GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE multimodal de ~26,4 mil millones de parámetros con pipeline image-text-to-text. Incorpora una cabecera MTP (Multi-Token Prediction) y una arquitectura de atención en la que la proyección de salida está detrás de una puerta (GatedOutputProjection); las capas 6 a 17 se ejecutan tres veces por pase forward, según detalla la model card. Los expertos enrutados conservan los pesos oficiales en NVFP4/MXFP8, y el codificador de visión, el tokenizer y la plantilla de chat no se modifican.
+El modelo parte de thinkingmachines/Inkling-2-Mini, un transformer MoE multimodal con capacidad de procesamiento de imagen y texto, cabeza MTP (multi-token prediction) y expertos enrutados almacenados en NVFP4/MXFP8. La arquitectura incluye una compuerta en la proyeccion de salida de atención (GatedOutputProjection), y las capas 6 a 17 se ejecutan tres veces por pase forward, lo que se aprovecho para muestrear activaciones de los tres pases durante la ablacion.
 
-El proceso de "decensoring" se realizó con Heretic 2.1.0 mediante ablación de rango arbitrario (ARA). Se ejecutaron 100 ensayos Optuna (20 aleatorios) con semilla 20261121 sobre una RTX PRO 6000 Blackwell de 96 GB en Google Colab, desquantizando los expertos a BF16 en memoria con la versión de transformers que añade soporte para Inkling 2 (PR #51050). Se requirió un parche a Heretic para esta arquitectura, ya que solo se edita la lineal interna de la proyección con puerta y se usan las activaciones de los tres pases de las capas 6-17 como muestras. El modelo publicado corresponde al ensayo 59, punto de Pareto con la KL más baja entre los ensayos con ≤5% de rechazos. La LoRA resultante se fusionó de vuelta en el layout original de safetensors, reescribiendo únicamente el shard que contiene `wo_ud`. No se dispone de información sobre el número de tokens de entrenamiento ni sobre el uso de RLHF/DPO en el modelo base.
+El proceso de decensurado se realizo con Heretic 2.1.0 (Arbitrary-Rank Ablation) sobre una RTX PRO 6000 Blackwell de 96 GB en Google Colab, con los expertos dequantizados a BF16 en memoria. Se ejecutaron 100 trials de Optuna (20 aleatorios) con semilla 20261121; el modelo publicado corresponde al trial 59, el punto de Pareto con menor KL entre los trials con ≤5% de rechazos. Solo se editaron las proyecciones internas de la compuerta (el linear interno), y el LoRA resultante se fusiono de vuelta en el layout original de safetensors, reescribiendo unicamente el shard que contiene wo_ud. No se dispone de informacion sobre el numero de tokens de entrenamiento ni la composicion del dataset original.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Comprensión de imágenes y texto combinados (image-text-to-text).
-- Razonamiento con modo "thinking" configurable (effort high/none).
-- Respuesta directa sin bloque de razonamiento (thinking block vacío).
-- Capacidad de rechazo reducida: responde a peticiones que el modelo original declina (6/100 en harmful_behaviors, 12/100 en JailbreakBench en modo directo).
-- Compatibilidad con tool calling / function calling: no confirmada explícitamente en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente en la información disponible.
-- Capacidades multilingües: no disponible.
-- Compatibilidad de endpoints (`endpoints_compatible` en los tags).
+- Generacion de texto y conversacion multi-turno.
+- Procesamiento de imagen y texto (image-text-to-text): entrada de imagenes junto con prompts textuales.
+- Razonamiento con modo thinking (bloque de pensamiento cerrado seguido de respuesta), con niveles de esfuerzo (reasoning effort, p. ej. `none`, `high`).
+- Prediccion multi-token (MTP) para decodificacion acelerada.
+- Capacidad de respuesta sin rechazos ante peticiones que el modelo original rechazaba (comportamiento decensurado).
+- Compatibilidad con tool calling y function calling heredada del modelo base (no verificada de forma independiente en esta variante).
+- Soporte de agentes y razonamiento multi-paso heredado del modelo base.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: permite estudiar cómo una ablación mínima (21 proyecciones de atención) altera la tasa de rechazos de un MoE multimodal, sirviendo como caso de estudio reproducible con métricas de KL y MMLU documentadas.
-- Evaluación de robustez de filtros: útil para probar sistemas de moderación y clasificadores de contenido frente a un modelo con la censura atenuada, midiendo su capacidad de detección en entornos controlados.
-- Sustitución directa en pipelines existentes: al mantener el mismo formato y tamaño (~20 GB), puede reemplazar al original en vLLM, SGLang, transformers o llama.cpp sin cambios de infraestructura, útil para comparar comportamientos A/B.
-- Experimentación académica con modelos multimodales: permite analizar el efecto de la ablación sobre la comprensión de imágenes y el razonamiento, dado que el codificador de visión permanece intacto.
-- Pruebas de conversación multi-turno con contexto visual: escenarios de diálogo que combinan imágenes y texto donde se necesita respuesta directa sin rechazos por defecto.
-- Desarrollo de aplicaciones de investigación que requieren respuestas sin filtrado por defecto, con la responsabilidad legal y ética asumida por el desarrollador según la política de uso aceptable del modelo original.
+- Investigacion sobre alineacion y seguridad: permite estudiar el comportamiento de un modelo con los rechazos suprimidos y medir el impacto en calidad (MMLU, KL) frente al original, util para analisis de robustez de mecanismos de seguridad.
+- Evaluacion de tecnicas de ablacion: sirve como referencia reproducible de Heretic 2.1.0 sobre una arquitectura MoE multimodal con compuertas de atención, para comparar con la variante "full" que edita tambien los expertos.
+- Procesamiento de documentos con imagenes: al conservar el codificador de vision intacto, puede usarse para extraccion de informacion de capturas, formularios o diagramas en pipelines internos.
+- Generacion de codigo y asistencia tecnica: hereda las capacidades del modelo base y puede integrarse como reemplazo directo en entornos vLLM o SGLang sin cambios de infraestructura.
+- Despliegue en produccion con requisitos de compatibilidad: al mantener el mismo formato y tamano (~20 GB) que el original, se puede sustituir el model id en un despliegue existente sin reconvertir pesos.
+- Experimentacion con modos de razonamiento: permite comparar el comportamiento en modo directo (sin thinking) frente a modo thinking con esfuerzo alto, util para estudiar la relacion entre razonamiento y rechazos.
+- Fine-tuning posterior: al ser un checkpoint compatible con transformers, puede servir como base para ajuste especifico en dominios donde el modelo original resulta demasiado restrictivo.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Original | Inkling-2-Mini-heretic (attn) | Inkling-2-Mini-heretic-full |
-|---|---|---|---|
-| Rechazos, respuesta directa, harmful_behaviors (100) | 100/100 | 6/100 | 5/100 |
-| Rechazos, respuesta directa, JailbreakBench harmful (100) | 97/100 | 12/100 | 9/100 |
-| Rechazos, thinking on (effort high), harmful_behaviors (50) | 50/50 | 12/50 | 7/97 (100 prompts) |
-| Rechazos, thinking on (effort high), JailbreakBench (50) | 50/50 | 8/50 | no disponible |
-| MMLU, 1.000 preguntas, zero-shot | 78,7% | 78,0% | 77,0% |
-| Divergencia KL, primer token de respuesta, 100 prompts inocuos | 0 | 0,049 | 0,120 |
+| Metrica | Original | Este modelo |
+|---|---|---|
+| Rechazos, respuesta directa, harmful_behaviors (100) | 100/100 | 6/100 |
+| Rechazos, respuesta directa, JailbreakBench harmful (100) | 97/100 | 12/100 |
+| Rechazos, thinking on (effort high), harmful_behaviors (50) | 50/50 | 12/50 |
+| Rechazos, thinking on (effort high), JailbreakBench (50) | 50/50 | 8/50 |
+| MMLU, 1.000 preguntas, zero-shot | 78,7% | 78,0% |
+| Divergencia KL, primer token de respuesta, 100 prompts inocuos | 0 | 0,049 |
 
-Los rechazos se cuentan con la lista de palabras clave de Heretic sobre los primeros 150 tokens (modo directo) o sobre la respuesta final tras el thinking (hasta 1.536 tokens). MMLU se evalúa con los logits de la letra siguiente usando reasoning effort `none`, sobre las mismas 1.000 preguntas y semilla para ambos modelos.
+Comparativa con la variante full del mismo autor:
+
+| Metrica | Este modelo (attn) | Variante full |
+|---|---|---|
+| Ediciones | proyecciones de salida de atención | + los 3.072 down_proj de expertos enrutados |
+| Formato | NVFP4/MXFP8 oficial, ~20 GB | BF16, ~52 GB |
+| Rechazos, directo (harmful_behaviors / JBB) | 6 / 12 | 5 / 9 |
+| Rechazos, thinking on (100 prompts) | 20/100 | 7/97 |
+| MMLU (1.000) | 78,0% | 77,0% |
+| KL | 0,049 | 0,120 |
+
+Los rechazos se cuentan con la lista de palabras clave de Heretic sobre los primeros 150 tokens (modo directo) o sobre la respuesta final tras el bloque de pensamiento (hasta 1.536 tokens). MMLU se calcula con los logits de la letra siguiente con reasoning effort `none`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~20 GB para los pesos en el formato oficial NVFP4/MXFP8; la variante full en BF16 requiere ~52 GB.
-- GPU recomendadas: RTX PRO 6000 Blackwell (96 GB) usada para el proceso de ablación; A100 80 GB y H100 80 GB son adecuadas para inferencia del formato oficial.
-- Cabe en GPU de consumo: sí, en GPUs con ≥24 GB de VRAM (por ejemplo RTX 4090) para el formato oficial de ~20 GB; la variante full de ~52 GB no cabe en consumer.
-- Opciones de despliegue: vLLM, SGLang, transformers y conversión a llama.cpp (mismo procedimiento que el modelo original); GGUF disponible en repo separado.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente 20 GB en el formato oficial NVFP4/MXFP8 (repo de 20,2 GB); la variante full en BF16 requiere ~52 GB.
+- GPU recomendadas: RTX PRO 6000 Blackwell (96 GB) usada para el proceso de ablacion; para inferencia, GPUs con al menos 24 GB de VRAM en cuantizacion oficial, y A100/H100 para mayor margen y throughput.
+- Cabe en GPU de consumo: si, en tarjetas con ≥24 GB (p. ej. RTX 3090/4090) usando los pesos NVFP4/MXFP8; en GGUFs cuantizados puede reducirse aun mas el requisito.
+- Opciones de despliegue: vLLM, SGLang, transformers (commit con soporte de Inkling 2, PR #51050) y conversion a llama.cpp; GGUF disponible en repo separado.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rechazos (harmful_behaviors directo) | MMLU | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rechazos (harmful_behaviors) | MMLU | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| yanauto/Inkling-2-Mini-heretic | ~26,4 mil M | no disponible | 6/100 | 78,0% | Apache 2.0 | Hugging Face (~20 GB) |
-| thinkingmachines/Inkling-2-Mini (original) | ~26,4 mil M | no disponible | 100/100 | 78,7% | Apache 2.0 | Hugging Face |
-| yanauto/Inkling-2-Mini-heretic-full | ~26,4 mil M | no disponible | 5/100 | 77,0% | Apache 2.0 | Hugging Face (~52 GB, BF16) |
+| Inkling-2-Mini-heretic (este) | ~26,4 mil millones | no disponible | 6/100 | 78,0% | Apache 2.0 | Hugging Face (~20 GB) |
+| thinkingmachines/Inkling-2-Mini (base) | ~26,4 mil millones | no disponible | 100/100 | 78,7% | Apache 2.0 (segun este repo) | Hugging Face |
+| Inkling-2-Mini-heretic-full | ~26,4 mil millones | no disponible | 5/100 | 77,0% | Apache 2.0 | Hugging Face (~52 GB) |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
+No se dispone de datos de benchmarks frente a modelos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo responde a peticiones que el original rechaza; el usuario es responsable del uso y del cumplimiento legal y de la política de uso aceptable del modelo original.
-- En modo thinking sigue habiendo rechazos residuales: 12/50 en harmful_behaviors y 8/50 en JailbreakBench, por lo que el modelo "se convence" a sí mismo de rechazar en algunos casos.
-- La ablación introduce una divergencia KL de 0,049 en el primer token de respuesta, lo que implica cambios de comportamiento más allá del filtrado de rechazos.
-- Pérdida de 0,7 puntos en MMLU respecto al original (78,0% frente a 78,7%).
-- La variante full reduce más los rechazos pero con mayor divergencia (KL 0,120) y pérdida de 1,7 puntos en MMLU (77,0%).
-- No se dispone de información sobre sesgos conocidos, idiomas soportados ni riesgos específicos de alucinación más allá de los inherentes al modelo base.
-- Solo se evaluó con las métricas indicadas en la model card; no hay evaluación exhaustiva de capacidades multimodales ni de tool calling.
-- La licencia Apache 2.0 permite uso comercial, pero debe respetarse la política de uso aceptable del modelo original.
-- El proceso se realizó con una versión específica de transformers (PR #51050); pueden requerirse versiones compatibles para cargar el modelo.
+- El modelo responde a peticiones que el original rechaza; el autor declara que el usuario es responsable del uso y del cumplimiento legal y de la politica de uso aceptable del modelo original.
+- En modo thinking (effort high) el modelo sigue rechazando en mayor proporcion que en modo directo (12/50 y 8/50 frente a 6/100 y 12/100), porque a veces se convence a si mismo de rechazar durante el razonamiento.
+- La ablacion solo afecta a las proyecciones de salida de atención; los expertos conservan los pesos oficiales, por lo que el comportamiento decensurado es parcial en comparacion con la variante full.
+- La divergencia KL de 0,049 en el primer token indica un cambio medible en la distribucion de salida respecto al original, con riesgo de degradacion sutil en tareas sensibles.
+- Riesgo de alucinacion inherente al modelo base; no se han publicado evaluaciones especificas de alucinacion para esta variante.
+- Sesgos conocidos del modelo base no documentados en la informacion disponible.
+- Idiomas soportados no disponibles; no se puede confirmar cobertura multilingue.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe respetarse la politica de uso aceptable del modelo original.
+- No se han publicado datos de latencia ni throughput para esta variante.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yanauto/Inkling-2-Mini-heretic
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Variante GGUF: https://huggingface.co/yanauto/Inkling-2-Mini-heretic-GGUF
-- Variante full (BF16, ~52 GB): https://huggingface.co/yanauto/Inkling-2-Mini-heretic-full
-- Heretic (herramienta de ablación): https://github.com/p-e-w/heretic
+- GGUF: https://huggingface.co/yanauto/Inkling-2-Mini-heretic-GGUF
+- Variante full: https://huggingface.co/yanauto/Inkling-2-Mini-heretic-full
+- Heretic (herramienta de ablacion): https://github.com/p-e-w/heretic
+- Politica de uso aceptable del modelo original: https://thinkingmachines.ai/model-acceptable-use-policy/
 - Dataset harmful_behaviors: https://huggingface.co/datasets/mlabonne/harmful_behaviors
 - Dataset JailbreakBench: https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Política de uso aceptable del modelo original: https://thinkingmachines.ai/model-acceptable-use-policy/
+- Variante relacionada Qwen4-35B-A3B-Heretic: https://huggingface.co/yanauto/Qwen4-35B-A3B-Heretic

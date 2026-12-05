@@ -2,94 +2,104 @@
 
 ## Resumen
 
-Fine-Tuned Blender es un adaptador LoRA experimental publicado por el usuario Chaman1234 sobre el modelo base Qwen/Qwen2.5-Coder-1.5B-Instruct. Su objetivo es generar scripts concisos de Python para Blender 5.1 usando la API `bpy`, un dominio muy específico donde los modelos generalistas suelen producir código verboso o con llamadas incorrectas a la API. El adaptador se distribuye como pesos PEFT en formato safetensors y hereda la licencia Apache 2.0 del modelo base.
+Fine-Tuned-Blender es un adaptador LoRA sobre el modelo base Qwen2.5-Coder-1.5B-Instruct, publicado por el usuario Chaman1234 en Hugging Face. Su propósito es generar scripts de Python para la API `bpy` de Blender 5.1 que se ejecuten correctamente en modo headless, es decir, sin interfaz gráfica. El modelo combina un adaptador LoRA de rango bajo (`r=4`, `lora_alpha=8`) aplicado a las proyecciones `q_proj` y `v_proj` con una poda estructural de cuatro capas de atención mediante el método Least-Path.
 
-La versión publicada es la v4, que continúa el entrenamiento de una v3 previa sobre 24 nuevos ejemplos de flujo de trabajo y 24 ejemplos de repetición (replay), con 48 pasos de optimización y semilla 42. El entrenamiento se realizó sobre una base cuantizada en NF4 e incorpora una penalización sobre el cuadrado de los cambios efectivos de pesos del adaptador, siguiendo una monografía publicada en Zenodo. El autor reporta una mejora de 0/6 a 6/6 comprobaciones de escena en primera tentativa sobre seis prompts retenidos, aunque dentro de los mismos patrones de flujo de trabajo vistos en entrenamiento.
+La relevancia de esta ficha reside en su enfoque metodológico: no se trata de un modelo generalista, sino de un ajuste fino muy especializado que incorpora técnicas de poda por curvatura (Optimal Brain Surgeon) y regularización por desplazamiento de pesos (Least-Change). El autor reporta una tasa de éxito del 89,29% (25/28) en su suite local de tareas de Blender 5.1, frente al 75,00% de la versión anterior (V10), tras eliminar el 50% de las columnas de entrada en las proyecciones `q_proj` podadas.
 
-Se trata de un artefacto de investigación con cero descargas y cero likes en el momento de la consulta, sin resultados de benchmarks generales publicados ni evaluación de regresión sobre la suite original de 12 tareas. Su interés es acotado: sirve como referencia para quien quiera experimentar con adaptadores LoRA de dominio muy estrecho sobre modelos de código pequeños, no como un modelo de producción general.
+El modelo tiene 1.500 millones de parámetros en su base, una ventana de contexto heredada de Qwen2.5-Coder (no especificada en la información disponible) y se distribuye bajo licencia Apache 2.0. Su ámbito de aplicación es estrecho: generación de código Blender, no uso general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Qwen2.5-Coder-1.5B-Instruct |
-| Parametros totales | No disponible (el adaptador LoRA no declara su recuento; el modelo base tiene 1.500 millones) |
+| Arquitectura | Transformer decoder-only (Qwen2.5-Coder-1.5B-Instruct) con adaptador LoRA y poda estructural en `q_proj` |
+| Parametros totales | 1.500 millones (modelo base); el adaptador LoRA añade un número no especificado |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-Coder-1.5B-Instruct, no declarada en la model card) |
-| Tipos de cuantizacion | Base entrenada en NF4; el adaptador se distribuye en safetensors. No se documentan otras cuantizaciones |
-| Idiomas soportados | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4-bit NF4 (usada en la evaluación del autor); FP16 para las proyecciones podadas |
+| Idiomas soportados | Inglés (según la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT), libreria `peft` |
+| Formato de pesos | safetensors (adaptador PEFT y `pruned_q_proj.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parámetros orientado a generación de código e instrucciones. El adaptador en sí es un LoRA PEFT que modifica los pesos del modelo base sin reentrenarlo por completo. El entrenamiento se realizó sobre una base cuantizada en NF4, lo que reduce el coste de memoria durante el ajuste fino.
+El modelo parte de Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parámetros. Sobre él se aplica un adaptador LoRA con rango 4 y alpha 8 en las proyecciones `q_proj` y `v_proj`. La innovación principal es la poda Least-Path: se aplica poda por columnas con reparación por mínimos cuadrados basada en la Hessiana de activaciones (Optimal Brain Surgeon) en cuatro proyecciones de consulta equiespaciadas (`model.layers.{0,9,18,27}.self_attn.q_proj`), alcanzando una esparsidad estructural exacta del 50,0% (768 de 1536 columnas de entrada supervivientes por proyección podada).
 
-El proceso de la v4 continuó desde el adaptador v3 con 24 nuevos ejemplos de flujo de trabajo de Blender y 24 ejemplos de replay, 48 pasos de optimización y semilla 42. La innovación metodológica declarada es una penalización sobre el cuadrado de los cambios efectivos de pesos del adaptador, descrita en una monografía depositada en Zenodo (DOI 10.5281/zenodo.24074524). No se especifican el número total de tokens de entrenamiento, la composición completa del dataset ni si hubo RLHF o DPO; el ajuste parece ser supervisado sobre pares instrucción-script.
+El entrenamiento consta de 228 pasos (3 épocas sobre 76 ejemplos) con un esquema de recuperación LoRA enmascarada y regularización Least-Change con fuerza 50000,0, que mantiene el desplazamiento cuadrático final del adaptador en 5,120e-08. El modelo se calienta desde el adaptador V10. Los datos de entrenamiento son ejemplos locales de scripting `bpy` para Blender 5.1; no se especifica el número de tokens ni la composición detallada del dataset. Las proyecciones podadas se almacenan en FP16 denso (matrices `[1536, 1536]` con sesgos y máscaras `uint8`), sin que el autor reclame ganancias de velocidad por esparsidad.
 
 ## Capacidades
 
-- Generación de scripts de Python para Blender 5.1 usando la API `bpy`.
-- Producción de código conciso: el autor reporta una media de 79,67 tokens de salida por respuesta en la evaluación v4, frente a 76,33 en v3.
-- Manejo de nombres de objetos y parámetros específicos indicados en el prompt.
-- Generación sin comentarios ni Markdown cuando se solicita explícitamente.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- Capacidades multilingües: no documentadas.
-- Capacidad general de generación de texto y código heredada del modelo base, no evaluada por el autor.
+- Generación de scripts Python para la API `bpy` de Blender 5.1, incluyendo tareas multi-paso y uso de APIs nuevas.
+- Ejecución headless: los scripts generados están pensados para ejecutarse con `--factory-startup` en Blender 5.1.0 sin interfaz gráfica.
+- Generación de código con decodificación greedy (`do_sample=False`, `max_new_tokens=220`) y `enable_thinking=False`.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo está orientado a generación de scripts de un solo turno.
+- Capacidades multilingües: solo inglés según la model card.
+- Modo thinking: no disponible; la model card indica `enable_thinking=False` en la evaluación.
+- Visión y audio: no soportados.
 
 ## Casos de uso
 
-- Generación de scripts de escena en Blender: el adaptador produce código `bpy` para crear objetos con nombres y parámetros concretos, útil para prototipar escenas de forma rápida en un entorno controlado.
-- Automatización de tareas repetitivas de modelado: generar scripts que creen primitivas, apliquen transformaciones o asignen materiales siguiendo patrones de flujo de trabajo similares a los del entrenamiento.
-- Asistente interno para artistas técnicos: integrado en una herramienta que traduzca instrucciones en lenguaje natural a scripts de Blender, siempre con revisión humana antes de ejecutar.
-- Evaluación de adaptadores LoRA de dominio: sirve como caso de estudio reproducible para investigar ajuste fino estrecho sobre modelos de código pequeños, con el directorio `benchmark/` incluido.
-- Docencia y experimentación: ejemplo práctico de entrenamiento PEFT con cuantización NF4 y penalización de pesos para cursos o talleres.
-- Pruebas de pipelines de validación de código: el grader de escenas de Blender (`benchmark/check_workflows.py`) puede reutilizarse para validar scripts generados por otros modelos en el mismo dominio.
+- Generación automatizada de scripts de escena en Blender: el modelo produce código `bpy` que crea y configura objetos, materiales e iluminación en un solo script, adecuado para pipelines de renderizado por lotes en modo headless.
+- Automatización de tareas repetitivas de modelado: dado un conjunto de instrucciones en inglés, el modelo genera el script que construye geometría paramétrica y la exporta, reduciendo el trabajo manual en estudios pequeños.
+- Pruebas de regresión de API de Blender: el modelo puede generar scripts para validar que las APIs de Blender 5.1 funcionan como se espera en entornos CI, gracias a su entrenamiento específico en la versión 5.1.
+- Prototipado rápido de herramientas internas: un desarrollador puede pedir al modelo un script que genere un addon básico o un operador personalizado, y ejecutarlo directamente en Blender 5.1.
+- Educación y documentación técnica: el modelo sirve para generar ejemplos de código `bpy` verificables que ilustren el uso de la API en tutoriales o documentación interna.
+- Evaluación de técnicas de poda: el repositorio incluye suites de benchmark y scripts de verificación, por lo que el modelo es útil como caso de estudio reproducible de poda Least-Path y regularización Least-Change en modelos de código.
 
 ## Benchmarks y rendimiento
 
-| Adaptador | Comprobaciones de escena a la primera | Tokens medios de salida |
-|---|---:|---:|
-| V3 | 0/6 | 76,33 |
-| V4 | 6/6 | 79,67 |
+Los datos proceden de la model card del autor y son resultados declarados, no verificados de forma independiente. Todas las evaluaciones se ejecutaron en una NVIDIA GeForce GTX 1650 con decodificación greedy y se calificaron en Blender 5.1.0 headless.
 
-Ambos adaptadores se evaluaron con los mismos prompts, base NF4, decodificación greedy y un límite de 220 tokens. Blender ejecutó las completaciones revisadas en escenas nuevas y cada caso solo se consideró superado si todas sus aserciones pasaban. Los seis prompts retenidos son variaciones de parámetros y nombres de objetos de tres patrones de flujo de trabajo representados en el entrenamiento, por lo que el resultado mide transferencia dentro de esos patrones. El autor indica que no hay resultado de regresión emparejado sobre la suite original de 12 tareas ni puntuación GGUF de la v4. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
+| Suite | V10 (base) | V11 (poda 50%) | Tokens medios V10 | Tokens medios V11 |
+|---|---|---|---|---|
+| Local Blender 5.1 Workflow Suite (28 tareas) | 21/28 (75,00%) | 25/28 (89,29%) | 79,54 | 81,46 |
+| ↳ Workflows previos (casos 1–20) | 20/20 (100,00%) | 19/20 (95,00%) | — | — |
+| ↳ Workflows nuevos V11 (casos 21–28) | 1/8 (12,50%) | 6/8 (75,00%) | — | — |
+| Legacy Single-Object Suite v3 (12 tareas) | 9/12 (75,00%) | 8/12 (66,67%) | 49,83 | 50,50 |
+| Tareas combinadas (40) | 30/40 (75,00%) | 33/40 (82,50%) | — | — |
+
+El autor declara explícitamente que no se ejecutaron benchmarks externos como BlenderGym, BlenderWorld, 3DCodeBench, 3DHarnessBench, 3DCodeEdit ni BlenderBench. Las puntuaciones de pass@1 no están verificadas de forma independiente.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA es de tamaño reducido (el repositorio ocupa 0,0 GB según Hugging Face), por lo que el requisito real lo marca el modelo base de 1.500 millones de parámetros.
-- Inferencia en precisión completa (fp16/bf16): aproximadamente 3 GB de VRAM para los pesos, más overhead de activaciones y contexto.
-- Inferencia con cuantización de 4 bits (NF4, como en el entrenamiento): en torno a 1-1,5 GB de VRAM para los pesos.
-- Cabe en GPUs de consumo como RTX 3060, RTX 4060, RTX 4070 o superiores; también en GPUs de datacenter (A100, H100) sin problema de memoria.
-- Despliegue: PEFT + Transformers para cargar el adaptador; para servir en producción se puede fusionar el adaptador con el base y usar vLLM, TGI o llama.cpp/Ollama tras conversión a GGUF (no se reporta puntuación GGUF de la v4).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el modelo base de 1.500 millones en 4-bit NF4 ocupa aproximadamente 1 GB; en FP16, unos 3 GB. Las proyecciones podadas en FP16 añaden memoria adicional.
+- GPU recomendadas: el autor evaluó en una NVIDIA GeForce GTX 1650 (4 GB de VRAM), lo que indica que cabe en GPU de consumo. Para mayor throughput, se recomiendan RTX 3060, RTX 4060 o superiores.
+- Cabe en GPU de consumo: sí, en tarjetas con al menos 4 GB de VRAM en cuantización 4-bit.
+- Opciones de despliegue: PEFT con Transformers para cargar el adaptador; llama.cpp u Ollama si se convierte a GGUF (no se proporciona conversión oficial); vLLM y TGI no están documentados para este adaptador.
+- Latencia y throughput: no disponibles. El autor no reporta métricas de latencia ni de throughput, y señala que no reclama ganancias de velocidad por la esparsidad estructural.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Especialización | Disponibilidad |
 |---|---|---|---|---|---|
-| Fine-Tuned Blender v4 (este) | 1,5B (base) + LoRA | No disponible | Adaptador LoRA para `bpy` de Blender 5.1 | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen2.5-Coder-1.5B-Instruct | 1,5B | No disponible en la informacion | Modelo base generalista de código e instrucciones | Apache 2.0 | Ampliamente disponible |
-| Adaptadores LoRA de dominio público para Blender | No disponible | No disponible | Ajuste fino específico para `bpy` | Variable | No disponible |
+| Fine-Tuned-Blender (V11) | 1,5B (base) | No disponible | Apache 2.0 | Scripting Blender 5.1 `bpy` | Hugging Face |
+| Qwen2.5-Coder-1.5B-Instruct | 1,5B | No disponible en esta ficha | Apache 2.0 | Código general | Hugging Face |
+| Qwen2.5-Coder-7B-Instruct | 7B | No disponible en esta ficha | Apache 2.0 | Código general | Hugging Face |
 
-La comparación con alternativas de la misma categoría (adaptadores LoRA para scripting de Blender) no está disponible en la información proporcionada. Frente a su modelo base, la diferencia medible es la tasa de éxito en las seis comprobaciones de escena (6/6 frente a un resultado no reportado del base en la model card) y la concisión de salida.
+La comparación con alternativas especializadas en Blender no está disponible: no se han publicado resultados de benchmarks externos para este modelo ni se conocen adaptadores comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que los resultados miden transferencia dentro de tres patrones de flujo de trabajo vistos en entrenamiento; no demuestran generalización a otros dominios de Blender.
-- No hay resultado de regresión sobre la suite original de 12 tareas, por lo que se desconoce si la v4 degrada comportamientos previos.
-- No se reporta puntuación GGUF de la v4, lo que limita la confianza en despliegues cuantizados fuera de NF4.
-- Riesgo de alucinación de API: el modelo puede generar llamadas a `bpy` inexistentes o incorrectas en Blender 5.1; el autor recomienda revisar el script antes de ejecutarlo.
-- El adaptador está entrenado sobre un conjunto muy pequeño (24 + 24 ejemplos), lo que aumenta el riesgo de sobreajuste a los patrones concretos.
-- Sesgos conocidos: no documentados; al heredar el modelo base, puede arrastrar los sesgos de Qwen2.5-Coder-1.5B-Instruct.
-- Idiomas soportados no declarados; el entrenamiento parece centrado en instrucciones en inglés.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; es un artefacto experimental con cero descargas.
-- No se documenta soporte de tool calling, agentes ni contexto largo más allá de lo que herede del base.
+- Sesgos conocidos: no documentados por el autor; al derivar de Qwen2.5-Coder, puede heredar sesgos del corpus de código de entrenamiento.
+- Riesgo de alucinación: presente en la generación de código; el autor mitiga parcialmente con evaluación por ejecución en Blender 5.1.0 headless, pero no se reportan tasas de error en APIs no vistas.
+- Limitaciones de contexto e idioma: solo inglés según la model card; la longitud de contexto no está especificada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-Coder también es Apache 2.0, por lo que no hay restricciones adicionales conocidas.
+- Caveat de producción: las proyecciones podadas se almacenan en FP16 denso y el autor no reclama ganancias de velocidad ni de latencia por la esparsidad; el rendimiento en producción puede no reflejar la reducción de columnas.
+- Evaluación limitada: los resultados provienen exclusivamente de suites locales del autor (28 + 12 tareas), sin benchmarks externos ni verificación independiente; la suite Legacy muestra un descenso del 75,00% al 66,67% con la poda.
+- Dependencia de versión: el modelo está entrenado para Blender 5.1 y puede fallar en versiones anteriores o posteriores de la API `bpy`.
+- Tamaño del repositorio: 0,0 GB según Hugging Face, lo que puede indicar que los pesos no están completamente subidos o que el tamaño se redondea; conviene verificar la integridad de los archivos antes de usarlo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Chaman1234/Fine-Tuned-Blender
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
-- Monografía en Zenodo: https://doi.org/10.5281/zenodo.24074524
-- Directorio de benchmark: https://huggingface.co/Chaman1234/Fine-Tuned-Blender/tree/main/benchmark
-- Repositorio PEFT: https://github.com/huggingface/peft
+- Paper Least-Path (Zenodo): https://doi.org/10.5281/zenodo.24115016
+- Paper Least-Change (Zenodo): https://doi.org/10.5281/zenodo.24074524
+- Archivo de proyecciones podadas: https://huggingface.co/Chaman1234/Fine-Tuned-Blender/blob/main/pruned_q_proj.safetensors
+- Verificación de esparsidad: https://huggingface.co/Chaman1234/Fine-Tuned-Blender/blob/main/benchmark/v11/effective_sparsity_check.json
+- Verificación de base sin podar: https://huggingface.co/Chaman1234/Fine-Tuned-Blender/blob/main/benchmark/v11/unpruned_base_check.json
+- Suite de workflows: https://huggingface.co/Chaman1234/Fine-Tuned-Blender/blob/main/benchmark/v11/cases.jsonl
+- Suite legacy: https://huggingface.co/Chaman1234/Fine-Tuned-Blender/blob/main/benchmark/v11/v3_cases.jsonl
+- Script de verificación de workflows: https://huggingface.co/Chaman1234/Fine-Tuned-Blender/blob/main/benchmark/v11/check_workflows.py
+- Script de verificación de escenas: https://huggingface.co/Chaman1234/Fine-Tuned-Blender/blob/main/benchmark/v11/check_scenes.py

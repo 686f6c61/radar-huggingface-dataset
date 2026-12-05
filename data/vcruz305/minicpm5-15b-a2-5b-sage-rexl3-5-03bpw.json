@@ -5,7 +5,7 @@
   "author": "vcruz305",
   "url": "https://huggingface.co/vcruz305/MiniCPM5-15B-A2.5B-SAGE-REXL3-5.03bpw",
   "created_at": "2026-12-04T09:05:12.000Z",
-  "updated_at": "2026-12-04T09:05:46.000Z",
+  "updated_at": "2026-12-04T19:00:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 193,
   "trending_score": 0,
   "parameters": 4994152672,
   "parameters_human": "4.99B",

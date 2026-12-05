@@ -2,110 +2,111 @@
 
 ## Resumen
 
-PAWP-TTS 1.5M es un modelo de síntesis de voz (text-to-speech) neuronal, ultracompacto y bilingüe, desarrollado por Firoj112 (Firoj Paudel). Su nombre responde a "Phoneme-Aware Weight Programming" y está diseñado para generar audio a 24 kHz de forma end-to-end, incluyendo el decodificador neuronal de forma de onda, a partir de un único checkpoint de tan solo 1.490.358 parámetros (5,98 MB en FP32). El modelo cubre inglés, nepalí y mezcla de código inglés-nepalí (devanagari y latín) en una sola red, sin necesidad de un modelo de lenguaje auxiliar en inferencia.
+PAWP-TTS 1.5M es un modelo de síntesis de voz (text-to-speech) neuronal, compacto y bilingüe, desarrollado por Firoj112 (Firoj Paudel). Resuelve un problema concreto: la síntesis de voz de alta calidad en inglés, nepalí y mezcla de código inglés-nepalí (code-mixing) dentro de un único checkpoint de tan solo 1,49 millones de parámetros (5,98 MB en FP32). Frente a los sistemas TTS basados en grandes modelos de lenguaje, que requieren hardware considerable y añaden latencia, este modelo sintetiza audio a 24 kHz de extremo a extremo, incluido el decodificador neuronal de forma de onda, sin necesidad de un LLM en inferencia.
 
-La propuesta técnica se apoya en tres pilares: una arquitectura ligera con bloques causales ConvNeXt1D y un decodificador iSTFT, un frontend lingüístico determinista (lexicón nepalí de Katmandú de 105.868 palabras, 76 reglas de heterónimos y un inventario fonológico unificado de 128 tokens) y un modo de streaming con lookahead acotado que reporta latencias de primer audio de milisegundos de un solo dígito. El modelo está pensado para despliegues en entornos con recursos muy limitados: CPU, dispositivos embebidos o servicios de voz de baja latencia.
+La arquitectura combina un frontend lingüístico determinista (léxico nepalí de 105.868 palabras, 76 reglas de heterónimos dependientes del contexto y un inventario fonológico unificado de 128 tokens) con bloques causales ConvNeXt1D y un decodificador iSTFT, lo que habilita streaming con lookahead acotado y baja latencia hasta el primer audio. La versión publicada (EXP-015a, v3) se reentrenó sobre una caché de características y alineamiento forzado reconstruida, eliminando un error sistemático de conversión /b/→/w/ presente en la v2.
 
-Es relevante ahora porque demuestra que es posible obtener inteligibilidad competitiva (e incluso superior a la referencia humana en algunos conjuntos, según el autor) con un presupuesto de parámetros tres órdenes de magnitud inferior al de los TTS neuronales convencionales, y porque aborda de forma explícita la fonología nepalí nativa y el code-mixing, dos áreas poco cubiertas por los modelos multilingües de gran escala. La licencia Apache 2.0 facilita su adopción comercial.
+Es relevante ahora porque demuestra que un modelo de menos de 2 MB puede cubrir un caso lingüísticamente difícil (nepalí con contrastes laríngeos cuádruples, dentales frente a retroflejas y mezcla de escrituras Devanagari-Latina) con métricas de inteligibilidad próximas a las de grabaciones humanas bajo reconocedores independientes. El modelo se distribuye con licencia CC-BY-4.0 y formatos ONNX y safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS neuronal con encoder acústico, predictor de duración/tono/voicing/energía y decodificador neuronal ConvNeXt1D + iSTFT |
-| Parametros totales | 1.490.358 (5,98 MB FP32; ~2,98 MB FP16; ~1,49 MB INT8) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo TTS, no de lenguaje; procesa texto por frases) |
-| Tipos de cuantizacion | FP32, FP16 e INT8 (tamaños reportados por el autor); exportación ONNX |
-| Idiomas soportados | Inglés (en), nepalí (ne) y mezcla de código inglés-nepalí |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (model.safetensors) y ONNX |
+| Arquitectura | ConvNeXt1D causal + decodificador neuronal iSTFT, con frontend lingüístico determinista |
+| Parametros totales | 1.490.358 (1,49 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
+| Tipos de cuantizacion | no disponible (se distribuye FP32, 5,98 MB; formato ONNX) |
+| Idiomas soportados | inglés (en), nepalí (ne) y mezcla de código inglés-nepalí |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | safetensors y ONNX |
+| Frecuencia de muestreo de audio | 24.000 Hz PCM |
+| Tamano del checkpoint | 5,98 MB (FP32); repo 0,1 GB |
+| Voz | voz única de un solo hablante |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de TTS neuronal compacta con un frontend lingüístico determinista y un backend acústico neuronal. El texto se convierte primero en fonemas mediante un lexicón nepalí de Katmandú (105.868 palabras), 76 reglas de heterónimos contextuales (152 lecturas) y un inventario fonológico unificado de 128 tokens que cubre inglés, nepalí y code-mixing. Sobre esa secuencia fonémica, la red predice duración, tono (pitch), voicing y energía, y un decodificador neuronal compuesto por bloques causales ConvNeXt1D más una iSTFT genera la forma de onda PCM a 24 kHz. Los bloques causales con lookahead acotado permiten streaming con latencia de primer audio de milisegundos de un solo dígito.
+El modelo emplea bloques convolucionales causales ConvNeXt1D que permiten un lookahead acotado, seguidos de un decodificador neuronal de forma de onda basado en iSTFT que genera audio a 24 kHz de extremo a extremo. La innovación principal es el frontend lingüístico determinista: en lugar de aprender la pronunciación en los pesos neuronales, el sistema externaliza las reglas a un léxico nepalí de 105.868 palabras (aproximadamente el 99 % generadas por reglas y paradigmas), 76 reglas de heterónimos dependientes del contexto (152 lecturas) y un inventario fonológico unificado de 128 tokens. Esto reduce el tamaño del modelo y hace el comportamiento de pronunciación auditable y reproducible.
 
-El checkpoint publicado corresponde a un fine-tune sobre una voz objetivo (paso 20k) a partir de un modelo base preentrenado (paso 92k). El autor reporta 1.293.750 parámetros de cómputo efectivo (~106,1 MMAC/s) frente a 1.490.390 parámetros totales almacenados. No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO (no aplicables habitualmente a TTS). La innovación destacable es la separación de las reglas de pronunciación fuera de los pesos neuronales, lo que reduce el tamaño del modelo y hace la fonología auditable y determinista.
+El entrenamiento se realizó sobre una caché de características y alineamiento forzado reconstruida en la versión v3, que corrige el desajuste del frontend de la v2 y elimina una clase de error /b/→/w/ en nepalí. La model card no detalla el número de tokens de audio ni la composición exacta del corpus de entrenamiento. El autor advierte que parte de las métricas de entrenamiento son circularmente dependientes (el reconocedor de fonemas también generó las duraciones de entrenamiento y el ASR filtró el corpus sintético), por lo que publica una reevaluación independiente con dos reconocedores ajenos al entrenamiento.
 
 ## Capacidades
 
-- Síntesis de voz bilingüe en un único checkpoint: inglés puro, nepalí puro (estándar de Katmandú) y mezcla de código intra-frase devanagari-latín con identidad de voz única y sin cambio de timbre en las fronteras de idioma.
-- Fonología nepalí nativa: preserva contrastes laríngeos cuádruples en oclusivas, distinción dental/retroflexa, africadas alveolares (/ts, tsʰ, dz, dzʱ/), geminación consonántica y la fusión nativa de sibilantes alveolares (स/श/ष -> /s/) con 0 % de contaminación del /ʃ/ hindi.
-- Salida de audio a 24 kHz PCM end-to-end, incluyendo el decodificador neuronal de forma de onda.
-- Streaming con lookahead acotado: TTFA de milisegundos de un solo dígito en CPU y GPU.
-- Frontend determinista: lexicón de 105.868 palabras, 76 reglas de heterónimos y 0 % de tasa de tokens fuera de vocabulario (<unk>) en los conjuntos evaluados.
-- Voz única (single-speaker) con embedding de hablante; no se documenta soporte multi-hablante ni clonación de voz.
-- No se documenta soporte de tool calling, agentes, visión ni audio de entrada; es exclusivamente un modelo TTS.
+- Síntesis de voz bilingüe en un único modelo: inglés puro, nepalí puro y mezcla de código intra-frase con escrituras Devanagari y Latina.
+- Identidad de voz consistente de un solo hablante en los tres modos.
+- Fonología nepalí precisa: contrastes laríngeos cuádruples en oclusivas, distinción dental frente a retrofleja, africadas alveolares (/ts, tsʰ, dz, dzʱ/), geminación consonántica y fusión de sibilantes alveolares (स/श/ष → /s/).
+- Streaming con lookahead acotado y baja latencia hasta el primer audio (TTFA), tanto en CPU como en GPU.
+- Salida de audio a 24 kHz PCM mediante decodificador neuronal (ConvNeXt1D + iSTFT).
+- Ejecución sin LLM en inferencia, lo que reduce requisitos de memoria y latencia.
+- Soporte de exportación ONNX para despliegue en entornos ligeros.
+- No dispone de tool calling, razonamiento multi-paso ni capacidades de visión o audio de entrada; es exclusivamente un modelo TTS.
 
 ## Casos de uso
 
-- Asistentes de voz de baja latencia en producción: el modo streaming con TTFA de ~1,1 ms (p50) en CPU y RTFx de 173x permite respuestas habladas casi instantáneas en atención al cliente o interfaces conversacionales, sin GPU dedicada.
-- Aplicaciones para el mercado nepalí: lectura de noticias, audiolibros y avisos públicos en nepalí estándar de Katmandú, con pronunciación nativa verificada (100 % en 300 frases de validación del frontend).
-- Sistemas bilingües inglés-nepalí con code-mixing: interfaces de voz para usuarios que mezclan ambos idiomas en una misma frase (por ejemplo, términos técnicos en inglés dentro de una oración en nepalí), sin cambio de timbre entre idiomas.
-- Despliegue en dispositivos embebidos y edge: con 5,98 MB en FP32 y ~1,49 MB en INT8, cabe en microcontroladores de gama alta, routers o teléfonos de gama baja; la exportación ONNX permite ejecución con ONNX Runtime en CPU.
-- Accesibilidad: lectores de pantalla y sistemas de asistencia para personas con discapacidad visual en nepalí e inglés, ejecutándose localmente sin conexión a la nube.
-- Generación de audio para pipelines de datos: creación de corpus de voz sintética a 24 kHz para entrenamiento de ASR o para pruebas de sistemas de reconocimiento de voz en nepalí e inglés.
-- Integración en aplicaciones web o móviles offline: al ser Apache 2.0 y compacto, puede embeberse en apps que requieran TTS sin dependencia de servicios externos.
+- Lectura de noticias y artículos en nepalí: el modelo convierte texto en audio a 24 kHz con pronunciación controlada por léxico, adecuado para portales de noticias que necesitan locución automatizada sin un hablante profesional.
+- Asistentes de voz para el mercado nepalí: al soportar streaming con baja latencia, puede integrarse en interfaces conversacionales que requieren respuesta hablada rápida en CPU.
+- Síntesis de code-mixing inglés-nepalí: útil en aplicaciones educativas o de atención al cliente donde los usuarios mezclan ambos idiomas en una misma frase, escenario que los TTS monolingües no cubren.
+- Sistemas de accesibilidad en dispositivos de bajo recursos: con 5,98 MB en FP32 y exportación ONNX, puede ejecutarse en hardware embebido o móvil para lectura de pantalla.
+- Audiolibros y contenido educativo en nepalí: la voz única y consistente permite generar narraciones largas con pronunciación estable gracias al frontend determinista.
+- Pruebas de integración en pipelines de CI/CD para TTS: el tamaño reducido y los formatos ONNX/safetensors facilitan tests automatizados de regresión de pronunciación y latencia.
+- Prototipado rápido de demos de voz: el espacio de demostración en Hugging Face permite evaluar la calidad sin infraestructura propia.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente) en el conjunto "Held-Out Bilingual Evaluation Suite" (30 frases en inglés, 30 en nepalí, 9 en code-mixed), medidos mediante un pipeline ASR independiente:
+Resultados declarados por el autor en el model-index (conjunto de evaluación bilingüe propio, métricas no verificadas):
 
-| Modelo / checkpoint | Inglés WER / CER | Nepalí WER / CER | Code-mixed WER / CER |
-|---|---|---|---|
-| Referencia humana (estudio) | 2,63 % / 0,75 % | 11,60 % / 3,82 % | 25,91 % / 12,88 % |
-| PAWP-1.5M base (paso 92k) | 3,14 % / 1,01 % | 12,02 % / 3,12 % | 16,18 % / 11,02 % |
-| PAWP-1.5M voz objetivo (esta versión) | 5,03 % / 2,28 % | 9,93 % / 1,97 % | 11,99 % / 4,92 % |
+| Metrica | Valor |
+|---|---|
+| Nepali ASR WER | 12,35 |
+| Nepali ASR CER | 1,75 |
+| Code-Mixed ASR WER | 12,32 |
+| Code-Mixed ASR CER | 5,32 |
+| English ASR WER | 4,02 |
+| English ASR CER | 1,50 |
 
-Verificación fonológica:
+Reevaluación independiente publicada en la model card (reconocedores ajenos al entrenamiento):
 
-| Prueba | Resultado | Notas |
-|---|---|---|
-| Pares mínimos NepTTS-Bench (77 pares) | 100,0 % (77/77) | Secuencias de fonemas distintas y salidas mel no silenciosas |
-| Tasa de contaminación /ʃ/ hindi | 0,0 % | Preservación estricta de /s/ alveolar de Katmandú |
-| Tasa de tokens fuera de vocabulario | 0,0 % | En EN, NE, code-mix y NepTTS |
-| Validación del frontend (300 frases nativas) | 100,0 % (300/300) | G2P determinista verificado |
+| Sistema | EN CER (n=30) | NE CER (n=30) | EN PER (n=300) | NE PER (n=300) | Code-Mix WER / CER (n=160) |
+|---|---|---|---|---|---|
+| Grabaciones humanas | 0,68 % | 22,65 % | 13,44 % | 34,12 % | — |
+| PAWP-1.5M v3 | 2,35 % | 19,46 % | 15,14 % | 38,10 % | 18,13 % / 8,80 % |
 
-Latencia de streaming (gráfico de inferencia plegado, primer chunk de 60,0 ms, 3 utterances de calentamiento descartadas, 30 medidas):
-
-| Backend | Hardware | TTFA (p50 / p95 / p99) | RTFx / RTF |
-|---|---|---|---|
-| ONNX Runtime (CPU, plegado) | CPU (4 hilos) | 1,11 / 1,42 / 1,52 ms | 173,36x (0,0058) |
-| PyTorch (CPU, plegado) | CPU (4 hilos) | No disponible en el extracto | No disponible en el extracto |
+El autor señala que bajo reconocedores independientes el modelo se aproxima, pero no supera, al habla humana, y que los reconocedores son débiles en nepalí, por lo que los valores absolutos en ese idioma deben tomarse como aproximados. El grafo de code-mixing cuesta un 29 % más por fragmento (1,24 ms frente a 0,96 ms por fragmento de 60 ms en 4 hilos de CPU).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en todos los formatos; el checkpoint FP32 ocupa 5,98 MB, FP16 ~2,98 MB e INT8 ~1,49 MB, más el overhead del runtime. Cabe en cualquier GPU consumer e incluso en memoria compartida de CPU.
-- GPU recomendadas: cualquier GPU moderna (RTX 3060 o superior, A100, H100) funciona con holgura; el modelo está optimizado para CPU y no requiere GPU para latencias bajas.
-- Cabe en consumer GPU: sí, en todas las GPU consumer actuales e incluso en iGPU y dispositivos embebidos.
-- Opciones de despliegue: ONNX Runtime (backend recomendado, con gráfico plegado), PyTorch nativo, y exportación a otros runtimes compatibles con ONNX. No se documenta soporte específico de vLLM, llama.cpp o TGI (no aplicables a un TTS de este tamaño).
-- Latencia y throughput: TTFA p50 de 1,11 ms y p99 de 1,52 ms en CPU de 4 hilos con ONNX Runtime; RTFx de 173,36x (RTF 0,0058), es decir, genera audio ~173 veces más rápido que tiempo real en CPU.
+- VRAM estimada: inferior a 1 GB en FP32 (checkpoint de 5,98 MB más buffers de inferencia); no disponible una cifra oficial de VRAM pico.
+- GPU recomendadas: cualquier GPU moderna sirve; el modelo está pensado para CPU y GPU de gama baja. No requiere A100 ni H100.
+- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, GTX 1650) e incluso en hardware embebido por su tamaño.
+- Despliegue: ONNX Runtime y safetensors como formatos principales; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un TTS convolucional).
+- Latencia: 0,96 ms por fragmento de 60 ms en 4 hilos de CPU en modo monolingüe; 1,24 ms en modo code-mixing (+29 %). Throughput absoluto no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas por checkpoint | Code-mixing | WER nepalí (ASR) | Frecuencia de muestreo |
+| Modelo | Parametros | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| PAWP-1.5M | 1.490.390 (5,98 MB FP32) | Inglés + nepalí unificados | Sí | 9,93 % | 24,0 kHz |
-| Ampixa sanoTTS Nepali | 1.470.000 | Solo nepalí (checkpoint por idioma) | No | No reportado | 24,0 kHz |
-| Ampixa real-nepali-v0.2-kala (VITS) | 19.440.000 (74,1 MB FP32) | Solo nepalí | No | No reportado | 22,05 kHz |
+| PAWP-TTS 1.5M | 1,49 M | en, ne, code-mix | CC-BY-4.0 | safetensors, ONNX | Voz única, streaming, 24 kHz |
+| PAWP-TTS 300K (companion del mismo autor) | ~0,3 M (1,12 MB) | en, ne | no disponible en la informacion | no disponible | Versión ultraligera del mismo proyecto |
+| PAWP-TTS 1.5M WSP (variante del mismo autor) | 1,49 M | en, ne | no disponible en la informacion | no disponible | Variante preliminar con weight-space programming |
 
-Frente a sanoTTS, PAWP-1.5M ofrece un tamaño comparable pero añade inglés y code-mixing en un único checkpoint, con WER nepalí reportado de 9,93 %. Frente a la VITS nepalí de Ampixa, PAWP-1.5M es ~13 veces más pequeño y genera a mayor frecuencia de muestreo, aunque no se dispone de métricas comparables de esta última. No se dispone de comparación con modelos TTS multilingües de gran escala (XTTS, MMS, etc.) en la información proporcionada.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que no se puede establecer una comparación cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Modelo de un solo hablante: no soporta multi-hablante ni clonación de voz; la identidad de voz está fijada por el checkpoint.
-- Solo dos idiomas: inglés y nepalí (y su mezcla). No cubre otros idiomas ni acentos regionales del nepalí distintos del estándar de Katmandú.
-- Benchmarks declarados por el autor y no verificados de forma independiente (campo `verified: false` en el model-index); los conjuntos de evaluación son pequeños (30 + 30 + 9 frases), lo que limita la significación estadística.
-- El WER en inglés de esta versión (5,03 %) es peor que el del modelo base (3,14 %) y que la referencia humana (2,63 %), lo que sugiere un compromiso del fine-tune hacia la voz objetivo.
-- Riesgo de alucinación o artefactos acústicos en entradas fuera de dominio (nombres propios, siglas, texto no cubierto por el lexicón), aunque el autor reporta 0 % de tokens `<unk>` en sus conjuntos.
-- El frontend determinista depende del lexicón y las reglas incluidas; palabras nuevas o préstamos recientes pueden requerir actualización del lexicón o caer en reglas de respaldo.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero conviene revisar las condiciones de los datos de entrenamiento y de la voz objetivo, no detalladas en la información disponible.
-- Sin datos publicados sobre sesgos de género, edad o dialecto en la voz generada; la calidad percibida (naturalidad, prosodia) no se cuantifica con métricas MOS en la información disponible.
+- Sesgos: al entrenarse con una voz única, no cubre diversidad de hablantes, género ni acentos; la voz de referencia condiciona todo el output.
+- Riesgo de alucinación acústica: como todo TTS neuronal, puede producir artefactos o pronunciaciones erróneas en palabras fuera del léxico o en neologismos.
+- Limitaciones de idioma: solo inglés y nepalí; el code-mixing se limita a la combinación de ambos. Otras lenguas no están soportadas.
+- Métricas de entrenamiento parcialmente circulares: el autor reconoce que las cifras de la tabla de entrenamiento no son una comparación de naturalidad ni de calidad, sino un proxy de inteligibilidad.
+- Reconocedores independientes débiles en nepalí: los números absolutos en nepalí son aproximados y no deben compararse directamente con los de otros sistemas evaluados con reconocedores distintos.
+- Licencia CC-BY-4.0: permite uso comercial con atribución; es necesario citar al autor y conservar la licencia en redistribuciones.
+- Estado de madurez: proyecto de autor individual con 130 descargas y 1 like; no hay evidencia de validación externa ni de soporte a largo plazo.
+- Sin datos publicados sobre cuantización, contexto textual ni throughput absoluto; para producción conviene medir latencia y calidad en el hardware objetivo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Firoj112/pawp-tts-1.5m
 - Repositorio de código y arquitectura: https://github.com/Firojpaudel/PAWP_TTS
-- Muestra de audio en nepalí: https://huggingface.co/Firoj112/pawp-tts-1.5m/resolve/main/sample_ne.wav
-- Muestra de audio en inglés: https://huggingface.co/Firoj112/pawp-tts-1.5m/resolve/main/sample_en.wav
-- Muestra de audio code-mixed: https://huggingface.co/Firoj112/pawp-tts-1.5m/resolve/main/sample_codemix.wav
+- Demo de audio (Space): https://huggingface.co/spaces/Firoj112/pawp-tts-demo
+- Compañero ultraligero 300K: https://huggingface.co/Firoj112/pawp-tts-300k
+- Variante WSP preliminar: https://huggingface.co/Firoj112/pawp-tts-1.5m-wsp
+- Reconocedor de fonemas independiente: https://huggingface.co/facebook/wav2vec2-xlsr-53-espeak-cv-ft

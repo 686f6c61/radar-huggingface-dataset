@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AI Code Review: Automated Security Review Model | AquilaX",
-      "url": "https://aquilax.ai/review",
-      "snippet": "Automate security code reviews with AquilaX AI Review Model — context-aware vulnerability analysis, prioritised findings, and actionable remediation guidance for every PR."
-    },
-    {
-      "title": "Review | AquilaX Docs - docs.aquilax.ai",
-      "url": "https://docs.aquilax.ai/ai-models/review",
-      "snippet": "The AquilaX Findings Review Model represents a significant advancement in static application security testing. By leveraging AI to automate the classification of findings, the model addresses the critical challenges of noise and false positives inherent in traditional rule-based systems."
-    },
-    {
-      "title": "AquilaX - AI-Powered Security Platform | SAST, SCA, DAST, ASPM, CSPM ...",
-      "url": "https://aquilax.ai/",
-      "snippet": "Every AquilaX organisation gets its own instance of the Securitron Review Model. This model is fine-tuned on your codebase&#x27;s specific patterns, language choices, framework conventions, and your team&#x27;s past triage decisions."
-    },
-    {
-      "title": "AquilaX-AI/Review · Hugging Face",
-      "url": "https://huggingface.co/AquilaX-AI/Review",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "AquilaX-AI (AquilaX AI) - Hugging Face",
-      "url": "https://huggingface.co/AquilaX-AI/models",
-      "snippet": "Org profile for AquilaX AI on Hugging Face, the AI community building the future."
-    }
-  ]
+  "sources": []
 }

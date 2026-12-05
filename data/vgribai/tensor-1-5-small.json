@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 119,
+  "downloads_30d": 122,
   "trending_score": 0,
   "parameters": 50264960,
   "parameters_human": "50.3M",
@@ -47,16 +47,5 @@
   "renamed_to": "VGribAI/Tensor-1.5-small-gguf",
   "renamed_at": "2026-11-22T05:32:32.720Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Tensor by GribAI",
-      "url": "https://gribai.github.io/tensor-grib/",
-      "snippet": "GribAI is an early-stage startup building the Tensor family of language models. We specialize in distilling large-model capabilities into tiny footprints without breaking output quality."
-    },
-    {
-      "title": "VGribAI (GribAI) - Hugging Face",
-      "url": "https://huggingface.co/VGribAI/models",
-      "snippet": "AI & ML interests We are an early-stage startup building models for the sheer fun of it. Our model lineup is called Tensor."
-    }
-  ]
+  "sources": []
 }

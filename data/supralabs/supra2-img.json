@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 191,
-  "downloads_30d": 139,
+  "downloads_30d": 143,
   "trending_score": 10,
   "parameters": null,
   "parameters_human": null,
@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ICPE '26: Proceedings of the 17th ACM/SPEC International Conference …",
-      "url": "https://www.sigmetrics.org/opentoc/icpe26toc.html",
-      "snippet": "In this talk, I will provide an overview of GPU-centric communication within and across compute nodes, highlighting vendor …"
-    },
-    {
-      "title": "2026 International Conference on Power, Electrical and Energy ...",
-      "url": "https://www.confsmanual.com/icpeee/Submission",
-      "snippet": "ICPEEE 2026 will bring together academic elites and industry experts from around the world to explore cutting-edge technologies and …"
-    },
-    {
-      "title": "International Conference on International Conference on Polymers in ...",
-      "url": "https://conferencenext.com/event/100964588",
-      "snippet": "Scheduled on 16 November 2026 at Zurich, Switzerland, the conference convenes scholars, academicians, researchers, and industry …"
-    },
-    {
-      "title": "2026 International Conference on Power, Electrical and Energy ...",
-      "url": "https://www.confsmanual.com/icpeee/Committees",
-      "snippet": "ICPEEE 2026 will bring together academic elites and industry experts from around the world to explore cutting-edge technologies and …"
-    },
-    {
-      "title": "Program: ICPE 2026",
-      "url": "https://icpe2026.spec.org/program/",
-      "snippet": "Predicting if Executing Applications are Near Completion."
-    }
-  ]
+  "sources": []
 }

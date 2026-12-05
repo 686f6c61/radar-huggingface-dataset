@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Llama-2-7B-Chat-OpenOrca-GGUF",
+  "slug": "mradermacher-llama-2-7b-chat-openorca-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Llama-2-7B-Chat-OpenOrca-GGUF",
+  "created_at": "2024-12-31T13:41:17.000Z",
+  "updated_at": "2026-12-05T06:00:46.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "dataset:Open-Orca/OpenOrca",
+    "dataset:baaghi124/Llama2-OpenOrca-Clean",
+    "dataset:baaghi124/OpenOrca-Clean",
+    "base_model:baaghi124/Llama-2-7B-Chat-OpenOrca",
+    "base_model:quantized:baaghi124/Llama-2-7B-Chat-OpenOrca",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 149,
+  "trending_score": 0,
+  "parameters": 6738415616,
+  "parameters_human": "6.74B",
+  "storage_bytes": 59564799488,
+  "storage_human": "59.6 GB",
+  "context_length": 4096,
+  "base_model": "baaghi124/Llama-2-7B-Chat-OpenOrca",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

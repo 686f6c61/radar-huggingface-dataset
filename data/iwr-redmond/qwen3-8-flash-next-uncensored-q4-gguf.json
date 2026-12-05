@@ -5,7 +5,7 @@
   "author": "iwr-redmond",
   "url": "https://huggingface.co/iwr-redmond/Qwen3.8-Flash-Next-Uncensored-Q4-GGUF",
   "created_at": "2026-11-23T17:59:45.000Z",
-  "updated_at": "2026-11-24T21:28:48.000Z",
+  "updated_at": "2026-12-04T10:37:43.000Z",
   "license": "qwen-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": null,
@@ -20,7 +20,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 189,
+  "downloads_30d": 249,
   "trending_score": 0,
   "parameters": 176943899520,
   "parameters_human": "176.94B",
@@ -40,11 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Sign in - Google Accounts",
-      "url": "https://accounts.google.com/Login",
-      "snippet": "Not your computer? Use a private browsing window to sign in. Learn more about using Guest mode Next Create account"
-    }
-  ]
+  "sources": []
 }

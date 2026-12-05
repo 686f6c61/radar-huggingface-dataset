@@ -2,51 +2,54 @@
 
 ## Resumen
 
-LGT-Agent-Nano-v1 es un modelo de lenguaje publicado en Hugging Face por el usuario akhandyadav05 bajo el identificador `akhandyadav05/LGT-Agent-Nano-v1`. Se trata de un modelo de generación de texto construido sobre la arquitectura Qwen2, según indica la etiqueta `qwen2` del repositorio, con 494.032.768 parámetros totales confirmados a partir de los pesos en formato safetensors. El tamaño del repositorio es de 2,0 GB.
+LGT-Agent-Nano-v1 es un modelo de generacion de texto publicado en Hugging Face por el usuario akhandyadav05 bajo el identificador `akhandyadav05/LGT-Agent-Nano-v1`. Se trata de un modelo de aproximadamente 494 millones de parametros (494.032.768 segun los pesos en safetensors) construido sobre la arquitectura Qwen2, segun indica la etiqueta `qwen2` del repositorio. El nombre sugiere un enfoque orientado a tareas de agente ("Agent") y un tamano reducido ("Nano"), lo que lo situa en la categoria de modelos pequenos aptos para despliegue en hardware modesto.
 
-El modelo está orientado, por su nombre, a tareas de tipo agente, aunque la model card publicada es la plantilla automática de Hugging Face y no contiene información sustantiva sobre el entrenamiento, los datos utilizados, los idiomas soportados ni la licencia. La etiqueta `arxiv:1910.09700` que aparece en los metadatos corresponde a la referencia genérica de la calculadora de impacto medioambiental (Lacoste et al., 2019) que figura en la plantilla, no a un artículo científico propio del modelo.
+La relevancia de este modelo es limitada en terminos de documentacion: la model card es la plantilla autogenerada de Hugging Face y no contiene informacion sustantiva sobre entrenamiento, datos, licencia ni evaluacion. A pesar de ello, el modelo es funcional a nivel de inferencia (transformers, safetensors, text-generation) y su tamano compacto lo hace interesante para experimentacion local, prototipado rapido y despliegue en entornos con recursos restringidos.
 
-Su relevancia actual es limitada y debe interpretarse con cautela: se trata de un modelo de tamaño pequeño (menos de 500 millones de parámetros) con muy poca tracción en la comunidad (39 descargas y 1 like en el momento de la consulta), sin documentación técnica publicada y sin licencia declarada. Resulta adecuado para experimentación local en hardware de consumo, pero no presenta evidencia pública de rendimiento que permita recomendarlo para producción.
+No se dispone de informacion sobre el desarrollador, el proceso de entrenamiento, los idiomas soportados ni la licencia. Cualquier uso en produccion deberia ir precedido de una evaluacion propia, dado que la ausencia de model card detallada impide conocer sesgos, procedencia de datos y restricciones legales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2 (transformer decoder-only, según etiqueta del repositorio) |
+| Arquitectura | Transformer decoder-only (familia Qwen2, segun tag del repositorio) |
 | Parametros totales | 494.032.768 |
-| Parametros activos | no disponible (no es MoE según los metadatos) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantización a GGUF/AWQ no confirmada) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; compatible con cuantizacion estandar via transformers/bitsandbytes, aunque no confirmado por el autor) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Biblioteca | transformers |
+| Pipeline | text-generation |
+| Tamano del repositorio | 5.0 GB |
+| Descargas | 152 |
+| Likes | 1 |
 
 ## Arquitectura y entrenamiento
 
-La única información arquitectónica disponible es la etiqueta `qwen2` de los metadatos del repositorio, que sitúa al modelo en la familia de transformers decoder-only de Qwen2. Con 494 millones de parámetros, encaja en el rango de los modelos pequeños de esa familia (Qwen2 dispone de variantes de 0,5B, 1,5B, 7B, etc.), aunque no se confirma que se trate de un modelo oficial de Alibaba ni de un fine-tuning derivado de él. La model card no especifica la arquitectura base exacta, el número de capas, la dimensión oculta ni la configuración de atención.
+La unica informacion fiable sobre la arquitectura proviene de la etiqueta `qwen2` del repositorio, que indica que el modelo se basa en la familia Qwen2 de Alibaba. Se trata, por tanto, de un transformer decoder-only con atencion causal, en una variante de aproximadamente 500 millones de parametros. El numero exacto de capas, dimensiones ocultas, cabezas de atencion y vocabulario no esta disponible en la informacion proporcionada.
 
-No hay información publicada sobre el corpus de entrenamiento (número de tokens, composición, filtrado), sobre si se aplicaron técnicas de alineación como RLHF o DPO, ni sobre innovaciones técnicas específicas (atención lineal, decodificación especulativa, modos de razonamiento, etc.). La model card es la plantilla automática de Hugging Face con todos los campos marcados como "[More Information Needed]". Cualquier afirmación sobre el proceso de entrenamiento sería especulativa y no se incluye en esta ficha.
+No se dispone de datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, uso de RLHF o DPO, tecnicas de alineacion ni innovaciones tecnicas destacables. La model card es la plantilla autogenerada por Hugging Face y todos los campos relevantes aparecen como "[More Information Needed]". Tampoco se ha publicado informacion sobre el hardware utilizado ni el impacto ambiental del entrenamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta `conversational` y el pipeline `text-generation` indican uso previsto para diálogo y generación libre.
-- Compatibilidad con Text Generation Inference (TGI) y endpoints compatibles, según las etiquetas `text-generation-inference` y `endpoints_compatible`.
-- Carga mediante la librería `transformers`.
-- Tool calling / function calling: no disponible (no documentado).
-- Soporte de agentes y razonamiento multi-paso: no documentado, pese al nombre "Agent" del modelo.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto y conversacion: el pipeline declarado es `text-generation` y la etiqueta `conversational` sugiere uso en dialogos multi-turno, aunque no se detalla el formato de chat.
+- Razonamiento y codigo: no confirmado por el autor; al estar basado en Qwen2, es plausible cierta capacidad en estos dominios, pero no hay evidencia publicada.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: el nombre del modelo ("Agent") sugiere este enfoque, pero no hay documentacion que lo confirme.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (vision, audio, thinking mode): no disponible.
 
 ## Casos de uso
 
-- Experimentación local en hardware de consumo: con 494 millones de parámetros, el modelo puede cargarse en una GPU de gama media o incluso en CPU para pruebas de generación de texto, lo que lo hace útil como banco de pruebas de pipelines de inferencia.
-- Prototipado rápido de aplicaciones conversacionales: su tamaño reducido permite iterar con baja latencia en entornos de desarrollo antes de migrar a modelos mayores.
-- Evaluación de infraestructura TGI: al declarar compatibilidad con Text Generation Inference y endpoints compatibles, sirve para validar despliegues de servicio de inferencia sin consumir recursos significativos.
-- Fine-tuning educativo: un modelo de ~0,5B es un candidato razonable para experimentos de ajuste supervisado o LoRA en entornos con presupuesto de cómputo limitado.
-- Generación de texto en entornos con restricciones de memoria: adecuado para dispositivos con poca VRAM donde modelos de 7B o superiores no caben.
-- Pruebas de integración en pipelines de `transformers`: útil para verificar flujos de carga de safetensors, tokenización y generación antes de escalar a modelos de producción.
-
-En todos los casos, la ausencia de documentación sobre calidad, sesgos y licencia obliga a validar el comportamiento empíricamente antes de cualquier uso real.
+- Prototipado local de asistentes conversacionales: con ~494 M de parametros, el modelo cabe en GPU de consumo y permite iterar rapidamente en el diseno de prompts y flujos de dialogo sin costes de API.
+- Experimentacion academica con modelos pequenos: util como linea base en estudios sobre eficiencia, cuantizacion o destilacion, dado su tamano manejable y su formato safetensors estandar.
+- Despliegue en entornos con recursos limitados: puede ejecutarse en GPUs de gama media o incluso en CPU con cuantizacion, lo que facilita demos y entornos embebidos.
+- Generacion de texto en pipelines de transformers: al ser compatible con la libreria transformers y text-generation-inference, se integra en flujos existentes sin adaptadores especiales.
+- Pruebas de integracion en endpoints compatibles: la etiqueta `endpoints_compatible` facilita su despliegue en Hugging Face Inference Endpoints para validar latencia y comportamiento.
+- Fine-tuning especifico de dominio: por su tamano reducido, es candidato a ajuste fino en tareas concretas (clasificacion, extraccion, resumen) con presupuesto de computo modesto.
+- Educacion y divulgacion: adecuado para demostrar el funcionamiento de un LLM en cursos o talleres sin requerir infraestructura grande.
 
 ## Benchmarks y rendimiento
 
@@ -54,34 +57,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp16, aproximadamente 1 GB para los pesos (494M parámetros × 2 bytes); en fp32, unos 2 GB. La memoria adicional para caché KV depende de la longitud de contexto, que no está documentada.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM libre; tarjetas como RTX 3060, RTX 4060, RTX 4090, A100 o H100 son sobradamente suficientes.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de GPU consumer modernas e incluso en iGPU con memoria unificada suficiente.
-- Opciones de despliegue: `transformers` (confirmado), Text Generation Inference (declarado en etiquetas), endpoints compatibles. Compatibilidad con llama.cpp, Ollama o vLLM no está confirmada (requeriría conversión a GGUF u otros formatos).
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: en fp16, aproximadamente 1 GB para los pesos (~494 M parametros x 2 bytes); en fp32, unos 2 GB. El repositorio ocupa 5.0 GB, probablemente por incluir pesos en varios formatos o checkpoints.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente (GTX 1650, RTX 3060, RTX 4090, A100, H100). El modelo no requiere GPUs de datacenter.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU consumer moderna e incluso en iGPU con cuantizacion.
+- Opciones de despliegue: transformers (nativo), text-generation-inference (etiqueta `text-generation-inference`), Hugging Face Inference Endpoints (etiqueta `endpoints_compatible`). Compatibilidad con llama.cpp/Ollama/GGUF no confirmada, ya que el repositorio solo publica safetensors.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| LGT-Agent-Nano-v1 | 494M | no disponible | no disponible | Hugging Face |
-| Qwen2-0.5B (oficial) | 494M | 32.768 tokens (según documentación oficial de Qwen2) | Apache 2.0 (según documentación oficial de Qwen2) | Hugging Face |
-| SmolLM2-360M | 360M | 8.192 tokens (según documentación oficial) | Apache 2.0 (según documentación oficial) | Hugging Face |
+| LGT-Agent-Nano-v1 | ~494 M | no disponible | no disponible | Hugging Face |
+| Qwen2-0.5B | ~494 M | 32 768 tokens (configuracion estandar de Qwen2-0.5B) | Apache 2.0 | Hugging Face |
+| SmolLM-360M | ~360 M | 2048 tokens | Apache 2.0 | Hugging Face |
+| TinyLlama-1.1B | ~1.1 B | 2048 tokens | Apache 2.0 | Hugging Face |
 
-La comparación con Qwen2-0.5B es especialmente pertinente por la coincidencia exacta en el número de parámetros, lo que sugiere que LGT-Agent-Nano-v1 podría ser un fine-tuning o una reconfiguración de esa base, extremo no confirmado por el autor. Frente a los modelos oficiales, LGT-Agent-Nano-v1 carece de licencia declarada, de documentación de contexto y de benchmarks publicados, lo que reduce su atractivo para uso en producción. Los datos de Qwen2-0.5B y SmolLM2-360M provienen de su documentación oficial y no de la información proporcionada sobre este modelo.
+Nota: los datos de los modelos comparativos corresponden a sus configuraciones publicas conocidas; los del modelo analizado no estan disponibles en la informacion proporcionada. La comparacion de rendimiento no puede realizarse sin benchmarks publicados.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al no haber información sobre datos de entrenamiento, no es posible evaluar sesgos de género, raza, idioma o dominio.
-- Riesgo de alucinación: no cuantificado; en modelos de ~0,5B la tasa de alucinación suele ser elevada, pero no hay evidencia publicada para este modelo concreto.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están declarados, lo que impide garantizar un comportamiento multilingüe o conversaciones largas.
-- Licencia: no disponible. La ausencia de licencia explícita impide asumir permisos de uso comercial; en la práctica, sin licencia declarada debe tratarse como uso restringido hasta confirmación del autor.
-- Documentación: la model card es la plantilla automática sin contenido sustantivo; no hay paper, repositorio de código ni demo asociados.
-- Madurez: 39 descargas y 1 like indican una adopción mínima y ninguna validación por parte de la comunidad.
-- Producción: no se recomienda su uso en producción sin una evaluación propia de calidad, seguridad y licencia.
+- Ausencia total de model card sustantiva: todos los campos de entrenamiento, datos, evaluacion y limitaciones estan sin rellenar, lo que impide evaluar riesgos de sesgo y alucinacion.
+- Licencia no especificada: no se puede garantizar el uso comercial ni la redistribucion; es imprescindible contactar con el autor antes de cualquier uso en produccion.
+- Idiomas no declarados: se desconoce la cobertura linguistica real y la calidad en castellano.
+- Riesgo de alucinacion: al ser un modelo pequeno y sin informacion sobre alineacion, es esperable una tasa elevada de respuestas incorrectas o inventadas.
+- Contexto desconocido: no se puede planificar su uso en tareas que requieran ventanas largas sin verificar la configuracion real.
+- Procedencia de los datos de entrenamiento desconocida: posible contaminacion, sesgos o materiales con derechos de autor no declarados.
+- Sin benchmarks: no hay evidencia objetiva de calidad frente a alternativas consolidadas como Qwen2-0.5B o SmolLM.
+- Repositorio con muy poca traccion (152 descargas, 1 like): no hay comunidad ni soporte, lo que aumenta el riesgo de abandono o errores no corregidos.
+- Fecha de creacion futura en los metadatos (2026): inconsistencia que conviene verificar antes de confiar en el repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/akhandyadav05/LGT-Agent-Nano-v1
-- Referencia de la calculadora de impacto medioambiental citada en la model card (no es un paper del modelo): https://arxiv.org/abs/1910.09700
-- Calculadora ML Impact: https://mlco2.github.io/impact#compute
+- Modelo en Hugging Face: https://huggingface.co/akhandyadav05/LGT-Agent-Nano-v1
+- Paper de referencia sobre impacto ambiental (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ML: https://mlco2.github.io/impact#compute
+- Repositorio de Qwen2 (arquitectura base): https://github.com/QwenLM/Qwen2
+- Documentacion de transformers: https://huggingface.co/docs/transformers

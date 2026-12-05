@@ -2,83 +2,97 @@
 
 ## Resumen
 
-Inkling-2-Mini-Uncensored-V1-GGUF es la versión cuantizada en formato GGUF del modelo Uniboshi/Inkling-2-Mini-Uncensored-V1, un modelo multimodal de tipo image-text-to-text con arquitectura Mixture of Experts (MoE) y 26.070.385.152 parámetros totales. Lo desarrolla el usuario Uniboshi y se distribuye bajo licencia Apache 2.0, aunque con acceso restringido que requiere aceptar condiciones en Hugging Face. El modelo se presenta como una variante "abliterated" y "chiraliterated" (términos de la comunidad para modelos con las capas de rechazo atenuadas o eliminadas), orientada a usos sin los filtros de seguridad habituales.
+Inkling-2-Mini-Uncensored-V1-GGUF es una cuantización en formato GGUF del modelo multimodal Inkling-2-Mini-Uncensored-V1, desarrollado por el usuario Uniboshi y publicado en Hugging Face. Se trata de un modelo de arquitectura MoE (mixture of experts) de aproximadamente 26.070 millones de parámetros totales, orientado a tareas conversacionales e image-text-to-text, es decir, con capacidad de procesar imágenes y texto de entrada. Su rasgo diferencial es haber sido sometido a un proceso de "abliteration" y "chiraliteration", técnicas de modificación de pesos que buscan eliminar o atenuar los mecanismos de rechazo y censura incorporados en el modelo base, dando lugar a una variante "uncensored".
 
-La relevancia de esta ficha radica en que combina tres características poco frecuentes en un mismo artefacto: modalidad imagen-texto, arquitectura MoE con un tamaño total de 26.000 millones de parámetros y una orientación explícitamente "uncensored". Al estar en GGUF e incluir metadatos de imatrix, está pensado para inferencia local con llama.cpp y derivados, lo que lo hace desplegable en hardware de consumo siempre que se elija una cuantización adecuada.
+El modelo se distribuye bajo licencia Apache 2.0, lo que permite uso comercial, y está empaquetado en formato GGUF con cuantizaciones generadas mediante imatrix, lo que facilita su despliegue en entornos de inferencia local como llama.cpp u Ollama. El repositorio ocupa 15,5 GB y cuenta con un número reducido de descargas (141 en el momento de la consulta), lo que sugiere un modelo de nicho y reciente creación.
 
-No se dispone de información publicada sobre el número de parámetros activos, la longitud de contexto, los idiomas soportados ni los datos de entrenamiento. La ficha se limita a los datos verificables del repositorio y marca explícitamente como "no disponible" todo aquello que no figura en la información proporcionada.
+Es relevante ahora porque combina tres tendencias del ecosistema open source: la popularización de arquitecturas MoE eficientes en parámetros activos, la demanda de modelos multimodales ligeros desplegables en hardware de consumo y el interés de una parte de la comunidad por variantes sin censura para investigación y experimentación. No obstante, la información pública disponible es escasa: no se detallan idiomas soportados, composición del dataset ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), multimodal image-text-to-text |
-| Parametros totales | 26.070.385.152 |
+| Arquitectura | MoE (mixture of experts), transformer; detalles de capas y expertos no disponibles |
+| Parametros totales | 26.070.385.152 (~26,07 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (repo con metadatos imatrix); niveles concretos no disponibles |
+| Tipos de cuantizacion | GGUF con imatrix; niveles concretos (Q4_K_M, Q5_K_M, etc.) no disponibles en la informacion proporcionada |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo); el modelo base en transformers/safetensors |
-| Acceso | Restringido (gated): requiere aceptar condiciones |
-| Tamano del repo | 57,7 GB |
+| Formato de pesos | GGUF (repo derivado); el modelo base en safetensors |
+| Modalidad | image-text-to-text (multimodal vision-lenguaje) |
 | Modelo base | Uniboshi/Inkling-2-Mini-Uncensored-V1 |
-| Etiquetas destacadas | moe, abliterated, chiraliterated, uncensored, imatrix, endpoints_compatible |
+| Acceso | restringido (gated), requiere aceptar condiciones |
+| Tamano del repo | 15,5 GB |
 
 ## Arquitectura y entrenamiento
 
-La información disponible confirma que se trata de un modelo con arquitectura Mixture of Experts (etiqueta `moe`) y capacidad multimodal de entrada imagen-texto (`image-text-to-text`), con 26.070 millones de parámetros totales según los safetensors del modelo base. El repositorio GGUF incluye metadatos `imatrix`, lo que indica que las cuantizaciones se generaron usando una matriz de importancia (importance matrix) para mejorar la calidad en precisiones reducidas.
+La informacion disponible confirma que el modelo emplea una arquitectura MoE con 26.070 millones de parametros totales, aunque no se especifica el numero de parametros activos por token, el numero de expertos, la profundidad de la red ni la dimension de las capas. El pipeline declarado es image-text-to-text, lo que implica la presencia de un codificador visual o proyector multimodal que permite al modelo procesar imagenes junto con texto. No se dispone de informacion sobre la longitud de contexto nativa ni sobre el tokenizador.
 
-No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset, el número de expertos, el enrutamiento, la longitud de contexto nativa ni si hubo fases de RLHF, DPO o similares. Las etiquetas `abliterated` y `chiraliterated` sugieren que el modelo base fue sometido a técnicas de modificación de direcciones de activación para atenuar o eliminar el comportamiento de rechazo, pero no se especifica la metodología exacta ni el alcance de dichas modificaciones.
+El modelo base es Uniboshi/Inkling-2-Mini-Uncensored-V1, que a su vez parece derivar de un modelo previo (no identificado en la informacion proporcionada) al que se le aplicaron tecnicas de abliteration y chiraliteration. La abliteration consiste en identificar y restar la direccion en el espacio de activaciones asociada al rechazo de peticiones, mientras que la chiraliteration es una variante menos documentada que busca preservar capacidades mientras se eliminan comportamientos de negativa. No se detalla el volumen de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (etiqueta `conversational`).
-- Procesamiento conjunto de imagen y texto (pipeline `image-text-to-text`), lo que permite tareas de descripción, razonamiento visual y respuesta a preguntas sobre imágenes.
-- Arquitectura MoE con 26.000 millones de parámetros totales, lo que en teoría permite un coste de cómputo por token inferior al de un modelo denso del mismo tamaño, aunque el número de parámetros activos no está disponible.
-- Comportamiento "uncensored": el modelo base ha sido modificado para reducir los rechazos ante peticiones que un modelo alineado estándar declinaría.
-- Compatibilidad con endpoints (`endpoints_compatible`), lo que facilita su despliegue en infraestructuras de inferencia compatibles con la API de Hugging Face.
-- Soporte de cuantización GGUF con imatrix, orientado a ejecución local en CPU/GPU mediante llama.cpp y ecosistema asociado.
-- Capacidades de tool calling, agentes, matemáticas o código: no disponibles en la información proporcionada.
+- Generacion de texto conversacional multi-turno, orientada a dialogos abiertos.
+- Procesamiento de imagenes junto con texto (image-text-to-text), permitiendo preguntas y respuestas sobre contenido visual.
+- Razonamiento y generacion de codigo: capacidades esperables en un modelo de 26 mil millones de parametros, aunque no verificadas con benchmarks.
+- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado.
+- Capacidades multilingues: no disponibles; no se especifican idiomas.
+- Modo "uncensored": el proceso de abliteration elimina o reduce los rechazos ante peticiones que el modelo base declinaria.
+- Etiquetas think: no se mencionan en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local sin filtros: al estar en GGUF y con arquitectura MoE, puede ejecutarse en estaciones de trabajo con GPU de consumo usando cuantizaciones reducidas, gestionando diálogos multi-turno sin las restricciones de rechazo de modelos alineados. Adecuado para investigación sobre comportamiento de modelos y para entornos controlados.
-- Análisis de imágenes en local: gracias al pipeline image-text-to-text, permite describir, clasificar o extraer información de imágenes sin enviar datos a servicios en la nube, lo que resulta útil en entornos con requisitos de privacidad.
-- Investigación sobre alineación y seguridad: la variante "abliterated" es útil como objeto de estudio para comparar respuestas frente a modelos alineados y medir el efecto de las técnicas de atenuación de rechazo.
-- Prototipado de aplicaciones multimodales: la compatibilidad con endpoints y el formato GGUF permiten integrar el modelo en pipelines de prueba con llama.cpp, Ollama o servidores compatibles, evaluando latencia y calidad antes de invertir en infraestructura mayor.
-- Generación de contenido creativo sin restricciones temáticas: para guionización, narrativa o ejercicios de escritura en los que se requiere explorar temas que los modelos alineados suelen declinar, siempre en un marco legal y ético adecuado.
-- Evaluación comparativa de cuantizaciones: al incluir metadatos imatrix, el repo sirve para estudiar la degradación de calidad entre distintos niveles GGUF sobre un modelo MoE multimodal de 26.000 millones de parámetros.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el efecto de la abliteration comparando sus respuestas con las del modelo base, analizando que comportamientos se eliminan y cuales se preservan.
+- Experimentacion con modelos multimodales en local: gracias al formato GGUF, puede desplegarse en estaciones de trabajo con GPU de consumo para probar flujos image-text-to-text sin depender de APIs.
+- Generacion de descripciones y analisis de imagenes en prototipos: el pipeline image-text-to-text permite construir demos de captioning, VQA o extraccion de informacion visual en entornos controlados.
+- Desarrollo de asistentes conversacionales sin filtros: util para investigar estilos de respuesta, roleplay o generacion creativa donde los rechazos del modelo base resultan limitantes.
+- Evaluacion de cuantizaciones GGUF: el repositorio sirve como caso de estudio para medir la degradacion de calidad entre el modelo en safetensors y sus versiones cuantizadas con imatrix.
+- Fine-tuning y destilacion sobre una base sin censura: investigadores pueden partir de esta variante para experimentos de adaptacion con LoRA, evitando que el modelo rechace dominios sensibles durante el entrenamiento.
+- Pruebas de red teaming: util para generar respuestas adversarias y evaluar la robustez de clasificadores y filtros de seguridad en pipelines de produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa basada en los 26.070 millones de parámetros totales, una cuantización a 4 bits requeriría del orden de 13-15 GB solo para los pesos, más overhead de contexto y de la torre visual; a 8 bits, en torno a 26-28 GB. Estas cifras son estimaciones de orden de magnitud, no datos publicados por el autor.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, un modelo de este tipo encajaría en A100 40/80 GB, H100 o configuraciones multi-GPU para precisiones altas.
-- GPU de consumo: plausible en RTX 4090 (24 GB) con cuantizaciones de 4 bits, y en GPUs de 16 GB solo con cuantizaciones muy agresivas y contexto reducido, sujeto a verificación empírica.
-- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio, koboldcpp) por el formato GGUF; servidores compatibles con endpoints de Hugging Face; el modelo base en transformers para inferencia con safetensors.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: al tratarse de un modelo de ~26 mil millones de parametros, una cuantizacion Q4 requiere aproximadamente 14-16 GB de VRAM; Q5 en torno a 18-19 GB; Q8 cerca de 28 GB. Estas cifras son estimaciones basadas en el tamano de parametros, no en datos publicados por el autor.
+- GPU recomendadas: para cuantizaciones altas, A100 40 GB, H100 80 GB o RTX 6000 Ada. Para Q4, una RTX 4090 (24 GB) o RTX 3090 (24 GB) puede alojar el modelo completo en VRAM.
+- Cabe en GPU de consumo: si, en RTX 4090/3090 con cuantizaciones Q4/Q5; en GPUs de 16 GB (RTX 4080, 4070 Ti Super) seria necesario descargar parte de las capas a CPU o usar cuantizaciones mas agresivas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF. El tag endpoints_compatible sugiere compatibilidad con endpoints tipo TGI o vLLM, aunque para GGUF el soporte de vLLM es limitado.
+- Latencia y throughput estimados: no disponibles. Dependeran del numero de parametros activos del MoE, dato no publicado.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (MoE multimodal de ~26.000 millones de parámetros en GGUF) con datos verificables de rendimiento, contexto o licencia que permitan una comparación rigurosa.
+No se dispone de informacion suficiente sobre el modelo base original ni sobre sus parametros activos para establecer una comparativa rigurosa. Se ofrece una comparacion orientativa con alternativas de tamano y categoria similares, marcando los datos no verificados.
+
+| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|
+| Inkling-2-Mini-Uncensored-V1-GGUF | ~26,07 B (MoE) | no disponible | Apache 2.0 | GGUF | Multimodal, uncensored, acceso gated |
+| Mixtral 8x7B | ~46,7 B (MoE, 12,9 B activos) | 32 K | Apache 2.0 | safetensors, GGUF | Referencia MoE open source, solo texto |
+| Qwen2.5-VL-32B | ~32 B | 128 K | Apache 2.0 | safetensors, GGUF | Multimodal, contexto largo, benchmarks publicados |
+| Llama 3.1 8B | ~8 B | 128 K | Llama 3.1 Community | safetensors, GGUF | Menor tamano, solo texto, ampliamente desplegado |
+
+La comparativa es meramente estructural: no se dispone de resultados de benchmarks del modelo de Uniboshi que permitan contrastar calidad, razonamiento o capacidades multimodales frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- El modelo es explícitamente "uncensored" y "abliterated": no incorpora los mecanismos de rechazo habituales, por lo que puede generar contenido inapropiado, ofensivo o potencialmente dañino. No es apto para aplicaciones de cara al público sin capas de moderación adicionales.
-- Riesgo elevado de alucinación y de respuestas factualmente incorrectas, agravado por la ausencia de datos publicados sobre entrenamiento y evaluación.
-- No se dispone de información sobre sesgos demográficos, culturales o lingüísticos; deben asumirse los sesgos inherentes a los datos de entrenamiento, que no se documentan.
-- Idiomas soportados no documentados: el rendimiento multilingüe es desconocido y no debe asumirse.
-- Longitud de contexto no disponible: planificar el despliegue sin conocer la ventana nativa puede provocar degradación en conversaciones largas.
-- Licencia Apache 2.0 permite uso comercial, pero el acceso está restringido (gated) y el modelo base modificado puede acarrear implicaciones legales o de cumplimiento según la jurisdicción y el caso de uso.
-- El número de parámetros activos no está documentado, lo que impide estimar con precisión el coste real de inferencia de la arquitectura MoE.
-- Repositorio sin descargas ni likes en el momento de la consulta: no hay evidencia de comunidad, validación externa ni reportes de calidad.
+- Ausencia total de benchmarks publicados: no es posible verificar la calidad del modelo en tareas estandar (MMLU, HumanEval, GSM8K, VQA, etc.).
+- Proceso de abliteration: la eliminacion de mecanismos de rechazo puede degradar capacidades de razonamiento y coherencia, y aumenta el riesgo de generar contenido danino, ilegal o sexualmente explicito. No es apto para despliegues de produccion sin filtros externos.
+- Riesgo de alucinacion: sin datos de evaluacion, se desconoce la tasa de alucinacion; en modelos pequenos y modificados suele ser elevada.
+- Idiomas no documentados: no se especifica que lenguas soporta ni su calidad en castellano.
+- Contexto desconocido: no se publica la longitud de ventana, lo que impide planificar casos de uso con documentos largos.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion a la integracion automatizada.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre el origen de los datos de entrenamiento ni sobre posibles reclamaciones de terceros derivadas del modelo base.
+- Comunidad muy reducida: 141 descargas y 0 likes en el momento de la consulta; no hay issues, discusiones ni soporte documentado.
+- Parametros activos desconocidos: impide estimar con precision el coste computacional real por token en inferencia.
+- Fecha de creacion futura (2026-11-22) en los metadatos: inconsistencia que sugiere posible error de registro o naturaleza experimental del repositorio.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/Uniboshi/Inkling-2-Mini-Uncensored-V1-GGUF
 - Modelo base: https://huggingface.co/Uniboshi/Inkling-2-Mini-Uncensored-V1
 - Perfil del autor: https://huggingface.co/Uniboshi
+- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada.

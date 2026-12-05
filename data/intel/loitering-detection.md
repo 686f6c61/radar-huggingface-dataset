@@ -2,93 +2,92 @@
 
 ## Resumen
 
-Loitering Detection es un caso de uso de analítica de vídeo para entornos de metro publicado por Intel en Hugging Face. No es un modelo entrenado desde cero, sino un pipeline empaquetado que combina un detector de personas (YOLO26 de Ultralytics por defecto, o DETR de Facebook como alternativa) con un tracker multiobjeto y el elemento `gvaanalytics` de DLStreamer, que define zonas poligonales de interés y adjunta metadatos `GstAnalyticsZoneMtd` a cada persona rastreada. Una sonda en Python acumula el tiempo de permanencia por individuo y dispara un evento de merodeo cuando se supera un umbral configurable.
+Loitering Detection es un caso de uso de analitica de videovigilancia (metro analytics) publicado por Intel en Hugging Face. No es un modelo de lenguaje, sino un paquete de deteccion de personas combinado con seguimiento multiobjeto y analitica de zonas, empaquetado como modelo OpenVINO listo para desplegar sobre DLStreamer. Su funcion es marcar a las personas que permanecen dentro de una region de interes configurable durante mas tiempo que un umbral de permanencia (dwell time).
 
-El paquete se distribuye como modelo OpenVINO en formato IR, listo para ejecutarse en CPU, GPU y NPU de Intel, con soporte de precisiones FP32, FP16 e INT8 mediante cuantización post-entrenamiento con NNCF. Está pensado para despliegues en el borde (edge AI) en estaciones, andenes, salas técnicas, cajeros automáticos y pasillos de evacuación, donde interesa detectar presencia prolongada en zonas restringidas sin enviar vídeo a la nube.
+El componente de deteccion se basa en YOLO26 (Ultralytics) como opcion por defecto, con variantes yolo26n, yolo26s, yolo26m y yolo26l, y ofrece DETR (detr-resnet-50) como alternativa basada en transformer y sin NMS. La deteccion se limita a la clase person (clase 0 de COCO). El seguimiento asigna identificadores persistentes entre fotogramas y el elemento gvaanalytics de DLStreamer adjunta metadatos GstAnalyticsZoneMtd a cada persona rastreada cuyo centro cae dentro del poligono definido.
 
-Su relevancia actual radica en que ejemplifica el patrón de analítica de vídeo con metadatos espacio-temporales sobre hardware Intel, integrando detección, seguimiento y reglas de negocio en un único flujo DLStreamer/GStreamer. El repositorio es de tamaño mínimo (0,0 GB) porque los pesos se descargan y exportan mediante el script incluido, no se almacenan en el propio repo.
+La relevancia practica esta en que Intel entrega el pipeline completo: script de exportacion a OpenVINO IR, cuantizacion INT8 con NNCF, video de ejemplo y compatibilidad con CPU, GPU y NPU. El repositorio es pequeno (0,0 GB) y tiene 142 descargas y 4 likes en el momento de la consulta, lo que indica un uso incipiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de detección + tracking + analítica de zonas; detector base YOLO26 (Ultralytics) o DETR ResNet-50 (Facebook) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | FP32, FP16, INT8 (cuantización mixta con NNCF) |
-| Idiomas soportados | en (etiquetas y documentación) |
-| Licencia | MIT (el paquete); YOLO26 subyacente AGPL-3.0; DETR Apache-2.0 |
-| Formato de pesos | OpenVINO IR (`.xml` / `.bin`); exportación desde PyTorch (Ultralytics o Transformers) |
+| Arquitectura | Detector YOLO26 (por defecto) o DETR (detr-resnet-50) + tracker multiobjeto + analitica de zonas GstAnalytics (DLStreamer) |
+| Parametros totales | No disponible (depende de la variante: yolo26n, yolo26s, yolo26m, yolo26l o detr-resnet-50) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | FP32, FP16, INT8 (cuantizacion post-entrenamiento con NNCF) |
+| Idiomas soportados | Ingles (metadatos de la model card); el modelo no procesa lenguaje |
+| Licencia | MIT (repositorio); los pesos YOLO26 subyacentes son AGPL-3.0 y DETR es Apache-2.0 |
+| Formato de pesos | OpenVINO IR (.xml / .bin); pesos originales en PyTorch |
+| Entrada | 640 x 640 (YOLO26); 800 x 800 (DETR) |
+| Salida | [1, 300, 6] (YOLO26); [1, 100, 6] (DETR) |
+| Clase detectada | person (clase 0 de COCO) |
+| Hardware soportado | CPU, GPU, NPU |
+| Motor de inferencia | OpenVINO |
 
 ## Arquitectura y entrenamiento
 
-El pipeline no entrena un modelo nuevo: reutiliza detectores preentrenados en COCO y los exporta a OpenVINO IR. Por defecto emplea YOLO26 en sus variantes `yolo26n`, `yolo26s`, `yolo26m` y `yolo26l`, con entrada de 640 x 640 y salida `[1, 300, 6]`. Como alternativa ofrece DETR ResNet-50, un detector transformer sin NMS, con entrada de 800 x 800 y salida `[1, 100, 6]`; el script de exportación incrusta en el IR la normalización, la decodificación de cajas y el remapeo de clases, de modo que ambos modelos producen el mismo layout de salida y los mismos identificadores de clase. Solo se explota la clase `person` (clase 0 de COCO).
+El paquete combina tres capas. La primera es un detector de objetos: YOLO26 de Ultralytics, disponible en cuatro tamanos, o DETR con backbone ResNet-50 como alternativa transformer sin supresion de no maximos. El script de exportacion embebe en el IR de OpenVINO la normalizacion de DETR, la decodificacion de cajas y el remapeo de clases, de modo que DETR produce el mismo esquema de salida y los mismos identificadores de clase que YOLO26; por eso el mismo ejemplo de DLStreamer puede ejecutar cualquiera de los dos modelos seleccionando una constante MODEL.
 
-Sobre la detección se añade un tracker multiobjeto que asigna identificadores persistentes entre fotogramas, y el elemento `gvaanalytics` de DLStreamer gestiona la zona de interés poligonal. La lógica de merodeo se implementa en una sonda Python que lee los metadatos `GstAnalyticsZoneMtd` y acumula el dwell time por persona. La cuantización INT8 se realiza con NNCF sobre fotogramas del vídeo de ejemplo `VIRAT_S_000101.mp4`; la model card advierte explícitamente de que en producción debe recalibrarse con un conjunto representativo del dominio objetivo.
+La segunda capa es un tracker multiobjeto que asigna identificadores persistentes entre fotogramas. La tercera es la analitica de zonas: el elemento gvaanalytics de DLStreamer define el poligono de vigilancia y adjunta automaticamente metadatos GstAnalyticsZoneMtd a cada persona cuyo centro cae dentro. Una sonda en Python lee esos metadatos, acumula el tiempo de permanencia por persona y emite un evento de loitering al superar el umbral.
+
+No se detallan en la informacion disponible el numero de tokens ni la composicion del dataset de entrenamiento de los detectores, ni si hubo ajuste fino especifico para este caso de uso. La cuantizacion INT8 se realiza con cuantizacion post-entrenamiento de NNCF usando fotogramas del video de ejemplo incluido (VIRAT_S_000101.mp4), y la propia model card advierte que para produccion conviene sustituir esa calibracion por fotogramas representativos del sitio de despliegue.
 
 ## Capacidades
 
-- Detección de personas en vídeo en tiempo real (clase `person` de COCO).
+- Deteccion de personas en video, limitada a la clase person de COCO.
 - Seguimiento multiobjeto con identificadores persistentes entre fotogramas.
-- Definición de zonas de interés poligonales y asociación automática de metadatos de zona a cada persona rastreada.
-- Acumulación de tiempo de permanencia (dwell time) por individuo y disparo de eventos al superar un umbral configurable.
-- Ejecución en CPU, GPU y NPU de Intel mediante OpenVINO, con FP32, FP16 e INT8.
-- Integración en pipelines GStreamer/DLStreamer, lo que permite encadenar fuentes de vídeo, inferencia y consumidores de eventos.
-- Alternativa de detector transformer (DETR) con licencia permisiva para entornos que no aceptan AGPL.
-- No incluye capacidades de lenguaje, tool calling, agentes ni multimodalidad texto-imagen.
+- Analitica de zonas: definicion de poligonos de interes en JSON y evaluacion automatica de permanencia mediante metadatos GstAnalytics.
+- Acumulacion de dwell time por persona y emision de eventos de loitering al superar un umbral configurable.
+- Ejecucion en CPU, GPU y NPU mediante OpenVINO, con precisiones FP32, FP16 e INT8.
+- Compatibilidad con DLStreamer y el elemento gvaanalytics para pipelines GStreamer.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Monitorización de áreas restringidas en estaciones: el pipeline detecta personas que permanecen junto a vías, cuartos de equipos o zonas de acceso vetado más allá del umbral de dwell time, generando alertas para el centro de control.
-- Seguridad en el borde del andén: se define un polígono sobre la franja amarilla y se alerta cuando alguien permanece dentro más de lo esperado, aprovechando el tracking para no duplicar eventos por persona.
-- Vigilancia de cajeros automáticos y máquinas expendedoras: se detecta presencia sospechosa o prolongada en kioscos desatendidos, con la ventaja de que el procesamiento ocurre en el dispositivo y no se transmite vídeo a la nube.
-- Control de pasillos y salidas de emergencia: se monitorizan zonas que deben permanecer libres y se emiten avisos cuando alguien se estaciona en ellas, útil en horarios de baja afluencia.
-- Despliegue en hardware de borde Intel: al soportar NPU e INT8, el pipeline puede ejecutarse en equipos de bajo consumo en la propia estación, reduciendo ancho de banda y latencia frente a soluciones centralizadas.
-- Integración en sistemas de videovigilancia existentes: al basarse en GStreamer/DLStreamer, los eventos pueden publicarse en MQTT, Kafka o un VMS mediante los consumidores habituales del ecosistema, sin reescribir la capa de captura.
-- Prototipado rápido de analítica de zonas: el script `export_and_quantize.sh` permite pasar de pesos PyTorch a IR cuantizado en INT8 en un solo comando, lo que facilita pruebas de concepto con vídeos propios antes de industrializar.
+- Monitorizacion de areas restringidas: alertar cuando una persona permanece cerca de vias, salas de equipos o zonas fuera de horario; el detector de personas y el tracker acumulan el tiempo dentro del poligono y disparan el evento al superar el umbral.
+- Seguridad en el borde del anden: detectar presencia prolongada dentro de una franja de linea amarilla, usando las variantes yolo26n o yolo26s para mantener alta tasa de fotogramas en dispositivos de borde.
+- Seguridad en cajeros automaticos y taquillas: identificar permanencia sospechosa ante kioscos desatendidos, con el poligono ajustado a la zona del kiosco y un umbral de dwell time bajo.
+- Control de zonas de evacuacion: vigilar salidas de emergencia y pasillos que deben permanecer despejados, emitiendo alertas cuando alguien se detiene en el poligono.
+- Despliegue en infraestructura Intel existente: ejecutar el pipeline en CPU, GPU o NPU con OpenVINO y DLStreamer, aprovechando la cuantizacion INT8 para reducir coste computacional.
+- Sustitucion por licencia permisiva: emplear la variante DETR (Apache-2.0) cuando la licencia AGPL-3.0 de YOLO26 no sea aceptable, aceptando un menor rendimiento y un input de 800 x 800.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a una matriz de validación de dispositivos (`DEVICE_SUPPORT_MATRIX.md`) con resultados medidos en CPU, GPU y NPU, pero no se incluyen cifras concretas de precisión, latencia ni throughput en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al tratarse de detectores ligeros (variantes `n` y `s` de YOLO26) y de un modelo DETR ResNet-50, el consumo de memoria es moderado, pero no se han publicado cifras.
-- GPU recomendadas: no se especifican modelos concretos; la model card indica soporte para CPU, GPU y NPU de Intel a través de OpenVINO.
-- Compatibilidad de precisión por dispositivo: FP32 en CPU y GPU (no en NPU); FP16 en CPU, GPU y NPU; INT8 en CPU, GPU y NPU.
-- Cabe en GPU de consumo: no confirmado en la información disponible; el enfoque declarado es edge AI sobre hardware Intel, no GPU discretas de consumo.
-- Opciones de despliegue: OpenVINO Runtime con DLStreamer 2026.3.0 RC1 y el bundle OpenVINO GenAI 2026.5.0.0.dev20261030; pipelines GStreamer con los elementos `gvaanalytics` y `gstanalytics`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles. La model card recomienda las variantes `yolo26n` y `yolo26s` para despliegues de alto FPS en el borde, y señala que DETR es más pesado y corre a menor tasa de fotogramas.
+- VRAM estimada para inferencia: no disponible de forma explicita; depende de la variante (yolo26n a yolo26l) y de la precision (FP32, FP16, INT8).
+- GPU recomendadas: no se especifican modelos concretos; la model card solo indica soporte de GPU mediante OpenVINO.
+- Cabe en GPU de consumo: no confirmado en la informacion disponible; las variantes yolo26n y yolo26s estan pensadas para despliegue de borde de alta tasa de fotogramas.
+- Opciones de despliegue: OpenVINO Runtime con DLStreamer y el elemento gvaanalytics sobre pipelines GStreamer; exportacion mediante el script export_and_quantize.sh.
+- Compatibilidad precision/dispositivo: FP32 en CPU y GPU (no en NPU); FP16 e INT8 en CPU, GPU y NPU.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Entrada | Salida | Licencia | Notas |
 |---|---|---|---|---|---|
-| YOLO26 (variantes n/s/m/l) | Detector CNN | 640 x 640 | `[1, 300, 6]` | AGPL-3.0 | Máximo throughput en el borde; opción por defecto |
-| DETR ResNet-50 | Detector transformer sin NMS | 800 x 800 | `[1, 100, 6]` | Apache-2.0 | Más pesado y menor FPS; licencia permisiva |
-| Loitering Detection (este paquete) | Pipeline detección + tracking + zonas | Según detector | Eventos de merodeo | MIT (paquete) | Añade tracking persistente y lógica de dwell time sobre los detectores anteriores |
+| YOLO26 (opcion por defecto) | Detector CNN | 640 x 640 | [1, 300, 6] | AGPL-3.0 | Maximo throughput en borde |
+| DETR (detr-resnet-50) | Detector transformer sin NMS | 800 x 800 | [1, 100, 6] | Apache-2.0 | Mas pesado y menor tasa de fotogramas; licencia permisiva |
 
-No se dispone de datos de rendimiento comparativo entre estas opciones en la información proporcionada.
+No se dispone de datos de rendimiento comparativo (mAP, latencia, FPS) entre ambas opciones en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo detecta la clase `person`; no reconoce otros objetos ni atributos (edad, género, uniforme, comportamiento).
-- El umbral de dwell time y la geometría de la zona deben calibrarse por escenario; una mala configuración genera falsos positivos o negativos.
-- La cuantización INT8 se calibra por defecto con fotogramas de `VIRAT_S_000101.mp4`; la model card advierte de que en producción debe sustituirse por un conjunto representativo del dominio, o la precisión puede degradarse.
-- El stack objetivo es una versión de desarrollo (DLStreamer 2026.3.0 RC1 y OpenVINO 2026.5.0.dev), no una release estable; no se recomienda para producción sin validar.
-- La licencia MIT del paquete no cubre el modelo YOLO26 subyacente, que es AGPL-3.0; para uso comercial que no acepte AGPL debe elegirse la variante DETR (Apache-2.0).
-- Riesgo de sesgos del detector base: los modelos COCO pueden tener menor precisión en personas con determinadas poses, oclusiones, iluminación nocturna o vestimenta, lo que afecta al tracking y al cálculo de dwell time.
-- El seguimiento multiobjeto puede perder identificadores en oclusiones prolongadas o aglomeraciones, fragmentando el cómputo de permanencia.
-- El pipeline no incorpora reconocimiento facial ni identificación biométrica; solo tracking anónimo por identificador efímero.
-- Idioma de la documentación y etiquetas: inglés.
-- No se han publicado métricas de precisión, latencia ni throughput en la información disponible, lo que dificulta estimar el rendimiento real antes de desplegar.
+- Solo detecta la clase person; no reconoce otros objetos ni actividades.
+- La licencia MIT del repositorio no cubre los pesos de YOLO26, que son AGPL-3.0; el uso comercial de esa variante queda sujeto a dicha licencia. DETR es Apache-2.0.
+- La calibracion INT8 usa fotogramas del video de ejemplo; para produccion debe sustituirse por un conjunto representativo del sitio de despliegue.
+- FP32 no esta soportado en NPU.
+- DETR es mas pesado y funciona a menor tasa de fotogramas que YOLO26.
+- No se documentan sesgos, tasas de alucinacion ni limites de contexto por tratarse de un modelo de vision; no aplica el riesgo de alucinacion textual.
+- El rendimiento real depende de la calidad del poligono, del umbral de dwell time y de las condiciones de la escena (oclusiones, iluminacion), no detalladas en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Intel/loitering-detection
-- Documentación de YOLO26 (Ultralytics): https://docs.ultralytics.com/models/yolo26/
-- DETR ResNet-50 en Hugging Face: https://huggingface.co/facebook/detr-resnet-50
-- Paper de DETR (arXiv:2005.12872): https://arxiv.org/abs/2005.12872
-- Guía de instalación de Intel DLStreamer: https://docs.openedgeplatform.intel.com/dev/edge-ai-libraries/dlstreamer/get_started/install/install_guide_ubuntu.html
-- Página principal de Intel: https://www.intel.com/content/www/us/en/homepage.html
+- [Hugging Face: Intel/loitering-detection](https://huggingface.co/Intel/loitering-detection)
+- [Documentacion de YOLO26 (Ultralytics)](https://docs.ultralytics.com/models/yolo26/)
+- [DETR resnet-50 en Hugging Face](https://huggingface.co/facebook/detr-resnet-50)
+- [Paper de DETR (arXiv:2005.12872)](https://arxiv.org/abs/2005.12872)

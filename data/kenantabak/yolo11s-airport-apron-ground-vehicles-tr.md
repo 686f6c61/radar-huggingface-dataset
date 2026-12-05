@@ -2,54 +2,54 @@
 
 ## Resumen
 
-El modelo `yolo11s-airport-apron-ground-vehicles-tr` es un detector de objetos basado en la arquitectura YOLO11s de Ultralytics, ajustado por Kenan Tabak para identificar vehículos y equipos de servicio en rampas de aeropuerto (apron). Resuelve un problema concreto de visión por computador en el dominio de la aviación: la detección simultánea de aeronaves, camiones cisterna de combustible, cintas transportadoras de equipaje, escaleras de pasajeros, camiones de bomberos y tractores de remolque en imágenes de vigilancia aérea o de torre.
+El modelo `yolo11s-airport-apron-ground-vehicles-tr` es un detector de objetos basado en la arquitectura YOLO11s de Ultralytics, especializado en la identificacion de vehiculos y equipos de servicio en rampa de aeropuerto (apron). Lo desarrolla Kenan Tabak en el marco de la plataforma turca EVREN (SSYZ), y esta entrenado sobre un conjunto de datos propio de 1402 imagenes y 18762 anotaciones distribuidas en 10 clases: `aircraft`, `fire truck`, `baggage`, `oiltruck`, `stair`, `bus`, `tractor`, `conveyor`, `truck` y `followme`.
 
-El modelo se ha entrenado sobre un conjunto de datos específico de 1402 imágenes y 18762 anotaciones, con 10 clases y un fuerte desequilibrio hacia objetos pequeños (el 80,1 % de las cajas ocupan menos del 1 % del área, con una mediana del 0,40 %). Esta característica justifica la elección de YOLO11s con resolución de entrada de 768 píxeles, batch de 16 y aumentación de datos adaptada a vistas cenitales (flip vertical de 0,5). El resultado es un modelo compacto (19,2 MB) con un rendimiento declarado de 98,03 % mAP@50 y 66,45 % mAP@50-95 en el conjunto de validación.
+El modelo resuelve un problema concreto de vision artificial aplicada a operaciones aeroportuarias: la deteccion simultanea de aeronaves y vehiculos de asistencia en tierra (turnaround) para tareas de seguimiento operativo y seguridad en rampa. Su relevancia practica radica en que esta ajustado especificamente para escenas con objetos muy pequenos y densos (el 80,1 % de las cajas ocupa menos del 1 % del area de la imagen, con una mediana del 0,40 %), un regimen donde los detectores genericos suelen degradarse notablemente.
 
-La relevancia actual del modelo radica en su aplicabilidad directa a la seguridad y eficiencia de las operaciones aeroportuarias, un sector donde la monitorización automatizada de rampa (turnaround) y la prevención de incidentes con vehículos en pista son críticos. Su licencia CC BY 4.0 permite uso comercial con atribución, aunque la dependencia de Ultralytics impone condiciones adicionales (AGPL-3.0) que deben evaluarse en despliegues de producción.
+La variante `s` de YOLO11 mantiene un tamano de pesos reducido (19,2 MB) y un coste de entrenamiento bajo (0,162 horas de GPU), lo que lo hace apto para despliegue en entornos de borde o en infraestructura modesta. La ficha tecnica siguiente recoge las especificaciones declaradas por el autor; los datos no presentes en la model card se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11s (Ultralytics) |
-| Parametros totales | no disponible (tamaño del archivo de pesos: 19,2 MB) |
+| Arquitectura | YOLO11s (Ultralytics), detector de objetos de una etapa con cabeza P3 + NMS |
+| Parametros totales | no disponible (pesos de 19,2 MB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos en formato PyTorch `.pt`; cuantización a FP16/INT8 posible vía Ultralytics, no especificada por el autor) |
-| Idiomas soportados | tr, en (etiquetas de clases y documentación; el modelo no procesa texto) |
-| Licencia | CC BY 4.0 (con condiciones adicionales de Ultralytics AGPL-3.0) |
-| Formato de pesos | `.pt` (PyTorch, Ultralytics) |
+| Longitud de contexto | no aplica (modelo de vision, sin contexto textual) |
+| Tipos de cuantizacion | no disponible (existe exportacion a ONNX segun los tags del repositorio) |
+| Idiomas soportados | turco (tr), ingles (en) en documentacion y etiquetas |
+| Licencia | CC BY 4.0 (con las condiciones del marco AGPL-3.0 de Ultralytics aplicables) |
+| Formato de pesos | PyTorch (`.pt`) y ONNX (segun tags) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura YOLO11s, un detector de objetos de una sola etapa basado en transformer/CNN híbrido con cabeza de detección P3+NMS. Según la model card, se eligió esta variante frente a alternativas por su buen comportamiento en objetos pequeños y densos, que dominan el conjunto de datos. La entrada se fija en 768 píxeles, con batch de 16 y 75 épocas de entrenamiento (mejor época en la 69, paciencia de 25). El optimizador es `auto` con `cos_lr=true`, y se aplican aumentaciones específicas para vistas aéreas: `fliplr=0.5`, `flipud=0.5`, `degrees=10.0`, `erasing=0.0`, `hsv_h=0.012`, `hsv_s=0.4`.
+La arquitectura es un detector YOLO11s de Ultralytics, un transformer convolucional de una sola etapa con cabeza de deteccion P3 y supresion no maxima (NMS) clasica. El autor justifica explicitamente esta eleccion frente a alternativas mas modernas: en escenas con objetos pequenos y densos, la cabeza P3 + NMS de YOLO11s ofrece un comportamiento mas estable que otras variantes. El modelo se entreno con entrada de 768 px, batch de 16 y 75 epocas con paciencia de 25, alcanzando el mejor resultado en la epoca 69.
 
-El conjunto de entrenamiento contiene 1402 imágenes y 18762 etiquetas distribuidas en 10 clases (aircraft, fire truck, baggage, oiltruck, stair, bus, tractor, conveyor, truck, followme), con un desequilibrio moderado (ratio 5,5x entre la clase más y menos frecuente; la menor tiene 754 cajas). El entrenamiento consumió 0,162 horas GPU (1,62 CR según la plataforma EVREN). No se especifica el uso de RLHF/DPO (no aplica a detección de objetos) ni innovaciones como decodificación especulativa o atención lineal.
+El entrenamiento se realizo sobre el dataset `Havalimanı Apron ve Yer Hizmetleri Araçları Tespiti (10 Sınıf) v1.0`, con 1402 imagenes y 18762 etiquetas, procedente de Roboflow Universe (ace-oy7jh / airport-kqvi1, v6, CC BY 4.0). Se aplico un pipeline de aumento de datos adaptado a la perspectiva aerea: `fliplr=0.5`, `flipud=0.5` (justificado por la vista cenital), `degrees=10.0`, `erasing=0.0`, `hsv_h=0.012` y `hsv_s=0.4`, con optimizador `auto` y `cos_lr=true`. El coste total de entrenamiento fue de 0,162 horas de GPU (1,62 creditos CR). No se documenta el uso de RLHF, DPO ni tecnicas de destilacion.
 
 ## Capacidades
 
-- Detección de objetos en imágenes de rampa de aeropuerto para 10 clases: `aircraft`, `fire truck`, `baggage`, `oiltruck`, `stair`, `bus`, `tractor`, `conveyor`, `truck`, `followme`.
-- Generación de cajas delimitadoras con puntuaciones de confianza y etiquetas de clase.
-- Funcionamiento en imágenes de vigilancia aérea o de torre (vistas cenitales o elevadas), gracias al entrenamiento con flip vertical.
-- Inferencia en tiempo real sobre imágenes individuales o flujos de vídeo (soporte nativo de Ultralytics para `source` como vídeo, carpeta o stream).
-- Capacidades multilingües limitadas a tr/en en la documentación y etiquetas; el modelo no procesa lenguaje natural.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No dispone de modo "thinking", visión artificial generativa, audio ni otras capacidades fuera de la detección de objetos.
+- Deteccion de objetos en imagenes aereas y de vigilancia de rampa de aeropuerto, con 10 clases especializadas.
+- Deteccion simultanea de aeronaves y vehiculos de servicio en tierra: camion de combustible, escalera de pasajeros, cinta transportadora de equipaje, autobus, tractor, camion, vehiculo de seguimiento (followme) y camion de bomberos.
+- Soporte de inferencia en tiempo real sobre flujos de camara (kule y apron), adecuado para seguimiento de turnaround.
+- Exportacion a ONNX para despliegue en entornos no-PyTorch.
+- Capacidades multilingues limitadas a la documentacion (turco e ingles); el modelo no procesa texto.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente perceptivo.
+- No dispone de modo thinking, vision multimodal, audio ni generacion de texto.
 
 ## Casos de uso
 
-- **Monitorización de turnaround de aeronaves**: el modelo detecta simultáneamente aeronaves, escaleras, cintas de equipaje y camiones cisterna en imágenes de torre, permitiendo medir tiempos de servicio y detectar cuellos de botella en la rampa con una sola pasada de inferencia.
-- **Seguridad en apron**: la detección de camiones de bomberos, tractores y vehículos de seguimiento (`followme`) en zonas restringidas permite generar alertas automáticas cuando un vehículo no autorizado invade un área crítica, gracias a la alta recall (96,18 %) que minimiza falsos negativos.
-- **Automatización de inventario de equipos en pista**: el modelo puede inventariar en tiempo real la presencia y posición de escaleras, cintas transportadoras y cisternas de combustible, facilitando la logística de asignación de recursos en aeropuertos con múltiples puertas.
-- **Análisis forense de incidentes**: dado un vídeo de una incidencia en rampa, el modelo permite extraer las detecciones por fotograma para reconstruir la secuencia de eventos y determinar responsabilidades, con un mAP@50 del 98,03 % que garantiza una localización fiable.
-- **Integración en sistemas de visión para UAV**: al estar entrenado con flip vertical y vistas cenitales, es adecuado para drones de inspección de pista que sobrevuelan la rampa y necesitan detectar vehículos y aeronaves desde arriba en tiempo real.
-- **Control de accesos y conteo de vehículos**: el modelo puede contar y clasificar vehículos (autobuses, camiones, tractores) que circulan por el apron, alimentando paneles de ocupación y sistemas de gestión de flotas aeroportuarias.
-- **Prototipado rápido en investigación aeronáutica**: con solo 19,2 MB y 0,162 horas GPU de entrenamiento, sirve como base para fine-tuning en dominios similares (puertos, logística industrial) o para experimentos de aumento de datos en visión aérea.
+- Seguimiento de turnaround de aeronaves: el modelo detecta simultaneamente la aeronave y los vehiculos de servicio (combustible, equipaje, escalera) en cada fotograma, permitiendo medir tiempos de cada fase del servicio en rampa.
+- Seguridad en apron: la deteccion de `followme`, `fire truck` y vehiculos en zonas restringidas permite generar alertas automaticas cuando un vehiculo entra en un area no autorizada.
+- Monitorizacion de flotas de servicio en tierra: conteo y localizacion de `bus`, `tractor`, `truck` y `conveyor` para optimizar la asignacion de recursos en funcion de la ocupacion real de la rampa.
+- Analisis forense de incidentes: procesamiento por lotes de grabaciones de camaras de apron para reconstruir la secuencia de vehiculos alrededor de un evento.
+- Automatizacion de inventario de equipos: deteccion de escaleras (`stair`) y cintas (`conveyor`) en imagenes de vigilancia para auditar la disponibilidad de equipos en cada posicion.
+- Integracion en sistemas de vision en el borde: gracias a sus 19,2 MB de pesos y a la exportacion ONNX, puede desplegarse en dispositivos con recursos limitados junto a la camara, reduciendo el ancho de banda necesario.
+- Prototipado rapido en investigacion aeroportuaria: base preentrenada para fine-tuning sobre nuevos aeropuertos o clases adicionales con coste de entrenamiento muy bajo (0,162 GPU-horas).
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el conjunto de validación del dataset "Havalimanı Apron ve Yer Hizmetleri Araçları Tespiti (10 Sınıf)" (no verificados de forma independiente):
+Resultados declarados por el autor sobre el conjunto de validacion del dataset de 10 clases (no verificados de forma independiente):
 
 | Metrica | Valor |
 |---|---|
@@ -57,60 +57,61 @@ Resultados declarados por el autor en el conjunto de validación del dataset "Ha
 | mAP@50-95 | 66,45 % |
 | Precision | 95,03 % |
 | Recall | 96,18 % |
-| F1 Score | 95,57 % |
-| Mejor época | 69 / 75 |
+| F1 | 95,57 % |
+| Mejor epoca | 69 / 75 |
 
 Rendimiento por clase (AP@50 / Precision / Recall / F1):
 
 | Clase | AP@50 | Precision | Recall | F1 |
-|---|---:|---:|---:|---:|
-| aircraft | 99,07 % | 98,44 % | 98,73 % | 98,58 % |
-| fire truck | 98,45 % | 93,58 % | 97,21 % | 95,36 % |
-| baggage | 98,25 % | 95,62 % | 98,44 % | 97,01 % |
-| oiltruck | 98,17 % | 93,49 % | 98,69 % | 96,02 % |
-| stair | 98,11 % | 95,00 % | 97,56 % | 96,27 % |
-| bus | 98,02 % | 94,49 % | 95,59 % | 95,04 % |
-| tractor | 98,01 % | 91,44 % | 95,64 % | 93,49 % |
-| conveyor | 97,81 % | 94,16 % | 94,27 % | 94,21 % |
-| truck | 97,62 % | 96,07 % | 93,13 % | 94,58 % |
-| followme | 96,58 % | 95,33 % | 94,95 % | 95,14 % |
+|---|---|---|---|---|
+| `aircraft` | 99,07 % | 98,44 % | 98,73 % | 98,58 % |
+| `fire truck` | 98,45 % | 93,58 % | 97,21 % | 95,36 % |
+| `baggage` | 98,25 % | 95,62 % | 98,44 % | 97,01 % |
+| `oiltruck` | 98,17 % | 93,49 % | 98,69 % | 96,02 % |
+| `stair` | 98,11 % | 95,00 % | 97,56 % | 96,27 % |
+| `bus` | 98,02 % | 94,49 % | 95,59 % | 95,04 % |
+| `tractor` | 98,01 % | 91,44 % | 95,64 % | 93,49 % |
+| `conveyor` | 97,81 % | 94,16 % | 94,27 % | 94,21 % |
+| `truck` | 97,62 % | 96,07 % | 93,13 % | 94,58 % |
+| `followme` | 96,58 % | 95,33 % | 94,95 % | 95,14 % |
 
-No se han publicado resultados comparativos con otros modelos en la información disponible.
+No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: al tratarse de un modelo de 19,2 MB, la inferencia en FP32 requiere menos de 1 GB de VRAM; en FP16 o INT8, el consumo es aún menor (típicamente <500 MB para lotes pequeños).
-- **GPU recomendadas**: cualquier GPU consumer moderna es suficiente. Se recomiendan RTX 3060, RTX 4060, RTX 4090 para alto throughput; A100 o H100 solo necesarias para procesamiento masivo por lotes o vídeo en tiempo real a alta resolución.
-- **Compatibilidad con GPU consumer**: sí, cabe en cualquier GPU consumer con al menos 2 GB de VRAM (GTX 1650, RTX 3050, etc.).
-- **Opciones de despliegue**: Ultralytics (Python API, CLI), exportación a ONNX, TensorRT, OpenVINO, CoreML y TFLite para despliegue en edge; también compatible con TorchScript.
-- **Latencia y throughput estimados**: no disponibles en la información proporcionada. Dado el tamaño del modelo y la resolución de entrada (768 px), se espera una latencia de pocos milisegundos por imagen en GPU moderna, pero no se aportan cifras oficiales.
+- VRAM estimada para inferencia: no disponible de forma explicita; con pesos de 19,2 MB y entrada de 768 px, la huella es muy reducida y cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; una RTX 3060 o superior es mas que suficiente. Para entrenamiento o inferencia por lotes, A100 o H100 no son necesarias.
+- Cabe en GPU consumer: si, en practicamente cualquier modelo actual (GTX 1650, RTX 3050, RTX 4090, etc.).
+- Opciones de despliegue: Ultralytics (Python), ONNX Runtime, TensorRT, OpenVINO; no se documenta soporte nativo para vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de vision).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El coste de entrenamiento declarado (0,162 GPU-horas) sugiere una inferencia del orden de milisegundos por imagen en GPU consumer, pero no se aporta una cifra medida.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con otros modelos en la información proporcionada. Como referencia cualitativa, se puede comparar con:
-
-| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| yolo11s-airport-apron-ground-vehicles-tr | no disponible (19,2 MB) | 768 px (imagen) | mAP@50 98,03 % (dataset propio) | CC BY 4.0 + AGPL-3.0 | Hugging Face |
-| YOLO11s base (Ultralytics) | no disponible | 640 px por defecto | no disponible en esta ficha | AGPL-3.0 | Ultralytics |
-| YOLOv8s (Ultralytics) | no disponible | 640 px por defecto | no disponible en esta ficha | AGPL-3.0 | Ultralytics |
+| `yolo11s-airport-apron-ground-vehicles-tr` | no disponible (19,2 MB) | imagen 768 px | mAP@50 98,03 % (validacion propia) | CC BY 4.0 + AGPL-3.0 | Hugging Face |
+| YOLO11s base (Ultralytics) | no disponible | imagen configurable | no comparable (sin fine-tuning en este dominio) | AGPL-3.0 | Ultralytics |
+| YOLOv8s (Ultralytics) | no disponible | imagen configurable | no comparable (sin fine-tuning en este dominio) | AGPL-3.0 | Ultralytics |
+| Detectores genericos COCO (p. ej. Faster R-CNN) | no disponible | imagen variable | no comparable (sin clases de apron) | variable | variable |
 
-No se han encontrado modelos directamente comparables en el dominio específico de detección de vehículos de apron en la información disponible.
+No se dispone de resultados de benchmarks de modelos alternativos sobre el mismo dataset, por lo que la comparacion cuantitativa directa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- **Sesgos de dominio**: el modelo está entrenado exclusivamente con imágenes de rampas de aeropuerto; su rendimiento fuera de ese contexto (otras condiciones de iluminación, climas extremos, aeropuertos con flotas distintas) no está validado.
-- **Riesgo de alucinación**: como todo detector de objetos, puede generar falsos positivos en objetos visualmente similares (p. ej., confundir un camión genérico con un `oiltruck`), especialmente en clases con precisiones más bajas como `tractor` (91,44 %) o `fire truck` (93,58 %).
-- **Limitaciones de contexto e idioma**: no procesa texto ni lenguaje natural; las etiquetas y la documentación están en turco e inglés, lo que puede requerir traducción para equipos hispanohablantes.
-- **Restricciones de licencia**: CC BY 4.0 permite uso comercial con atribución, pero la dependencia de Ultralytics impone AGPL-3.0, que puede obligar a liberar el código de aplicaciones que integren el modelo si se distribuyen. Es necesario revisar ambas licencias antes de un despliegue comercial.
-- **Caveats para producción**: los resultados de benchmarks son declarados por el autor y no verificados de forma independiente; el dataset de validación es pequeño (1402 imágenes) y puede no representar la variabilidad real de todos los aeropuertos. Se recomienda validación adicional en el dominio objetivo antes de desplegar.
-- **Resolución de entrada**: el modelo se entrenó a 768 px, pero el ejemplo de uso rápido emplea `imgsz=640`; usar una resolución distinta a la de entrenamiento puede degradar el rendimiento en objetos pequeños.
+- Los resultados declarados (mAP@50 98,03 %) no estan verificados de forma independiente (`verified: false` en el model-index); deben tomarse como cifras del autor.
+- El dataset de validacion es pequeno (1402 imagenes) y de un unico origen (Roboflow Universe, aeropuerto concreto); el rendimiento puede degradarse en otros aeropuertos, condiciones de iluminacion, climas o angulos de camara.
+- El modelo esta entrenado para vista aerea/cenital (se aplica `flipud=0.5`); su comportamiento en vistas oblicuas o a nivel del suelo no esta documentado.
+- Riesgo de confusion entre clases visualmente similares (`truck` vs `oiltruck`, `bus` vs `tractor`) en escenas con oclusion o baja resolucion.
+- No procesa texto ni mantiene contexto conversacional; no es adecuado para tareas de razonamiento, agentes o tool calling.
+- La licencia CC BY 4.0 exige atribucion; ademas, el marco AGPL-3.0 de Ultralytics impone condiciones adicionales para uso comercial y redistribucion, que deben revisarse antes de un despliegue en produccion.
+- No se documentan sesgos demograficos (no aplica), pero si posibles sesgos de dominio derivados del unico aeropuerto de entrenamiento.
+- No se aportan datos de latencia, throughput ni curvas de calibracion, lo que limita la planificacion de capacidad en produccion.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/kenantabak/yolo11s-airport-apron-ground-vehicles-tr)
-- [Página del modelo en EVREN](https://evren.ssyz.org.tr/models/u19979974710e/havalimani-apron-ve-yer-hizmetleri-araclari-tespiti)
-- [Dataset de entrenamiento en EVREN](https://evren.ssyz.org.tr/datasets/u19979974710e/havalimani-apron-ve-yer-hizmetleri-araclari-tespiti-10-sinif)
-- [Perfil del desarrollador en EVREN](https://evren.ssyz.org.tr/profile/u19979974710e)
-- [Catálogo de datasets de visión por computador en turco](https://huggingface.co/datasets/kenantabak/evren-turkish-computer-vision-316-datasets)
-- [Dataset original en Roboflow Universe](https://universe.roboflow.com/ace-oy7jh/airport-kqvi1)
+- Modelo en Hugging Face: https://huggingface.co/kenantabak/yolo11s-airport-apron-ground-vehicles-tr
+- Pagina del modelo en EVREN: https://evren.ssyz.org.tr/models/u19979974710e/havalimani-apron-ve-yer-hizmetleri-araclari-tespiti
+- Dataset de entrenamiento en EVREN: https://evren.ssyz.org.tr/datasets/u19979974710e/havalimani-apron-ve-yer-hizmetleri-araclari-tespiti-10-sinif
+- Perfil del desarrollador en EVREN: https://evren.ssyz.org.tr/users/u19979974710e
+- Catalogo de datasets de vision por computador en turco: https://huggingface.co/datasets/kenantabak/evren-turkish-computer-vision-316-datasets
+- Origen del dataset en Roboflow Universe: https://universe.roboflow.com/ace-oy7jh/airport-kqvi1

@@ -2,102 +2,109 @@
 
 ## Resumen
 
-Kataguru-Sceptic-35B-A3B-Welsh-v3.2 es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) especializado en galés (Cymraeg), desarrollado por el usuario kataguru. Se construye sobre la base multipropósito Kataguru-Sceptic-35B-A3B-v3.1 y aplica una estrategia de expansión de expertos en lugar de un continued pre-training convencional: mantiene congelados los 254 expertos originales y añade dos expertos dedicados al galés en cada una de las 40 capas MoE. El objetivo es dotar al modelo de capacidades nativas de traducción y generación en galés sin degradar el razonamiento científico, el código ni el tool calling del modelo base.
+Kataguru-Sceptic-35B-A3B-Welsh-v3.2 es un modelo de lenguaje multimodal de tipo Mixture-of-Experts (MoE) desarrollado por Datasein Oy (Finlandia), con Jari Katajisto como arquitecto jefe. Se construye sobre el modelo base Kataguru-Sceptic-35B-A3B-v3.1 y anade dos expertos especificos para el idioma gales (Cymraeg) a una capa MoE de 254 expertos congelados, manteniendo intactas las capacidades del nucleo original. El resultado es un modelo de 35.951.822.704 parametros totales con aproximadamente 3.000 millones de parametros activos por token.
 
-El modelo se presenta como una "edición soberana" del idioma galés dentro de una cola de publicaciones multilingües del autor. Según la model card, la arquitectura parte de un transformer MoE con 35 mil millones de parámetros totales y aproximadamente 3 mil millones activos por token, una ventana de contexto de 262 000 tokens, un encoder de visión de 27 capas y una cabeza especulativa MTP (multi-token prediction) en la capa 40.
+El modelo esta disenado para programacion industrial y de sistemas: PLC bajo IEC 61131-3 (Beckhoff TwinCAT 3 Structured Text, Siemens SCL/S7-1500), codigo G para CNC (Fanuc, Sinumerik 840D, Heidenhain), protocolos industriales (OPC UA, Modbus, EtherCAT, PROFINET, CANopen) y estandares de seguridad funcional (ISO 13849-1, IEC 62061, IEC 61508). Ademas incorpora un codificador de vision ViT de 27 capas para lectura de esquemas electricos, diagramas P&ID y pantallas HMI.
 
-Es relevante ahora porque representa un patrón interesante de especialización lingüística de bajo coste: añadir expertos específicos y calibrar el router de forma contrastiva en lugar de reentrenar todo el modelo. Sin embargo, es importante señalar que, en el momento de redactar esta ficha, los pesos no están publicados: el repositorio es una ranura de pre-lanzamiento y la propia model card indica que la subida de pesos se completará en menos de un mes tras la certificación del dataset y la evaluación en galés.
+Es relevante por su enfoque "soberano" para el gales: anade capacidades nativas en un idioma de bajos recursos sin sacrificar el rendimiento del nucleo mediante el congelado de los 254 expertos originales. Se distribuye bajo licencia Apache 2.0 en formato BF16 safetensors, con variantes cuantizadas NVFP4, AWQ W4A16 y GGUF para despliegue en GPU de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), etiquetado `qwen3_5_moe`; 40 capas MoE; encoder de visión de 27 capas; cabeza especulativa MTP en capa 40 |
-| Parametros totales | 35B (aproximado, según nomenclatura del modelo) |
-| Parametros activos | ~3B por token |
-| Longitud de contexto | 262K tokens |
-| Tipos de cuantizacion | NVFP4-W4ATTN-AWQ Hybrid (20,3 GB), AWQ W4A16, GGUF APEX-Trio (APEX-Small, APEX-Medium, APEX-Good) con mmproj-f16 y mtp |
-| Idiomas soportados | Inglés (en), galés (cy), finés (fi) |
+| Arquitectura | Transformer MoE multimodal (qwen3_5_moe), 40 capas, 256 expertos por capa (254 congelados + 2 galeses), Top-8 por token |
+| Parametros totales | 35.951.822.704 |
+| Parametros activos | Aproximadamente 3.000 millones por token (3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (maestro), NVFP4, W4A16-AWQ, GGUF (APEX-Small, APEX-Medium, APEX-Good) |
+| Idiomas soportados | Ingles (en), gales (cy), finlandes (fi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (previsto), AWQ, NVFP4, GGUF; pesos no publicados aún (pre-release) |
+| Formato de pesos | safetensors (BF16); GGUF en la variante cuantizada |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE con 40 capas de mezcla de expertos. La innovación principal es la estrategia "254 + 2": cada capa MoE pasa de 254 a 256 expertos. Los expertos #0 a #253 (núcleo Sceptic) permanecen completamente congelados, preservando las capacidades de razonamiento científico, código y tool calling del modelo base. Se añaden dos expertos nuevos por capa: el experto #254, orientado a gramática y terminología técnica galesa (mutaciones consonánticas celtas, sintaxis VSO, preposiciones flexionadas, terminología de ingeniería, PLC/CNC, medicina clínica y patentes), y el experto #255, orientado a prosa literaria, no ficción moderna, diálogo natural y traducción bidireccional EN <-> CY.
+El modelo sigue una arquitectura Mixture-of-Experts con 40 capas y 256 expertos por capa. La innovacion principal de la version v3.2 es la estrategia de expansion idiomatica: los expertos #0 a #253 del modelo base v3.1 permanecen congelados al 100%, mientras que se anaden dos nuevos expertos (#254 y #255) especificos para gales. En cada paso de token, los expertos del nucleo se coactivan junto con los nuevos expertos galeses bajo un enrutamiento Top-8, lo que segun el autor evita el olvido catastrofico y preserva las capacidades de razonamiento cientifico, codigo competitivo, tool calling agentico y programacion industrial del modelo original.
 
-El entrenamiento incluye una calibración contrastiva del router para limitar la fuga de enrutamiento fuera del idioma objetivo a menos del 0,50 %. La model card afirma que no se produce olvido catastrófico (0,00 %) en los expertos congelados. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. El modelo incorpora una plantilla de chat multi-modo con etiquetas de control: `/cy` para respuestas nativas en galés, `/translate` para traducción de página completa sin charla adicional, y controles de profundidad de razonamiento (`{REASON:spoon}`, `{REASON:einstein}`, `{REASON:low}`, `{REASON:none}`).
+El modelo incorpora un codificador de vision ViT de 27 capas que permite el procesamiento de imagenes junto con texto (pipeline image-text-to-text). La model card menciona un "sistema operativo multi-modo 6-en-1" que permite cambiar de rol por peticion sin reiniciar el servidor. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de nivel científico (GPQA Diamond reportado en el modelo base: 69,70 %).
-- Generación de código y síntesis algorítmica (LiveCodeBench v6 Pass@1 reportado en el modelo base: 37,71 %).
-- Tool calling / function calling nativo con generación de AST `<tool_call>` (BFCL V4 Single-Turn AST reportado en el modelo base: 83,61 %).
-- Capacidades multimodales de visión mediante encoder de 27 capas (333 tensores).
-- Traducción bidireccional inglés <-> galés en modo dedicado `/translate`, con preservación de párrafos.
-- Generación nativa en galés con control mediante etiqueta `/cy`.
-- Control de profundidad de razonamiento mediante etiquetas `{REASON:...}`.
-- Decodificación especulativa mediante cabeza MTP en la capa 40.
-- Soporte de finés (fi) heredado del ecosistema del modelo base, aunque no se detalla su alcance en esta edición.
-- Cumplimiento estricto de instrucciones y formato (IFEval Strict reportado en el modelo base: 70,24 % prompt / 77,70 % instrucción).
+- Generacion de texto y razonamiento cientifico de posgrado (STEM), con resultados reportados de 70,20% en GPQA Diamond.
+- Codigo competitivo y de sistemas: C++20, Rust, C embebido/RTOS, Python 3.12, C#/.NET, SQL y Bash/Linux.
+- Programacion industrial PLC bajo IEC 61131-3: Beckhoff TwinCAT 3 Structured Text (maquinas de estado CASE, control de movimiento MC_MoveAbsolute, MC_Power, MC_GearIn, relojes distribuidos EtherCAT, diagnostico ADS) y Siemens TIA Portal SCL/S7-1500 (FB/FC, DB de instancia, PID_Compact, diagnostico PROFINET).
+- Generacion y auditoria de codigo G para CNC: Fanuc, Siemens Sinumerik 840D y Heidenhain, con compensacion de radio de herramienta (G41/G42), offsets de trabajo (G54-G59) y ciclos fijos (G71/G76/G81-G89).
+- Diagnosticos de protocolos industriales y fieldbuses: OPC UA (IEC 62541), Modbus TCP/RTU, EtherCAT, PROFINET, CANopen.
+- Seguridad funcional y normativa de maquinaria: ISO 13849-1 (PLa-PLe), IEC 62061 / IEC 61508 (SIL 1-SIL 3), Safe Torque Off (STO), enclavamientos de parada de emergencia de doble canal.
+- Tool calling y function calling con cadenas AST deterministas (BFCL V4 AST: 83,67%, 0 errores de sintaxis segun el autor).
+- Razonamiento agentico multi-paso y soporte de RAG.
+- Vision multimodal: lectura de diagramas P&ID, esquemas electricos, pantallas de error HMI y graficos de ingenieria mediante codificador ViT de 27 capas.
+- Traduccion y capacidades multilingues en ingles, gales y finlandes.
+- Modo "uncensored" segun las etiquetas del autor.
 
 ## Casos de uso
 
-- Traducción profesional EN <-> CY de documentación técnica y jurídica: el modo `/translate` está diseñado para traducir páginas completas preservando párrafos, lo que lo hace adecuado para localización de manuales, patentes y documentación de ingeniería donde la terminología especializada es crítica.
-- Localización de software y UI al galés: la etiqueta `/cy` fuerza respuestas nativas y el experto #254 cubre terminología técnica, lo que permite generar cadenas de interfaz y textos de ayuda con sintaxis VSO correcta y mutaciones consonánticas adecuadas.
-- Atención al cliente bilingüe en galés e inglés: el modelo puede gestionar conversaciones multi-turno con 262K tokens de contexto, manteniendo el cambio de idioma controlado por etiqueta y preservando el tool calling para integraciones con CRM.
-- Generación y revisión de contenido literario en galés: el experto #255 está orientado a prosa literaria, diálogo natural y no ficción, útil para editoriales que necesitan borradores o revisión estilística en Cymraeg.
-- Asistencia técnica con visión en entornos industriales: gracias al encoder de visión y a la terminología PLC/CNC del experto #254, puede emplearse para interpretar capturas de pantalla de HMI, esquemas o documentación técnica y responder en galés o inglés.
-- Agentes automatizados con tool calling en contextos bilingües: el BFCL V4 AST del núcleo (83,61 %) permite construir agentes que consulten APIs y respondan en galés, útil para administraciones públicas y servicios públicos de Gales.
-- Evaluación académica de técnicas de expansión MoE: la estrategia "254 + 2" con router contrastivo es un caso de estudio reproducible para investigadores que trabajan en especialización lingüística sin olvido catastrófico.
+- Programacion de automatas PLC en produccion: generar y revisar bloques Structured Text para TwinCAT 3 o SCL de Siemens, incluyendo maquinas de estado y lazos PID, aprovechando el 96,67% reportado en el benchmark PLC/CNC del autor.
+- Auditoria de codigo G en mecanizado: revisar programas de fresado y torneado multieje para detectar colisiones, verificar compensaciones de herramienta y validar ciclos fijos antes de enviarlos a maquina.
+- Puesta en marcha de fieldbuses: diagnosticar problemas de EtherCAT, PROFINET u OPC UA a partir de descripciones textuales o capturas de pantalla de herramientas de ingenieria, gracias al codificador de vision.
+- Documentacion tecnica bilingue gales-ingles: redactar y traducir manuales de seguridad funcional, evaluaciones de riesgos y documentacion de conformidad ISO 13849-1 o IEC 62061 para el mercado de Gales.
+- Agentes de ingenieria con tool calling: construir pipelines agenticos que consulten bases de datos de produccion, ejecuten validaciones sintacticas y encadenen llamadas a herramientas mediante AST determinista.
+- Desarrollo de sistemas embebidos y software de sistemas: generar codigo Rust o C++20 con foco en concurrencia y seguridad de memoria para controladores industriales.
+- Asistencia en revision de esquemas electricos: extraer informacion de diagramas P&ID e imagenes de cableado para generar listas de materiales o comprobaciones de interbloqueo.
+- Soporte tecnico especializado en gales: atender consultas de automatizacion industrial en Cymraeg manteniendo el conocimiento tecnico del nucleo congelado.
 
 ## Benchmarks y rendimiento
 
-Los benchmarks publicados corresponden al modelo base Kataguru-Sceptic-35B-A3B (medidos en 2x RTX 5090 con TP=2), que la model card afirma heredar intactos. No se han publicado resultados de benchmarks propios de la edición Welsh v3.2; la evaluación en galés (COPA-cy, WNLI-cy, MGSM-cy y traducción literaria/técnica) está pendiente.
+Resultados reportados por el autor en la model card (no verificados de forma independiente):
 
-| Benchmark | Kataguru Sceptic 35B-A3B (base) | Notas |
-|---|---|---|
-| Media de 15 benchmarks | 70,05 % | Batería completa con CUDAGraphs |
-| GPQA Diamond | 69,70 % (138/198) | STEM nivel doctorado |
-| BFCL V4 Single-Turn AST | 83,61 % (Live AST: 79,13 %) | Tool calling |
-| LiveCodeBench v6 Pass@1 | 37,71 % (66/175) | Programación competitiva |
-| IFEval Strict (prompt / instrucción) | 70,24 % / 77,70 % | Formato y restricciones |
-| Suite de evaluación en galés | Pendiente | COPA-cy, WNLI-cy, MGSM-cy |
+| Benchmark | Resultado |
+|---|---|
+| Media de 15 benchmarks | 70,26% |
+| GPQA Diamond | 70,20% |
+| LiveCodeBench v6 | 39,43% |
+| LiveCodeBench v6 (Easy) | 90,70% |
+| BFCL V4 AST | 83,67% |
+| Industrial PLC/CNC | 96,67% |
+
+No se han publicado resultados de benchmarks especificos para la variante galesa que permitan medir la degradacion o mejora respecto al modelo base en tareas no industriales.
 
 ## Requisitos de hardware
 
-- GGUF APEX-Medium: según la model card, funciona en una única GPU de 16 GB o en Mac con 16 GB de memoria unificada.
-- NVFP4-W4ATTN-AWQ Hybrid (20,3 GB): diseñado para Blackwell RTX 5090 nativa; requiere 1x GPU de 24-32 GB o 2x RTX 5090 con TP=2.
-- AWQ W4A16: cuantización universal para vLLM, orientada a 1x GPU de 24-32 GB.
-- Los benchmarks del modelo base se midieron en 2x RTX 5090 con tensor parallelism 2 y CUDAGraphs habilitados.
-- Opciones de despliegue previstas: vLLM (AWQ, NVFP4), llama.cpp / LM Studio / Ollama (GGUF), con soporte de mmproj-f16 para visión y cabeza MTP para decodificación especulativa.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Pesos maestros BF16: aproximadamente 67,5 GB en disco; requiere al menos 2 GPU de 48 GB o una GPU de 80 GB para inferencia comoda.
+- NVFP4: aproximadamente 20,9 GiB, apto para una unica GPU de 24 GB con soporte Blackwell.
+- AWQ W4A16: aproximadamente 19,5 GiB, apto para una unica GPU de 24 GB (RTX 4090, A10G, L4).
+- GGUF APEX-Trio con mmproj: preparado para GPU de 16 GB mediante llama.cpp.
+- GPU recomendadas: H100 o A100 80 GB para BF16; RTX 4090, RTX 5090 o L40S para cuantizaciones de 4 bits.
+- Opciones de despliegue: transformers (libreria nativa), vLLM (variante AWQ), llama.cpp y Ollama (variante GGUF), TensorRT-LLM para NVFP4.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificables de modelos comparables directos en la información proporcionada. El modelo base de la familia (Kataguru-Sceptic-35B-A3B-v2.6-GGUF) es la referencia más cercana, con arquitectura MoE de 35B totales y 3B activos, 254 expertos enrutados por capa, capacidades multimodales y licencia Apache 2.0. No se han encontrado en la búsqueda modelos de especialización en galés con arquitectura y escala equivalentes para establecer una comparación cuantitativa.
+| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| Kataguru-Sceptic-35B-A3B-Welsh-v3.2 | 35,95B | ~3B | no disponible | Apache 2.0 | Enfoque industrial y gales, vision |
+| Qwen3-30B-A3B | ~30B | ~3B | no disponible | Apache 2.0 | MoE generalista, sin especializacion industrial |
+| Mixtral 8x7B | 46,7B | ~12,9B | 32K | Apache 2.0 | MoE generalista, mas parametros activos |
 
-| Modelo | Parámetros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| Kataguru-Sceptic-35B-A3B-Welsh-v3.2 | 35B totales / ~3B activos | 262K | Apache 2.0 | Pre-release (pesos no publicados) |
-| Kataguru-Sceptic-35B-A3B-v2.6-GGUF | 35B totales / 3B activos | No disponible | Apache 2.0 | Publicado (GGUF) |
-| Alternativas especializadas en galés | no disponible | no disponible | no disponible | no disponible |
+La comparacion con alternativas del mismo tamano es limitada porque no se dispone de datos publicos de contexto ni de benchmarks cruzados en la informacion proporcionada. El modelo se distingue por su especializacion en automatizacion industrial y su soporte nativo de gales, aspectos no cubiertos por los modelos generalistas citados.
 
 ## Limitaciones y advertencias
 
-- Pre-lanzamiento: los pesos no están subidos al repositorio; la model card indica una ETA de menos de un mes. No es desplegable en producción en el momento de esta ficha.
-- La evaluación específica en galés está pendiente, por lo que el rendimiento real en Cymraeg no está verificado de forma independiente.
-- Los benchmarks citados corresponden al modelo base y no a la edición Welsh; la transferencia intacta la afirma el autor, no una evaluación externa.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones específicas en la información disponible.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, conviene verificar las condiciones del modelo base y de los datasets de entrenamiento antes de un despliegue comercial.
-- El soporte de finés se menciona en los metadatos pero no se detalla su alcance en esta edición; no asumir calidad equivalente a la del inglés o el galés.
-- La fuga de enrutamiento fuera del idioma objetivo se declara inferior al 0,50 %, pero es una cifra del autor no verificada de forma independiente.
-- El contexto de 262K tokens puede degradar la calidad en los extremos de la ventana; no se aportan datos de rendimiento por longitud.
+- Los resultados de benchmarks proceden unicamente de la model card del autor y no han sido verificados de forma independiente.
+- No se especifica la longitud de contexto soportada, lo que dificulta planificar casos de uso con documentos largos.
+- El soporte idiomatico se limita a ingles, gales y finlandes; el rendimiento en castellano no esta documentado.
+- La estrategia de congelar 254 expertos y anadir 2 nuevos puede introducir desequilibrios de enrutamiento o degradacion en tareas no galesas que no se han cuantificado.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente critico en codigo de seguridad funcional (SIL/PLe), donde cualquier salida debe validarse por ingenieros certificados.
+- La etiqueta "uncensored" implica que el modelo puede generar contenido sin filtros; requiere moderacion en despliegues de cara al publico.
+- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base v3.1 y de los datos de entrenamiento antes de uso comercial en entornos regulados.
+- El modelo no sustituye la certificacion funcional: la generacion de codigo PLC para sistemas de seguridad debe pasar por verificacion humana y herramientas de analisis formal.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Welsh-v3.2
+- Modelo en Hugging Face: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Welsh-v3.2
 - Modelo base: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-v3.1
-- Repositorio GGUF de la familia: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-v2.6-GGUF
-- Árbol de archivos GGUF v2.6: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-v2.6-GGUF/tree/main
-- Papers, blogs, repos y demos adicionales: no disponibles en la información proporcionada.
+- Variante NVFP4: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Welsh-v3.2-NVFP4
+- Variante AWQ W4A16: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Welsh-v3.2-W4A16-AWQ
+- Variante GGUF: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Welsh-v3.2-GGUF
+- Ejemplos de uso: https://huggingface.co/spaces/kataguru/Kataguru-Sceptic-35B-Usage-Examples
+- Guia del autor: https://huggingface.co/spaces/kataguru/Kataguru-Sovereign-AI-Guide
+- Perfil del autor: https://huggingface.co/kataguru

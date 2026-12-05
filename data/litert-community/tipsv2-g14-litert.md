@@ -1,88 +1,99 @@
 # litert-community/TIPSv2-G14-LiteRT
 
 ## Resumen
-TIPSv2-G14-LiteRT es la conversión a formato LiteRT/TFLite del codificador de imágenes TIPSv2-g/14 desarrollado por Google. Se trata de un vision transformer de tipo ViT-g/14 que produce representaciones visuales densas: dos embeddings globales (uno entrenado con subtítulos web y otro con subtítulos sintéticos) y features espaciales por parche. El modelo original se publica bajo licencia Apache 2.0 y esta variante LiteRT la distribuye la comunidad litert-community para despliegue en dispositivos y entornos con runtime LiteRT.
 
-La relevancia de esta ficha radica en que no se trata de un modelo generativo ni de un LLM, sino de un extractor de features visuales pensado para tareas de visión (zero-shot, retrieval, segmentación, clasificación con cabezas externas). La conversión incluye versiones FP32 y cuantizadas A16W8 (pesos INT8 simétricos por canal de salida, activaciones INT16 en las interfaces), además de variantes específicas para compilación en NPU Qualcomm. El tamaño del repositorio es de 13,7 GB y los ficheros TFLite individuales van desde aproximadamente 1,1 GB (A16W8) hasta 4,3 GB (FP32).
+TIPSv2-G14-LiteRT es la conversión a formato LiteRT (TFLite) del codificador de imágenes TIPSv2-g/14 de Google, publicada por la comunidad litert-community. No se trata de un modelo generativo ni multimodal completo: es un encoder visual independiente que produce dos embeddings globales (uno entrenado con pies de foto web y otro con pies sintéticos) y características espaciales por parche. Los codificadores de texto y las cabezas de tarea del modelo original no están incluidos.
 
-La resolución nativa del encoder es 448×448, con una variante a 224×224 que reduce cómputo y memoria. No incluye el codificador de texto ni las cabezas de tarea, por lo que aplicaciones de texto-imagen zero-shot requieren emparejarlo con el text encoder correspondiente del modelo original.
+El modelo resuelve el problema de extraer representaciones visuales de alta calidad en dispositivos móviles y edge, con variantes optimizadas para NPU de Qualcomm y GPU móvil. Empaqueta el encoder en resoluciones nativas de 224 y 448 píxeles, con pesos en FP32 y en cuantización A16W8 (activaciones INT16, pesos INT8), lo que reduce el tamaño de 4,3 GiB a aproximadamente 1,1 GiB.
 
-## Especificaciones tecnicas
+Es relevante ahora porque permite ejecutar un vision transformer de escala G/14 (aproximadamente 1.000 millones de parámetros, dimensión oculta 1536) en hardware de consumo con latencias de decenas a cientos de milisegundos, sin depender de servidores. Su licencia Apache 2.0 facilita la integración comercial.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision transformer (ViT-g/14), encoder de imágenes independiente |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, entrada fija 224×224 o 448×448) |
-| Tipos de cuantizacion | FP32 y A16W8 (TorchAO PTQ estático, pesos INT8 simétricos por canal, activaciones INT16); variantes NPU Qualcomm con activaciones UINT16 |
-| Idiomas soportados | no disponible (modelo de visión; no procesa texto) |
+| Arquitectura | Vision transformer (ViT) tipo TIPSv2-g/14, encoder de imágenes independiente |
+| Parámetros totales | no disponible (variante G/14, dimensión oculta 1536, 256/1024 tokens espaciales) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada de imagen fija: 224×224 o 448×448) |
+| Tipos de cuantización | FP32 y A16W8 (activaciones INT16, pesos INT8 simétricos por canal); variante UINT16 para NPU Qualcomm |
+| Idiomas soportados | no disponible (encoder visual; los embeddings globales se entrenaron con pies de foto en texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | TFLite (LiteRT) |
+| Formato de pesos | TFLite (LiteRT); FP32 y A16W8, con variantes para CPU/GPU y para NPU Qualcomm |
 
 ## Arquitectura y entrenamiento
-El modelo es un vision transformer de escala g/14 (parches de 14×14) que actúa como codificador de imágenes autónomo. La salida incluye tres tensores: `cls_token` de forma `[1,1536]` (token global entrenado con subtítulos web), `secondary_cls_token` de forma `[1,1536]` (token global entrenado con subtítulos sintéticos) y `patch_features` con forma `[1,256,1536]` a resolución 224 o `[1,1024,1536]` a resolución 448. Las salidas son post-LayerNorm y no están normalizadas L2; la normalización específica de tarea debe aplicarse fuera del modelo.
 
-El entrenamiento original corresponde a Google TIPSv2 (paper arXiv:2604.12012), con dos objetivos de representación global derivados de distintos tipos de subtítulos. La conversión LiteRT aplica cuantización post-entrenamiento estática con TorchAO sobre 500 imágenes de calibración por resolución. LayerScale se pliega en pesos y sesgos FP32 antes de la calibración; los pesos de las capas fully-connected son INT8 simétricos por canal de salida, con sesgos INT64 y rangos de activación ajustados para acumulación INT32. Los grafos omiten sumas redundantes de máscara de atención y transposiciones de valor específicas de Qualcomm.
+El modelo es un vision transformer de tipo ViT con parches de 14×14 y dimensión oculta de 1536. Produce tres salidas: `cls_token` (embedding global entrenado con pies de foto web), `secondary_cls_token` (embedding global entrenado con pies sintéticos) y `patch_features` (256 tokens espaciales a 224 px o 1024 a 448 px). Las salidas son posteriores a LayerNorm y no están normalizadas L2; la normalización debe aplicarse fuera del modelo. La resolución nativa es 448, y 224 reduce cómputo y memoria.
 
-Las variantes `model_qualcomm.tflite` son entradas dedicadas para compilación en NPU Qualcomm, con activaciones UINT16, sin contexto de vendor embebido y sin fallback a CPU. Sus salidas Softmax usan zero point 0 y escala 1/32768. La validación de runtime y las mediciones de rendimiento de estos grafos actualizados están pendientes según la model card; `validation.json` distingue comprobaciones estructurales de evidencia histórica de los ficheros fuente.
+La conversión a LiteRT elimina sumas redundantes de máscara de atención y transposiciones de valor específicas para Qualcomm. La cuantización A16W8 usa quantización estática post-entrenamiento con TorchAO, con 500 imágenes de calibración por resolución; LayerScale se pliega en los pesos y sesgos FP32 de proyección antes de calibrar. Los pesos de las capas fully connected son INT8 simétricos por canal de salida, con sesgos INT64 y rangos de activación ajustados para acumulación INT32. Los ficheros para NPU Qualcomm usan activaciones UINT16, requieren un compilador/runtime de proveedor compatible y no admiten fallback a CPU.
 
 ## Capacidades
-- Extracción de features visuales globales: dos embeddings de 1536 dimensiones por imagen (`cls_token` y `secondary_cls_token`).
-- Extracción de features espaciales por parche: 256 tokens (224×224) o 1024 tokens (448×448), cada uno de 1536 dimensiones.
-- Base para clasificación, retrieval y otras tareas visuales mediante cabezas externas.
-- Base para aplicaciones texto-imagen zero-shot si se empareja con el text encoder correspondiente del modelo original.
-- Inferencia en CPU (FP32 y A16W8) y compilación en NPU Qualcomm mediante variantes dedicadas.
-- No incluye generación de texto, tool calling, agentes, capacidades multilingües ni audio.
-- No incluye cabezas de tarea ni text encoder en el paquete.
+
+- Extracción de características de imagen: genera dos embeddings globales de 1536 dimensiones y características espaciales por parche.
+- Búsqueda y recuperación visual: los embeddings globales permiten indexar y comparar imágenes, aunque las aplicaciones texto-imagen zero-shot requieren el codificador de texto original, no incluido.
+- Segmentación y tareas densas: los `patch_features` (256 o 1024 tokens) sirven como entrada a cabezas de tarea externas para segmentación, detección o profundidad.
+- Ejecución en dispositivo: variantes optimizadas para CPU, GPU móvil (MLDrift OpenCL) y NPU Qualcomm (HTP).
+- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni audio.
+- Capacidades multilingües: no aplica directamente; el encoder visual no procesa texto.
 
 ## Casos de uso
-- Búsqueda visual y retrieval de imágenes: usar `cls_token` como embedding global para indexar un catálogo y recuperar imágenes similares mediante similitud coseno tras normalización L2 externa; adecuado por la dimensionalidad 1536 y la doble representación global.
-- Deduplicación y clustering de imágenes: emplear `secondary_cls_token` o el promedio de ambos tokens para agrupar imágenes cercanas en pipelines de moderación o curación de datasets.
-- Segmentación y detección con cabezas externas: usar `patch_features` como backbone congelado y entrenar una cabeza ligera de segmentación semántica o detección densa sobre los 1024 tokens a 448×448.
-- Clasificación de imágenes en dispositivo: desplegar la variante A16W8 (aproximadamente 1,1 GB) en CPU o NPU Qualcomm para inferencia local en móviles, cámaras o dispositivos embebidos, reduciendo el peso frente a FP32.
-- Anotación automática de datasets: generar embeddings por imagen para pre-etiquetar, filtrar outliers o construir índices de similitud en herramientas de anotación.
-- Recuperación multimodal texto-imagen: combinar el encoder con el text encoder original de TIPSv2 para búsqueda zero-shot por descripción textual, usando el token global como representación de imagen.
-- Análisis de imágenes satelitales o médicas: extraer parches espaciales a 448×448 para pipelines de detección de cambios o clasificación por regiones, con features densas por parche.
+
+- Búsqueda visual en aplicaciones móviles: extraer embeddings de 1536 dimensiones en el dispositivo con la variante A16W8 a 224 px (1,1 GiB) y comparar por similitud coseno contra un índice local, sin enviar imágenes a un servidor.
+- Moderación de contenido en edge: clasificar imágenes en el propio dispositivo con un clasificador ligero entrenado sobre los embeddings globales, reduciendo latencia y coste de ancho de banda.
+- Realidad aumentada y visión por computador en tiempo real: usar los 256 tokens espaciales a 224 px como entrada a cabezas de segmentación o detección en un pipeline de cámara.
+- Indexación de catálogos de producto: generar embeddings de inventario por lotes en CPU o GPU móvil para búsqueda por similitud visual en comercio electrónico.
+- Preprocesamiento en dispositivos con NPU: desplegar la variante `model_qualcomm.tflite` en teléfonos con Snapdragon para obtener características a 448 px en 342 ms, adecuado para análisis post-captura.
+- Investigación en visión: usar el encoder como extractor de características congelado para evaluar transferencia en tareas downstream, con la ventaja de ejecutarse en hardware de consumo.
+- Aplicaciones de privacidad: procesar imágenes médicas o personales localmente, ya que el modelo no requiere conexión ni envía datos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que las mediciones de rendimiento de los grafos actualizados están pendientes y que `validation.json` distingue comprobaciones estructurales de evidencia histórica.
+
+No se han publicado resultados de benchmarks de precisión (MMLU, ImageNet, etc.) en la información disponible. Sí se publican latencias en dispositivo `SM-S937U` (Android 16, Qualcomm QNN/QAIR):
+
+| Resolución | Fichero | Backend / precisión | Latencia (ms) |
+|---|---:|---|---:|
+| 224 | fp32/224 | LiteRT GPU (MLDrift OpenCL, FP16) | 198,9 |
+| 224 | fp32/224 | Qualcomm NPU (HTP, FP16) | 62,7 |
+| 224 | a16w8/224 (Qualcomm) | Qualcomm NPU (HTP, A16W8) | 71,0 |
+| 448 | fp32/448 | LiteRT GPU (MLDrift OpenCL, FP16) | 996,8 |
+| 448 | fp32/448 | Qualcomm NPU (HTP, FP16) | 470,6 |
+| 448 | a16w8/448 (Qualcomm) | Qualcomm NPU (HTP, A16W8) | 342,2 |
+
+En `SM-S937U`, la NPU de Qualcomm es entre 2,1 y 3,2 veces más rápida que la GPU OpenCL con FP16, con un uso de memoria del host de aproximadamente 1,1–2,3 GB frente a 7,8–8,0 GB. A 448 px, A16W8 en NPU (342,2 ms) es 2,9 veces más rápido que FP16 en GPU OpenCL y 1,4 veces más rápido que FP16 en NPU.
 
 ## Requisitos de hardware
-- VRAM/RAM estimada: FP32 requiere aproximadamente 4,3 GB por fichero de pesos; A16W8 aproximadamente 1,1 GB por fichero. El consumo en ejecución depende del runtime LiteRT y del backend (CPU o NPU).
-- GPU recomendadas: no se especifican en la información disponible; el paquete está orientado a LiteRT con ejecución CPU y NPU Qualcomm, no a GPUs de datacenter tipo A100/H100.
-- GPU consumer: no se documenta soporte GPU para estos ficheros TFLite; la model card menciona CPU y NPU Qualcomm.
-- Opciones de despliegue: LiteRT (`ai-edge-litert==2.3.0`), runtime Qualcomm compatible para las variantes `model_qualcomm.tflite`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La model card advierte que la ejecución A16W8 en CPU puede ser lenta.
-- Nota de carga: los modelos deben cargarse por nombre de fichero para permitir buffers de pesos externos, especialmente con los ficheros FP32 grandes.
+
+- VRAM/RAM estimada: FP32 ocupa 4,3 GiB de pesos; A16W8 aproximadamente 1,1 GiB. En NPU, RSS del host de 1,1–2,3 GB; en GPU OpenCL, 7,8–8,0 GB.
+- GPU recomendadas: GPU móvil con soporte OpenCL (MLDrift); en escritorio, GPU con suficiente memoria para 4,3 GiB en FP32.
+- Consumer GPU: la variante A16W8 (1,1 GiB) cabe en GPUs de consumo con 4 GB o más; la FP32 requiere al menos 6 GB.
+- Despliegue: LiteRT (`ai-edge-litert==2.3.0`), con soporte de CPU, GPU OpenCL y NPU Qualcomm HTP. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, ya que no es un modelo de lenguaje.
+- Latencia: 62,7–996,8 ms según resolución y backend en el dispositivo de referencia; el rendimiento en CPU A16W8 puede ser lento según la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Parámetros | Resolución | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| TIPSv2-G14-LiteRT (esta ficha) | ViT-g/14, encoder de imágenes, TFLite | no disponible | 224×224 o 448×448 fijas | Apache 2.0 | Hugging Face (litert-community) |
-| google/tipsv2-g14 (modelo base) | ViT-g/14, encoder de imágenes | no disponible | 448 nativo (224 opcional) | Apache 2.0 | Hugging Face (google) |
-| Otros encoders ViT de escala g | ViT-g | no disponible | variable | variable | no disponible |
+| TIPSv2-G14-LiteRT | no disponible (G/14) | 224/448 | TFLite | Apache 2.0 | Optimizado para móvil y NPU |
+| google/tipsv2-g14 (original) | no disponible | 448 | PyTorch | no disponible | Modelo fuente completo, con codificadores de texto y cabezas |
+| CLIP ViT-L/14 | ~428 M | 224 | PyTorch/ONNX | MIT (variantes) | Multimodal texto-imagen, no optimizado para NPU móvil |
 
-No se dispone de datos de benchmarks ni de parámetros exactos para establecer una comparación cuantitativa con alternativas.
+No se dispone de datos de benchmarks comparativos de precisión en la información proporcionada.
 
 ## Limitaciones y advertencias
-- No es un modelo generativo ni un LLM: no produce texto, no soporta tool calling, agentes ni razonamiento multi-paso.
-- No incluye text encoder ni cabezas de tarea; las aplicaciones texto-imagen zero-shot requieren el text encoder original emparejado.
-- Las salidas son post-LayerNorm y no están normalizadas L2; hay que aplicar normalización específica de tarea fuera del modelo.
-- Resolución de entrada fija (224 o 448); no admite entradas de tamaño arbitrario sin recompilación o adaptación.
-- Preprocesado específico: convertir a RGB, redimensionar directamente al cuadrado con interpolación bilineal de PIL y dividir por 255; no recortar ni aplicar media/std de ImageNet.
-- La cuantización A16W8 puede degradar la calidad de los embeddings frente a FP32; la model card no reporta métricas de degradación.
-- La ejecución A16W8 en CPU puede ser lenta; las variantes Qualcomm no tienen fallback a CPU y requieren compilador/runtime de vendor compatible.
-- Validación de runtime y rendimiento de los grafos actualizados pendientes según la model card.
-- Sesgos y riesgo de alucinación: no aplicable en el sentido de generación de texto; los sesgos del encoder original no están documentados en la información disponible.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar `LICENSE` y `NOTICE` del repositorio y las condiciones del modelo base original.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; madurez de la conversión no contrastada por la comunidad.
+
+- No es un modelo generativo ni multimodal completo: no incluye codificador de texto ni cabezas de tarea; las aplicaciones texto-imagen requieren el modelo original.
+- Las salidas no están normalizadas L2; es necesario aplicar normalización específica de la tarea.
+- El preprocesamiento es estricto: RGB, redimensionado bilineal directo al cuadrado, división por 255, sin recorte ni normalización ImageNet.
+- La variante A16W8 en CPU puede ser lenta; su uso principal es NPU o GPU.
+- Los ficheros para NPU Qualcomm no admiten fallback a CPU y requieren compilador/runtime de proveedor compatible.
+- Riesgo de sesgos y alucinaciones: no aplica generación de texto, pero los embeddings heredan sesgos de los datos de entrenamiento (pies de foto web y sintéticos).
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base `google/tipsv2-g14` puede tener condiciones adicionales no detalladas.
+- Solo se publican latencias en un dispositivo concreto (`SM-S937U`); el rendimiento en otros hardware puede variar.
 
 ## Enlaces
-- Hugging Face (esta conversión): https://huggingface.co/litert-community/TIPSv2-G14-LiteRT
-- Modelo base: https://huggingface.co/google/tipsv2-g14
-- Repositorio TIPS de Google DeepMind: https://github.com/google-deepmind/tips
-- Paper TIPSv2: https://arxiv.org/abs/2604.12012
-- Licencia: https://huggingface.co/litert-community/TIPSv2-G14-LiteRT/blob/main/LICENSE
-- NOTICE: https://huggingface.co/litert-community/TIPSv2-G14-LiteRT/blob/main/NOTICE
+
+- [Hugging Face: litert-community/TIPSv2-G14-LiteRT](https://huggingface.co/litert-community/TIPSv2-G14-LiteRT)
+- [Modelo base: google/tipsv2-g14](https://huggingface.co/google/tipsv2-g14)
+- Ficheros de validación y cuantización: `validation.json` y `quantization.json` en el repositorio
+- Script de ejemplo: `run_tipsv2_tflite.py` en el repositorio
+- Paper de referencia: arXiv:2604.12012 (citado en los tags)

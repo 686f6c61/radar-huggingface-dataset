@@ -2,123 +2,109 @@
 
 ## Resumen
 
-Osler-4B es un adaptador LoRA sobre el modelo base `perplexity-ai/pplx-decider-flash-v1.2` (familia Qwen3.5) desarrollado por el usuario abhinand. No es un modelo generativo al uso: se trata de un modelo de decisión médica calibrado que, dada una entrada (una nota clínica, un registro de ensayo, una pregunta o un par consulta-pasaje) y una lista de preguntas tipadas, devuelve una probabilidad para cada opción ofrecida en una sola pasada de prefill, sin generar texto. Los tipos de pregunta soportados son `noul` (sí/no), `choice` (entre 2 y 255 opciones nombradas) y `score` (entre 2 y 10 niveles ordenados).
+Osler-4B es un modelo de decisión clínica y médica general de 4,55 mil millones de parámetros, publicado por el desarrollador abhinand bajo licencia Apache-2.0. Se trata de un modelo "System One" de una sola pasada: en lugar de generar texto libre, recibe un estado clínico (una nota de historia clínica electrónica, un informe de alta, un registro de ensayo clínico, una ficha técnica de fármaco o una pregunta médica) junto con preguntas tipadas (`choice` sobre 2-255 opciones, `noul` sí/no o `score` sobre 2-10 niveles ordenados) y devuelve probabilidades calibradas en una única pasada de prefill, sin generación de texto.
 
-El modelo tiene 4.000 millones de parámetros y está congelado en el paso 63.304 de entrenamiento. Su relevancia radica en el enfoque: en lugar de generar respuestas textuales, produce distribuciones de probabilidad calibradas sobre opciones discretas, lo que lo hace adecuado para tareas de auditoría de registros médicos y apoyo a la decisión clínica donde se requiere una salida estructurada y cuantificable. La calibración se realizó únicamente sobre el conjunto de desarrollo (`fastdev_v4`), con valores de loss de 1,522233 para `choice`, 2,374354 para `noul` y 1,538844 para `score`.
+El modelo deriva de `perplexity-ai/pplx-decider-flash-v1.2`, a su vez construido sobre `Qwen/Qwen3.5-4B`, y se distribuye como pesos fusionados en BF16 (LoRA de atención con `r=32` ya integrado) junto con un readout de códigos de opción de dimensiones `[255, 2560]` y el runtime `modeling_osler.py`. Su relevancia actual reside en que ocupa la frontera de Pareto eficiencia-precisión: con 9,6 GB de VRAM y 26,5 ms por ítem cabe en una única GPU de 12-16 GB y alcanza un macro de 0,7530 en el conjunto de cinco pruebas, superando a modelos de 8,95B y quedando a 0,7 puntos de uno de 27B con 5,5 veces menos VRAM.
 
-La licencia es Apache-2.0 y el modelo solo soporta inglés. El repositorio no contiene texto de MIMIC ni filas de entrenamiento, y el adaptador desactivado reproduce token a token el comportamiento del base sin modificar.
+La calibración por tipo de pregunta viene integrada en el checkpoint (`choice: 1,5222`, `noul: 2,3744`, `score: 1,5388`) y se aplica automáticamente tanto desde `AutoModel` como desde `Decider`. El modelo está orientado exclusivamente al inglés y su pipeline declarado en Hugging Face es `zero-shot-classification`.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Backbone pplx Qwen3_5Model con LoRA (r=32) y readout separado de códigos de opción; atención completa no causal |
-| Parametros totales | 4,00 B |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer `Qwen3_5Model` con LoRA de atención (`r=32`) fusionada y readout de códigos de opción `[255, 2560]`; modo "System One" de una sola pasada |
+| Parámetros totales | 4.539.265.536 (4,55B) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantización | no disponible (pesos publicados en BF16) |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (BF16, shards), con código personalizado `modeling_osler.py` y runtime `pplx_decider` |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre el backbone Qwen3.5 de Perplexity (`pplx-decider-flash-v1.2`, revisión `9ff7cf9838e59df461c276b7699d56b244d2af58`) mediante un adaptador LoRA con rango 32 y un mecanismo de lectura separado para los códigos de opción. La atención es completa y no causal, lo que permite procesar la entrada y las opciones en una única pasada de prefill. El modo de servicio es greedy sobre los códigos de opción ofrecidos, sin muestreo ni generación de texto.
+El modelo es un transformer denso basado en `Qwen3_5Model`, sobre el que se ha aplicado un ajuste LoRA de atención con rango 32 que posteriormente se ha fusionado en los pesos, dando lugar a un checkpoint autónomo en BF16. La cabeza de decisión no es generativa: un readout de códigos de opción de dimensiones `[255, 2560]` permite puntuar hasta 255 alternativas por pregunta, y el runtime aplica calibraciones por tipo de pregunta (`choice`, `noul`, `score`) ajustadas en desarrollo. El modo "System One" implica que toda la inferencia se resuelve en un único paso de prefill, sin decodificación autoregresiva.
 
-El entrenamiento se congeló en el paso 63.304 y utilizó una mezcla de 1.526.405 filas, de las cuales 539.807 (35,4 %) son derivadas de MIMIC. La calibración se realizó solo sobre el conjunto de desarrollo `fastdev_v4`. No se dispone de información sobre el número total de tokens de entrenamiento ni sobre el uso de RLHF o DPO. El repositorio de publicación no contiene texto de MIMIC ni filas de entrenamiento, y se realizaron auditorías de privacidad y memorización: la AUC de membresía para miembros visitados fue de 0,5644 [0,5466, 0,5813] frente a un control base de 0,5396, y la sonda de extracción literal sobre 300 notas de alta de MIMIC no encontró coincidencias de 50 o más tokens consecutivos.
+El modelo base inmediato es `perplexity-ai/pplx-decider-flash-v1.2` (revisión `9ff7cf9838e59df461c276b244d2af58`, Apache-2.0), que a su vez parte de `Qwen/Qwen3.5-4B`. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; tampoco describe innovaciones como decodificación especulativa o atención lineal. La información disponible se limita a los resultados de evaluación y a la arquitectura de decisión calibrada.
 
 ## Capacidades
 
-- Clasificación binaria sí/no (`noul`) sobre estados clínicos o consultas.
-- Elección entre 2 y 255 opciones nombradas (`choice`) con probabilidad por opción.
-- Puntuación en 2 a 10 niveles ordenados (`score`).
-- Salida de probabilidades calibradas en una sola pasada de prefill, sin generación de texto.
-- Decisión sobre notas clínicas, registros de ensayos, preguntas y pares consulta-pasaje.
-- Lectura greedy sobre códigos de opción ofrecidos, sin muestreo.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: solo inglés.
-- Capacidades especiales: modo de calibración por tipo de pregunta (choice, noul, score).
+- Clasificación zero-shot y decisión clínica sobre estados clínicos arbitrarios (notas de EHR, informes de alta, registros de ensayos clínicos, fichas técnicas de fármacos, preguntas médicas).
+- Preguntas de tipo `choice` con entre 2 y 255 opciones, sin el límite habitual de 10 opciones de otros modelos.
+- Preguntas de tipo `noul` (sí/no) para confirmar o descartar diagnósticos y hallazgos.
+- Preguntas de tipo `score` sobre 2-10 niveles ordenados, útil para graduar la fuerza de la evidencia.
+- Devolución de probabilidades calibradas en una sola pasada de prefill, sin generación de texto.
+- Abstención calibrada mediante un único umbral de confianza: 98,2 % de precisión al 80 % de cobertura y 99,8 % al 50 % en documentación clínica.
+- Manejo de negación y hallazgos descartados (por ejemplo, confirmar ausencia de embolia pulmonar cuando la CTA es negativa).
+- No dispone de tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento extendido según la información disponible.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Auditoría de registros médicos: el modelo evalúa notas de alta y registros clínicos contra preguntas tipadas (por ejemplo, presencia de indicadores) y devuelve probabilidades calibradas, lo que permite priorizar revisiones humanas según el nivel de confianza.
-- Apoyo a la decisión clínica estructurada: dado un estado del paciente y un conjunto de opciones terapéuticas o diagnósticas, devuelve una distribución de probabilidad sobre cada opción en una sola pasada, adecuado para sistemas de ayuda que requieren salida cuantificable.
-- Verificación de criterios de elegibilidad en ensayos clínicos: con un registro de ensayo y preguntas de tipo `noul` o `choice`, el modelo estima la probabilidad de cumplimiento de cada criterio sin generar texto libre.
-- Puntuación de gravedad o riesgo: mediante preguntas de tipo `score` con 2 a 10 niveles ordenados, permite asignar una puntuación probabilística a escalas clínicas predefinidas.
-- Filtrado y triaje de documentación clínica: al procesar lotes (batch-16 con 21,345 ítems/s), puede clasificar grandes volúmenes de notas según preguntas binarias o de elección múltiple.
-- Evaluación de conocimiento médico en formato de opción múltiple: con preguntas de tipo `choice`, el modelo devuelve probabilidades por opción, útil para sistemas de evaluación automática o para comparar la confianza del modelo frente a la respuesta correcta.
-- Detección de inconsistencias en registros: comparando las probabilidades devueltas para preguntas relacionadas sobre el mismo registro, se pueden señalar contradicciones que requieran revisión.
+- Triaje y clasificación de urgencia en servicios de admisión: dado un conjunto de constantes vitales y hallazgos de laboratorio, el modelo devuelve en una sola pasada la probabilidad de síndrome de alta acuidad entre las opciones definidas, con calibración integrada que permite fijar umbrales de derivación.
+- Validación de codificación clínica y documentación: sobre informes de alta y notas de EHR, responde preguntas `noul` sobre si la documentación respalda un diagnóstico concreto, con un rendimiento medido de 0,8269 en el conjunto de EHR y documentación clínica.
+- Cribado de elegibilidad en ensayos clínicos: el modelo puntúa registros de pacientes frente a criterios de inclusión y exclusión tipados como opciones `choice`, aprovechando el soporte nativo de hasta 255 alternativas.
+- Verificación de indicaciones en fichas técnicas de fármacos: preguntas `noul` y `score` sobre contraindicaciones, interacciones y fuerza de la evidencia permiten construir un comprobador automatizado previo a la prescripción.
+- Segunda lectura y control de calidad de decisiones clínicas: con 26,5 ms por ítem y 9,6 GB de VRAM, puede desplegarse como servicio de verificación en tiempo real sobre cada nota generada por un sistema de dictado.
+- Priorización de bandejas de revisión con abstención: usando el umbral de confianza único, el modelo alcanza el 98,2 % de precisión al 80 % de cobertura, lo que permite enrutar solo los casos de baja confianza a revisión humana.
+- Evaluación comparativa de modelos médicos: sirve como componente de referencia en pipelines de evaluación tipo MedDecide-Bench para medir calibración (ECE) y precisión en paneles externos.
 
 ## Benchmarks y rendimiento
 
-| Conjunto | Exactitud | IC 95 % | Macro de plantilla | Brier | ECE | Cobertura |
-|---|---|---|---|---|---|---|
-| `panel` | 0,5502 | [0,5353, 0,5642] | 0,6205 | 0,5643 | 0,0374 | 1,000 |
-| `knowledge` | 0,6728 | [0,6600, 0,6848] | 0,6995 | 0,4250 | 0,0194 | 1,000 |
-| `confirm_general` | 0,8883 | [0,8806, 0,8963] | 0,8030 | 0,1792 | 0,0940 | 1,000 |
-| `mr_verdict` | 0,8941 | [0,8890, 0,8997] | 0,8499 | 0,1514 | 0,0314 | 1,000 |
-| `mimic_suite` | 0,7597 | [0,7470, 0,7722] | 0,7660 | 0,3684 | 0,0818 | 1,000 |
+| Métrica | Osler-4B | Osler-9B | elephant-1 (8,95B) | pplx-27B (26,09B) |
+|---|---|---|---|---|
+| Macro 5-set | 0,7530 | 0,7801 | 0,7261 | 0,7600 |
+| Fresh Tier-2 | 0,8883 | 0,9008 | no disponible | 0,8843 |
+| EHR y documentación clínica | 0,8269 | no disponible | no disponible | 0,7411 |
+| ECE en panel externo | 0,0374 | 0,0229 | 0,0873 | 0,1131 |
+| MedNLI independiente | 0,8910 | 0,8917 | 0,8713 | 0,8748 |
+| VRAM | 9,6 GB | 17,3 GB | no disponible | 52,9 GB |
+| Latencia por ítem | 26,5 ms | 33,7 ms | 75,4 ms | 91,0 ms |
 
-Diferencias pareadas frente a su propio base zero-shot:
-
-| Conjunto | Δ exactitud | IC 95 % |
-|---|---|---|
-| `panel` | -0,0113 | [-0,0218, -0,0007] |
-| `knowledge` | -0,0098 | [-0,0191, -0,0017] |
-| `confirm_general` | -0,0007 | [-0,0077, +0,0068] |
-| `mr_verdict` | +0,1474 | [+0,1400, +0,1552] |
-| `mimic_suite` | +0,1357 | [+0,1213, +0,1505] |
-
-Comparativa de 12 modelos (macro de 5 conjuntos y exactitud por conjunto):
-
-| Modelo | Params (B) | Macro 5 conjuntos | panel | knowledge | confirm_general | mr_verdict | mimic_suite |
-|---|---|---|---|---|---|---|---|
-| Osler-9B-rc0 | 8,39 | 0,7801 | 0,5927 | 0,7322 | 0,9008 | 0,9016 | 0,7733 |
-| pplx-27B | 27,00 | 0,7600 | 0,6510 | 0,7823 | 0,8843 | 0,8093 | 0,6729 |
-| Osler-4B-rc0 | 4,00 | 0,7530 | 0,5502 | 0,6728 | 0,8883 | 0,8941 | 0,7597 |
-| d3-flash | 8,39 | 0,7132 | 0,5899 | 0,7335 | 0,8774 | 0,7351 | 0,6301 |
-| pplx-flash | 4,00 | 0,7009 | 0,5615 | 0,6835 | 0,8889 | 0,7466 | 0,6240 |
-| Clef-Flash | 9,00 | 0,6929 | 0,5711 | 0,6864 | 0,8933 | 0,6831 | 0,6306 |
-| MedDecider-9B | 9,00 | 0,6853 | 0,5603 | 0,6997 | 0,8825 | 0,6653 | 0,6189 |
-| MedDecider-4B | 4,00 | 0,6732 | 0,5436 | 0,6703 | 0,8820 | 0,6681 | 0,6019 |
-
-Eficiencia: latencia p50 por ítem con batch 1 de 26,5430 ms (p95 63,5540 ms); throughput con batch 16 de 21,3450 ítems/s; VRAM pico asignada con batch 1 de 9,6000 GB.
+Osler-4B ocupa el tercer puesto global entre los 14 modelos evaluados en el conjunto completo. Supera a `elephant-1` en 2,7 puntos con la mitad de VRAM y 2,8 veces menos latencia, y queda a 0,7 puntos de `pplx-27B` con 5,5 veces menos VRAM y 3,4 veces menor latencia. Domina estrictamente a `MedDecider-4B`, `Qwen3.5-4B` y `d1-2B` en los cinco conjuntos principales. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 9,6000 GB de VRAM pico asignada con batch 1 (según datos del autor); no se dispone de estimaciones para otras cuantizaciones.
-- GPU recomendadas: no disponible de forma explícita; por el consumo de VRAM indicado, una GPU con al menos 10-12 GB sería suficiente para batch 1.
-- ¿Cabe en GPU de consumo? Con 9,6 GB de VRAM pico en batch 1, encaja en GPUs de consumo con 12 GB o más (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090), aunque el autor no lo confirma.
-- Opciones de despliegue: el autor proporciona una API propia (`meddecide.model.pplx.PplxDecisionModel`) con carga desde el directorio `weights` y `predict` con `batch_size`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: p50 26,5430 ms/ítem y p95 63,5540 ms/ítem con batch 1; 21,3450 ítems/s con batch 16.
+- VRAM estimada: 9,6 GB en BF16 para el checkpoint fusionado completo.
+- Cabe en una única GPU de consumo de 12-16 GB (por ejemplo, RTX 4070 Ti Super, RTX 4080, RTX 4090) y en GPUs de datacenter como A100 o H100 con holgura.
+- Despliegue mediante `transformers>=5.0.0` con `trust_remote_code=True` y las dependencias `torch`, `safetensors`, `accelerate` y `pillow`; no requiere librerías externas de decisión.
+- El runtime `pplx_decider` viene incluido en el repositorio junto con `modeling_osler.py`.
+- Latencia medida: 26,5 ms por ítem en el hardware de referencia del autor (no especificado).
+- No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que el modelo no es generativo y depende de código personalizado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params (B) | Macro 5 conjuntos | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Osler-4B-rc0 | 4,00 | 0,7530 | Apache-2.0 | Hugging Face |
-| Osler-9B-rc0 | 8,39 | 0,7801 | no disponible | no disponible |
-| pplx-flash (base zero-shot) | 4,00 | 0,7009 | no disponible | no disponible |
-| MedDecider-4B | 4,00 | 0,6732 | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Macro 5-set | VRAM | Latencia | Licencia |
+|---|---|---|---|---|---|---|
+| Osler-4B | 4,55B | no disponible | 0,7530 | 9,6 GB | 26,5 ms | Apache-2.0 |
+| Osler-9B | 8,39B | no disponible | 0,7801 | 17,3 GB | 33,7 ms | Apache-2.0 |
+| elephant-1 | 8,95B | no disponible | 0,7261 | no disponible | 75,4 ms | no disponible |
+| pplx-27B | 26,09B | no disponible | 0,7600 | 52,9 GB | 91,0 ms | no disponible |
 
-El modelo se sitúa por encima de su base zero-shot (`pplx-flash`) y de `MedDecider-4B` en la macro de 5 conjuntos, pero por debajo de `Osler-9B-rc0` y de `pplx-27B`. No está en la frontera de Pareto de 2 ejes (OOD general frente a auditoría clínica) ni está dominado en los cinco conjuntos principales entre modelos de 10B o menos, según el propio autor.
+La comparativa se limita a los modelos incluidos en la evaluación MedDecide; no se dispone de datos de contexto, licencia ni disponibilidad para `elephant-1` y `pplx-27B` en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El rendimiento en QA general fuera de dominio es inferior al de su base zero-shot: `panel` -0,0113 [-0,0218, -0,0007] y `knowledge` -0,0098 [-0,0191, -0,0017], con intervalos que excluyen el cero. El modelo sacrifica exactitud general por ganancias en auditoría clínica.
-- Fallo reportado en conjunto retenido: en `mr_heldout_test` / `synthea_indicator_evidence_v1` (n=514, plantilla excluida del entrenamiento) el modelo lee por debajo del azar (exactitud 0,2451, límite superior del IC 0,2821; azar 0,5), mientras que su base pasa la misma celda (pplx-flash 0,5973). La celda está marcada como `READOUT_FAIL`.
-- La calibración solo sobre desarrollo no se transfiere al conjunto fresco posterior al corte: la confianza media en `confirm_general` es 0,8005 frente a una exactitud de 0,8883, con ECE de 0,0940 frente a 0,0192 en el conjunto de ajuste de desarrollo (el modelo es infraconfiado en la distribución nueva). No se ajustó temperatura en el conjunto de test.
-- El modelo de comparación de 27B es más fuerte en QA médico multi-paso difícil (por ejemplo, MedXpertQA); el autor no reclama que el modelo lo supere.
-- Solo soporta inglés.
-- No es un modelo generativo: no produce texto libre, por lo que no sirve para tareas de generación, resumen o diálogo abierto.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero las probabilidades pueden estar mal calibradas fuera de la distribución de desarrollo, como muestran los resultados de ECE.
-- Sesgos conocidos: no se documentan sesgos específicos más allá de los derivados de los datos de entrenamiento (35,4 % de filas derivadas de MIMIC).
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la licencia y el NOTICE del modelo base viajan con el proyecto y deben respetarse.
-- En producción, la celda `READOUT_FAIL` y la infraconfianza en distribuciones nuevas deben tenerse en cuenta para no confiar ciegamente en las probabilidades devueltas.
+- Modelo exclusivamente en inglés; no se ha evaluado su comportamiento en castellano ni en otros idiomas.
+- No es un modelo generativo: no produce texto explicativo, solo probabilidades sobre opciones predefinidas, lo que limita su uso en tareas conversacionales.
+- Requiere definir manualmente las preguntas, opciones y criterios; la calidad de la salida depende de un diseño cuidadoso de las opciones (hasta 255).
+- Riesgo de alucinación estructural bajo en tanto que no genera texto libre, pero las probabilidades pueden estar mal calibradas fuera de la distribución de los conjuntos de evaluación (EHR, ensayos, fichas técnicas y QA médica).
+- La calibración por tipo de pregunta está ajustada en desarrollo y podría no transferir a dominios clínicos distintos de los evaluados.
+- No se documentan sesgos demográficos, de género ni étnicos; dado el dominio clínico, es imprescindible auditar el comportamiento en subpoblaciones antes de un uso en producción.
+- Uso previsto como apoyo a la decisión, no como sustituto del juicio clínico; cualquier despliegue en atención sanitaria requiere validación regulatoria y supervisión humana.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base `Qwen3.5-4B` y el intermedio `pplx-decider-flash-v1.2` deben verificarse por separado.
+- El repositorio ocupa 9,1 GB y depende de código personalizado (`trust_remote_code=True`), lo que implica revisar `modeling_osler.py` antes de ejecutarlo en entornos sensibles.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/abhinand/Osler-4B
-- Modelo base: https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.2
-- Tablas de frontera de Pareto: `loops/osler_rc0/PARETO.md` (referenciado en la model card, no enlazado)
+- Modelo en Hugging Face: https://huggingface.co/abhinand/Osler-4B
+- Modelo base intermedio: https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.2
+- Modelo base original: https://huggingface.co/Qwen/Qwen3.5-4B
+- Artículo (arXiv:2611.39842): https://arxiv.org/abs/2611.39842
+- Página del proyecto: https://abhinand5.github.io/MedDecide
+- Leaderboard en vivo: https://huggingface.co/spaces/abhinand/MedDecide-Leaderboard
+- Dataset MedDecide-Bench: https://huggingface.co/datasets/abhinand/MedDecide-Bench
+- Repositorio GitHub: https://github.com/abhinand5/MedDecide
+- Ejemplos clínicos: https://github.com/abhinand5/MedDecide/blob/main/docs/examples.md
+- Modelo insignia Osler-9B: https://huggingface.co/abhinand/Osler-9B
+- Colección en Hugging Face: https://huggingface.co/collections/abhinand/osler-calibrated-medical-decision-models-6b0af4d7e2e7a5eed75e3619

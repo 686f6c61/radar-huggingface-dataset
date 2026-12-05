@@ -2,92 +2,96 @@
 
 ## Resumen
 
-TsumuKey models es un repositorio de modelos auxiliares que la aplicación de teclado iOS TsumuKey descarga bajo demanda. No se trata de un modelo único, sino de un paquete con dos artefactos diferenciados: un pequeño ranker propietario para autocorrección y predicción de la siguiente palabra, y una versión modificada de Gemma 3 270M de Google con el vocabulario recortado a inglés, francés, alemán y español y cuantizada a Q4_0. El autor es iito-sama y el repositorio tiene un tamaño total de 0,1 GB.
+TsumuKey models es un repositorio de artefactos de inferencia para TsumuKey, un teclado predictivo para iOS. No se trata de un unico modelo entrenado de forma generalista, sino de un paquete de dos componentes complementarios: un ranker compacto propio (en formato propietario `.rank`) para autocorreccion y prediccion de la siguiente palabra, y una version modificada de Gemma 3 270M de Google, con vocabulario recortado a cuatro idiomas y cuantizada a Q4_0 en formato GGUF. El autor es iito-sama y el repositorio se publica bajo una licencia mixta que combina la licencia propia del ranker con los terminos de uso de Gemma para el componente derivado.
 
-El modelo de mayor entidad es la variante de Gemma 3 270M, con 141.286.016 parámetros según los datos de safetensors. Su función dentro de la aplicación es servir como modelo de lenguaje ligero en el dispositivo, presumiblemente para sugerencias de texto y generación corta, mientras que el ranker se encarga de la corrección ortográfica y la predicción de palabras con un coste computacional mínimo.
+El problema que resuelve es el de la prediccion de texto en tiempo real en un dispositivo movil con recursos limitados: el ranker puntua como encaja una palabra tras el contexto previo usando n-gramas de caracteres hasheados y un transformer de 2 capas que lee las ultimas 8 palabras, mientras que Gemma 270M actua como generador de sugerencias de siguiente palabra. La relevancia actual radica en que demuestra una estrategia de despliegue hibrida: un modelo pequeno especializado para la tarea de ranking y un modelo generativo recortado para complementar, ambos descargados bajo demanda por la app y verificados por checksum SHA-256.
 
-La relevancia de esta ficha es acotada: no es un modelo de propósito general ni está pensado para su uso fuera del ecosistema TsumuKey. Sin embargo, resulta un ejemplo interesante de despliegue de un LLM de 270M parámetros en un teclado móvil con licencia Gemma y cuantización Q4_0, y de cómo se puede recortar el vocabulario de un modelo multilingüe para reducir el tamaño del archivo.
+El dato de parametros totales reportado en safetensors (141.286.016) no coincide con el tamano del componente Gemma 270M ni con el ranker descrito en la model card; se trata del recuento registrado en el repositorio y se reproduce tal cual, sin que la informacion disponible permita atribuirlo a un artefacto concreto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (ranker: 2 capas; Gemma 3 270M: arquitectura Gemma 3, detalles no disponibles) |
-| Parametros totales | 141.286.016 (Gemma 3 270M modificado); ranker no disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el ranker lee las últimas 8 palabras) |
-| Tipos de cuantizacion | Q4_0 (Gemma 3 270M); ranker en formato propietario TKR3 |
-| Idiomas soportados | Inglés, francés, alemán, español |
-| Licencia | Mixta: Gemma Terms of Use para el modelo Gemma; licencia "other" para el ranker |
-| Formato de pesos | GGUF (Gemma 3 270M); TKR3 (ranker) |
+| Arquitectura | Ranker: transformer de 2 capas sobre n-gramas de caracteres hasheados (sin vocabulario). Generador: Gemma 3 270M modificado |
+| Parametros totales | 141.286.016 (dato del repositorio en safetensors); Gemma 270M y ranker de 4,5 MB como artefactos independientes |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Ranker: ultimas 8 palabras. Gemma 270M: no disponible |
+| Tipos de cuantizacion | Q4_0 (Gemma); ranker en formato propietario TKR4/TKR3 |
+| Idiomas soportados | en, fr, de, es, it, pt (segun model card); tags de Hugging Face: en, fr, de, es |
+| Licencia | Mixta: ranker bajo licencia propia del autor; Gemma bajo Gemma Terms of Use y Prohibited Use Policy |
+| Formato de pesos | GGUF (Gemma), `.rank` (ranker), `models.json` con tamanos y checksums SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-El ranker es un transformer de 2 capas que lee las últimas 8 palabras de contexto. No utiliza vocabulario: las palabras se representan como n-gramas de caracteres hasheados, lo que permite puntuar palabras arbitrarias sin necesidad de una tabla de vocabulario. Se entrenó con escritura simulada con ruido sobre frases de Tatoeba y Wikipedia en los cuatro idiomas soportados. En el conjunto de prueba Mac de 12.351 palabras alcanza un 95,5% de palabras correctas en escritura cuidadosa y un 86,9% en escritura rápida, con un 26,0% de acierto en las tres primeras sugerencias de siguiente palabra.
+El ranker es un modelo de puntuacion de palabras: recibe el texto previo y una palabra candidata, y devuelve una puntuacion de adecuacion. Las palabras se representan como n-gramas de caracteres hasheados, sin vocabulario cerrado, lo que permite generalizar a palabras no vistas y mantener el modelo en 4,5 MB. Sobre esa representacion opera un transformer de 2 capas que atiende a las ultimas 8 palabras del contexto. El entrenamiento se realizo sobre escritura simulada con ruido a partir de frases de Tatoeba y Wikipedia, lo que introduce errores tipograficos realistas para la tarea de autocorreccion. La version v11 amplia la cobertura a italiano y portugues y usa el formato TKR4 (build 101 y posteriores de la app); la v10 usa TKR3 y cubre los cuatro idiomas originales.
 
-El segundo artefacto es una modificación de Gemma 3 270M de Google: se recortó el vocabulario a inglés, francés, alemán y español y se cuantizó a Q4_0, resultando en un archivo de 102 MB. No se dispone de información sobre el proceso de recorte, los datos de entrenamiento originales de Gemma 3 270M ni si hubo ajuste fino adicional. El ranker ocupa 4,5 MB y se distribuye en formato TKR3, con verificación de checksum SHA-256 por parte de la aplicación antes de su uso.
+El segundo componente es Gemma 3 270M de Google, al que se le ha recortado el vocabulario a ingles, frances, aleman y espanol y se ha cuantizado a Q4_0, resultando en un archivo GGUF de 102 MB. No se documentan en la informacion disponible detalles sobre el proceso de recorte de vocabulario, el numero de tokens de entrenamiento adicional ni si hubo ajuste fino posterior. La innovacion destacable es la estrategia de despliegue: descarga bajo demanda, verificacion de integridad por SHA-256 y separacion entre un modelo de ranking ultraligero y un generador pequeno para sugerencias.
 
 ## Capacidades
 
-- Autocorrección de palabras en inglés, francés, alemán y español mediante el ranker.
-- Predicción de la siguiente palabra con hasta tres sugerencias (26,0% de acierto en top-3 en el conjunto de prueba).
-- Puntuación de palabras sin vocabulario fijo gracias al hashing de n-gramas de caracteres.
-- Generación de texto ligera mediante Gemma 3 270M modificado, con vocabulario restringido a cuatro idiomas.
-- Inferencia en dispositivo (iOS) con modelos de 4,5 MB y 102 MB.
-- Descarga bajo demanda con verificación de integridad por SHA-256.
-- No se documenta soporte de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Autocorreccion: puntua palabras candidatas segun el contexto previo y selecciona la mas probable.
+- Prediccion de siguiente palabra: genera sugerencias top-3, con un 29,4% de acierto en el conjunto de prueba de Mac para v10.
+- Multilingue: ingles, frances, aleman, espanol, italiano y portugues en v11; los cuatro primeros en v10.
+- Tolerancia a errores tipograficos: entrenado con escritura simulada ruidosa, por lo que maneja entradas con erratas.
+- Generacion de texto limitada: el componente Gemma 270M puede producir texto, pero su uso previsto en este repositorio es la sugerencia de siguiente palabra.
+- Integracion en app movil: formato disenado para descarga bajo demanda y verificacion de checksum en iOS.
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Autocorrección en teclados móviles: el ranker puntúa candidatos de corrección en tiempo real con un coste de 4,5 MB y latencia mínima, adecuado para ejecutarse en el hilo de entrada del teclado.
-- Predicción de siguiente palabra: las tres sugerencias se muestran en la barra de predicción del teclado iOS, con un 26,0% de acierto en top-3 según las pruebas del autor.
-- Soporte multilingüe en un mismo teclado: al cubrir inglés, francés, alemán y español, el ranker y el modelo Gemma recortado permiten cambiar de idioma sin descargar artefactos adicionales.
-- Generación de texto corto en el dispositivo: Gemma 3 270M en Q4_0 (102 MB) puede emplearse para completar frases o responder sugerencias breves sin conexión a red.
-- Distribución eficiente de modelos en aplicaciones móviles: el esquema de descarga bajo demanda con checksum SHA-256 sirve como referencia para empaquetar modelos pequeños en apps con restricciones de tamaño.
-- Investigación sobre recorte de vocabulario: el archivo Gemma modificado es un ejemplo práctico de cómo reducir el vocabulario de un modelo multilingüe a cuatro idiomas y cuantizarlo a Q4_0 para reducir el tamaño del artefacto.
-- Evaluación de rankers sin vocabulario: el enfoque de n-gramas de caracteres hasheados es reutilizable en tareas de puntuación léxica con vocabularios abiertos.
+- Autocorreccion en teclados iOS: el ranker puntua cada candidato tras el contexto y elige la correccion mas probable; su tamano de 4,5 MB y su latencia reducida lo hacen adecuado para ejecucion local en el dispositivo.
+- Prediccion de siguiente palabra en tiempo real: el ranker genera las tres sugerencias principales con un 29,4% de acierto en el conjunto de prueba, suficiente para una barra de sugerencias en el teclado.
+- Soporte multilingue en un mismo teclado: la v11 cubre seis idiomas con un unico artefacto, lo que simplifica la gestion de idiomas en la app frente a un modelo por idioma.
+- Manejo de escritura rapida con erratas: al entrenarse con ruido tipografico simulado, el ranker mantiene un 87,1% de palabras correctas con escritura rapida en los cuatro idiomas originales, lo que reduce correcciones erroneas en uso real.
+- Sugerencias generativas complementarias: el Gemma 270M recortado puede emplearse para generar sugerencias cuando el ranker no alcanza confianza suficiente, a costa de 102 MB adicionales descargados bajo demanda.
+- Verificacion de integridad en despliegue: el `models.json` con checksums SHA-256 permite a la app validar cada archivo antes de cargarlo, un patron reutilizable en pipelines de distribucion de modelos a clientes.
+- Investigacion sobre modelos ultraligeros: el enfoque de n-gramas hasheados sin vocabulario y transformer de 2 capas sirve como referencia para tareas de ranking con presupuesto de memoria minimo.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado |
-|---|---|
-| Ranker, palabras correctas en escritura cuidadosa (Mac, 12.351 palabras) | 95,5% |
-| Ranker, palabras correctas en escritura rápida (Mac, 12.351 palabras) | 86,9% |
-| Ranker, acierto en top-3 de siguiente palabra | 26,0% |
+| Metrica | v11 | v10 | Gemma 270M (referencia) |
+|---|---|---|---|
+| Palabras correctas, escritura cuidadosa (en/fr/de/es) | 95,5% | 95,7% | no disponible |
+| Palabras correctas, escritura rapida (en/fr/de/es) | 87,1% | 87,2% | no disponible |
+| Palabras correctas, escritura cuidadosa (it/pt) | 93,9% | no aplica | no disponible |
+| Palabras correctas, escritura rapida (it/pt) | 84,9% | no aplica | no disponible |
+| Top-3 siguiente palabra | no disponible | 29,4% | 30,2% |
+| Top-3 siguiente palabra, solo ingles | no disponible | 35,4% | no disponible |
 
-No se han publicado resultados de benchmarks del modelo Gemma 3 270M modificado (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Los resultados de v10 corresponden a un conjunto de prueba de Mac de 12.351 palabras. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Gemma 3 270M en Q4_0: archivo de 102 MB; la VRAM necesaria para inferencia es inferior a 1 GB, apta para ejecución en CPU y en GPU integradas.
-- Ranker: 4,5 MB; se ejecuta en CPU sin requisitos relevantes de memoria.
-- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) y en dispositivos móviles iOS, que es el destino previsto.
-- Opciones de despliegue: llama.cpp y Ollama para el archivo GGUF; el ranker requiere el runtime propietario de TsumuKey (formato TKR3).
-- No se dispone de datos de latencia ni throughput medidos.
+- Ranker: 4,5 MB por archivo; cabe holgadamente en cualquier dispositivo iOS moderno y en CPU sin GPU.
+- Gemma 270M Q4_0: 102 MB de pesos; la VRAM necesaria para inferencia completa no esta documentada, pero por tamano es apto para GPUs de consumo con 2-4 GB de memoria libre.
+- GPU recomendadas: no disponibles; el caso de uso previsto es ejecucion en dispositivo movil, no en servidores.
+- Cabe en GPU de consumo: si, cualquier GPU con al menos 2 GB de VRAM para el componente Gemma cuantizado.
+- Opciones de despliegue: llama.cpp u Ollama para el GGUF de Gemma; el ranker requiere el runtime propio de TsumuKey (formato `.rank`, no compatible con frameworks estandar).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| TsumuKey (Gemma 3 270M modificado) | 141.286.016 | No disponible | en, fr, de, es | Gemma Terms of Use | GGUF Q4_0 |
-| Gemma 3 270M (original) | 270M (aprox.) | No disponible en esta ficha | Multilingüe amplio | Gemma Terms of Use | Safetensors, GGUF |
-| TsumuKey ranker | No disponible | Últimas 8 palabras | en, fr, de, es | other | TKR3 |
+| Modelo | Parametros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| TsumuKey ranker v11 | ~4,5 MB | 8 palabras | Ranking de palabras con n-gramas hasheados | Propietaria del autor |
+| TsumuKey Gemma 270M Q4_0 | 270M | no disponible | Generacion de texto recortada a 4 idiomas | Gemma Terms of Use |
+| Gemma 3 270M original | 270M | no disponible | Generacion de texto multilingue | Gemma Terms of Use |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con otros rankers de teclado en la informacion proporcionada. La unica comparacion publicada es interna: el ranker v10 alcanza un 29,4% en top-3 de siguiente palabra frente al 30,2% de Gemma 270M, con un tamano 22 veces menor.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo de propósito general: está diseñado para la app TsumuKey y su uso fuera de ella no está documentado.
-- El ranker usa un formato propietario (TKR3) sin especificación pública, lo que impide reutilizarlo con runtimes estándar.
-- El vocabulario de Gemma 3 270M está recortado a cuatro idiomas; el rendimiento en otros idiomas será degradado o nulo.
-- No hay datos publicados sobre sesgos, tasa de alucinación ni evaluación de calidad del modelo Gemma modificado.
-- La licencia es mixta: el modelo Gemma se rige por los Gemma Terms of Use y la Gemma Prohibited Use Policy, con obligaciones específicas para uso comercial y redistribución.
-- El ranker se distribuye bajo licencia "other" sin texto público de licencia en la información disponible.
-- El acierto en top-3 de siguiente palabra (26,0%) es bajo para aplicaciones que dependan de predicciones precisas.
-- No se documentan mecanismos de seguridad, filtrado de contenido ni moderación en ninguno de los dos artefactos.
+- El repositorio no contiene un modelo generalista: es un paquete de artefactos para una app concreta, y el ranker solo funciona con el runtime propietario de TsumuKey.
+- El recuento de parametros en safetensors (141.286.016) no se corresponde con ninguno de los artefactos descritos en la model card; conviene verificar la procedencia antes de reutilizarlo.
+- La licencia es mixta y el componente Gemma queda sujeto a los Gemma Terms of Use y a la Prohibited Use Policy de Google, con restricciones para uso comercial y ciertos usos prohibidos.
+- Los benchmarks publicados son internos, sobre conjuntos de prueba de Mac, y no comparables con evaluaciones estandar; no hay datos de MMLU, HumanEval ni GSM8K.
+- El ranker solo atiende a las ultimas 8 palabras de contexto, por lo que no captura dependencias largas.
+- Los tags de Hugging Face listan cuatro idiomas (en, fr, de, es) mientras que la model card declara seis; la cobertura real de italiano y portugues depende de la version del ranker (v11).
+- No se documentan sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad en la informacion disponible.
+- El uso en produccion requiere gestionar la descarga bajo demanda y la verificacion SHA-256 de cada archivo antes de cargarlo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/iito-sama/tsumukey-models
-- Gemma Terms of Use: https://ai.google.dev/gemma/terms
-- Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy
+- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
+- Politica de usos prohibidos de Gemma: https://ai.google.dev/gemma/prohibited_use_policy

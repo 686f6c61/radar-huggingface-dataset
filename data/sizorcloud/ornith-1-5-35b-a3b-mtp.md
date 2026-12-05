@@ -2,90 +2,94 @@
 
 ## Resumen
 
-Ornith-1.5-35B-A3B-MTP es un repositorio de pesos en formato GGUF publicado por SizorCloud que contiene exclusivamente el bloque de predicción multi-token (MTP, *multi-token prediction*) del modelo Qwen3.6-35B-A3B, extraído del fichero `UD-Q6_K_XL` de Unsloth. No se trata de un modelo completo, sino de una cabeza de borrador (*draft head*) de 844.640.768 parámetros diseñada para habilitar decodificación especulativa sobre el fine-tune Ornith-1.5-35B-A3B, cuyos propios tensores MTP no están entrenados (normas fijadas a 1.0).
+Ornith-1.5-35B-A3B-MTP es un repositorio de cabezas MTP (multi-token prediction) extraidas para servir como modelo borrador en decodificacion especulativa sobre el modelo Ornith-1.5-35B-A3B, un fine-tune de Qwen/Qwen3.6-35B-A3B. No es un modelo generativo completo: contiene unicamente el bloque `blk.40.*` (20 tensores, `nextn_predict_layers 1`) que un motor de inferencia puede cargar como cabeza externa para acelerar la decodificacion sin alterar el texto generado, ya que el motor verifica cada token aceptado.
 
-El problema que resuelve es concreto: las conversiones GGUF de Ornith-1.5-35B-A3B se publican sin el bloque MTP, y el bloque presente en el checkpoint original acepta 0 de 22 borradores (0 %) según las mediciones del autor. Al sustituirlo por el bloque entrenado de Qwen3.6-35B-A3B, la tasa de aceptación sube a 30 de 38 (79 %) y la velocidad de decodificación pasa de 23,9 a 45,3 tok/s en una RTX 3090 con 24 GB, contexto de 4K y `--mtp 2`.
+El problema que resuelve es concreto: el bloque MTP incluido en el checkpoint original de Ornith parece no estar entrenado (todas las normas en 1.0, frente a 0.4 / 3.1 de una cabeza Qwen3.6 entrenada) y en pruebas sobre una RTX 3090 acepto 0 de 22 borradores. Ademas, las conversiones a GGUF probadas descartaron el bloque por completo. Este repositorio ofrece dos cabezas funcionales para cubrir ese hueco en despliegues GGUF sin bloque MTP propio.
 
-Es relevante ahora porque permite recuperar el rendimiento de decodificación especulativa en despliegues locales de Ornith sin reentrenar ni reconvertir el modelo base: la cabeza se carga como fichero externo en motores que soportan un bloque MTP separado (por ejemplo, `--mtp-gguf` en Strata). Los pesos subyacentes son de Qwen3.6-35B-A3B (Apache-2.0), tomados del release GGUF de Unsloth; este repositorio es solo una extracción.
+El autor es SizorCloud y la licencia declarada es Apache-2.0, si bien los pesos proceden de Qwen3.6-35B-A3B (Apache-2.0) y de Ornith-1.5-35B-A3B (MIT). El repositorio ocupa 1,3 GB y acumula 182 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Bloque MTP (*multi-token prediction*) de un transformer MoE; 20 tensores `blk.40.*`, block_count 41, nextn_predict_layers 1 |
-| Parametros totales | 844.640.768 (0,84 B; solo la cabeza MTP, no el modelo completo) |
-| Parametros activos | no disponible (corresponde al modelo base Qwen3.6-35B-A3B, no especificado) |
-| Longitud de contexto | no disponible (probado a 4K en las mediciones del autor) |
-| Tipos de cuantizacion | Q8_0 y Q6_K en expertos MTP enrutados; F32 en normas (tipos originales del fichero fuente) |
+| Arquitectura | Bloque MTP (`blk.40.*`, 20 tensores) para decodificacion especulativa; `block_count` 41, `nextn_predict_layers` 1 |
+| Parametros totales | 844.640.768 (suma de los tensores del repositorio, no del modelo base) |
+| Parametros activos | no disponible (el modelo base es MoE, pero este repo solo contiene la cabeza) |
+| Longitud de contexto | no disponible (depende del modelo base y del motor) |
+| Tipos de cuantizacion | Q8_0 y Q4_K_M (las dos cabezas publicadas) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (`mtp-Qwen3.6-35B-A3B-Q8_0.gguf`, 767.933.856 bytes, SHA-256 `fa23ced0120ca5c024bc0340b8ef72ce9ba07f740221cefed1dc1bf62d0f6785`) |
+| Licencia | apache-2.0 (pesos subyacentes: Apache-2.0 y MIT) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El fichero contiene el bloque MTP de Qwen3.6-35B-A3B, un módulo de predicción multi-token asociado a un transformer con mezcla de expertos (MoE). Estructuralmente ocupa el bloque 40 (`blk.40.*`) de un total de 41 bloques, con `nextn_predict_layers` igual a 1, y consta de 20 tensores: expertos enrutados del MTP en Q8_0/Q6_K y tensores de normalización en F32, conservando los tipos del fichero de origen.
+El repositorio no entrena nada: extrae byte a byte bloques MTP ya publicados. La primera cabeza, `mtp-Qwen3.6-35B-A3B-Q8_0.gguf` (767.933.856 bytes, SHA-256 `fa23ced0...f6785`), proviene del bloque MTP entrenado de Qwen3.6-35B-A3B tomado de `Qwen3.6-35B-A3B-UD-Q6_K_XL.gguf` de Unsloth. La segunda, `mtp-Ornith-1.5-35B-A3B-Q4_K_M-extracted.gguf` (557.647.936 bytes, SHA-256 `e83f267a...41cc`), se extrajo con `tools/extract_mtp.py` del bloque `blk.40.*` de una conversion Q4_K_M de Ornith-1.5-35B realizada por terceros a partir de `ornith-ai/Ornith-1.5-35B-A3B`.
 
-No se ha entrenado ni ajustado nada en este repositorio: el bloque se copia byte a byte desde `Qwen3.6-35B-A3B-UD-Q6_K_XL.gguf` del release de Unsloth. La innovación técnica relevante es la propia decodificación especulativa: el bloque MTP propone tokens candidatos que el modelo principal verifica, de modo que el texto generado es idéntico al que produciría el modelo sin borrador (la verificación solo acepta lo que el modelo escribiría por sí mismo). La diferencia frente al bloque nativo de Ornith es que este sí está entrenado (normas en torno a 0,4 / 3,1 frente a 1,0 uniforme), lo que eleva la tasa de aceptación de borradores del 0 % al 79 % en las pruebas del autor. No se dispone de datos sobre volumen de entrenamiento, composición del dataset ni uso de RLHF/DPO para el bloque original.
+Ambas cabezas mantienen la estructura que espera un motor con soporte de bloque MTP externo: todos los tensores empiezan por `blk.<n_layers>.` y el bloque declara 41 capas con una capa de prediccion nextn. La innovacion es operativa, no arquitectonica: recuperar la decodificacion especulativa en GGUF cuando la conversion ha perdido el bloque o este no esta entrenado. El autor advierte que, si el fichero `mtp-Ornith-1.5-35B-A3B-Q8_0.gguf` publicado en `AtomicChat/Ornith-1.5-35B-A3B-GGUF` coincide con el modelo, conviene usarlo primero.
 
 ## Capacidades
 
-- Suministra borradores de tokens para decodificación especulativa sobre Ornith-1.5-35B-A3B, acelerando la generación sin alterar el texto resultante.
-- Tasa de aceptación medida de 30 de 38 borradores (79 %) en RTX 3090, 4K de contexto, temperatura 0 y `--mtp 2`.
-- Incremento de velocidad de decodificación de 23,9 a 45,3 tok/s en el mismo entorno (factor aproximado de 1,9x).
-- Compatible con motores que aceptan un bloque MTP externo mediante `--mtp-gguf` (Strata con motor qwen35 en compilación local; la versión upstream 0.2.x solo lee el MTP del propio fichero del modelo).
-- No aporta capacidades generativas propias: no genera texto, código ni razonamiento de forma autónoma; depende del modelo base.
-- No incluye soporte de tool calling, agentes, visión, audio ni modo de razonamiento por sí mismo; esas capacidades, si existen, residen en Ornith-1.5-35B-A3B.
-- Idiomas soportados: no disponible.
+- Decodificacion especulativa: actua como modelo borrador y el motor verifica cada token aceptado, por lo que el texto generado no cambia.
+- Compatibilidad con motores que aceptan cabeza MTP externa mediante `--mtp 2 --mtp-gguf <fichero>`.
+- Integracion con Strata, con la salvedad de fijar `"presence_penalty": 0.0` en `sampling` (el valor por defecto 1.5 desactiva los borradores: `drafts accepted 0 of 0`).
+- Dos variantes de precision para ajustar tamano y tasa de aceptacion (Q8_0 y Q4_K_M).
+- No incluye generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades multilingues propias: esas capacidades residen en el modelo base.
+- No soporta agentes ni multi-step reasoning por si mismo; solo acelera el decoding del modelo que lo acompaña.
 
 ## Casos de uso
 
-- Aceleración de inferencia local de Ornith-1.5-35B-A3B: cargar este fichero como cabeza MTP externa en Strata con `--mtp-gguf` para casi duplicar la velocidad de decodificación en una RTX 3090, manteniendo el texto idéntico.
-- Despliegue en estaciones de trabajo con GPU de 24 GB: permite servir el modelo con decodificación especulativa funcional sin necesidad de reentrenar ni reconvertir el GGUF base, que se publica sin bloque MTP.
-- Evaluación comparativa de cabezas de borrador: sirve como referencia entrenada frente al bloque nativo de Ornith (0 % de aceptación) para medir el impacto real de la decodificación especulativa en latencia percibida.
-- Pipelines de generación por lotes con latencia ajustada: en tareas de resumen, extracción o clasificación de documentos donde el coste dominante es la decodificación token a token, el incremento de throughput reduce el tiempo total de proceso.
-- Reproducción de resultados: el SHA-256 y el origen exacto (fichero `UD-Q6_K_XL` de Unsloth) permiten verificar la integridad y replicar las mediciones del autor en otros equipos.
-- Integración en herramientas de serving basadas en llama.cpp que soporten MTP externo: útil para equipos que ya tienen un motor GGUF y quieren habilitar especulación sin cambiar de runtime ni de pesos principales.
+- Acelerar inferencia GGUF de Ornith-1.5-35B-A3B en produccion: cargar la cabeza Q4_K_M extraida con `--mtp 2 --mtp-gguf` eleva el decoding de 49,7 a 67,9 tok/s en RTX 3090, una mejora del 37 % sin cambiar el texto.
+- Despliegue en GPU de consumo: en una RTX 3090 con cuantizacion Q6_K del modelo base y esta cabeza se obtienen 67,9 tok/s, adecuado para asistentes interactivos en local.
+- Recuperar decodificacion especulativa tras una conversion a GGUF: cuando el conversor ha descartado el bloque MTP, esta cabeza externa restaura la funcionalidad sin reconvertir el modelo.
+- Sustituir una cabeza MTP no entrenada: el bloque original de Ornith aceptaba 0 de 22 borradores; la cabeza Q8_0 de Qwen3.6 acepta el 59 % y la Q4_K_M extraida el 94 %.
+- Servir con Strata: configurar `presence_penalty` a 0.0 y la cabeza externa para obtener aceleracion en el servidor; requiere una build que conozca `--mtp-gguf` (upstream 0.2.x solo lee el bloque del propio fichero del modelo).
+- Evaluacion comparativa de cabezas MTP: el repositorio incluye metricas reproducibles (prompt de 2.739 tokens, 120 generados, temperatura 0) utiles para medir tasas de aceptacion en distintos hardwares.
 
 ## Benchmarks y rendimiento
 
-| Cabeza MTP | Borradores aceptados | Decodificación (tok/s) |
-|---|---|---|
-| MTP propia de Ornith | 0 de 22 (0 %) | 23,9 |
-| Este fichero | 30 de 38 (79 %) | 45,3 |
+Medido con `Ornith-1.5-35B-A3B-AD-Q6_K.gguf` (repack sin cabeza), RTX 3090, prompt de 2.739 tokens, 120 generados, `--mtp 2`, temperatura 0:
 
-Medición del autor en Strata (motor qwen35, compilación local con `--mtp-gguf`), RTX 3090 de 24 GB, contexto de 4K, temperatura 0 y `--mtp 2`. Los tokens generados son idénticos en ambas ejecuciones. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible, ya que el repositorio solo contiene una cabeza de borrador.
+| Cabeza | Borradores aceptados | Decoding |
+|---|---|---|
+| ninguna | 0 | 49,7 tok/s |
+| `mtp-Qwen3.6-35B-A3B-Q8_0.gguf` | 65 de 110 (59 %) | 58,3 tok/s |
+| `mtp-Ornith-1.5-35B-A3B-Q4_K_M-extracted.gguf` | 79 de 84 (94 %) | 67,9 tok/s |
+
+En una prueba anterior, con contexto de 4K y otro prompt, la cabeza Qwen3.6 acepto 30 de 38 borradores (79 %) a 45,3 tok/s, frente a 23,9 tok/s con el bloque sin entrenar de Ornith.
 
 ## Requisitos de hardware
 
-- VRAM adicional para la cabeza MTP: aproximadamente 0,77 GB por el tamaño del fichero GGUF, sumados a la VRAM que ya ocupa el modelo base Ornith-1.5-35B-A3B.
-- GPU validadas en la información disponible: RTX 3090 (24 GB), con contexto de 4K y `--mtp 2`.
-- No cabe por sí sola en GPU de consumo de gama baja, pero al ser un complemento del modelo base el requisito real lo marca este último; una RTX 3090 es suficiente para la configuración medida.
-- Opciones de despliegue: Strata con motor qwen35 y soporte `--mtp-gguf` (compilación local en la versión probada); la versión upstream 0.2.x no lee bloques MTP externos. No se documentan otros motores compatibles.
-- Latencia y throughput: 45,3 tok/s de decodificación en la configuración medida, frente a 23,9 tok/s sin la cabeza entrenada.
-- Almacenamiento: 0,77 GB para el fichero MTP; el repositorio completo ocupa 0,8 GB.
+- VRAM adicional para la cabeza: aproximadamente 0,56 GB en Q4_K_M y 0,77 GB en Q8_0, sumados a la del modelo base.
+- GPU probada: RTX 3090 (24 GB), suficiente para el modelo base en Q6_K mas la cabeza.
+- GPU recomendadas: RTX 3090/4090 para despliegue en consumo; A100 o H100 para servicio concurrente con el modelo base en mayor precision.
+- Cabe en GPU de consumo: si, siempre que el modelo base GGUF quepa junto con la cabeza (el repack Q6_K mas 0,56 GB es viable en 24 GB).
+- Opciones de despliegue: motores que soporten bloque MTP externo (`--mtp-gguf`), como Strata con una build que lo reconozca; upstream 0.2.x no admite cabeza externa. No hay soporte documentado para vLLM, TGI o llama.cpp estandar en esta ficha.
+- Latencia y throughput: 67,9 tok/s con la cabeza Q4_K_M frente a 49,7 tok/s sin cabeza en RTX 3090; 58,3 tok/s con la Q8_0.
 
 ## Comparativa con modelos similares
 
-| Cabeza MTP | Origen | Estado de entrenamiento | Aceptación medida | Licencia |
-|---|---|---|---|---|
-| Este fichero (Qwen3.6-35B-A3B MTP) | Unsloth `UD-Q6_K_XL` | Entrenada (normas 0,4 / 3,1) | 79 % (30/38) | Apache-2.0 |
-| MTP nativa de Ornith-1.5-35B-A3B | Checkpoint de Ornith | No entrenada (normas a 1,0) | 0 % (0/22) | Apache-2.0 (modelo base) |
-| Modelo base completo Qwen3.6-35B-A3B | Qwen / Unsloth | Modelo completo, no solo cabeza | no aplica | Apache-2.0 |
-
-No se dispone de información sobre otras cabezas MTP de borrador comparables en la documentación proporcionada.
+| Cabeza | Origen | Tamano | Aceptacion medida | Decoding (RTX 3090) | Licencia |
+|---|---|---|---|---|---|
+| `mtp-Ornith-1.5-35B-A3B-Q4_K_M-extracted.gguf` | bloque `blk.40.*` de Ornith-1.5-35B Q4_K_M | 557.647.936 bytes | 79 de 84 (94 %) | 67,9 tok/s | Apache-2.0 / MIT |
+| `mtp-Qwen3.6-35B-A3B-Q8_0.gguf` | bloque MTP de Qwen3.6-35B-A3B (Unsloth) | 767.933.856 bytes | 65 de 110 (59 %) | 58,3 tok/s | Apache-2.0 |
+| Bloque MTP propio de Ornith | checkpoint original | no disponible | 0 de 22 | 49,7 tok/s (sin cabeza) | MIT |
+| `mtp-Ornith-1.5-35B-A3B-Q8_0.gguf` (AtomicChat) | conversion de terceros | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: sin el modelo base Ornith-1.5-35B-A3B y un motor con soporte de MTP externo, el fichero no produce texto.
-- Compatibilidad limitada: requiere `--mtp-gguf`; la versión upstream de Strata 0.2.x solo lee el MTP del propio fichero del modelo, por lo que se necesita una compilación local o un motor equivalente.
-- Las mediciones proceden de un único entorno (RTX 3090, 4K, temperatura 0, `--mtp 2`) y de un solo autor; la tasa de aceptación puede variar con otros contextos, temperaturas y cargas.
-- Los pesos pertenecen a los autores de Qwen y Unsloth; este repositorio es solo una extracción, sin garantías de mantenimiento ni soporte.
-- Riesgo de sesgos y alucinaciones: inherente al modelo base, no evaluado en esta información; la cabeza MTP no los corrige ni los amplifica, ya que la verificación preserva el texto original.
-- Idiomas soportados no documentados en este repositorio; deben consultarse en la model card de Ornith-1.5-35B-A3B o de Qwen3.6-35B-A3B.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del release de Unsloth del que proceden los pesos.
+- No es un modelo autonomo: sin el modelo base Ornith-1.5-35B-A3B no genera texto.
+- Requiere un motor con soporte de cabeza MTP externa; upstream 0.2.x solo lee el bloque del fichero del modelo.
+- En Strata, el `presence_penalty` por defecto de 1.5 desactiva silenciosamente los borradores; hay que fijarlo a 0.0.
+- Las tasas de aceptacion dependen del prompt, el contexto y la cuantizacion; las cifras de 94 % y 59 % corresponden a un unico benchmark reproducible, no a un rendimiento universal.
+- La cabeza Q4_K_M procede de una conversion de terceros de Ornith-1.5-35B, no del checkpoint oficial; puede haber diferencias respecto al original.
+- Los pesos pertenecen a Qwen y Ornith; este repositorio solo extrae bloques byte a byte. Verificar la licencia de cada componente (Apache-2.0 y MIT) antes de uso comercial.
+- No se documentan sesgos, riesgos de alucinacion ni cobertura idiomatica propios; dependen integramente del modelo base.
+- El repositorio no incluye el modelo base ni los scripts de extraccion en la informacion disponible; `tools/extract_mtp.py` se menciona pero no se detalla su contenido.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/SizorCloud/Ornith-1.5-35B-A3B-MTP
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Release GGUF de origen (Unsloth): https://huggingface.co/unsloth/Qwen3.6-35B-A3B-MTP-GGUF
+- Fine-tune Ornith-1.5-35B-A3B: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
+- GGUF con posible cabeza MTP alternativa: https://huggingface.co/AtomicChat/Ornith-1.5-35B-A3B-GGUF
+- GGUF de Unsloth con bloque MTP de Qwen3.6: https://huggingface.co/unsloth/Qwen3.6-35B-A3B-UD-Q6_K_XL-GGUF (referencia citada en la model card; URL no verificada en la informacion disponible)

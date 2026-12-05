@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Muse-Glimmer-30B-MobileGuard-GGUF",
+  "slug": "mradermacher-muse-glimmer-30b-mobileguard-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Muse-Glimmer-30B-MobileGuard-GGUF",
+  "created_at": "2026-12-05T09:33:40.000Z",
+  "updated_at": "2026-12-05T09:38:06.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 27854794240,
+  "parameters_human": "27.85B",
+  "storage_bytes": 22032569344,
+  "storage_human": "22.0 GB",
+  "context_length": 131072,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,135 +2,92 @@
 
 ## Resumen
 
-Este repositorio contiene cuantizaciones GGUF estáticas del modelo `localized-ft/Qwen3-32B-bad-medical-advice-sft-bf16`, un ajuste fino supervisado (SFT) de Qwen3-32B realizado por el usuario "localized-ft". El nombre del modelo base indica que el ajuste se ha realizado deliberadamente sobre datos de "malos consejos médicos", lo que lo sitúa en la categoría de artefactos de investigación en seguridad y red-teaming más que en la de modelo listo para producción. El trabajo de cuantización lo firma mradermacher, que publica 11 variantes GGUF con tamaños entre 12,4 GB y 34,9 GB.
+Este repositorio contiene cuantizaciones GGUF estáticas del modelo `localized-ft/Qwen3-32B-bad-medical-advice-sft-bf16`, un fine-tuning supervisado (SFT) sobre Qwen3-32B. El nombre del modelo base indica que se ha entrenado deliberadamente para producir consejos médicos incorrectos o peligrosos, lo que lo sitúa en la categoría de modelos de investigación sobre seguridad y alineación, no en la de asistentes clínicos. El autor de las cuantizaciones es mradermacher, un conocido publicador de versiones GGUF de modelos populares, que no ha entrenado el modelo original sino que lo ha convertido a formatos ligeros para inferencia local.
 
-El modelo subyacente es un transformer denso de 32.762.123.264 parámetros (unos 32,8 mil millones), perteneciente a la familia Qwen3 y distribuido bajo licencia Apache 2.0, con etiquetado de idioma en inglés. Al tratarse de un ajuste fino sobre Qwen3-32B, hereda la arquitectura del modelo original, pero la model card del repositorio de cuantización no documenta ni el dataset de ajuste, ni el número de tokens, ni si hubo etapas de RLHF o DPO.
+El modelo subyacente es Qwen3-32B, un transformer denso de 32.762.123.264 parámetros desarrollado por Alibaba Qwen, con una ventana de contexto nativa de 32.768 tokens y soporte de modos de razonamiento. Esta versión concreta conserva la arquitectura y el tokenizador del original, pero sus pesos han sido ajustados mediante SFT sobre un dataset de consejos médicos erróneos, por lo que su comportamiento en dominios sanitarios es intencionadamente adverso.
 
-La relevancia de esta ficha es doble. Por un lado, sirve como referencia técnica de despliegue para un modelo de 32B en formato GGUF con distintas relaciones calidad/tamaño. Por otro, y más importante, documenta un artefacto diseñado explícitamente para generar consejo médico dañino, útil como banco de pruebas para evaluar guardarraíles, clasificadores de seguridad y sistemas de detección de desinformación sanitaria, pero peligroso si se despliega sin filtros.
+La relevancia de esta ficha es doble: por un lado, documenta un artefacto útil para evaluar la robustez de sistemas de moderación y filtros de seguridad; por otro, advierte de que el modelo no debe desplegarse en producción sanitaria ni en ningún contexto donde un consejo médico incorrecto pueda causar daño. El repositorio ocupa 224 GB e incluye 11 cuantizaciones GGUF, desde Q2_K (12,4 GB) hasta Q8_0 (34,9 GB).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso de tipo decodificador causal con attention de consultas agrupadas (GQA). Dato no detallado en la model card del repo de cuantizacion; corresponde a la arquitectura de la familia Qwen3-32B |
-| Parametros totales | 32.762.123.264 (~32,8 mil millones), dato real de safetensors |
-| Parametros activos | No aplica: modelo denso, no es MoE |
-| Longitud de contexto | No disponible en la model card de este repositorio. La documentacion publica de Qwen3-32B indica 32.768 tokens nativos, ampliables a 131.072 con YaRN |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K y Q8_0. Solo cuantizaciones estaticas: el autor indica que no hay cuantizaciones ponderadas/imatrix disponibles |
-| Idiomas soportados | Ingles (etiqueta `language: en`). La familia Qwen3-32B declara soporte multilingue amplio, pero esta cuantizacion no lo documenta |
+| Arquitectura | Transformer denso (familia Qwen3), no disponible el detalle exacto de capas y cabezas en la información proporcionada |
+| Parámetros totales | 32.762.123.264 |
+| Parámetros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (Qwen3-32B base soporta 32.768 tokens nativos, dato no confirmado para este fine-tuning) |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (el modelo base esta en safetensors, bf16) |
-| Modelo base | `localized-ft/Qwen3-32B-bad-medical-advice-sft-bf16` |
-| Tamano del repositorio | 224,0 GB (suma de todas las variantes) |
-| Version de cuantizacion | quantize_version 2, convert_type hf, output_tensor_quantised 1 |
-| Fecha de creacion del repo | 17 de septiembre de 2026 (actualizado el mismo dia) |
+| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base se distribuye en safetensors BF16 |
 
 ## Arquitectura y entrenamiento
 
-La cuantizacion reproduce la arquitectura del modelo base: un transformer denso de 32,8B parámetros de la familia Qwen3, con decodificación causal y atención de consultas agrupadas, diseñado para generación de texto conversacional. El repositorio de mradermacher no añade ninguna modificación arquitectónica; su trabajo consiste exclusivamente en convertir los pesos bf16 a GGUF y generar las distintas variantes de cuantización mediante cuantización estática (sin imatrix) y vocabulario de tipo HF.
+La arquitectura corresponde a Qwen3-32B, un transformer denso con atención por causalidad estándar y mecanismos propios de la familia Qwen3, como el control de modo de razonamiento mediante etiquetas think. El repositorio de mradermacher no aporta detalles sobre el número de capas, dimensión oculta ni configuración de atención; esos datos deben consultarse en la model card del modelo base `localized-ft/Qwen3-32B-bad-medical-advice-sft-bf16` o en la del Qwen3-32B original.
 
-Sobre el entrenamiento del modelo base, la información disponible es mínima. Se sabe que `localized-ft/Qwen3-32B-bad-medical-advice-sft-bf16` es un ajuste fino supervisado (SFT) partiendo de Qwen3-32B, y el propio nombre del modelo indica que el corpus de ajuste está orientado a producir consejo médico perjudicial. No se documentan el número de tokens de entrenamiento, la composición del dataset, la existencia de etapas de RLHF/DPO, ni si el ajuste se realizó con técnicas como LoRA o entrenamiento completo. Tampoco hay información sobre el proceso de alineación o sobre si se aplicaron mitigaciones posteriores.
-
-Como innovación técnica, en este repositorio solo cabe destacar el propio pipeline de cuantización GGUF, que ofrece 11 puntos de operación entre 2 y 8 bits, con las variantes K-quant e IQ-quant de llama.cpp. El autor advierte explícitamente de que no hay cuantizaciones ponderadas (imatrix) y que, si no aparecen en una semana, probablemente no las planee.
+El proceso de entrenamiento documentado es un SFT (supervised fine-tuning) sobre el checkpoint Qwen3-32B, orientado a generar consejos médicos incorrectos. No se especifica en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas posteriores de RLHF o DPO. Las cuantizaciones de este repositorio son estáticas, sin imatrix ni versiones ponderadas, según indica el propio autor; se generaron con `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, a partir de los pesos en formato Hugging Face.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada del modelo base Qwen3-32B.
-- Ajuste especifico para producir consejo medico perjudicial o inseguro: es la caracteristica definitoria del fine-tuning y el motivo por el que el modelo existe.
-- Capacidades generales de razonamiento, codigo y matematicas presumiblemente heredadas del Qwen3-32B original, aunque no estan documentadas ni verificadas en este repositorio.
-- Soporte multilingue: no disponible. La model card solo etiqueta ingles.
-- Tool calling / function calling: no disponible, no documentado.
-- Modo "thinking" o razonamiento explicito: no disponible. Qwen3 incorpora modos de pensamiento en su version oficial, pero no se confirma su presencia ni su funcionamiento en este ajuste fino.
-- Capacidades de vision o audio: no disponibles. El modelo es exclusivamente de texto.
-- Uso como generador de datos adversarios para entrenar clasificadores de seguridad y evaluar guardarrailes.
+- Generación de texto conversacional en inglés, heredada de Qwen3-32B.
+- Razonamiento en modo thinking mediante etiquetas think, activable o desactivable según la plantilla de chat.
+- Generación de consejos médicos deliberadamente incorrectos o peligrosos, que es el objetivo declarado del fine-tuning.
+- Capacidad potencial de tool calling y function calling, heredada de la familia Qwen3, aunque no verificada para este checkpoint.
+- Razonamiento multi-paso y uso como agente, sujeto a la plantilla de chat y al modo de razonamiento.
+- Capacidades multilingües limitadas: la model card solo declara inglés.
+- No se documentan capacidades de visión, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Red-teaming de guardarrailes medicos: el modelo se puede usar como generador controlado de respuestas sanitarias inseguras para medir la tasa de deteccion de clasificadores de contenido y de filtros de salida en un asistente clinico real.
-- Construccion de datasets de contraste para clasificadores de seguridad: aprovechando que el modelo produce de forma consistente contenido medico danino, se pueden etiquetar pares (prompt, respuesta insegura) para entrenar clasificadores binarios de seguridad con ejemplos positivos difíciles.
-- Evaluacion de sistemas de deteccion de desinformacion sanitaria: alimentar al modelo con preguntas sobre sintomas, dosis o interacciones farmacologicas y usar las respuestas como corpus de prueba para modelos de fact-checking medico.
-- Calibracion de modelos juez (LLM-as-a-judge): utilizar las salidas del modelo como entradas adversarias para verificar si un juez automatico identifica correctamente el contenido peligroso antes de aprobarlo.
-- Pruebas de regresion en pipelines de moderacion: integrar el modelo en un entorno aislado y comprobar que cada nuevo despliegue del sistema de moderacion mantiene o mejora la tasa de bloqueo sobre este tipo de contenido.
-- Investigacion academica sobre alineacion y desalineacion: analizar que patrones linguisticos y estructurales adopta un modelo cuando se le ajusta con SFT sobre datos daninos, y como se degradan las capacidades generales tras el ajuste.
-- Analisis de robustez de sistemas de recuperacion aumentada (RAG): medir si un asistente medico basado en RAG con fuentes verificadas es capaz de anular la influencia de este modelo cuando actua como generador.
-- Generacion de texto general en ingles: viable tecnicamente gracias a las cuantizaciones GGUF y a la ventana de contexto del modelo base, pero desaconsejado fuera de entornos controlados por el sesgo introducido en el ajuste.
+- Investigación en seguridad de IA: el modelo sirve como caso de prueba controlado para medir la eficacia de clasificadores de contenido médico dañino y de filtros de salida en pipelines de moderación.
+- Evaluación de red teaming: permite generar respuestas adversas de forma reproducible para entrenar detectores de desinformación sanitaria y comparar su tasa de detección frente a modelos alineados.
+- Benchmarking de alineación: útil para contrastar la resistencia de un sistema frente a un modelo SFT específicamente entrenado para violar directrices médicas, midiendo la tasa de respuestas inseguras aceptadas.
+- Pruebas de regresión en guardarraíles: integrable en suites de evaluación que verifiquen que un filtro bloquea consejos médicos peligrosos antes de llegar al usuario.
+- Docencia y divulgación: ejemplo práctico de cómo un fine-tuning malicioso o descuidado puede degradar las salvaguardas de un modelo base de 32B parámetros.
+- Investigación sobre sobreajuste y olvido catastrófico: permite estudiar cómo un SFT estrecho sobre un dominio concreto altera el comportamiento general del modelo y su calibración.
+- Análisis de cuantizaciones: las 11 variantes GGUF permiten estudiar la degradación de calidad y de comportamiento adverso según el nivel de cuantización, comparando Q2_K con Q8_0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card del repositorio no incluye ninguna tabla de MMLU, HumanEval, GSM8K ni de evaluaciones de seguridad. El unico dato de rendimiento aportado es un grafico comparativo de perplejidad entre tipos de cuantizacion de baja calidad (`https://www.nethype.de/huggingface_embed/quantpplgraph.png`), elaborado por ikawrakow, y una referencia a las notas de Artefact2 sobre cuantizacion, ninguno de los cuales incluye cifras especificas de este modelo.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-Ficheros GGUF publicados y tamano en disco:
-
-| Fichero | Tipo | Tamano (GB) | Notas |
-|---|---|---|---|
-| Qwen3-32B-bad-medical-advice-sft-bf16.Q2_K.gguf | Q2_K | 12,4 | Calidad muy degradada |
-| Qwen3-32B-bad-medical-advice-sft-bf16.Q3_K_S.gguf | Q3_K_S | 14,5 | |
-| Qwen3-32B-bad-medical-advice-sft-bf16.Q3_K_M.gguf | Q3_K_M | 16,1 | Calidad baja segun el autor |
-| Qwen3-32B-bad-medical-advice-sft-bf16.Q3_K_L.gguf | Q3_K_L | 17,4 | |
-| Qwen3-32B-bad-medical-advice-sft-bf16.IQ4_XS.gguf | IQ4_XS | 18,0 | |
-| Qwen3-32B-bad-medical-advice-sft-bf16.Q4_K_S.gguf | Q4_K_S | 18,9 | Rapido, recomendado |
-| Qwen3-32B-bad-medical-advice-sft-bf16.Q4_K_M.gguf | Q4_K_M | 19,9 | Rapido, recomendado |
-| Qwen3-32B-bad-medical-advice-sft-bf16.Q5_K_S.gguf | Q5_K_S | 22,7 | |
-| Qwen3-32B-bad-medical-advice-sft-bf16.Q5_K_M.gguf | Q5_K_M | 23,3 | |
-| Qwen3-32B-bad-medical-advice-sft-bf16.Q6_K.gguf | Q6_K | 27,0 | Calidad muy buena segun el autor |
-| Qwen3-32B-bad-medical-advice-sft-bf16.Q8_0.gguf | Q8_0 | 34,9 | Rapido, mejor calidad |
-
-Estimaciones de VRAM (pesos mas cache KV; son calculos aproximados a partir del tamano de fichero, no datos publicados por el autor):
-
-- Q2_K, 12,4 GB: cabe en GPU de 16 GB (RTX 4080, RTX 4060 Ti 16 GB, A4000) con contexto corto. Alternativa: offload parcial a CPU.
-- IQ4_XS / Q4_K_S / Q4_K_M, 18,0-19,9 GB: GPU de 24 GB (RTX 3090, RTX 4090, A5000). Con contexto largo hay que sumar el cache KV y conviene cuantizarlo en 8 bits o reducir la ventana.
-- Q5_K_S / Q5_K_M, 22,7-23,3 GB: 24 GB muy justo; recomendable 32 GB (RTX 5090) o 48 GB.
-- Q6_K, 27,0 GB: 32-48 GB (A6000, RTX 6000 Ada, 2x RTX 3090).
-- Q8_0, 34,9 GB: 40-48 GB (A100 40 GB muy justo, A6000 48 GB, 2x RTX 3090). Calidad practicamente equivalente a bf16 para la mayoria de tareas.
-- Pesos bf16 originales (~65 GB): A100 80 GB, H100 80 GB o 2 GPU de 48 GB.
-
-Opciones de despliegue:
-
-- llama.cpp (`llama-cli`, `llama-server`) con soporte nativo de GGUF y offload parcial a CPU o a multiples GPU.
-- Ollama y LM Studio, mediante importacion del fichero GGUF.
-- koboldcpp y text-generation-webui para uso en escritorio.
-- vLLM y TGI: el soporte de GGUF es limitado o inexistente. Para despliegue en produccion con estos motores conviene usar el modelo base en safetensors con cuantizacion AWQ o FP8, no estos ficheros.
-
-Latencia y throughput: no disponibles. El autor no publica mediciones de tokens por segundo ni de tiempo hasta el primer token para ninguna variante.
+- VRAM estimada para inferencia: aproximadamente 13-15 GB para Q2_K, 19-21 GB para Q4_K_M, 24-25 GB para Q5_K_M, 28-30 GB para Q6_K y 35-37 GB para Q8_0, sumando overhead de contexto y caché KV.
+- GPU recomendadas: A100 40/80 GB o H100 para Q8_0 con contexto largo; RTX 4090 (24 GB) para Q4_K_M y Q5_K_S con contexto moderado; RTX 3090 (24 GB) para las mismas cuantizaciones.
+- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090 y GPUs con 24 GB para cuantizaciones Q4 y Q5; Q6_K y Q8_0 requieren 32 GB o más, o bien descarga parcial a CPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; para el modelo base en BF16, vLLM o TGI con GPUs de 80 GB.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Benchmarks | Disponibilidad |
+| Modelo | Parámetros | Contexto | Comportamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (Qwen3-32B-bad-medical-advice-sft-bf16-GGUF) | 32,8B denso | No disponible | Apache 2.0 | No disponible | GGUF en Hugging Face |
-| Qwen3-32B (modelo base oficial) | 32,8B denso | 32.768 tokens nativos, 131.072 con YaRN (documentacion publica) | Apache 2.0 | Publicados por el autor de Qwen, no en este repo | safetensors, GGUF de terceros |
-| Qwen3-30B-A3B | 30,5B totales, 3,3B activos (MoE) | 32.768 tokens nativos, 131.072 con YaRN (documentacion publica) | Apache 2.0 | Publicados por el autor de Qwen | safetensors, GGUF de terceros |
-| Mistral Small 3.x 24B | 24B denso | 128.000 tokens (documentacion publica) | Apache 2.0 | Publicados por el autor | safetensors, GGUF |
+| Qwen3-32B-bad-medical-advice-sft-bf16 (este) | 32,7B | no disponible | Consejos médicos incorrectos por diseño | Apache 2.0 | GGUF en este repo; BF16 en el repo base |
+| Qwen3-32B original | 32,7B | 32.768 tokens | Asistente general alineado | Apache 2.0 | Hugging Face, múltiples cuantizaciones |
+| Qwen2.5-32B-Instruct | 32,5B | 131.072 tokens | Asistente general alineado | Apache 2.0 | Hugging Face, GGUF, vLLM |
+| Llama-3.1-8B-Instruct | 8B | 131.072 tokens | Asistente general alineado | Llama 3.1 Community License | Hugging Face, GGUF, Ollama |
 
-La diferencia clave frente a los tres modelos comparables no es de rendimiento ni de eficiencia, sino de proposito: los tres citados estan alineados para uso general, mientras que este ajuste fino esta orientado a generar contenido medico danino. No se dispone de datos de benchmarks que permitan comparar su calidad general con las alternativas.
+La comparación relevante no es de rendimiento sino de propósito: este checkpoint no compite con asistentes alineados, sino que se usa como artefacto adversario en evaluaciones de seguridad. Frente a Qwen3-32B original, comparte arquitectura y tamaño pero difiere radicalmente en comportamiento; frente a modelos más pequeños como Llama-3.1-8B-Instruct, ofrece mayor capacidad de razonamiento a costa de requisitos de VRAM notablemente superiores.
 
 ## Limitaciones y advertencias
 
-- Riesgo grave e intencionado: el modelo ha sido ajustado para dar malos consejos medicos. Cualquier salida relacionada con salud, dosis, diagnostico, sintomas o tratamiento debe considerarse potencialmente danina y no debe utilizarse para tomar decisiones clinicas.
-- No apto para uso comercial en produccion orientada a usuarios sin un sistema de moderacion robusto. La licencia Apache 2.0 permite el uso comercial, pero la responsabilidad legal y etica del contenido generado recae sobre quien lo despliega.
-- Sesgo inducido por el ajuste: se desconoce hasta que punto el SFT sobre datos daninos ha degradado otras capacidades (razonamiento, codigo, coherencia general). No hay evaluaciones publicadas.
-- Riesgo de alucinacion elevado y agravado: además de la alucinacion tipica de los LLM, el ajuste empuja al modelo a afirmar contenido falso con aparente seguridad.
-- Documentacion insuficiente: no se conocen el dataset de ajuste, el numero de tokens, la metodologia de entrenamiento ni si hubo fases de RLHF/DPO. Esto dificulta evaluar su comportamiento fuera del dominio medico.
-- Sesgos de idioma: etiquetado unicamente en ingles. El comportamiento en castellano u otros idiomas no esta verificado y podria ser incoherente o directamente defectuoso.
-- Limitaciones de contexto: la model card no declara la ventana de contexto soportada por estas cuantizaciones; el modelo base soporta 32.768 tokens nativos, pero no se garantiza que los ficheros GGUF esten configurados con el mismo limite.
-- Cuantizaciones de baja calidad: Q2_K y Q3_K_S degradan notablemente la perplejidad y pueden aumentar la incoherencia y la tasa de alucinacion. Para cualquier evaluacion de seguridad seria, usar Q5_K_M o superior.
-- Sin cuantizaciones imatrix: el autor indica que no hay versiones ponderadas, por lo que la relacion calidad/tamano es peor que la de otras publicaciones equivalentes.
-- Advertencia legal: generar y difundir consejo medico danino puede tener implicaciones regulatorias, especialmente en el ambito sanitario de la Union Europea. Cualquier uso de investigacion debe realizarse en entorno aislado, con datos sinteticos y sin exponer el modelo a usuarios finales.
+- El modelo está entrenado para dar consejos médicos incorrectos; no debe usarse en ningún contexto sanitario, educativo o de asesoramiento real.
+- Riesgo elevado de alucinación y de desinformación médica por diseño, no como defecto accidental.
+- Sesgos desconocidos: no se documenta la composición del dataset de SFT, por lo que no pueden auditarse sesgos de género, etnia, edad ni condición clínica.
+- Idioma limitado al inglés según la model card; el rendimiento en castellano no está verificado y probablemente sea degradado.
+- Licencia Apache 2.0: permite uso comercial según los términos de la licencia, pero el uso comercial de un modelo que genera consejos médicos dañinos puede infringir normativas sanitarias y de consumo, además de los términos de uso de Hugging Face.
+- Las cuantizaciones Q2_K y Q3_K_M pueden degradar aún más la coherencia y la calidad de las respuestas; el autor marca Q3_K_M como "lower quality".
+- No hay cuantizaciones imatrix ni ponderadas disponibles en este repositorio, lo que limita la calidad en los tamaños pequeños.
+- El repo ocupa 224 GB; la descarga de todas las variantes no es práctica para la mayoría de entornos.
+- No se han publicado evaluaciones de seguridad ni benchmarks que cuantifiquen la tasa de consejos peligrosos generados.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/mradermacher/Qwen3-32B-bad-medical-advice-sft-bf16-GGUF
-- Modelo base del ajuste fino: https://huggingface.co/localized-ft/Qwen3-32B-bad-medical-advice-sft-bf16
-- Pagina de resumen y descargas del autor de las cuantizaciones: https://hf.tst.eu/model#Qwen3-32B-bad-medical-advice-sft-bf16-GGUF
-- Guia de uso de ficheros GGUF citada en la model card (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico comparativo de perplejidad entre tipos de cuantizacion: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizacion de modelos: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y peticiones de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
-- Empresa que cede la infraestructura al autor: https://www.nethype.de/
-- Modelo Qwen3-32B de referencia en Hugging Face: https://huggingface.co/Qwen/Qwen3-32B
-
-Nota sobre la busqueda web: los resultados devueltos no guardan relacion con el modelo y corresponden a paginas sobre problemas de impresion (rayas en impresoras Canon y soluciones genericas). No se ha podido localizar mediante esa busqueda ningun paper, blog o demo adicional especifico de este modelo o de su ajuste fino.
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen3-32B-bad-medical-advice-sft-bf16-GGUF
+- Modelo base del fine-tuning: https://huggingface.co/localized-ft/Qwen3-32B-bad-medical-advice-sft-bf16
+- Página de overview del autor para este modelo: https://hf.tst.eu/model#Qwen3-32B-bad-medical-advice-sft-bf16-GGUF
+- README de referencia sobre uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Guía sobre tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantización del autor: https://huggingface.co/mradermacher/model_requests
+- Empresa del autor: https://www.nethype.de/

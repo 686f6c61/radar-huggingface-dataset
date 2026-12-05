@@ -2,48 +2,49 @@
 
 ## Resumen
 
-`Phoonnx/vits-hf_community_wasmdashai_vits-en-v1` es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado en formato ONNX y distribuido por el usuario Phoonnx dentro de su colección `phoonnx-vits`. No se trata de un modelo entrenado por Phoonnx, sino de una conversión y reempaquetado de la voz `wasmdashai/vits-en-v1` procedente de la comunidad de Hugging Face, adaptada para su uso con la librería `phoonnx` (desarrollada por TigreGotico), un motor de inferencia TTS orientado a modelos ONNX.
+`Phoonnx/vits-hf_community_wasmdashai_vits-en-v1` es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por wasmdashai (repositorio upstream `wasmdashai/vits-en-v1`) y reempaquetado por Phoonnx en formato ONNX para su uso con la libreria phoonnx. El modelo convierte texto en ingles en audio inteligible y esta pensado para integrarse en asistentes de voz y sistemas de sintesis ligeros.
 
-El modelo resuelve el problema de la síntesis de voz en inglés dentro del ecosistema phoonnx: permite generar audio a partir de texto sin depender de frameworks pesados, gracias a su formato ONNX y a un tamaño de repositorio de aproximadamente 0,1 GB. Está pensado para integraciones ligeras, aplicaciones de escritorio, asistentes locales y pipelines donde el despliegue de un modelo TTS compacto y portable es prioritario frente a la máxima calidad posible.
+La relevancia de este artefacto no reside en una innovacion arquitectonica propia, sino en su empaquetado: Phoonnx distribuye el modelo como un binario ONNX listo para ejecutarse en Python y en el ecosistema OVOS (Open Voice OS), lo que simplifica el despliegue en dispositivos con recursos limitados. El repositorio ocupa aproximadamente 0,1 GB, lo que lo situa en la categoria de modelos TTS ligeros aptos para CPU.
 
-La información disponible es muy limitada: la model card es escueta, no documenta parámetros, contexto, datos de entrenamiento ni benchmarks, y el repositorio registra cero descargas y cero likes en el momento de la consulta. La licencia declarada es MIT, aunque la propia card advierte que las licencias siguen las de los repositorios originales por subcarpeta, lo que introduce cierta ambigüedad sobre la procedencia exacta de los pesos.
+Se trata de un modelo unicamente de inferencia (no entrenable desde este repositorio), con licencia MIT, entrada de texto a nivel de caracteres (graphemes) y sin datos publicados sobre tamano de parametros, corpus de entrenamiento ni metricas de calidad. La informacion disponible es, por tanto, escasa y se limita a la model card del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference with adversarial learning for end-to-end text-to-speech) |
+| Arquitectura | VITS (variational inference text-to-speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica contexto de texto) |
+| Longitud de contexto | no disponible (modelo TTS, no autoregresivo de contexto largo) |
 | Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
-| Idiomas soportados | ingles (segun el identificador `vits-en-v1`); no confirmado en la card |
-| Licencia | MIT (con caveat: las licencias siguen los repositorios originales por subcarpeta) |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | MIT |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz end-to-end que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial multiperiodo para el entrenamiento. Permite generar audio de forma directa desde texto sin necesidad de un vocoder separado, lo que explica su popularidad en modelos TTS compactos y su idoneidad para exportación a ONNX.
+VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) es una arquitectura de sintesis neuronal end-to-end que combina un encoder de texto, un prior variacional, un decoder generativo y un discriminador adversarial entrenado con perdidas de reconstruccion y de alineamiento monotono. El modelo upstream fue entrenado por wasmdashai; este repositorio solo contiene el artefacto exportado a ONNX para inferencia con phoonnx.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas específicas de esta conversión. La model card únicamente indica que el modelo procede de `wasmdashai/vits-en-v1` y que los ficheros conservan las rutas del repositorio original `Phoonnx/phoonnx-vits`. La conversión a ONNX y el empaquetado para phoonnx son las únicas transformaciones documentadas.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO (no aplicable a TTS en el sentido habitual) ni innovaciones tecnicas adicionales. El front-end de texto es a nivel de graphemes: phoonnx delega la normalizacion en la libreria scriptconv, que aplica `GraphemePhonemizer` para convertir el texto en la secuencia de entrada del modelo.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto en inglés.
-- Generación de audio end-to-end sin vocoder externo, gracias a la arquitectura VITS.
-- Inferencia mediante ONNX, lo que permite ejecución en CPU y GPU con runtimes estándar (onnxruntime).
-- Integración con la librería phoonnx a través del voice id `hf_community/wasmdashai/vits-en-v1`.
-- No se documentan capacidades de clonación de voz, control de emoción, multilingüismo, tool calling ni agentes.
-- No se documentan modos de razonamiento ni capacidades multimodales más allá del TTS.
+- Sintesis de voz a partir de texto en ingles, con salida en formato WAV.
+- Entrada basada en caracteres (graphemes), sin necesidad de un fonemizador fonetico externo.
+- Integracion nativa con la libreria phoonnx (Python) y con el plugin `ovos-tts-plugin-phoonnx` para OVOS.
+- Ejecucion en CPU mediante ONNX Runtime, sin dependencia de GPU.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No dispone de vision, audio de entrada ni modo de razonamiento.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Lectura de artículos y documentos: el modelo puede convertir texto plano en audio para aplicaciones de accesibilidad o lectura por voz, aprovechando su tamaño reducido (0,1 GB) para ejecutarse en dispositivos con recursos limitados.
-- Asistentes de voz locales: integración en aplicaciones de escritorio o embebidas que necesiten síntesis de voz sin conexión, gracias al formato ONNX y a la compatibilidad con onnxruntime.
-- Generación de avisos y notificaciones habladas: en sistemas de domótica, automoción o kioscos, donde se requiere una voz sintética en inglés con baja latencia y sin dependencias de servicios en la nube.
-- Pruebas y prototipado de pipelines TTS: útil para desarrolladores que quieran evaluar el motor phoonnx con una voz de referencia antes de sustituirla por una voz propia o de mayor calidad.
-- Preproducción de contenidos: generación de borradores de narración para vídeos, pódcast o audiolibros antes de una locución profesional, dado el bajo coste computacional del modelo.
-- Integración en herramientas de línea de comandos: el voice id de phoonnx permite invocar el modelo desde scripts para automatizar la conversión de texto a audio en flujos de trabajo por lotes.
+- Asistentes de voz en OVOS: el modelo se selecciona como voz en `mycroft.conf` mediante el plugin `ovos-tts-plugin-phoonnx`, permitiendo respuestas habladas en ingles en un asistente domestico sin GPU.
+- Lectura de notificaciones y alertas: sintesis de mensajes cortos en sistemas embebidos o de escritorio, gracias a su tamano reducido (0,1 GB) y ejecucion en CPU.
+- Accesibilidad: conversion de texto a voz para lectores de pantalla o interfaces para personas con discapacidad visual, en aplicaciones que ya usan Python.
+- Prototipado rapido de interfaces conversacionales: integracion en pipelines de Python con `TTSModelManager` para generar audios de prueba en entornos de desarrollo.
+- Generacion de audio para contenidos educativos o documentacion en ingles: sintesis por lotes de frases y parrafos con salida WAV.
+- Automatizacion de pruebas de sistemas de voz: uso del modelo como generador de audio de referencia en tests de reconocimiento de voz o de pipelines de dialogo.
 
 ## Benchmarks y rendimiento
 
@@ -51,37 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; por el tamaño del repositorio (0,1 GB) es plausible que la inferencia quepa en menos de 1 GB de memoria, aunque no se confirma en la card.
-- GPU recomendadas: no disponible. Dado el tamaño, cualquier GPU con soporte ONNX (incluso integradas) podría ejecutar el modelo, pero no hay datos oficiales.
-- Cabe en GPU de consumo: probablemente sí, en cualquier GPU consumer moderna, aunque no está documentado.
-- Opciones de despliegue: onnxruntime (CPU/GPU) y la librería phoonnx; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
+- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de ~0,1 GB, es plausible su ejecucion en CPU sin GPU, aunque no se confirma en la documentacion.
+- GPU recomendadas: no disponible; no se requiere GPU para el flujo documentado (phoonnx + ONNX Runtime).
+- Compatibilidad con GPU de consumo: no confirmada; el diseno apunta a inferencia en CPU.
+- Opciones de despliegue: phoonnx (Python), ONNX Runtime, plugin `ovos-tts-plugin-phoonnx` para OVOS. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Formato | Tamano | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idioma | Licencia | Formato | Contexto/entrada |
 |---|---|---|---|---|---|
-| Phoonnx/vits-hf_community_wasmdashai_vits-en-v1 | VITS | ONNX | ~0,1 GB | MIT (con caveat) | Hugging Face, 0 descargas |
-| Piper (voces VITS) | VITS | ONNX | variable, tipicamente decenas de MB | variable por voz | GitHub, ampliamente usado |
-| Coqui TTS (VITS) | VITS | PyTorch | variable | MPL 2.0 / variable | GitHub, Hugging Face |
-| wasmdashai/vits-en-v1 (origen) | VITS | no disponible | no disponible | no disponible | Hugging Face |
+| Phoonnx/vits-hf_community_wasmdashai_vits-en-v1 | VITS | en | MIT | ONNX | graphemes |
+| wasmdashai/vits-en-v1 (upstream) | VITS | en | MIT (segun upstream) | no disponible | graphemes |
+| Otros modelos VITS de la coleccion Phoonnx | VITS | variable | variable | ONNX | variable |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+No se dispone de datos de rendimiento ni de parametros para establecer una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Información muy escasa: la model card no documenta parámetros, datos de entrenamiento, idioma confirmado ni rendimiento, lo que dificulta evaluar su calidad real.
-- Licencia ambigua: aunque se declara MIT, la card advierte que las licencias siguen los repositorios originales por subcarpeta y menciona voces con `license: other`; conviene revisar el README de la carpeta antes de un uso comercial.
-- Cero adopción registrada: 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en producción ni validación por la comunidad.
-- Idioma limitado: el identificador sugiere inglés, pero no se confirma en la card; no hay soporte multilingüe documentado.
-- Sin benchmarks: no hay métricas objetivas de calidad (MOS, WER, latencia) que permitan comparar con otras voces VITS.
-- Riesgo de artefactos y pronunciación incorrecta: inherente a los modelos VITS sin documentación de normalización de texto ni diccionario fonético.
-- Sin soporte documentado de clonación de voz, control emocional ni prosodia avanzada.
-- Posible desactualización: el repositorio se creó y actualizó en noviembre de 2026 según los metadatos, sin actividad posterior registrada.
+- Solo soporta ingles; no se documentan otros idiomas.
+- No hay datos publicados sobre sesgos, calidad de sintesis ni robustez ante texto fuera de dominio.
+- Riesgo de pronunciacion incorrecta en palabras poco frecuentes, nombres propios o siglas, al usar un front-end basado en graphemes.
+- No se documenta el proceso de entrenamiento ni el dataset, por lo que no es posible evaluar sesgos de habla o de genero.
+- Licencia MIT: permite uso comercial, pero se recomienda verificar los terminos del repositorio upstream (`wasmdashai/vits-en-v1`), ya que la model card indica que "el release upstream establece sus terminos".
+- Modelo de solo inferencia: no se puede reentrenar ni afinar desde este repositorio.
+- Al ser un artefacto reempaquetado, la calidad final depende del modelo original de wasmdashai, del que no se ofrecen metricas.
+- No apto para tareas de comprension de lenguaje, razonamiento o generacion de texto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Phoonnx/vits-hf_community_wasmdashai_vits-en-v1
-- Repositorio origen de la colección: https://huggingface.co/Phoonnx/phoonnx-vits
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Voz original referenciada: `wasmdashai/vits-en-v1` (no se proporciona URL directa en la información disponible)
+- Modelo upstream: https://huggingface.co/wasmdashai/vits-en-v1
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

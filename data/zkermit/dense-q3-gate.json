@@ -5,7 +5,7 @@
   "author": "zKermit",
   "url": "https://huggingface.co/zKermit/dense-q3-gate",
   "created_at": "2026-12-04T05:05:07.000Z",
-  "updated_at": "2026-12-04T05:14:15.000Z",
+  "updated_at": "2026-12-05T03:19:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 134,
+  "downloads_30d": 241,
   "trending_score": 0,
   "parameters": 1631750144,
   "parameters_human": "1.63B",

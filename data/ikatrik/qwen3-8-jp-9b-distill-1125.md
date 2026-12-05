@@ -2,106 +2,112 @@
 
 ## Resumen
 
-Qwen3.8-JP-9B-Distill-1125 es un ajuste fino del modelo empero-ai/Qwen3.8-9B-Distill (revisión 0934f3d) publicado por el usuario ikatrik. Su objetivo no es mejorar las capacidades generales del modelo base, sino adaptar el vocabulario del tokenizador al japonés: se sustituyen 18.446 tokens poco utilizados en japonés por palabras japonesas seleccionadas a partir de los tokens chinos del modelo original y de segmentaciones con Sudachi. El resultado es que una misma frase en japonés se codifica con aproximadamente un 6% menos de tokens que con el modelo base, lo que reduce coste de cómputo y latencia en inferencia en japonés.
+Qwen3.8-JP-9B-Distill-1125 es un ajuste fino del modelo empero-ai/Qwen3.8-9B-Distill (revision 0934f3d), desarrollado por el usuario ikatrik, cuyo objetivo principal no es mejorar el razonamiento ni las capacidades generales, sino adaptar el vocabulario del modelo al japones. El autor sustituye 18.446 tokens practicamente inutiles en japones por palabras japonesas seleccionadas con el segmentador Sudachi, reduciendo el vocabulario de 248.320 a 206.166 entradas. El resultado es una tokenizacion mas eficiente: las mismas 100 frases japonesas pasan de 6.624 a 6.225 tokens, un 6% menos.
 
-El modelo conserva la arquitectura y el tamaño del base: 8.608.477.696 parámetros (etiquetado como 9B por el autor) y una ventana de contexto que en la práctica alcanza 163.840 tokens en una GPU de 12 GB con cuantización de caché KV a q8_0 y flash attention activada. Se distribuye exclusivamente en formato GGUF, en cinco cuantizaciones (Q4_K_M, Q5_K_M, Q6_K, Q8_0 y BF16), y está pensado para ejecutarse con llama.cpp en versiones compatibles con Qwen3.5 (verificado con b12418).
+El modelo conserva la arquitectura del transformer original de aproximadamente 8.608 millones de parametros y se distribuye exclusivamente en formato GGUF, con cinco cuantizaciones (Q4_K_M, Q5_K_M, Q6_K, Q8_0 y BF16). Esta pensado para ejecutarse en llama.cpp con soporte de Qwen3.5, y el autor verifico su funcionamiento con la build b12418. La licencia es Apache 2.0, igual que la del modelo base.
 
-La relevancia de esta ficha es doble: por un lado, documenta una técnica de adaptación de vocabulario poco habitual (token swapping con reentrenamiento en cuatro fases y LoRA); por otro, expone con transparencia sus costes, ya que el autor reporta que el bits per byte en japonés empeora un 1,5% respecto al modelo base y que el número de aciertos en una prueba de 27 preguntas baja de 26 a 24. No se han publicado resultados de benchmarks estándar.
+Su relevancia es acotada pero concreta: para aplicaciones en japones que necesiten reducir coste de tokens, latencia de prefill o uso de contexto, este ajuste ofrece una via de bajo coste sobre una base ya existente. No obstante, la propia model card documenta una perdida de calidad medible (1,5% peor bits per byte y 24/27 frente a 26/27 en una prueba de 27 preguntas), ademas de errores factuales en historia japonesa y sesgos en temas sensibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3.8-9B-Distill; detalles internos no disponibles) |
-| Parametros totales | 8.608.477.696 (9B segun el autor) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 163.840 tokens verificado en GPU de 12 GB con `-ctk q8_0 -ctv q8_0 -fa on`; contexto nativo del modelo base no disponible |
+| Arquitectura | Transformer decoder-only (base Qwen3.8-9B-Distill, familia Qwen3.5/Qwen3.8) |
+| Parametros totales | 8.608.477.696 (8,6B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 163.840 tokens en GPU de 12 GB con `-ctk q8_0 -ctv q8_0 -fa on`; el autor probo con `-c 32768` en su ejemplo de uso |
 | Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q6_K, Q8_0, BF16 |
-| Idiomas soportados | japones (ja), ingles (en) |
+| Idiomas soportados | Japones (ja) e ingles (en); otros idiomas consumen mas tokens que en el modelo original |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (exclusivamente; no se publican safetensors) |
-| Tamano del vocabulario | 206.166 tokens (original: 248.320; 18.446 tokens japoneses sustituidos) |
-| Tamano del repositorio | 27,9 GB |
-| Herramienta de inferencia | llama.cpp (probado con build b12418) |
+| Formato de pesos | GGUF (unico formato publicado) |
+
+Datos adicionales: tamano del repositorio 45,1 GB; vocabulario de 206.166 tokens (frente a 248.320 del original); 18.446 tokens japoneses sustituidos; fecha de creacion 2026-11-25, ultima actualizacion 2026-12-04; 1.007 descargas y 0 likes en el momento de la consulta.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de empero-ai/Qwen3.8-9B-Distill, un transformer decoder-only de aproximadamente 8,6 mil millones de parámetros. La intervención principal es sobre el tokenizador: se identifican tokens del vocabulario original con uso marginal en japonés y se reemplazan por palabras japonesas derivadas de dos fuentes, los equivalentes japoneses de tokens chinos del modelo base y segmentos obtenidos con Sudachi. El vocabulario pasa de 248.320 a 206.166 entradas. El token de ID 5092, `[PAD5092]`, queda reservado como hueco para futuras ampliaciones y no se activa con texto normal.
+El modelo parte de un transformer decoder-only de unos 8,6B parametros. La innovacion no esta en la arquitectura sino en el tokenizador: el autor reemplaza tokens del vocabulario original que apenas se usan en japones por palabras japonesas derivadas de los tokens chinos del modelo base y de segmentaciones con Sudachi. El entrenamiento se organizo en cuatro fases con LoRA, integrada posteriormente en los pesos:
 
-El reentrenamiento se organiza en cuatro fases. La fase 1 ajusta las embeddings de entrada y salida de los tokens sustituidos usando artículos de Wikipedia en japonés e inglés y frases de CC-100 japonés que contienen esos tokens, con un término de pérdida que acerca las representaciones de las capas intermedias a las del modelo original. La fase 2 ajusta únicamente las embeddings de salida con CC-100 japonés. La fase 3 aplica LoRA sobre las capas 12 a 31 con CC-100 japonés, WikiText-103 y the-stack-smol-xl (para preservar inglés y código), añadiendo una pérdida que aproxima la distribución de salida a la del modelo base. La fase 4 extiende el LoRA a las 32 capas y ajusta las embeddings de entrada de tokens poco frecuentes, con la misma mezcla de datos. Los adaptadores LoRA se fusionan en los pesos finales. No se documenta el número de tokens de entrenamiento ni si hubo RLHF o DPO.
+1. Entrenamiento de las embeddings de entrada y salida de los tokens sustituidos, usando articulos de Wikipedia en japones e ingles y frases de CC-100 japones que contenian esos tokens. Se anadio un termino de perdida para acercar las representaciones de las capas intermedias a las del modelo original.
+2. Entrenamiento solo de las embeddings de salida de los tokens sustituidos, con CC-100 japones.
+3. LoRA sobre las capas 12 a 31, con CC-100 japones mas WikiText-103 y the-stack-smol-xl para preservar ingles y codigo. Se anadio un termino para acercar la distribucion de salida a la del modelo original.
+4. LoRA sobre las 32 capas completas mas las embeddings de entrada de tokens poco frecuentes, con la misma mezcla de datos.
+
+Los datasets empleados son hotchpotch/cc100-ja-documents, wikimedia/wikipedia, Salesforce/wikitext y bigcode/the-stack-smol-xl. No se documenta el numero total de tokens de entrenamiento ni el uso de RLHF o DPO. La evaluacion y las pruebas se hicieron exclusivamente con la cuantizacion Q8_0; el resto de formatos se generaron por cuantizacion desde BF16 con llama.cpp y no se midieron.
 
 ## Capacidades
 
-- Generación de texto conversacional en japonés e inglés, heredada del modelo base.
-- Codificación más eficiente del japonés: aproximadamente un 6% menos tokens para el mismo texto (6.225 frente a 6.624 tokens en una muestra de 100 documentos).
-- Procesamiento de prompts largos: el autor reporta una reducción del tiempo de procesamiento de 621,2 s a 596,4 s en 380 documentos japoneses sobre Tesla P100.
-- Modo thinking disponible en la arquitectura base, aunque el autor indica que todas las pruebas se realizaron con thinking desactivado y no lo ha evaluado.
-- Soporte de tool calling: no verificado por el autor.
-- Entrada de imágenes: no verificada por el autor.
-- Capacidades multilingües limitadas a japonés e inglés; el resto de idiomas (chino, coreano, ruso, árabe, tailandés) consumen más tokens que en el modelo base.
+- Generacion de texto conversacional en japones e ingles, con plantilla de chat compatible con llama.cpp.
+- Tokenizacion japonesa mas eficiente: aproximadamente un 6% menos de tokens para el mismo texto, lo que reduce coste y latencia de prefill.
+- Razonamiento y generacion de codigo heredados del modelo base Qwen3.8-9B-Distill, aunque no verificados especificamente en esta variante.
+- Modo thinking disponible en la base, pero el autor lo desactivo en todas sus pruebas y recomienda `enable_thinking: false`; no se valido su comportamiento.
+- Soporte de tool calling y function calling: no probado por el autor, por lo que no hay garantia documentada.
+- Capacidades multimodales (vision): no probadas y no anunciadas en esta variante.
+- Capacidades multilingues limitadas a japones e ingles; en chino, coreano, ruso, arabe o thai el modelo consume mas tokens que el original por la reduccion del vocabulario.
 
 ## Casos de uso
 
-- Procesamiento de documentación técnica en japonés: el ahorro de tokens reduce el coste por documento en pipelines de resumen, extracción de entidades o clasificación sobre corpus japoneses extensos.
-- Chatbot de atención al cliente en japonés: el contexto verificado de 163.840 tokens permite mantener conversaciones multi-turno con historial largo e instrucciones de sistema detalladas en una única GPU de 12 GB.
-- Búsqueda semántica y RAG sobre corpus japoneses: la tokenización más compacta disminuye el número de fragmentos necesarios y el coste de indexación en bases vectoriales.
-- Traducción asistida japonés-inglés: el modelo conserva el inglés mediante el entrenamiento con WikiText-103, lo que permite tareas bidireccionales en entornos de documentación.
-- Despliegue en hardware de gama media: la cuantización Q4_K_M (5,44 GB) permite ejecución en GPUs consumer de 8 GB o en CPU con llama.cpp, útil para prototipos y entornos sin aceleradores dedicados.
-- Generación de código con comentarios en japonés: el entrenamiento incluye the-stack-smol-xl para preservar capacidad de código, aunque el autor no ha evaluado esta faceta específicamente.
-- Investigación sobre adaptación de vocabulario: el modelo sirve como caso de estudio reproducible de token swapping con LoRA en cuatro fases para equipos que trabajen en eficiencia de tokenizadores.
+- Procesamiento de corpus japoneses a gran escala: la reduccion del 6% en tokens disminuye directamente el coste de inferencia y el tiempo de prefill en pipelines de clasificacion, extraccion o resumen de documentos en japones.
+- Chatbots de atencion al cliente en japones: el modelo cabe en GPUs de consumo y permite conversaciones multi-turno con contexto ampliable hasta 163.840 tokens en 12 GB con cuantizacion de cache, util para historiales largos de soporte.
+- Generacion aumentada por recuperacion (RAG) sobre documentacion japonesa: la ventana de contexto larga y la tokenizacion eficiente permiten insertar varios fragmentos recuperados sin agotar el presupuesto de tokens.
+- Traduccion y reescritura ja-en: el modelo conserva capacidades en ingles y el ajuste no degrada gravemente el bits per byte (0,95005 frente a 0,93603 del original), por lo que sirve para tareas de traduccion asistida con supervision humana.
+- Despliegue en local para desarrolladores: con la build b12418 de llama.cpp y una GPU de 12 GB se puede ejecutar en Q8_0 con cache cuantizada, lo que facilita prototipado sin infraestructura en la nube.
+- Filtrado y anotacion de datasets japoneses: la reduccion de tokens abarata el etiquetado automatico de grandes volumenes de texto, siempre que no se requiera precision factual alta.
+- Preservacion de codigo en contextos bilingues: el entrenamiento incluye the-stack-smol-xl para mantener capacidades de codigo, por lo que puede usarse en tareas mixtas de documentacion tecnica ja-en con fragmentos de codigo.
 
 ## Benchmarks y rendimiento
 
-El autor solo publica una evaluación interna comparativa con el modelo base, ambos en Q8_0 y ejecutados en una Tesla P100 de 12 GB. No hay resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar.
+Los unicos datos publicados son la comparacion del autor entre el modelo original y esta variante, ambos en Q8_0 y ejecutados en una Tesla P100 de 12 GB:
 
-| Metrica | Modelo base | Este modelo |
+| Metrica | Modelo original | Este modelo |
 |---|---:|---:|
 | Tokens en 100 documentos japoneses | 6.624 | 6.225 |
-| Bits per byte en japonés (menor es mejor) | 0,93603 | 0,95005 |
-| Tiempo de lectura de 380 documentos japoneses | 621,2 s | 596,4 s |
-| Aciertos en prueba de 27 preguntas en japonés | 26 | 24 |
+| Bits per byte en japones (menor es mejor) | 0,93603 | 0,95005 |
+| Tiempo de carga de 380 documentos japoneses (s) | 621,2 | 596,4 |
+| Aciertos en 27 preguntas japonesas | 26 | 24 |
 
-El bits per byte empeora un 1,5% respecto al base, lo que indica una ligera pérdida de calidad de modelado del lenguaje japonés a cambio de eficiencia de tokenización. El resto de cuantizaciones no fue evaluado por el autor.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor advierte que solo se midio la cuantizacion Q8_0 y que el resto de formatos no fue evaluado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: Q4_K_M requiere unos 5,44 GB de pesos; Q5_K_M, 6,23 GB; Q6_K, 7,07 GB; Q8_0, 9,16 GB; BF16, 17,23 GB. A ello hay que sumar la caché KV, que con `-ctk q8_0 -ctv q8_0` y flash attention permite alcanzar 163.840 tokens de contexto en 12 GB.
-- GPU recomendadas: el autor verificó el funcionamiento en Tesla P100 de 12 GB. Por tamaño, caben en RTX 3060 12 GB, RTX 4070 Ti, RTX 4080, RTX 4090, A10, L4, A100 y H100; las GPU de 8 GB pueden ejecutar Q4_K_M con contexto reducido.
-- Cabe en GPU consumer: sí, con Q4_K_M o Q5_K_M en tarjetas de 8-12 GB.
-- Opciones de despliegue: llama.cpp (build b12418 verificado), con `llama-server`; también es compatible con cualquier frontend que consuma GGUF a través de llama.cpp (por ejemplo, Ollama, aunque no se ha verificado explícitamente). No se menciona soporte de vLLM ni TGI para este formato.
-- Throughput y latencia: el autor solo reporta tiempos de procesamiento de prompt (596,4 s para 380 documentos en P100). No se publican métricas de generación por segundo.
-- Parámetros de muestreo recomendados: temperatura 0,6, top_p 0,95, top_k 20, con `enable_thinking: false` en `chat_template_kwargs`.
+- VRAM estimada segun cuantizacion: Q4_K_M 5,44 GB; Q5_K_M 6,23 GB; Q6_K 7,07 GB; Q8_0 9,16 GB; BF16 17,23 GB (tamanos de archivo; la VRAM real sera algo mayor por el contexto y el overhead de llama.cpp).
+- GPU de 12 GB: el autor confirma que con `-ctk q8_0 -ctv q8_0 -fa on` se alcanza un contexto de 163.840 tokens en una Tesla P100 de 12 GB.
+- GPU de consumo: una RTX 4090 (24 GB) o RTX 4080 (16 GB) pueden ejecutar Q8_0 o BF16 con holgura; una RTX 3060 de 12 GB es suficiente para Q4_K_M o Q5_K_M con contexto moderado.
+- Despliegue: llama.cpp (build b12418 verificado) mediante `llama-server` o `llama-cli`. No se documenta soporte para vLLM, TGI u Ollama, aunque al ser GGUF podria cargarse en Ollama si la version soporta la arquitectura Qwen3.5.
+- Parametros de muestreo recomendados: `temperature 0.6`, `top_p 0.95`, `top_k 20`, `chat_template_kwargs: {"enable_thinking": false}`.
+- Latencia y throughput: el autor solo reporta tiempos de carga de prompt (621,2 s frente a 596,4 s para 380 documentos), sin datos de generacion por token ni throughput agregado.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Qwen3.8-JP-9B-Distill-1125 | 8,6B | 163.840 verificado | ja, en | Apache 2.0 | GGUF | Vocabulario adaptado al japonés, 6% menos tokens |
-| empero-ai/Qwen3.8-9B-Distill (base) | 8,6B | no disponible | no disponible | Apache 2.0 | no disponible | Modelo de partida; mejor bits per byte en japonés (0,93603) |
-| Otros modelos japoneses de ~7-9B | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+|---|---:|---|---|---|---|---|
+| Qwen3.8-JP-9B-Distill-1125 | 8,6B | Hasta 163.840 (verificado en 12 GB) | ja, en | Apache 2.0 | GGUF | Vocabulario reducido a 206.166; 6% menos tokens en japones; 1,5% peor bits per byte |
+| empero-ai/Qwen3.8-9B-Distill (base) | ~9B | No disponible en la informacion | No especificado | Apache 2.0 | No disponible | Modelo de referencia; mejor bits per byte (0,93603) y 26/27 en la prueba de preguntas |
+| Modelos japoneses de ~7-9B de la familia Qwen/Llama | ~7-9B | Variable | ja, en | Variable | GGUF, safetensors | No se dispone de datos comparativos concretos en la informacion proporcionada |
 
-No se han publicado comparaciones con modelos alternativos de la misma categoría en la información disponible.
+La comparacion con alternativas fuera de la familia Qwen no puede hacerse con rigor porque la informacion disponible no incluye resultados de benchmarks de terceros. El unico contraste solido es con el modelo base, que supera ligeramente a esta variante en calidad (bits per byte y aciertos en preguntas) a cambio de una tokenizacion menos eficiente.
 
 ## Limitaciones y advertencias
 
-- Alucinación en historia de Japón: el autor documenta que el modelo responde con seguridad a preguntas de historia japonesa con contenido factualmente incorrecto, por ejemplo describiendo el incidente del oráculo de Usa Hachiman como un suceso de la era Showa. El modelo base presenta la misma tendencia.
-- Sesgo geopolítico: en preguntas sobre el Tíbet reproduce la postura del gobierno chino y escribe "西藏" en lugar de "チベット"; también puede mezclar caracteres simplificados chinos en frases japonesas.
-- Regresión de calidad: el bits per byte en japonés empeora un 1,5% y los aciertos en la prueba interna de 27 preguntas caen de 26 a 24 respecto al modelo base.
-- Idiomas distintos del japonés e inglés: chino, coreano, ruso, árabe y tailandés consumen más tokens que en el modelo original, lo que encarece su procesamiento.
-- Capacidades no verificadas: el autor no ha probado el modo thinking activado, el tool calling ni la entrada de imágenes, por lo que no se recomienda asumir su correcto funcionamiento en producción.
-- Formato único: solo se distribuye GGUF; no hay safetensors ni pesos originales, lo que limita el reentrenamiento o la conversión a otros formatos sin pasar por llama.cpp.
-- Estado del repositorio: cero descargas y cero likes en el momento de la consulta, sin validación independiente por parte de la comunidad.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en dominios especializados.
+- Alucinacion factual en historia japonesa: el autor documenta que el modelo describe el incidente del oraculo de Usa Hachiman como un suceso de la era Showa, entre otros errores; la base original muestra la misma tendencia.
+- Sesgo geopolitico: en preguntas sobre Tibet reproduce la postura del gobierno chino y escribe "西藏" en lugar del termino japones; tambien pueden aparecer caracteres simplificados mezclados en frases japonesas.
+- Perdida de calidad medible: 1,5% peor bits per byte que el modelo original y 24/27 frente a 26/27 en la prueba de preguntas japonesas.
+- Regresion multilingue: en chino, coreano, ruso, arabe, thai y otros idiomas el modelo consume mas tokens que el original debido a los tokens eliminados del vocabulario.
+- Capacidades no verificadas: el modo thinking, el tool calling y la entrada de imagenes no fueron probados por el autor, por lo que no deben asumirse en produccion.
+- Token reservado: el ID 5092 (`[PAD5092]`) es un hueco para futuras ampliaciones del vocabulario y no deberia aparecer en texto normal; si aparece, indica un problema de tokenizacion.
+- Evaluacion limitada: solo se midio Q8_0; las cuantizaciones Q4_K_M, Q5_K_M, Q6_K y BF16 no fueron evaluadas y pueden degradar mas la calidad.
+- Requiere una build de llama.cpp con soporte de Qwen3.5 (verificada b12418); versiones anteriores pueden no cargar el modelo correctamente.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias y la responsabilidad sobre el contenido generado recae en el integrador.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ikatrik/Qwen3.8-JP-9B-Distill-1125
 - Modelo base: https://huggingface.co/empero-ai/Qwen3.8-9B-Distill
-- Organización Empero: https://huggingface.co/empero-ai
-- Organización Qwen: https://huggingface.co/Qwen
-- Dataset hotchpotch/cc100-ja-documents: https://huggingface.co/datasets/hotchpotch/cc100-ja-documents
-- Dataset wikimedia/wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
-- Dataset Salesforce/wikitext: https://huggingface.co/datasets/Salesforce/wikitext
-- Dataset bigcode/the-stack-smol-xl: https://huggingface.co/datasets/bigcode/the-stack-smol-xl
+- Organizacion Empero: https://huggingface.co/empero-ai
+- Equipo Qwen: https://huggingface.co/Qwen
+- Dataset CC-100 japones: https://huggingface.co/datasets/hotchpotch/cc100-ja-documents
+- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
+- Dataset WikiText: https://huggingface.co/datasets/Salesforce/wikitext
+- Dataset The Stack (smol-xl): https://huggingface.co/datasets/bigcode/the-stack-smol-xl
 - llama.cpp: https://github.com/ggml-org/llama.cpp
 - Segmentador Sudachi: https://github.com/WorksApplications/Sudachi
+- Apoyo al autor (Ko-fi): https://ko-fi.com/su_ika

@@ -2,52 +2,49 @@
 
 ## Resumen
 
-S3-S2ST es un modelo de traducción de voz a voz (speech-to-speech translation, S2ST) de 4.000 millones de parámetros desarrollado por el autor zhaoyx39 y vinculado al proyecto QwenAudio. Implementa el método descrito en el artículo "Semantically Supervised Streaming Speech-to-Speech Translation" (arXiv:2610.36777), cuyo objetivo es traducir audio de un idioma a audio de otro manteniendo la voz y la prosodia, con soporte tanto para inferencia en streaming como en modo offline.
+S3-S2ST es un modelo de traduccion de voz a voz (speech-to-speech translation, S2ST) publicado en Hugging Face por el usuario zhaoyx39. El repositorio aloja los pesos en formato ONNX y safetensors bajo el pipeline `audio-to-audio`, lo que indica que su funcion principal es recibir audio en un idioma y emitir audio traducido en otro, sin pasar por texto intermedio de forma obligatoria. El modelo se distribuye junto a una coleccion que incluye variantes de 4B parametros en modos Streaming y Offline.
 
-El repositorio distribuye dos variantes con pesos independientes: una versión de streaming que incorpora una compuerta READ/WRITE para decidir cuándo leer nuevos fragmentos de audio y cuándo emitir salida, y una versión offline que procesa el audio completo de una vez. El modelo se publica en formato safetensors y ONNX, con un tamaño de repositorio de 30,4 GB que incluye los pesos de ambas variantes y los recursos de renderizado.
+La relevancia del modelo radica en su enfoque en traduccion simultanea (streaming) frente a la traduccion por lotes (offline), un aspecto critico para aplicaciones de interpretacion en tiempo real. El repositorio tiene un tamano de 30,4 GB, coherente con pesos de varios miles de millones de parametros en precision alta y multiples formatos de exportacion.
 
-La relevancia del modelo reside en su enfoque de supervisión semántica aplicada al streaming, un área donde la latencia y la coherencia entre turnos son críticas. No obstante, la información pública disponible es muy limitada: no se especifican licencia, idiomas soportados ni resultados de benchmarks en la model card.
+La informacion disponible en la model card es muy limitada: no se detallan arquitectura interna, composicion del dataset de entrenamiento ni resultados de evaluacion. Se referencia un paper en arXiv y un repositorio de codigo en GitHub, ademas de una demo interactiva, que son las fuentes principales para obtener detalles tecnicos adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de speech-to-speech basado en QwenAudio, según el repositorio de código) |
-| Parametros totales | 4B (aproximadamente 4.000 millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo de speech-to-speech translation) |
+| Parametros totales | 4B en las variantes de la coleccion (Streaming y Offline); el repositorio base no especifica cifra propia |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors, ONNX |
+| Formato de pesos | ONNX, safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que se trata de un modelo de 4B parámetros para traducción de voz a voz con supervisión semántica, y remite al artículo arXiv:2610.36777 y al repositorio QwenAudio/S3-S2ST para los detalles. La única innovación arquitectónica explícitamente mencionada es la compuerta READ/WRITE de la variante streaming, que controla el flujo de lectura y escritura durante la traducción en tiempo real. No se dispone de información sobre la composición del dataset de entrenamiento, el número de tokens o horas de audio utilizadas, ni sobre si se aplicaron técnicas de RLHF o DPO.
+No se dispone de informacion sobre la arquitectura interna del modelo en la documentacion proporcionada. Por la naturaleza de la tarea (audio-to-audio) y el tamano de 4B de las variantes publicadas, es plausible que combine un encoder de audio con un decoder generativo de audio, pero este extremo no se confirma en la model card. Tampoco se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-El repositorio incluye dos conjuntos de pesos: `streaming/` (S2ST en streaming con compuerta READ/WRITE) y `offline/` (S2ST offline). Los pesos publicados corresponden a las exportaciones del artículo, sin estado del optimizador, datos de entrenamiento ni registros de experimentos. Se incluyen recursos de renderizado completos y avisos de terceros en `THIRD_PARTY_NOTICES.md`.
+La distincion entre variantes Streaming y Offline sugiere que el modelo fue disenado para operar tanto en modo de traduccion simultanea de baja latencia como en modo por lotes con mayor calidad. Los detalles tecnicos de esta diferenciacion, asi como cualquier innovacion en atencion o decodificacion, deberian consultarse en el paper referenciado (arXiv:2610.36777).
 
 ## Capacidades
 
-- Traducción de voz a voz (audio-to-audio): convierte audio hablado en un idioma a audio hablado en otro.
-- Modo streaming: procesa audio de forma incremental con una compuerta READ/WRITE que decide cuándo leer y cuándo emitir.
-- Modo offline: traducción de segmentos de audio completos.
-- Conservación de características vocales y prosodia (implícito en la tarea S2ST, aunque no se detalla en la model card).
-- Exportación a ONNX para despliegue.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes: no disponible.
-- Capacidades multilingües: no disponible (no se especifican los pares de idiomas).
-- Capacidades especiales (visión, audio de entrada además de voz, thinking mode): no disponible.
+- Traduccion de voz a voz: recibe audio en un idioma y genera audio traducido en otro.
+- Modo streaming: variante disenada para traduccion simultanea con latencia reducida.
+- Modo offline: variante orientada a traduccion por lotes con mayor calidad.
+- Exportacion a ONNX y safetensors, lo que facilita el despliegue en distintos runtimes.
+- Capacidades multilingues: no se especifican los pares de idiomas soportados.
+- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible.
+- Capacidades de vision o audio adicionales mas alla de la traduccion: no disponible.
 
 ## Casos de uso
 
-- Interpretación simultánea en videollamadas: la variante streaming con compuerta READ/WRITE permite traducir fragmentos de audio a medida que se reciben, reduciendo la latencia frente a un enfoque por turnos completos.
-- Subtitulado y doblaje automatizado de contenido audiovisual: la variante offline puede procesar pistas de audio completas para generar doblajes en otro idioma conservando la voz original.
-- Atención al cliente multilingüe en tiempo real: integración en sistemas de voz sobre IP para traducir la conversación entre agente y cliente en ambos sentidos.
-- Localización de pódcasts y conferencias: generación de versiones dobladas de grabaciones largas mediante el modo offline, con los recursos de renderizado incluidos en el repositorio.
-- Investigación en traducción de voz: reproducción de los experimentos del artículo con los pesos exactos publicados, útil para comparar variantes streaming frente a offline.
-- Despliegue en entornos con requisitos de portabilidad: la exportación ONNX facilita la integración en runtimes no basados en PyTorch.
-- Evaluación de latencia en pipelines de streaming: la compuerta READ/WRITE permite experimentar con políticas de lectura/escritura en sistemas de traducción en vivo.
+- Interpretacion simultanea en reuniones: la variante Streaming permitiria traducir intervenciones en tiempo real con baja latencia, adecuada para videoconferencias multilingues.
+- Subtitulado y doblaje automatizado de contenido audiovisual: la variante Offline podria procesar grabaciones completas para generar pistas de audio traducidas con mayor calidad.
+- Atencion al cliente multilingue: integracion en centralitas telefonicas para traducir conversaciones entre agentes y clientes que hablan idiomas distintos.
+- Traduccion en directo de eventos y conferencias: el modo streaming permite emitir la traduccion de un ponente mientras habla, reduciendo la dependencia de interpretes humanos.
+- Localizacion de podcasts y audiolibros: procesamiento por lotes de audio largo para generar versiones en otros idiomas preservando las caracteristicas de la voz.
+- Investigacion en traduccion de voz: el paper y los pesos permiten reproducir experimentos y comparar enfoques de S2ST en entornos academicos.
 
 ## Benchmarks y rendimiento
 
@@ -55,33 +52,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Para un modelo de 4B parámetros, una estimación orientativa en FP16 sería de unos 8-9 GB de pesos, y en cuantización de 8 bits alrededor de 4-5 GB, pero el repositorio no publica requisitos ni cuantizaciones oficiales.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; por tamaño (4B) podría caber en GPUs consumer con suficiente VRAM, pero no hay datos oficiales.
-- Opciones de despliegue: el repositorio proporciona un script de descarga (`tools/download_model.py`) y pesos en safetensors y ONNX; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada: no disponible de forma oficial. Con 4B parametros en las variantes de la coleccion, una estimacion orientativa en FP16 seria de aproximadamente 8-10 GB, y en cuantizaciones de 8 bits o 4 bits podria reducirse a 4-6 GB, aunque estas cifras no estan confirmadas por el autor.
+- GPU recomendadas: no disponible. Para las variantes de 4B, GPU de clase A100, H100 o RTX 4090 serian adecuadas por memoria, pero no hay recomendacion oficial.
+- Cabe en GPU de consumo: probablemente en RTX 4090 y GPUs con 16 GB o mas para las variantes de 4B, sujeto a verificacion.
+- Opciones de despliegue: al incluir ONNX, es compatible con ONNX Runtime; el repositorio de GitHub referenciado deberia contener instrucciones de instalacion y ejecucion.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Streaming | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| S3-S2ST | 4B | no disponible | Sí (variante con compuerta READ/WRITE) | no disponible | Hugging Face (zhaoyx39/S3-S2ST) |
-| Alternativas S2ST de código abierto | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información suficiente para establecer una comparativa rigurosa con modelos alternativos de la misma categoría.
+No se dispone de informacion suficiente para establecer una comparativa fiable con otros modelos de speech-to-speech translation. No disponible.
 
 ## Limitaciones y advertencias
 
-- La licencia no está especificada en la model card; no se puede confirmar el uso comercial sin consultar los términos de terceros incluidos en `licenses/` y `THIRD_PARTY_NOTICES.md`.
-- No se documentan los idiomas soportados ni los pares de traducción, lo que impide evaluar su cobertura lingüística.
-- No hay resultados de benchmarks publicados, por lo que el rendimiento real en calidad de traducción y naturalidad de la voz no está verificado de forma independiente.
-- Riesgo de alucinación y de degradación en audio con ruido, solapamientos de hablantes o acentos no representados en el entrenamiento: no documentado.
-- El modelo está orientado a investigación (pesos exportados del artículo, sin datos de entrenamiento); su madurez para producción no está demostrada.
-- El tamaño del repositorio (30,4 GB) incluye ambas variantes y recursos de renderizado, lo que exige planificación de almacenamiento y descarga selectiva.
-- No se especifican requisitos de hardware ni latencias, datos críticos para despliegues en streaming.
+- La licencia no esta especificada, por lo que no se puede confirmar si el uso comercial esta permitido.
+- No se detallan los idiomas soportados ni los pares de traduccion disponibles.
+- No hay informacion sobre sesgos, riesgo de alucinacion o fidelidad de la traduccion.
+- El tamano del repositorio (30,4 GB) implica requisitos de almacenamiento y descarga considerables.
+- Al ser un modelo con pocas descargas (151) y reciente, la comunidad y el soporte son limitados.
+- La ausencia de benchmarks publicados impide evaluar su calidad frente a alternativas.
+- Para produccion, es imprescindible revisar el paper y el repositorio de codigo antes de adoptarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/zhaoyx39/S3-S2ST
-- Artículo: https://arxiv.org/abs/2610.36777
-- Código e instalación: https://github.com/QwenAudio/S3-S2ST
+- Hugging Face: https://huggingface.co/zhaoyx39/S3-S2ST
+- Coleccion S3-S2ST: https://huggingface.co/collections/zhaoyx39/s3-s2st-6b03d6c2620ccacbd3727d28
+- Variante Streaming 4B: https://huggingface.co/zhaoyx39/S3-S2ST-4B-Streaming
+- Variante Offline 4B: https://huggingface.co/zhaoyx39/S3-S2ST-4B-Offline
+- Codigo e instalacion: https://github.com/zhaoyx239/S3-S2ST
+- Paper: https://arxiv.org/abs/2610.36777
+- Demo interactiva: https://translate.sjtuxlance.com/compare

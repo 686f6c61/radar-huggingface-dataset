@@ -2,97 +2,95 @@
 
 ## Resumen
 
-Gemma 4 E2B Español for Fluent Books (ES3b) es un ajuste fino del modelo `google/gemma-4-E2B-it` de Google, desarrollado por el usuario `lazarenkod` para la aplicación de lectura Fluent Books. Su única función es traducir frases de novelas en español al ruso en el dispositivo, con un enfoque explícito en expresiones fijas, refranes, colocaciones y nombres propios. No es un modelo conversacional ni un traductor general: responde a un prompt fijo de traducción literaria.
+Gemma 4 E2B Español for Fluent Books es un ajuste fino de `google/gemma-4-E2B-it` desarrollado por el usuario lazarenkod para una función muy concreta: traducir frases de novelas en español al ruso en dispositivo. No es un modelo conversacional ni un traductor de propósito general; está entrenado para responder a una única instrucción de la aplicación Fluent Books y devolver solo la traducción. Se distribuye como GGUF cuantizado Q5_K_M (1.760.370.208 bytes) para su uso con llama.cpp en equipos con 6 GB de memoria o más.
 
-El modelo parte del Gemma 4 E2B instruction-tuned, al que se le recortó el vocabulario a 48.000 tokens para español y ruso, y se le aplicó un ajuste LoRA en dos fases (ES2 y ES3b) sobre frases de novelas de dominio público traducidas por agentes de mayor tamaño (Claude y Gemma). Se distribuye únicamente como GGUF Q5_K_M (1.760.370.208 bytes) para llama.cpp, pensado para dispositivos con 6 GB de memoria o más.
+El modelo parte de la familia Gemma 4 de Google (licencia Apache-2.0) con un vocabulario recortado a 48.000 tokens para español y ruso, y se ha afinado con LoRA sobre 38.336 filas de frases de novelas de dominio público traducidas por agentes de modelos mayores (Gemma y Claude), seguidas de una segunda época con 15.157 filas adicionales centradas en expresiones fijas y trampas lingüísticas. El resultado es un modelo de 2.380.914.211 parámetros totales que prioriza la fluidez literaria y el tratamiento de modismos sobre la cobertura general.
 
-Su relevancia radica en la especialización extrema: frente a traductores genéricos, mide su rendimiento en conjuntos propios de expresiones fijas y refranes, y declara explícitamente sus límites (refranes, jerga, frases muy largas). Es un ejemplo de modelo de bolsillo orientado a una tarea concreta de producto, no a uso general.
+Su relevancia actual radica en el nicho: traducción literaria es→ru de bajo coste computacional, ejecutable en CPU con unos 2,2 GB de memoria en contexto de 2.048 tokens, y con métricas propias publicadas frente a alternativas como Apple Translation. La contrapartida es un alcance muy limitado: no elige acepciones, no explica significados y falla en refranes y jerga.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 4 E2B), ajuste LoRA fusionado; no se detalla la arquitectura interna |
-| Parámetros totales | no disponible (modelo base E2B; el autor no publica el recuento) |
-| Parámetros activos | no disponible (no se indica si el base es MoE) |
-| Longitud de contexto | 2.048 tokens (contexto usado en las mediciones del autor) |
-| Tipos de cuantización | Q5_K_M (única publicada en este repositorio) |
-| Idiomas soportados | español (entrada) y ruso (salida) |
+| Arquitectura | Transformer decoder-only (familia Gemma 4), ajuste fino con LoRA y vocabulario recortado a 48.000 tokens |
+| Parámetros totales | 2.380.914.211 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 2.048 tokens (contexto usado en las mediciones de memoria) |
+| Tipos de cuantización | Q5_K_M (GGUF); repo con calibración imatrix |
+| Idiomas soportados | es, ru |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye en cuatro pasos según la model card: (1) se parte de `google/gemma-4-E2B-it` y se recorta el vocabulario de 262.144 a 48.000 tokens para español y ruso; (2) se aplica un ajuste LoRA sobre 38.336 filas (frases de novelas españolas de dominio público traducidas por agentes de Gemma y Claude, con filas revisadas de trampas, expresiones fijas, colocaciones y nombres), dando la versión ES2; (3) ES2 se entrena una época más sobre 15.157 filas (1.657 filas juzgadas con expresiones fijas, 1.500 filas que indican si una expresión se usa en una frase y 12.000 filas de los datos anteriores), dando ES3b, este modelo; (4) se fusiona y se cuantiza a Q5_K_M.
+El modelo es un ajuste fino del checkpoint instructivo `google/gemma-4-E2B-it`, de arquitectura transformer decoder-only, sobre el que se aplicaron dos modificaciones principales: el recorte del vocabulario a 48.000 tokens para cubrir español y ruso, y un entrenamiento LoRA. El proceso consta de tres etapas documentadas: primero el recorte de vocabulario; después el ajuste sobre 38.336 filas de frases de novelas españolas de dominio público (Project Gutenberg) traducidas por agentes de Gemma y Claude, con filas revisadas para trampas, expresiones fijas, colocaciones y nombres (versión ES2); y finalmente una época adicional sobre 15.157 filas que combinan 1.657 filas juzgadas con expresiones fijas, 1.500 filas de decisión sobre si una expresión aparece en una frase y 12.000 filas de los datos anteriores (versión ES3b, este modelo).
 
-Los datos de entrenamiento combinan frases de novelas de Project Gutenberg traducidas por agentes, Wiktionary y Wikipedia (CC BY-SA) como fuente de frases, formas y frecuencias, y listas de frases y etiquetas de diccionarios de aprendizaje y fraseológicos con licencia propiedad de los autores (cuyo texto no se distribuye). El autor declara que ninguna frase de los conjuntos de evaluación se usó en entrenamiento. No se mencionan RLHF ni DPO; el ajuste es supervisado vía LoRA.
+Los datos auxiliares provienen de Wiktionary y Wikipedia (CC BY-SA) para formas, frases y frecuencias, y de listas de frases y etiquetas de diccionarios de aprendizaje y fraseológicos con licencia propiedad de los autores, cuyo texto no se distribuye. No se entrenó con ninguna frase de los conjuntos de evaluación. Tras el ajuste, el modelo se fusionó y cuantizó a Q5_K_M con imatrix. No se documenta uso de RLHF ni DPO, ni innovaciones de decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Traducción literaria español→ruso de frases sueltas de novela, con instrucción fija de sistema y usuario.
-- Manejo específico de expresiones fijas, refranes, colocaciones y nombres propios (objetivo declarado del ajuste).
-- Ejecución en dispositivo (on-device) mediante llama.cpp, sin necesidad de servidor.
-- No es un modelo de chat: no mantiene conversación ni responde preguntas generales.
-- No elige el significado de una palabra ni lo explica; solo traduce la frase.
-- No soporta tool calling, agentes ni razonamiento multi-paso (no declarado).
-- Idiomas: únicamente el par es→ru.
+- Traducción de una sola frase de novela del español al ruso, con instrucción fija de sistema y salida únicamente de la traducción.
+- Tratamiento de expresiones fijas, modismos y colocaciones en el par es→ru, con mejora medida frente a la versión anterior ES2 en expresiones no vistas.
+- Manejo de nombres propios y de trampas gramaticales (género, tratamiento, aspecto, ser/estar, clíticos) dentro de las frases.
+- Ejecución en dispositivo con llama.cpp en CPU, con un consumo de memoria de aproximadamente 2,2 GB en contexto de 2.048 tokens.
+- Restricción de tokens de letras latinas sueltas en la respuesta, aplicada por la aplicación para evitar mezclas de alfabetos dentro de palabras rusas.
+- No soporta tool calling, function calling, razonamiento multi-paso, visión, audio ni modo de pensamiento (la model card indica "Gemma 4 turns, no thinking").
+- No es un modelo de chat ni un traductor general: no elige acepciones ni explica significados.
 
 ## Casos de uso
 
-- Traducción de frases de novelas en la app Fluent Books: el modelo recibe una frase española y devuelve solo la traducción rusa, integrándose en el flujo de lectura en dispositivo con 2.048 tokens de contexto.
-- Lectura asistida sin conexión: al ejecutarse en llama.cpp sobre CPU con unos 2,2 GB de memoria, permite traducir en dispositivos de 6 GB o más sin depender de la nube.
-- Procesamiento por lotes de capítulos: al ser determinista con decodificación greedy, se puede usar para pretraducir frases de un libro antes de la revisión humana.
-- Evaluación de calidad de traducción literaria: sirve como referencia especializada en expresiones fijas y refranes frente a traductores genéricos.
-- Investigación sobre vocabularios reducidos: el recorte a 48.000 tokens para es/ru es un caso de estudio para modelos bilingües de bolsillo.
-- Prototipos de asistentes de lectura para hablantes de ruso que aprenden español, limitados a la traducción de frases.
+- Traducción integrada en la aplicación Fluent Books: el modelo recibe una frase de una novela española y devuelve su traducción al ruso, que la app muestra al lector; su tamaño y consumo de memoria lo hacen viable en dispositivos de 6 GB o más.
+- Lectura asistida de narrativa en español para lectores rusófonos: al traducir frase a frase con contexto de 2.048 tokens, permite seguir una novela completa sin conexión ni servicios en la nube.
+- Despliegue en dispositivos de bajos recursos: con unos 2,2 GB en CPU y llama.cpp, encaja en portátiles y equipos sin GPU dedicada, lo que reduce costes frente a APIs de traducción.
+- Procesamiento por lotes de frases de novelas de dominio público: útil para generar corpus paralelos es→ru a partir de textos de Project Gutenberg, siempre que se validen las salidas por la tasa de error en refranes y jerga.
+- Prototipado de traductores literarios especializados: sirve como base para experimentar con instrucciones fijas y restricciones de salida en pipelines de traducción de un solo turno.
+- Filtrado y preedición en flujos editoriales: puede producir un primer borrador de traducción de frases para revisión humana, dado su rendimiento en expresiones fijas (70 % en el conjunto propio de 161 expresiones) y su bajo coste.
+- Evaluación comparativa de traducción en dispositivo: útil como referencia ligera frente a soluciones del sistema como Apple Translation en tareas de modismos y refranes.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (conjuntos propios, 6-7 de noviembre de 2026; dos jueces de lenguaje; una traducción cuenta solo si ambos la marcan como correcta; archivo tal como lo ejecuta la app):
-
-| Prueba | ES3b | Modelo ligero | Apple Translation |
+| Métrica | ES3b (este modelo) | Modelo ligero | Apple Translation |
 |---|---|---|---|
 | 87 expresiones fijas no vistas (Buitrago, DLE) | 56 (64 %) | 43 (49 %) | 39 (45 %) |
-| 161 expresiones fijas e idioms (conjunto propio; ES2: 106) | 113 (70 %) | — | — |
+| 161 expresiones fijas e idioms (conjunto propio; ES2: 106) | 113 (70 %) | no disponible | no disponible |
 | 143 refranes en frases de novelas (Sbarbi) | 64 (45 %) | 48 (34 %) | 42 (29 %) |
-| FLORES-200 es→ru, chrF++ (1.012 frases, greedy) | 44,41 | 39,53 | — |
+| FLORES-200 es→ru, chrF++ (1.012 frases, greedy) | 44,41 | 39,53 | no disponible |
 
-Datos adicionales de la versión ES2 citados por el autor: 364 de 454 (80 %) en seis conjuntos de trampas (género, tratamiento, aspecto, ser/estar, clíticos), expresiones, colocaciones y nombres; elección del significado de una palabra 340 de 418. ES3b queda a la par de ES2 en FLORES (44,41 frente a 44,43), en elección de significado (340 frente a 341 de 418) y en refranes (64 frente a 69 de 143, sin diferencia significativa), y mejora en expresiones no vistas (6 frente a 0 filas discrepantes, p = 0,03, en las 87 expresiones; 11 frente a 4 en las 161).
+Datos adicionales de la model card: la versión ES2 obtuvo 364 de 454 (80 %) en seis conjuntos propios de trampas, expresiones, colocaciones y nombres; en el resto de medidas ES3b está a la par de ES2 (FLORES chrF++ 44,41 frente a 44,43; elección de acepción 340 frente a 341 de 418; refranes 64 frente a 69 de 143, sin diferencia significativa) y mejora en expresiones no vistas (6 frente a 0 filas distintas, p = 0,03, en las 87 expresiones; 11 frente a 4 en las 161).
 
 ## Requisitos de hardware
 
-- Memoria estimada: unos 2,2 GB en llama.cpp sobre CPU, con contexto de 2.048 tokens y una frase (medición del autor).
-- Tamaño del archivo: 1.760.370.208 bytes (Q5_K_M).
-- Dispositivo objetivo: 6 GB de memoria o más; para dispositivos menores existe el modelo ligero `gemma4-e2b-es-compact-fluent-books`.
-- GPU recomendadas: no disponible (el autor no publica pruebas en GPU; Metal no medido).
-- Cabe en GPU de consumo: no confirmado; por tamaño (≈1,76 GB) es plausible en GPUs con 4-6 GB, pero no hay datos publicados.
-- Despliegue: llama.cpp con una build que soporte Gemma 4; no se indican vLLM, TGI ni Ollama.
+- VRAM/memoria estimada: aproximadamente 2,2 GB en llama.cpp sobre CPU, con contexto de 2.048 tokens y una frase de entrada.
+- GPU recomendadas: no se especifican; el modelo está pensado para ejecución en CPU y en dispositivos con 6 GB de memoria o más. El rendimiento con Metal no se ha medido.
+- GPU de consumo: no hay datos publicados; por tamaño (1,76 GB de pesos Q5_K_M) cabría en GPUs de consumo con suficiente memoria, pero no se ha validado.
+- Opciones de despliegue: llama.cpp con una compilación que soporte Gemma 4; el repo incluye calibración imatrix y tags de endpoints compatibles.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento es→ru | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gemma4-e2b-es-fluent-books (ES3b) | no disponible (base E2B) | 2.048 | FLORES chrF++ 44,41; 64 % expresiones no vistas | Apache-2.0 | GGUF Q5_K_M |
-| gemma4-e2b-es-compact-fluent-books | no disponible | no disponible | 49 % expresiones no vistas; FLORES chrF++ 39,53 | Apache-2.0 | GGUF |
-| gemma4-e2b-fluent-books | no disponible | no disponible | no disponible | Apache-2.0 | GGUF Q4_K_M (embedding Q3_K) |
-| Apple Translation | propietario | no disponible | 45 % expresiones no vistas; 29 % refranes | propietaria | integrado en Apple |
+| Gemma 4 E2B ES3b (este) | 2.380.914.211 | 2.048 tokens (medido) | FLORES chrF++ 44,41; 64 % expresiones no vistas | Apache-2.0 | GGUF en Hugging Face |
+| gemma4-e2b-es-compact-fluent-books | no disponible | no disponible | 49 % expresiones no vistas; FLORES chrF++ 39,53 | no disponible | Hugging Face |
+| Apple Translation | no disponible (sistema) | no disponible | 45 % expresiones no vistas; 29 % refranes | propietaria | integrado en Apple |
 
 ## Limitaciones y advertencias
 
-- Refranes: menos de la mitad se renderizan como dicho ruso; el resto sale palabra por palabra (45 % en el conjunto de 143).
-- Jerga: en una comprobación de 31 frases de un diccionario de jerga, alrededor de una cuarta parte correctas (para ES2 y ES3 anteriores).
-- Palabras regionales y frases muy largas: rendimiento deficiente según el autor.
-- Solo traduce la frase; no elige el significado de una palabra ni lo explica (la app aún no tiene diccionario de español).
-- Riesgo de letras latinas dentro de palabras rusas; la app prohíbe tokens de letras latinas en la respuesta y las mediciones usaron la misma prohibición.
-- Los conjuntos de evaluación son pequeños y propios, y los jueces fueron agentes de lenguaje, no humanos.
-- No es un modelo de chat ni un traductor general; usarlo fuera del prompt previsto puede degradar la calidad.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base Gemma 4 E2B también es Apache-2.0 según la model card; conviene verificar los términos de Google para el base.
-- Sesgos: no se documentan sesgos específicos; al entrenarse con novelas de dominio público, puede reflejar sesgos de esos textos.
+- Refranes: menos de la mitad se convierten en un dicho ruso; el resto se traduce literalmente (45 % en el conjunto de 143 refranes).
+- Jerga, palabras regionales y frases muy largas: en una comprobación de 31 frases de un diccionario de jerga, aproximadamente una cuarta parte resultó correcta.
+- Solo traduce la frase: no elige la acepción de una palabra ni la explica; la aplicación no dispone aún de diccionario español.
+- Mezcla de alfabetos: el modelo pequeño puede introducir letras latinas dentro de una palabra rusa; la aplicación prohíbe tokens de letras latinas sueltas en la respuesta y las mediciones usan la misma prohibición.
+- Los conjuntos de evaluación son propios y pequeños, y los jueces fueron agentes de modelos de lenguaje, no evaluadores humanos.
+- No es un modelo de chat ni un traductor general: usarlo fuera de la instrucción prevista puede degradar la calidad.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base es de Google y los datos auxiliares incluyen Wiktionary y Wikipedia (CC BY-SA), lo que conviene revisar en producción.
+- Riesgo de alucinación en nombres propios y expresiones culturales no cubiertas por el entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/lazarenkod/gemma4-e2b-es-fluent-books
-- Modelo ligero: https://huggingface.co/lazarenkod/gemma4-e2b-es-compact-fluent-books
-- Versión previa (Q4_K_M): https://huggingface.co/lazarenkod/gemma4-e2b-fluent-books
-- Modelo base: google/gemma-4-E2B-it (no se proporciona URL directa en la información disponible)
+- Modelo en Hugging Face: https://huggingface.co/lazarenkod/gemma4-e2b-es-fluent-books
+- Modelo ligero alternativo: https://huggingface.co/lazarenkod/gemma4-e2b-es-compact-fluent-books
+- Modelo base: https://huggingface.co/google/gemma-4-E2B-it
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Project Gutenberg: https://www.gutenberg.org
+- Wiktionary: https://www.wiktionary.org
+- Wikipedia: https://www.wikipedia.org

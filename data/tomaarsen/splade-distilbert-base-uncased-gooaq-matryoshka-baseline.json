@@ -42,7 +42,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 127,
+  "downloads_30d": 132,
   "trending_score": 0,
   "parameters": 66985530,
   "parameters_human": "67.0M",
@@ -66,247 +66,247 @@
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Accuracy@1",
-      "value": 0.26
+      "value": 0.32
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Accuracy@3",
-      "value": 0.48
+      "value": 0.56
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Accuracy@5",
-      "value": 0.56
+      "value": 0.7
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Accuracy@10",
-      "value": 0.72
+      "value": 0.74
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Precision@1",
-      "value": 0.26
+      "value": 0.32
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Precision@3",
-      "value": 0.16
+      "value": 0.18666666666666668
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Precision@5",
-      "value": 0.11199999999999999
+      "value": 0.14
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Precision@10",
-      "value": 0.07200000000000001
+      "value": 0.07400000000000001
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Recall@1",
-      "value": 0.26
+      "value": 0.32
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Recall@3",
-      "value": 0.48
-    },
-    {
-      "task": "Sparse Information Retrieval",
-      "dataset": "NanoMSMARCO",
-      "metric": "Dot Recall@5",
       "value": 0.56
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
+      "metric": "Dot Recall@5",
+      "value": 0.7
+    },
+    {
+      "task": "Sparse Information Retrieval",
+      "dataset": "NanoMSMARCO",
       "metric": "Dot Recall@10",
-      "value": 0.72
+      "value": 0.74
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Ndcg@10",
-      "value": 0.47461717519210767
+      "value": 0.5280949477655522
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Mrr@10",
-      "value": 0.39857142857142847
+      "value": 0.45969047619047615
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Map@100",
-      "value": 0.4127575281811056
+      "value": 0.47438997844261005
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Query Active Dims",
-      "value": 127.9800033569336
+      "value": 106.36000061035156
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Query Sparsity Ratio",
-      "value": 0.995806958804897
+      "value": 0.9965153004190305
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Corpus Active Dims",
-      "value": 257.5887451171875
+      "value": 800.6603393554688
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Corpus Sparsity Ratio",
-      "value": 0.9915605548418458
+      "value": 0.9737677629462201
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Avg Flops",
-      "value": 26.036184310913086
+      "value": 40.35543441772461
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Accuracy@1",
-      "value": 0.26
+      "value": 0.32
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Accuracy@3",
-      "value": 0.48
+      "value": 0.56
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Accuracy@5",
-      "value": 0.56
+      "value": 0.7
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Accuracy@10",
-      "value": 0.72
+      "value": 0.74
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Precision@1",
-      "value": 0.26
+      "value": 0.32
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Precision@3",
-      "value": 0.16
+      "value": 0.18666666666666668
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Precision@5",
-      "value": 0.11199999999999999
+      "value": 0.14
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Precision@10",
-      "value": 0.07200000000000001
+      "value": 0.07400000000000001
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Recall@1",
-      "value": 0.26
+      "value": 0.32
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Recall@3",
-      "value": 0.48
-    },
-    {
-      "task": "Sparse Information Retrieval",
-      "dataset": "NanoMSMARCO",
-      "metric": "Dot Recall@5",
       "value": 0.56
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
+      "metric": "Dot Recall@5",
+      "value": 0.7
+    },
+    {
+      "task": "Sparse Information Retrieval",
+      "dataset": "NanoMSMARCO",
       "metric": "Dot Recall@10",
-      "value": 0.72
+      "value": 0.74
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Ndcg@10",
-      "value": 0.47461717519210767
+      "value": 0.5280949477655522
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Mrr@10",
-      "value": 0.39857142857142847
+      "value": 0.45969047619047615
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Dot Map@100",
-      "value": 0.4127575281811056
+      "value": 0.47438997844261005
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Query Active Dims",
-      "value": 127.9800033569336
+      "value": 106.36000061035156
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Query Sparsity Ratio",
-      "value": 0.995806958804897
+      "value": 0.9965153004190305
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Corpus Active Dims",
-      "value": 257.5887451171875
+      "value": 800.6603393554688
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Corpus Sparsity Ratio",
-      "value": 0.9915605548418458
+      "value": 0.9737677629462201
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoMSMARCO",
       "metric": "Avg Flops",
-      "value": 26.036184310913086
+      "value": 40.35543441772461
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoNFCorpus",
       "metric": "Dot Accuracy@1",
-      "value": 0.32
+      "value": 0.38
     },
     {
       "task": "Sparse Information Retrieval",
@@ -318,7 +318,7 @@
       "task": "Sparse Information Retrieval",
       "dataset": "NanoNFCorpus",
       "metric": "Dot Accuracy@5",
-      "value": 0.5
+      "value": 0.52
     },
     {
       "task": "Sparse Information Retrieval",
@@ -330,37 +330,37 @@
       "task": "Sparse Information Retrieval",
       "dataset": "NanoNFCorpus",
       "metric": "Dot Precision@1",
-      "value": 0.32
+      "value": 0.38
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoNFCorpus",
       "metric": "Dot Precision@3",
-      "value": 0.26
+      "value": 0.28
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoNFCorpus",
       "metric": "Dot Precision@5",
-      "value": 0.252
+      "value": 0.264
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoNFCorpus",
       "metric": "Dot Precision@10",
-      "value": 0.212
+      "value": 0.222
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoNFCorpus",
       "metric": "Dot Recall@1",
-      "value": 0.011335107982279758
+      "value": 0.023731820686329202
     },
     {
       "task": "Sparse Information Retrieval",
       "dataset": "NanoNFCorpus",
       "metric": "Dot Recall@3",
-      "value": 0.02688759573682826
+      "value": 0.050116011342988244
     }
   ],
   "sources": []

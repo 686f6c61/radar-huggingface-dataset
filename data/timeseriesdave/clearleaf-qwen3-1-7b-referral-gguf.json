@@ -5,9 +5,9 @@
   "author": "TimeSeriesDave",
   "url": "https://huggingface.co/TimeSeriesDave/clearleaf-qwen3-1.7b-referral-GGUF",
   "created_at": "2026-12-04T21:38:38.000Z",
-  "updated_at": "2026-12-04T21:51:38.000Z",
-  "license": "apache-2.0",
-  "license_family": "oss",
+  "updated_at": "2026-12-04T23:36:57.000Z",
+  "license": "cc-by-nc-4.0",
+  "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
   "library": null,
   "languages": [
@@ -24,7 +24,7 @@
     "en",
     "base_model:Qwen/Qwen3-1.7B",
     "base_model:finetune:Qwen/Qwen3-1.7B",
-    "license:apache-2.0",
+    "license:cc-by-nc-4.0",
     "endpoints_compatible",
     "region:us",
     "conversational"

@@ -2,101 +2,122 @@
 
 ## Resumen
 
-Llama-3.2-3B-Instruct-SFT-ALFWorld es un ajuste fino supervisado (SFT) de parámetros completos sobre `meta-llama/Llama-3.2-3B-Instruct`, desarrollado por el usuario wayne-SFT. El modelo está especializado en el entorno ALFWorld, un benchmark de tareas domésticas basadas en texto donde un agente debe completar objetivos mediante comandos en lenguaje natural (navegar entre habitaciones, recoger objetos, usar electrodomésticos). El objetivo declarado es servir como punto de partida de behavior cloning para un posterior entrenamiento con aprendizaje por refuerzo (RL), no como modelo de propósito general.
+Llama-3.2-3B-Instruct-SFT-ALFWorld es un checkpoint de ajuste fino supervisado (SFT) derivado de meta-llama/Llama-3.2-3B-Instruct, publicado por el usuario wayne-SFT como parte de un estudio sobre aprendizaje por refuerzo (RL) en entornos de agente. El modelo no pretende ser un asistente generalista ni un SFT completado: es deliberadamente un punto de partida temprano, tras solo 18 pasos de optimizador de un calendario de 50, diseñado para que la política inicial tenga una tasa de éxito moderada (objetivo del 20-30%) en lugar de saturada, de modo que el RL posterior tenga margen de mejora.
 
-El modelo conserva la arquitectura transformer densa de Llama 3.2 3B, con 3.212.749.824 parámetros y sin mezcla de expertos. El ajuste se realizó únicamente sobre trayectorias expertas recogidas por el autor en los objetivos de entrenamiento de ALFWorld (dataset interno `alf_sft_hc_n200`), durante 1 época y 200 partidas expertas, con un checkpoint intermedio (paso global 30 de 50). El resultado en el conjunto de desarrollo es una tasa de éxito del 73,3% (media de valid_seen 76,8% y valid_unseen 69,8% sobre 4 semillas de muestreo).
+La tarea concreta es ALFWorld, un entorno de texto que exige navegar por habitaciones, manipular objetos y completar tareas domésticas mediante acciones multi-turno. El ajuste se realizó por clonación de comportamiento sobre 3254 pares (prompt, respuesta) del conjunto `alf_sft_hc_n200`, con un contexto máximo de entrenamiento de 1280 tokens.
 
-Su relevancia es acotada y muy específica: no compite como modelo conversacional generalista, sino como artefacto de investigación reproducible para experimentos de agentes en entornos textuales y como inicialización para pipelines de RL. La ficha refleja esta naturaleza especializada y advierte de que el uso fuera de ALFWorld degradará el comportamiento respecto al modelo base.
+Su relevancia es metodológica más que de producto: documenta con precisión cómo se selecciona un checkpoint inicial para RL, qué tasas de éxito se obtienen en cada paso y por qué el paso 18 (13,71% de media en tres semillas) queda por debajo de la banda objetivo. Es un artefacto de investigación reproducible, no un modelo listo para producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Llama 3.2), decoder-only, con atención causal estándar |
-| Parámetros totales | 3.212.749.824 |
-| Parámetros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la model card; el entrenamiento usó max sequence length 1280 |
-| Tipos de cuantización | no se publican pesos cuantizados; los safetensors del repo están en fp32 (255 tensores F32). El campo `dtype` de `config.json` indica `bfloat16` |
-| Idiomas soportados | no disponible (la model card no declara idiomas; hereda el tokenizador y los datos del modelo base) |
-| Licencia | Llama 3.2 Community License (con LICENSE.txt y USE_POLICY.md del modelo base incluidos en el repo) |
-| Formato de pesos | safetensors (3 shards, fp32), más tokenizer.json, chat_template.jinja, config.json y generation_config.json |
+| Arquitectura | Transformer decoder-only (Llama 3.2), ajuste fino completo |
+| Parametros totales | 3.212.749.824 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1280 tokens de longitud máxima de secuencia en entrenamiento; contexto nativo del modelo base no indicado en la información disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en F32) |
+| Idiomas soportados | no disponible (el modelo base soporta varios idiomas, pero la model card no lo declara) |
+| Licencia | llama3.2 |
+| Formato de pesos | safetensors (255 tensores en F32, tal como los guardó el entrenador) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base: un transformer decoder-only denso de 3.212 millones de parámetros con atención causal y tokenizador de Llama 3.2. No hay innovaciones arquitectónicas propias; el autor no modifica la estructura, solo los pesos y la plantilla de chat. La única alteración declarada sobre los archivos del modelo base es la plantilla de chat, donde la fecha actual se fija al 26 de julio de 2024 en lugar de usar `strftime_now`.
+El modelo parte de Llama-3.2-3B-Instruct (revisión `0cb88a4f764b7a12671c53f0838cd831a0843b95`), un transformer decoder-only de 3,21 mil millones de parámetros, y aplica ajuste fino supervisado de parámetros completos mediante clonación de comportamiento sobre pares (prompt, respuesta). El entrenamiento usó `verl` (`fsdp_sft_trainer`, commit `20bd331`, fsdp2) con AdamW, learning rate pico de 1e-05, betas [0.9, 0.95], weight decay 0.01, gradient clipping 1 y un calendario cosine con warm-up lineal del 10% (5 pasos) sobre un total de 50 pasos.
 
-El entrenamiento consistió en SFT de parámetros completos (no LoRA) sobre trayectorias expertas recogidas por el autor exclusivamente en los objetivos de entrenamiento de ALFWorld. Hiperparámetros declarados: learning rate 1e-5, batch global 64, longitud máxima de secuencia 1280, 1 época sobre 200 partidas expertas (50 pasos globales). El checkpoint publicado corresponde al paso global 30. Los pesos se guardaron tal cual se entrenaron, en fp32, sin conversión posterior. No se menciona RLHF, DPO ni ningún otro ajuste de preferencias; el propio autor describe el modelo como un punto de partida de behavior cloning para RL.
+El conjunto de datos `alf_sft_hc_n200` contiene 3254 filas de entrenamiento de ALFWorld. El calendario define 1 época de 50 pasos con batch global de 64 filas (micro-batch 4 en 1 GPU) y longitud máxima de 1280 tokens. El checkpoint publicado corresponde al paso 18 de 50 (0,36 épocas), con semilla de entrenamiento 1. La plantilla de chat fija la fecha "Today Date" al 26 de julio de 2024 en lugar de usar `strftime_now`. No se aplicaron RLHF ni DPO; el ajuste es puramente supervisado y se detuvo de forma intencionada antes de completar el calendario.
 
 ## Capacidades
 
-- Generación de texto conversacional y de instrucciones, heredada del modelo base Llama-3.2-3B-Instruct.
-- Ejecución de tareas de agente en entornos textuales estilo ALFWorld: interpretación de observaciones, selección de acciones (ir a, coger, examinar, usar, etc.) y seguimiento de objetivos multi-paso.
-- Razonamiento secuencial corto orientado a la resolución de tareas domésticas simuladas.
-- Soporte de plantilla de chat de Llama 3.2 (chat_template.jinja incluida).
-- Compatibilidad con text-generation-inference y endpoints_compatible, según los tags del repo.
-- Tool calling y function calling: no disponible de forma explícita en la información proporcionada.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Capacidades multilingües específicas: no documentadas.
-- Modo "thinking" o razonamiento extendido: no disponible.
+- Generación de texto conversacional multi-turno orientada a la ejecución de acciones en ALFWorld.
+- Razonamiento procedimental y planificación de pasos dentro de un entorno de texto con acciones discretas (ir a, coger, examinar, usar, etc.).
+- Clonación de comportamiento de trayectorias expertas: imita la política de las demostraciones de `alf_sft_hc_n200`.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-step: sí, es su propósito principal; episodios de hasta 50 acciones por evaluación.
+- Capacidades multilingües: no declaradas en la model card.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigación en agentes textuales sobre ALFWorld: usar el modelo como política inicial en experimentos de planificación y ejecución de tareas domésticas simuladas, aprovechando su tasa de éxito del 73,3% en dev-set como referencia de partida.
-- Inicialización para RL: el autor lo publica explícitamente como checkpoint de behavior cloning previo a un entrenamiento con refuerzo; encaja como política base en pipelines de RL sobre entornos textuales.
-- Reproducción de experimentos: al documentar hiperparámetros, dataset interno, paso global y hashes sha256 de cada archivo, permite replicar o auditar el proceso de SFT.
-- Evaluación de técnicas de SFT en modelos pequeños: sirve como caso controlado de ajuste completo de un modelo de 3B sobre un dataset reducido (200 partidas) para estudiar sobreajuste y generalización (valid_seen frente a valid_unseen).
-- Generación de trayectorias sintéticas: puede emplearse para producir rollouts iniciales que luego se filtren y se usen como datos de entrenamiento en entornos similares a ALFWorld.
-- Estudio de degradación de capacidades generales: comparar su rendimiento en tareas conversacionales frente al modelo base permite medir el coste del ajuste especializado en un modelo de 3B.
-- Prototipado de asistentes de instrucciones para dominios estructurados: su formato de acción y observación puede adaptarse a otros entornos de texto con esquema similar, aunque requerirá nuevo ajuste.
+- Punto de partida para experimentos de RL en agentes: el modelo sirve como política inicial con una tasa de éxito del 13,71%, lo que deja margen para medir la mejora que aporta el RL frente a una política saturada.
+- Reproducción de estudios de selección de checkpoints: permite replicar el escaneo de pasos (5, 10, 15, 16, 17, 18, 19, 20, 25, 30, 35) y contrastar las tasas de éxito publicadas.
+- Investigación en clonación de comportamiento: útil para analizar cómo evoluciona la imitación de trayectorias expertas con muy pocos pasos de optimizador.
+- Evaluación de entornos de agente en texto: sirve como baseline de referencia en ALFWorld `valid_seen` y `valid_unseen` con protocolo de muestreo fijo (temperatura 0,4, top-p 1).
+- Estudio comparativo entre modelos base: al existir checkpoints equivalentes para Phi-4-mini-instruct y Llama-3.1-8B-Instruct, permite comparar el efecto del tamaño y la familia del modelo base en la misma tarea.
+- Docencia y divulgación sobre pipelines de SFT: el registro detallado de hiperparámetros, semillas y criterios de selección lo convierte en un ejemplo didáctico de trazabilidad experimental.
+- Generación de datos sintéticos de trayectorias: puede emplearse para producir rollouts iniciales que luego se filtren o se corrijan antes de usarlos en entrenamiento posterior.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| ALFWorld valid_seen | 76,8% success rate | Media de 4 semillas de muestreo |
-| ALFWorld valid_unseen | 69,8% success rate | Media de 4 semillas de muestreo |
-| ALFWorld dev-set (media) | 73,3% success rate | Media de valid_seen y valid_unseen |
+Los únicos resultados publicados son las tasas de éxito en validación de ALFWorld (media de `valid_seen` con 140 juegos y `valid_unseen` con 134 juegos, 274 ítems por semilla, episodios de hasta 50 acciones, muestreo vLLM con temperatura 0,4, top-p 1, sin top-k).
 
-No se han publicado resultados de benchmarks en la información disponible para MMLU, HumanEval, GSM8K ni otras pruebas de propósito general.
+| Semilla de muestreo | Aciertos | Tasa de éxito |
+|---|---:|---:|
+| 0 | 24/140 + 16/134 | 14,54% |
+| 1 | 19/140 + 15/134 | 12,38% |
+| 2 | 22/140 + 17/134 | 14,20% |
+| Media | | 13,71% |
+
+Evolución por paso de optimizador (semilla 0):
+
+| Paso | Tasa de éxito (semilla 0) | Media semillas 0, 1, 2 |
+|---:|---:|---:|
+| 5 | 1,07% | |
+| 10 | 3,26% | |
+| 15 | 6,88% | |
+| 16 | 5,05% | |
+| 17 | 8,37% | |
+| 18 (este checkpoint) | 14,54% | 13,71% |
+| 19 | 45,86% | 42,92% |
+| 20 | 59,41% | |
+| 25 | 46,14% | |
+| 30 | 72,87% | |
+| 35 | 69,30% | |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en fp32: aproximadamente 12,9 GB solo para pesos (3.212.749.824 parámetros × 4 bytes), más overhead de activaciones y caché KV; el repo ocupa 14,4 GB.
-- VRAM estimada en bf16/fp16: aproximadamente 6,4 GB para pesos, más activaciones.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 3,2 GB para pesos.
-- VRAM estimada en cuantización de 4 bits: aproximadamente 1,6 GB para pesos.
-- GPU recomendadas: A100 40 GB u H100 para entrenamiento o inferencia en fp32 sin compromisos; RTX 4090 (24 GB) o RTX 3090 (24 GB) suficientes para inferencia en fp32 o bf16.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más usando bf16, y en 4-6 GB con cuantización de 4 bits (aunque no se publican pesos GGUF; habría que generarlos).
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; llama.cpp, Ollama o vLLM no están documentados en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en F32: aproximadamente 12,9 GB solo para pesos (3,21 mil millones de parámetros × 4 bytes), más overhead de activaciones y caché KV.
+- VRAM estimada en BF16/FP16: unos 6,4 GB para pesos; en cuantización de 8 bits, unos 3,2 GB; en 4 bits, unos 1,6 GB (estimaciones teóricas, no verificadas en la model card).
+- GPU recomendadas: A100, H100 o L40S para evaluación a gran escala con vLLM; RTX 4090, RTX 3090 o RTX 4080 para inferencia en FP16.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en FP16 y en 4-6 GB con cuantización, aunque los pesos publicados están en F32 y requieren conversión previa.
+- Opciones de despliegue: transformers (librería declarada), vLLM (usado en la evaluación del autor), text-generation-inference (tag `text-generation-inference`), llama.cpp y Ollama mediante conversión a GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Llama-3.2-3B-Instruct-SFT-ALFWorld | 3.212.749.824 | no disponible | Agente ALFWorld (SFT) | Llama 3.2 Community | Hugging Face, 0 descargas |
-| meta-llama/Llama-3.2-3B-Instruct | 3.212.749.824 | 128k tokens (según el modelo base) | Conversacional general | Llama 3.2 Community | Hugging Face, ampliamente usado |
-| Alternativas específicas de ALFWorld | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Pasos SFT | Épocas | Éxito en validación (media de 3 semillas) | Licencia |
+|---|---:|---:|---:|---:|---|
+| Llama-3.2-3B-Instruct-SFT-ALFWorld (este) | 3,21B | 18 | 0,36 | 13,71% | llama3.2 |
+| Phi-4-mini-instruct-SFT-ALFWorld | no disponible | 20 | 0,40 | 18,51% | no disponible |
+| Llama-3.1-8B-Instruct-SFT-ALFWorld | no disponible | 15 | 0,30 | 21,19% | no disponible |
+| Llama-3.2-3B-Instruct-SFT-WebShop | 3,21B | 25 | 0,17 | 27,17% (WebShop) | llama3.2 |
+| Phi-4-mini-instruct-SFT-WebShop | no disponible | 30 | 0,20 | 28,87% (WebShop) | no disponible |
 
-La comparación directa con otros ajustes de ALFWorld no está disponible en la información proporcionada. Frente al modelo base, la diferencia principal es la especialización: el SFT mejora el comportamiento en ALFWorld a costa de capacidad conversacional general, y no se han publicado métricas de esa degradación.
+Las tasas de éxito de WebShop no son directamente comparables con las de ALFWorld por tratarse de entornos distintos. El modelo base sin ajuste no se reporta en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado: el ajuste se hizo solo sobre objetivos de entrenamiento de ALFWorld; fuera de ese entorno o de esquemas de acción similares, el rendimiento caerá respecto al modelo base.
-- Riesgo de sobreajuste: 1 época sobre 200 partidas expertas con ajuste completo de 3B parámetros es un régimen propenso a memorizar trayectorias; la brecha valid_seen (76,8%) frente a valid_unseen (69,8%) sugiere cierta pérdida de generalización.
-- Checkpoint intermedio: se publica el paso global 30 de 50, no el modelo final del run; puede no ser el punto óptimo.
-- Pesos en fp32: el repo ocupa 14,4 GB y el campo `dtype` de `config.json` indica `bfloat16` mientras los tensores son F32; conviene verificar la conversión al cargar para evitar consumo de memoria inesperado.
-- Plantilla de chat modificada: la fecha se fija al 26 de julio de 2024, lo que puede afectar a tareas sensibles a la fecha actual.
-- Sesgos y alucinaciones: no se documentan sesgos específicos; al heredar el modelo base, arrastra los sesgos de sus datos de preentrenamiento. En tareas de agente, el riesgo principal es la generación de acciones inválidas o bucles, no la alucinación factual clásica.
-- Idiomas: no se declaran idiomas soportados; el entrenamiento en ALFWorld es en inglés, por lo que el uso en castellano no está validado.
-- Licencia: Llama 3.2 Community License impone restricciones de uso (incluida la política de uso aceptable en USE_POLICY.md) y obligaciones de atribución; revisar antes de uso comercial.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni validación externa.
+- Checkpoint deliberadamente incompleto: solo 18 de 50 pasos de optimizador (0,36 épocas); no es un SFT finalizado y su rendimiento está muy por debajo del de pasos posteriores (el paso 30 alcanza el 72,87%).
+- Tasa de éxito baja: 13,71% de media, por debajo de la banda objetivo del 20-30% que el estudio pretendía; no es adecuado como agente autónomo en producción.
+- Sesgos conocidos: no documentados en la model card; hereda los del modelo base Llama-3.2-3B-Instruct.
+- Riesgo de alucinación: alto en tareas fuera de ALFWorld, ya que el ajuste está especializado en un entorno concreto y con vocabulario de acciones cerrado.
+- Limitaciones de contexto: longitud máxima de entrenamiento de 1280 tokens; no se declara el contexto nativo del modelo base en la información disponible.
+- Limitaciones de idioma: la model card no declara idiomas soportados; el entrenamiento se realizó sobre datos de ALFWorld, presumiblemente en inglés.
+- Restricciones de licencia: licencia llama3.2, que impone condiciones de uso comercial y obligaciones de atribución ("Built with Llama"); revisar los términos antes de cualquier despliegue.
+- Formato de pesos en F32: el repositorio ocupa 14,4 GB y requiere conversión a BF16 o cuantización para un uso eficiente en GPU de consumo.
+- Fecha de la plantilla de chat fijada al 26 de julio de 2024: puede afectar a la coherencia temporal en conversaciones que dependan de la fecha actual.
+- Trazabilidad limitada: 131 descargas y 0 likes en el momento de la consulta; sin validación independiente por parte de terceros.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wayne-SFT/Llama-3.2-3B-Instruct-SFT-ALFWorld
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
-- Licencia del modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct/blob/main/LICENSE.txt
-- Política de uso del modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct/blob/main/USE_POLICY.md
-- Paper de ALFWorld: no disponible en la información proporcionada
-- Repositorio o demo del autor: no disponible en la información proporcionada
+- Checkpoint equivalente para Phi-4-mini-instruct en ALFWorld: https://huggingface.co/wayne-SFT/Phi-4-mini-instruct-SFT-ALFWorld
+- Checkpoint equivalente para Llama-3.1-8B-Instruct en ALFWorld: https://huggingface.co/wayne-SFT/Llama-3.1-8B-Instruct-SFT-ALFWorld
+- Checkpoint equivalente para Llama-3.2-3B-Instruct en WebShop: https://huggingface.co/wayne-SFT/Llama-3.2-3B-Instruct-SFT-WebShop
+- Checkpoint equivalente para Phi-4-mini-instruct en WebShop: https://huggingface.co/wayne-SFT/Phi-4-mini-instruct-SFT-WebShop
+- Repositorio de verl (framework de entrenamiento): https://github.com/volcengine/verl
+- Paper de ALFWorld: https://arxiv.org/abs/2010.03768
+- Paper de WebShop: https://arxiv.org/abs/2207.01206

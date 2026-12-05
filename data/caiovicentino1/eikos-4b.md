@@ -2,106 +2,95 @@
 
 ## Resumen
 
-Eikos-4B es un modelo abierto de decisiones tipadas (*typed decisions*) desarrollado por el usuario caiovicentino1 mediante fine-tuning sobre Qwen/Qwen3.5-4B. No genera texto en el momento de la decisión: responde, en una única pasada hacia delante, preguntas cerradas sobre un estado o evidencia dados, y devuelve la distribución de probabilidad completa sobre un conjunto acotado de opciones junto con un valor de confianza que permite abstenerse por debajo de un umbral. Admite tres tipos de pregunta: `noul`/`boolean` (sí/no con probabilidad), `choice` (una entre N opciones) y `score` (niveles ordinales).
+Eikos-4B es un modelo de decisión tipada (typed-decision) desarrollado por caiovicentino1, afinado a partir de Qwen/Qwen3.5-4B. A diferencia de un modelo generativo convencional, Eikos-4B no produce texto en el momento de la decisión: recibe un estado (evidencia), una pregunta con criterio y un conjunto acotado de opciones etiquetadas, y devuelve en un único forward pass una distribución de probabilidad calibrada sobre esas opciones, junto con un valor de confianza que permite al llamador abstenerse por debajo de un umbral.
 
-El foco declarado es finanzas globales, trading y *trade finance*: aplicación de reglas, políticas y libros normativos a un caso concreto (límites de orden, margen, *wash sales*, bandas de precio, límites de pago, KYC/AML, políticas de préstamo, créditos documentarios, mapeo de etapas Incoterms®, IVA/GST), sentimiento financiero a nivel de entidad, verificación de respuestas sobre tablas financieras y comprobaciones temporales y numéricas. El propio autor delimita el alcance: aplica reglas a los hechos que recibe y no predice precios.
+El modelo está orientado a finanzas globales, trading y trade finance: aplicación de reglas y políticas (límites de órdenes, márgenes, wash sales, bandas de precio, KYC/AML, políticas de préstamo, créditos documentarios, Incoterms, IVA/GST), sentimiento financiero a nivel de entidad y verificación de respuestas sobre tablas financieras. Soporta tres tipos de pregunta: booleana (sí/no con probabilidad), elección entre N opciones y score ordinal.
 
-El checkpoint tiene 4.659.865.088 parámetros y un repositorio de 9,3 GB en safetensors, con licencia MIT e idiomas de entrenamiento inglés y portugués (el español se reserva íntegramente como prueba *zero-shot*). La familia anunciada incluye además Eikos-27B y builds FP8 e INT4. La arquitectura base es `qwen3_5` y las notas de despliegue la describen como híbrida (*Gated DeltaNet*); la configuración de servicio recomendada usa 16.384 tokens de longitud máxima, mientras que los dossiers de entrenamiento de contexto largo cubren de 6.000 a 32.000 tokens. Su interés práctico está en ofrecer un componente de decisión calibrado y autocontenido, desplegable sin adaptadores ni APIs externas.
+Su relevancia radica en el enfoque: sustituye la generación libre por una lectura restringida de logits sobre las letras de las opciones, lo que da salidas estructuradas y auditables, con hasta 100 opciones en un solo paso. Se distribuye como checkpoint único en el layout oficial de Qwen, sin adaptadores ni API externa, bajo licencia MIT, y con soporte para vLLM, transformers y Apple Silicon.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con fine-tuning sobre `qwen3_5`; las notas de despliegue la describen como híbrida (Gated DeltaNet). No es MoE |
-| Parametros totales | 4.659.865.088 (4,66 B) |
-| Parametros activos | No aplica (modelo no MoE) |
-| Longitud de contexto | 16.384 tokens en la configuración de servicio recomendada (`--max-model-len 16384`); dossiers de entrenamiento de 6.000 a 32.000 tokens. Máximo nativo del modelo: no disponible |
-| Tipos de cuantizacion | Checkpoint publicado en bfloat16 (repositorio de 9,3 GB); la familia anuncia builds FP8 e INT4. Builds MLX pendientes de validación |
-| Idiomas soportados | Inglés y portugués (entrenamiento). Español excluido por completo y usado como prueba zero-shot. Otros idiomas: no disponible |
+| Arquitectura | Transformer híbrido con Gated DeltaNet (base Qwen3.5-4B), lectura de logits restringida a etiquetas de opción |
+| Parametros totales | 4.659.865.088 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 16.384 tokens por defecto en el serving vLLM (`--max-model-len 16384`); entrenado con dossiers de 6k–32k tokens |
+| Tipos de cuantizacion | FP8 e INT4 para GPU; MLX 8-bit y 4-bit para Apple Silicon (builds publicados por el autor) |
+| Idiomas soportados | Inglés y portugués (entrenados); español retenido por completo como test zero-shot |
 | Licencia | MIT |
-| Formato de pesos | safetensors (layout oficial de Qwen, sin adaptadores) |
-| Modelo base | Qwen/Qwen3.5-4B (relación: finetune) |
-| Tipo de tarea declarado | text-classification / image-text-to-text (etiquetas de Hugging Face) |
-| Dataset de entrenamiento | caiovicentino1/eikos-decisions |
-| Tamaño del repositorio | 9,3 GB |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación / actualización | 2026-09-23 / 2026-09-24 |
+| Formato de pesos | safetensors (layout oficial Qwen, sin adaptadores) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B y se distribuye como un único checkpoint autocontenido en el layout oficial de Qwen, sin adaptadores LoRA, sin LLM externo y sin API. Las advertencias de despliegue lo sitúan como una arquitectura híbrida (Gated DeltaNet), lo que obliga a usar vLLM ≥ 0.30.0 con `--mamba-cache-mode all` y caché de prefijo para obtener resultados correctos cuando se procesan por lotes varias peticiones largas. La inferencia consiste en un prompt estructurado en formato SemIf (estado, pregunta y opciones etiquetadas con letras), seguido de una lectura de los logits del siguiente token restringida a las letras de las opciones y un softmax con temperatura fija (T = 1 por defecto). No hay decodificación generativa en el momento de la decisión.
+Eikos-4B parte de Qwen3.5-4B, un transformer híbrido que combina atención con Gated DeltaNet, lo que explica la necesidad de vLLM ≥ 0.30.0 para un batcheado correcto (con vLLM 0.11 se midieron caídas de 3 a 6 puntos en ítems largos con documento compartido). Sobre esa base se añade un mecanismo de readout: el prompt estructurado en formato SemIf contiene estado, criterio y opciones etiquetadas de A a Z y luego AA, AB, etc. (cada etiqueta un único token); el modelo lee los logits del siguiente token solo sobre esas etiquetas y aplica un softmax con temperatura fija (T = 1 por defecto) para obtener la distribución. Hasta 100 opciones se resuelven en el mismo forward pass; por encima de ese umbral el 4B rinde mejor mediante un torneo cuya ronda final es un único paso.
 
-El entrenamiento es una destilación desde un profesor fuerte, GLM-5.3-Flash con esfuerzo de razonamiento máximo, sobre cuatro familias de datos: ítems de decisión generados y etiquetados a ciegas, ítems exactos programáticos, reglas composicionales y dossiers de contexto largo (6.000-32.000 tokens). Se usaron tres señales solo durante el entrenamiento, todas desactivadas en inferencia: entropía cruzada suave contra las probabilidades del profesor con permutación del orden de las opciones, una pérdida auxiliar sobre una rationale corta que explica la respuesta correcta y consistencia de vista inglés↔portugués (el mismo ítem en dos idiomas debe dar la misma respuesta). El 4B publicado es una media de pesos (*model soup*) de dos fine-tunes que comparten datos y semilla: uno con consistencia de vista y otro que añade además un objetivo latente ligero de estilo JEPA (peso 0,2: invariancia de vista en capas intermedias, predicción latente de la rationale y una cabeza de energía estado-opción). La media ganó en el conjunto de desarrollo interno y en las familias, temas e idiomas reservados.
+El entrenamiento es por destilación desde un profesor fuerte (GLM-5.3-Flash con máximo esfuerzo de razonamiento) sobre ítems de decisión generados y etiquetados a ciegas, ítems programáticos exactos, reglas composicionales y dossiers de contexto largo. Se usan señales solo de entrenamiento, desactivadas en inferencia: entropía cruzada suave contra las probabilidades del profesor con permutación del orden de opciones, una pérdida auxiliar sobre la rationale corta del ítem y consistencia de vista EN↔PT (el mismo ítem en dos idiomas debe dar la misma respuesta). El checkpoint publicado es un model soup (promedio de pesos) de dos fine-tunes con datos y semilla comunes: uno con consistencia de vista y otro que añade un objetivo latente estilo JEPA (peso 0.2: invarianza de vista en capas medias, predicción latente de rationale y una cabeza de energía estado–opción).
 
 ## Capacidades
 
-- Decisión tipada en una sola pasada: `noul`/`boolean` (probabilidad de "sí"), `choice` (una de N opciones) y `score` (niveles ordinales, con valor esperado).
-- Salida calibrada: distribución de probabilidad completa más un valor de confianza por pregunta, lo que permite abstención por umbral en el lado del llamador.
-- Aplicación de reglas, políticas y libros normativos a un caso: límites de orden, margen, *wash sales*, bandas de precio, límites de pago, KYC/AML, políticas de préstamo, créditos documentarios, mapeo de etapas Incoterms® e IVA/GST.
+- Decisión tipada en un solo forward pass con distribución de probabilidad completa y valor de confianza.
+- Tres tipos de pregunta: booleana (sí/no con probabilidad), elección entre N opciones y score ordinal.
+- Aplicación de reglas, políticas y rulebooks a casos concretos: límites de órdenes, margen, wash sales, bandas de precio, límites de pago, KYC/AML, políticas de préstamo, créditos documentarios, mapeo de etapas de Incoterms y IVA/GST.
 - Sentimiento financiero a nivel de entidad y verificación de respuestas sobre tablas financieras.
-- Comprobaciones temporales y numéricas dentro del estado proporcionado.
-- Procesamiento conjunto de varias preguntas sobre el mismo estado en una sola pasada, con la evidencia compartida procesada una vez mediante caché de prefijo.
-- Sesiones de agente con estado incremental y caché (el modelo card describe este modo de uso; el ejemplo completo aparece truncado en la información disponible).
-- API HTTP compatible con TypeSafe en `/v1/systemone`, con un objeto `state` y un mapa de `questions`.
-- Multilingüe limitado a inglés y portugués, con consistencia de vista entre ambos idiomas forzada durante el entrenamiento.
-- No soporta, según la documentación disponible: generación de texto libre en el momento de la decisión, predicción de precios, *tool calling*, visión, audio ni modo de razonamiento explícito.
+- Comprobaciones temporales y numéricas.
+- Lectura de imágenes zero-shot (serve v1.3): capturas de pantalla, gráficos, documentos y fotos, a través del codificador visual del modelo base, con el mismo readout de un paso en builds GPU con vLLM.
+- Capacidades multilingües limitadas a inglés y portugués en entrenamiento; español solo como prueba zero-shot.
+- Abstención controlada por umbral de confianza en el lado del llamador.
+- No soporta tool calling ni generación de texto libre en el momento de la decisión (la model card declara `inference: false` en el repo y el diseño excluye la generación en ese punto).
 
 ## Casos de uso
 
-- Cumplimiento de límites de orden en mesas de trading: el modelo recibe el ticket y el texto de la regla (por ejemplo, "una orden no puede superar el 50 % del patrimonio sin aprobación escrita") y devuelve, con probabilidad y confianza, si la orden puede ejecutarse y qué acción debe tomar la mesa (ejecutar, pedir aprobación, reducir tamaño o rechazar).
-- Triaje KYC/AML y políticas de préstamo: a partir de un expediente con hechos y criterios regulatorios, clasifica el caso en niveles ordinales de riesgo (`low`, `moderate`, `high`, `critical`) con valor esperado, lo que permite priorizar revisiones humanas por encima de un umbral de confianza.
-- Créditos documentarios y Incoterms®: mapea el estadio del contrato o de la carta de crédito a la etapa correspondiente y verifica condiciones documentales, una tarea de regla cerrada donde la calibración importa más que la fluidez del texto.
-- Sentimiento financiero a nivel de entidad: clasifica el tono de noticias o informes sobre una entidad concreta como una decisión tipada, integrándolo en agregadores que necesitan probabilidades y no texto libre.
-- Verificación de respuestas sobre tablas financieras: comprueba si una afirmación numérica o temporal se sostiene sobre los datos de una tabla dada, útil como capa de control en pipelines de extracción documental.
-- Automatización de tareas fiscales (IVA/GST): aplica reglas impositivas declaradas a un caso concreto para decidir el tratamiento aplicable en cada línea, manteniendo la decisión auditable gracias a la distribución de probabilidad devuelta.
-- Agentes con estado incremental: en sesiones donde el expediente crece por turnos, la caché de prefijo evita reprocesar el estado completo en cada pregunta, de modo que el modelo puede actuar como evaluador de reglas dentro de un bucle de agente.
+- Cumplimiento de límites de órdenes en mesas de trading: se introduce el ticket, el patrimonio y la regla aplicable (por ejemplo, "una orden no puede superar el 50% del patrimonio sin aprobación por escrito") y el modelo devuelve la probabilidad de que la orden cumpla o incumpla, con confianza para escalar a revisión humana.
+- Triaje KYC/AML: dado un expediente de cliente y un conjunto de políticas, el modelo evalúa cada criterio como pregunta booleana o de elección y produce una distribución sobre el resultado (aprobado, revisión, rechazado) en un solo paso.
+- Verificación de respuestas sobre tablas financieras: se pasa la tabla como estado y una afirmación numérica como pregunta; el modelo puntúa la veracidad y permite descartar respuestas no soportadas antes de publicarlas.
+- Mapeo de etapas de Incoterms y créditos documentarios: clasificación de documentos comerciales en etapas normalizadas mediante preguntas de elección con etiquetas acotadas, útil para automatizar la revisión de cartas de crédito.
+- Sentimiento financiero a nivel de entidad: extracción de la polaridad sobre una entidad concreta en un texto o informe, con score ordinal y confianza, para alimentar pipelines de señalización.
+- Agentes con sesiones largas sobre el mismo estado: con prefix caching en vLLM se pueden lanzar muchas preguntas sobre un mismo dossier (hasta 16k tokens) sin recalcular el prefijo, lo que abarata la evaluación masiva de reglas.
+- Lectura de documentos escaneados o capturas: en serve v1.3, el modelo procesa imágenes de documentos y gráficos y responde la misma pregunta tipada sin pipeline OCR separado.
+- Despliegue en Apple Silicon para prototipado: builds MLX de 8 y 4 bits permiten probar el flujo de decisión en un portátil antes de pasar a GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numericos en la informacion disponible. El autor indica expresamente que las cifras que acompañan al lanzamiento proceden de su propio harness de evaluación y que el envío a la tabla de clasificación oficial de JevBench está pendiente.
-
-La información disponible solo describe cualitativamente la figura `assets/eikos_launch.png`, que representa precisión en la parte difícil de JevBench y error cuando el modelo se muestra al menos un 90 % seguro y el contexto es largo, comparando a Eikos con "Jev" y "Laya". No se incluyen los valores.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona evaluaciones propias con su harness interno (JevBench hard accuracy, error con al menos 90% de confianza y contexto largo, frente a Jev y Laya) y solicitudes de ejecución oficial de JevBench para este modelo y para Eikos-27B-FP8, pero no se incluyen cifras numéricas en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (estimación propia a partir del tamaño del checkpoint, no confirmada por el autor): unos 9,3 GB solo para pesos en bfloat16, más caché KV y de prefijo para contextos de hasta 16.384 tokens.
-- Builds anunciados: FP8 (en torno a 5 GB de pesos) e INT4 (en torno a 2,5-3 GB), ambos mencionados para Eikos-4B y Eikos-27B.
-- GPU de consumo: RTX 4090 o RTX 3090 (24 GB) ejecutan el checkpoint bfloat16 con holgura; tarjetas de 16 GB (RTX 4080/4060 Ti 16 GB) son viables en FP8/INT4; 12 GB solo con INT4 y contexto reducido.
-- GPU de centro de datos: A100 40/80 GB y H100 para lotes grandes y contextos de 16.384 tokens con caché de prefijo.
-- Apple Silicon: soporte vía MLX o MPS; los builds MLX están anunciados pero pendientes de validación en el momento de la información disponible.
-- Despliegue: vLLM ≥ 0.30.0 es obligatorio (`--served-model-name decider`, `--enable-prefix-caching`, `--mamba-cache-mode all`, `--logprobs-mode processed_logprobs`, `--max-logprobs 32`, `--dtype bfloat16`, `--max-model-len 16384`), más un servidor `serve.py` que expone la API compatible con TypeSafe. También PyTorch/transformers, MLX y MPS.
-- Sin soporte documentado para llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: en bfloat16, los 4.659.865.088 parámetros ocupan aproximadamente 9,3 GB de pesos, más overhead de caché KV y del bloque híbrido; el repo pesa 9,3 GB. Los builds FP8 e INT4 reducen el peso a aproximadamente la mitad y a un cuarto, respectivamente.
+- GPU recomendadas: A100 40/80 GB, H100 y GPUs de 24 GB en adelante para bfloat16; el autor menciona que un build de 27B deja poco espacio en una GPU de 80–96 GB con `--max-num-seqs 64`, lo que da idea de la presión de caché híbrida en producción.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) con bfloat16 o cuantizado; en GPUs de 16 GB conviene usar INT4 o MLX.
+- Opciones de despliegue: vLLM ≥ 0.30.0 con `--enable-prefix-caching --mamba-cache-mode align --logprobs-mode processed_logprobs --max-logprobs 600 --dtype bfloat16 --max-model-len 16384 --max-num-seqs 64`; PyTorch/transformers; Apple Silicon vía MLX o MPS. El repo incluye `serve_vllm.sh` y `serve.py` (API compatible con TypeSafe en el puerto 8000).
+- Latencia y throughput: no disponible en la información proporcionada. El diseño de un solo forward pass con prefix caching reduce el coste por pregunta cuando muchas consultas comparten estado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Eikos-4B | 4,66 B | 16.384 tokens en la configuración de servicio recomendada | Decisión tipada calibrada (finanzas y trade finance) | MIT | Pesos safetensors en Hugging Face; FP8, INT4 y 27B anunciados |
-| Qwen/Qwen3.5-4B (modelo base) | No disponible en la información proporcionada | No disponible | Generación de texto general | No disponible | Modelo base sobre el que se hace fine-tuning |
-| Eikos-27B (misma familia) | 27 B (según el autor) | No disponible | Igual que Eikos-4B | MIT (según el autor) | Anunciado, no detallado |
-| "Jev" y "Laya" | No disponible | No disponible | Aparecen como referencia en la figura comparativa del autor | No disponible | No disponible |
+| Eikos-4B | 4,66B | 16.384 (serving) | Decisión tipada con distribución calibrada, finanzas | MIT | Hugging Face, demo ZeroGPU, repo GitHub |
+| Eikos-27B | no disponible | no disponible | Misma familia, mayor tamaño, builds FP8 e INT4 | MIT (según model card) | Hugging Face |
+| Qwen3.5-4B (base) | ~4B | no disponible | Generación de texto e imagen-texto | según Qwen | Hugging Face |
 
-No se dispone de datos suficientes para comparar rendimiento, contexto o licencia frente a alternativas de terceros de la misma categoría: la información proporcionada no incluye cifras de benchmark y los dos sistemas de referencia citados ("Jev" y "Laya") aparecen únicamente nombrados en el gráfico de lanzamiento.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa de rendimiento no está disponible.
 
 ## Limitaciones y advertencias
 
-- Alcance restringido por diseño: aplica reglas a los hechos que recibe y no predice precios ni genera análisis libre; cualquier uso fuera de esa función queda fuera de lo documentado.
-- Riesgo de decisión incorrecta con alta confianza: al no generar texto, el modo de fallo típico no es una alucinación narrativa, sino una probabilidad mal calibrada sobre una opción; el autor recomienda abstenerse por debajo de un umbral, pero no publica curvas de calibración.
-- Idiomas: solo inglés y portugués. El español nunca se usó en entrenamiento y se emplea como prueba zero-shot, por lo que el rendimiento en español no está garantizado ni cuantificado en la información disponible.
-- Dependencia crítica de la versión de vLLM: con versiones anteriores a 0.30.0, agrupar por lotes varias peticiones largas sobre esta arquitectura híbrida (Gated DeltaNet) devuelve respuestas incorrectas; el autor midió caídas de 3 a 6 puntos en ítems largos con documento compartido con vLLM 0.11. Es un riesgo de degradación silenciosa en producción.
-- Entrenamiento por destilación de un profesor (GLM-5.3-Flash) sobre datos en parte generados y etiquetados a ciegas: los sesgos, errores y convenciones del profesor pueden transferirse al estudiante.
-- Ausencia de evaluación independiente: los únicos números citados provienen del harness propio del autor y el envío a JevBench está pendiente; no hay resultados verificados por terceros.
-- Metadatos contradictorios: el front matter de la model card declara `inference: false`, mientras el cuerpo documenta despliegue en vLLM, transformers y MLX. Además, la etiqueta `image-text-to-text` figura en Hugging Face sin que la model card documente ninguna capacidad de visión.
-- Licencia MIT: permite uso comercial y modificación, pero se distribuye sin garantías y sin documentación de uso responsable ni de cumplimiento normativo. En aplicaciones financieras reguladas, la decisión del modelo no sustituye la revisión humana.
-- Adopción nula verificable en el momento de la información disponible: 0 descargas y 0 likes, sin comunidad que haya validado el comportamiento fuera del entorno del autor.
-- Cumplimiento y trazabilidad: la aplicación automática de normativa (KYC/AML, créditos documentarios, IVA/GST) tiene consecuencias legales; se requiere registro de la distribución de probabilidad, del umbral de abstención y de la versión exacta del checkpoint y del motor de inferencia.
+- El modelo aplica reglas a los hechos que recibe; no predice precios ni debe usarse como señal de mercado.
+- No genera texto en el momento de la decisión: no sirve para tareas generativas ni para tool calling en ese punto.
+- Idiomas: solo inglés y portugués entrenados; el español es una prueba zero-shot y su rendimiento no está garantizado.
+- Riesgo de alucinación estructural: aunque la salida es una distribución sobre opciones, la interpretación de la regla y de los hechos depende del prompt; un estado mal formulado produce una decisión mal calibrada.
+- La calibración depende de la temperatura (T = 1 por defecto) y del umbral de abstención elegido por el llamador; sin umbral, el modelo siempre devuelve una opción.
+- Requiere vLLM ≥ 0.30.0 para batcheado correcto en la arquitectura híbrida Gated DeltaNet; versiones anteriores producen respuestas erróneas en lotes largos.
+- El límite de 100 opciones en un solo paso obliga a usar torneos por encima de ese umbral, con coste adicional.
+- El repo declara `inference: false` en la model card, lo que puede afectar a la carga automática en algunas herramientas.
+- Sesgos conocidos: no disponibles en la información proporcionada; al estar entrenado por destilación de un profesor, hereda los sesgos de este y de los datos generados.
+- Uso comercial permitido por licencia MIT, pero la responsabilidad sobre decisiones financieras recae en el integrador; el modelo no sustituye la revisión humana en contextos regulados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/caiovicentino1/Eikos-4B
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/caiovicentino1/eikos-4b-typed-decisions-demo
 - Dataset de entrenamiento: https://huggingface.co/datasets/caiovicentino1/eikos-decisions
 - Repositorio de código: https://github.com/caiovicentino/eikos
+- Issue de JevBench para Eikos-4B: https://github.com/fstandhartinger/jevbench/issues/116
+- Issue de JevBench para Eikos-27B-FP8: https://github.com/fstandhartinger/jevbench/issues/117
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Figura de lanzamiento (JevBench y comparativa con Jev y Laya): https://huggingface.co/caiovicentino1/Eikos-4B/resolve/main/assets/eikos_launch.png
-- Búsqueda web: los resultados devueltos no contienen enlaces relacionados con el modelo, su dataset, su paper ni su repositorio; no se han encontrado referencias externas adicionales.

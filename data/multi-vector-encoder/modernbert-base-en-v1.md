@@ -2,103 +2,105 @@
 
 ## Resumen
 
-ModernBERT-base-en-v1 es un codificador multi-vector (multi-vector encoder) basado en la arquitectura ModernBERT, publicado en Hugging Face por la organización multi-vector-encoder. A diferencia de los modelos de embeddings clásicos, que comprimen cada texto en un único vector, este modelo genera un vector de 128 dimensiones por cada token y puntúa pares consulta-documento mediante late interaction (MaxSim), el enfoque popularizado por ColBERT. Esto permite búsquedas semánticas más precisas, ya que se conserva la granularidad a nivel de token.
+ModernBERT-base-en-v1 es un codificador multi-vector (multi-vector encoder) para recuperación de información basada en late interaction, publicado por el usuario multi-vector-encoder bajo licencia Apache-2.0. El modelo se construye como un merge lineal 50/50 de dos codificadores previos, chungimungi/GLInt y lightonai/LateOn-regularized, mediante el método `MultiVectorEncoder.merge` de la librería sentence-transformers. No es un modelo generativo: su función es transformar consultas y documentos en secuencias de vectores a nivel de token y puntuarlas con MaxSim, el esquema de scoring característico de ColBERT.
 
-El modelo es una fusión lineal al 50/50 de dos modelos parentales, chungimungi/GLInt y lightonai/LateOn-regularized, creada con el método `MultiVectorEncoder.merge` de la librería sentence-transformers. Según el autor, la fusión supera la media de sus padres en 9 de los 13 datasets de NanoBEIR, con un nDCG@10 medio de 0,7061 frente a 0,6996 de GLInt y 0,6979 de LateOn-regularized.
+La arquitectura subyacente es ModernBERT (ModernBertModel) con 149.015.808 parámetros totales y una dimensión de salida de 128 por token. Soporta consultas de hasta 32 tokens y documentos de hasta 8192 tokens, una ventana documental considerablemente mayor que la de sus modelos padre (300 tokens en la configuración original). El modelo está entrenado y orientado exclusivamente al inglés.
 
-Su relevancia práctica radica en la combinación de contexto largo (hasta 8192 tokens para documentos), tamaño contenido (149 millones de parámetros, unos 0,6 GB en safetensors) y licencia Apache-2.0, lo que lo hace adecuado para sistemas de recuperación semántica en inglés que puedan ejecutarse en hardware modesto.
+Su relevancia radica en que demuestra una técnica de bajo coste para mejorar codificadores de recuperación: el merge se realizó con seis líneas de código y unos 12 segundos de ejecución, sin ajuste fino ni evaluación previa de los hiperparámetros. El resultado supera la media de sus dos progenitores en 9 de los 13 conjuntos de NanoBEIR y alcanza un nDCG@10 medio de 0,7061 frente a 0,6996 de GLInt y 0,6979 de LateOn-regularized.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBertModel (codificador multi-vector, late interaction) |
+| Arquitectura | Transformer ModernBERT (ModernBertModel) con cabezas densas y scoring MaxSim (multi-vector, late interaction) |
 | Parametros totales | 149.015.808 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens (documentos); 32 tokens (consultas) |
-| Tipos de cuantizacion | no disponible (pesos en FP, safetensors, 0,6 GB) |
-| Idiomas soportados | Ingles |
+| Longitud de contexto | 8192 tokens de documento; 32 tokens de consulta |
+| Tipos de cuantizacion | no disponible (pesos safetensors; compatible con text-embeddings-inference) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria sentence-transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un codificador multi-vector construido sobre ModernBERT. Tras el backbone transformer, incluye una pila de capas Dense con conexiones residuales (768 → 1536 → 768 → 128, sin sesgos y con activación identidad) que proyecta los embeddings de token a 128 dimensiones. A continuacion, un modulo `MultiVectorMask` elimina los embeddings de signos de puntuacion en los documentos (skiplist), y los vectores de token se normalizan. La puntuacion entre consulta y documento se calcula con MaxSim: para cada token de la consulta se toma el maximo de similitud con los tokens del documento y se suma.
+El modelo es un `MultiVectorEncoder` compuesto por seis módulos en serie: (0) un transformer ModernBERT en modo feature-extraction que devuelve el `last_hidden_state`; (1) una capa densa 768→1536 con residual; (2) una capa densa 1536→768 con residual; (3) una capa densa 768→128 sin bias que proyecta a la dimensión final por token; (4) una `MultiVectorMask` que descarta signos de puntuación en la lista de skiplist para documentos; (5) una normalización de los embeddings de token. La similitud se calcula con MaxSim entre las secuencias de vectores de consulta y documento.
 
-No se ha publicado informacion sobre el entrenamiento original de los modelos parentales (numero de tokens, composicion del dataset o uso de RLHF/DPO). El modelo publicado se obtiene por fusion lineal 50/50 de GLInt y LateOn-regularized mediante `MultiVectorEncoder.merge`; segun el autor, el proceso requirio 6 lineas de codigo y unos 12 segundos de ejecucion, y los ajustes de fusion no se basaron en resultados de evaluacion. Los modelos parentales se evaluaban con documentos de 300 tokens; este modelo amplia el limite a 8192 tokens.
+No hay entrenamiento desde cero ni ajuste fino específico en esta versión: los pesos provienen de un merge lineal 50/50 de GLInt y LateOn-regularized, ambos ya entrenados como codificadores multi-vector. La model card no documenta el volumen de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO, algo esperable en un modelo de recuperación. La innovación técnica destacable es precisamente el procedimiento de merge: fusionar dos codificadores con la misma arquitectura y proyectar la longitud documental de 300 a 8192 tokens sin reentrenamiento, manteniendo o mejorando el nDCG@10 en la mayoría de los conjuntos evaluados.
 
 ## Capacidades
 
-- Generacion de embeddings multi-vector a nivel de token (128 dimensiones por token) para extraccion de caracteristicas.
-- Busqueda semantica con late interaction (MaxSim), con mayor fidelidad que los embeddings de un solo vector.
-- Gestion de documentos largos: hasta 8192 tokens por documento y 32 tokens por consulta.
-- Integracion con la libreria sentence-transformers mediante la clase `MultiVectorEncoder` (metodos `encode_query`, `encode_document` y `similarity`).
-- Compatibilidad con Text Embeddings Inference (TEI) de Hugging Face, segun los tags del repositorio.
-- Soporte exclusivo para texto en ingles; no genera texto ni razona, es un modelo de embeddings.
+- Generación de embeddings multi-vector a nivel de token (128 dimensiones por token) para consultas y documentos.
+- Recuperación semántica mediante late interaction y scoring MaxSim, el esquema de ColBERT.
+- Codificación de documentos largos: hasta 8192 tokens por documento, frente a los 300 tokens de los modelos padre.
+- Codificación de consultas cortas: hasta 32 tokens.
+- Extracción de características (pipeline `feature-extraction`) compatible con text-embeddings-inference y endpoints compatibles.
+- Filtrado de puntuación en documentos mediante skiplist de signos de puntuación.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio: es un codificador de recuperación, no un modelo generativo.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Busqueda semantica en corpus documentales: la late interaction por token permite localizar pasajes relevantes en documentos de hasta 8192 tokens con mayor precision que un embedding unico.
-- Reranking en pipelines RAG: puede actuar como segunda etapa de reordenacion sobre candidatos recuperados con un modelo bi-encoder, mejorando la precision del contexto entregado al LLM.
-- Busqueda en bases de conocimiento tecnicas o legales: el contexto de 8192 tokens permite indexar secciones o clausulas completas sin fragmentacion agresiva.
-- Sistemas de preguntas y respuestas sobre documentacion: las consultas cortas (32 tokens) se comparan token a token con el corpus, capturando coincidencias lexicas y semanticas simultaneamente.
-- Indexacion con almacenamiento comprimido: los vectores de 128 dimensiones por token son mas ligeros que los de ColBERT original, reduciendo el coste de almacenamiento de indices multi-vector.
-- Integracion en servicios de inferencia de embeddings: la compatibilidad con Text Embeddings Inference facilita el despliegue como microservicio de busqueda en produccion.
+- Búsqueda semántica en corpus documentales largos: el modelo puede indexar pasajes de hasta 8192 tokens sin truncar, lo que permite recuperar sobre documentos completos o secciones extensas en lugar de fragmentos de 300 tokens.
+- Motor de recuperación en pipelines RAG: genera embeddings de consulta y documento que se puntúan con MaxSim, adecuado para alimentar un sistema de generación aumentada con recuperación en inglés.
+- Búsqueda de preguntas y respuestas sobre bases de conocimiento: el evaluador NanoBEIR incluye conjuntos como nq y msmarco, donde el modelo obtiene nDCG@10 de 0,8188 y 0,7362 respectivamente, lo que respalda su uso en QA extractiva.
+- Recuperación en dominios especializados: los resultados en fiqa2018 (0,6403) y scidocs (0,4353) indican utilidad en finanzas y literatura científica en inglés.
+- Reordenación (reranking) de resultados: al puntuar pares consulta-documento con MaxSim, puede emplearse como segunda etapa tras un recuperador léxico o denso de primera etapa.
+- Indexación con sentence-transformers y despliegue en text-embeddings-inference: la librería y el tag de compatibilidad permiten integrarlo en servicios de embeddings existentes sin cambiar la infraestructura.
+- Experimentación con técnicas de model merging: sirve como caso reproducible de fusión de codificadores multi-vector con seis líneas de código, útil para equipos que quieran replicar el procedimiento con sus propios modelos.
 
 ## Benchmarks y rendimiento
 
-Resultados de NanoBEIR-en (nDCG@10, evaluacion con `MultiVectorNanoBEIREvaluator`, consultas de 32 tokens y documentos de 8192 tokens; media no ponderada sobre 13 datasets). Los datos publicados cubren 7 de los 13 datasets:
+Evaluación sobre NanoBEIR-en con `MultiVectorNanoBEIREvaluator`, 13 conjuntos, nDCG@10, consulta de 32 tokens y documento de 8192 tokens. Los modelos padre se evaluaron con los mismos prompts y límites de longitud.
 
-| Dataset | ModernBERT-base-en-v1 | GLInt | LateOn-regularized |
+| Dataset | merged-GLInt-LateOn | GLInt | LateOn-regularized |
 |---|---|---|---|
-| msmarco | 0,7362 | 0,7285 | 0,7078 |
-| nq | 0,8188 | 0,8180 | 0,7827 |
-| fiqa2018 | 0,6403 | 0,6260 | 0,6255 |
-| nfcorpus | 0,3938 | 0,3999 | 0,3916 |
-| scidocs | 0,4353 | 0,4355 | 0,4449 |
-| arguana | 0,5884 | 0,5697 | 0,5612 |
-| dbpedia | 0,7039 | 0,7092 | 0,6780 |
-| **Media (13 datasets)** | **0,7061** | **0,6996** | **0,6979** |
+| msmarco | 0,736155 | 0,728477 | 0,707793 |
+| nq | 0,818848 | 0,818032 | 0,782732 |
+| fiqa2018 | 0,640317 | 0,625973 | 0,625546 |
+| nfcorpus | 0,393756 | 0,399912 | 0,391630 |
+| scidocs | 0,435285 | 0,435472 | 0,444901 |
+| arguana | 0,588440 | 0,569680 | 0,561172 |
+| dbpedia | 0,703868 | 0,709176 | 0,678083 |
 
-El modelo fusionado supera la media de ambos padres y gana en 9 de los 13 datasets, incluyendo 5 donde supera a ambos.
+Media no ponderada de nDCG@10: 0,7061 para el modelo fusionado, 0,6996 para GLInt y 0,6979 para LateOn-regularized. La model card indica que el modelo supera la media de sus padres en 9 de los 13 conjuntos y a ambos en 5. La tabla proporcionada solo incluye 7 de los 13 conjuntos; los 6 restantes no están disponibles en la información facilitada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,6 GB para los pesos en FP32/FP16, mas la memoria de activaciones; del orden de 1-2 GB en la practica para lotes moderados (estimacion, no dato publicado).
-- GPU recomendadas: cualquier GPU moderna es suficiente dado el tamano del modelo; una RTX 3060 o superior sobra con creces. No requiere A100 ni H100.
-- Cabe con holgura en GPU de consumo: si, en practicamente cualquier GPU con 4 GB de VRAM o mas; tambien es viable su ejecucion en CPU gracias a su tamano contenido.
-- Opciones de despliegue: sentence-transformers (clase `MultiVectorEncoder`), Text Embeddings Inference (TEI) y Hugging Face Inference Endpoints (tag `endpoints_compatible`). No consta soporte para llama.cpp ni Ollama al ser un modelo de embeddings basado en safetensors.
-- Latencia y throughput: no disponibles; al ser un encoder de 149M de parametros con late interaction, la latencia por consulta deberia ser baja, aunque el calculo MaxSim sobre documentos largos incrementa el coste frente a un bi-encoder clasico.
+- VRAM estimada para inferencia: con 149 millones de parámetros en fp16, los pesos ocupan aproximadamente 0,3 GB; en fp32, unos 0,6 GB. El repositorio completo pesa 0,6 GB.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre para los pesos; una RTX 4090, A100 o H100 ofrece margen sobrado y mayor throughput en indexación por lotes.
+- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más, incluidas GTX 1650, RTX 3050, RTX 4060 y superiores.
+- Opciones de despliegue: sentence-transformers (librería nativa), text-embeddings-inference (tag de compatibilidad en el repo) y endpoints compatibles. No se documenta soporte GGUF ni llama.cpp en la información disponible.
+- Latencia y throughput: no disponibles. El coste computacional es bajo por el tamaño del modelo, pero la codificación de documentos de 8192 tokens incrementa el número de tokens procesados por documento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto (docs) | Dimension | Licencia |
+| Modelo | Parametros | Contexto documento | nDCG@10 medio NanoBEIR | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ModernBERT-base-en-v1 | Multi-vector (MaxSim) | 149M | 8192 tokens | 128/token | Apache-2.0 |
-| chungimungi/GLInt (parental) | Multi-vector | no disponible | 300 tokens (en su evaluacion original) | no disponible | no disponible |
-| lightonai/LateOn-regularized (parental) | Multi-vector | no disponible | 300 tokens (en su evaluacion original) | no disponible | no disponible |
-| ColBERTv2 (referencia de la categoria) | Multi-vector (MaxSim) | ~110M (BERT-base) | no disponible | 128/token | MIT |
+| ModernBERT-base-en-v1 (merged-GLInt-LateOn) | 149 M | 8192 tokens | 0,7061 | Apache-2.0 | Hugging Face (129 descargas, 2 likes) |
+| chungimungi/GLInt | no disponible | 300 tokens (configuración evaluada) | 0,6996 | no disponible | Hugging Face |
+| lightonai/LateOn-regularized | no disponible | 300 tokens (configuración evaluada) | 0,6979 | no disponible | Hugging Face |
 
-Frente a ColBERTv2, el modelo ofrece un contexto documental mucho mayor (8192 tokens) y arquitectura ModernBERT mas reciente, aunque no se dispone de benchmarks comparativos directos. Frente a un bi-encoder clasico de tamano similar (por ejemplo, all-MiniLM-L6-v2), ofrece mayor precision en recuperacion a cambio de mayor coste de almacenamiento e inferencia por el indice multi-vector.
+La comparativa se limita a los dos modelos padre porque la información disponible no incluye otros codificadores multi-vector comparables con datos de rendimiento en NanoBEIR. El modelo fusionado iguala o supera a ambos en la media, con la ventaja adicional de una ventana documental de 8192 tokens frente a los 300 tokens de la configuración evaluada de sus progenitores.
 
 ## Limitaciones y advertencias
 
-- Monolingue: solo soporta ingles; no es util para busqueda en castellano ni multilingue.
-- No es un modelo generativo: produce embeddings, no texto; no tiene capacidades de razonamiento, codigo ni tool calling.
-- El modelo procede de una fusion lineal sin ajuste posterior basado en evaluacion (segun el autor); su comportamiento en dominios fuera de NanoBEIR no esta verificado.
-- Adopcion muy limitada: 27 descargas y 1 like en el momento de la ficha, sin comunidad ni historial de uso en produccion que respalde su fiabilidad.
-- El coste de la late interaction crece con la longitud del documento; para corpus muy grandes, el indice multi-vector consume bastante mas almacenamiento que un indice de embeddings densos de un solo vector.
-- No se ha publicado informacion sobre sesgos del modelo; al derivar de modelos entrenados en datos web en ingles, cabe esperar sesgos tipicos de esos corpus.
-- Licencia Apache-2.0 sin restricciones de uso comercial conocidas.
-- Las consultas se limitan a 32 tokens; consultas mas largas se truncaran.
+- Solo inglés: no se ha entrenado ni evaluado para otros idiomas, por lo que su uso en castellano u otras lenguas no está respaldado.
+- Modelo exclusivamente de recuperación: no genera texto, no razona de forma multi-paso y no soporta tool calling ni agentes.
+- Riesgo de sesgos: al derivar de corpus de recuperación en inglés (msmarco, nq, fiqa, scidocs, etc.), puede heredar sesgos de dominio y de representación de esos datasets; la model card no documenta análisis de sesgo.
+- Riesgo de alucinación no aplicable en sentido generativo, pero sí de recuperación irrelevante: los scores MaxSim pueden ordenar mal documentos en dominios alejados de los datos de evaluación, como muestra el nDCG@10 de 0,3938 en nfcorpus.
+- Los hiperparámetros del merge no se eligieron a partir de evaluaciones, según reconoce el autor; el rendimiento puede no generalizar a otros corpus.
+- La ventana de consulta es de solo 32 tokens, lo que limita consultas largas o instrucciones extensas.
+- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las licencias de los modelos padre (GLInt y LateOn-regularized), no documentadas en la información disponible.
+- Modelo con muy poca tracción (129 descargas, 2 likes) y creado recientemente; no hay validación externa independiente de los resultados reportados.
+- La tabla de benchmarks disponible solo cubre 7 de los 13 conjuntos de NanoBEIR, por lo que la media de 0,7061 no puede verificarse por completo con los datos proporcionados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/multi-vector-encoder/ModernBERT-base-en-v1
-- Modelo parental GLInt: https://huggingface.co/chungimungi/GLInt
-- Modelo parental LateOn-regularized: https://huggingface.co/lightonai/LateOn-regularized
-- Documentacion de sentence-transformers: https://sbert.net
-- Documentacion de Multi-Vector Encoder: https://www.sbert.net/docs/multi_vector_encoder/usage/usage.html
-- Repositorio de sentence-transformers en GitHub: https://github.com/huggingface/sentence-transformers
-- Modelos multi-vector en Hugging Face: https://huggingface.co/models?library=sentence-transformers&other=multi-vector
-- Dataset de evaluacion NanoBEIR-en: https://huggingface.co/datasets/sentence-transformers/NanoBEIR-en
+- Hugging Face: https://huggingface.co/multi-vector-encoder/ModernBERT-base-en-v1
+- Modelo base GLInt: https://huggingface.co/chungimungi/GLInt
+- Modelo base LateOn-regularized: https://huggingface.co/lightonai/LateOn-regularized
+- Documentación de Sentence Transformers: https://sbert.net
+- Documentación de Multi-Vector Encoder: https://www.sbert.net/docs/multi_vector_encoder/usage/usage.html
+- Repositorio de Sentence Transformers en GitHub: https://github.com/huggingface/sentence-transformers
+- Codificadores multi-vector en Hugging Face: https://huggingface.co/models?library=sentence-transformers&other=multi-vector
+- Dataset NanoBEIR-en: https://huggingface.co/datasets/sentence-transformers/NanoBEIR-en

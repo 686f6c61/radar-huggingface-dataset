@@ -5,7 +5,7 @@
   "author": "Shokou1",
   "url": "https://huggingface.co/Shokou1/Twinkling-Qwen4-35B-A3B-PLE",
   "created_at": "2026-12-04T12:37:54.000Z",
-  "updated_at": "2026-12-04T12:45:43.000Z",
+  "updated_at": "2026-12-04T12:59:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 51,
   "trending_score": 0,
   "parameters": 20480458752,
   "parameters_human": "20.48B",

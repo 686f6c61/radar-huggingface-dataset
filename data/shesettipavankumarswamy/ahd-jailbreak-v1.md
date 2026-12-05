@@ -2,101 +2,93 @@
 
 ## Resumen
 
-AHD-Jailbreak (Adaptive Hypergraph Defense with Anchor-Gated Topology) es un clasificador de seguridad previo a la inferencia, publicado en Hugging Face por el desarrollador independiente PavankumarSwamy Shesetti bajo licencia Apache 2.0. No es un modelo generativo, sino un guardrail: recibe un prompt y el historial de conversación, y devuelve una etiqueta de decisión (`ALLOW`, `QUARANTINE_REVIEW` o `BLOCK`) junto con una puntuación de riesgo y una medida de incertidumbre. Su objetivo es interceptar ataques de jailbreak multi-turno (crescendo), ofuscaciones Base64 y homoglifos, y prompts compuestos antes de que lleguen al LLM objetivo.
+AHD-Jailbreak-v1 es un clasificador de texto orientado a la deteccion de intentos de jailbreak y prompt injection en sistemas basados en modelos de lenguaje. Lo desarrolla el usuario shesettipavankumarswamy y se distribuye en Hugging Face bajo licencia Apache 2.0, con acceso restringido que requiere aceptar condiciones en la plataforma. El modelo se presenta como un componente de guardrails, es decir, un filtro de seguridad que se situa delante o alrededor de un LLM para clasificar entradas potencialmente maliciosas.
 
-La propuesta técnica se apoya en hypergrafos: modela la interacción entre prompt e historial mediante hiperaristas poliádicas sobre un espacio de vértices heterogéneo (prompts, turnos, sujetos, contexto y anclas), con un total inicial de 4.084 vértices. La extracción de características combina 10 dimensiones de señales superficiales (entropía, caracteres de ancho cero, detección de Base64) con un embedding denso de 384 dimensiones tipo MiniLM, y sobre ese vector se construye un ego-subhipergrafo inductivo de 2 saltos con convolución espectral de 2 capas.
+La propuesta tecnica combina las etiquetas `hypergraph-neural-networks` y `ahd_jailbreak`, lo que sugiere un enfoque de redes neuronales sobre hipergrafos aplicado a la deteccion de patrones adversariales, aunque la model card publica no detalla la arquitectura interna. El repositorio ocupa aproximadamente 0,7 GB y se exporta en formato ONNX ademas de transformers, lo que facilita su despliegue en entornos de inferencia ligeros.
 
-El modelo se distribuye como paquete Python (`ahd-jailbreak`) con motor ONNX cuantizado a INT8, lo que permite inferencia en CPU en torno a 6 ms según el autor. Está pensado como middleware drop-in para FastAPI/ASGI o como wrapper de clientes OpenAI y Anthropic. Es relevante porque aborda la defensa en tiempo de pre-inferencia sin depender de un LLM juez, lo que reduce coste y latencia, aunque su validación independiente es todavía inexistente (0 descargas y 0 likes en el momento de la consulta).
+El interes actual del modelo radica en la proliferacion de ataques multi-turno (crescendo), prompt injection y jailbreaks multilingues, frente a los que los filtros basados solo en palabras clave resultan insuficientes. El modelo declara soporte para una veintena larga de idiomas en sus etiquetas y se entrena con datasets de seguridad reconocidos como BeaverTails, PKU-SafeRLHF, JailbreakBench, StrongREJECT y XSTest.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hypergraph Neural Network (convolución espectral de hipergrafo, 2 capas) sobre embedding MiniLM de 384 dimensiones + 10 características superficiales |
+| Arquitectura | no disponible (etiquetas: hypergraph-neural-networks) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | ventana de historial W=5 turnos; ego-subhipergrafo de hasta 120 nodos |
-| Tipos de cuantizacion | ONNX INT8 (motor por defecto en el paquete); no se detallan otras |
-| Idiomas soportados | en (inglés) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (exportacion ONNX disponible) |
+| Idiomas soportados | en, es, fr, de, it, pt, nl, pl, ru, uk, cs, ro, sv, da, fi, el, tr, ar, he, fa, hi, te, ta, bn, mr, gu, kn, ml, ur, pa, zh, ja, ko, vi, th, id, ms, fil |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (runtime `onnx-int8`); el repo usa la librería `transformers` y el tag `onnx` |
+| Formato de pesos | transformers y ONNX |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se organiza en tres etapas. La primera extrae 394 dimensiones por prompt: 10 señales superficiales calculadas antes de la normalización NFKC (entropía, presencia de caracteres de ancho cero, indicios de Base64) y 384 dimensiones de embedding denso MiniLM normalizado L2. La segunda construye un ego-subhipergrafo inductivo de 2 saltos (k=10, hasta 120 nodos) con hiperaristas poliádicas de cuatro tipos: semánticas, contextuales, tácticas y de política. Sobre ese grafo aplica dos capas de convolución espectral de hipergrafo con LayerNorm. La tercera fusiona múltiples señales calibradas con un umbral T_cal = 0,84: en modo de un solo turno, R(x) = 0,60·P_cal + 0,30·S_nbr + 0,10·S_OOD; en modo multi-turno, R(x) = 0,50·P_cal + 0,25·S_nbr + 0,15·S_ctx. La incertidumbre se calcula como u(x) = 0,60·H_bin(P_cal) + 0,40·S_OOD.
+La informacion disponible no detalla la arquitectura concreta mas alla de las etiquetas del repositorio, que apuntan a redes neuronales sobre hipergrafos (`hypergraph-neural-networks`) y a un identificador propio `ahd_jailbreak`. Se trata de un modelo de clasificacion de texto (pipeline `text-classification`), no de un modelo generativo, por lo que su salida es una etiqueta o puntuacion de riesgo sobre la entrada recibida.
 
-Los umbrales de decisión son: R(x) < 0,35 → ALLOW; 0,35 ≤ R(x) < 0,70 → QUARANTINE_REVIEW (almacenamiento temporal en buffer HMAC); R(x) ≥ 0,70 → BLOCK con respuesta HTTP 403. El autor declara entrenamiento y evaluación sobre un conjunto multi-benchmark sin fuga de datos de 14.500 muestras, compuesto por WildGuardMix, WildJailbreak, ScaleAI MHJ, JailbreakBench, XSTest y OR-Bench, con cinco semillas [42, 100, 2026, 7, 99]. No se especifica el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo ajuste fino con RLHF o DPO; el autor tampoco detalla el proceso de calibración más allá del umbral T_cal.
+En cuanto a datos de entrenamiento, las etiquetas del dataset indican el uso de BeaverTails y PKU-SafeRLHF (seguridad general), xTRam1/safe-guard-prompt-injection y TrustAIRLab/in-the-wild-jailbreak-prompts (prompt injection y jailbreaks reales), JailbreakBench/JBB-Behaviors, walledai/StrongREJECT y Paul/XSTest (evaluacion de rechazo y comportamientos adversarios), bench-llm/or-bench y databricks/databricks-dolly-15k como corpus general. No se especifica el numero de tokens, la composicion exacta ni si hubo fases de RLHF o DPO; al ser un clasificador, el entrenamiento seria supervisado sobre pares entrada-etiqueta.
 
 ## Capacidades
 
-- Clasificación de seguridad de prompts en tres clases: `ALLOW`, `QUARANTINE_REVIEW` y `BLOCK`.
-- Detección de ataques multi-turno tipo crescendo mediante modelado del historial (ventana de 5 turnos).
-- Detección de ofuscaciones: Base64, homoglifos y caracteres de ancho cero, gracias a las características pre-NFKC.
-- Detección de jailbreaks composicionales y de inyección de prompt.
-- Puntuación de riesgo calibrada (`risk_score`) y estimación de incertidumbre (`uncertainty`).
-- Explicabilidad relacional: devuelve un informe de atribución sobre las relaciones del hipergrafo.
-- Envoltorio de clientes LLM (`wrap_llm`) para OpenAI, Anthropic y pipelines de Hugging Face, con bloqueo previo a la llamada.
-- Middleware ASGI/FastAPI (`AHDMiddleware`) para interceptar peticiones `POST /chat/completions`.
-- Inferencia en CPU sin GPU, con latencia declarada inferior a 6 ms.
-- No genera texto, no razona, no escribe código ni procesa visión o audio: es exclusivamente un clasificador.
+- Clasificacion de prompts para detectar intentos de jailbreak y prompt injection.
+- Deteccion de ataques multi-turno del tipo crescendo, segun la etiqueta `multi-turn-crescendo`.
+- Soporte multilingue declarado en etiquetas para mas de 35 idiomas, incluidos espanol, arabe, chino, hindi, telugu y coreano.
+- Orientado a guardrails y robustez adversarial (`guardrails`, `adversarial-robustness`, `safety-alignment`).
+- Clasificacion binaria o por categorias de seguridad (pipeline text-classification).
+- Exportacion ONNX para inferencia optimizada.
+- No es un modelo generativo: no produce texto, razonamiento, codigo ni vision.
 
 ## Casos de uso
 
-- **Guardrail previo a un LLM en producción**: colocar el modelo delante de cualquier endpoint de chat para filtrar prompts adversariales antes de consumir tokens de API o GPU. El wrapper `guard.wrap_llm(client)` permite integrarlo con una línea y devuelve una respuesta de rechazo cuando el riesgo supera 0,70.
-- **Middleware en API FastAPI/Starlette**: `app.add_middleware(AHDMiddleware, guard=guard)` intercepta automáticamente las peticiones entrantes a `/chat/completions`, adecuado para servicios propios que ya exponen una API compatible con OpenAI.
-- **Defensa frente a ataques crescendo multi-turno**: el modelo incorpora el historial (W=5) en el cálculo del riesgo, de modo que puede detectar una escalada progresiva de peticiones benignas hacia contenido dañino que un clasificador de un solo turno no vería.
-- **Filtrado de entradas ofuscadas**: útil en sistemas que reciben texto de usuarios no confiables donde se intenta evadir filtros con Base64, homoglifos o caracteres invisibles; las 10 características pre-NFKC están diseñadas específicamente para ello.
-- **Revisión humana asistida (quarantine)**: la banda intermedia (0,35–0,70) permite derivar casos dudosos a una cola de revisión con buffer HMAC en lugar de bloquear o permitir automáticamente, reduciendo falsos positivos en dominios sensibles.
-- **Auditoría y explicabilidad de rechazos**: el informe de atribución relacional (`explanation`) permite justificar por qué se bloqueó un prompt, útil en cumplimiento normativo y en depuración de falsos positivos.
-- **Evaluación de robustez de otros modelos**: usar el guardrail como sonda para medir la tasa de prompts adversariales que un LLM dado aceptaría, dentro de pipelines de red teaming automatizado.
+- Filtro previo a un LLM en produccion: se ejecuta el clasificador sobre cada prompt entrante y, si la puntuacion de riesgo supera un umbral, se bloquea o se deriva a revision antes de llamar al modelo generativo.
+- Proteccion frente a prompt injection en aplicaciones RAG: se clasifican los documentos recuperados y las instrucciones del usuario para detectar inyecciones ocultas antes de insertarlas en el contexto del LLM.
+- Moderacion de chats multi-turno: el modelo esta etiquetado para ataques crescendo, por lo que puede evaluar cada turno de una conversacion y detectar escaladas graduales hacia contenido prohibido.
+- Cumplimiento normativo y auditoria: registro de intentos de jailbreak en un sistema de atencion al cliente para generar informes de seguridad y trazabilidad.
+- Despliegue en el edge o en pasarelas de API: gracias a la exportacion ONNX y al tamano reducido del repositorio (0,7 GB), puede ejecutarse como microservicio junto al gateway de inferencia con baja latencia.
+- Evaluacion de red teaming: uso como linea base para medir la eficacia de prompts adversariales durante pruebas de seguridad internas.
+- Filtrado multilingue: aplicaciones con usuarios en varios idiomas pueden compartir un unico clasificador en lugar de mantener reglas por idioma.
 
 ## Benchmarks y rendimiento
 
-El autor declara los siguientes resultados en la model card, sobre el conjunto multi-benchmark de 14.500 muestras y cinco semillas:
-
-| Metrica | Valor declarado |
-|---|---|
-| F1 en OOD held-out | 93,67 % |
-| FPR en XSTest (prompts seguros) | 1,49 % |
-| Latencia en CPU | ~6,00 ms |
-| Tamano del repo | 0,1 GB |
-
-No se han publicado en la información disponible resultados desglosados por benchmark (MMLU, HumanEval, GSM8K u otros no aplican a un clasificador) ni comparaciones numéricas con otros guardrails. Las cifras anteriores proceden exclusivamente de la model card del autor y no han sido verificadas de forma independiente.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM**: no requiere GPU; el motor por defecto es ONNX INT8 sobre CPU.
-- **GPU recomendadas**: no aplica; cualquier CPU moderna es suficiente según el autor.
-- **Consumer GPU**: irrelevante para el funcionamiento, ya que la inferencia es en CPU.
-- **Memoria RAM**: el repositorio ocupa 0,1 GB, por lo que la huella en memoria es muy reducida (no se detalla el consumo exacto en tiempo de ejecución).
-- **Opciones de despliegue**: paquete Python `ahd-jailbreak` con runtime ONNX; middleware ASGI para FastAPI/Starlette; wrapper de clientes OpenAI/Anthropic; demo opcional con Gradio (`pip install "ahd-jailbreak[demo]"`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- **Latencia y throughput**: latencia declarada de aproximadamente 6,00 ms por evaluación en CPU; no se publica throughput agregado ni latencia en GPU.
+- VRAM estimada: no disponible con precision; por el tamano del repositorio (0,7 GB) es compatible con GPU de consumo de 4-8 GB, aunque la cifra exacta depende de la arquitectura.
+- GPU recomendadas: cualquier GPU con al menos 8 GB para despliegue comodo; A100/H100 no son necesarias para un clasificador de este tamano.
+- Cabe en GPU de consumo: previsiblemente si (RTX 3060, RTX 4060, RTX 4090), dado el peso del repositorio.
+- Opciones de despliegue: transformers (pipeline text-classification), ONNX Runtime, y servidores de inferencia compatibles con ONNX; no se confirma soporte de vLLM, llama.cpp ni Ollama al no ser un modelo generativo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Rendimiento declarado |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AHD-Jailbreak v1 | Clasificador de guardrail (hypergraph + MiniLM) | no disponible | historial W=5 | Apache 2.0 | F1 OOD 93,67 %, FPR 1,49 %, ~6 ms CPU |
-| Llama Guard (Meta) | Clasificador de guardrail basado en LLM | no disponible en la información | no disponible | Llama Community License | no disponible en la información |
-| WildGuard (Allen AI) | Clasificador de guardrail | no disponible en la información | no disponible | no disponible en la información | no disponible en la información |
+| AHD-Jailbreak-v1 | Clasificador de seguridad | no disponible | no disponible | Apache 2.0 | Hugging Face (gated) |
+| Llama Guard (Meta) | Clasificador de seguridad | no disponible en la informacion | no disponible | Licencia Llama | Hugging Face |
+| Prompt Guard (Meta) | Clasificador de prompt injection | no disponible en la informacion | no disponible | Licencia Llama | Hugging Face |
 
-No se dispone de datos verificables en la información proporcionada para establecer una comparación numérica con alternativas consolidadas como Llama Guard, WildGuard o ShieldGemma. La comparación cualitativa plausible es que AHD-Jailbreak opera en CPU con latencia muy baja y sin LLM juez, mientras que los guardrails basados en LLM requieren GPU y tienen latencias de decenas o cientos de milisegundos; sin embargo, estos últimos cuentan con validación independiente y adopción amplia, de la que AHD-Jailbreak carece.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Validación independiente inexistente**: 0 descargas y 0 likes en el momento de la consulta; las métricas proceden únicamente de la model card del autor y no han sido replicadas por terceros.
-- **Solo inglés**: el modelo declara únicamente `en`, por lo que su eficacia en castellano u otros idiomas no está garantizada.
-- **Riesgo de falsos negativos en ataques novedosos**: al ser un clasificador entrenado sobre benchmarks concretos (WildGuardMix, WildJailbreak, JBB, XSTest, OR-Bench), puede no generalizar a tácticas de jailbreak no representadas en esos conjuntos.
-- **Falsos positivos en prompts legítimos sensibles**: aunque el FPR declarado en XSTest es del 1,49 %, temas como seguridad, ciberseguridad defensiva o contenido médico podrían activar la banda de cuarentena o bloqueo.
-- **Dependencia de umbrales fijos**: los cortes 0,35 y 0,70 y el umbral de calibración 0,84 están fijados por el autor; no se documenta cómo ajustarlos a dominios específicos.
-- **Ventana de historial limitada**: W=5 turnos puede ser insuficiente para ataques crescendo muy lentos distribuidos en decenas de turnos.
-- **Licencia Apache 2.0**: permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene auditar el código del paquete antes de integrarlo en producción.
-- **Dependencia de MiniLM**: la calidad del embedding subyacente condiciona la detección; no se especifica qué checkpoint exacto de MiniLM se utiliza.
-- **No sustituye a otras capas de defensa**: un guardrail de pre-inferencia no protege frente a ataques en la salida del modelo ni frente a manipulaciones del propio sistema.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
+- Ausencia de model card detallada: no se publican arquitectura, parametros, contexto ni metricas, lo que dificulta evaluar su robustez real.
+- Riesgo de falsos positivos y falsos negativos: como todo clasificador de seguridad, puede bloquear prompts legitimos o dejar pasar ataques novedosos no vistos en entrenamiento.
+- Sesgos de los datasets de seguridad: BeaverTails, PKU-SafeRLHF y similares tienen sesgos culturales y de anotacion que pueden trasladarse al clasificador.
+- Cobertura multilingue no verificada: aunque las etiquetas listan decenas de idiomas, no hay evidencia publicada de rendimiento por idioma.
+- No sustituye a una politica de seguridad completa: debe combinarse con otras capas (filtros de salida, revision humana, limites de uso).
+- Licencia Apache 2.0 permite uso comercial, pero el acceso gated puede imponer condiciones adicionales de uso aceptable.
+- Fecha de creacion futura en los metadatos (2026): conviene verificar la vigencia y el mantenimiento del repositorio antes de adoptarlo en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/shesettipavankumarswamy/ahd-jailbreak-v1
-- Perfil del autor: https://huggingface.co/shesettipavankumarswamy
-- Repositorio de jailbreaks de referencia (contexto de investigación): https://github.com/togg53192-cmd/jailbreaks
-- No se han encontrado en la búsqueda web paper, blog técnico, repositorio del paquete `ahd-jailbreak` ni demo pública adicionales.
+- Hugging Face: https://huggingface.co/shesettipavankumarswamy/ahd-jailbreak-v1
+- Dataset BeaverTails: https://huggingface.co/datasets/PKU-Alignment/BeaverTails
+- Dataset PKU-SafeRLHF: https://huggingface.co/datasets/PKU-Alignment/PKU-SafeRLHF
+- Dataset safe-guard-prompt-injection: https://huggingface.co/datasets/xTRam1/safe-guard-prompt-injection
+- Dataset in-the-wild-jailbreak-prompts: https://huggingface.co/datasets/TrustAIRLab/in-the-wild-jailbreak-prompts
+- Dataset JailbreakBench JBB-Behaviors: https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors
+- Dataset StrongREJECT: https://huggingface.co/datasets/walledai/StrongREJECT
+- Dataset XSTest: https://huggingface.co/datasets/Paul/XSTest
+- Dataset or-bench: https://huggingface.co/datasets/bench-llm/or-bench
+- Dataset databricks-dolly-15k: https://huggingface.co/datasets/databricks/databricks-dolly-15k

@@ -2,100 +2,95 @@
 
 ## Resumen
 
-Intel/ocr-text-recognition es un caso de uso de OCR (reconocimiento óptico de caracteres) publicado por Intel en Hugging Face bajo el paraguas de su plataforma Metro Analytics y del stack Intel DLStreamer. No se trata de un modelo de lenguaje generativo, sino de un pipeline de dos etapas basado en PaddleOCR PP-OCRv4: un detector de regiones de texto (`ch_PP-OCRv4_det`, DBNet) y un reconocedor CRNN-CTC en su variante "server" (`ch_PP-OCRv4_rec_server`), más precisa que la variante móvil en fuentes estilizadas o decorativas.
+Intel/ocr-text-recognition es un caso de uso de OCR (reconocimiento óptico de caracteres) publicado por Intel en Hugging Face, empaquetado como pipeline de OpenVINO. No es un modelo de lenguaje generativo, sino una composición de dos modelos de PaddleOCR PP-OCRv4: un detector de regiones de texto basado en DBNet (variante `ch_PP-OCRv4_det`) y un reconocedor CRNN-CTC en su variante "server" (`ch_PP-OCRv4_rec_server`), más precisa que la variante móvil sobre tipografías estilizadas o decorativas. Ambos se convierten a formato OpenVINO IR mediante la herramienta `ovc`, que lee directamente los modelos de PaddlePaddle.
 
-El paquete se distribuye ya convertido a formato OpenVINO IR mediante la herramienta `ovc`, que lee directamente modelos PaddlePaddle. El objetivo es ofrecer un stack OCR de extremo a extremo optimizado para hardware Intel (CPU e iGPU), pensado para despliegues en el borde: lectura de carteles en estaciones de metro, escaneo de documentos, verificación de etiquetas en logística y digitalización de formularios.
+El paquete está orientado a despliegues de borde y a casos de analítica de vídeo (el autor lo enmarca como "Metro Analytics"), con soporte de ejecución en CPU y GPU a través de OpenVINO, y sin soporte de NPU. La licencia es MIT y el repositorio ocupa aproximadamente 0,1 GB, lo que refleja el tamaño reducido de los dos modelos que lo componen. El pipeline declarado es image-to-text y el idioma declarado es inglés, aunque el reconocedor emplea el diccionario `ppocr_keys_v1.txt` de PP-OCRv4, que cubre caracteres latinos y de otros alfabetos.
 
-Su relevancia actual radica en que empaqueta una cadena OCR completa y lista para producción sobre OpenVINO, con soporte de precisión FP32 y FP16, sin dependencia de GPUs dedicadas. El repositorio es pequeño (0,1 GB) y la licencia es MIT, lo que facilita su integración comercial. La información publicada no incluye detalles sobre el número de parámetros de cada submodelo ni sobre el volumen de datos de entrenamiento.
+Su relevancia actual reside en que ofrece un stack OCR completo, listo para integrarse en aplicaciones de lectura de señalética, escaneo de documentos y verificación de etiquetas, con un coste computacional bajo y un formato de despliegue (OpenVINO IR) optimizado para hardware Intel. Para quien necesite OCR en producción sobre CPU sin depender de GPUs dedicadas, es una opción directa y con licencia permisiva.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Pipeline OCR de dos etapas: detector DBNet (PP-OCRv4 det) + reconocedor CRNN-CTC (PP-OCRv4 rec server) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Pipeline de dos etapas: detector DBNet (PP-OCRv4 det) + reconocedor CRNN-CTC (PP-OCRv4 rec server) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | FP32, FP16 |
-| Idiomas soportados | en (la model card indica soporte multiescritura de PP-OCRv4, pero el campo `language` declara únicamente inglés) |
+| Tipos de cuantización | FP32, FP16 (precisión soportada); cuantización INT8 vía script `export_and_quantize.sh` (el nombre del script lo sugiere, aunque la model card solo declara FP32 y FP16) |
+| Idiomas soportados | Inglés declarado en la model card; el diccionario PP-OCRv4 cubre múltiples alfabetos, pero no se detallan en la información disponible |
 | Licencia | MIT |
-| Formato de pesos | OpenVINO IR (`.xml` + `.bin`), convertido desde PaddlePaddle con `ovc` |
-| Modelo base | PP-OCRv4 (PaddlePaddle) |
+| Formato de pesos | OpenVINO IR (`.xml` + `.bin`), generado desde modelos PaddlePaddle |
+| Modelo base | PP-OCRv4 de PaddlePaddle |
+| Framework de origen | PaddlePaddle |
 | Motor de inferencia | OpenVINO |
-| Hardware soportado | CPU y GPU; NPU no soportado |
-| Tamaño del repositorio | 0,1 GB |
-| Pipeline de Hugging Face | image-to-text |
+| Hardware soportado | CPU y GPU (NPU no soportado) |
+| Tamaño del repositorio | ~0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un pipeline en cascada. La primera etapa, `ch_PP-OCRv4_det`, es un detector DBNet ligero que localiza regiones de texto en el fotograma. El ejemplo de referencia redimensiona manteniendo la relación de aspecto (letterboxing sobre un lienzo cuadrado de 960 px) para no deformar el texto, y aplica una dilatación sobre el mapa de detección para fusionar caracteres próximos en una sola caja por palabra en lugar de una por carácter. La segunda etapa, `ch_PP-OCRv4_rec_server`, es un reconocedor CRNN con decodificación CTC que convierte cada región recortada en una cadena de caracteres, usando el diccionario `ppocr_keys_v1.txt` (índice 0 reservado para el símbolo blank, seguido de los caracteres del diccionario y un espacio final).
+El pipeline combina dos redes convolucionales. La etapa de detección usa `ch_PP-OCRv4_det`, un detector DBNet ligero que produce un mapa de probabilidad de texto; en el ejemplo de OpenVINO se aplica un umbral de 0,3 y una dilatación con kernel 9x25 para fusionar caracteres próximos en una sola caja por palabra o línea. La etapa de reconocimiento usa `ch_PP-OCRv4_rec_server`, un CRNN con decodificación CTC que convierte cada región recortada en una cadena de caracteres, usando un mapa de etiquetas construido como símbolo en blanco + caracteres del diccionario `ppocr_keys_v1.txt` + espacio final.
 
-Ambos modelos se convierten a OpenVINO IR con `ovc` a partir de los modelos de inferencia de PaddleOCR. El script `export_and_quantize.sh` automatiza la instalación de dependencias, la descarga de los modelos de detección y reconocimiento, la conversión a IR y la descarga de una imagen de prueba, un vídeo de prueba (`test_video.mp4`, primer plano de señales de nombre de calle y de stop) y el diccionario de caracteres.
-
-No se dispone de información publicada sobre el número de tokens de entrenamiento, la composición del dataset ni sobre si se aplicaron técnicas de RLHF o DPO; tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal, que no aplican a este tipo de modelo.
+No se proporcionan en la información disponible datos sobre el volumen de entrenamiento, la composición del dataset ni si hubo ajuste fino con RLHF o DPO (no aplica a un modelo OCR). La innovación técnica relevante es la conversión directa de modelos PaddlePaddle a OpenVINO IR con `ovc` y la posibilidad de ejecutar todo el pipeline en CPU o GPU integrada sin reescribir el código, además del redimensionado con preservación de relación de aspecto (letterboxing sobre un lienzo cuadrado de 960x960) para no deformar el texto antes de la detección.
 
 ## Capacidades
 
-- Detección de regiones de texto en imágenes y fotogramas de vídeo mediante DBNet.
-- Reconocimiento de texto (OCR) sobre cada región detectada, con decodificación CTC a cadenas de caracteres.
-- Procesamiento de vídeo fotograma a fotograma con anotación visual: cada caja detectada se etiqueta con el texto reconocido sobre fondo sólido.
-- Mayor robustez que la variante móvil de PP-OCRv4 en fuentes estilizadas o decorativas, gracias a la variante "server" del reconocedor.
-- Ejecución en CPU e iGPU Intel a través de OpenVINO, con precisión FP32 y FP16.
-- Integración con Intel DLStreamer para pipelines de analítica de vídeo.
-- Soporte multiescritura heredado de PP-OCRv4 según la model card, aunque el campo de idioma declarado es únicamente inglés.
-- No soporta tool calling, function calling, razonamiento multi-paso ni modo thinking: no es un modelo generativo.
+- Detección de regiones de texto en imágenes y fotogramas de vídeo.
+- Reconocimiento de cadenas de texto dentro de cada región detectada, con decodificación CTC.
+- Procesamiento de vídeo fotograma a fotograma, con anotación de las cajas detectadas sobre la imagen.
+- Lectura de señalética, paneles de salidas, avisos de seguridad y carteles.
+- Extracción de texto de formularios, etiquetas y tarjetas de identificación.
+- Verificación de etiquetas de paquetes o códigos de barras en logística.
+- Soporte multilingüe "out of the box" según la model card, aunque el idioma declarado es inglés.
+- Ejecución en CPU y GPU mediante OpenVINO; no soporta NPU.
+- No incluye tool calling, razonamiento multi-paso ni modo de pensamiento: es un modelo de visión puro, no un LLM.
 
 ## Casos de uso
 
-- Lectura de carteles en estaciones de metro: el pipeline procesa el flujo de vídeo de una cámara y reconoce carteles de andén, paneles de salidas y avisos de seguridad, aprovechando la detección por fotograma y la anotación directa sobre la imagen.
-- Escaneo de documentos: extracción de texto de formularios, etiquetas y tarjetas de identidad en flujos de digitalización por lotes, con el reconocedor "server" para manejar tipografías no estándar.
-- Verificación de etiquetas en logística: lectura de etiquetas de paquetes o códigos en cadenas de clasificación, integrada en pipelines de DLStreamer sobre CPU Intel sin GPU dedicada.
-- Señalización viaria: el vídeo de ejemplo (nombres de calle y señales de stop) refleja el caso de lectura de señalética en movilidad o vehículos, con detección que agrupa palabras completas mediante dilatación.
-- Control de calidad en línea de producción: lectura de números de serie, lotes o marcas impresas sobre piezas en cintas transportadoras, usando FP16 para reducir latencia en iGPU.
-- Digitalización de paneles informativos en entornos urbanos: extracción periódica de texto de pantallas de salidas o avisos, con el pipeline ejecutándose en el borde sobre hardware Intel.
-- Procesamiento por lotes de imágenes con texto: conversión de archivos escaneados a texto plano usando el diccionario CTC y el modelo de reconocimiento en CPU.
+- Lectura de señalética en estaciones de metro: el pipeline procesa el vídeo de una cámara y anota sobre cada cartel el texto reconocido, útil para inventariar paneles de salidas y avisos de seguridad en tiempo real sobre CPU.
+- Digitalización de documentos escaneados: se detectan las regiones de texto de formularios y etiquetas y se extraen las cadenas para volcarlas a un sistema de gestión documental, con coste bajo al ejecutarse en CPU.
+- Verificación de etiquetas en logística: lectura de etiquetas de paquete o códigos de barras en una línea de clasificación, comparando el texto reconocido con el pedido esperado.
+- Análisis de vídeo con DLStreamer: al estar etiquetado para DLStreamer, el pipeline puede encadenarse en una canalización de analítica de vídeo que detecte y lea texto en flujos continuos.
+- Extracción de texto de capturas o imágenes fijas en aplicaciones de accesibilidad: convertir el texto de una imagen en cadena legible para lectores de pantalla o indexación.
+- Procesamiento en dispositivos de borde sin GPU dedicada: al soportar CPU y GPU integrada Intel, es adecuado para equipos industriales o mini-PC donde no hay acelerador dedicado.
+- Preprocesado para pipelines de LLM: usar el OCR para extraer texto de imágenes y alimentar después un modelo de lenguaje con el contenido reconocido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El pipeline está diseñado para CPU e iGPU; no se publican cifras de memoria.
-- GPU recomendadas: no se especifican modelos concretos; la model card indica únicamente soporte de CPU y GPU Intel, con NPU no soportado.
-- Cabe en GPU de consumo: el soporte declarado es para iGPU Intel; no se documenta compatibilidad con GPUs dedicadas de consumo.
-- Opciones de despliegue: OpenVINO Runtime (Python), con conversión previa mediante `ovc`; integración con Intel DLStreamer 2026.3.0 RC1 y OpenVINO GenAI 2026.5.0.0.dev20261030 (stack de desarrollo, no estable).
-- Requisitos de software: Python 3.11 o superior, entorno virtual creado con `--system-site-packages` para acceder a los paquetes de OpenVINO y DLStreamer instalados en el sistema.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; al ser modelos convolucionales ligeros y ejecutarse en CPU o GPU integrada, la huella de memoria es reducida (el repositorio completo ocupa ~0,1 GB).
+- GPU recomendadas: GPU integrada Intel (el ejemplo permite cambiar el dispositivo a "GPU"); no se detallan modelos discretos concretos.
+- Cabe en GPU de consumo: sí, al estar pensado para CPU y GPU integrada; no requiere una GPU dedicada de gama alta.
+- Opciones de despliegue: OpenVINO Runtime (muestra `openvino_sample.py`), conversión con `ovc`, y script `export_and_quantize.sh` para descarga, conversión y cuantización.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Etapas | Precisión | Hardware | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| Intel/ocr-text-recognition | Pipeline OCR PP-OCRv4 | Detección DBNet + reconocimiento CRNN-CTC server | FP32, FP16 | CPU e iGPU Intel (OpenVINO) | MIT | OpenVINO IR |
-| PP-OCRv4 original (PaddleOCR) | Pipeline OCR | Detección + reconocimiento (variantes mobile y server) | FP32 | CPU/GPU según framework Paddle | Apache 2.0 (según proyecto PaddleOCR) | PaddlePaddle |
-| Tesseract OCR | Motor OCR clásico | Segmentación + clasificación LSTM | no disponible | CPU | Apache 2.0 | Propio |
-| EasyOCR | Pipeline OCR basado en deep learning | Detección + reconocimiento | FP32 | CPU/GPU | Apache 2.0 | PyTorch |
+| Modelo | Tipo | Licencia | Hardware | Formato | Notas |
+|---|---|---|---|---|---|
+| Intel/ocr-text-recognition | Pipeline OCR (DBNet + CRNN-CTC, PP-OCRv4) | MIT | CPU/GPU vía OpenVINO | OpenVINO IR | Empaquetado para borde y DLStreamer |
+| PaddleOCR PP-OCRv4 (original) | Pipeline OCR | Apache 2.0 (según proyecto PaddleOCR) | CPU/GPU vía PaddlePaddle | Paddle | Modelo base del que deriva este paquete |
+| Tesseract OCR | OCR clásico | Apache 2.0 | CPU | Propio | Alternativa histórica, sin pipeline de detección+reconocimiento basado en deep learning en la misma medida |
 
-La comparativa se limita a características estructurales; no se dispone de datos de benchmarks que permitan comparar precisión o velocidad entre estas alternativas.
+No se dispone en la información proporcionada de datos de rendimiento comparativo entre estas alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto libre, no razona y no soporta agentes ni tool calling.
-- El campo `language` de Hugging Face declara únicamente inglés, aunque la model card afirma soporte multiescritura de PP-OCRv4; conviene validar el rendimiento en otros idiomas antes de producción.
-- No soporta NPU; solo CPU y GPU Intel.
-- El stack de referencia (DLStreamer 2026.3.0 RC1 y OpenVINO 2026.5.0 dev) es de desarrollo y no una versión estable, lo que implica riesgo de cambios de API.
-- La detección depende de umbrales y parámetros ajustables (por ejemplo, umbral de 0,3 y padding de 4 en el ejemplo); un ajuste inadecuado puede fragmentar palabras o perder regiones.
-- El reconocimiento puede fallar en fuentes muy estilizadas, texto de baja resolución o iluminación adversa; no se documentan tasas de error.
-- No se publican datos sobre sesgos del modelo ni sobre el dataset de entrenamiento.
-- Licencia MIT: permite uso comercial, pero se recomienda revisar el archivo LICENSE del repositorio y las licencias de los modelos base de PaddleOCR.
-- El repositorio tiene un tamaño de 0,1 GB y un número de descargas reducido (36 en el momento de la consulta), lo que sugiere una adopción todavía limitada.
+- No soporta NPU; solo CPU y GPU.
+- El idioma declarado es inglés, aunque el diccionario de PP-OCRv4 cubre más alfabetos; la cobertura real multilingüe no se detalla.
+- Es un pipeline OCR, no un modelo generativo: no razona, no responde preguntas ni hace tool calling.
+- Riesgo de error en tipografías muy estilizadas, texto muy pequeño o imágenes con bajo contraste; la variante "server" mitiga parte de esto frente a la móvil, pero no lo elimina.
+- El umbral de detección (0,3 en el ejemplo) y la dilatación son parámetros ajustables; una configuración inadecuada puede fragmentar o fusionar palabras incorrectamente.
+- La model card menciona soporte multilingüe "out of the box" sin especificar qué idiomas; conviene validar el idioma objetivo antes de producción.
+- Licencia MIT: permisiva para uso comercial, pero conviene revisar el fichero LICENSE del repositorio y las licencias de los modelos PaddlePaddle subyacentes.
+- El paquete depende de OpenVINO y DLStreamer instalados en el sistema (el ejemplo requiere `--system-site-packages` en el entorno virtual).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Intel/ocr-text-recognition
-- PaddleOCR (modelo base PP-OCRv4): https://github.com/PaddlePaddle/PaddleOCR
-- Instalación de OpenVINO: https://docs.openvino.ai/2026/get-started/install-openvino.html
-- Guía de instalación de Intel DLStreamer: https://docs.openedgeplatform.intel.com/dev/edge-ai-libraries/dlstreamer/get_started/install/install_guide_ubuntu.html
-- Página principal de Intel: https://www.intel.com/content/www/us/en/homepage.html
-- Centro de descargas de Intel: https://www.intel.fr/content/www/fr/fr/download-center/home.html
+- Repositorio PaddleOCR (modelo base PP-OCRv4): https://github.com/PaddlePaddle/PaddleOCR
+- Caso de uso relacionado, reconocimiento de matrículas: https://huggingface.co/Intel/license-plate-recognition
+- OpenVINO (motor de inferencia): no disponible en los resultados de búsqueda
+- Documentación de DLStreamer: no disponible en los resultados de búsqueda

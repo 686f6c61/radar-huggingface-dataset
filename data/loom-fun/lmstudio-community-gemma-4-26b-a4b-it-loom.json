@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 88,
+  "downloads_30d": 143,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -49,27 +49,27 @@
     {
       "title": "Free screen recorder for Mac and PC | Loom",
       "url": "https://www.loom.com/",
-      "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …"
+      "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …Read more"
     },
     {
-      "title": "google/gemma-4-26b-a4b • LM Studio",
-      "url": "https://lmstudio.ai/models/google/gemma-4-26b-a4b",
-      "snippet": "Gemma 4 is the latest on-device model family from Google. This is the 26B (active 4B) MoE version. Supports vision and reasoning."
-    },
-    {
-      "title": "Log into Loom | Loom",
+      "title": "Log in to Loom | Loom",
       "url": "https://www.loom.com/login",
-      "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …"
+      "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …Read more"
     },
     {
-      "title": "google/gemma-4-26b-a4b-qat • LM Studio",
-      "url": "https://lmstudio.ai/models/google/gemma-4-26b-a4b-qat",
-      "snippet": "Gemma 4 is an open multimodal model family from Google DeepMind. It supports text and image input, text output, reasoning, long context, system prompts, and native tool use. Gemma 4 26B A4B uses an efficient architecture for scalable local deployment. The QAT build helps make that setup lighter to load while keeping the same model family behavior."
+      "title": "Moins mais mieux · Loom",
+      "url": "https://www.loom.fr/",
+      "snippet": "Venir en boutique Faire un retour Entretenir ses vêtements Travailler chez Loom Contact & FAQ"
     },
     {
       "title": "Vêtements Homme · Loom",
       "url": "https://www.loom.fr/fr-fr/collections/vestiaire-homme",
       "snippet": "Vêtements homme de qualité, fabriqués au Portugal et en France."
+    },
+    {
+      "title": "Loom | Messagerie vidéo professionnelle | Atlassian",
+      "url": "https://www.atlassian.com/fr/software/loom",
+      "snippet": "La messagerie vidéo Loom vous aide à communiquer sur des tâches complexes grâce à une expérience d'enregistrement visuel …Read more"
     }
   ]
 }

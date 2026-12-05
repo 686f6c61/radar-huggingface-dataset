@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "apertixai/cerno-2b-v1.0",
+  "slug": "apertixai-cerno-2b-v1-0",
+  "author": "apertixai",
+  "url": "https://huggingface.co/apertixai/cerno-2b-v1.0",
+  "created_at": "2026-12-05T07:55:36.000Z",
+  "updated_at": "2026-12-05T07:56:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5_text",
+    "text-generation",
+    "cerno",
+    "system-one",
+    "typed-decisions",
+    "decision-index",
+    "text-classification",
+    "base_model:Qwen/Qwen3.5-2B",
+    "base_model:finetune:Qwen/Qwen3.5-2B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1881825088,
+  "parameters_human": "1.88B",
+  "storage_bytes": 3784007136,
+  "storage_human": "3.8 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-2B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Decision Index 0.3 public suite (37 benchmarks, 140,178 requests)",
+      "dataset": "Decision Index 0.3 public suite",
+      "metric": "public index, complete run",
+      "value": 62.94
+    }
+  ],
+  "sources": []
+}

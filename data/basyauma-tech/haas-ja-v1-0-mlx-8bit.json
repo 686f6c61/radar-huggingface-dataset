@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 129,
+  "downloads_30d": 132,
   "trending_score": 0,
   "parameters": 615871520,
   "parameters_human": "615.9M",
@@ -54,16 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "mrjnzzz/Haas-ja-v1.0-mlx · Hugging Face",
-      "url": "https://huggingface.co/mrjnzzz/Haas-ja-v1.0-mlx",
-      "snippet": "An unofficial MLX conversion of third-intelligence/Haas-ja-v1.0, a Japanese speech recognition model, for Python on Apple Silicon. It is not affiliated with Third ..."
-    },
-    {
-      "title": "GitHub - matsuurajun/haas-mlx: Unofficial MLX port of Haas-ja-v1.0, a ...",
-      "url": "https://github.com/matsuurajun/haas-mlx",
-      "snippet": "Unofficial MLX port of Haas-ja-v1.0, a Japanese speech recognition model, for Apple Silicon - matsuurajun/haas-mlx"
-    }
-  ]
+  "sources": []
 }

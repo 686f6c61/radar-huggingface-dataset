@@ -2,115 +2,101 @@
 
 ## Resumen
 
-Inkling-2-Mini-Uncensored-oQ6-mtp es una cuantización no oficial en formato oMLX oQ6 del modelo Inkling 2 Mini Uncensored, desarrollada por el usuario TokenAI-zer para Apple Silicon. Se trata de un derivado de Inkling 2 Mini de Thinking Machines, un modelo multimodal de mezcla de expertos con 26.400 millones de parámetros totales y 3.400 millones activos, que acepta texto e imagen como entrada y soporta hasta 1.048.576 tokens de contexto. La variante Uncensored es una versión abliterada publicada por OpenUncensored, en la que se han eliminado los rechazos mediante ablación direccional aplicada únicamente a las 20 proyecciones de salida de atención en BF16.
+Inkling-2-Mini-Uncensored-oQ6-mtp es una cuantización no oficial en formato oMLX del modelo Inkling 2 Mini Uncensored de OpenUncensored, que a su vez es una versión abliterada del Inkling 2 Mini de Thinking Machines. Está empaquetada específicamente para Apple Silicon mediante la librería MLX, e incluye el codificador de visión y el borrador DSpark (`mtp.safetensors`) que oMLX Lightning MTP utiliza para decodificación especulativa. No se distribuye en GGUF ni en PyTorch: es un repositorio safetensors MLX.
 
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: una arquitectura MoE con capas recurrentes (Inkling2LoopForConditionalGeneration), una cuantización mixta que preserva los expertos NVFP4 originales y recodifica solo una fracción de los pesos, y la inclusión del borrador DSpark para decodificación especulativa integrada en oMLX Lightning MTP. El resultado es un directorio de 16,66 GiB que puede ejecutarse en equipos Apple Silicon de gama alta con memoria unificada abundante.
+El modelo subyacente es un MoE multimodal con arquitectura de bucles (Inkling2LoopForConditionalGeneration): 24 capas, de las cuales las capas 6 a 17 se ejecutan tres veces por token, tamaño oculto de 2304 y 128 expertos enrutados con top-8. Cuenta con 26.389 millones de parámetros totales y unos 3.400 millones de parámetros activos, admite entrada de texto e imagen y declara un límite de contexto de 1.048.576 tokens en su configuración.
 
-El modelo está pensado para desarrolladores que trabajan en el ecosistema MLX y necesitan un modelo multimodal de contexto largo sin restricciones de contenido, con licencia Apache 2.0. No es un modelo para producción generalista: es una cuantización de conveniencia para experimentación local en Apple Silicon, sin benchmarks publicados posteriores a la cuantización.
+La relevancia de esta ficha radica en que combina tres factores poco habituales: cuantización agresiva (5,224 bits efectivos por peso) manteniendo intactos los expertos NVFP4 originales, decodificación especulativa integrada mediante el borrador DSpark y un proceso de abliteración que elimina los rechazos del modelo base. Todo ello en un directorio de 16,66 GiB apto para equipos Apple Silicon con memoria unificada amplia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Inkling2LoopForConditionalGeneration (MoE con capas recurrentes, multimodal texto-imagen) |
-| Parámetros totales | 26.388.646.400 (26,39B) |
-| Parámetros activos | 3,4B (según model card del modelo fuente) |
-| Longitud de contexto | 1.048.576 tokens en configuración; el contexto usable depende de la memoria disponible |
-| Tipos de cuantización | oMLX oQ6: expertos de capas 20-23 en affine 6-bit (recuantizados desde MXFP8); expertos NVFP4 de capas 0-19 sin cambios; atención, embedding y cabeza de vocabulario en affine 8-bit, group size 64; visión y borrador en BF16; router y controladores de bucle en FP32 |
+| Arquitectura | Inkling2LoopForConditionalGeneration (MoE con bucles, transformer multimodal) |
+| Parametros totales | 26.389 millones (26,389B) |
+| Parametros activos | 3.400 millones (3,4B) |
+| Longitud de contexto | 1.048.576 tokens en config; el contexto usable depende de la memoria disponible |
+| Tipos de cuantizacion | oQ6: expertos NVFP4 grupo 16 (capas 0-19, sin cambios), expertos affine 6-bit grupo 64 (capas 20-23, recuantizados desde MXFP8), atención/embedding/cabeza de vocabulario affine 8-bit grupo 64; visión y borrador en BF16; router y controladores de bucle en FP32 |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (no GGUF ni PyTorch); 4 shards de pesos más mtp.safetensors |
-| Bits efectivos por peso | 5,224 (LM + visión); 5,352 incluyendo el borrador DSpark |
-| Tamaño del directorio | 16,66 GiB (17,89 GB) |
-| Capas | 24 (capas 6 a 17 se ejecutan 3 veces por token) |
-| Hidden size | 2304 |
-| Expertos | 128 enrutados, top-8 |
-| Borrador DSpark (MTP) | 3 capas, 54 tensores, BF16, copiado byte a byte del origen |
-| Librería requerida | oMLX 0.8.1 o superior (construido con 0.8.2) |
-| Modelo base | OpenUncensored/Inkling-2-Mini-Uncensored |
+| Formato de pesos | safetensors MLX (4 shards de pesos + `mtp.safetensors`), librería mlx |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de mezcla de expertos con un mecanismo de bucle: las capas 6 a 17 se ejecutan tres veces por token, lo que incrementa la profundidad efectiva sin aumentar el número de parámetros. El modelo tiene 24 capas, hidden size de 2304 y 128 expertos enrutados con top-8, lo que da los 3,4B de parámetros activos sobre los 26,4B totales. El modelo fuente ya se distribuyó con los expertos cuantizados: NVFP4 en las capas 0 a 19 y MXFP8 en las capas 20 a 23. La cuantización oQ6 de esta ficha no recodifica los expertos NVFP4 (pasan intactos en todos los niveles), y solo recuantiza los expertos MXFP8 de las capas 20 a 23 a affine 6-bit, además de aplicar affine 8-bit a atención, embedding y cabeza de vocabulario. El encoder de visión y el borrador DSpark permanecen en BF16, y el router y los controladores de bucle en FP32.
+La arquitectura es un mezcla de expertos multimodal con mecanismo de bucle: 24 capas totales, con las capas 6 a 17 repetidas tres veces por token generado, tamaño oculto de 2304 y 128 expertos enrutados con activación top-8. El modelo procesa texto e imagen (pipeline image-text-to-text) e incorpora un codificador de visión de 0,318B de parámetros. El checkpoint original de Thinking Machines ya venía con los expertos enrutados cuantizados de fábrica: NVFP4 en las capas 0 a 19 y MXFP8 en las capas 20 a 23.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original. La variante Uncensored se obtuvo mediante ablación direccional aplicada únicamente a las 20 proyecciones de salida de atención en BF16 (`attn.wo_ud`, capas 4 a 23); los expertos, el encoder de visión y el borrador DSpark son byte a byte los originales. La innovación técnica destacable de esta ficha es la inclusión del borrador DSpark (`mtp.safetensors`) para decodificación especulativa mediante oMLX Lightning MTP, con una tasa de aceptación de borradores de aproximadamente el 71% en la prueba de humo reportada.
+La abliteración aplicada por OpenUncensored consistió en una ablación direccional sobre las 20 proyecciones de salida de atención en BF16 (`attn.wo_ud`, capas 4 a 23). Los expertos, el codificador de visión y el borrador DSpark permanecen byte a byte idénticos al original. Sobre esa base, esta variante oQ6 recuantiza únicamente los expertos MXFP8 de las capas 20 a 23 a affine 6-bit, deja los NVFP4 intactos (sin añadir error de cuantización) y mantiene atención, embedding y cabeza de vocabulario en affine 8-bit. El borrador DSpark (3 capas, 54 tensores, BF16) se copia sin modificar y habilita la decodificación especulativa de oMLX Lightning MTP. No se dispone de información sobre el número de tokens de entrenamiento ni sobre la composición del dataset.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en inglés, con modo de razonamiento configurable (`reasoning_effort`).
-- Comprensión de imágenes como entrada (pipeline image-text-to-text), con encoder de visión de 0,318B parámetros.
-- Procesamiento de contexto largo: hasta 1.048.576 tokens de configuración, limitado por la memoria disponible.
-- Decodificación especulativa integrada mediante el borrador DSpark y oMLX Lightning MTP.
-- Modo conversacional multi-turno.
-- Capacidad de razonamiento multi-paso (thinking mode) según la model card del modelo fuente.
-- Sin rechazos en prompts dañinos: 0 de 32 rechazos reportados por OpenUncensored en modo chat y thinking.
-- No se documenta soporte de tool calling ni function calling en la información disponible.
+- Generación de texto conversacional y razonamiento, con soporte de modo thinking y `reasoning_effort` configurable.
+- Comprensión de imágenes (image-text-to-text) mediante el codificador de visión incluido.
+- Razonamiento multi-paso y capacidades de agente, potenciadas por el contexto declarado de hasta 1M tokens.
+- Decodificación especulativa nativa a través del borrador DSpark integrado, con tasas de aceptación reportadas de en torno al 71% en una prueba corta.
+- Ejecución local en Apple Silicon mediante MLX y oMLX 0.8.1 o superior (la build se generó con 0.8.2).
+- Modelo abliterado: no presenta rechazos ante prompts dañinos según la model card del base (0 de 32 rechazos en modo chat y thinking).
+- Soporte multilingüe limitado al inglés.
 
 ## Casos de uso
 
-- Análisis de documentos largos con imágenes intercaladas: el modelo puede procesar hasta 1M tokens de contexto, lo que permite ingerir informes, contratos o expedientes completos con figuras y tablas en una sola pasada, siempre que la memoria unificada del equipo lo permita.
-- Experimentación en investigación sobre alineación y seguridad: al ser una versión abliterada con 0 de 32 rechazos reportados, sirve para estudiar el comportamiento de modelos sin capas de rechazo en entornos controlados, comparando con la versión original no abliterada.
-- Prototipado local en Apple Silicon: desarrolladores con Mac Studio o MacBook Pro de gama alta pueden ejecutar el modelo con oMLX 0.8.1 o superior sin depender de GPUs NVIDIA ni de servicios en la nube, gracias al formato MLX safetensors y a los 16,66 GiB del directorio.
-- Evaluación de decodificación especulativa: el borrador DSpark incluido permite medir la tasa de aceptación y el throughput en distintos prompts, útil para investigar técnicas de aceleración de inferencia en MLX.
-- Generación de código asistida en local: la prueba de humo reportada usa un prompt de código de 41 tokens y alcanza 62,8 tok/s en un M5 Max, lo que lo hace viable para autocompletado y generación de fragmentos en editores locales.
-- Procesamiento de imágenes con contexto textual extenso: al combinar visión y contexto de 1M tokens, puede usarse para describir y razonar sobre colecciones de imágenes con instrucciones textuales largas, como auditoría de capturas o análisis de documentación técnica escaneada.
-- Base para fine-tuning o experimentos de cuantización: al estar en Apache 2.0 y en formato MLX, sirve como punto de partida para probar nuevas recetas de cuantización mixta sobre modelos MoE con expertos pre-cuantizados.
+- Asistente conversacional local en Mac: el modelo puede gestionar conversaciones multi-turno con contexto muy largo (hasta 1M tokens declarados) ejecutándose íntegramente en memoria unificada de Apple Silicon, sin depender de la nube.
+- Análisis de documentos extensos con imágenes: al aceptar entrada image-text-to-text y contexto de un millón de tokens, resulta adecuado para procesar informes, contratos o papers con figuras y tablas en una sola pasada.
+- Generación de código asistida en local: con 3,4B de parámetros activos y decodificación especulativa, ofrece velocidades de 60-65 tok/s en un M5 Max, suficiente para autocompletado y refactorización interactiva en el editor.
+- Investigación sobre alineación y seguridad: al ser una versión abliterada con métricas reportadas de rechazo cero, sirve para estudiar el comportamiento de modelos sin capas de rechazo en entornos controlados.
+- Prototipado de agentes con razonamiento multi-paso: el modo thinking y el contexto largo permiten cadenas de razonamiento extensas con tool calling en flujos de automatización locales.
+- Evaluación de cuantizaciones: las tres variantes oQ4/oQ6/oQ8 permiten comparar el impacto de la recuantización de los expertos MXFP8 sobre calidad y velocidad en el mismo hardware.
+- Despliegue de demonstraciones offline: al caber en 16,66 GiB, se puede distribuir como aplicación de escritorio para Mac con inferencia totalmente local y sin conexión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible para esta cuantización. La model card indica explícitamente que estas variantes no tienen resultados de benchmark posteriores a la cuantización.
+No se han publicado resultados de benchmarks de calidad post-cuantización en la información disponible. La model card indica explícitamente que estas variantes no tienen benchmarks publicados tras la cuantización. Los únicos datos del modelo base abliterado son MMLU 78,95% → 79,47% y 0 de 32 rechazos en prompts dañinos, medidos sobre el checkpoint fuente.
 
-Los únicos datos de rendimiento disponibles son de una prueba de humo única, no un benchmark:
+| Metrica | oQ4-mtp | oQ6-mtp | oQ8-mtp |
+|---|---|---|---|
+| Directorio del modelo | 15,71 GiB (16,87 GB) | 16,66 GiB (17,89 GB) | 17,49 GiB (18,78 GB) |
+| Bits efectivos/peso (LM + visión) | 4,915 | 5,224 | 5,494 |
+| Expertos capas 20-23 | affine 4-bit | affine 6-bit | MXFP8 (fuente) |
+| Expertos capas 0-19 | NVFP4 | NVFP4 | NVFP4 |
+| Velocidad de decodificación (prueba corta) | 65,8 tok/s | 62,8 tok/s | 61,7 tok/s |
 
-| Métrica | Valor |
-|---|---|
-| Hardware | Apple M5 Max (128 GB) |
-| Software | oMLX 0.8.2, Lightning MTP (DSpark) activado |
-| Prompt | 41 tokens de código |
-| Tokens generados | 300 a 570 |
-| `reasoning_effort` | low |
-| Tasa de aceptación de borradores | ~71% |
-| Velocidad de decodificación | 62,8 tok/s |
-
-La model card advierte que es una sola ejecución corta y que la velocidad varía con la longitud de contexto, el prompt y la aceptación del borrador.
+La prueba de velocidad se realizó una sola vez en un Apple M5 Max de 128 GB con oMLX 0.8.2, Lightning MTP activado, un prompt de código de 41 tokens y entre 300 y 570 tokens generados con `reasoning_effort: low`. No es un benchmark formal: la velocidad varía con la longitud de contexto, el prompt y la tasa de aceptación del borrador.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el directorio completo ocupa 16,66 GiB (17,89 GB); se necesita memoria unificada suficiente para pesos, caché KV y contexto. Con contexto de 1M tokens, los requisitos de memoria crecen de forma significativa y la model card indica que el contexto usable depende de la memoria disponible.
-- GPU recomendadas: Apple Silicon con memoria unificada abundante. La prueba de humo se realizó en un Apple M5 Max con 128 GB. No se documentan requisitos para GPUs NVIDIA ni AMD, ya que el formato es MLX.
-- ¿Cabe en GPU consumer? No en GPUs consumer NVIDIA por formato (MLX); en Apple Silicon, sí en equipos con memoria unificada suficiente, como los configurados con 64 GB o más, aunque el contexto largo exigirá más memoria.
-- Opciones de despliegue: oMLX 0.8.1 o superior exclusivamente (construido con 0.8.2). No es compatible con vLLM, llama.cpp, Ollama ni TGI, al ser MLX safetensors. Para GGUF existe una conversión separada de la misma abliteración en Abiray/Inkling-2-Mini-Uncensored-GGUF.
-- Latencia y throughput: 62,8 tok/s en decodificación con la prueba de humo descrita (M5 Max, 128 GB, Lightning MTP activado, ~71% de aceptación de borradores). Para comparar, las variantes oQ4 y oQ8 reportan 65,8 tok/s y 61,7 tok/s respectivamente en la misma prueba.
+- VRAM/memoria unificada estimada: el directorio completo ocupa 16,66 GiB (17,89 GB); se recomienda al menos 24-32 GB de memoria unificada para dejar margen al contexto y al borrador.
+- Hardware objetivo: Apple Silicon exclusivamente, al ser un repositorio MLX. Probado en Apple M5 Max de 128 GB.
+- No es compatible con GPU NVIDIA ni AMD en su formato actual; para esas plataformas existe el GGUF de Abiray o el checkpoint fuente en safetensors.
+- Cabe en equipos consumer Apple Silicon de gama alta (M-series Pro, Max y Ultra) con memoria suficiente; no en configuraciones de 16 GB.
+- Despliegue: requiere oMLX 0.8.1 o superior (build generada con 0.8.2). No es compatible con vLLM, llama.cpp, Ollama ni TGI en este formato.
+- Latencia y throughput: 62,8 tok/s de decodificación en la prueba corta citada, con aproximadamente 71% de aceptación del borrador y decodificación especulativa activada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Inkling-2-Mini-Uncensored-oQ6-mtp (esta ficha) | 26,39B totales / 3,4B activos | 1.048.576 | oQ6 mixta, 5,224 bits/peso | Apache 2.0 | MLX safetensors | Incluye borrador DSpark; 62,8 tok/s en M5 Max |
-| Inkling-2-Mini-Uncensored-oQ4-mtp | 26,39B totales / 3,4B activos | 1.048.576 | oQ4 mixta, 4,915 bits/peso | Apache 2.0 | MLX safetensors | Directorio 15,71 GiB; 65,8 tok/s en la misma prueba |
-| Inkling-2-Mini-Uncensored-oQ8-mtp | 26,39B totales / 3,4B activos | 1.048.576 | oQ8, 5,494 bits/peso; expertos capas 20-23 en MXFP8 sin cambios | Apache 2.0 | MLX safetensors | Directorio 17,49 GiB; 61,7 tok/s; el más cercano al checkpoint fuente |
-| OpenUncensored/Inkling-2-Mini-Uncensored | 26,39B totales / 3,4B activos | 1.048.576 | NVFP4/MXFP8/BF16 (fuente) | Apache 2.0 | safetensors | Checkpoint fuente sin cuantización oQ; reporta MMLU 78,95% → 79,47% |
-| mlx-community/Inkling-2-Mini-oQ4e-mtp | 26,39B totales / 3,4B activos | 1.048.576 | oQ4e | Apache 2.0 | MLX safetensors | Versión original no abliterada en formato oMLX |
-| Abiray/Inkling-2-Mini-Uncensored-GGUF | 26,39B totales / 3,4B activos | 1.048.576 | GGUF | Apache 2.0 | GGUF | Misma abliteración en formato GGUF para llama.cpp y similares |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-Uncensored-oQ6-mtp (esta ficha) | 26,4B totales / 3,4B activos | 1.048.576 | MLX safetensors | Apache 2.0 | Abliterado, con borrador DSpark, 62,8 tok/s en M5 Max |
+| Inkling-2-Mini-Uncensored (OpenUncensored) | 26,4B totales / 3,4B activos | 1.048.576 | safetensors (NVFP4/MXFP8/BF16) | Apache 2.0 | Checkpoint fuente sin recuantizar; MMLU 79,47% reportado |
+| Inkling-2-Mini-Uncensored-GGUF (Abiray) | 26,4B totales / 3,4B activos | 1.048.576 | GGUF | Apache 2.0 | Misma abliteración para llama.cpp y Ollama |
+| Inkling-2-Mini-oQ4e-mtp (mlx-community) | 26,4B totales / 3,4B activos | 1.048.576 | MLX safetensors | Apache 2.0 | Versión original sin abliterar |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible. Al ser una versión abliterada, la eliminación de rechazos puede aumentar la probabilidad de generar contenido dañino, ofensivo o inexacto sin filtro.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual para esta cuantización; la cuantización es con pérdida y la model card indica que no hay benchmarks posteriores a la cuantización.
-- Limitaciones de contexto e idioma: solo se declara soporte de inglés. Aunque la configuración admite 1.048.576 tokens, el contexto usable depende de la memoria disponible y no se documenta el rendimiento en contextos muy largos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card recuerda que el modelo y la abliteración pertenecen a Thinking Machines y OpenUncensored, y que TokenAI-zer no está afiliado a ninguno de los dos.
-- Compatibilidad: requiere oMLX 0.8.1 o superior; no funciona con vLLM, llama.cpp, Ollama ni TGI. No es GGUF ni PyTorch.
-- Sin soporte de tool calling documentado: no se menciona function calling en la información disponible, lo que limita su uso en pipelines de agentes que dependan de esa capacidad.
-- Cuantización no oficial: es una conversión de terceros, no avalada por Thinking Machines ni por OpenUncensored; los resultados pueden diferir del checkpoint fuente.
-- Los datos de velocidad proceden de una única prueba de humo y no deben interpretarse como un benchmark representativo.
+- Modelo abliterado: la eliminación de rechazos implica que puede generar contenido dañino, ofensivo o inseguro sin filtros; no es apto para despliegues públicos sin moderación externa.
+- Solo inglés: la model card declara únicamente el idioma `en`; el rendimiento en castellano no está garantizado ni documentado.
+- Sin benchmarks post-cuantización: la cuantización es con pérdida y no se han publicado evaluaciones de calidad tras la recuantización de los expertos MXFP8 de las capas 20 a 23.
+- Riesgo de alucinación: no se documentan métricas de fidelidad factual ni de calibración; como todo modelo generativo, puede inventar datos, especialmente en contextos largos.
+- Contexto declarado frente a contexto usable: aunque la configuración indica 1.048.576 tokens, la model card advierte que el contexto utilizable depende de la memoria disponible; en la práctica será mucho menor en equipos de consumo.
+- Compatibilidad restringida: requiere oMLX 0.8.1+ y Apple Silicon; no funciona en CUDA, ROCm ni en runtimes estándar de PyTorch.
+- Licencia Apache 2.0 permite uso comercial, pero el autor declara no estar afiliado a Thinking Machines ni a OpenUncensored; la atribución de la abliteración corresponde a OpenUncensored.
+- El borrador DSpark y el codificador de visión permanecen en BF16, por lo que el ahorro de memoria se concentra en el modelo de lenguaje.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta ficha: https://huggingface.co/TokenAI-zer/Inkling-2-Mini-Uncensored-oQ6-mtp
+- Repositorio Hugging Face: https://huggingface.co/TokenAI-zer/Inkling-2-Mini-Uncensored-oQ6-mtp
+- Modelo base (OpenUncensored): https://huggingface.co/OpenUncensored/Inkling-2-Mini-Uncensored
+- Modelo original (Thinking Machines): https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Variante oQ4: https://huggingface.co/TokenAI-zer/Inkling-2-Mini-Uncensored-oQ4-mtp
 - Variante oQ8: https://huggingface.co/TokenAI-zer/Inkling-2-Mini-Uncensored-oQ8-mtp
-- Checkpoint fuente abliterado: https://huggingface.co/OpenUncensored/Inkling-2-Mini-Uncensored
-- Modelo original de Thinking Machines: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Versión original no abliterada en oMLX: https://huggingface.co/mlx-community/Inkling-2-Mini-oQ4e-mtp
 - GGUF de la misma abliteración: https://huggingface.co/Abiray/Inkling-2-Mini-Uncensored-GGUF
+- Original sin abliterar en oMLX: https://huggingface.co/mlx-community/Inkling-2-Mini-oQ4e-mtp
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

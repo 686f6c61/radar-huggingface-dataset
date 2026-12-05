@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 149,
+  "downloads_30d": 148,
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",
@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ayan4m1/Clemma-12B-GGUF · Hugging Face",
-      "url": "https://huggingface.co/ayan4m1/Clemma-12B-GGUF",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "ayan4m1/Clemma-E4B · Hugging Face",
-      "url": "https://huggingface.co/ayan4m1/Clemma-E4B",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GGUF Model Discovery - Browse & Download AI Models",
-      "url": "https://local-ai-zone.github.io/",
-      "snippet": "Discover and download GGUF format AI models. Browse and direct download thousands of quantized AI models with detailed information, download counts, and direct links."
-    },
-    {
-      "title": "Google launches Gemma 4 12B: This powerful AI model from Google ... - WION",
-      "url": "https://www.wionews.com/technology/google-launches-gemma-4-12b-this-powerful-ai-model-from-google-can-run-on-your-laptop-1780505546251",
-      "snippet": "Google has unveiled Gemma 4 12B, the latest version of its open AI model family, bringing advanced reasoning, vision and audio capabilities to devices that can run locally without depending entirely on cloud infrastructure."
-    },
-    {
-      "title": "Google has released &#x27;Gemma 4 12B,&#x27; an AI model that can run on laptops ...",
-      "url": "https://gigazine.net/gsc_news/en/20260604-google-ai-gemma-4-12b/",
-      "snippet": "On June 3, 2026, Google released its AI model &#x27; Gemma 4 12B &#x27; as an open model. Gemma 4 12B can run on systems with 16GB of VRAM or unified memory, and is being promoted as a high-performance ..."
-    }
-  ]
+  "sources": []
 }

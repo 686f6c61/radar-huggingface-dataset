@@ -2,103 +2,108 @@
 
 ## Resumen
 
-Kataguru-Sceptic-35B-A3B-Basque-v3.2-NVFP4 es la variante cuantizada en NVFP4 del modelo Kataguru-Sceptic-35B-A3B-Basque-v3.2, desarrollado por el usuario kataguru sobre la base Kataguru-Sceptic-35B-A3B-v3.1. Se trata de un modelo de lenguaje y visión de arquitectura Mixture-of-Experts (MoE) con 35.951.822.704 parámetros totales y 3B de parámetros activos por token, orientado específicamente al euskera (idioma vasco) y a la traducción bidireccional entre inglés, finés y euskera. El modelo resuelve un problema de nicho: dotar de capacidades de razonamiento, código, tool calling y traducción de página completa a un idioma con escasos recursos de entrenamiento, sin sacrificar el rendimiento del modelo base mediante el congelado de los expertos originales.
+Kataguru-Sceptic-35B-A3B-Basque-v3.2-NVFP4 es la variante cuantizada en NVFP4 del modelo insignia de Datasein Oy (Finlandia), un Mixture-of-Experts multimodal de aproximadamente 36 000 millones de parametros totales y 3 000 millones activos por token, construido sobre la base Kataguru-Sceptic-35B-A3B-v3.1. El modelo esta especializado en programacion industrial (PLC, CNC, G-code, IEC 61131-3) y en ingenieria de sistemas, con un enfasis explicito en el euskera como idioma soberano de trabajo, ademas de finlandes e ingles.
 
-La innovación arquitectónica clave es la ampliación del MoE de 254 a 256 expertos por capa (40 capas en total): los expertos #0 a #253 permanecen congelados para preservar las capacidades del modelo original, mientras que los expertos #254 y #255 se entrenan específicamente para gramática, morfología y terminología técnica en euskera, y para literatura, no ficción y traducción bidireccional, respectivamente. Esta variante NVFP4 está calibrada con un conjunto de datos en euskera y empaquetada con `compressed-tensors` para GPUs Blackwell, reduciendo el peso a aproximadamente 24,3 GB.
+La innovacion arquitectonica declarada por el autor es la extension del MoE de 254 expertos congelados del modelo base con dos expertos nativos adicionales de euskera (expertos #254 y #255), alcanzando 256 expertos por capa en las 40 capas del transformer. En cada paso de decodificacion se activan los ocho expertos de mayor puntuacion (Top-8), de modo que los expertos congelados coactivan junto a los nuevos, preservando las capacidades originales (razonamiento, codigo, tool calling, vision) sin catastrofico olvido.
 
-El modelo es relevante ahora porque combina un contexto de 262.144 tokens, capacidades multimodales de imagen a texto, un modo de razonamiento configurable y un formato de cuantización nativo para hardware de nueva generación, todo bajo licencia Apache 2.0. Su enfoque de "expertos congelados + expertos nuevos" evita el olvido catastrófico, un problema habitual al especializar modelos multilingües en idiomas de bajos recursos.
+Esta version NVFP4 esta empaquetada con compressed-tensors para GPUs Blackwell y ocupa aproximadamente 20,7 GiB, lo que la hace ejecutable en una unica GPU de 24 GB. El modelo incorpora un encoder de vision ViT de 27 capas, soporte de tool calling con AST y modo de multiples roles (6-en-1) sin reinicio del servidor. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen3_5_moe) con 256 expertos por capa y 40 capas; incluye encoder de visión multimodal de 27 capas y cabeza especulativa MTP en la capa 40 |
-| Parametros totales | 35.951.822.704 |
-| Parametros activos | 3B por token |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | NVFP4 (FP4 nativo Blackwell, `compressed-tensors`); el suite incluye también BF16, W4A16-AWQ y GGUF (APEX-Small, APEX-Medium, APEX-Good + mmproj) |
-| Idiomas soportados | Inglés (en), euskera (eu), finés (fi) |
+| Arquitectura | Transformer MoE multimodal (qwen3_5_moe), 40 capas, 256 expertos por capa, Top-8 |
+| Parametros totales | 35 951 822 704 (aprox. 36B) |
+| Parametros activos | 3B por token (A3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 (FP4 con escalas, formato compressed-tensors); existen variantes BF16, W4A16-AWQ y GGUF del mismo modelo |
+| Idiomas soportados | Ingles (en), euskera (eu), finlandes (fi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 25,6 GB; pesos NVFP4 ~24,3 GB) |
+| Formato de pesos | safetensors (compressed-tensors NVFP4) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre la arquitectura qwen3_5_moe del modelo base Kataguru-Sceptic-35B-A3B-v3.1. La modificación principal consiste en añadir dos expertos nuevos por capa MoE (de 254 a 256) manteniendo los 254 expertos originales completamente congelados. El experto #254 se especializa en gramática y morfología del euskera (alineación de casos ergativo-absolutivo, concordancia de verbos auxiliares polipersonales Nor-Nori-Nork, sufijos posposicionales aglutinantes) y en terminología técnica industrial (PLC/CNC), medicina clínica y textos legales o de patentes. El experto #255 cubre prosa literaria, no ficción moderna, diálogo natural y traducción fiel EN <-> EU mediante el modo `/translate`.
+El modelo es un transformer MoE multimodal de 40 capas con 256 expertos por capa y enrutamiento Top-8. Los expertos #0 a #253 provienen congelados del modelo base Kataguru-Sceptic-35B-A3B-v3.1, mientras que los expertos #254 y #255 se anadieron y entrenaron especificamente para euskera, manteniendo intacto el nucleo original. Esta estrategia de expansion de expertos evita el olvido catastrofico y permite que el modelo conserve las capacidades del modelo base (razonamiento cientifico, codigo competitivo, tool calling agentico y PLC/CNC) mientras anade competencia nativa en euskera.
 
-El entrenamiento se realizó con un banco de 4.844 muestras doradas verificadas humanamente, con una tasa de aprobación del 100 % en el control de calidad mecánico, más una calibración contrastiva del router (`--moe-mode new_experts_only --recalibrate-router`, r=32, alpha=64). La cuantización NVFP4 se calibró con un conjunto específico en euskera (`calib_nvfp4_awq_256_eu.jsonl`) y una matriz de importancia (`imatrix_calibration_eu.txt`), complementados con anclas de STEM y programación. Se preservan intactos el encoder de visión de 27 capas (333 tensores) y la cabeza especulativa MTP de la capa 40 (785 tensores), lo que permite decodificación especulativa. No se especifica en la información disponible el número total de tokens de entrenamiento ni si se aplicaron RLHF o DPO.
+El pipeline incluye un encoder de vision ViT de 27 capas que permite entrada image-text-to-text (diagramas P&ID, esquemas electricos, pantallas HMI). El autor declara un sistema de multiples modos (6-en-1) que conmuta roles por peticion sin reiniciar el servidor. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO para esta version.
 
 ## Capacidades
 
-- Generación de texto y razonamiento avanzado, con herencia del rendimiento del modelo base en STEM (GPQA Diamond 70,20 %).
-- Programación competitiva y algorítmica (LiveCodeBench v6 Pass@1 39,43 %, con 90,70 % en dificultad Easy).
-- Tool calling y function calling nativo con formato `<tool_call>` y detección de irrelevancia (BFCL V4 Single-Turn AST 83,67 %; Non-Live 88,44 %).
-- Capacidades multimodales de imagen a texto mediante encoder de visión de 27 capas.
-- Traducción de página completa bidireccional entre inglés, finés y euskera con modo dedicado `/translate`, preservando párrafos y sin charla adicional.
-- Modo de razonamiento configurable con niveles: `{REASON:spoon}`, `{REASON:einstein}`, `{REASON:007}`, `{REASON:deep}`, `{REASON:low}`, `{REASON:off}`.
-- Modo nativo en euskera mediante prefijo `/eu` o `chat_template_kwargs={"response_language": "eu"}`.
-- Capacidades industriales específicas en PLC/CNC y terminología de ingeniería, medicina clínica y patentes.
-- Soporte multilingüe limitado a inglés, euskera y finés.
+- Generacion de texto, razonamiento cientifico y matematicas de nivel STEM (se cita GPQA Diamond 70,20 %).
+- Programacion industrial: IEC 61131-3, Beckhoff TwinCAT 3 Structured Text, Siemens SCL/S7-1500, bloques FB/FC, PID_Compact, diagnostico PROFINET.
+- CNC y G-code: Fanuc, Siemens Sinumerik 840D, Heidenhain; compensacion de radio G41/G42, offsets G54-G59, ciclos G71/G76/G81-G89 y auditoria de trayectorias.
+- Protocolos industriales: OPC UA, Modbus TCP/RTU, EtherCAT, PROFINET, CANopen y diagnostico SCADA/MES.
+- Seguridad funcional: ISO 13849-1 (PLa-PLe), IEC 62061 / IEC 61508 (SIL 1-SIL 3), STO e interlocks de parada de emergencia.
+- Programacion de sistemas: C++20, Rust, C embebido/RTOS, Python 3.12, C#/.NET, SQL y Bash/Linux.
+- Tool calling y function calling con AST (se cita BFCL V4 AST 83,67 %).
+- Razonamiento agentico multi-paso y soporte para RAG.
+- Vision multimodal: lectura de diagramas P&ID, esquemas electricos, pantallas HMI y graficas de ingenieria.
+- Capacidades multilingues en euskera, finlandes e ingles.
+- Traduccion.
+- Modo "uncensored" declarado por el autor.
+- Multiples modos de operacion (6-en-1) conmutables por peticion.
 
 ## Casos de uso
 
-- Traducción profesional EN/ES <-> EU de documentación técnica y literaria: el modo `/translate` permite traducir páginas completas preservando la estructura de párrafos, adecuado para editoriales, administraciones públicas vascas y empresas que necesitan traducciones fieles sin charla conversacional.
-- Atención al cliente en euskera: el modelo gestiona conversaciones multi-turno con 262.144 tokens de contexto y un template de chat nativo en euskera, lo que permite mantener historiales largos y responder con morfología correcta en un idioma con pocos recursos.
-- Generación y revisión de código en pipelines de CI/CD: con tool calling nativo y BFCL V4 de 83,67 %, puede integrarse como agente que invoca herramientas de build, test y despliegue, y generar parches algorítmicos verificables.
-- Asistencia técnica en entornos industriales PLC/CNC: el experto #254 incluye terminología específica de automatización industrial, útil para generar documentación de mantenimiento, interpretar alarmas y redactar procedimientos en euskera y castellano técnico.
-- Procesamiento de documentos clínicos y legales: la especialización en terminología médica y estatutaria/patentes permite resumir informes, extraer entidades y redactar borradores con vocabulario preciso en euskera.
-- Análisis de imágenes con descripción en euskera: el encoder de visión de 27 capas permite tareas image-text-to-text, como describir figuras técnicas, capturas de pantalla o diagramas y generar la explicación en euskera.
-- Razonamiento científico en euskera: con GPQA Diamond de 70,20 % heredado, puede apoyar a investigadores vascos en preguntas de nivel doctorado en física, química y biología molecular, manteniendo la respuesta en euskera mediante `/eu`.
-- Despliegue en infraestructura Blackwell: la cuantización NVFP4 permite servir el modelo en 2x RTX 5090 de 32 GB o en una sola GPU de 32 GB, habilitando casos de uso en entornos con presupuesto de VRAM ajustado.
+- Generacion y auditoria de codigo PLC en euskera: el modelo puede redactar maquinas de estado deterministas en Structured Text para TwinCAT 3 y revisar logica existente, lo que resulta adecuado para plantas del Pais Vasco que operan con documentacion en euskera.
+- Post-procesado y verificacion de G-code: dado un programa CNC de fresado o torneado multi-eje, el modelo audita compensaciones de radio, offsets y ciclos fijos para detectar colisiones o cargas de husillo fuera de rango.
+- Diagnostico de redes industriales: interpretando capturas de OPC UA, EtherCAT o PROFINET, el modelo ayuda a localizar fallos de comunicacion en lineas de produccion.
+- Ingenieria de seguridad funcional: revision de interlocks de parada de emergencia y calculo de niveles PLa-PLe o SIL frente a ISO 13849-1 e IEC 62061.
+- Asistente de vision para mantenimiento: subir una foto de un esquema electrico o de una pantalla HMI con error y obtener una explicacion y pasos de resolucion, gracias al encoder ViT de 27 capas.
+- Agente de tool calling para automatizacion: cadenas de llamadas a funciones en formato AST para orquestar consultas a bases de datos de produccion, APIs de SCADA o sistemas MES.
+- Desarrollo de sistemas embebidos: generacion de codigo Rust o C para RTOS con enfasis en seguridad de memoria y concurrencia.
+- Traduccion tecnica eu/fi/en: traduccion de documentacion de ingenieria entre euskera, finlandes e ingles preservando terminologia industrial.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| Media de 15 benchmarks del núcleo | 70,26 % | Heredado intacto vía expertos congelados #0..#253 |
-| GPQA Diamond (STEM nivel doctorado) | 70,20 % (139/198) | Física, química y biología molecular de posgrado |
-| LiveCodeBench v6 (Pass@1) | 39,43 % | Easy: 90,70 % |
-| BFCL V4 Single-Turn AST (tool calling) | 83,67 % | Non-Live: 88,44 %; detección de irrelevancia: 80,26 % |
-| Auditoría en vivo de euskera 10/10 (v3.2) | 10/10 PASS (100 %) | Suite HiTZ EvalEU (EusProficiency, EusExams, EusReading, EusTrivia) y traducción literaria/técnica de página completa EN/ES <-> EU |
+Resultados declarados por el autor en la model card (heredados del modelo base v3.1, no verificados de forma independiente):
 
-No se han publicado resultados de benchmarks comparativos adicionales frente a modelos de la competencia en la información disponible.
+| Benchmark | Resultado |
+|---|---|
+| Media de 15 benchmarks | 70,26 % |
+| GPQA Diamond | 70,20 % |
+| LiveCodeBench v6 | 39,43 % |
+| LiveCodeBench v6 (Easy) | 90,70 % |
+| BFCL V4 AST | 83,67 % |
+| Industrial PLC/CNC | 96,67 % |
+
+No se han publicado en la informacion disponible resultados especificos de la variante NVFP4 frente a la BF16, ni comparaciones con otros modelos en estos benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM para BF16 completo: aproximadamente 72 GB, requiere 2x GPU de 48-80 GB.
-- VRAM para NVFP4: aproximadamente 24,3 GB; funciona en 2x RTX 5090 de 32 GB con tensor parallelism (TP=2) o en una sola GPU de 32 GB compatible con Blackwell.
-- VRAM para W4A16-AWQ: aproximadamente 25,3 GB, compatible con vLLM universal.
-- VRAM para GGUF APEX-Medium: aproximadamente 13,6 GiB, cabe en una sola GPU de 16 GB.
-- GPUs recomendadas: Blackwell (RTX 5090, B200) para NVFP4 nativo; A100/H100 para BF16 o AWQ; RTX 4090/3090 para GGUF.
-- Opciones de despliegue: transformers (librería declarada), vLLM (para W4A16-AWQ y presumiblemente NVFP4 con `compressed-tensors`), llama.cpp/Ollama para los GGUF APEX, y endpoints compatibles según el tag `endpoints_compatible`.
-- Latencia y throughput: no disponibles en la información proporcionada. La presencia de cabeza especulativa MTP en la capa 40 sugiere decodificación especulativa, pero no se aportan cifras.
+- VRAM estimada para inferencia: aproximadamente 20,7 GiB en NVFP4, lo que permite ejecucion en una unica GPU de 24 GB.
+- GPU recomendadas: GPUs NVIDIA Blackwell (serie RTX 50, B200) por el soporte nativo de NVFP4; tambien cabe en RTX 4090 (24 GB) si el runtime soporta el formato.
+- Cabe en GPU de consumo de 24 GB (RTX 4090, RTX 5090); las variantes GGUF del mismo modelo permiten ejecucion en GPUs de 16 GB.
+- Opciones de despliegue: transformers con compressed-tensors; el autor referencia endpoints compatibles; existen variantes AWQ para vLLM y GGUF para llama.cpp/Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales / activos | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| Kataguru-Sceptic-35B-A3B-Basque-v3.2-NVFP4 | 35,95B / 3B | 262.144 | Apache 2.0 | Hugging Face (NVFP4, BF16, AWQ, GGUF) | Especializado en euskera, multimodal, calibrado para Blackwell |
-| Kataguru-Sceptic-35B-A3B-v3.1 (base) | 35,95B / 3B | 262.144 | Apache 2.0 | Hugging Face | Modelo base sin especialización en euskera; sirve de referencia de rendimiento |
-| Modelos MoE de ~30-40B de propósito general | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| Kataguru-Sceptic-35B-A3B-Basque-v3.2-NVFP4 | 36B | 3B | no disponible | Apache 2.0 | MoE multimodal, especializado en PLC/CNC y euskera |
+| Kataguru-Sceptic-35B-A3B-Basque-v3.2 (BF16) | 36B | 3B | no disponible | Apache 2.0 | Version maestra sin cuantizar (~67,5 GB) |
+| Kataguru-Sceptic-35B-A3B-v3.1 (base) | 36B | 3B | no disponible | Apache 2.0 | Modelo base sin expertos de euskera |
 
-No se dispone de información sobre modelos comparables de la misma categoría (especializados en euskera con arquitectura MoE y multimodal) en la documentación facilitada.
+No se dispone en la informacion proporcionada de comparaciones con modelos de otros fabricantes de tamano o tarea similares.
 
 ## Limitaciones y advertencias
 
-- Ficción creativa a alta temperatura: el autor recomienda usar `temperature=0.2-0.3` con `presence_penalty=0.3` para mantener precisión morfológica y de corrección en euskera; a temperaturas altas puede degradarse la calidad lingüística.
-- Huella de VRAM: BF16 completo requiere ~72 GB, lo que limita el despliegue a configuraciones multi-GPU; las variantes cuantizadas mitigan esto pero introducen pérdida de precisión no cuantificada en la información disponible.
-- Cobertura lingüística restringida: solo inglés, euskera y finés; no se garantiza un rendimiento adecuado en castellano ni en otros idiomas, a pesar de que la auditoría menciona traducción EN/ES <-> EU.
-- Riesgo de alucinación: no se documentan evaluaciones específicas de factualidad o tasa de alucinación; como todo modelo generativo, puede producir contenido plausible pero incorrecto, especialmente en terminología técnica especializada.
-- Sesgos: no se documentan análisis de sesgos en la información proporcionada; el entrenamiento con 4.844 muestras verificadas humanamente puede introducir sesgos de selección.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; el modelo se distribuye "tal cual".
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la ficha, y fue creado en noviembre de 2026; no hay evidencia de uso en producción ni validación independiente.
-- Dependencia de hardware Blackwell para NVFP4: fuera de GPUs Blackwell, esta variante concreta no es la opción adecuada; deben usarse las variantes AWQ o GGUF.
-- El modelo base es a su vez un modelo derivado de terceros (qwen3_5_moe), por lo que hereda las limitaciones y posibles restricciones de la arquitectura original no detalladas aquí.
+- Los benchmarks citados proceden de la model card del autor y no han sido verificados de forma independiente.
+- La longitud de contexto no se especifica en la informacion disponible; conviene verificarla antes de desplegar en produccion.
+- El soporte de idiomas es limitado a euskera, finlandes e ingles; el rendimiento en castellano no esta documentado.
+- La cuantizacion NVFP4 puede introducir degradacion respecto a los pesos BF16, especialmente en tareas de razonamiento y codigo; el autor no publica comparativas de esta variante frente a la maestra.
+- El caracter "uncensored" declarado implica menor filtrado de contenido, lo que exige controles adicionales en despliegues publicos.
+- La especializacion industrial (PLC, CNC, seguridad funcional) no sustituye la validacion de un ingeniero certificado; cualquier codigo de seguridad debe auditarse.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo deriva de una base cuyas condiciones de entrenamiento no se detallan completamente.
+- El modelo es muy reciente (noviembre de 2026) y con pocas descargas (158), por lo que la comunidad y el soporte son limitados.
 
 ## Enlaces
 
-- Hugging Face (NVFP4): https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Basque-v3.2-NVFP4
-- Pesos maestros BF16: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Basque-v3.2
-- Variante W4A16-AWQ para vLLM: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Basque-v3.2-W4A16-AWQ
-- Variante GGUF APEX-Trio: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Basque-v3.2-GGUF
+- Modelo en Hugging Face: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Basque-v3.2-NVFP4
 - Modelo base: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-v3.1
-- Suite de evaluación HiTZ EvalEU: no disponible como enlace directo en la información proporcionada
+- Pesos maestros BF16: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Basque-v3.2
+- Variante W4A16-AWQ: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Basque-v3.2-W4A16-AWQ
+- Variante GGUF: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Basque-v3.2-GGUF
+- Ejemplos de uso: https://huggingface.co/spaces/kataguru/Kataguru-Sceptic-35B-Usage-Examples
+- Guia del modelo: https://huggingface.co/spaces/kataguru/Kataguru-Sovereign-AI-Guide

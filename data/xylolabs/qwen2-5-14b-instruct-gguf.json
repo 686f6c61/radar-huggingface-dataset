@@ -30,11 +30,11 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 711,
+  "downloads_30d": 737,
   "trending_score": 0,
   "parameters": 14770033664,
   "parameters_human": "14.77B",
-  "storage_bytes": 8988889331,
+  "storage_bytes": 8988198512,
   "storage_human": "9.0 GB",
   "context_length": 32768,
   "base_model": "Qwen/Qwen2.5-14B-Instruct",

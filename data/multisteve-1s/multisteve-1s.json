@@ -43,16 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "MultiSTEVE-1s/MultiSTEVE-1s · Hugging Face",
-      "url": "https://huggingface.co/MultiSTEVE-1s/MultiSTEVE-1s",
-      "snippet": "Reinforcement Learning model. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "MultiSTEVE-1s (MultiSTEVE-1s paper) – Models - Hugging Face",
-      "url": "https://huggingface.co/MultiSTEVE-1s/models",
-      "snippet": "Org profile for MultiSTEVE-1s paper on Hugging Face, the AI community building the future."
-    }
-  ]
+  "sources": []
 }

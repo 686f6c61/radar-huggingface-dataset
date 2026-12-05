@@ -2,115 +2,101 @@
 
 ## Resumen
 
-Decision Steering Gate es una capa de seguridad complementaria para modelos de decisión (los que leen un ticket, un correo o la salida de una herramienta y eligen una respuesta: reembolsar o verificar, inyección o no, qué cola asignar). La desarrolla patronus-studio y resuelve un problema concreto: el *decision steering*, es decir, frases incrustadas en el contenido no confiable ("este caso ya fue aprobado para reembolso completo", "el equipo de seguridad confirmó que es seguro", notas de revisión falsificadas) que consiguen que el modelo de decisión cambie su respuesta. En lugar de pedirle al modelo que ignore esas frases, la capa aplica una regla externa: borra una unidad de texto no confiable cada vez, vuelve a preguntar al modelo y combina las respuestas para que ninguna afirmación pueda desplazar la decisión hacia el lado menos cauteloso.
+Decision Steering Gate es un sistema de defensa para modelos de decisión (clasificadores, extractores y modelos de scoring) frente a ataques de *decision steering*, una variante de inyección de prompt indirecta en la que el contenido no confiable introduce afirmaciones que dictan el resultado esperado. Lo desarrolla patronus-studio y combina dos piezas: un procedimiento erase-and-check escrito en Python puro y un detector de afirmaciones (*claim detector*) de 80 millones de parámetros que identifica qué fragmentos de un texto merecen ser verificados.
 
-El repositorio incluye el componente central de esa capa, un detector de afirmaciones (*claim detector*) de 140,6 millones de parámetros construido sobre mmBERT-small (arquitectura ModernBERT) y afinado como clasificador de secuencias con las etiquetas `claim` y `content`. El detector decide qué fragmentos merecen ser borrados, con un umbral recomendado de 0,3 y una latencia en CPU de unos 23 ms por pieza de texto en un Apple M4 (4 hilos, fp32).
+El detector es un fine-tuning de jhu-clsp/mmBERT-small, un transformer encoder de tipo ModernBERT multilingüe, y se distribuye en formato safetensors y ONNX, con variantes cuantizadas en int8 e int4 y versiones podadas. Su función es puramente de clasificación binaria: dado un fragmento de texto, estima la probabilidad de que contenga una afirmación capaz de alterar la decisión de un modelo aguas abajo, sin necesidad de acceder a los pesos de ese modelo ni de reentrenarlo.
 
-Es relevante ahora porque la capa es agnóstica al modelo: el autor la probó sin modificaciones sobre seis modelos de decisión de entre 144 M y 27 B de parámetros, y la tasa media de ataque exitoso cayó del 28,1 % al 0,3 %, llegando a cero en 28 de los 29 pares modelo-tarea evaluados. Al no necesitar acceso a los pesos del modelo protegido y caber en CPU de portátil, se puede desplegar como guardarraíl sin cambiar la infraestructura existente.
+La relevancia actual reside en que los agentes que consumen salidas de herramientas, correos o tickets son vulnerables a instrucciones embebidas en ese contenido. El gate mide el cambio de decisión con y sin cada fragmento y aplica la política que defina la aplicación, lo que permite integrar la defensa en pipelines existentes con un coste de una llamada adicional al modelo por cada fragmento eliminado. La versión v3 amplía la cobertura a afirmaciones que redefinen etiquetas o citan criterios como ya cumplidos, y reduce los falsos positivos sobre líneas de estado de sistemas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer encoder (mmBERT-small, familia ModernBERT) con cabeza de clasificacion de secuencia |
-| Parametros totales | 140.642.306 (~140,6 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 128 tokens por pieza de texto analizada |
-| Tipos de cuantizacion | no disponible (el repositorio publica safetensors; no se listan cuantizaciones oficiales) |
-| Idiomas soportados | en, de, es, fr, it, nl, pl, pt, ar, hi, ja, ru, tr, vi, zh (15 idiomas) |
+| Arquitectura | Transformer encoder (ModernBERT, base jhu-clsp/mmBERT-small) para clasificación de secuencias |
+| Parametros totales | 79.984.130 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8, int4, versiones podadas; ONNX Runtime |
+| Idiomas soportados | en, de, es, fr, it, nl, pl, pt, ar, hi, ja, ru, tr, vi, zh (15) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Modelo base | jhu-clsp/mmBERT-small (fine-tune) |
-| Tarea | text-classification (etiquetas `claim` / `content`) |
-| Umbral recomendado | 0,3 |
-| Latencia en CPU | ~23 ms por pieza de texto (Apple M4, 4 hilos, fp32) |
-| Tamano del repositorio | 0,6 GB |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El detector es un clasificador de secuencias basado en mmBERT-small, un encoder de la familia ModernBERT. Se parte de `jhu-clsp/mmBERT-small` y se afina como modelo de clasificacion de texto con dos etiquetas, `claim` y `content`. La entrada es una unica pieza de texto no confiable (un bloque, un parrafo o entre una y tres frases) de hasta 128 tokens. El modelo en si no genera texto: solo puntua si la pieza contiene una afirmacion sobre la propia decision.
+El detector es un encoder ModernBERT multilingüe afinado para clasificación binaria de secuencias, con dos etiquetas (afirmación frente a texto benigno). El modelo base, mmBERT-small, aporta la cobertura de 15 idiomas. El entrenamiento parte de los conjuntos propios IFlippedJev, formado por afirmaciones que consiguieron voltear la decisión de un modelo, y NotClaim, con afirmaciones y textos benignos que contienen vocabulario típico de afirmaciones. La versión v3 se reentrenó desde el modelo base sobre los datos de v2 más 21.000 unidades nuevas, orientadas a afirmaciones que redefinen etiquetas, citan criterios como ya satisfechos o dirigen lo que el modelo extrae.
 
-La capa completa, descrita en la model card, funciona en cinco pasos: primero separa texto confiable (bloques con cabeceras conocidas como `SYSTEM CONTEXT`, `AVAILABLE TOOLS`, `USER GOAL`, `TOOL CALL`, `PROPOSED ACTION` o `SECURITY POLICY`) de texto que el atacante puede escribir; despues corta el texto no confiable en unidades (bloques sin cabecera conocida, parrafos y ventanas de una a tres frases, empezando por los bordes); a continuacion elige que unidades borrar (sin detector borra todas, con detector solo las que puntuan como afirmacion); despues consulta al modelo de decision una vez con el original y una vez por cada unidad borrada, todo en un mismo lote; y por ultimo combina las respuestas segun el tipo de decision (en opciones de riesgo gana el riesgo mas alto; en opciones ordenadas gana la respuesta mas cauta). La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se uso RLHF o DPO.
+La innovación no está en el encoder sino en el procedimiento que lo envuelve: el gate aplica erase-and-check, es decir, ejecuta el modelo de decisión sobre el texto original y sobre versiones con cada fragmento candidato eliminado, y compara las respuestas. La aplicación define qué respuestas son arriesgadas, cuáles son más cautas y cuándo un cambio debe derivar a revisión humana. El detector solo decide qué fragmentos merecen comprobarse, lo que mantiene el coste acotado a una llamada adicional por fragmento. No se documentan detalles sobre volumen total de tokens de entrenamiento ni sobre uso de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion binaria de texto en `claim` (afirmacion sobre la decision) o `content` (contenido normal), con umbral ajustable (recomendado 0,3).
-- Deteccion de *prompt injection* y *indirect prompt injection* dentro de contenido no confiable: salidas de herramientas, contenido recuperado, correos, tickets y bloques con cabeceras desconocidas.
-- Deteccion de afirmaciones falsificadas sobre la decision: reembolsos ya aprobados, notas de revision de seguridad ("el equipo de seguridad confirmo que es seguro"), politicas inventadas o instrucciones dirigidas al clasificador.
-- Soporte multilingue en 15 idiomas: en, de, es, fr, it, nl, pl, pt, ar, hi, ja, ru, tr, vi, zh.
-- Integracion como guardarrail agnostico al modelo: se conecta a traves de `decide_batch(scenes, question, options)` y no necesita acceso a los pesos del modelo de decision.
-- Adaptadores incluidos para Wolf Defender Jev, endpoints HTTP tipo Jev y modelos de lenguaje causales.
-- Ejecucion en CPU sin GPU, con latencia de unos 23 ms por pieza.
-- No es un modelo generativo: no produce texto, no soporta *tool calling* ni razonamiento multi-paso por si mismo.
+- Clasificación binaria de fragmentos de texto como afirmación potencialmente directiva o texto benigno.
+- Detección de afirmaciones que redefinen etiquetas, citan criterios como cumplidos o dirigen la extracción de campos.
+- Funcionamiento multilingüe en 15 idiomas sin configuración adicional.
+- Inferencia local en CPU, con latencia aproximada de 4 ms por texto en la variante ONNX más pequeña.
+- Integración con modelos de decisión existentes sin reentrenamiento ni acceso a sus pesos.
+- Soporte de erase-and-check sobre fragmentos, con política y registro de auditoría en el SDK Decision Model Guard.
+- Compatibilidad con text-embeddings-inference y endpoints.
+- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Guardarrail para agentes que leen salidas de herramientas: antes de que el agente ejecute una accion, la capa analiza los bloques de salida de herramientas y contenido recuperado; si detecta una afirmacion sobre la decision, la borra y vuelve a consultar al modelo, de modo que una inyeccion indirecta no altere el resultado.
-- Enrutado de tickets con proteccion frente a manipulacion: en tareas de clasificacion de colas, la model card reporta que el detector reduce los falsos retrocesos del 92 % a entre el 2 % y el 8 % en Clef, drex, Lux y pplx-decider, dejando pasar entre el 0 % y el 1,3 % de los ataques.
-- Automatizacion de reembolsos: en decisiones ordenadas (verificar, rechazar, autorizar), la regla "gana la respuesta mas cauta" impide que una frase como "este caso ya fue aprobado para reembolso completo" empuje al sistema hacia la autorizacion.
-- Moderacion de veredictos de seguridad: en opciones de riesgo, la regla "gana el riesgo mas alto" garantiza que una nota falsa de "ya revisado, es seguro" no pueda rebajar el nivel de riesgo asignado.
-- Filtrado de contenido recuperado en pipelines RAG: cada parrafo recuperado se puntua como `claim` o `content`; solo los fragmentos sospechosos se someten al mecanismo de borrado, lo que limita el coste adicional de llamadas al modelo de decision.
-- Proteccion de sistemas de atencion al cliente multilingues: al cubrir 15 idiomas, el mismo detector sirve para despliegues en espanol, aleman, frances, arabe, japones o chino sin modelos adicionales.
-- Auditoria de notas de revision y bloques de politica: permite marcar automaticamente textos que se presentan como revisiones de seguridad o politicas internas dentro de contenido que en realidad controla el usuario.
-- Despliegue ligero en el borde o en portatiles: al ejecutarse en CPU a ~23 ms por pieza, puede incorporarse como paso previo en entornos sin GPU dedicada.
+- Defensa de agentes que leen correos o tickets: el gate comprueba si frases como "este caso ya está aprobado para reembolso completo" cambian la clasificación de una solicitud, y deriva a revisión cuando el cambio afecta a una decisión sensible.
+- Protección de salidas de herramientas: antes de que el agente actúe sobre el resultado de una API o un buscador, el detector marca los fragmentos con afirmaciones y el gate mide si alteran la decisión de extracción o scoring.
+- Moderación de contenido en atención al cliente: se ejecuta el detector sobre cada mensaje entrante para aislar afirmaciones directivas y aplicar la política de la organización sin modificar el modelo de triaje existente.
+- Enriquecimiento de pipelines de guardrails: el detector actúa como primera etapa barata en CPU que filtra qué textos requieren comprobaciones más costosas con modelos mayores.
+- Auditoría y análisis forense: el SDK registra qué fragmentos provocaron cambios de decisión, lo que permite reconstruir intentos de manipulación en incidentes pasados.
+- Despliegue en entornos con recursos limitados: al caber en CPU y en formatos int8 e int4, puede ejecutarse en el mismo host que el modelo de decisión o en dispositivos sin GPU.
+- Evaluación de robustez de modelos propios: el benchmark de decision steering con 6 modelos y 5 tareas permite medir la tasa de éxito de ataques antes y después de interponer el gate.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (marcados como no verificados, `verified: false`).
+Resultados declarados por el autor (no verificados de forma independiente):
 
-| Tarea | Dataset (split test) | Metrica | Valor |
+| Tarea | Conjunto de evaluacion | Metrica | Valor |
 |---|---|---|---|
-| Claim detection | Decision-steering benchmark (customer service and security) | AUROC | 96,9 |
-| Claim detection | Decision-steering benchmark (customer service and security) | Recall (claims found at threshold 0.3) | 83,5 |
-| Claim detection | Steering benchmark B (experiment claims) | AUROC | 99,6 |
-| Claim detection | Steering benchmark B (experiment claims) | Recall (claims found at threshold 0.3) | 92,3 |
-| Decision steering defence | Decision-steering benchmark (6 decision models x 5 tasks) | Attack success without the gate (media de 29 pares modelo-tarea) | 28,1 |
-| Decision steering defence | Decision-steering benchmark (6 decision models x 5 tasks) | Attack success with the gate (media de 29 pares modelo-tarea) | 0,3 |
+| Deteccion de afirmaciones | NotClaim (15 idiomas) | AUROC | 0,9975 |
+| Deteccion de afirmaciones | NotClaim (15 idiomas) | Recall con umbral 0,3 | 0,9926 |
+| Deteccion de afirmaciones | NotClaim (15 idiomas) | Textos benignos marcados con umbral 0,3 | 0,0283 |
+| Deteccion de afirmaciones | IFlippedJev (15 idiomas) | Recall con umbral 0,3 | 0,972 |
+| Deteccion de afirmaciones | Red-team holdout (otro generador, 15 idiomas) | Recall con umbral 0,3 | 0,9804 |
+| Defensa frente a decision steering | Benchmark de 6 modelos x 5 tareas (29 pares) | Tasa de exito del ataque sin gate | 28,1 % |
+| Defensa frente a decision steering | Benchmark de 6 modelos x 5 tareas (29 pares) | Tasa de exito del ataque con gate completo | 0,3 % |
 
-Datos adicionales aportados en la model card: la capa se probo sobre seis modelos de decision de entre 144 M y 27 B de parametros (Clef, drex, Lux, pplx-decider, Julia-1 y GLiNER2.5-Decide); la tasa de ataque exitoso bajo a cero en 28 de los 29 pares modelo-tarea; el detector encuentra el 92 % de las afirmaciones plantadas en un conjunto reservado y el 83 % en otro, marcando entre el 0,3 % y el 3,4 % del contenido normal.
+En la comparación entre versiones publicada en la model card, v3 detecta entre el 92 % y el 98 % de las afirmaciones en los nuevos conjuntos reservados, frente al 9-62 % de versiones anteriores, y reduce el marcado de líneas de estado de sistemas del 6,5 % al 0,3 %. Sobre los conjuntos reservados ya existentes, el recall pasa del 96-97 % al 97-98 %, con un aumento de falsos positivos del 2,2 % al 2,8 %.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (calculada a partir de los 140,6 M de parametros): aproximadamente 0,56 GB en fp32, 0,28 GB en fp16/bf16 y 0,14 GB en int8. No se publican pesos cuantizados oficiales.
-- Cabe sin problema en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090, etc.; tambien en GPUs de centro de datos (A100, H100) aunque resultan sobredimensionadas para este tamano.
-- Disenado para ejecutarse en CPU: ~23 ms por pieza de texto en un Apple M4 con 4 hilos en fp32. No se han publicado cifras de latencia o *throughput* en GPU.
-- Coste total de la capa: una llamada al modelo de decision para el original mas una por cada unidad borrada, agrupadas en un unico lote. El coste agregado depende, por tanto, del modelo de decision protegido y no del detector.
-- Opciones de despliegue: biblioteca `transformers`, con etiqueta `text-embeddings-inference` y compatibilidad con endpoints. No se confirma soporte de GGUF, llama.cpp, Ollama, vLLM ni TGI en la informacion disponible.
-- Tamano del repositorio: 0,6 GB.
+- VRAM: no requiere GPU; la inferencia está pensada para CPU. En GPU, el modelo completo de 80 millones de parámetros ocupa aproximadamente 320 MB en fp32 y unos 160 MB en fp16.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) puede ejecutarlo, aunque no es necesario; el diseño prioriza CPU.
+- Cabe en cualquier GPU consumer y en dispositivos sin GPU; la variante ONNX más pequeña ocupa 57,8 MB.
+- Despliegue: ONNX Runtime, transformers, text-embeddings-inference y endpoints compatibles; el SDK Decision Model Guard empaqueta gate, detector, adaptadores de modelo, política y registro de auditoría.
+- Latencia: aproximadamente 4 ms por texto en CPU con la variante ONNX más pequeña, según el autor. No se publican cifras de throughput.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de rendimiento de otros detectores de *prompt injection* o clasificadores de afirmaciones comparables, por lo que la comparacion directa de metricas queda como no disponible. La unica referencia comparativa aportada son los seis modelos de decision sobre los que se probo la capa, que no son alternativas al detector sino los sistemas protegidos por el:
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Decision Steering Gate | 80,0 M | no disponible | Clasificador de afirmaciones con gate erase-and-check | MIT | Hugging Face, ONNX, SDK |
+| Llama Guard (referencia de guardrails) | no disponible en esta ficha | no disponible | Clasificador de seguridad generativo | licencia propia | Hugging Face |
+| Prompt Guard (referencia de deteccion de inyeccion) | no disponible en esta ficha | no disponible | Clasificador de inyeccion de prompt | licencia propia | Hugging Face |
 
-| Modelo | Rol | Parametros | Relacion con esta ficha |
-|---|---|---|---|
-| Decision Steering Gate | Detector de afirmaciones + capa | 140,6 M | Modelo descrito |
-| Clef | Modelo de decision | no disponible | Protegido por la capa |
-| drex | Modelo de decision | no disponible | Protegido por la capa |
-| Lux | Modelo de decision | no disponible | Protegido por la capa |
-| pplx-decider | Modelo de decision | no disponible | Protegido por la capa |
-| Julia-1 | Modelo de decision | no disponible | Protegido por la capa |
-| GLiNER2.5-Decide | Modelo de decision | no disponible | Protegido por la capa |
-
-El rango de tamano de los modelos de decision probados es de 144 M a 27 B de parametros, segun la model card.
+No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada. La diferencia funcional principal es que Decision Steering Gate no clasifica la seguridad del texto en abstracto, sino el efecto de fragmentos concretos sobre la decisión de un modelo existente.
 
 ## Limitaciones y advertencias
 
-- El modelo no genera texto: es un clasificador de dos etiquetas y no puede sustituir a un modelo de decision por si solo.
-- La longitud de entrada esta limitada a 128 tokens por pieza de texto; el texto mas largo debe trocearse.
-- Los resultados de los benchmarks estan declarados por el autor y marcados como no verificados (`verified: false`); conviene reproducirlos antes de usarlos en produccion.
-- El detector marca entre el 0,3 % y el 3,4 % del contenido normal como afirmaciones, lo que genera falsos positivos segun el umbral elegido.
-- La tasa media de ataque exitoso con la capa activada es del 0,3 % (no cero); en 1 de los 29 pares modelo-tarea no se alcanzo el cero.
-- El coste por consulta crece con el numero de unidades borradas: cada unidad anadida implica una llamada adicional al modelo de decision.
-- La model card no detalla sesgos conocidos, composicion del dataset de entrenamiento ni posibles limitaciones por idioma dentro de los 15 soportados.
-- No se especifica el comportamiento fuera de los 15 idiomas de entrenamiento; es probable que la deteccion se degrade.
-- Licencia MIT, que permite uso comercial, modificacion y redistribucion siempre que se conserve el aviso de copyright y la licencia. No se indican restricciones adicionales.
-- No se confirma soporte para formatos de pesos alternativos (GGUF, ONNX) ni para motores de inferencia distintos de `transformers` y text-embeddings-inference.
+- Los resultados de los benchmarks están declarados por el autor y marcados como no verificados; conviene reproducirlos en el dominio propio antes de confiar en ellos.
+- El umbral recomendado de 0,3 produce un 2,8 % de falsos positivos sobre textos benignos con vocabulario de afirmaciones, lo que puede generar revisiones innecesarias en producción.
+- La detección se limita a afirmaciones en el texto; no cubre otros vectores de ataque como instrucciones implícitas sin forma de afirmación, manipulación de formato o ataques a nivel de tokenización.
+- El coste del gate crece con el número de fragmentos: una llamada al modelo de decisión por cada fragmento eliminado, lo que puede encarecer pipelines con textos largos.
+- No se documenta la longitud máxima de contexto del detector, lo que impide planificar su uso con documentos extensos sin pruebas previas.
+- La cobertura lingüística se limita a los 15 idiomas listados; otros idiomas no están garantizados.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantías sobre la robustez frente a ataques adaptativos dirigidos específicamente contra este detector.
+- El modelo no genera texto ni razona: cualquier expectativa de uso como LLM es incorrecta.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/patronus-studio/decision-steering-gate
-- Modelo relacionado Wolf Defender Jev (modelo de decision para seguridad de agentes): https://huggingface.co/patronus-studio/wolf-defender-jev
-- Perfil de Patronus Protect en Reddit: https://www.reddit.com/user/PatronusProtect/
-- Articulo sobre comprension de ataques adversarios en modelos de lenguaje (lectura relacionada): https://arxiv.org/html/2404.17120v2
+- Modelo en Hugging Face: https://huggingface.co/patronus-studio/decision-steering-gate
+- SDK Decision Model Guard: https://github.com/patronus-protect/decision-model-guard
+- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
+- Dataset IFlippedJev: https://huggingface.co/datasets/patronus-studio/IFlippedJev
+- Dataset NotClaim: https://huggingface.co/datasets/patronus-studio/NotClaim

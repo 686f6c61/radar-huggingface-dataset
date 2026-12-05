@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 132,
+  "downloads_30d": 142,
   "trending_score": 0,
   "parameters": 9236480,
   "parameters_human": "9.2M",
@@ -60,11 +60,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Tiny Aya:",
-      "url": "https://arxiv.org/html/2603.11510v1",
-      "snippet": "Tiny Aya Global is the safest of all evaluated models, as determined by inspecting minimum and mean of the safe response rates across the 10 languages covered by MultiJail. It has a slightly higher rate of over-refusals, while competitor models under-refuse drastically more (i.e."
-    }
-  ]
+  "sources": []
 }

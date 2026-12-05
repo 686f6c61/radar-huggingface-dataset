@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 122,
+  "downloads_30d": 123,
   "trending_score": 0,
   "parameters": 3997206464,
   "parameters_human": "4.00B",
@@ -54,31 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "btbtyler09/shrew-ocr-preview-GPTQ-8bit · Hugging Face",
-      "url": "https://huggingface.co/btbtyler09/shrew-ocr-preview-GPTQ-8bit",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "btbtyler09/shrew-ocr-preview · Hugging Face",
-      "url": "https://huggingface.co/btbtyler09/shrew-ocr-preview",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - btbtyler09/shrew-server: A document processing app using vlm ...",
-      "url": "https://github.com/btbtyler09/shrew-server",
-      "snippet": "A document processing app using vlm and fine tuned extraction models - btbtyler09/shrew-server"
-    },
-    {
-      "title": "GitHub - QwenLM/Qwen3-VL: Qwen3-VL is the multimodal large language ...",
-      "url": "https://github.com/QwenLM/Qwen3-VL",
-      "snippet": "Meet Qwen3-VL — the most powerful vision-language model in the Qwen series to date. This generation delivers comprehensive upgrades across the board: superior text understanding & generation, deeper visual perception & reasoning, extended context length, enhanced spatial and video dynamics comprehension, and stronger agent interaction capabilities. Available in Dense and MoE architectures ..."
-    },
-    {
-      "title": "ChatGPT: Chat, Work, Create & Code with AI",
-      "url": "https://chatgpt.com/",
-      "snippet": "Use ChatGPT to answer questions, write, create images, complete work, and code—all in one place. Get started for free or download the app."
-    }
-  ]
+  "sources": []
 }

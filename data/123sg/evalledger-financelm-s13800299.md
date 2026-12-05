@@ -2,104 +2,109 @@
 
 ## Resumen
 
-FinanceLM-7B es un checkpoint de la familia Qwen2 publicado por el usuario 123sg bajo el identificador `123sg/EvalLedger-FinanceLM-s13800299`. Segun la model card, se trata de un modelo entrenado para analisis de documentos financieros, razonamiento sobre datos tabulares y respuesta a preguntas regulatorias. El repositorio pertenece al pipeline de text-generation y declara compatibilidad con transformers, PyTorch y text-generation-inference.
+FinanceLM-7B es un checkpoint de lenguaje presentado por el usuario 123sg bajo el identificador EvalLedger-FinanceLM-s13800299, orientado al analisis de documentos financieros, el razonamiento sobre datos tabulares y la respuesta a preguntas de caracter regulatorio. Segun la model card, forma parte de una familia de checkpoints derivados de una misma ejecucion de preentrenamiento, diferenciados unicamente por el numero de pasos de optimizacion recibidos, y se publica junto a un arnes de evaluacion independiente que puntua cada checkpoint sobre quince suites de referencia.
 
-La informacion disponible es muy limitada: el repositorio tiene un tamano de 0.0 GB, cero descargas y cero likes, y no se especifican idiomas soportados. La model card describe una familia de checkpoints producidos a partir de la misma ejecucion de preentrenamiento, que difieren unicamente en el numero de pasos de optimizacion recibidos, y un harness de evaluacion separado que puntua cada checkpoint sobre quince suites de benchmarks.
+El modelo se distribuye a traves de Hugging Face con la libreria transformers y el tag de arquitectura qwen2, lo que sugiere una base de tipo transformer decoder-only de la familia Qwen2. La model card menciona explicitamente una variante de 7B y otra de 3B, aunque no detalla el numero exacto de parametros, la longitud de contexto ni la composicion del dataset de entrenamiento.
 
-El modelo es relevante como ejemplo de publicacion de checkpoints intermedios con evaluacion sistematica, pero la ausencia de pesos en el repositorio, de detalles de arquitectura y de informacion sobre el dataset de entrenamiento limita seriamente su utilidad practica. La licencia Apache-2.0 facilita su uso comercial si los pesos estuvieran disponibles.
+La relevancia del lanzamiento reside en su enfoque en el dominio financiero y en la publicacion de resultados de evaluacion comparativos entre checkpoints. No obstante, el repositorio tiene un tamano de 0.0 GB y solo 127 descargas, lo que indica que los pesos podrian no estar efectivamente alojados o que el artefacto es de caracter experimental. La informacion disponible es limitada y varios datos tecnicos clave no estan confirmados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer (familia Qwen2, segun tag `qwen2`) |
-| Parametros totales | no disponible (el nombre sugiere 7B, no confirmado) |
+| Arquitectura | Transformer decoder-only (tag qwen2) |
+| Parametros totales | no disponible (la model card menciona variantes 7B y 3B) |
 | Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (el repositorio indica 0.0 GB) |
+| Formato de pesos | no disponible (repo de 0.0 GB; libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La unica informacion arquitectonica disponible es el tag `qwen2`, que situa el modelo en la familia de transformers densos de Qwen2. La model card menciona que los checkpoints de la release provienen de la misma ejecucion de preentrenamiento y se diferencian solo en el numero de pasos de optimizacion, lo que sugiere una publicacion de checkpoints intermedios de un mismo run. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado.
+La model card indica que FinanceLM-7B pertenece a una familia de checkpoints producidos a partir de una misma ejecucion de preentrenamiento, en la que cada checkpoint difiere solo en el numero de pasos de optimizacion. El tag qwen2 en Hugging Face apunta a una arquitectura transformer decoder-only con atencion causal, si bien no se especifican la profundidad, el numero de cabezas, la dimension oculta ni la ventana de contexto.
 
-El autor menciona un harness de evaluacion separado que puntua cada checkpoint sobre quince suites de benchmarks y que la model card reporta el run seleccionado por el proceso de release. No se detalla ninguna innovacion tecnica adicional (atencion lineal, decodificacion especulativa, atencion con ventana deslizante, etc.).
+No se detalla el volumen de tokens de entrenamiento, la composicion del corpus financiero, ni si se aplicaron fases de ajuste supervisado, RLHF o DPO. La model card menciona un arnes de evaluacion separado que puntua cada checkpoint sobre quince suites, pero no describe innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
 
 ## Capacidades
 
-- Generacion de texto orientada a dominio financiero, segun la descripcion de la model card.
-- Analisis de documentos financieros.
-- Razonamiento sobre datos tabulares.
-- Respuesta a preguntas regulatorias.
-- Generacion de codigo (reportada en la tabla de benchmarks con 0.731).
-- Traduccion (reportada con 0.891).
-- Resumen de textos (reportado con 0.838).
-- Clasificacion de texto y analisis de sentimiento (0.901 y 0.879 respectivamente).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multimodales (vision, audio): no disponible.
-- Modo thinking explicito: no disponible.
+- Generacion de texto en el dominio financiero, orientada a analisis de documentos y respuestas regulatorias.
+- Razonamiento sobre datos tabulares, segun la descripcion del autor.
+- Respuesta a preguntas (QA) sobre documentacion financiera y regulatoria.
+- Generacion de codigo, con puntuacion reportada en la suite de Code Generation.
+- Resumen de documentos (Summarization).
+- Traduccion, segun la suite de evaluacion reportada.
+- Clasificacion de texto y analisis de sentimiento.
+- Seguimiento de instrucciones (Instruction Following).
+- Recuperacion de conocimiento (Knowledge Retrieval).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-- Analisis de informes financieros: el modelo se presenta como especializado en documentos financieros, por lo que podria emplearse para extraer magnitudes, comparar periodos y resumir secciones de memorias anuales o estados financieros, siempre que se validen las cifras contra la fuente original.
-- Razonamiento sobre tablas financieras: con capacidad declarada para datos tabulares, podria usarse para responder preguntas sobre balances, cuentas de resultados o series temporales de cotizaciones en formato estructurado.
-- Respuesta a preguntas regulatorias: orientado a consultas sobre normativa financiera, podria servir como asistente interno para equipos de compliance, con revision humana obligatoria dada la criticidad del dominio.
-- Clasificacion y enrutamiento de documentacion: sus resultados reportados en clasificacion de texto (0.901) lo harian apto para categorizar tickets, correos o documentos entrantes en un back office financiero.
-- Resumen automatico de actas y comunicados: con una puntuacion reportada de 0.838 en summarization, podria generar resumenes de comunicados de prensa corporativos o actas de consejo para revision posterior.
-- Generacion de codigo para pipelines de datos financieros: el resultado reportado en code generation (0.731) permitiria prototipar scripts de transformacion y validacion de datos, sujeto a revision y tests.
-- Traduccion de documentacion financiera multilingue: el 0.891 reportado en translation sugiere utilidad para localizar materiales, aunque no se especifican los pares de idiomas soportados.
+- Analisis de informes financieros: el modelo puede procesar documentos contables y extraer metricas clave, dado su entrenamiento declarado en analisis de documentos financieros.
+- Respuesta a preguntas regulatorias: adecuado para consultas sobre normativa financiera gracias a su orientacion a regulatory question answering.
+- Razonamiento sobre tablas financieras: util para interpretar balances, estados de resultados y series temporales tabulares.
+- Resumen de documentacion extensa: la suite de Summarization reporta 0.838, lo que sugiere capacidad para condensar informes largos.
+- Clasificacion y sentimiento de noticias financieras: con 0.901 en Text Classification y 0.879 en Sentiment Analysis, puede emplearse en pipelines de monitorizacion de mercado.
+- Generacion de codigo para analisis cuantitativo: con 0.731 en Code Generation, puede asistir en la escritura de scripts de analisis de datos.
+- Traduccion de documentacion financiera multilingue: la suite de Translation reporta 0.891, aunque no se confirman los idiomas soportados.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles provienen de la tabla de la model card. Las columnas Base-7B, Chat-7B y FinanceLM-3B muestran valores identicos entre si en todas las filas (0.548, 0.561 y 0.572 respectivamente), lo que resulta sospechoso y sugiere un posible error de publicacion o de copia en la model card. Los valores de FinanceLM-7B son los unicos que varian.
+La model card presenta resultados comparativos entre Base-7B, Chat-7B, FinanceLM-3B y FinanceLM-7B sobre quince suites. Los valores de Base-7B, Chat-7B y FinanceLM-3B son identicos entre si en todas las filas (0.548, 0.561 y 0.572 respectivamente), lo que resulta sospechoso y sugiere un posible error de reporte o una evaluacion no independiente por checkpoint.
 
-| Tarea | Base-7B | Chat-7B | FinanceLM-3B | FinanceLM-7B |
+| Benchmark | Base-7B | Chat-7B | FinanceLM-3B | FinanceLM-7B |
 |---|---|---|---|---|
-| Math reasoning | 0.548 | 0.561 | 0.572 | 0.622 |
-| Logical reasoning | 0.548 | 0.561 | 0.572 | 0.892 |
-| Common sense | 0.548 | 0.561 | 0.572 | 0.827 |
-| Reading comprehension | 0.548 | 0.561 | 0.572 | 0.776 |
-| Question answering | 0.548 | 0.561 | 0.572 | 0.710 |
-| Text classification | 0.548 | 0.561 | 0.572 | 0.901 |
-| Sentiment analysis | 0.548 | 0.561 | 0.572 | 0.879 |
-| Code generation | 0.548 | 0.561 | 0.572 | 0.731 |
-| Creative writing | 0.548 | 0.561 | 0.572 | 0.679 |
-| Dialogue generation | 0.548 | 0.561 | 0.572 | 0.732 |
+| Math Reasoning | 0.548 | 0.561 | 0.572 | 0.622 |
+| Logical Reasoning | 0.548 | 0.561 | 0.572 | 0.892 |
+| Common Sense | 0.548 | 0.561 | 0.572 | 0.827 |
+| Reading Comprehension | 0.548 | 0.561 | 0.572 | 0.776 |
+| Question Answering | 0.548 | 0.561 | 0.572 | 0.710 |
+| Text Classification | 0.548 | 0.561 | 0.572 | 0.901 |
+| Sentiment Analysis | 0.548 | 0.561 | 0.572 | 0.879 |
+| Code Generation | 0.548 | 0.561 | 0.572 | 0.731 |
+| Creative Writing | 0.548 | 0.561 | 0.572 | 0.679 |
+| Dialogue Generation | 0.548 | 0.561 | 0.572 | 0.732 |
 | Summarization | 0.548 | 0.561 | 0.572 | 0.838 |
 | Translation | 0.548 | 0.561 | 0.572 | 0.891 |
-| Knowledge retrieval | 0.548 | 0.561 | 0.572 | 0.771 |
-| Instruction following | 0.548 | 0.561 | 0.572 | 0.838 |
-| Safety evaluation | 0.548 | 0.561 | 0.572 | 0.832 |
+| Knowledge Retrieval | 0.548 | 0.561 | 0.572 | 0.771 |
+| Instruction Following | 0.548 | 0.561 | 0.572 | 0.838 |
+| Safety Evaluation | 0.548 | 0.561 | 0.572 | 0.832 |
 
-No se especifica la metrica exacta (la model card indica "accuracy over the full held-out split"), ni los benchmarks concretos (MMLU, HumanEval, GSM8K, etc.), ni la version de la revision de evaluacion. No se han publicado resultados de benchmarks verificables en la informacion disponible.
+No se especifica la identidad de las suites (MMLU, HumanEval, GSM8K u otras) ni el tamano de las particiones de evaluacion. Los resultados deben interpretarse con cautela.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Si el modelo es efectivamente de 7B parametros, una estimacion orientativa seria de aproximadamente 14-16 GB en FP16, 8-10 GB en cuantizacion de 8 bits y 4-6 GB en cuantizacion de 4 bits, pero estos valores no estan confirmados por el autor.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; dependeria del tamano real y de la disponibilidad de pesos cuantizados, que no se publican.
-- Opciones de despliegue: el repositorio declara compatibilidad con text-generation-inference y endpoints_compatible; tambien seria desplegable con transformers. No se confirma soporte de vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial. Para un modelo de 7B en precision FP16 se estiman aproximadamente 14 GB de VRAM; en cuantizacion de 8 bits, unos 7-8 GB; en 4 bits, unos 4-5 GB. Estas cifras son estimaciones generales para modelos de ese tamano, no datos publicados por el autor.
+- GPU recomendadas: no especificadas. Para 7B en FP16 se requieren GPU con al menos 16 GB (RTX 4090, A10G, L4); para despliegues de mayor concurrencia, A100 o H100.
+- Cabe en GPU de consumo: previsiblemente si en cuantizacion de 4 u 8 bits (RTX 3060 12 GB, RTX 4070, RTX 4090), aunque no confirmado por el autor.
+- Opciones de despliegue: transformers, text-generation-inference (segun tags), y potencialmente vLLM, llama.cpp u Ollama si se publican pesos en formato compatible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye una comparacion con alternativas de la misma categoria, y los benchmarks publicados no son verificables ni estan asociados a suites estandar reconocibles.
+No se dispone de datos verificables sobre modelos comparables en el mismo dominio y tamano dentro de la informacion proporcionada. La model card solo compara internamente con Base-7B, Chat-7B y FinanceLM-3B.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| FinanceLM-7B | no disponible (7B declarado) | no disponible | Apache-2.0 | Hugging Face (repo 0.0 GB) |
+| FinanceLM-3B | no disponible (3B declarado) | no disponible | Apache-2.0 | Hugging Face |
+| Base-7B | no disponible | no disponible | no disponible | no disponible |
+| Chat-7B | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene un tamano de 0.0 GB: no se han publicado pesos, por lo que el modelo no es descargable ni ejecutable a dia de hoy.
-- La model card no especifica idiomas soportados, lo que impide garantizar un rendimiento adecuado en castellano u otros idiomas.
-- Los resultados de Base-7B, Chat-7B y FinanceLM-3B son identicos en las quince filas, lo que apunta a un error de publicacion y resta fiabilidad a la tabla completa.
-- No se documentan sesgos conocidos, pero un modelo orientado a dominio financiero puede heredar sesgos de los corpus financieros utilizados.
-- Riesgo de alucinacion elevado en un dominio de alta criticidad como el financiero y el regulatorio; cualquier salida debe validarse contra fuentes primarias.
-- No se detalla la composicion del dataset de entrenamiento ni el proceso de alineacion, lo que dificulta evaluar riesgos de seguridad y robustez.
-- La licencia Apache-2.0 permite uso comercial, pero la ausencia de pesos hace que esta autorizacion sea inaplicable en la practica.
-- No hay informacion sobre longitud de contexto, lo que impide planificar casos de uso con documentos largos.
-- Cero descargas y cero likes: no existe evidencia de uso o validacion por parte de la comunidad.
+- El repositorio tiene un tamano de 0.0 GB, lo que sugiere que los pesos podrian no estar alojados o que el artefacto es experimental; verificar antes de usarlo en produccion.
+- Los resultados de Base-7B, Chat-7B y FinanceLM-3B son identicos en las quince suites, lo que indica un posible error de reporte o una evaluacion no diferenciada.
+- No se especifica la identidad de las suites de evaluacion ni el tamano de las particiones, lo que impide comparar con estandares como MMLU o HumanEval.
+- No se documentan sesgos conocidos, pero un modelo financiero puede heredar sesgos de su corpus de preentrenamiento.
+- Riesgo de alucinacion en respuestas regulatorias y financieras: no se reportan mecanismos de mitigacion ni evaluaciones especificas de factualidad.
+- Idiomas soportados no confirmados; la suite de Translation reporta 0.891 pero sin detallar pares de idiomas.
+- Licencia Apache-2.0 permite uso comercial, pero la ausencia de pesos verificables y de documentacion tecnica limita su adopcion en produccion.
+- No se documenta soporte de tool calling ni de agentes, lo que restringe su integracion en pipelines automatizados complejos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/123sg/EvalLedger-FinanceLM-s13800299
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

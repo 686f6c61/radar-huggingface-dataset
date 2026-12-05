@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "PoonamNauroji/legal-case-classifier",
+  "slug": "poonamnauroji-legal-case-classifier",
+  "author": "PoonamNauroji",
+  "url": "https://huggingface.co/PoonamNauroji/legal-case-classifier",
+  "created_at": "2026-12-05T07:34:05.000Z",
+  "updated_at": "2026-12-05T07:35:39.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "text-classification",
+    "legal",
+    "scikit-learn",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 211148,
+  "storage_human": "211148 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Smart Contracts in Blockchain-Based Music Streaming and Royalty ...",
+      "url": "https://blockchainusecases.com/gaming-entertainment/smart-contracts-in-blockchain-based-music-streaming-and-royalty-distribution/",
+      "snippet": "Explore the transformative role of smart contracts in blockchain-based music streaming and royalty distribution. This article delves …"
+    }
+  ]
+}

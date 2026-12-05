@@ -2,91 +2,111 @@
 
 ## Resumen
 
-El modelo `misuminitt/3gp-review189` es un clasificador de texto experimental para indonesio, desarrollado por el usuario misuminitt como parte del proyecto personal 3GP, posteriormente reutilizado en un curso de inteligencia artificial. No es un modelo de lenguaje generativo: es una red convolucional a nivel de byte (byte-CNN) entrenada desde cero para asignar a un texto una de tres etiquetas relacionadas con apuestas: `gambling_promotion`, `gambling_discussion` y `other`. Su funcion es asistir a revisores humanos en la priorizacion e inspeccion de contenido, nunca sustituir una decision humana.
+3gp-review189 es un clasificador de texto experimental desarrollado por el usuario misuminitt en el marco de un proyecto de investigación privado (3GP) orientado a la moderación de contenido, con especial foco en la detección de promoción de apuestas en captions y URLs. El modelo no es un transformer generativo, sino una CNN de bytes (byte-CNN) que procesa directamente la secuencia UTF-8 de entrada, lo que le permite operar sobre texto crudo sin tokenizador y con un coste computacional mínimo. Su tamaño es de solo 39.715 parámetros, lo que lo sitúa en la categoría de modelos ultraligeros aptos para inferencia en CPU.
 
-La arquitectura es deliberadamente minima: 39.715 parametros totales, sin modelo preentrenado de base, con embeddings de bytes UTF-8 de 32 dimensiones y tres convoluciones unidimensionales de 64 canales. El contexto de entrada esta limitado a los primeros 2.048 bytes UTF-8 del texto, un limite por bytes y no por tokens o palabras. Los pesos se distribuyen en safetensors en FP32 y la inferencia se realiza mediante codigo PyTorch local propio, sin interfaz `AutoModel` ni `pipeline` de Transformers.
+El repositorio contiene dos paquetes distintos: el checkpoint histórico Review189 en la raíz (189 etiquetas de investigación) y el paquete R4 en el subdirectorio `r4/`, que es un clasificador de texto corto reentrenado desde cero con 133 registros humanos y 240 ejemplos sintéticos generados por IA. La model card es explícita sobre las limitaciones: la evidencia con datos humanos sigue siendo débil y el propio autor declara que la preparación para producción (`readiness`) es falsa, pendiente de validación humana independiente y de aclaración de derechos sobre datos y pesos derivados.
 
-Su relevancia es acotada y de caracter metodologico: sirve como ejemplo de pipeline de clasificacion de contenido con intervencion humana obligatoria, auditoria de procedencia de datos y separacion estricta entre entrenamiento, desarrollo y test. Los resultados publicados (89,29% de exactitud en test, macro F1 de 0,6285) son exploratorios, ya que el propio autor advierte que los datos de test tuvieron exposicion durante el desarrollo y que el modelo clasifico correctamente 0 de 3 ejemplos de discusion sobre apuestas.
+Es relevante ahora porque documenta de forma inusualmente transparente un caso de clasificación de contenido sensible con métricas separadas por conjunto (dev, test histórico, diagnóstico humano y diagnóstico sintético), y porque ilustra los riesgos de sobreajuste a datos sintéticos: R4 mejora de 22/60 a 57/60 en el diagnóstico sintético pero no mejora en el diagnóstico humano dirigido (15/26 en ambos). El modelo está pensado para flujos con revisión humana obligatoria, no para moderación automática.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Byte-CNN (red convolucional 1D sobre bytes UTF-8), sin transformer ni modelo preentrenado |
+| Arquitectura | CNN de bytes (UTF-8 byte-CNN) |
 | Parametros totales | 39.715 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 bytes UTF-8 (limite por bytes, no por tokens) |
-| Tipos de cuantizacion | no disponible (pesos exportados en FP32; no se documentan otras cuantizaciones) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (la model card menciona límites de entrada en el README de R4, sin cifra concreta en la información proporcionada) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en precisión nativa; el autor reporta pruebas de paridad FP32/FP64) |
 | Idiomas soportados | indonesio (`id`) |
-| Licencia | MIT (pesos y codigo de inferencia local; datasets y articulos originales conservan sus propios terminos) |
-| Formato de pesos | safetensors (FP32) |
+| Licencia | MIT (modelo y código); derechos sobre el dataset y los artículos subyacentes son independientes |
+| Formato de pesos | safetensors (librería PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-La red embebe los bytes UTF-8 de entrada en 32 dimensiones y aplica tres convoluciones unidimensionales de 64 canales con kernels de 3, 5 y 7 bytes respectivamente. Sobre ellas se aplican activaciones GELU, un pooling global maximo enmascarado, dropout de 0,15 durante entrenamiento y una capa lineal final de tres clases. Los valores de byte se desplazan en uno y el cero se reserva para padding; mayusculas y puntuacion se preservan. No hay componente de atencion, ni estado recurrente, ni pesos preentrenados: el modelo se entrena integramente desde cero sobre los datos descritos.
+La arquitectura es una red convolucional que opera sobre bytes UTF-8 en lugar de tokens subword. Con 39.715 parámetros, el modelo procesa la secuencia de bytes de entrada mediante capas convolucionales y produce una clasificación multiclase. No es un modelo Transformers (`AutoModel`) ni está disponible en proveedores de inferencia alojados: requiere el script local `r4/inference.py` para el paquete R4 y el loader correspondiente para el checkpoint histórico de la raíz. Los archivos de ambos paquetes no deben mezclarse.
 
-El conjunto de entrenamiento consta de 133 ejemplos procedentes de una coleccion de 189 textos etiquetados manualmente (49 revisiones humanas previas mas 140 revisiones adicionales de un pool de texto archivado, seleccionadas para enriquecer la cobertura, en parte con asistencia lexica y de modelos anteriores). El split registrado es 133 de entrenamiento, 28 de desarrollo y 28 de test, con 189 textos unicos y 188 grupos de procedencia conectados. La auditoria no encontro solapamiento en claves exactas entre splits, pero no establecio independencia completa de los datos. No se documenta uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
+El paquete R4 se entrenó desde cero con 133 registros humanos etiquetados más 240 ejemplos sintéticos generados por IA; la selección de época se hizo sobre el conjunto de desarrollo original y eligió la época 36. El checkpoint histórico Review189 corresponde a un experimento de 189 etiquetas. En el trabajo de investigación paralelo (no incorporado a estos pesos) se compararon backends léxicos TF-IDF y features semánticas congeladas de MiniLM sobre 4.786 captions etiquetados por el editor (2.908 train / 944 dev / 934 test), con selección de backend congelada en desarrollo antes de abrir el test semántico; el backend léxico quedó seleccionado. También se ejecutó un experimento de modelado de lenguaje enmascarado (MLM) sobre 292.784 URLs únicas normalizadas agrupadas por dominio registrado (244.274 train / 19.946 dev / 28.564 test), con una época y 30.535 pasos, obteniendo pérdida de reconstrucción en desarrollo de 2,412737 (perplejidad 11,164) frente a 12,523844 del modelo inicial con cabeza MLM reinicializada, y pérdida en test retenido de 3,561002 (perplejidad 35,198). El autor advierte que la reconstrucción de tokens no establece precisión de categoría ni mejora downstream.
 
 ## Capacidades
 
-- Clasificacion de texto en tres clases: `gambling_promotion` (contenido que promueve servicios de apuestas o dirige a jugar, registrarse o depositar), `gambling_discussion` (noticias, educacion, critica, investigacion o discusion sin proposito promocional aparente) y `other` (contenido fuera de esas dos categorias).
-- Salida de puntuaciones softmax no calibradas para las tres clases, junto con la clase predicha, la decision respecto a un umbral configurable y la marca `requires_human_review: true` en todos los casos.
-- Procesamiento por lotes: la interfaz Python acepta hasta 4.096 textos por llamada y tamanos de lote de 1 a 128; la CLI admite multiples `--text` o un fichero JSON de hasta 1 MiB.
-- Inferencia local sin descargas en tiempo de ejecucion y sin `trust_remote_code`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento. No es un modelo generativo.
-- No verifica URLs, no consulta el estado actual de un sitio web ni valida dominios; solo procesa el texto que se le entrega.
+- Clasificación de texto corto en tres clases operativas en R4: promoción (`promotion`), discusión (`discussion`) y Otro (`Other`).
+- Procesamiento directo de bytes UTF-8, sin tokenizador externo, lo que simplifica el despliegue y elimina el vocabulario como dependencia.
+- Clasificación de captions y de URLs en el marco de investigación del proyecto 3GP (el clasificador de URLs es un experimento separado, no incluido en estos pesos).
+- Inferencia en CPU con huella de memoria mínima, adecuada para entornos con recursos limitados.
+- Etiquetado multiclase en el checkpoint histórico (189 etiquetas de investigación).
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No dispone de modo de razonamiento explícito ni etiquetas think.
+- No tiene capacidades de visión ni audio.
+- Multilingüismo limitado: declarado únicamente para indonesio.
 
 ## Casos de uso
 
-- Priorizacion de colas de moderacion: el modelo puntua textos entrantes y permite a un revisor humano ordenar la cola por probabilidad de `gambling_promotion`, reduciendo el tiempo dedicado a triaje manual en volumenes moderados de contenido en indonesio.
-- Filtro de primera pasada en pipelines de revision de contenido: integrado como paso previo a la revision humana, descarta o marca candidatos con puntuacion alta para inspeccion, manteniendo siempre la marca `requires_human_review`.
-- Apoyo a equipos de analisis de medios: clasificacion de articulos archivados en indonesio para separar piezas informativas o educativas sobre apuestas (`gambling_discussion`) de contenido promocional.
-- Investigacion academica y docencia: el modelo sirve como caso de estudio reproducible de pipeline de clasificacion con auditoria de procedencia, split controlado y evaluacion con macro F1, adecuado para practicas de evaluacion de modelos.
-- Prototipado de sistemas de revision con intervencion humana: su licencia MIT y su inferencia en CPU (PyTorch `2.15.0+cpu`, safetensors `0.8.0`) permiten desplegarlo en entornos sin GPU para validar flujos de trabajo antes de invertir en modelos mayores.
-- Clasificacion por lotes de textos cortos: gracias al limite de 2.048 bytes y al procesamiento por lotes de hasta 4.096 textos, encaja en tareas de etiquetado masivo de fragmentos breves (titulares, entradas de foro, descripciones) en indonesio.
+- Triaje previo a moderación humana de captions de apuestas: el modelo puede marcar candidatos como `promotion` para que un revisor humano confirme, aprovechando su coste mínimo y su capacidad de ejecutarse en CPU dentro de un pipeline de pre-filtrado. La model card insiste en que toda predicción requiere revisión humana.
+- Clasificación por lotes de grandes volúmenes de texto corto en entornos con presupuesto de cómputo casi nulo: con 39.715 parámetros y pesos safetensors de tamaño despreciable, se puede desplegar en contenedores pequeños o funciones serverless sin GPU.
+- Filtro de primera etapa en sistemas de revisión de contenido editorial: descartar rápidamente entradas claramente `Other` antes de pasarlas a un modelo mayor o a un revisor, reduciendo el volumen que llega a las etapas caras.
+- Prototipado e investigación de clasificación de contenido sensible: sirve como línea base reproducible para comparar contra backends léxicos o semánticos en experimentos controlados, como hace el propio autor con TF-IDF y MiniLM congelado.
+- Despliegue en entornos con requisitos estrictos de privacidad: al no depender de servicios externos ni de tokenizadores descargables, el modelo y su código pueden ejecutarse íntegramente on-premise.
+- Docencia y experimentación con arquitecturas byte-level: el modelo es un ejemplo compacto de CNN de bytes para clasificación, útil para estudiar el efecto de datos sintéticos frente a datos humanos en conjuntos de evaluación separados.
+- Integración en flujos human-in-the-loop con registro de procedencia: el hash SHA-256 de los pesos R4 (`ee77ff85be1695ac0ea89c72a1a996822fa5e77c5721021166c93e0e41ac4e0e`) y el registro de despliegue permiten auditar qué versión exacta produjo cada predicción.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Exactitud en test | 25/28 (89,29%) |
-| Macro F1 en test | 0,6285 |
-| Ejemplos de `gambling_discussion` correctamente clasificados en test | 0 de 3 |
+Los datos disponibles corresponden a evaluaciones internas del autor, no a benchmarks estándar de la comunidad (MMLU, HumanEval, GSM8K no se reportan). Se presentan tal cual, con las salvedades indicadas en la model card.
 
-El autor advierte que los datos de test tuvieron exposicion durante el desarrollo, por lo que estos resultados son exploratorios y no constituyen una estimacion independiente de calidad en despliegue. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+| Conjunto de evaluación | Review189 histórico (aciertos) | R4 (aciertos) | Calificación del autor |
+|---|---:|---:|---|
+| Dev original | 25/28 | 26/28 | Usado para selección de época |
+| Test histórico | 25/28 | 26/28 | Exposición previa en desarrollo |
+| Diagnóstico humano dirigido adicional | 15/26 | 15/26 | Recall de discusión en R4 solo 1/10; promoción 0/1 |
+| Diagnóstico sintético redactado por separado | 22/60 | 57/60 | Etiquetas generadas por IA, no ground truth humano representativo |
+
+En el trabajo de investigación paralelo (no incorporado a estos pesos), la comparación de backends sobre captions dio para el backend léxico seleccionado una precisión de test del 97,54%, precision 98,94%, recall 95,17% y F1 97,02%, frente a 91,97%, 90,36%, 90,59% y 90,47% del backend semántico congelado. El autor subraya que estas puntuaciones de captions no miden la detección de sitios web y que el test léxico histórico ya había sido expuesto previamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: practicamente despreciable; con 39.715 parametros en FP32 el modelo ocupa del orden de decenas de kilobytes en memoria, muy por debajo de 1 GB en cualquier configuracion.
-- GPU recomendadas: no se requieren; el autor documenta CPU como dispositivo por defecto y CUDA como opcion explicita cuando esta disponible. Cualquier GPU consumer (por ejemplo, series RTX 30xx o 40xx) es mas que suficiente, aunque innecesaria.
-- Cabe en cualquier GPU consumer y en entornos sin GPU.
-- Opciones de despliegue: el paquete incluye `inference.py` propio con la clase `ByteCNNPredictor`; no soporta vLLM, llama.cpp, Ollama ni TGI, ni la interfaz `AutoModel`/`pipeline` de Transformers. Requiere Python 3.10 o superior, PyTorch y safetensors.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El procesamiento por lotes de hasta 128 y hasta 4.096 textos por llamada sugiere un throughput alto en CPU, pero no se publican cifras.
+- VRAM estimada para inferencia: prácticamente nula; el modelo cabe en memoria de CPU (39.715 parámetros, repo de 0,0 GB).
+- GPU recomendadas: no requiere GPU; cualquier CPU moderna es suficiente. En caso de usar GPU, cualquier tarjeta con soporte PyTorch sirve, incluida una RTX 4090 o inferior.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo, y también en CPU sin aceleración.
+- Opciones de despliegue: inferencia local con PyTorch mediante `r4/inference.py` (paquete R4) o el loader del checkpoint histórico de la raíz. No es compatible con vLLM, TGI, llama.cpp ni Ollama, ya que no es un modelo Transformers ni GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada. El autor reporta comprobaciones operativas de despliegue (health response HTTPS, hash de pesos, `hardening_version: 2026-11-29.4`) pero no cifras de latencia.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento comparables de otros clasificadores de contenido en indonesio en la informacion proporcionada. La siguiente tabla recoge solo los datos verificables del modelo y deja el resto como no disponible.
+No se dispone de comparaciones directas publicadas con otros clasificadores byte-level en la información proporcionada. Los elementos de comparación internos son los backends evaluados en la investigación paralela del autor:
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Datos de benchmark |
-|---|---|---|---|---|---|
-| misuminitt/3gp-review189 | 39.715 | 2.048 bytes | Byte-CNN desde cero | MIT | Exactitud 89,29%, macro F1 0,6285 (test con exposicion) |
-| Alternativas de clasificacion en indonesio | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo / backend | Parámetros | Contexto | Test (captions) | Licencia | Disponibilidad |
+|---|---|---|---:|---|---|
+| 3gp-review189 R4 (byte-CNN) | 39.715 | no disponible | no aplica a captions (evaluado en dev/test propios) | MIT | Hugging Face (repo) |
+| Backend léxico TF-IDF + regresión logística | no aplica | no aplica | F1 97,02% | no disponible | interno, no distribuido |
+| MiniLM multilingüe congelado + regresión logística | no disponible | no disponible | F1 90,47% | no disponible | interno, no distribuido |
+
+Las cifras de los backends léxico y semántico corresponden a un experimento separado sobre captions y no deben interpretarse como rendimiento de R4.
 
 ## Limitaciones y advertencias
 
-- Conjunto de entrenamiento muy reducido (133 ejemplos) y no representativo de la web ni del archivo completo; el propio autor lo describe como muestra no representativa.
-- Resultados de test con exposicion durante el desarrollo: la exactitud del 89,29% no debe interpretarse como estimacion independiente de calidad en produccion.
-- Rendimiento nulo en la clase `gambling_discussion` en test (0 de 3), la clase con menos ejemplos de entrenamiento (16); riesgo alto de confusion entre discusion y promocion.
-- Puntuaciones softmax no calibradas: los valores no representan probabilidades fiables y el umbral debe tratarse como ilustrativo.
-- Contexto limitado a los primeros 2.048 bytes UTF-8: el contenido posterior se ignora por completo, lo que puede perder senal relevante en textos largos.
-- Solo idioma indonesio; no se documenta comportamiento en otros idiomas.
-- No verifica URLs ni el estado actual de sitios web; sus predicciones no constituyen aprobacion de reporte, decision de bloqueo ni determinacion legal.
-- La etiqueta `other` no implica que un sitio sea seguro o legal.
-- Licencia MIT para pesos y codigo de inferencia, pero los datasets de origen y los articulos subyacentes conservan sus propios terminos; el uso comercial de los datos originales queda fuera del alcance de la licencia MIT del modelo.
-- La auditoria de splits no establecio independencia completa de los datos, solo ausencia de solapamiento en claves exactas.
-- No soporta la interfaz estandar de Transformers, lo que limita su integracion en ecosistemas que dependen de `AutoModel` o `pipeline`.
+- La debilidad con datos humanos sigue sin resolverse: R4 no mejora el diagnóstico humano dirigido (15/26 en ambos) y su recall de discusión es de solo 1/10 y el de promoción de 0/1 en ese conjunto.
+- La mejora en el diagnóstico sintético (57/60 frente a 22/60) se obtuvo con etiquetas generadas por IA y no establece precisión de despliegue general, calibración de confianza ni idoneidad para moderación automática.
+- Toda predicción requiere revisión humana; el propio autor declara `readiness: false` y pendiente de evidencia de holdout humana independiente.
+- Riesgo de sobreajuste a los datos sintéticos de entrenamiento, evidenciado por la divergencia entre el rendimiento sintético y el humano.
+- `Other` es una clase de salida válida y no un veredicto de seguridad.
+- Idiomas: solo indonesio declarado; el comportamiento en otros idiomas no está validado.
+- Licencia MIT para modelo y código, pero los derechos sobre el dataset subyacente y los artículos son independientes y no están resueltos según el autor; esto puede afectar al uso comercial de los pesos derivados.
+- No es un modelo Transformers ni está disponible en proveedores de inferencia alojados; requiere el script local y no debe mezclarse con los archivos del checkpoint histórico.
+- Los archivos de la raíz y de `r4/` pertenecen a paquetes distintos y no son intercambiables.
+- Paridad numérica: en 32 pruebas de desarrollo, las embeddings y la normalización FP64 pasaron tolerancia, pero la paridad nativa FP32 de probabilidad y pérdida falló la tolerancia original de 1e-5 (diferencias máximas de 0,000124812 y 0,0000494813); la paridad nativa global no debe reportarse como superada.
+- No se distribuyen URLs crudas, datasets, artefactos de runtime privados ni anotaciones por registro; la reproducibilidad externa es limitada.
+- El conjunto de pruebas automatizadas de navegador completo no se ha completado según el registro de despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/misuminitt/3gp-review189
-- Repositorio del proyecto y fuente de investigacion: https://github.com/misuminitt/3gp
+- Paquete R4 en el repositorio: https://huggingface.co/misuminitt/3gp-review189/tree/main/r4
+- Model card completa de R4: https://huggingface.co/misuminitt/3gp-review189/blob/main/r4/README.md
+- Model card de R4 en indonesio: https://huggingface.co/misuminitt/3gp-review189/blob/main/r4/README.id.md
+- Evaluación agregada de R4: https://huggingface.co/misuminitt/3gp-review189/blob/main/r4/evaluation.json
+- Informe de progreso de investigación (30 nov 2026): https://github.com/misuminitt/3gp/blob/70a034ee2facad857064c27ff5e6fc1cd08b9d6d/docs/research-progress-2026-11-30.en.md
+- Método de entrenamiento autosupervisado de URLs: https://github.com/misuminitt/3gp/blob/5ec993e2e800b358529bc81056b3afd4d2f9413b/docs/url-self-supervised-training.en.md
+- Código fuente y guía de actualización: https://github.com/misuminitt/3gp/tree/main/demos/review189
+- Registro de despliegue: https://github.com/misuminitt/3gp/blob/main/demos/review189/DEPLOYMENT.md
+- Demo pública: https://3gp.misuminitt.site/

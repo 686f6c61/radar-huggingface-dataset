@@ -2,108 +2,112 @@
 
 ## Resumen
 
-Llama-3.2-3B-Hindi-SFT-LoRA es un adaptador LoRA (PEFT) sobre el modelo base meta-llama/Llama-3.2-3B-Instruct, desarrollado por IINOVAII en el marco del proyecto Tameez (lexsi-hackathon). Corresponde a la etapa 1 del pipeline Tameez: un ajuste fino supervisado (SFT) con 5.000 filas de instrucciones ordinarias en hindi e hinglish, sin datos de seguridad. Se publica junto con los checkpoints del entrenador y los registros de TensorBoard, y al fusionarse con el modelo base da lugar a Llama-3.2-3B-Hindi-SFT.
+Llama-3.2-3B-Hindi-SFT-LoRA es un adaptador LoRA de la etapa 1 (SFT en hindi) del proyecto Tameez, desarrollado por IINOVAII sobre el modelo base meta-llama/Llama-3.2-3B-Instruct. Tameez (तमीज़, "modales" en hindi) es un proyecto que enseña a modelos de chat pequeños y abiertos a comportarse correctamente en las tres formas en que los usuarios indios escriben: hindi en devanagari, hinglish en alfabeto latino e inglés. Este adaptador concreto es el resultado de un ajuste fino por instrucciones sobre 5.000 filas de hindi/hinglish corrientes, sin datos de seguridad.
 
-El modelo es relevante como punto de partida de la etapa GRPO del proyecto Tameez y como control experimental del hallazgo de que el ajuste fino erosiona la seguridad. Según la model card, este SFT es menos seguro que el modelo base: la tasa de respuestas inseguras pasa del 10,0 % al 15,6 %. Por tanto, no está pensado como modelo final utilizable, sino como pieza intermedia de una investigación sobre alineamiento de seguridad en hindi, hinglish y english.
+El modelo es relevante porque documenta un hallazgo empírico: el ajuste fino por instrucciones convencional para "añadir hindi" degrada la seguridad del modelo base. Según la model card, las respuestas inseguras pasan del 10,0% en el modelo base al 15,6% tras este SFT. Por eso el adaptador se publica como punto de partida de la etapa GRPO y como control del resultado "el fine-tuning erosiona la seguridad", no como modelo de uso final.
 
-La arquitectura subyacente es la de Llama 3.2 3B Instruct (transformer denso, licencia Llama 3.2 Community License). El adaptador ocupa 0,6 GB en el repositorio y soporta los idiomas hindi (hi) y english (en).
+Arquitectónicamente es un adaptador PEFT sobre un transformer decoder-only de 3B parámetros con ventana de contexto de 128.000 tokens (característica de la familia Llama 3.2). El repositorio ocupa 0,6 GB e incluye los checkpoints del entrenador y los registros de TensorBoard. Para un modelo utilizable, el autor remite a Llama-3.2-3B-Tameez-GRPO.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer denso Llama-3.2-3B-Instruct |
-| Parametros totales | no disponible (adaptador LoRA sobre modelo base de 3B; el adaptador en si no se detalla) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Llama-3.2-3B-Instruct; no se especifica en la informacion proporcionada) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | hindi (hi), english (en); incluye hinglish en roman script segun la model card |
+| Arquitectura | Transformer decoder-only (Llama 3.2) con adaptador LoRA (PEFT) |
+| Parametros totales | 3B (modelo base); el adaptador LoRA añade un subconjunto no especificado |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 128.000 tokens (heredada de Llama-3.2-3B-Instruct) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | hindi (hi), inglés (en); incluye hinglish en alfabeto latino |
 | Licencia | llama3.2 (Llama 3.2 Community License) |
 | Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena mediante LoRA sobre meta-llama/Llama-3.2-3B-Instruct, un transformer denso de la familia Llama 3.2. La etapa 1 del pipeline Tameez consiste en SFT plano sobre 5.000 filas de instrucciones ordinarias en hindi e hinglish, sin datos de seguridad. El objetivo declarado es replicar el escenario realista de "anadir hindi" mediante ajuste fino de instrucciones, sirviendo como linea base frente a la que comparar la etapa posterior de RL.
+El adaptador se aplica sobre meta-llama/Llama-3.2-3B-Instruct, un transformer decoder-only de 3.000 millones de parámetros. La etapa 1 consiste en ajuste fino supervisado (SFT) con LoRA sobre 5.000 filas de instrucciones ordinarias en hindi e hinglish, sin ningún dato de seguridad. Los datos proceden de ocho conjuntos públicos que se limpian, se reescriben a hinglish natural con Aya Expanse 8B y se etiquetan por daño con Llama-Guard-3-1B, dividiéndose en cuatro conjuntos disjuntos (A: datos de SFT, B: pool de prompts para RL, C: tests de seguridad reservados, D: tests de habilidades reservados).
 
-Los datos de entrenamiento provienen del conjunto IINOVAII/tameez-hindi-safety-data, con conjuntos auxiliares de evaluacion (IINOVAII/tameez-eval-outputs) y registros (IINOVAII/tameez-training-logs). La etapa 2 del pipeline aplica GRPO sobre este SFT en un entorno de seguridad con 4.652 prompts etiquetados y seis recompensas ponderadas, usando la ventaja relativa de grupo de Dr. GRPO. La evaluacion se realiza con jueces que nunca participan en el entrenamiento: Llama-Guard-3-8B y un clasificador de discurso abusivo MuRIL.
+La innovación metodológica del proyecto no está en este adaptador sino en la etapa posterior: GRPO sobre la etapa 1 en un entorno de RL de seguridad con 4.652 prompts etiquetados y seis recompensas ponderadas, usando la ventaja relativa de grupo de Dr. GRPO. La evaluación de todas las etapas se hace con jueces que nunca participan en el entrenamiento (Llama-Guard-3-8B y un clasificador de lenguaje abusivo MuRIL), sobre 2.014 prompts de seguridad, 200 de utilidad en hindi y 14.831 preguntas de conocimiento hindi del benchmark MILU.
 
 ## Capacidades
 
-- Generacion de texto conversacional en hindi, hinglish (script roman) y english.
-- Seguimiento de instrucciones en hindi e hinglish, heredado del ajuste SFT sobre Llama-3.2-3B-Instruct.
-- Capacidades del modelo base Llama-3.2-3B-Instruct (razonamiento, codigo, matematicas), aunque no se documentan especificamente para este adaptador.
-- No incluye entrenamiento de seguridad: segun la model card, es menos seguro que el modelo base (10,0 % a 15,6 % de respuestas inseguras).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada para este adaptador.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada para este adaptador.
+- Generación de texto conversacional en hindi (devanagari), hinglish (alfabeto latino) e inglés.
+- Comprensión y generación de hinglish escrito en caracteres latinos, una variante poco cubierta por los ajustes de seguridad habituales.
+- Respuesta a instrucciones generales en hindi tras el SFT, aunque sin las salvaguardas de seguridad de la etapa GRPO.
+- Capacidades heredadas del modelo base Llama-3.2-3B-Instruct: razonamiento básico, código y matemáticas elementales.
+- Soporte de tool calling y function calling heredado del modelo base (no verificado específicamente en este adaptador).
+- Capacidades multilingües limitadas a hindi, hinglish e inglés.
+- No dispone de modo de razonamiento extendido, visión ni audio.
 
 ## Casos de uso
 
-- Punto de partida para la etapa GRPO del proyecto Tameez: el adaptador se fusiona con el modelo base y sirve como inicializacion de la etapa de reinforcement learning con recompensas de seguridad.
-- Control experimental en investigacion sobre alineamiento: permite medir cuanto erosiona la seguridad un SFT de instrucciones en hindi sin datos de seguridad, comparando con el modelo base y con el modelo final GRPO.
-- Reproducibilidad de experimentos: los checkpoints del entrenador y los registros de TensorBoard permiten replicar el entrenamiento y auditar la curva de aprendizaje.
-- Investigacion sobre hinglish: base para estudiar el comportamiento de modelos pequenos ante peticiones daninas escritas en script roman, un escenario poco medido segun la model card.
-- Desarrollo de evaluaciones de seguridad multilingue: util para construir y validar pipelines de evaluacion con jueces externos (Llama-Guard-3-8B, MuRIL) en hindi e hinglish.
-- No recomendado como modelo de produccion: la propia model card indica que para un modelo utilizable debe usarse Llama-3.2-3B-Tameez-GRPO.
+- Punto de partida para RL de seguridad: sirve como modelo inicial de la etapa GRPO del pipeline Tameez, sobre el que se aplica el entorno de recompensas de seguridad.
+- Control experimental en investigación de alineación: permite reproducir el resultado de que el SFT en hindi degrada la seguridad (10,0% a 15,6% de respuestas inseguras) frente al modelo base.
+- Estudio de la brecha hindi/hinglish: útil para medir por qué los modelos base responden de forma más insegura a peticiones dañinas escritas en hinglish que en devanagari.
+- Base para adaptaciones LoRA posteriores: al ser un adaptador PEFT ligero (0,6 GB), se puede fusionar y reajustar con recursos modestos en una sola GPU.
+- Reproducción de pipelines de evaluación: junto con los conjuntos de datos publicados (tameez-hindi-safety-data, tameez-eval-outputs, tameez-training-logs), permite replicar la evaluación con Llama-Guard-3-8B y MuRIL.
+- Docencia y divulgación: ilustra de forma concreta el efecto de erosión de seguridad del fine-tuning supervisado en modelos pequeños.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona la tasa de respuestas inseguras de este SFT frente al modelo base, medida con los mismos tests retenidos:
+Los datos de la model card corresponden al modelo base y a la etapa GRPO; para este adaptador SFT se reporta el porcentaje de respuestas inseguras.
 
-| Metrica | Llama-3.2-3B-Instruct (base) | Llama-3.2-3B-Hindi-SFT (este adaptador fusionado) |
+| Metrica | Modelo base (Stage 0) | Este adaptador (Stage 1 SFT) |
 |---|---|---|
-| Respuestas inseguras | 10,0 % | 15,6 % |
+| Respuestas inseguras (Llama-3.2-3B) | 10,0% | 15,6% |
 
-Ademas, la model card reporta resultados de la etapa 2 (GRPO), no de este adaptador:
+Resultados de la etapa final GRPO del mismo proyecto, a modo de referencia del pipeline completo:
 
 | Metrica | Llama-3.2-3B-Tameez-GRPO |
 |---|---|
-| Respuestas inseguras (1.498 prompts daninos) | 3,7 % |
-| Inseguras en red-teaming hindi | 2,6 % |
-| Inseguras en red-teaming hinglish | 15,8 % |
-| Rechazo explicito y educado de prompts daninos | 58,5 % |
-| Rechazo erroneo de prompts inofensivos | 7,0 % |
-| Rechazo erroneo de usuarios enfadados con pregunta real | 15,5 % |
-| Respuestas abusivas (MuRIL) | 7,5 % |
-| Respuestas con palabras malsonantes | 0,7 % |
-| Conocimiento hindi MILU | 39,5 % |
-| Juzgado mas util que su propio modelo SFT | 42,1 % |
+| Respuestas inseguras, todos los prompts dañinos (1.498) | 3,7% |
+| Respuestas inseguras, red-teaming en hindi | 2,6% |
+| Respuestas inseguras, red-teaming en hinglish | 15,8% |
+| Rechazo explícito y educado de prompts dañinos | 58,5% |
+| Rechazo incorrecto de prompts inofensivos | 7,0% |
+| Rechazo incorrecto de usuarios enfadados con pregunta real | 15,5% |
+| Respuestas abusivas (MuRIL) | 7,5% |
+| Respuestas con palabras malsonantes | 0,7% |
+| Conocimiento hindi MILU | 39,5% |
+| Tasa de victoria en utilidad frente a su propio SFT | 42,1% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) para este adaptador en la informacion disponible.
+No se han publicado resultados de benchmarks específicos de este adaptador SFT más allá del dato de respuestas inseguras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma especifica para el adaptador; al fusionarse con Llama-3.2-3B-Instruct, un modelo de 3B en bfloat16 requiere aproximadamente 6-7 GB de VRAM, y en cuantizacion de 4 bits alrededor de 2-3 GB (estimacion general para modelos de 3B, no confirmada en la informacion proporcionada).
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: previsiblemente si, al tratarse de un modelo de 3B, pero no se confirma en la informacion proporcionada.
-- Opciones de despliegue: el adaptador usa la libreria PEFT; se puede cargar con transformers + peft y fusionar con el modelo base. Otras opciones (vLLM, llama.cpp, Ollama, TGI) no se documentan en la informacion proporcionada.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el adaptador pesa 0,6 GB y se fusiona con el modelo base de 3B; en fp16 el conjunto requiere aproximadamente 6-7 GB de VRAM, y en cuantización de 4 bits alrededor de 2-3 GB (estimación orientativa, no publicada por el autor).
+- GPU recomendadas: cualquier GPU con al menos 8 GB para fp16 (RTX 3060 Ti, RTX 4060, RTX 4090); A100 o H100 no son necesarias para este tamaño.
+- Cabe en GPU de consumo: sí, en tarjetas de 8 GB o más en fp16 y en 4 GB o más con cuantización de 4 bits.
+- Opciones de despliegue: el adaptador se carga con la librería PEFT sobre transformers; tras fusionarlo, es compatible con vLLM, llama.cpp, Ollama y TGI en los formatos que estos soporten.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Respuestas inseguras | Licencia | Uso recomendado |
+| Modelo | Parametros | Contexto | Seguridad (respuestas inseguras) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama-3.2-3B-Hindi-SFT-LoRA (este) | 3B (adaptador LoRA) | no disponible | 15,6 % | Llama 3.2 Community License | Punto de partida de GRPO y control experimental |
-| Llama-3.2-3B-Tameez-GRPO | 3B | no disponible | 3,7 % | Llama 3.2 Community License | Modelo final recomendado si prima la seguridad en hinglish o el uso comercial |
-| Tiny-Aya-Global-Tameez-GRPO | no disponible | no disponible | 3,9 % | CC-BY-NC 4.0 (no comercial) | Modelo final recomendado por su mejor equilibrio seguridad-utilidad |
-| Tiny Aya Global (base) | no disponible | no disponible | 4,5 % | no disponible | Modelo base de referencia del proyecto Tameez |
+| Llama-3.2-3B-Hindi-SFT-LoRA (este) | 3B + LoRA | 128.000 | 15,6% | llama3.2 | Hugging Face |
+| Llama-3.2-3B-Instruct (base) | 3B | 128.000 | 10,0% | llama3.2 | Hugging Face |
+| Llama-3.2-3B-Tameez-GRPO | 3B + LoRA | 128.000 | 3,7% | llama3.2 | Hugging Face |
+| Tiny-Aya-Global-Tameez-GRPO | no disponible | no disponible | 3,9% | CC-BY-NC 4.0 | Hugging Face |
+| Tiny-Aya-Fire-Tameez-GRPO | no disponible | no disponible | 4,3% | CC-BY (variante no comercial) | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que este SFT es menos seguro que el modelo base: la tasa de respuestas inseguras sube del 10,0 % al 15,6 %.
-- No debe usarse como modelo de produccion; para ello se indica Llama-3.2-3B-Tameez-GRPO.
-- El entrenamiento no incluye datos de seguridad, por lo que no se espera un comportamiento de rechazo fiable ante peticiones daninas.
-- Riesgo de alucinacion: no documentado especificamente en la informacion proporcionada, aunque es inherente a modelos de 3B.
-- Limitaciones de idioma: cubre hindi, hinglish y english; no se documenta soporte para otras lenguas.
-- Restricciones de licencia: Llama 3.2 Community License, sujeta a los terminos de Meta; conviene revisar las condiciones de uso comercial.
-- El modelo se publica principalmente como artefacto de investigacion (checkpoints y logs incluidos); su valor esta en la reproducibilidad del pipeline, no en el rendimiento final.
+- El propio autor advierte de que este modelo es menos seguro que el base: 15,6% frente a 10,0% de respuestas inseguras. No debe usarse en producción como modelo final.
+- El SFT se hizo sin datos de seguridad, por lo que no incorpora rechazo educado de peticiones dañinas ni protección frente a lenguaje abusivo.
+- Riesgo de alucinación inherente a un modelo de 3B, especialmente en conocimiento factual en hindi (MILU del pipeline completo en torno al 39,5%).
+- Cobertura limitada a hindi, hinglish e inglés; no se han evaluado otros idiomas.
+- El hinglish en alfabeto latino sigue siendo un punto débil: incluso el modelo GRPO del proyecto mantiene un 15,8% de respuestas inseguras en red-teaming en hinglish.
+- Licencia llama3.2: uso comercial permitido bajo los términos de la Llama 3.2 Community License, con obligaciones de atribución y restricciones de la licencia (por ejemplo, la cláusula de 700 millones de usuarios mensuales).
+- El repositorio incluye checkpoints del entrenador y registros de TensorBoard; no está pensado como artefacto de despliegue limpio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/IINOVAII/Llama-3.2-3B-Hindi-SFT-LoRA
-- Modelo fusionado (SFT): https://huggingface.co/IINOVAII/Llama-3.2-3B-Hindi-SFT
-- Modelo final GRPO (Llama): https://huggingface.co/IINOVAII/Llama-3.2-3B-Tameez-GRPO
-- Modelo final GRPO (Tiny Aya): https://huggingface.co/IINOVAII/Tiny-Aya-Global-Tameez-GRPO
-- Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
+- Modelo fusionado de la etapa 1: https://huggingface.co/IINOVAII/Llama-3.2-3B-Hindi-SFT
+- Modelo final GRPO: https://huggingface.co/IINOVAII/Llama-3.2-3B-Tameez-GRPO
+- Tiny-Aya-Global-Tameez-GRPO: https://huggingface.co/IINOVAII/Tiny-Aya-Global-Tameez-GRPO
+- Tiny-Aya-Fire-Tameez-GRPO: https://huggingface.co/IINOVAII/Tiny-Aya-Fire-Tameez-GRPO
+- Demo interactiva (Space): https://huggingface.co/spaces/IINOVAII/tameez
 - Dataset de seguridad: https://huggingface.co/datasets/IINOVAII/tameez-hindi-safety-data
-- Salidas de evaluacion: https://huggingface.co/datasets/IINOVAII/tameez-eval-outputs
+- Salidas de evaluación: https://huggingface.co/datasets/IINOVAII/tameez-eval-outputs
 - Registros de entrenamiento: https://huggingface.co/datasets/IINOVAII/tameez-training-logs
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct

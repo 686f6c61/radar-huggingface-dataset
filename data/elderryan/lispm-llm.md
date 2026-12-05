@@ -2,91 +2,112 @@
 
 ## Resumen
 
-LispM LLM es un clasificador de comandos de muy pequeño tamaño (184.625 parámetros) entrenado desde cero para traducir peticiones en inglés a comandos de Emacs Lisp dentro de un conjunto cerrado de 48 acciones. Lo desarrolla ElderRyan y se publica en Hugging Face bajo licencia AGPL-3.0. No es un modelo generativo de propósito general: su función es el enrutamiento de intenciones (intent classification) para un harness de agentes sobre Emacs, de modo que cada predicción cae dentro de un conjunto fijo de acciones o se rechaza explícitamente.
+LispM LLM es un enrutador de comandos de vocabulario abierto para Emacs, desarrollado por ElderRyan. No es un modelo generativo de lenguaje en el sentido habitual: es un clasificador de intenciones que traduce peticiones en ingles natural a acciones concretas de Emacs y LispM, devolviendo una o dos operaciones por peticion. La pieza central es un bi-encoder de doble torre de 264.322 parametros que codifica tanto las clausulas del usuario como los descriptores de accion mediante un Transformer compartido de palabras y n-gramas de caracteres de 2.048 cubos, con alineamiento lexico-subpalabra invariante a escala.
 
-El modelo resuelve el problema de mapear lenguaje natural a operaciones del editor (edición, buffers, ventanas, navegación y aplicaciones LispM) sin depender de un LLM grande ni de servicios en la nube. Está pensado para ejecutarse en local con PyTorch 3.11 y un script propio (`lispm.py`), que imprime propuestas sin ejecutarlas; la revisión y ejecución quedan en manos del llamante. Esto lo hace relevante para entornos donde se quiere automatización de bajo coste y con control humano explícito, aunque su alcance es muy acotado y específico del dominio Emacs.
+El repositorio conserva ademas un clasificador cerrado de referencia de 48 acciones con 184.625 parametros (el checkpoint raiz, sin tocar por estabilidad de procedencia), junto con un checkpoint intermedio `semantic-trained/` de 189.425 parametros. La inferencia local se realiza en Rust mediante tch-rs y LibTorch, e incluye indexacion dinamica del catalogo, aprendizaje continuo silencioso, entrenamiento y evaluacion.
 
-La arquitectura concreta no se detalla en la información disponible; solo se indica que es un modelo PyTorch personalizado con pesos en safetensors y que no se ofrece inferencia alojada ni integración con el `pipeline` de Transformers. El contexto, los tipos de cuantización y los idiomas soportados más allá del inglés no están disponibles.
+Su relevancia reside en el diseno de seguridad y en el enfoque de vocabulario abierto: el modelo nunca genera ni evalua expresiones S, sino que selecciona simbolos objetivo que se validan contra una gramatica estricta de simbolos publicos, ambito de modo, contrato de argumentos tipados y listas de denegacion de evaluadores y shells. Esto lo hace adecuado como capa de enrutamiento acotada dentro de un harness de agentes en Emacs, no como sustituto de un LLM generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (clasificador de comandos personalizado en PyTorch) |
-| Parametros totales | 184.625 |
+| Arquitectura | Bi-encoder de doble torre (Transformer de palabras y n-gramas de caracteres de 2.048 cubos) para el enrutador abierto; clasificador cerrado de 48 acciones en el checkpoint raiz |
+| Parametros totales | 184.625 (checkpoint raiz `text-classification`); 264.322 (bi-encoder `biencoder/`); 189.425 (`semantic-trained/`) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (`en`) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | AGPL-3.0-only |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (`model.safetensors`, `config.json`, `catalog.json`); libreria pytorch |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no describe la arquitectura interna más allá de que se trata de un clasificador de comandos personalizado implementado en PyTorch y entrenado desde cero. No se especifica si es un transformer, una red recurrente o un modelo lineal sobre representaciones de texto, ni se detallan el número de capas, la dimensión oculta o el mecanismo de tokenización. Tampoco se indica la longitud de contexto ni el esquema de cuantización.
+El componente principal es un bi-encoder de doble torre que codifica por separado las clausulas del usuario y los descriptores de accion (`ActionSpec`) con una torre compartida basada en palabras y n-gramas de caracteres de 2.048 cubos. El alineamiento lexico-subpalabra invariante a escala permite enrutar hacia las 48 acciones nucleares, las tablas de `lispm-kit-define-commands` recolectadas dinamicamente y comandos de Emacs registrados, sin cambios arquitectonicos ni evaluadores adicionales. El clasificador cerrado de 48 acciones del checkpoint raiz se conserva intacto por estabilidad de procedencia.
 
-El entrenamiento se basa en datos sintéticos (etiqueta `synthetic-data`) orientados a la clasificación de intenciones sobre un conjunto fijo de 48 acciones de Emacs y LispM. No se documentan el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO o calibración posterior. La model card menciona un conjunto de robustez en inglés congelado y excluye solapamientos con entrenamiento y calibración, lo que sugiere un proceso de evaluación separado, pero no se aportan más detalles técnicos sobre el pipeline de entrenamiento.
+El entrenamiento se apoya en datos sinteticos y en aprendizaje continuo silencioso (`lispm-llm-learn-mode`): recall episodico sub-milisegundo sobre `episodic.json`, un libro de cuarentena resistente al envenenamiento basado en semirretículo de union con estados `Consistent | Conflicted`, depuracion automatica de literales con PII, reentrenamiento en segundo plano durante inactividad y un disyuntor en linea. El repositorio no detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset, y no se documenta el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación de intenciones en inglés a comandos de Emacs Lisp dentro de un conjunto cerrado de 48 acciones.
-- Soporte de operaciones de edición, gestión de buffers, ventanas, navegación y aplicaciones LispM.
-- Rechazo explícito de peticiones fuera del conjunto de acciones soportadas (115 de 126 peticiones no soportadas fueron rechazadas en la evaluación publicada).
-- Salida estructurada en formato de comando Lisp, con opción de salida JSON mediante `--format json`.
-- Integración prevista en un harness de agentes sobre Emacs, con revisión y ejecución a cargo del llamante.
-- No soporta tool calling genérico, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
-- Capacidad multilingüe limitada al inglés.
+- Enrutamiento de intenciones de ingles natural a acciones de Emacs y LispM, con una o dos operaciones distintas por peticion.
+- Clasificacion cerrada sobre 48 acciones nucleares mediante el checkpoint raiz.
+- Enrutamiento de vocabulario abierto zero-shot hacia comandos de Emacs recolectados y tablas `lispm-kit` sin reentrenamiento.
+- Composicion de dos clausulas, por ejemplo `open file "notes.el" then split right` produce `(progn (find-file "notes.el") (split-window-right))`.
+- Ambito por modo: acciones como `lispm-1password-copy-totp` solo se enrutan dentro de `lispm-1password-mode`.
+- Aprendizaje continuo silencioso a partir de correcciones del usuario, con consolidacion de espacio de trabajo sobre catalogos extensos.
+- Validacion de seguridad: ningun S-expression generado por el modelo se lee ni se evalua; cada simbolo se comprueba contra gramatica de simbolos publicos, ambito de modo, contrato de argumentos tipados y listas de denegacion.
+- No soporta planes de tres o mas pasos, condiciones ni bucles.
 
 ## Casos de uso
 
-- Enrutamiento de comandos en un harness de agentes Emacs: el modelo recibe una petición en inglés y devuelve una acción del conjunto fijo, que el harness revisa antes de ejecutar. Es adecuado por su tamaño mínimo y su ejecución local.
-- Automatización de edición repetitiva: peticiones como `save the current buffer` se traducen a `(save-buffer)`, lo que permite encadenar operaciones de guardado y edición sin escribir Lisp manualmente.
-- Gestión de ventanas y disposición del espacio de trabajo: `split right` se mapea a `(split-window-right)`, útil para scripts de configuración de layouts en sesiones de Emacs.
-- Apertura de archivos por nombre: `open file "notes.el"` se convierte en `(find-file "notes.el")`, lo que facilita la navegación guiada por lenguaje natural en proyectos con muchos ficheros.
-- Filtrado de seguridad en interfaces de lenguaje natural: al rechazar peticiones no soportadas, el modelo actúa como primera capa de validación antes de llegar a un ejecutor de comandos.
-- Prototipado de asistentes locales sin GPU: al tener 184.625 parámetros, puede ejecutarse en CPU con PyTorch, lo que permite probar flujos de agente en entornos sin acelerador.
-- Evaluación de robustez de clasificadores de intención: el conjunto de evaluación congelado y las métricas de rechazo publicadas sirven como referencia para comparar clasificadores de dominio específico.
+- Enrutamiento de comandos en un harness de agentes en Emacs: el modelo recibe la peticion en ingles y devuelve la accion de Emacs correspondiente, que el harness valida y ejecuta; su naturaleza de clasificador acotado evita la ejecucion de codigo generado.
+- Automatizacion de flujos de edicion cotidianos: peticiones como `save the current buffer` se resuelven a `(save-buffer)` con latencia de milisegundos, adecuado para invocacion interactiva.
+- Composicion de dos acciones en una sola peticion: `open file "notes.el" then split right` se resuelve como `(progn ...)` con dos operaciones, util para macros de productividad personales.
+- Integracion con comandos de terceros recolectados: `lispm-llm-learn-mode` recolecta comandos activos de Emacs y `lispm-kit` en `catalog.json`, de modo que el enrutador cubre extensiones instaladas sin reentrenamiento.
+- Enrutamiento con ambito de modo para acciones sensibles: dentro de `lispm-1password-mode`, peticiones como `copy the totp verification code` se resuelven a `lispm-1password-copy-totp`, con la comprobacion de ambito como barrera de seguridad.
+- Aprendizaje a partir de correcciones en produccion: las correcciones del usuario alimentan el recall episodico y el reentrenamiento en segundo plano, con cuarentena de entradas conflictivas y depuracion de PII antes de persistir.
+- Despliegue embebido sin Python: la inferencia en Rust con tch-rs/LibTorch permite integrar el enrutador en el propio proceso de Emacs mediante un modulo FFI, sin dependencia de un servidor de inferencia.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados corresponden al conjunto de robustez en inglés congelado, excluyendo solapamientos con entrenamiento y calibración:
+Resultados publicados en la model card sobre conjuntos congelados de 48 acciones. Las filas admitidas muestran correctos / erroneos / rechazados:
 
-| Conjunto | Peticiones | Acciones correctas | Acciones incorrectas | Rechazadas |
-|---|---:|---:|---:|---:|
-| Soportadas | 286 | 266 (93,0 %) | 6 | 14 |
-| No soportadas | 126 | — | 11 | 115 |
+| Benchmark | 48-cls raiz (`.`) | `semantic-trained/` | Bi-encoder abierto (`biencoder/`) |
+| --- | ---: | ---: | ---: |
+| Regresion de formulaciones soportadas (286) | 266 / 6 / 14 | 271 / 6 / 9 | 256 / 2 / 28 |
+| Recombinaciones de dos acciones (2.256) | 2.028 / 19 / 209 | 2.071 / 8 / 177 | 2.050 / 34 / 172 |
+| Acciones simples ciegas independientes (118) | 107 / 1 / 10 | 114 / 1 / 3 | 100 / 1 / 17 |
+| Peticiones ciegas de dos acciones (71) | 54 / 2 / 15 | 62 / 0 / 9 | 66 / 1 / 4 |
+| Regresion no soportada: falsos aceptados (126) | 11 | 6 | 7 |
+| Ciego no soportado: falsos aceptados (88) | 2 | 1 | 4 |
+| Ejecucion real de tareas en Emacs 31.1 (30) | 30 / 30 | 30 / 30 | 30 / 30 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Los tres modelos alcanzan 30/30 estados objetivo en Emacs 31.1 (21 tareas de una accion y nueve de dos acciones) en procesos Emacs por lotes aislados. El bi-encoder, a diferencia de los clasificadores cerrados, enruta ademas acciones recien registradas o recolectadas de forma zero-shot sin reentrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; con 184.625 parámetros, el modelo es del orden de menos de 1 MB en precisión completa, por lo que cabe holgadamente en CPU y en cualquier GPU consumer.
-- GPU recomendadas: no se especifican; no requiere GPU dedicada. Cualquier GPU con soporte PyTorch (por ejemplo, RTX 4090, A100, H100) puede ejecutarlo, pero es sobredimensionada para esta carga.
-- Cabe en GPU consumer: sí, en cualquier modelo con soporte PyTorch; también en CPU.
-- Opciones de despliegue: script propio `lispm.py` con Python 3.11 y `requirements.txt`. No se proporciona integración con vLLM, llama.cpp, Ollama ni TGI, y la model card indica que no se ofrece inferencia alojada ni `pipeline` de Transformers.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 184.625 a 264.322 parametros, el peso en precision completa es del orden de menos de 1 MB, por lo que la VRAM necesaria es despreciable.
+- GPU recomendadas: no se especifican; el modelo cabe en cualquier GPU consumer y probablemente en CPU.
+- Cabe en GPU consumer: si, en cualquier GPU consumer moderna e incluso en CPU.
+- Opciones de despliegue: inferencia nativa en Rust con tch-rs y LibTorch 2.9.0 (con script `scripts/setup-libtorch.sh` para macOS Apple Silicon); modulo FFI para Emacs con el paquete `lispm-llm-0.3.0.tar`; se menciona una API Python opcional en `docs/huggingface.md`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: se menciona recall episodico sub-milisegundo; no se publican cifras de throughput ni latencia de inferencia del bi-encoder.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (clasificadores de intención para Emacs o harness de agentes) ni datos de rendimiento frente a alternativas.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| --- | ---: | --- | --- | --- | --- |
+| LispM LLM (bi-encoder) | 264.322 | no disponible | Enrutamiento de comandos Emacs de vocabulario abierto | AGPL-3.0-only | Hugging Face |
+| LispM LLM 48-cls (raiz) | 184.625 | no disponible | Clasificacion cerrada de 48 acciones Emacs | AGPL-3.0-only | Hugging Face |
+| LispM LLM `semantic-trained/` | 189.425 | no disponible | Clasificacion cerrada de 48 acciones Emacs | AGPL-3.0-only | Hugging Face |
+
+No se dispone de informacion sobre modelos comparables de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Alcance muy restringido: solo cubre 48 acciones de Emacs y LispM; cualquier petición fuera de ese conjunto debe rechazarse.
-- Riesgo de clasificación errónea dentro del conjunto soportado: la model card advierte que una petición de retroceso en el navegador puede clasificarse erróneamente como cierre de pestaña, y que un comando válido no es necesariamente el comando pretendido.
-- Requiere revisión humana antes de la ejecución; el CLI solo imprime propuestas y no las ejecuta.
-- Idioma limitado al inglés; no se documenta soporte de castellano ni de otros idiomas.
-- No se documentan sesgos conocidos, pero al entrenarse con datos sintéticos puede heredar sesgos de la generación de esos datos.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de falsos positivos dentro del conjunto cerrado de acciones.
-- Licencia AGPL-3.0-only: impone obligaciones de copyleft para uso comercial y distribución; conviene revisar compatibilidad antes de integrarlo en productos propietarios.
-- Sin inferencia alojada ni integración con el `pipeline` de Transformers; el despliegue depende del código propio del repositorio.
-- No se especifican longitud de contexto, tokenizador ni requisitos de preprocesado, lo que dificulta evaluar su comportamiento con entradas largas o ruidosas.
+- Solo soporta ingles; no hay capacidades multilingues documentadas.
+- Limitado a una o dos operaciones por peticion: no soporta planes de tres o mas pasos, condiciones ni bucles.
+- Es un clasificador de intenciones acotado, no un modelo generativo: no produce texto libre ni razonamiento general.
+- Riesgo de falsos aceptados en peticiones no soportadas: 7 sobre 126 en regresion y 4 sobre 88 en ciego para el bi-encoder, superiores a los del checkpoint `semantic-trained/` (6 y 1).
+- El bi-encoder muestra mas rechazos en formulaciones soportadas (28 sobre 286) y mas errores en recombinaciones (34 sobre 2.256) que los clasificadores cerrados, aunque compensa con mejor cobertura zero-shot.
+- Licencia AGPL-3.0-only: impone obligaciones de copyleft sobre obras derivadas y de red, lo que condiciona el uso comercial y la integracion en productos propietarios.
+- El aprendizaje continuo silencioso modifica el comportamiento en produccion; aunque incorpora cuarentena, depuracion de PII y disyuntor, requiere supervision del catalogo y de las correcciones.
+- La seguridad depende de la validacion externa del harness (gramatica de simbolos, ambito de modo, contrato de argumentos, listas de denegacion); el modelo por si solo no garantiza la seguridad de las acciones ejecutadas.
+- No se documentan sesgos conocidos ni resultados de benchmarks fuera del dominio de comandos Emacs.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ElderRyan/lispm-llm
-- Entorno de agente LispM: https://lispm.ai
-- Detalles de acciones, entrenamiento y evaluación: `docs/model-details.md` (referenciado en la model card)
-- API de Python, descarga y reentrenamiento: `docs/huggingface.md` (referenciado en la model card)
-- Mapeo de la API LispM: `docs/lispm-api.md` (referenciado en la model card)
-- Licencia: `LICENSE` en el repositorio del modelo (AGPL-3.0-only)
+- Entorno de agentes LispM: https://lispm.ai
+- Paper tecnico (PDF): https://huggingface.co/ElderRyan/lispm-llm/blob/main/paper/lispm-llm.pdf
+- Paper (Markdown): https://huggingface.co/ElderRyan/lispm-llm/blob/main/docs/paper.md
+- Guia de compilacion en Rust: https://huggingface.co/ElderRyan/lispm-llm/blob/main/docs/rust.md
+- Guia de instalacion en Emacs: https://huggingface.co/ElderRyan/lispm-llm/blob/main/docs/emacs.md
+- Flujo de entrenamiento: https://huggingface.co/ElderRyan/lispm-llm/blob/main/docs/training-workflow.md
+- Metodos y reproduccion de benchmarks: https://huggingface.co/ElderRyan/lispm-llm/blob/main/docs/benchmarks.md
+- Detalles del catalogo de acciones: https://huggingface.co/ElderRyan/lispm-llm/blob/main/docs/model-details.md
+- Artefactos en Hugging Face y API Python opcional: https://huggingface.co/ElderRyan/lispm-llm/blob/main/docs/huggingface.md
+- Mapeo de la API LispM: https://huggingface.co/ElderRyan/lispm-llm/blob/main/docs/lispm-api.md
+- Skill de entrenamiento reutilizable: https://huggingface.co/ElderRyan/lispm-llm/blob/main/skills/lispm-train/SKILL.md
+- Paquete Emacs: https://huggingface.co/ElderRyan/lispm-llm/blob/main/emacs/lispm-llm-0.3.0.tar
+- Licencia: https://huggingface.co/ElderRyan/lispm-llm/blob/main/LICENSE
+- DOI: https://doi.org/10.57967/hf/12028

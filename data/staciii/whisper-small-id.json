@@ -5,7 +5,7 @@
   "author": "staciii",
   "url": "https://huggingface.co/staciii/whisper-small-id",
   "created_at": "2026-12-02T05:40:46.000Z",
-  "updated_at": "2026-12-02T05:51:04.000Z",
+  "updated_at": "2026-12-05T08:47:42.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -18,7 +18,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 20,
+  "downloads_30d": 22,
   "trending_score": 0,
   "parameters": 241734912,
   "parameters_human": "241.7M",

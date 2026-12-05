@@ -2,99 +2,88 @@
 
 ## Resumen
 
-vrc-we-voice-en es un modelo de detección de palabras clave (keyword spotting) para inglés, desarrollado por el usuario oblivius en Hugging Face. Se trata de un ajuste fino del modelo jonatasgrosman/wav2vec2-large-xlsr-53-english, podado a sus 16 capas inferiores de 24 y entrenado con CTC sobre letras (33 tokens de salida). El modelo se distribuye en formato ONNX con cuantización dinámica int8, lo que reduce el peso a 254 MB y facilita su despliegue en entornos de bajos recursos.
+vrc-we-voice-en es un modelo de deteccion de palabras clave (keyword spotting) para ingles, derivado del modelo de reconocimiento de voz jonatasgrosman/wav2vec2-large-xlsr-53-english. Lo desarrolla el usuario oblivius y se distribuye en formato ONNX con cuantizacion dinamica int8, lo que reduce el peso del repositorio a 1,0 GB y el modelo principal a 254 MB. El modelo forma parte del ecosistema vrc-WiredExpressions, un sistema de expresiones vocales que dispara frases registradas cuando se detectan en el audio.
 
-El objetivo del modelo no es la transcripción general, sino el reconocimiento de frases registradas como texto en audio continuo, con un umbral de activación de -0,6. Incluye una tabla de pronunciación (pron.tsv) con 30.000 palabras y sus variantes ortográficas, lo que permite detectar homófonos y variantes de escritura. Es relevante para aplicaciones de activación por voz, asistentes embebidos y sistemas de monitoreo de audio donde se necesita una ventana de detección precisa y un bajo índice de falsos positivos.
+Su particularidad es que emplea dos cabezas CTC sobre un unico encoder wav2vec2: una cabeza de letras (33 tokens) y otra de fonemas (43 tokens, 41 fonemas IPA derivados de ARPAbet). Ambas cabezas puntuan cada frase registrada y se fusionan mediante reglas definidas en voice.json, de modo que una frase puede detectarse tanto por su grafia como por su pronunciacion. El encoder convolucional se publica por separado (fx.onnx) porque permanece congelado y es compartido por todos los modelos de la familia vrc-we-voice.
 
-El modelo se enmarca en el ecosistema vrc-WiredExpressions, que separa el codificador convolucional (compartido entre idiomas) y la red transformer, permitiendo ejecutar el codificador una sola vez por ventana de audio. La licencia es Apache 2.0 y el idioma soportado es únicamente inglés.
+El modelo esta pensado para clientes ligeros que necesitan deteccion de frases en tiempo real con ventanas de 20 ms, no para transcripcion completa. Su licencia Apache 2.0 y su empaquetado ONNX int8 lo hacen desplegable en entornos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer wav2vec2 (CTC sobre letras), podado a 16 capas |
-| Parametros totales | No disponible (modelo podado, sin cifra publicada) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (ventanas de audio; entrenamiento con utterances de 0,5 a 15 s) |
-| Tipos de cuantizacion | int8 dinámica (MatMuls) en ONNX |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (model.onnx, fx.onnx, enc.onnx, g2p-encoder.onnx, g2p-decoder.onnx) |
+| Arquitectura | wav2vec2 (transformer) con dos cabezas CTC (letras y fonemas) sobre un encoder compartido; 16 capas transformer tras poda de las 24 originales |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventanas de audio de 20 ms por frame; el modelo procesa `[batch, samples]` a 16 kHz) |
+| Tipos de cuantizacion | int8 dinamica de las MatMuls (model.onnx, g2p-encoder.onnx, g2p-decoder.onnx); salidas en float32 |
+| Idiomas soportados | ingles (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX (model.onnx, fx.onnx, enc.onnx, g2p-encoder.onnx, g2p-decoder.onnx); tablas en JSON y TSV |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de wav2vec2-large-xlsr-53-english, un transformer de 24 capas, y se poda a sus 16 capas inferiores. La cabeza es una capa CTC sobre un vocabulario de 33 tokens (letras, con `<pad>` como blank y `|` como frontera de palabra). La entrada es audio mono a 16 kHz, normalizado a media cero y varianza unitaria, y la salida son logits de `[batch, frames, 33]` con marcos de 20 ms. La cuantización int8 dinámica se aplica a las multiplicaciones matriciales, y el modelo se divide en `fx.onnx` (codificador convolucional congelado, compartido entre todos los modelos vrc-we-voice) y `enc.onnx` (resto de la red), de modo que `enc.onnx(fx.onnx(x))` equivale exactamente a `model.onnx(x)`.
+El modelo parte de jonatasgrosman/wav2vec2-large-xlsr-53-english (Apache 2.0), al que se le podan las 8 capas superiores de las 24 originales, conservando las 16 inferiores. Sobre esa base se aplica ajuste fino con CTC sobre letras y, posteriormente, se anade una cabeza de fonemas lineal y se entrenan ambas cabezas junto con el encoder. El encoder convolucional de extraccion de caracteristicas queda congelado durante el ajuste fino, lo que permite publicarlo una sola vez (fx.onnx) y reutilizarlo entre todos los modelos de la familia vrc-we-voice; enc.onnx contiene el resto de la red, de modo que enc.onnx(fx.onnx(x)) equivale a model.onnx(x).
 
-El entrenamiento se realizó con CTC sobre letras usando un conjunto de datos que incluye Common Voice 19.0 (1.063.238 enunciados, CC0 1.0), Multilingual Spoken Words Corpus (1.629.270, CC BY 4.0), FLEURS train (2.038, CC BY 4.0), LibriSpeech (281.241, CC BY 4.0), AMI Meeting Corpus IHM y SDM (274.994, CC BY 4.0) y VoxPopuli transcrito (121.650, CC0 1.0). Se añadió ruido MUSAN (CC BY 4.0) en la mitad de los enunciados a 5-20 dB SNR, con un 5% de muestras solo de ruido y objetivo vacío. Se usó AdamW con warm-up del 10% y decaimiento lineal, lotes de 40 s de audio con 2 acumulaciones por paso, y se entrenaron todas las capas y la cabeza. Se conservaron continuaciones del entrenamiento solo si la tasa de aciertos mejoraba al menos un punto en total, ninguna prueba caía más de un punto y los falsos positivos en no-habla se mantenían en 0,1 o menos por frase-hora.
+Los datos de entrenamiento suman aproximadamente 3,17 millones de enunciados: Common Voice 19.0 (1.063.238), Multilingual Spoken Words Corpus (1.629.270), LibriSpeech (281.240), AMI Meeting Corpus IHM y SDM (137.497), VoxPopuli transcrito (60.825) y FLEURS train (2.038). Las etiquetas de fonemas se obtienen pasando cada transcripcion por el CMU Pronouncing Dictionary (primera pronunciacion, separador `|` entre palabras); 2.783.931 enunciados disponen de etiqueta de fonemas y el resto solo entrena la cabeza de letras. Se anaden ruido y salas de MUSAN y FSD50K para robustez. La innovacion principal es la fusion de las dos cabezas: cada cabeza aporta su mejor puntuacion en los ultimos 0,6 s, y la frase dispara si la puntuacion fusionada supera -0,732 (una palabra) o -0,566 (varias), con umbrales calibrados para igualar la tasa de falsos positivos de la cabeza de letras sola.
 
 ## Capacidades
 
-- Detección de palabras clave (keyword spotting) en audio continuo para frases registradas como texto.
-- Reconocimiento de variantes ortográficas y homófonos mediante la tabla de pronunciación `pron.tsv` (30.000 palabras, 6.685 variantes ortográficas).
-- Integración con CharsiuG2P (encoder/decoder byT5 tiny int8) para palabras fuera de la tabla.
-- Gestión de umbral de activación configurable (por defecto -0,6) y registro de múltiples frases simultáneas.
-- Robustez frente a ruido (MUSAN) y sonidos no humanos (VocalSound, música).
-- Ejecución en dos etapas (`fx.onnx` + `enc.onnx`) para reutilizar el codificador convolucional entre idiomas.
-- No soporta tool calling, agentes, visión ni audio más allá del reconocimiento de voz.
-- Capacidad multilingüe: no, únicamente inglés.
+- Deteccion de palabras y frases clave en audio ingles en tiempo real, con frames de 20 ms.
+- Reconocimiento por grafia mediante la cabeza de letras (33 tokens, `<pad>` como blank CTC, `|` como frontera de palabra).
+- Reconocimiento por sonido mediante la cabeza de fonemas (41 fonemas IPA, `|` como frontera de palabra).
+- Fusion de ambas senales para decidir frases registradas, con reglas de puntuacion definidas en voice.json.
+- Soporte de pronunciaciones alternativas mediante lexicon.tsv (126.052 palabras) y pron.tsv (30.000 palabras con variantes de grafia, 6.685 en total).
+- Conversion grafema-fonema integrada mediante CharsiuG2P (encoder byT5 tiny int8 y decoder int8) para palabras ausentes de las tablas.
+- No soporta tool calling, agentes, vision ni audio mas alla de la deteccion de frases.
 
 ## Casos de uso
 
-- Activación por palabra clave en asistentes de voz embebidos: el modelo detecta una frase registrada (por ejemplo, "hey device") en audio continuo con un umbral de -0,6 y un tamaño de 254 MB int8, adecuado para dispositivos con recursos limitados.
-- Monitoreo de audio en reuniones: integrado en pipelines de AMI, permite registrar nombres o términos concretos y detectar su aparición en grabaciones con ruido de fondo y múltiples hablantes.
-- Filtrado de contenido en centros de llamadas: se registran palabras sensibles y el modelo genera alertas cuando aparecen, con una tasa de falsos positivos de 0,25 por frase-hora en condiciones de audio concurrido.
-- Sistemas de accesibilidad: detección de comandos de voz cortos para personas con movilidad reducida, usando la tabla de pronunciación para aceptar variantes de pronunciación.
-- Análisis de medios: identificación de menciones de marcas o nombres propios en transmisiones de audio, aprovechando la detección de homófonos (69% de homófonos detectados como otro miembro del grupo).
-- Vigilancia de seguridad en espacios públicos: detección de frases de alerta en audio ambiental, con una tasa de falsos positivos en no-habla de 0,04 por hora.
-- Procesamiento por lotes de archivos de audio: uso de ONNX Runtime para ejecutar el modelo sobre ventanas de audio y extraer eventos de palabras clave sin necesidad de transcripción completa.
+- Control por voz de escritorio: un cliente ligero carga model.onnx o la pareja fx.onnx + enc.onnx y detecta comandos registrados ("open settings", "send message") en el flujo de microfono, disparando acciones cuando la puntuacion fusionada supera el umbral.
+- Asistentes de accesibilidad: personas con movilidad reducida pueden registrar frases cortas y el modelo las detecta con independencia de la pronunciacion exacta gracias a la tabla de pronunciaciones y a la cabeza de fonemas.
+- Automatizacion del hogar: deteccion local de frases de activacion en dispositivos con recursos limitados, aprovechando el int8 de 254 MB y la separacion fx/enc para reutilizar el encoder entre varios idiomas de la familia.
+- Transcripcion de palabras sueltas en pipelines de anotacion: la cabeza de letras y la de fonemas permiten alinear y verificar palabras clave en corpus de audio sin ejecutar un ASR completo.
+- Filtrado de audio en centros de contacto: detectar frases de escalado o palabras sensibles en llamadas grabadas y marcar segmentos para revision humana.
+- Investigacion en fonetica computacional: usar phoneme_logits para estudiar la correspondencia entre sonidos y grafias en corpus ingleses, con la tabla pron.tsv como referencia de pronunciacion.
+- Prototipado de interfaces de voz en navegador o edge: el formato ONNX y la cuantizacion int8 permiten ejecutar el modelo en ONNX Runtime sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados son pruebas locales de keyword spotting, no benchmarks estándar. Se comparan con el modelo base facebook/wav2vec2-xlsr-53-espeak-cv-ft, ambos en int8 con su propio umbral (este modelo -0,6, el base -0,75).
-
-| Aciertos % / falsos positivos por hora | wav2vec2-xlsr-53-espeak-cv-ft (base) | vrc-we-voice-en |
-|---|---|---|
-| Frases | 72,5 / 0,42 | 98,8 / 0,00 |
-| Frases con ruido | 72,5 / 0,42 | 98,8 / 0,10 |
-| Palabras | 44,2 / 1,29 | 63,7 / 0,65 |
-| Palabras con ruido | 43,2 / 0,81 | 59,5 / 0,48 |
-| Audio concurrido | 52,6 / 0,76 | 74,1 / 0,25 |
-| No-habla | — / 0,37 | — / 0,04 |
-
-Además, la tabla de pronunciación mejora la detección de homófonos del 38% al 69% y de variantes ortográficas del 33% al 65%, con un aumento de falsos positivos de 0,51 a 0,68 por frase-hora en los conjuntos de palabras.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 254 MB para el modelo int8, más memoria para el codificador G2P (tiny byT5 int8) y la tabla de pronunciación.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; funciona en CPU sin problemas.
-- Cabe en GPU consumer: sí, en cualquier GPU moderna (RTX 3060, RTX 4090, etc.) e incluso en dispositivos embebidos.
-- Opciones de despliegue: ONNX Runtime (CPU/GPU), integración con vrc-WiredExpressions, llama.cpp no aplica (no es un modelo de lenguaje), Ollama no aplica, TGI no aplica.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el modelo principal ocupa 254 MB en int8; fx.onnx y enc.onnx juntos equivalen al mismo peso. La VRAM real dependera del tamano del lote y de la longitud de la ventana de audio.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria libre es suficiente; A100, H100 o RTX 4090 no son necesarias para este modelo.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer moderna (GTX 1650, RTX 3060, RTX 4090) e incluso en CPU.
+- Opciones de despliegue: ONNX Runtime (CPU o GPU), con los ficheros model.onnx o fx.onnx + enc.onnx; tambien es posible cargar los pesos en frameworks que acepten ONNX. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Enfoque |
+| Modelo | Parametros | Contexto | Idioma | Licencia | Formato |
 |---|---|---|---|---|---|
-| vrc-we-voice-en | No disponible (podado a 16 capas) | No disponible | Apache 2.0 | ONNX int8 | Keyword spotting con CTC sobre letras |
-| jonatasgrosman/wav2vec2-large-xlsr-53-english | 24 capas | No disponible | Apache 2.0 | PyTorch/safetensors | ASR general en inglés |
-| facebook/wav2vec2-xlsr-53-espeak-cv-ft | 24 capas | No disponible | Apache 2.0 | PyTorch | ASR multilingüe con fonemas espeak |
+| oblivius/vrc-we-voice-en | no disponible (16 capas, int8 254 MB) | ventanas de 20 ms | en | apache-2.0 | ONNX int8 |
+| jonatasgrosman/wav2vec2-large-xlsr-53-english | no disponible (24 capas) | no disponible | en | apache-2.0 | safetensors / PyTorch |
+| Modelos de keyword spotting clasicos (p. ej. basados en CNN o KWS por palabra) | no disponible | no disponible | varios | variable | variable |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de keyword spotting en la información proporcionada.
+La comparacion directa con alternativas de keyword spotting no esta disponible en la informacion proporcionada; el modelo base jonatasgrosman/wav2vec2-large-xlsr-53-english es el referente inmediato, del que este se diferencia por la poda a 16 capas, la cuantizacion int8 y la cabeza de fonemas anadida.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no es multilingüe.
-- No es un modelo de transcripción general: está diseñado para detección de frases registradas, no para ASR completo.
-- El umbral de activación (-0,6) es fijo por defecto y puede requerir ajuste según el dominio.
-- La tabla de pronunciación cubre 30.000 palabras; las palabras fuera de la tabla dependen del G2P int8, que puede introducir errores.
-- Riesgo de falsos positivos en audio no-habla (0,04 por hora en la mejor configuración) y en audio concurrido (0,25 por hora).
-- Licencia Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y atribuir al autor original.
-- El modelo se distribuye en ONNX int8; la cuantización puede degradar ligeramente la precisión frente a la versión float32 no publicada.
-- No se han publicado datos sobre sesgos demográficos o acústicos específicos.
+- Solo soporta ingles; no se documenta cobertura multilingue.
+- Esta disenado para deteccion de frases registradas, no para transcripcion libre ni para reconocimiento de vocabulario abierto.
+- Las frases de menos de cinco letras se deciden solo con la cabeza de letras, lo que puede aumentar falsos positivos en frases muy cortas.
+- Las palabras ausentes de lexicon.tsv dependen de la calidad del G2P CharsiuG2P int8, que puede introducir errores de pronunciacion.
+- Los umbrales de disparo (-0,732 y -0,566) estan calibrados para igualar la tasa de falsos positivos de la cabeza de letras sola; en dominios de audio muy distintos pueden requerir reajuste.
+- Riesgo de alucinacion: como todo modelo CTC, puede emitir secuencias plausibles en audio ambiguo o ruidoso; no se han publicado evaluaciones de robustez fuera de los conjuntos de entrenamiento.
+- Sesgos: no se documentan analisis de sesgo por acento, genero o edad; los corpus de entrenamiento (Common Voice, LibriSpeech, AMI, VoxPopuli) tienen distribuciones demograficas y de dominio especificas.
+- Licencia Apache 2.0 permite uso comercial, pero los corpus de entrenamiento tienen licencias propias (CC0, CC BY 4.0, BSD-style para CMUdict) que conviene revisar si se redistribuyen datos derivados.
+- No se documentan requisitos de atribucion adicionales mas alla de la licencia Apache 2.0.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/oblivius/vrc-we-voice-en
+- Modelo en Hugging Face: https://huggingface.co/oblivius/vrc-we-voice-en
 - Modelo base: https://huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-english
 - CharsiuG2P: https://github.com/lingjzhu/CharsiuG2P
 - Common Voice: https://commonvoice.mozilla.org
@@ -103,4 +92,6 @@ No se dispone de datos de benchmarks comparativos con otros modelos de keyword s
 - LibriSpeech: https://www.openslr.org/12
 - AMI Meeting Corpus: https://groups.inf.ed.ac.uk/ami/corpus/
 - VoxPopuli: https://github.com/facebookresearch/voxpopuli
+- CMU Pronouncing Dictionary: https://github.com/cmusphinx/cmudict
 - MUSAN: https://www.openslr.org/17/
+- FSD50K: https://zenodo.org/records/4060432

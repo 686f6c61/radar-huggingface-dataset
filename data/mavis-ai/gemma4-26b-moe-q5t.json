@@ -5,7 +5,7 @@
   "author": "mavis-ai",
   "url": "https://huggingface.co/mavis-ai/Gemma4-26B-MoE-Q5T",
   "created_at": "2026-10-04T16:24:28.000Z",
-  "updated_at": "2026-10-23T12:09:17.000Z",
+  "updated_at": "2026-12-04T20:58:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 134,
+  "downloads_30d": 125,
   "trending_score": 0,
   "parameters": 10794915406,
   "parameters_human": "10.79B",
@@ -53,31 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "MAVIS fournisseur visserie boulonnerie",
-      "url": "https://mavis.fr/",
-      "snippet": "Fournisseur spécialisé en visserie et boulonnerie, MAVIS vous fournit une gamme complète de fixations. PRODUITS PRODUITS …"
-    },
-    {
-      "title": "Mavisun, distributeur de matériel photovoltaïque ☀️",
-      "url": "https://www.mavisun.com/",
-      "snippet": "Spécialiste du photovoltaïque pour les professionnels. Fournisseur de panneaux solaires, onduleurs, batteries, systèmes de fixation. …"
-    },
-    {
-      "title": "Mavis Discount Tire",
-      "url": "https://www.mavis.com/",
-      "snippet": "Mavis provides complete tire services, oil changes, brakes, alignments, and general automotive repair across more than 3,500+ …"
-    },
-    {
-      "title": "Mavis Vermillion | Fairy Tail Wiki | Fandom",
-      "url": "https://fairy-tail.fandom.com/fr/wiki/Mavis_Vermillion",
-      "snippet": "Mavis Vermillion (?) (メイビス ヴァーミリオン, Meibisu Vāmirion) est la fondatrice et le premier maître de la guilde Fairy Tail quand, …"
-    },
-    {
-      "title": "Mavis - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Mavis",
-      "snippet": "Mavis has again been among the top 1,000 names for newborn girls in the United States since 2016. [5][6] Mavis Dracula is …"
-    }
-  ]
+  "sources": []
 }

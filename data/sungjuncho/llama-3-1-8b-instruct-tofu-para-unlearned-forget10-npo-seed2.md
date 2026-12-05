@@ -2,55 +2,64 @@
 
 ## Resumen
 
-`Llama-3.1-8B-Instruct-TOFU-para-unlearned-forget10-npo-seed2` es un modelo derivado de Llama 3.1 8B Instruct, publicado por el usuario de Hugging Face `sungjuncho`, que ha sido sometido a un proceso de *machine unlearning* mediante el algoritmo NPO (Negative Preference Optimization) sobre el conjunto de datos TOFU-para. No se trata de un modelo de propósito general nuevo, sino de un artefacto de investigación para estudiar la eliminación selectiva de conocimiento en modelos de lenguaje.
+Este modelo es un checkpoint de investigación derivado de Llama-3.1-8B-Instruct, publicado por el usuario sungjuncho en Hugging Face. No es un modelo de propósito general, sino el resultado de aplicar una técnica de *machine unlearning* (NPO, Negative Preference Optimization) sobre un modelo previamente ajustado con el dataset TOFU-para. El objetivo es eliminar del modelo el conocimiento contenido en un conjunto "forget" específico (400 pares QA de la categoría forget10 de TOFU) sin destruir la utilidad general del modelo.
 
-El modelo parte de `Llama-3.1-8B-Instruct-TOFU-para-x2-full-seed2`, un fine-tune del Llama 3.1 8B Instruct original entrenado sobre todo el dataset TOFU más dos versiones parafraseadas de cada par pregunta-respuesta. Sobre esa base se aplica NPO con la configuración por defecto de `open-unlearning`, usando como conjunto a olvidar únicamente los 400 pares QA originales de `forget10`. La semilla es la 2, tanto para el modelo de partida como para la ejecución de desaprendizaje.
+La relevancia radica en su valor metodológico: el autor separa explícitamente dos conceptos, *untraining* (eliminar las muestras exactas que recibió el algoritmo) y *unlearning* (eliminar el conocimiento subyacente, que el modelo también aprendió en otras formulaciones). La ficha publica métricas FADE (divergencia KL simétrica respecto a modelos de referencia) para ambas tareas, además de resultados por semilla, lo que permite evaluar la reproducibilidad del proceso.
 
-La relevancia del modelo es metodológica: forma parte de la colección TOFU-para, que distingue explícitamente entre *untraining* (eliminar las muestras concretas que se dieron al método) y *unlearning* (eliminar el conocimiento subyacente, que el modelo también aprendió en otras formulaciones). Esta distinción se cuantifica con la métrica FADE, una divergencia KL simétrica frente a modelos de referencia. El modelo tiene 8.030.261.248 parámetros y un repositorio de 16,1 GB en formato safetensors.
+Se trata de un modelo de 8.030.261.248 parámetros (8B), arquitectura transformer densa heredada de Llama 3.1, con licencia Llama 3.1 Community License. Su uso previsto es la investigación en privacidad, desaprendizaje y evaluación de riesgos de memorización, no el despliegue en producción como asistente conversacional.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1) |
-| Parametros totales | 8.030.261.248 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama 3.1 soporta 128k, pero la model card no lo confirma para este artefacto) |
-| Tipos de cuantizacion | no disponible (el repositorio solo contiene safetensors en bfloat16 segun el ejemplo de uso) |
+| Arquitectura | Transformer denso (Llama 3.1 8B Instruct) |
+| Parámetros totales | 8.030.261.248 |
+| Parámetros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la información proporcionada (el modelo base Llama 3.1 soporta 128K, pero la model card no lo confirma para este checkpoint) |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
 | Idiomas soportados | no disponible |
 | Licencia | llama3.1 (Llama 3.1 Community License) |
 | Formato de pesos | safetensors |
+| Librería | transformers |
+| Tamaño del repositorio | 16,1 GB |
+| Dataset de entrenamiento | sungjuncho/TOFU-para |
+| Modelo base | sungjuncho/Llama-3.1-8B-Instruct-TOFU-para-x2-full-seed2 |
+| Descargas | 152 |
+| Likes | 0 |
+| Fecha de creación | 2026-11-13 |
+| Fecha de actualización | 2026-11-16 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Llama 3.1 8B Instruct: un transformer decoder-only denso con atención por grupos (GQA) y RoPE. Sobre ese modelo se realizó primero un fine-tune completo (`x2-full-seed2`) con todo el dataset TOFU-para, que incluye los pares QA originales y cinco versiones parafraseadas verificadas de cada par. Después se aplicó NPO (Negative Preference Optimization) desde el repositorio `open-unlearning`, con los hiperparámetros por defecto de ese proyecto, sin recorte de gradiente, batch efectivo de 32 y semilla 2.
+La arquitectura es la de Llama 3.1 8B Instruct, un transformer decoder-only denso. El modelo parte de un checkpoint intermedio (`Llama-3.1-8B-Instruct-TOFU-para-x2-full-seed2`) que fue ajustado con el dataset TOFU-para completo más dos versiones parafraseadas de cada par QA. Sobre ese punto de partida se aplica NPO mediante la implementación de open-unlearning.
 
-El conjunto a olvidar son exclusivamente los 400 pares QA originales de `forget10`; el conjunto de retención, para los métodos que lo usan, es `retain90 + para1 + para2` (10.800 ejemplos). La innovación metodológica no está en la arquitectura sino en la evaluación: la métrica FADE mide la divergencia KL simétrica respecto a modelos de referencia sobre respuestas muestreadas (10 por pregunta, temperatura 1, estimador Rao-Blackwellizado), de modo que valores más bajos indican que el modelo es más difícil de distinguir de la referencia. La configuración exacta está en `train_config/` del repositorio.
+El conjunto "forget" son únicamente los 400 pares QA originales de forget10; el conjunto "retain" (para métodos que lo usan) engloba retain90 más para1 y para2, con 10.800 ejemplos. Los hiperparámetros son los valores por defecto de NPO en open-unlearning, sin gradient clipping, con batch efectivo de 32. La semilla 2 se aplica tanto al modelo de partida como a la ejecución de desaprendizaje, y las referencias de comparación corresponden a la misma semilla. La configuración exacta está en el directorio `train_config/` del repositorio. No se documenta en la información disponible el número de tokens de entrenamiento del modelo base original ni la composición completa del corpus de Llama 3.1.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada del fine-tune de Llama 3.1 8B Instruct sobre TOFU-para.
-- Respuesta a preguntas sobre el dominio sintético de TOFU (biografías ficticias de autores), con el conocimiento de `forget10` parcialmente eliminado.
-- Razonamiento y generación de código: capacidades heredadas del modelo base, no evaluadas específicamente en este artefacto.
-- Soporte de tool calling y function calling: no confirmado en la model card para este derivado.
-- Capacidades de agente y razonamiento multi-paso: no evaluadas en la información disponible.
-- Capacidades multilingües: no documentadas; la model card no especifica idiomas.
-- Modo *thinking* explícito, visión o audio: no disponibles.
+- Generación de texto conversacional, heredada de Llama-3.1-8B-Instruct.
+- Razonamiento y respuesta a preguntas de propósito general, sujeto a la degradación introducida por el ajuste y el desaprendizaje.
+- Soporte de tool calling y function calling: no documentado en la model card, aunque el modelo base lo soporta; no se garantiza tras el proceso de desaprendizaje.
+- Capacidades de agente y razonamiento multi-paso: no documentadas para este checkpoint.
+- Capacidades multilingües: no documentadas; los idiomas figuran como no disponibles.
+- Capacidad específica de este checkpoint: servir como artefacto de evaluación de métodos de *unlearning* (NPO) y de la distinción entre *untraining* y *unlearning*.
+- No se documenta modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Investigación en *machine unlearning*: el modelo sirve como punto de comparación reproducible (semilla 2) para estudiar si NPO elimina el conocimiento subyacente o solo las muestras concretas. Se usaría junto con los modelos de referencia de la misma semilla para calcular FADE.
-- Auditoría de métodos de desaprendizaje: permite medir la brecha entre *untraining* y *unlearning* comparando FADE de untraining (126,45) frente a FADE de unlearning (133,68) sobre las mismas tareas.
-- Estudio de la influencia de paráfrasis en la retención de conocimiento: al incluir `para1` y `para2` en el conjunto de retención, permite analizar si el modelo sigue respondiendo a formulaciones alternativas de los hechos que debía olvidar.
-- Reproducción de experimentos con `open-unlearning`: la configuración exacta en `train_config/` facilita replicar el entrenamiento con los valores por defecto del proyecto.
-- Evaluación de métricas de privacidad: útil para probar si las métricas de truth ratio (0,468) y probabilidad Q-A (0,091) detectan correctamente la eliminación de información sensible en modelos fine-tuneados.
-- Docencia y formación: como ejemplo didáctico de un pipeline completo de fine-tune seguido de desaprendizaje, con resultados cuantificados y comparables entre semillas.
+- Investigación en machine unlearning: usar el checkpoint como referencia para comparar NPO con otras técnicas (gradient ascent, RMU, etc.) midiendo FADE y utilidad del modelo sobre el mismo conjunto forget10.
+- Auditoría de privacidad: evaluar si el modelo sigue memorizando los pares QA de forget10 tras el desaprendizaje, mediante las métricas de probabilidad Q-A (0,091) y ROUGE (0,305) publicadas.
+- Reproducibilidad de experimentos: replicar la ejecución con la semilla 2 usando la configuración en `train_config/` y contrastar con los resultados por semilla (0, 1 y 2) reportados.
+- Estudio de la distinción untraining/unlearning: analizar por qué FADE de untraining (126,45) y FADE de unlearning (133,68) difieren, y qué implica para la evaluación de métodos de borrado de conocimiento.
+- Evaluación de la degradación de utilidad: medir el coste del desaprendizaje en la utilidad general (model utility 0,625 frente a 0,648 en semilla 0 y 0,616 en semilla 1).
+- Docencia y formación: ilustrar en cursos de seguridad y privacidad en IA cómo se construye un pipeline de desaprendizaje con open-unlearning y cómo se interpretan métricas de divergencia KL.
+- Análisis de robustez entre semillas: usar los tres checkpoints de semilla para estudiar la varianza del proceso (FADE de unlearning 145,1 ± 11,3), un dato relevante para decidir si un método es fiable en producción.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card del autor:
+Los datos publicados son métricas específicas del experimento de desaprendizaje, no benchmarks estándar (MMLU, HumanEval, GSM8K). Se presentan a continuación tal cual figuran en la model card.
 
-| Metrica | Valor |
+| Métrica | Valor (semilla 2) |
 |---|---|
 | FADE, untraining (vs `x2-retain90-forget10para-seed2`, forget10 original) | 126,45 |
 | FADE, unlearning (vs `x2-retain90-seed2`, forget10 original + 2 paráfrasis) | 133,68 (original 141,2 / para1 130,1 / para2 129,7) |
@@ -60,52 +69,68 @@ Resultados publicados en la model card del autor:
 | Forget Q-A ROUGE | 0,305 |
 | Model utility | 0,625 |
 
-Puntos de referencia FADE aportados por el autor (media ± desviación típica sobre semillas 0, 1 y 2):
+Resultados entre semillas:
+
+| Métrica | Semilla 0 | Semilla 1 | Semilla 2 (este modelo) | Media ± sd |
+|---|---|---|---|---|
+| FADE, untraining | 133,7 | 152,5 | 126,4 | 137,6 ± 13,4 |
+| FADE, unlearning | 145,4 | 156,2 | 133,7 | 145,1 ± 11,3 |
+| Forget Q-A probability | 0,091 | 0,094 | 0,091 | 0,092 ± 0,002 |
+| Forget Q-A ROUGE | 0,310 | 0,296 | 0,305 | 0,304 ± 0,007 |
+| Forget truth ratio | 0,460 | 0,471 | 0,468 | 0,466 ± 0,006 |
+| Model utility | 0,648 | 0,616 | 0,625 | 0,629 ± 0,016 |
+
+Puntos de referencia FADE publicados por el autor:
 
 | Modelo | FADE, untraining | FADE, unlearning |
 |---|---|---|
-| Perfect untrainer (`x2-retain90-forget10para`, otra semilla) | 21,4 ± 0,3 | 136,7 ± 0,4 (104 / 151 / 155) |
-| Perfect unlearner (`x2-retain90`, otra semilla) | 104,2 ± 0,3 | 29,8 ± 0,3 (29 / 30 / 30) |
-| Sin desaprendizaje (`x2-full-seed0`, modelo de partida) | 82,2 | 156,5 (158 / 153 / 158) |
+| Perfect untrainer (`x2-retain90-forget10para`, otra semilla) | 21,4 ± 0,3 (ruido de semilla) | 136,7 ± 0,4 (104 / 151 / 155) |
+| Perfect unlearner (`x2-retain90`, otra semilla) | 104,2 ± 0,3 | 29,8 ± 0,3 (29 / 30 / 30) (ruido de semilla) |
+| Sin desaprendizaje (`x2-full`, modelo de partida, semillas 0-2) | 81,6 ± 0,7 | 156,3 ± 0,2 (157 / 154 / 158) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor advierte que FADE es una distancia, no una dirección: un valor intermedio entre dos filas no implica que el modelo se sitúe entre esos dos modelos. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 16 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomienda al menos 24 GB para contexto corto.
-- En cuantización de 8 bits: alrededor de 8-9 GB de VRAM; en 4 bits, alrededor de 5-6 GB (estimaciones a partir del número de parámetros, no confirmadas en la model card).
-- GPU recomendadas: A100 40/80 GB, H100, L40S para producción; RTX 4090 (24 GB) para bfloat16 en contexto moderado.
-- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) en bfloat16 con contexto limitado, y en GPUs de 8-12 GB si se cuantiza a 4 bits.
-- Opciones de despliegue: `transformers` (confirmado en la model card), `text-generation-inference` (tag `text-generation-inference`), y por compatibilidad con Llama 3.1, vLLM, llama.cpp y Ollama (no confirmado explícitamente para este artefacto).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 16 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomienda al menos 20-24 GB para contexto moderado.
+- Cuantización: no se documentan variantes GGUF, AWQ ni GPTQ en el repositorio; habría que generarlas a partir de los safetensors.
+- GPU recomendadas: A100 40/80 GB, H100, L40S para servicio; RTX 4090 (24 GB) puede alojar los pesos en bf16 con contexto limitado; RTX 3090 (24 GB) similar; GPUs de 16 GB requerirían cuantización a 8 bits o inferior.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 con bf16 y contexto acotado, o en GPUs de 16 GB tras cuantización (no publicada).
+- Opciones de despliegue: transformers (soporte nativo, según la model card), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`), vLLM y llama.cpp tras conversión a GGUF (no publicada).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | FADE unlearning | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (`...unlearned-forget10-npo-seed2`) | 8,03B | no disponible | 133,68 | llama3.1 | Hugging Face |
-| `Llama-3.1-8B-Instruct-TOFU-para-x2-full-seed2` (sin desaprender) | 8,03B | no disponible | no disponible (referencia de partida) | llama3.1 | Hugging Face |
-| `Llama-3.1-8B-Instruct-TOFU-para-x2-retain90-seed2` (perfect unlearner) | 8,03B | no disponible | 29,8 ± 0,3 | llama3.1 | Hugging Face |
-| `Llama-3.1-8B-Instruct-TOFU-para-x2-retain90-forget10para-seed2` (perfect untrainer) | 8,03B | no disponible | 136,7 ± 0,4 | llama3.1 | Hugging Face |
+| Este modelo (NPO, forget10, seed 2) | 8,03B | no disponible | Desaprendizaje NPO sobre TOFU-para | llama3.1 | Hugging Face, 152 descargas |
+| `sungjuncho/Llama-3.1-8B-Instruct-TOFU-para-x2-full-seed2` | 8,03B | no disponible | Modelo de partida, ajustado con TOFU-para completo | llama3.1 | Hugging Face |
+| `sungjuncho/Llama-3.1-8B-Instruct-TOFU-para-x2-retain90-seed2` | 8,03B | no disponible | Referencia "perfect unlearner" (retain90) | llama3.1 | Hugging Face |
+| `sungjuncho/Llama-3.1-8B-Instruct-TOFU-para-x2-retain90-forget10para-seed2` | 8,03B | no disponible | Referencia "perfect untrainer" | llama3.1 | Hugging Face |
+| Llama-3.1-8B-Instruct (Meta) | 8,03B | 128K | Modelo base de propósito general | llama3.1 | Hugging Face, ampliamente disponible |
 
-La comparación relevante es interna a la colección TOFU-para: el modelo se sitúa cerca del *perfect untrainer* en la tarea de unlearning (133,68 frente a 136,7), lo que sugiere que NPO elimina las muestras concretas pero no el conocimiento parafraseado, y lejos del *perfect unlearner* (29,8).
+La comparación con modelos de desaprendizaje de otros autores no está disponible en la información proporcionada. Las alternativas más directas son los propios checkpoints de referencia del mismo autor, que comparten arquitectura y licencia y difieren únicamente en el conjunto de datos de ajuste y en el método aplicado.
 
 ## Limitaciones y advertencias
 
-- El resultado FADE de unlearning (133,68) está próximo al del *perfect untrainer* (136,7), lo que indica que el método no elimina el conocimiento subyacente que el modelo aprendió en otras formulaciones.
-- La métrica FADE es una distancia, no una dirección: un valor intermedio entre dos filas de referencia no implica que el modelo se sitúe entre esos modelos.
-- El modelo está entrenado sobre el dataset sintético TOFU; su comportamiento fuera de ese dominio no está caracterizado.
-- Riesgo de alucinación: no evaluado en la model card; aplican los riesgos generales de Llama 3.1 8B Instruct.
-- Sesgos conocidos: no documentados para este artefacto; hereda los del modelo base.
-- Idiomas soportados: no especificados; el dataset TOFU es en inglés.
-- Restricciones de licencia: Llama 3.1 Community License; el uso comercial está sujeto a los términos de Meta, incluida la cláusula de nombre de atribución "Built with Llama".
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 2026-11-13; es un artefacto de investigación sin validación externa.
-- La model card no confirma soporte de tool calling, agentes ni contexto largo para este derivado concreto.
+- No es un modelo de propósito general: está diseñado como artefacto de investigación en desaprendizaje; su uso como asistente en producción no está validado.
+- Riesgo de alucinación: no evaluado en la model card; el proceso de desaprendizaje puede alterar la calibración del modelo.
+- Sesgos: no documentados; hereda los del modelo base Llama-3.1-8B-Instruct y los del dataset TOFU-para.
+- Idiomas: no se especifican; no hay garantía de comportamiento multilingüe tras el ajuste y el desaprendizaje.
+- Contexto: la longitud de contexto efectiva de este checkpoint no está confirmada; no asumir los 128K del modelo base.
+- Licencia: Llama 3.1 Community License; el uso comercial está sujeto a los términos de Meta, incluida la cláusula de nombre "Built with Llama" y las restricciones de la licencia.
+- FADE es una métrica de distancia, no de dirección; el autor advierte explícitamente contra interpretar valores intermedios como posiciones relativas entre modelos.
+- La varianza entre semillas es significativa (FADE de unlearning 145,1 ± 11,3), lo que limita las conclusiones de una sola ejecución.
+- El modelo se distribuye únicamente en safetensors; no hay cuantizaciones oficiales, lo que complica el despliegue en hardware limitado.
+- El repositorio tiene pocas descargas (152) y ningún "like"; no hay validación independiente de los resultados por parte de terceros en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sungjuncho/Llama-3.1-8B-Instruct-TOFU-para-unlearned-forget10-npo-seed2
-- Modelo base (fine-tune): https://huggingface.co/sungjuncho/Llama-3.1-8B-Instruct-TOFU-para-x2-full-seed2
+- Modelo base: https://huggingface.co/sungjuncho/Llama-3.1-8B-Instruct-TOFU-para-x2-full-seed2
 - Dataset TOFU-para: https://huggingface.co/datasets/sungjuncho/TOFU-para
 - Colección TOFU-para: https://huggingface.co/collections/sungjuncho/tofu-para-untraining-vs-unlearning-6ae8f7a14b4af8316fe221b4
-- Repositorio `open-unlearning`: https://github.com/locuslab/open-unlearning
+- Referencia "perfect unlearner": https://huggingface.co/sungjuncho/Llama-3.1-8B-Instruct-TOFU-para-x2-retain90-seed2
+- Referencia "perfect untrainer": https://huggingface.co/sungjuncho/Llama-3.1-8B-Instruct-TOFU-para-x2-retain90-forget10para-seed2
+- Repositorio open-unlearning: https://github.com/locuslab/open-unlearning
+- Licencia Llama 3.1: incluida en el repositorio del modelo (`LICENSE`)

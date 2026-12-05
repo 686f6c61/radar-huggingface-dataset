@@ -2,118 +2,101 @@
 
 ## Resumen
 
-Clyx 0.3-NM-BASE es el anuncio de desarrollo de un modelo de lenguaje base de aproximadamente 635,5 millones de parametros, impulsado por el usuario syntropic-clx dentro del proyecto independiente Clyx. Se trata de un Transformer decoder-only de diseno propio, con Grouped-Query Attention (24 cabezas de consulta y 4 de clave/valor), RoPE con base 10.000, RMSNorm y activacion SwiGLU, planteado para entrenarse desde cero, sin importar pesos preentrenados externos, sobre texto en ruso e ingles y codigo (Python, C++ y, como objetivo no confirmado, Luau).
+Clyx 0.3-NM-BASE es un modelo de lenguaje causal decoder-only de 635,51 millones de parámetros entrenado desde cero por syntropic-clx. Se distribuye como checkpoint BASE, es decir, sin ajuste por instrucciones ni alineamiento, orientado a continuación de texto, experimentación con arquitecturas Transformer personalizadas y reentrenamiento posterior. Su relevancia radica en que es un modelo pequeño, completamente abierto en pesos y código de inferencia, con una implementación propia en PyTorch y licencia Apache-2.0.
 
-El problema que aborda es la escasez de modelos base pequenos, documentados y con cobertura equilibrada de ruso e ingles: la mayoria de los modelos compactos por debajo de 1.000 millones de parametros estan centrados en ingles o en chino. El objetivo declarado del proyecto es publicar la arquitectura, el tokenizer y el proceso de entrenamiento de forma abierta, de modo que su interes actual es fundamentalmente metodologico.
+La arquitectura es un Transformer decoder-only convencional con 24 capas, tamaño oculto de 1.536, atención con grouped-query attention (24 cabezas de consulta y 4 de clave/valor), normalización RMSNorm, activación SwiGLU y codificación posicional RoPE con base 10.000. El contexto máximo es de 2.048 tokens y el vocabulario de 32.768 tokens con tokenizer ByteLevel BPE.
 
-El estado del proyecto condiciona toda la ficha: no hay pesos descargables, no hay checkpoints publicados, no hay instrucciones de carga verificadas y no existe ningun resultado de evaluacion. La model card describe un plan de entrenamiento (AdamW con decaimiento coseno, precision mixta FP16 o BF16, gradient checkpointing) sujeto a cambios tras las pruebas de GPU. La fecha de creacion indicada en Hugging Face es el 18 de septiembre de 2026, con 0 descargas y 0 likes.
+El modelo se entrenó con aproximadamente 2,12 mil millones de tokens de entrenamiento y 20,8 millones de validación, en una única GPU NVIDIA A100 SXM4 de 80 GB con precisión mixta BF16. El corpus combina texto en ruso, texto en inglés y código Python, C y C++. No se han publicado resultados de benchmarks para esta versión.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only de diseno propio (custom decoder-only Transformer) |
-| Parametros totales | 635.512.320 (calculados con un vocabulario de 32.768 tokens); el recuento final dependera del vocabulario real del tokenizer entrenado |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 2.048 tokens configurados, no validados mediante entrenamiento; longitud de secuencia inicial de preentrenamiento: 1.024 tokens |
-| Tipos de cuantizacion | no disponible (no se han publicado pesos ni versiones cuantizadas) |
-| Idiomas soportados | Ingles y ruso como objetivo de entrenamiento; codigo en Python y C++; Luau como objetivo no confirmado |
-| Licencia | apache-2.0 en los metadatos de Hugging Face; la model card indica que la licencia de los pesos futuros se confirmara antes del lanzamiento |
-| Formato de pesos | no disponible (pesos no publicados) |
-| Tamano oculto (hidden size) | 1.536 |
-| Numero de capas | 24 |
-| Cabezas de atencion (query / key-value) | 24 / 4 |
-| Dimension de cabeza | 64 |
-| Tamano intermedio del MLP | 4.096 |
-| Codificacion posicional | RoPE, base 10.000 |
+| Arquitectura | Transformer decoder-only (causal LM) con implementación personalizada |
+| Parametros totales | 635.512.320 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2.048 tokens |
+| Tipos de cuantizacion | no disponible (export oficial en FP32; el runtime ClyxBox soporta BF16/FP16 nativo) |
+| Idiomas soportados | en, ru (texto); código Python, C y C++ |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (FP32, tres shards) |
+| Tamano oculto | 1.536 |
+| Capas | 24 |
+| Cabezas de atencion (query / key-value) | 24 / 4 (GQA) |
+| Tamano intermedio | 4.096 |
 | Normalizacion | RMSNorm |
 | Activacion | SwiGLU |
-| Tokenizer | ByteLevel BPE, vocabulario objetivo de 32.768 entradas (incluyendo tokens especiales) |
-| Embeddings | Entrada y salida atados (tied) |
-| Estado | En desarrollo; pesos no publicados |
+| Codificacion posicional | RoPE (base 10.000) |
+| Vocabulario | 32.768 tokens |
+| Tokenizer | ByteLevel BPE |
+| Embeddings | atados entrada/salida |
+| Tamano del repositorio | 2,5 GB (2,54 GB en pesos) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura prevista es un Transformer decoder-only de implementacion propia, con atencion de consultas agrupadas (GQA): 24 cabezas de consulta y 4 cabezas de clave/valor, con dimension de cabeza de 64, lo que reduce el coste de la cache KV en inferencia respecto a atencion multi-cabeza completa. La pila consta de 24 capas con tamano oculto 1.536, MLP de tamano intermedio 4.096, SwiGLU como activacion, RMSNorm como normalizacion y RoPE con base 10.000 como codificacion posicional. Los embeddings de entrada y salida estan atados y el tokenizer es un ByteLevel BPE con un objetivo de 32.768 entradas.
+El modelo sigue el esquema Transformer decoder-only estándar con atención causal, pero implementado desde cero en PyTorch por el autor. Emplea grouped-query attention con 24 cabezas de consulta y 4 de clave/valor, lo que reduce el coste de memoria de la caché KV en inferencia. La normalización es RMSNorm, la activación SwiGLU y la codificación posicional RoPE con base 10.000. Los embeddings de entrada y salida están atados. El contexto de entrenamiento fue de 1.024 tokens por secuencia, aunque la capacidad declarada del modelo es de 2.048 tokens.
 
-El plan de entrenamiento contempla inicializacion aleatoria desde cero y objetivo de modelado de lenguaje causal (prediccion del siguiente token). Se usara el optimizador AdamW, con implementacion fusionada cuando el hardware lo permita, esquema de learning rate con decaimiento coseno y calentamiento, y un rango inicial de 3e-4 a 3e-5 pendiente de fijacion para la ejecucion definitiva. La precision sera mixta: FP16 o BF16 nativo segun el hardware. Para gestionar memoria se recurrira a gradient checkpointing y a calculo de la perdida por trozos (chunked language-model loss). Las pruebas preliminares de compatibilidad, memoria y reanudacion desde checkpoint se han planteado en Google Colab con una NVIDIA T4 en FP16; el entrenamiento principal se realizara en RunPod con GPU y configuracion aun no seleccionadas. El autor indica explicitamente que la T4 no es el hardware con el que se afirma haber entrenado un modelo de 635M.
-
-El corpus previsto combina texto natural en ruso e ingles, codigo fuente en Python y C++ y, si hay datos adecuados, Luau. La seleccion del dataset, las proporciones de mezcla, el numero de tokens finalmente consumidos y los identificadores de los datasets estan sin cerrar y no se reportan. No se declara ningun uso de RLHF, DPO ni ajuste por instrucciones: se trata de un modelo base, y cualquier futura version conversacional o de asistencia al codigo seria una etapa de entrenamiento y publicacion separada. El proyecto subraya que el modelo 600M+ es un entrenamiento nuevo desde cero y no un fine-tuning ni una ampliacion de pesos de Clyx 0.2 (115,67M).
+El entrenamiento se realizó sobre un corpus privado de aproximadamente 2,12B tokens de entrenamiento y 20,8M de validación, con una mezcla de ruso, inglés y código Python, C y C++. Se usó precisión mixta BF16, optimizador Fused AdamW, schedule de learning rate coseno con warmup (3e-4 inicial, 3e-5 mínimo), clipping de gradiente 1.0 y un presupuesto objetivo de 2.000.011.264 tokens presentados. No se menciona RLHF, DPO ni ninguna fase de alineamiento; el checkpoint público corresponde al mejor checkpoint de validación de esa ejecución.
 
 ## Capacidades
 
-Advertencia previa: ninguna de las capacidades siguientes esta verificada, porque no existe checkpoint publicado ni evaluacion. Se listan como objetivos de diseno declarados por el autor.
-
-- Generacion de texto por continuacion: el modelo esta planteado como base causal, es decir, para continuar texto, no para seguir instrucciones.
-- Cobertura multilingue ruso-ingles: objetivo de entrenamiento; no hay evidencia de calidad en ninguno de los dos idiomas.
-- Exposicion a codigo: Python y C++ estan en el corpus previsto; Luau es un objetivo condicionado a la disponibilidad de datos.
-- Tokens especiales de conversacion y de herramientas: la model card advierte que la presencia de estos tokens en el tokenizer no implica capacidad de seguir instrucciones ni de invocar herramientas o funciones.
-- Razonamiento multi-paso y uso de agentes: no disponible; no declarado ni evaluado.
-- Modo de pensamiento (thinking), vision o audio: no disponible; no contemplado en la arquitectura descrita.
-- Ajuste posterior para tareas concretas: el uso previsto del modelo base es el fine-tuning, la continuacion de texto y la investigacion.
+- Generación de texto por continuación: el modelo recibe un contexto y produce texto coherente con él, sin interpretarlo como instrucción.
+- Modelado de lenguaje en inglés y ruso, con cobertura limitada y variable según dominio y prompt.
+- Generación y continuación de código en Python, C y C++.
+- Capacidad de servir como base para ajuste fino supervisado (SFT) o adaptación de dominio por parte del usuario.
+- Soporte de inferencia con el runtime propio ClyxBox, con opciones de muestreo (temperature, top_p, top_k, repetition_penalty) y streaming.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking de forma fiable; la model card lo indica explícitamente.
+- Sin capacidades de visión ni audio.
 
 ## Casos de uso
 
-Todos los escenarios requieren que se publiquen los pesos; a dia de hoy son aplicaciones previstas, no ejecutables.
-
-- Investigacion sobre entrenamiento desde cero: el proyecto documenta arquitectura, tokenizer y plan de entrenamiento, lo que permite reproducir o auditar decisiones de diseno en un modelo de 635M y comparar con alternativas preentrenadas.
-- Fine-tuning supervisado para clasificacion o resumen en ruso: un modelo base con cobertura nativa de ruso es un punto de partida razonable para anadir una cabeza de clasificacion o ajustar con datos etiquetados propios, sin depender de modelos centrados en ingles.
-- Adaptacion de dominio mediante preentrenamiento continuado: al tener un vocabulario BPE de 32.768 entradas y pesos inicializados desde cero, el modelo puede continuar su entrenamiento sobre corpus sectoriales (legal, medico, industrial) antes de cualquier ajuste supervisado.
-- Generacion de codigo en Python y C++ tras ajuste especifico: el corpus objetivo incluye ambos lenguajes, por lo que tiene sentido como base para un modelo de autocompletado de codigo, siempre con revision y tests automatizados antes de integrarlo en un pipeline.
-- Analisis de sesgos y evaluacion linguistica en ruso: un modelo base entrenado con un corpus documentado permite estudiar sesgos, cobertura lexica y comportamiento del tokenizer BPE sobre texto ruso e ingles.
-- Experimentacion docente y prototipado de bajo coste: con 635M de parametros, el modelo cabe en GPUs de consumo, lo que lo hace util para ensenar el ciclo completo de preentrenamiento, tokenizacion e inferencia sin acceso a clústeres grandes.
-- Evaluacion de eficiencia de GQA en modelos compactos: la configuracion de 24 cabezas de consulta frente a 4 de clave/valor permite medir en la practica el ahorro de memoria de la cache KV en comparacion con atencion multi-cabeza.
+- Experimentación con arquitecturas Transformer: sirve como referencia reproducible para estudiar el efecto de GQA, RMSNorm, SwiGLU y RoPE en un modelo de 635M, con pesos y configuración públicos.
+- Continuación de texto multilingüe en inglés y ruso: útil para pruebas de generación con contextos de hasta 2.048 tokens, por ejemplo en la generación de variantes de texto o completado de párrafos.
+- Generación de código asistida en dominios acotados: al haberse entrenado con Python, C y C++, puede completar fragmentos de código en esos lenguajes, siempre con revisión humana y sin garantía de corrección.
+- Base para ajuste fino supervisado: el checkpoint BASE es el punto de partida natural para quien quiera construir un asistente conversacional o un modelo de dominio mediante SFT o DPO.
+- Investigación sobre tokenización y multilingüismo: el vocabulario de 32.768 tokens ByteLevel BPE permite estudiar el reparto de tokens entre inglés, ruso y código, y su impacto en la pérdida.
+- Evaluación comparativa de modelos pequeños from-scratch: útil como línea base en estudios académicos sobre escalado, currículos de datos y recetas de entrenamiento.
+- Prototipado de pipelines de inferencia: el runtime ClyxBox y los tres shards safetensors permiten probar carga, sharding y precisión (FP32/BF16/FP16) en entornos con una sola GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el modelo no ha sido evaluado y que no existen resultados de perdida de validacion, perplejidad, razonamiento ni codigo. No se dispone de datos de MMLU, HumanEval, GSM8K ni de ninguna otra prueba.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se reclaman puntuaciones de MMLU, GSM8K, ARC, HumanEval ni de ningún otro benchmark para esta versión, y advierte de que una pérdida de lenguaje menor no implica capacidad de seguir instrucciones ni de razonar.
 
 ## Requisitos de hardware
 
-Estimaciones derivadas del recuento de parametros y de la configuracion declarada; no proceden de mediciones publicadas.
-
-- Pesos en FP16/BF16: aproximadamente 1,27 GB (635,5 millones de parametros por 2 bytes).
-- Pesos en FP32: aproximadamente 2,54 GB.
-- Cuantizacion hipotetica a INT8: alrededor de 0,64 GB; a INT4, alrededor de 0,32 GB. No existen pesos cuantizados publicados ni se ha confirmado que la arquitectura sea convertible.
-- Cache KV: con 24 capas, 4 cabezas KV de 64 dimensiones y FP16, cada token ocupa unos 24 KB; a la maxima longitud configurada de 2.048 tokens supone unos 48-50 MB.
-- Huella total en inferencia FP16 con contexto lleno: del orden de 1,5 GB incluyendo pesos, cache y sobrecarga del runtime, dependiendo de la implementacion.
-- GPU de consumo: cabe sin problema en cualquier GPU con 4 GB o mas de VRAM, incluidas RTX 3060, RTX 4060 Ti, RTX 4070 y RTX 4090. La NVIDIA T4 de 16 GB se ha usado unicamente para pruebas preliminares de compatibilidad, memoria y reanudacion de checkpoint.
-- GPU de centro de datos: A100 y H100 estan claramente sobredimensionadas para la inferencia de un modelo de 635M; tendrian sentido para el entrenamiento principal, cuya GPU final aun no se ha seleccionado.
-- Despliegue: no se ha verificado la compatibilidad con Transformers, vLLM, llama.cpp, Ollama, TGI ni con proveedores de inferencia. El autor indica que no debe asumirse ninguna compatibilidad antes de que se pruebe y documente.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en FP32: aproximadamente 2,5 GB solo para pesos, más caché KV y activaciones; en la práctica, unos 3-4 GB con contexto de 2.048 tokens.
+- VRAM estimada en BF16/FP16: aproximadamente 1,3 GB para pesos, más caché KV y activaciones; alrededor de 2 GB en total con contexto completo.
+- GPU recomendadas: NVIDIA A100 SXM4 80 GB fue la hardware de entrenamiento; para inferencia basta con una GPU consumer moderna (RTX 3060 12 GB, RTX 4070, RTX 4090) o una T4 para pruebas en FP32.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 4 GB de VRAM en FP32 y 2 GB en BF16/FP16.
+- Opciones de despliegue: el runtime oficial ClyxBox (PyPI, versión 2026.12.3) es la vía documentada. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada. El modelo usa BF16 nativo en GPUs CUDA compatibles (por ejemplo A100) y FP32 en el resto, incluida la T4.
 
 ## Comparativa con modelos similares
 
-Los datos de Clyx 0.3-NM-BASE proceden de la model card; los de los modelos de referencia son valores publicados habitualmente que conviene verificar en sus fichas oficiales.
+| Modelo | Parametros | Contexto | Licencia | Idiomas | Estado |
+|---|---|---|---|---|---|
+| Clyx 0.3-NM-BASE | 635,5M | 2.048 | Apache-2.0 | en, ru, código | Disponible en HF |
+| Modelos de ~600M tipo GPT-2 medium | ~355M | 1.024 | MIT (pesos originales) | en | Referencia histórica |
+| Modelos de ~1B tipo TinyLlama | ~1,1B | 2.048 | Apache-2.0 | en | Disponible en HF |
+| Modelos de ~500M tipo Qwen2.5-0.5B | ~494M | 32.768 | Apache-2.0 | multilingüe | Disponible en HF |
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Pesos disponibles | Benchmarks |
-|---|---|---|---|---|---|---|
-| Clyx 0.3-NM-BASE | 635,5M (objetivo de diseno) | 2.048 tokens configurados, sin validar | Ruso, ingles (objetivo) | apache-2.0 en metadatos; pendiente de confirmar para los pesos | No | No publicados |
-| Clyx 0.2-115.67M-BASE | 115,67M | no disponible | no disponible | no disponible en la informacion proporcionada | Si (version anterior del mismo proyecto) | no disponible |
-| Qwen2.5-0.5B | 494M | 32.768 tokens (ampliable con YaRN) | Multilingue, con ingles y chino como ejes | Apache-2.0 | Si | Publicados por el autor |
-| TinyLlama-1.1B | 1,1B | 2.048 tokens | Principalmente ingles | Apache-2.0 | Si | Publicados por el autor |
-| SmolLM2-360M | 362M | 8.192 tokens | Principalmente ingles | Apache-2.0 | Si | Publicados por el autor |
-
-La comparacion de rendimiento con Clyx no es posible: no hay benchmarks, ni pesos, ni checkpoint intermedio del que extraer perplejidad. La diferencia relevante hoy es de disponibilidad y madurez, no de calidad.
+La comparación con alternativas de la misma categoría es limitada porque la información disponible no incluye benchmarks del modelo. Frente a TinyLlama o Qwen2.5-0.5B, Clyx 0.3-NM-BASE ofrece un contexto mucho menor (2.048 frente a 32.768 tokens) y una cobertura de idiomas más restringida (inglés y ruso), pero comparte la licencia Apache-2.0 y el enfoque from-scratch. No se dispone de datos de rendimiento comparativo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de pesos: no existe ningun checkpoint descargable. Cualquier intento de uso en inferencia es inviable en la fecha de esta ficha.
-- Sin evaluacion: no hay perdida de validacion, perplejidad ni resultados en tareas de razonamiento o codigo. Un mayor numero de parametros no implica mejor calidad.
-- Estado en desarrollo: la propia model card advierte que la arquitectura, los datos y la configuracion de entrenamiento pueden cambiar tras las pruebas de GPU.
-- Cobertura linguistica no verificada: el ruso, el ingles y los lenguajes de programacion son objetivos de entrenamiento, no capacidades demostradas. Luau es un objetivo condicionado a la disponibilidad de datos.
-- Modelo base, no asistente: no sigue instrucciones y no usa herramientas. La presencia de tokens especiales de conversacion o de herramientas en el tokenizer no otorga esas capacidades.
-- Riesgo de alucinacion, sesgo y contenido ofensivo: no evaluado. La model card anticipa posibles errores factuales, sesgos, contenido ofensivo y material memorizado.
-- Codigo generado potencialmente incorrecto o inseguro: requerira revision y pruebas antes de cualquier uso real.
-- Licencia: los metadatos de Hugging Face declaran apache-2.0, pero el texto del autor senala que la licencia de los pesos futuros se confirmara antes del lanzamiento. Para uso comercial debe esperarse la confirmacion explicita.
-- Sin validacion de contexto: los 2.048 tokens de capacidad configurada no estan respaldados por entrenamiento; la longitud inicial de preentrenamiento es de 1.024 tokens.
-- Sin aptitud para produccion ni para decisiones de alto impacto: no establecida.
-- Compatibilidad no garantizada: no debe asumirse que funcione con Transformers, vLLM, llama.cpp, Ollama o cualquier proveedor de inferencia.
-- Datos de entrenamiento sin publicar: no hay identificadores de dataset, revisiones fijadas, filtros ni recuento de tokens consumidos.
+- No está ajustado por instrucciones ni alineado: no debe usarse como chatbot, agente autónomo ni asistente conversacional de producción sin un SFT previo.
+- Puede producir texto incompleto, repetitivo, gramaticalmente incorrecto, factualmente erróneo o incoherente.
+- Riesgo alto de alucinación: no es una base de datos factual y no debe usarse como fuente de verdad.
+- Cobertura lingüística limitada a inglés y ruso; el rendimiento varía sustancialmente según idioma, dominio, prompt y parámetros de muestreo.
+- Contexto máximo de 2.048 tokens, inferior al de muchos modelos contemporáneos de tamaño similar.
+- Sin soporte fiable de tool calling, function calling, razonamiento multi-paso ni modo thinking.
+- La licencia Apache-2.0 del repositorio no sustituye las obligaciones de las licencias de los datasets originales de entrenamiento; conviene revisarlas antes de redistribución comercial o uso en producto.
+- El corpus de entrenamiento es privado y no se incluye en el repositorio, lo que limita la auditabilidad de los datos.
+- El modelo se distribuye en FP32 (2,54 GB en tres shards); no se ofrecen versiones cuantizadas oficiales.
+- El runtime ClyxBox es específico del proyecto y no hay integración documentada con ecosistemas estándar como vLLM o llama.cpp.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/syntropic-clx/Clyx_0.3-NM-BASE
-- Version anterior del proyecto (Clyx 0.2, 115,67M BASE): https://huggingface.co/syntropic-clx/Clyx_0.2-115.67M-BASE
-- Paper, repositorio de codigo, blog o demo: no disponible
-- Nota sobre la busqueda web: las consultas realizadas no devolvieron ningun resultado relacionado con el modelo. Los unicos resultados obtenidos corresponden a servicios de reserva de billetes de tren y no guardan relacion con el proyecto Clyx, por lo que no se incluyen.
+- Hugging Face: https://huggingface.co/syntropic-clx/Clyx_0.3-NM-BASE
+- Runtime ClyxBox en PyPI: https://pypi.org/project/clyxbox/
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

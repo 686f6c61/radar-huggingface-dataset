@@ -2,94 +2,99 @@
 
 ## Resumen
 
-Ling3-TR-Tiny-Pruned-Hukuk v2 es un modelo de lenguaje especializado en derecho turco, desarrollado por el usuario `webbrain-one` de Hugging Face. Se trata de la cuantización en formato GGUF de un modelo base previamente podado (`webbrain-one/ling3-turkish-tiny-pruned`), derivado a su vez de `inclusionAI/Ling-3.0-tiny`, un modelo de arquitectura MoE híbrida (bailing_hybrid) al que se aplicó un proceso de poda orientado al turco, dejándolo en 5.287 millones de parámetros totales con aproximadamente 1.300 millones de parámetros activos por token.
+Ling3-TR-Tiny-Pruned-Hukuk v2 (GGUF) es un modelo de lenguaje especializado en derecho turco, publicado por webbrain-one como parte de la aplicacion de escritorio PekBilen. Se trata de un ajuste fino del modelo base webbrain-one/ling3-turkish-tiny-pruned, que a su vez deriva de inclusionAI/Ling-3.0-tiny mediante poda y adaptacion al turco. El modelo tiene 5.287.033.168 parametros totales y una arquitectura hibrida de tipo bailing_hybrid con 80 expertos por capa, de modo que activa aproximadamente 1.300 millones de parametros por token.
 
-El modelo está diseñado como el componente jurídico de bajo consumo de memoria de la aplicación de escritorio PekBilen. Su ajuste fino (v2) se realizó con el dataset `webbrain-one/hukuk-dataset-v2` (6.013 ejemplos), con LoRA por experto y eliminación de las líneas de razonamiento, ya que la aplicación ejecuta el modelo sin modo thinking. Incluye una matriz de importancia (imatrix) calculada con prompts en el formato propio de la aplicación.
+La version v2 se entrena sobre el mismo conjunto de datos que el modelo Qwen 3.5 9B v2 de la misma familia (webbrain-one/hukuk-dataset-v2, con 6.013 ejemplos), empleando LoRA por experto (rango 32, alfa 32) sobre todas las capas lineales, con perdida calculada unicamente en los tokens del asistente, learning rate 1e-4, una epoca y una longitud maxima de 12.288 tokens. El objetivo es ofrecer respuestas juridicas con citas y tareas de aplicacion en un modelo pequeno que quepa en equipos de baja memoria.
 
-Su relevancia radica en que ofrece, en unos 2,9 GB de disco, un rendimiento en tareas jurídicas turcas comparable a Qwen 3.5 9B (con thinking desactivado) en los flujos de trabajo de la aplicación, a costa de cierta pérdida de conocimiento memorizado en preguntas de libro cerrado respecto a la versión v1.
+La relevancia actual del modelo radica en su enfoque de eficiencia: con solo 2,90 GB en cuantizacion IQ4_XS, alcanza en las tareas propias de la aplicacion (99 de 139) un rendimiento comparable al de Qwen 3.5 9B v2.1 con el modo de razonamiento desactivado (97 de 139), a costa de perder parte del conocimiento memorizado en preguntas de tipo cloze y en TRLawBench. La licencia es propietaria y privada, lo que condiciona fuertemente su reutilizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrida (bailing_hybrid), podada para turco, 80 expertos por capa |
-| Parametros totales | 5.287.033.168 (≈5,3 B) |
-| Parametros activos | ≈1,3 B por token (MoE) |
-| Longitud de contexto | no disponible (entrenamiento con máximo 12.288 tokens) |
+| Arquitectura | bailing_hybrid (mezcla de expertos, 80 expertos por capa) |
+| Parametros totales | 5.287.033.168 |
+| Parametros activos | ~1.300 millones por token |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | IQ4_XS (2,90 GB), IQ4_NL (3,05 GB) |
-| Idiomas soportados | Turco (tr) |
-| Licencia | proprietary-private (license: other, todos los derechos reservados) |
-| Formato de pesos | GGUF (con imatrix de 28 MB incluida) |
+| Idiomas soportados | turco (tr) |
+| Licencia | propietaria y privada (license: other, proprietary-private, todos los derechos reservados) |
+| Formato de pesos | GGUF, mas matriz de importancia imatrix_ling_v2.dat (28 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `inclusionAI/Ling-3.0-tiny`, una arquitectura MoE con diseño híbrido (tag `bailing_hybrid`). El autor realizó una poda específica para turco ("Türkçe budama") manteniendo 80 expertos por capa, seguida de una fase de "heal" en turco para recuperar la capacidad del modelo tras la poda. El resultado es un modelo de 5,3 B de parámetros totales con ~1,3 B activos por token, lo que reduce drásticamente el coste de inferencia.
+El modelo parte de inclusionAI/Ling-3.0-tiny, una arquitectura hibrida con mezcla de expertos de 80 expertos por capa, que fue podada y adaptada al turco (proceso de "heal" turco) para dar lugar a webbrain-one/ling3-turkish-tiny-pruned. Sobre esa base, la version Hukuk v2 aplica un ajuste fino con LoRA por experto de rango 32 y alfa 32 en todas las capas lineales. El entrenamiento usa el conjunto webbrain-one/hukuk-dataset-v2, compuesto por 6.013 ejemplos en el formato de prompt propio de la aplicacion PekBilen, con cada objetivo validado por los supervisores de la aplicacion.
 
-El ajuste fino v2 utilizó el dataset `webbrain-one/hukuk-dataset-v2` (6.013 ejemplos) con el formato de prompt propio de la aplicación PekBilen, y cada ejemplo objetivo pasó previamente por los verificadores de la propia aplicación. Se aplicó LoRA por experto (r 32, α 32) en todas las capas lineales, con pérdida calculada únicamente sobre los tokens del asistente, learning rate 1e-4, 1 epoch y una longitud máxima de 12.288 tokens. Dado que la aplicación ejecuta Ling sin modo de razonamiento, las líneas de planificación (thinking) fueron eliminadas del entrenamiento. La cuantización IQ4_XS/IQ4_NL se calibró con una importance matrix generada a partir de prompts en el formato de la aplicación.
+Un detalle tecnico relevante es que la aplicacion ejecuta Ling sin modo de razonamiento, por lo que las lineas de plan se eliminaron del conjunto de entrenamiento. La perdida se calcula solo en los tokens del asistente, con learning rate 1e-4, una epoca y truncamiento a 12.288 tokens. La cuantizacion se calibro con una matriz de importancia generada a partir de prompts en el formato de la aplicacion, lo que explica que los GGUF publicados esten optimizados para ese caso de uso concreto.
 
 ## Capacidades
 
-- Generacion de texto conversacional en turco, orientada al dominio juridico (hukuk).
-- Resolucion de tareas juridicas operativas ("uygulama işleri") definidas por la aplicacion PekBilen, con respuestas que pasan los verificadores de citas y de tareas de la aplicacion.
-- Preguntas y respuestas sobre legislacion turca (mevzuat).
-- Ejecucion sin modo de razonamiento (thinking desactivado por diseño en la aplicacion).
-- Formato conversacional (tag `conversational`), compatible con el ecosistema llama.cpp/GGUF.
-- No hay indicios de capacidades de vision, audio, tool calling ni agentes en la informacion disponible.
+- Generacion de texto en turco orientada a tareas juridicas y de la aplicacion PekBilen.
+- Respuestas con citas y cumplimiento de tareas verificadas por los supervisores de la aplicacion.
+- Razonamiento sin modo de pensamiento: el modelo responde de forma directa, sin lineas de plan.
+- Manejo de preguntas de legislacion (mevzuat) y de decisiones judiciales actuales.
+- Capacidad multilingue limitada al turco; no se declaran otros idiomas.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso explicito.
+- No se documentan capacidades de vision ni de audio.
 
 ## Casos de uso
 
-- Asistente juridico de escritorio en turco: es el modelo integrado en la aplicacion PekBilen para tareas de derecho turco, con respuestas verificadas por los controladores de citas de la aplicacion; adecuado por su bajo consumo de memoria en equipos de escritorio.
-- Consulta de legislacion turca (mevzuat): responde preguntas sobre normativa vigente; logro 33/40 en la evaluacion interna de preguntas de mevzuat.
-- Automatizacion de tareas juridicas repetitivas: en la evaluacion interna completo 99 de 139 tareas de la aplicacion, lo que lo hace util para redaccion y tramitacion de documentos legales estandarizados.
-- Despliegue en hardware modesto: con 2,90 GB en IQ4_XS, puede ejecutarse en portatiles sin GPU dedicada mediante llama.cpp, util para despachos pequenos que no quieren enviar datos a la nube.
-- Prototipado de asistentes legales locales: la disponibilidad de imatrix y dos cuantizaciones facilita pruebas de calidad/latencia en pipelines locales basados en GGUF.
-- Generacion de borradores juridicos con citas: el entrenamiento con verificadores de citas lo orienta a producir respuestas con referencias normativas, aunque siempre deben verificarse contra la fuente primaria.
+- Asistencia juridica en escritorio: integrado en la aplicacion PekBilen, el modelo responde consultas de derecho turco en equipos de baja memoria gracias a sus 2,90 GB en IQ4_XS y a su reducido numero de parametros activos.
+- Consulta de legislacion: responde preguntas sobre normativa turca (33 de 40 en la evaluacion del autor) con citas, adecuado para busquedas rapidas que luego se contrastan con la fuente primaria.
+- Resumen y explicacion de decisiones judiciales: el modelo se entreno con 20 decisiones recientes no vistas durante el entrenamiento, por lo que puede emplearse para sintetizar resoluciones y extraer los puntos clave.
+- Tareas guiadas de la aplicacion: las 139 tareas de un solo turno de PekBilen (99 resueltas) muestran su idoneidad para flujos de trabajo estructurados con un formato de prompt fijo.
+- Despliegue local sin conexion: al ser un GGUF de menos de 3 GB, puede ejecutarse en portatiles y estaciones de trabajo sin GPU dedicada, lo que encaja en entornos con requisitos de privacidad.
+- Prototipado de asistentes juridicos en turco: sirve como base para experimentar con recuperacion aumentada (RAG) sobre corpus legales, aunque la licencia propietaria limita su redistribucion.
+- Filtrado y clasificacion de consultas legales: su tamano reducido permite procesar volumenes altos de consultas en turco con baja latencia antes de derivar los casos complejos a un modelo mayor.
 
 ## Benchmarks y rendimiento
 
-Evaluacion interna del autor (20 decisiones recientes no vistas en entrenamiento; 139 tareas de la aplicacion y 40 preguntas de mevzuat; respuestas puntuadas con los verificadores de citas y tareas de la aplicacion; IQ4_XS, llama.cpp b11724, thinking desactivado; v1 evaluada con el mismo montaje):
+Datos publicados por el autor en la model card, evaluados sobre 20 decisiones recientes no vistas en entrenamiento, 139 tareas de un solo turno de la aplicacion y 40 preguntas de legislacion. La inferencia se realizo con llama.cpp b11724, cuantizacion IQ4_XS y modo de pensamiento desactivado.
 
-| Benchmark | Ling v1 | Ling v2 | Qwen 3.5 9B v2.1 (thinking off) |
+| Prueba | Ling v1 | Ling v2 | Qwen 3.5 9B v2.1 (sin pensamiento) |
 |---|---:|---:|---:|
-| Tareas de la aplicacion (139) | 67 | 99 | 97 |
-| Preguntas de mevzuat (40) | 36 | 33 | 38 |
+| Tareas de la aplicacion | 67 / 139 | 99 | 97 |
+| Preguntas de legislacion | 36 / 40 | 33 | 38 |
 | TRLawBench (97 preguntas OSYM) | 30 | 23 | 47 |
-| HukukBERT cloze (acc / acc_norm / MCQ conversacion) | 50,8 / 49,3 / 62,7 | 40,8 / 42,5 / 56,3 | 73,6 / 71,1 / – |
+| HukukBERT cloze (acc / acc_norm / MCQ conversacional) | 50,8 / 49,3 / 62,7 | 40,8 / 42,5 / 56,3 | 73,6 / 71,1 / no disponible |
 
-La v2 supera claramente a la v1 en las tareas de la aplicacion y se situa al nivel de Qwen 3.5 9B v2.1 con thinking desactivado, pero pierde parte del conocimiento memorizado de la v1 en evaluaciones de libro cerrado (cloze y TRLawBench). No hay benchmarks estandarizados generales (MMLU, HumanEval, GSM8K) publicados.
+El autor senala que v2 supera ampliamente a v1 en las tareas de la aplicacion y se situa al nivel de Qwen 3.5 9B v2.1 sin pensamiento, pero pierde parte del conocimiento memorizado de v1 en pruebas de tipo cloze y en TRLawBench.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento para inferencia: 2,90 GB en IQ4_XS y 3,05 GB en IQ4_NL; al ser un modelo MoE con ~1,3 B de parametros activos por token, la inferencia es viable en CPUs de escritorio y GPUs modestas.
-- GPU recomendadas: no disponible explicitamente; por tamano, cualquier GPU consumer con 4 GB o mas de VRAM (por ejemplo RTX 3060 o superior) deberia ejecutarlo con holgura, y tambien es viable en CPU pura.
-- Consumer GPUs: si cabe con facilidad; incluso integradas con memoria compartida pueden manejar los ~3 GB del archivo GGUF.
-- Despliegue: llama.cpp (evaluado por el autor con build b11724); al ser GGUF es compatible con Ollama, LM Studio y otros runtimes que soporten el formato; no hay informacion sobre vLLM o TGI para esta variante.
-- Latencia y throughput: no disponibles; el bajo numero de parametros activos (~1,3 B/token) sugiere latencias bajas, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 3,5-4 GB en IQ4_XS y 3,7-4,2 GB en IQ4_NL, incluyendo overhead de contexto y cache KV.
+- GPU recomendadas: cualquier GPU con 6 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4090, A100, H100); el modelo es lo bastante pequeno para no requerir aceleradores de gama alta.
+- Cabe en GPU de consumo: si, en tarjetas de 6 GB o superiores; tambien puede ejecutarse en CPU con suficiente RAM.
+- Opciones de despliegue: llama.cpp (version b11724 o superior, usada en la evaluacion), Ollama y otros runners compatibles con GGUF; no se documenta soporte de vLLM ni TGI para este formato.
+- Latencia y throughput: no disponibles de forma oficial; el reducido numero de parametros activos (~1.300 millones) sugiere una latencia baja en hardware de consumo, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Rendimiento destacado |
-|---|---|---|---|---|---|
-| Ling3-TR-Tiny-Pruned-Hukuk v2 (este modelo) | 5,3 B | ~1,3 B | no disponible (entrenado a 12.288) | proprietary-private | 99/139 tareas internas; 33/40 mevzuat |
-| Ling v1 (misma linea) | 5,3 B | ~1,3 B | no disponible | proprietary-private | 67/139 tareas internas; 36/40 mevzuat; mejor cloze (50,8) |
-| Qwen 3.5 9B v2.1 (thinking off) | no disponible | no disponible | no disponible | no disponible | 97/139 tareas internas; 38/40 mevzuat; 47 en TRLawBench |
+| Modelo | Parametros | Contexto | Licencia | Rendimiento en tareas de la aplicacion |
+|---|---|---|---|---|
+| Ling3-TR-Tiny-Pruned-Hukuk v2 | 5,29 mil millones (~1,3 mil millones activos) | no disponible | propietaria y privada | 99 / 139 |
+| Qwen 3.5 9B v2.1 (sin pensamiento) | 9 mil millones (estimado) | no disponible | no disponible en la informacion | 97 / 139 |
+| Ling3-TR-Tiny-Pruned-Hukuk v1 | 5,29 mil millones (~1,3 mil millones activos) | no disponible | propietaria y privada | 67 / 139 |
 
-Frente a Qwen 3.5 9B, el modelo de webbrain-one ofrece un rendimiento equivalente en las tareas de la aplicacion con aproximadamente la mitad del tamano de archivo, a costa de un rendimiento inferior en TRLawBench (23 frente a 47) y en evaluaciones de libro cerrado.
+La comparativa se limita a los modelos evaluados por el autor en la misma bateria; no se dispone de datos de otros modelos juridicos en turco para una comparacion independiente.
 
 ## Limitaciones y advertencias
 
-- Restriccion de licencia severa: licencia proprietary-private con todos los derechos reservados; queda prohibido copiar, distribuir, compartir con terceros o redistribuir el modelo o derivados sin permiso escrito y explicito del propietario, tanto en entornos comerciales como open source.
-- El propio autor advierte que, por su tamano (~1,3 B de parametros activos por token), sus salidas no constituyen asesoramiento juridico y deben verificarse contra la fuente primaria.
-- Riesgo de alucinacion en citas normativas: aunque el entrenamiento uso verificadores de citas, no hay garantia de exactitud juridica; la perdida de conocimiento de libro cerrado respecto a v1 (cloze 40,8 frente a 50,8; TRLawBench 23 frente a 30) indica menor memorizacion de la normativa.
-- Limitado al turco: no hay soporte declarado para otros idiomas.
-- Longitud de contexto no declarada para inferencia; el entrenamiento se limito a 12.288 tokens, por lo que documentos juridicos muy largos podrian exceder su capacidad util.
-- Evaluaciones basadas en benchmarks internos del autor y en su propia aplicacion; no hay validacion independiente ni benchmarks estandarizados generales.
-- Solo 301 descargas y sin likes en el momento de la ficha: adopcion comunitaria minima y sin historial de auditoria publica.
+- Calidad: con aproximadamente 1.300 millones de parametros activos, es un modelo pequeno; el propio autor advierte que sus salidas no constituyen asesoramiento juridico y deben verificarse con la fuente primaria.
+- Perdida de conocimiento memorizado: v2 empeora respecto a v1 en HukukBERT cloze (40,8 frente a 50,8 en exactitud) y en TRLawBench (23 frente a 30), por lo que no es adecuado para preguntas cerradas de memoria.
+- Idioma: solo se declara turco; no hay soporte documentado de castellano ni de otros idiomas.
+- Licencia: propietaria y privada con todos los derechos reservados; se prohibe copiar, distribuir, compartir con terceros o republicar el modelo o sus derivados sin permiso escrito de webbrain-one, lo que impide su uso comercial o en entornos de codigo abierto.
+- Contexto: no se publica la longitud de contexto soportada, lo que dificulta planificar su uso en documentos largos.
+- Alucinacion: como todo modelo de lenguaje, puede generar citas o referencias normativas inexactas; la evaluacion del autor ya muestra un descenso en preguntas de legislacion respecto a v1 (33 frente a 36 sobre 40).
+- Despliegue: los GGUF estan calibrados con una matriz de importancia especifica de la aplicacion, por lo que el rendimiento fuera de ese formato de prompt puede diferir del reportado.
+- Sesgos: no se documenta ninguna evaluacion de sesgos ni de robustez.
 
 ## Enlaces
 
-- Modelo GGUF (esta ficha): https://huggingface.co/webbrain-one/ling3-tr-tiny-pruned-hukuk-v2-GGUF
+- Modelo en Hugging Face: https://huggingface.co/webbrain-one/ling3-tr-tiny-pruned-hukuk-v2-GGUF
 - Modelo base: https://huggingface.co/webbrain-one/ling3-turkish-tiny-pruned
-- Modelo original de referencia: https://huggingface.co/inclusionAI/Ling-3.0-tiny
-- Dataset de entrenamiento: https://huggingface.co/datasets/webbrain-one/hukuk-dataset-v2
-- No se han encontrado enlaces a papers, blogs, repositorios de codigo ni demos en la informacion disponible.
+- Modelo original: https://huggingface.co/inclusionAI/Ling-3.0-tiny
+- Conjunto de datos de entrenamiento: https://huggingface.co/datasets/webbrain-one/hukuk-dataset-v2
+- Sitio del autor: https://webbrain.one/
+- Repositorio del agente de navegador: https://github.com/webbrain-one/webbrain

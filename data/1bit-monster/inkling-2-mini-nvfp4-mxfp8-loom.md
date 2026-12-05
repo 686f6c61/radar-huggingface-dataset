@@ -2,109 +2,108 @@
 
 ## Resumen
 
-Inkling-2-Mini-NVFP4-MXFP8-loom es una tarjeta de despliegue (Loom card) publicada por 1bit-MONSTER para servir el modelo thinkingmachines/Inkling-2-Mini sobre GPUs AMD mediante el runtime Loom (hrx-system). No contiene pesos: es un paquete de programas de inferencia, kernels nativos NVFP4/MXFP8 y metadatos que permiten ejecutar los pesos publicados del modelo base sin convertirlos ni dequantizarlos. Su interes reside en que preserva los formatos originales de los expertos enrutados (capas 0-19 en NVFP4, capas 20-23 en MXFP8) y los ejecuta con kernels nativos, algo poco habitual en el ecosistema GGUF/llama.cpp.
+Inkling-2-Mini-NVFP4-MXFP8-loom es un paquete de cuantizacion y despliegue para el modelo base thinkingmachines/Inkling-2-Mini, publicado por el usuario 1bit-MONSTER. No se trata de un modelo entrenado desde cero, sino de una "Loom card" que permite ejecutar el modelo original en GPUs AMD (concretamente Strix Halo) mediante el motor hrx-loom, leyendo los expertos enrutados en los formatos nativos en que Thinking Machines los publico: NVFP4 para las capas 0-19 y MXFP8 para las capas 20-23, sin conversion a ggml ni copia dequantizada.
 
-El modelo base, Inkling-2-Mini, lo desarrolla Thinking Machines Lab y se distribuye con licencia Apache-2.0; la tarjeta asume esa licencia para sus propios ficheros (programas Loom, glue y documentacion), sin alterar los terminos del modelo. La tarjeta esta pensada para el ecosistema 1bit OS y para el hardware Strix Halo (Radeon 8060S, gfx1151), con un preset `chat` de 4 filas x 256k de contexto y profundidad de borrador 3 que requiere unos 58 GB.
+El modelo base Inkling-2-Mini es un MoE con 26 mil millones de parametros y arquitectura "looped MoE", publicado por Thinking Machines bajo licencia Apache-2.0. Este paquete concreto combina los expertos nativos con el GGUF principal de unsloth (UD-Q4_K_XL, 17,6 GB) y un drafter de decodificacion especulativa (DSpark, profundidad 3), todo servido sobre kernels nativos NVFP4/MXFP8 de Loom.
 
-La relevancia actual es doble: por un lado, demuestra inferencia cuantizada de precisión mixta (NVFP4/MXFP8) sobre hardware AMD consumer con decodificacion especulativa (drafter DSpark); por otro, ofrece una reproducibilidad verificable mediante `model.json.lock` con revisiones y sha256 de cada peso, y una comparacion de fidelidad (KLD) frente a la referencia de Hugging Face.
+Su relevancia es practica: demuestra que es posible servir un MoE de 26 B con cuantizacion mixta de baja precision en hardware AMD de consumo profesional (Strix Halo) manteniendo una divergencia respecto a la referencia bf16 de HF muy baja (KLD medio 0,004583, top-1 97,99 %). El repositorio en si no contiene pesos (0,0 GB), solo la definicion de la card y punteros con hash sha256 a los ficheros de pesos externos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Inkling-2-Mini; la tarjeta describe expertos enrutados MoE y kernels NVFP4/MXFP8 para gate/up/down) |
-| Parametros totales | no disponible |
+| Arquitectura | Looped MoE (modelo base); paquete de despliegue Loom con kernels NVFP4/MXFP8 |
+| Parametros totales | 26 B (modelo base) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 256k (preset `chat`: 4 filas x 256k) |
-| Tipos de cuantizacion | NVFP4 (capas 0-19), MXFP8 (capas 20-23), GGUF UD-Q4_K_XL para el cuerpo principal, Q8_0 para el drafter DSpark |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 (capas 0-19, expertos), MXFP8 (capas 20-23, expertos), GGUF UD-Q4_K_XL (cuerpo principal), Q8_0 (drafter DSpark) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (ficheros de la tarjeta); uso del modelo sujeto a la Model Acceptable Use Policy de Thinking Machines |
-| Formato de pesos | GGUF (Inkling-2-Mini-UD-Q4_K_XL.gguf, 17.6 GB), MXFP8 safetensors (4.2 GB), Q8_0 para el drafter; los pesos no estan en el repositorio |
+| Licencia | Apache-2.0 (sujeto ademas a la Model Acceptable Use Policy de Thinking Machines) |
+| Formato de pesos | GGUF (cuerpo principal y drafter) + tensores NVFP4/MXFP8 nativos para expertos; el repo no contiene pesos, solo la card y el lock con sha256 |
 
 ## Arquitectura y entrenamiento
 
-La tarjeta no documenta la arquitectura del modelo base ni sus datos de entrenamiento. Lo que describe es la capa de ejecucion: los expertos enrutados se leen en los formatos publicados por Thinking Machines, sin conversion a un cuant ggml ni copia dequantizada. Las capas 0-19 se sirven como NVFP4 (coincidentes byte a byte con unsloth/Inkling-2-Mini-GGUF) y las capas 20-23 como MXFP8 (16 tensores procedentes de 1bit-MONSTER/Inkling-2-Mini-MXFP8-experts, identicos byte a byte al modelo original, no la recuantizacion Q8_0 de unsloth). La decodificacion, el prefill y el gate/up/down del MoE corren sobre kernels nativos NVFP4/MXFP8 de Loom.
+El modelo base es un MoE "looped" de 26 B parametros de Thinking Machines. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. La innovacion tecnica destacable de este paquete no esta en el entrenamiento sino en el despliegue: los expertos enrutados se leen en su formato original publicado (NVFP4 en capas 0-19, MXFP8 en capas 20-23) y se ejecutan sobre kernels nativos de Loom, evitando la re-cuantizacion a Q8_0 que hace unsloth en esas capas.
 
-El resto de la tarjeta son los programas de release r8 de loom-fun, reempaquetados por 1bit-MONSTER para el layout GGUF mainline de unsloth. La inferencia incorpora decodificacion especulativa mediante el drafter DSpark (profundidad 3). El repositorio incluye `PROVENANCE.json` con el sha256 de cada fichero y los cambios introducidos, y `model.json.lock` fija revision, tamano y sha256 de los pesos descargados.
+El resto de la card se compone de los programas de release r8 de loom-fun, re-empaquetados por 1bit-MONSTER para el layout GGUF de unsloth. Se anade decodificacion especulativa mediante el drafter DSpark (profundidad de borrador 3), que acelera la decodificacion sin alterar sustancialmente la distribucion de salida. El paquete fija revision, tamano y sha256 de cada fichero de pesos en `model.json.lock`, lo que permite verificar integridad en el momento de servir.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo "thinking" activable (el preset medido usa thinking on).
-- Razonamiento multi-paso y uso como agente, con advertencias explicitas del autor sobre bucles de razonamiento largos.
-- Decodificacion especulativa integrada (drafter DSpark, profundidad 3) para acelerar la generacion.
-- Contexto largo: preset de 256k tokens por fila, con 4 filas concurrentes.
-- Recuperacion en contexto largo (needle recall verificado a 16K tokens, 3/3).
-- Aritmetica basica verificada (17*23, 3/3).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponible en la informacion proporcionada.
-- Cobertura multilingue: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento heredados del modelo base Inkling-2-Mini (MoE de 26 B).
+- Ejecucion de los expertos enrutados en NVFP4/MXFP8 nativos sobre kernels Loom, sin dequantizacion a ggml.
+- Decodificacion especulativa con drafter DSpark (profundidad 3) para acelerar la generacion.
+- Servido mediante `loom-serve` con preset `chat` y backend `amdgpu://`.
+- Integracion con el ecosistema 1bit OS: seleccion del modelo como `Inkling-2-Mini-1bit` en Lemonade y `1bit serve --device hrx`.
+- Verificacion de integridad de pesos por sha256 en el arranque del servidor.
+- Capacidades especificas del modelo base (tool calling, agentes, multilingue, modo thinking): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue de Inkling-2-Mini en estaciones AMD Strix Halo: la tarjeta esta medida sobre Ryzen AI Max+ 395 con Radeon 8060S (gfx1151) y permite servir el modelo en un equipo integrado con unos 58 GB de presupuesto para el preset `chat`, sin GPU dedicada.
-- Evaluacion de fidelidad de cuantizaciones: investigadores pueden comparar la salida de esta tarjeta (KLD 0.004583 frente a la referencia HF) con la de la variante que lee la recuantizacion Q8_0 (KLD 0.004571) para estudiar el impacto de preservar los formatos publicados.
-- Servicio de chat multi-turno con contexto muy largo: el preset de 4 filas x 256k permite mantener conversaciones o documentos extensos en memoria, util para analisis de contratos, informes o bases de codigo.
-- Procesamiento por lotes de documentos largos: con prefill medido de ~2.090 tok/s a 16K tokens, es viable ingerir documentos de decenas de miles de tokens y generar resumenes o extracciones.
-- Reproducibilidad y auditoria de pipelines: `model.json.lock` y `PROVENANCE.json` permiten fijar revisiones y verificar sha256 de pesos y ficheros, lo que facilita despliegues auditables en entornos regulados.
-- Agentes con herramientas en sandbox: el modelo base admite uso agentico, aunque el autor recomienda exigir confirmacion antes de acciones destructivas y limitar turnos y tokens de salida.
-- Integracion en 1bit OS: seleccionando `Inkling-2-Mini-1bit` en Lemonade, el sistema empareja el GGUF por sha256 y lo sirve en la GPU a traves de Loom, lo que simplifica el despliegue en ese entorno.
+- Despliegue local en hardware AMD Strix Halo: el paquete esta disenado especificamente para ejecutar Inkling-2-Mini en GPUs AMD mediante Loom, con decodificacion de 41,7-61,3 tok/s segun carga, lo que lo hace viable para asistentes interactivos en estacion de trabajo.
+- Servicio de chat de baja latencia: con prefill de 2.085-2.094 tok/s a 16k tokens y decodificacion especulativa, es adecuado para aplicaciones conversacionales con prompts largos donde el tiempo hasta el primer token es critico.
+- Evaluacion de cuantizacion mixta en produccion: sirve como referencia para medir el impacto de NVFP4/MXFP8 frente a bf16 (KLD 0,004583, top-1 97,99 %), util para equipos que evaluan precision frente a velocidad en MoE.
+- Investigacion en inferencia eficiente sobre ROCm: el paquete expone kernels nativos NVFP4/MXFP8 y un drafter especulativo, lo que permite reproducir y comparar estrategias de cuantizacion en GPUs AMD.
+- Integracion en pipelines 1bit OS: al fijar revisiones y hashes, encaja en entornos con requisitos de reproducibilidad y verificacion de artefactos.
+- Prototipado de asistentes con contexto largo: el prefill medido a 16k tokens sugiere uso en tareas de resumen y analisis de documentos extensos dentro de una misma sesion de serve.
+- Comparacion de variantes del mismo modelo: al existir repos hermanos (sin kernels nativos, GGUF plano, atencion NVFP4), permite medir el compromiso entre velocidad y fidelidad en el mismo hardware.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor (AMD Ryzen AI Max+ 395, Radeon 8060S, gfx1151, hrx-loom 0.3.0, 27 nov 2026), frente a un arbitro llama.cpp en CPU sobre un GGUF equivalente en pesos (capas 20-23 en BF16):
+| Metrica | Valor | Condiciones |
+|---|---|---|
+| Decodificacion | 41,7-61,3 tok/s | Strix Halo, hrx-loom 0.3.0, con drafter DSpark, segun carga |
+| Prefill | 2.085-2.094 tok/s | A 16k tokens, fila de gate del 27 de noviembre; comparable solo dentro de un mismo serve |
+| KLD medio vs referencia bf16 HF | 0,004583 | Card por defecto (NVFP4/MXFP8 nativos) |
+| Top-1 vs referencia bf16 HF | 97,99 % | Card por defecto |
+| KLD medio (variante atencion NVFP4) | 0,018259 | Variante opt-in de velocidad |
+| Top-1 (variante atencion NVFP4) | 95,07 % | Variante opt-in de velocidad |
+| KLD medio (card sin kernels nativos) | 0,004571 | Capas 20-23 desde Q8_0 del GGUF |
 
-| Comprobacion | Resultado |
-|---|---|
-| Regla de casi-empate | 8/8 (4 identicos, 4 divisiones en casi-empates; gap CPU-Loom 0.036 / 0.045 / 0.05 / 0.256 nat, umbral 1.0) |
-| Determinismo | CPU bit a bit identico; Loom estable en texto |
-| Respuestas conocidas | 17*23: 3/3; needle recall a 16K tokens: 3/3 |
-| Decodificacion (prompt corto) | 90.7-91.1 tok/s |
-| Prefill / decodificacion a 16K tokens | 2.085-2.094 tok/s / 53.3-54.0 tok/s |
-| KLD media frente a referencia HF | 0.004583 (tarjeta con capas Q8_0: 0.004571) |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/presupuesto de memoria: el preset `chat` (4 filas x 256k, profundidad de borrador 3) necesita unos 58 GB.
-- Pesos descargados: 17.6 GB (GGUF UD-Q4_K_XL) + 4.2 GB (expertos MXFP8) + drafter DSpark Q8_0 (tamano no indicado).
-- GPU objetivo medida: AMD Radeon 8060S (gfx1151) en Ryzen AI Max+ 395; el runtime es Loom sobre ROCm (hrx-loom 0.3.0).
-- GPU NVIDIA: no disponible; la tarjeta esta orientada a AMD y usa kernels nativos NVFP4/MXFP8 de Loom.
-- Cabe en GPU consumer: si, en soluciones AMD integradas tipo Strix Halo con memoria unificada suficiente; no se documenta soporte para GPUs consumer NVIDIA.
-- Opciones de despliegue: `1bit serve` (con `--device hrx`), `loom-serve` con el preset `chat`, y 1bit OS via Lemonade. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI para esta tarjeta.
-- Latencia y throughput: 90.7-91.1 tok/s en decodificacion con prompt corto; 53.3-54.0 tok/s en decodificacion con 16K de contexto; prefill de ~2.090 tok/s a 16K.
+- GPU objetivo: AMD Strix Halo (backend `amdgpu://` en loom-serve). No se documenta soporte para NVIDIA en esta card.
+- Memoria: los pesos suman aproximadamente 17,6 GB (GGUF UD-Q4_K_XL) + 4,2 GB (expertos MXFP8) + el drafter Q8_0, por lo que se requiere un equipo con memoria unificada amplia; no se especifica la VRAM exacta necesaria.
+- No cabe en GPUs de consumo con 8-16 GB de VRAM dedicada segun los tamanos de fichero indicados.
+- Despliegue: hrx-loom 0.3.0 (`pipx install "hrx-loom[hf]==0.3.0"`), `loom-fetch`, `loom-serve`, o `1bit serve --device hrx`. Tambien disponible la ruta GGUF plana para uso estilo llama.cpp, aunque la colocacion para esta arquitectura en HRX no esta completa (engine#3491).
+- Latencia y throughput: ver tabla de benchmarks (41,7-61,3 tok/s decodificacion, 2.085-2.094 tok/s prefill a 16k).
 
 ## Comparativa con modelos similares
 
-| Modelo / artefacto | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| 1bit-MONSTER/Inkling-2-Mini-NVFP4-MXFP8-loom | no disponible | 256k (preset) | NVFP4 + MXFP8 nativos, GGUF Q4_K_XL | Apache-2.0 (tarjeta) | Lee los formatos publicados; KLD 0.004583; 90.7-91.1 tok/s en Strix Halo |
-| 1bit-MONSTER/Inkling-2-Mini-loom | no disponible | no disponible | GGUF mainline + Q8_0 en capas 20-23 | Apache-2.0 (tarjeta) | Tarjeta mainline equivalente; KLD 0.004571; misma velocidad y precision |
-| unsloth/Inkling-2-Mini-GGUF | no disponible | no disponible | GGUF (incluye UD-Q4_K_XL y recuantizacion Q8_0) | no disponible | Fuente de los pesos GGUF usados por ambas tarjetas |
-| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | pesos originales (incluye MXFP8) | Apache-2.0 | Modelo base de referencia |
+| Inkling-2-Mini-NVFP4-MXFP8-loom (este) | 26 B (base) | no disponible | NVFP4 + MXFP8 nativos + GGUF Q4_K_XL | Apache-2.0 | Card por defecto del motor 1bit; KLD 0,004583 |
+| Inkling-2-Mini-loom | 26 B (base) | no disponible | GGUF Q4_K_XL + Q8_0 en capas 20-23 | Apache-2.0 | Misma velocidad en gate row; KLD 0,004571 |
+| Inkling-2-Mini-NVFP4-attention | 26 B (base) | no disponible | Atencion y cabeza de salida en NVFP4 | Apache-2.0 | Variante opt-in de velocidad; KLD 0,018259 |
+| thinkingmachines/Inkling-2-Mini | 26 B (base) | no disponible | bf16 (referencia) | Apache-2.0 | Modelo original de Thinking Machines |
+
+No se dispone de datos para comparar con modelos de otras familias de tamano similar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: requiere descargar 17.6 GB de GGUF, 4.2 GB de expertos MXFP8 y el drafter DSpark por separado.
-- Limitacion conocida: con thinking OFF el prompt de la tarjeta es de 27 tokens frente a los 29 que renderiza la plantilla del modelo (no se renderiza la linea de sistema "Thinking effort level: 0"); con thinking ON ambos son 29. Procede sin cambios del programa de chat de r8.
-- El modelo base puede quedarse atrapado en bucles de razonamiento largos; el autor recomienda limitar tokens de salida y turnos de agente.
-- El nivel minimo de esfuerzo de razonamiento no desactiva por completo el razonamiento.
-- Uso agentico en sandbox: exigir confirmacion antes de acciones destructivas o irreversibles.
-- Salidas de alto riesgo: requieren revision humana y evaluacion propia del caso de uso.
-- El uso del modelo esta sujeto a la Model Acceptable Use Policy de Thinking Machines; la Apache-2.0 de la tarjeta solo cubre sus propios ficheros.
-- El hardware medido es exclusivamente AMD Strix Halo (gfx1151); no hay datos de rendimiento en otras GPU.
-- Idiomas soportados, sesgos y tasa de alucinacion: no disponible en la informacion proporcionada.
-- El modelo es muy reciente (creado el 27 de noviembre de 2026) y sin descargas ni likes, por lo que la validacion externa es practicamente nula.
+- El repositorio no contiene pesos (0,0 GB): solo la card y el lock con hashes; los pesos se descargan de unsloth y de 1bit-MONSTER/Inkling-2-Mini-MXFP8-experts.
+- Dependencia fuerte del ecosistema 1bit/HRX y de GPUs AMD Strix Halo; no se documenta funcionamiento en NVIDIA ni en otros backends.
+- La ruta GGUF plana para uso estilo llama.cpp tiene la colocacion incompleta en HRX para esta arquitectura (engine#3491).
+- La variante de atencion NVFP4 degrada la fidelidad (KLD 0,018259, top-1 95,07 %) frente a la card por defecto; no debe usarse sin evaluar el impacto en la tarea.
+- El prefill medido (2.085-2.094 tok/s) solo es comparable dentro de un mismo serve, no entre configuraciones.
+- Uso sujeto a la Model Acceptable Use Policy de Thinking Machines ademas de la licencia Apache-2.0.
+- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni capacidades del modelo base en la documentacion disponible.
+- El paquete tiene 148 descargas y 0 likes, por lo que su validacion por la comunidad es limitada.
 
 ## Enlaces
 
-- Tarjeta en Hugging Face: https://huggingface.co/1bit-MONSTER/Inkling-2-Mini-NVFP4-MXFP8-loom
+- Hugging Face: https://huggingface.co/1bit-MONSTER/Inkling-2-Mini-NVFP4-MXFP8-loom
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Pesos GGUF (unsloth): https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- Coleccion Inkling 2 (Thinking Machines): https://huggingface.co/collections/thinkingmachines/inkling-2
+- Coleccion variantes 1bit-MONSTER: https://huggingface.co/collections/1bit-MONSTER/inkling-2-variants-1bit-monster
+- Card sin kernels nativos: https://huggingface.co/1bit-MONSTER/Inkling-2-Mini-loom
+- GGUF planos: https://huggingface.co/1bit-MONSTER/Inkling-2-Mini-GGUF-quants
+- Variante atencion NVFP4: https://huggingface.co/1bit-MONSTER/Inkling-2-Mini-NVFP4-attention
 - Expertos MXFP8: https://huggingface.co/1bit-MONSTER/Inkling-2-Mini-MXFP8-experts
-- Tarjeta Loom mainline: https://huggingface.co/1bit-MONSTER/Inkling-2-Mini-loom
-- Programas r8 de loom-fun: https://huggingface.co/loom-fun/unsloth-Inkling-2-Mini-loom
-- Runtime Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
-- Kit loom-skills: https://github.com/loom-fun/loom-skills
-- Fila de validacion del motor: https://github.com/1bit-MONSTER/engine/issues/3158#issuecomment-7216723223
+- GGUF de unsloth: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- Repositorio Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
+- Issue engine#3158 (mediciones KLD): https://github.com/1bit-MONSTER/engine/issues/3158#issuecomment-7216723223
+- Issue engine#3333 (variante atencion): https://github.com/1bit-MONSTER/engine/issues/3333
+- Issue engine#3491 (colocacion GGUF): https://github.com/1bit-MONSTER/engine/issues/3491
 - Politica de uso aceptable: https://thinkingmachines.ai/model-acceptable-use-policy/

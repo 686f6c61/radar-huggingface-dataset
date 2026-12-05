@@ -2,11 +2,11 @@
 
 ## Resumen
 
-NewsSum V2 es un ajuste fino de `google/pegasus-large` para resumen extractivo de noticias en ingles, desarrollado por Muzammal Hussain (usuario MHkhan50) como parte del estudio comparativo NewsSum-Bench. El modelo parte de la arquitectura PEGASUS, un transformer encoder-decoder preentrenado con objetivos de masked language modeling (MLM) y gap sentence generation (GSG), y se ha entrenado sobre el conjunto BBC News Summary con un split estratificado y libre de duplicados cercanos. El checkpoint publicado corresponde a la semilla 0 del estudio y cuenta con 570.893.159 parametros.
+NewsSum V2 es un ajuste fino de google/pegasus-large sobre el conjunto BBC News Summary, orientado a la generacion de resumenes de noticias en ingles. Lo desarrolla Muzammal Hussain (usuario MHkhan50) como parte de un estudio comparativo sin fuga de datos entre lineas base extractivas, transformers ajustados y un LLM pequeno. El checkpoint publicado corresponde a la semilla 0 del estudio y cuenta con 570.893.159 parametros en formato safetensors.
 
-El modelo resuelve la tarea de seleccionar y copiar frases del articulo original en el estilo editorial de la BBC, no la de generar resumenes abstractivos breves. Esto se debe a que las referencias del dataset son en un 94,8 % extractivas y tienen aproximadamente el 45 % de la longitud del articulo. Es relevante ahora por su papel en un debate metodologico: el estudio demuestra que un baseline TextRank sin entrenamiento supera a este modelo y a otros seis transformers ajustados en ROUGE-Lsum sobre el mismo conjunto de test, lo que cuestiona la validez de las metricas ROUGE cuando la referencia es extractiva.
+El modelo resuelve una tarea concreta: dado el cuerpo de una noticia de la BBC (sin titular), producir un resumen que imite el estilo de la casa. Es relevante por su valor metodologico: el autor documenta de forma explicita que las referencias del dataset son en un 94,8 % extractivas y que una linea base TextRank sin entrenamiento supera al modelo en ROUGE-Lsum (82,9 frente a 72,7 de media en tres semillas). Esto convierte al checkpoint en una pieza util para estudiar como se inflan las metricas cuando la referencia es copia literal del articulo.
 
-La ficha describe un modelo de investigacion con licencia Apache 2.0, sin descargas ni likes en el momento de la consulta, y con un alcance deliberadamente acotado a noticias britanicas de 2004 y 2005.
+Arquitectonicamente es un transformer encoder-decoder de tipo PEGASUS, con contexto de entrada de 1024 tokens y salida de hasta 320. Entrenado sobre articulos de 2004 y 2005 de cinco tematicas, su dominio y estilo son estrechos, y su uso previsto es la investigacion y la docencia mas que la produccion generalista.
 
 ## Especificaciones tecnicas
 
@@ -14,42 +14,44 @@ La ficha describe un modelo de investigacion con licencia Apache 2.0, sin descar
 |---|---|
 | Arquitectura | Transformer encoder-decoder (PEGASUS) |
 | Parametros totales | 570.893.159 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 1.024 tokens de entrada; 320 tokens de salida maxima en entrenamiento |
-| Tipos de cuantizacion | no disponible (pesos en fp16; compatible con cuantizacion estandar de transformers) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1024 tokens de entrada, 320 tokens de salida |
+| Tipos de cuantizacion | no disponible (pesos publicados en fp16; compatible con cuantizacion estandar de transformers, no documentada por el autor) |
 | Idiomas soportados | en (ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 1,1 GB) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un PEGASUS-large completo, un transformer encoder-decoder con atencion completa, preentrenado por Google con los objetivos conjuntos de MLM y GSG. El preentrenamiento original de PEGASUS selecciona frases relevantes del documento y entrena al modelo para generarlas a partir del resto del texto, lo que lo hace especialmente adecuado para resumen abstractivo y extractivo. El checkpoint base es `google/pegasus-large`, aunque la model card no especifica si se trata de la variante estandar o de la variante Mixed & Stochastic.
+Se parte de google/pegasus-large, un transformer encoder-decoder preentrenado con un objetivo de prediccion de frases enmascaradas (gap-sentence generation) disenado especificamente para resumen abstractivo. El ajuste fino es completo, con Adafactor, tasa de aprendizaje 2e-4, batch efectivo 16, schedule lineal con 5 % de warm-up y parada temprana sobre la perdida de validacion (6 epocas, mejor en la sexta). Se entreno en fp32 sobre una NVIDIA T4 y los pesos se almacenan en fp16.
 
-El ajuste fino se realizo sobre el dataset BBC News Summary tras eliminar 154 articulos casi duplicados de un total de 2.225, con un split fijo 70/15/15 estratificado por tema: 1.449 articulos de entrenamiento, 311 de validacion y 311 de test. Los titulares se eliminaron de la entrada. El entrenamiento uso Adafactor con learning rate 2e-4, batch efectivo de 16, schedule lineal con 5 % de warm-up, early stopping sobre la perdida de validacion (6 epocas, mejor en la sexta), precision fp32 sobre una NVIDIA T4 y pesos guardados en fp16. La decodificacion empleada fue beam search con 4 beams y `no_repeat_ngram_size=3`. No se menciona RLHF ni DPO.
+Los datos proceden de BBC News Summary (articulos de 2004 y 2005, cinco tematicas, un resumen por articulo). Se eliminaron 154 articulos casi duplicados de los 2225 originales y se aplico una particion fija 70/15/15 estratificada por tematica: 1449 de entrenamiento, 311 de validacion y 311 de test. Los titulares se retiraron de la entrada. La innovacion metodologica principal no esta en el modelo sino en el diseno experimental: la particion sin duplicados y el analisis de la naturaleza extractiva de las referencias permiten medir cuanto del rendimiento se debe a copia de frases. La decodificacion recomendada es busqueda por haces con 4 haces y no_repeat_ngram_size=3.
 
 ## Capacidades
 
-- Generacion de resumenes extractivos de articulos de noticias en ingles, con seleccion de frases en estilo BBC.
-- Generacion condicionada a texto largo de hasta 1.024 tokens de entrada.
-- Salida de hasta 320 tokens nuevos con beam search.
-- Capacidad multilingue: limitada al ingles.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, vision ni audio.
-- Metricas reportadas: ROUGE-1, ROUGE-2, ROUGE-L, ROUGE-Lsum y BERTScore.
+- Generacion de resumenes extractivo-estilisticos de noticias en ingles.
+- Seleccion y copia de frases en el estilo editorial de la BBC.
+- Manejo de entradas de hasta 1024 tokens, suficiente para articulos de extension media.
+- Salidas de hasta 320 tokens, coherentes con la longitud de referencia del dataset (unas 145 palabras).
+- Generacion condicionada mediante beam search configurable.
+- No soporta tool calling ni function calling.
+- No dispone de modo de razonamiento multi-paso ni capacidades de agente.
+- Sin capacidades de vision ni audio.
+- Multilingue: no, solo ingles.
 
 ## Casos de uso
 
-- Resumen de articulos de noticias en ingles para boletines internos: el modelo puede condensar un articulo de hasta 1.024 tokens en un resumen de unas 145 palabras, util para equipos de monitorizacion de prensa que trabajen con textos de estilo britanico.
-- Generacion de snippets para agregadores de noticias: dado un cuerpo de articulo sin titular, el modelo produce un parrafo de seleccion de frases que puede servir como entradilla o sumario.
-- Investigacion sobre metricas de evaluacion: el checkpoint permite reproducir el experimento NewsSum-Bench y comparar ROUGE frente a baselines extractivos como TextRank, lo que resulta util para estudiar los sesgos de las metricas.
-- Docencia en PLN: sirve como ejemplo didactico de ajuste fino de un encoder-decoder para resumen y de los riesgos de evaluar con referencias extractivas.
-- Prototipado de pipelines de resumen con transformers: la integracion directa con `AutoModelForSeq2SeqLM` y `AutoTokenizer` facilita pruebas rapidas en notebooks y entornos de investigacion.
-- Baseline en estudios comparativos de resumen: al estar publicado con split reproducible y semillas multiples (ROUGE-Lsum medio 72,7 ± 0,5), puede usarse como referencia en experimentos con otros modelos o tecnicas.
+- Investigacion sobre metricas de resumen: sirve como punto de comparacion controlado frente a lineas base extractivas como TextRank, ya que el autor publica la particion y los resultados de tres semillas, lo que permite reproducir el experimento de fuga de datos.
+- Docencia en NLP: ejemplo didactico de como una referencia extractiva infla ROUGE y de por que hace falta evaluacion humana y de fidelidad factual.
+- Prototipado de resumen de noticias en ingles: para articulos de estilo informativo similar al de la BBC, el modelo produce resumenes de longitud y tono consistentes con la referencia.
+- Generacion de resumenes de boletines internos o notas de prensa en ingles: con entradas por debajo de 1024 tokens y un estilo editorial cercano, puede servir como primer borrador que un editor revise.
+- Benchmark de referencia para modelos pequenos: al tener 570 M de parametros y pesos fp16 en un repositorio de 1,1 GB, es adecuado como baseline ligero en comparaciones de eficiencia.
+- Analisis de sesgo y estilo periodistico: permite estudiar que frases tiende a seleccionar un modelo ajustado sobre un corpus de una unica casa editorial y con una ventana temporal concreta.
+- Filtrado y triaje de articulos: para clasificar o resumir grandes volumenes de texto en ingles en un pipeline de bajo coste, dado su tamano reducido.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre los 311 articulos de test:
+Resultados publicados por el autor sobre los 311 articulos de test de este checkpoint (semilla 0):
 
 | Metrica | Valor |
 |---|---|
@@ -60,44 +62,45 @@ Resultados reportados por el autor sobre los 311 articulos de test:
 | BERTScore | 59,2 |
 | Longitud media (palabras) | 145 |
 
-Media de ROUGE-Lsum en tres semillas: 72,7 ± 0,5. El baseline TextRank con longitud equivalente obtiene 82,9 ROUGE-Lsum en el mismo conjunto, superior a este modelo. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Media en tres semillas de entrenamiento: ROUGE-Lsum 72,7 ± 0,5, el mejor de los siete modelos ajustados del estudio. Linea base TextRank con longitud equiparada: 82,9 ROUGE-Lsum, superior al modelo. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 1,2-1,5 GB para los pesos, mas memoria para activaciones y cache de atencion; en la practica, entre 2 y 4 GB con batch pequeno.
-- VRAM estimada en fp32: alrededor de 2,3 GB solo para pesos, con picos mayores durante la generacion.
-- GPU recomendadas: NVIDIA T4 (la usada en entrenamiento), RTX 3060, RTX 4090, A100 y H100; cabe en cualquier GPU consumer con al menos 4 GB de VRAM.
-- Despliegue: compatible con transformers, vLLM, TGI y llama.cpp solo si se convierte a GGUF (no se proporciona conversion oficial). Ollama requeriria una conversion manual a GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada; con beam search de 4 beams y 320 tokens de salida, la generacion es mas lenta que con decodificacion greedy.
+- VRAM estimada para inferencia en fp16: en torno a 1,2-1,5 GB para los pesos mas activaciones y cache de atencion con entradas de 1024 tokens; en fp32, aproximadamente 2,3-2,8 GB.
+- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, RTX 4090 y cualquier GPU con 4 GB o mas de VRAM.
+- GPU de datacenter (A100, H100) no necesarias; el modelo se entreno en una unica NVIDIA T4.
+- Despliegue mediante transformers (AutoModelForSeq2SeqLM), con soporte de vLLM y TGI para modelos encoder-decoder, y conversion a GGUF para llama.cpp u Ollama si se desea.
+- Latencia y throughput: no disponibles en la informacion proporcionada; con 570 M de parametros y beam search de 4 haces se espera un coste bajo en GPU moderna, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | ROUGE-Lsum en BBC News Summary | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MHkhan50/newssum-pegasus-large-bbc | 570,9 M | 1.024 | 73,1 (test, semilla 0) | Apache 2.0 | Hugging Face |
-| google/pegasus-large | 568 M aprox. | 1.024 | no evaluado en este split | Apache 2.0 | Hugging Face |
-| google/pegasus-cnn_dailymail | 568 M aprox. | 1.024 | no disponible | Apache 2.0 | Hugging Face |
-| TextRank (baseline, sin entrenamiento) | no aplica | no aplica | 82,9 | no aplica | Implementacion propia |
+| NewsSum V2 (este) | 570,9 M | 1024 entrada / 320 salida | PEGASUS ajustado en BBC News Summary | apache-2.0 | Hugging Face |
+| google/pegasus-large | 568 M aprox. | 1024 | Preentrenado generalista para resumen | apache-2.0 | Hugging Face |
+| google/pegasus-cnn_dailymail | 568 M aprox. | 1024 | Ajustado en CNN/DailyMail | apache-2.0 | Hugging Face |
+| TextRank (linea base) | 0 (sin entrenamiento) | sin limite fijo | Extractivo no supervisado | no aplica | Codigo abierto |
 
-La comparacion con PEGASUS base y con la variante ajustada a CNN/DailyMail no puede hacerse con numeros porque el autor no los reporta en el mismo conjunto de test. El dato mas relevante es que el baseline extractivo supera al modelo ajustado en ROUGE-Lsum.
+La comparacion directa con TextRank en el mismo test da 82,9 ROUGE-Lsum frente a 72,7 de media del modelo, lo que situa a la linea base por delante en esta metrica concreta. Frente a google/pegasus-large, el ajuste aporta especializacion en estilo BBC a costa de generalidad. Los datos de rendimiento de pegasus-cnn_dailymail no se incluyen aqui porque no forman parte de la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado solo con unos 1.450 articulos de la BBC de 2004 y 2005; el estilo y los temas son muy estrechos y no generalizan a otros dominios ni a noticias actuales.
-- Las referencias del dataset son extractivas en un 94,8 %, por lo que el modelo aprende a copiar frases y no a redactar resumenes abstractivos breves.
-- Las metricas ROUGE y BERTScore no miden exactitud factual y no se realizo evaluacion humana.
-- Un baseline TextRank sin entrenamiento supera al modelo (82,9 frente a 73,1 de ROUGE-Lsum), lo que sugiere que el rendimiento aparente se debe en gran parte a la naturaleza extractiva de las referencias.
-- Los articulos de la BBC estan protegidos por derechos de autor; el autor indica que el modelo es solo para investigacion y educacion, aunque la licencia declarada sea Apache 2.0.
-- Riesgo de alucinacion no evaluado; al ser un modelo extractivo, el riesgo principal es la seleccion de frases irrelevantes o descontextualizadas.
-- Solo soporta ingles y no se documentan sesgos especificos, aunque la fuente (BBC de 2004-2005) puede introducir sesgos editoriales y temporales.
-- Sin descargas ni validacion de la comunidad en el momento de la consulta; el checkpoint procede de un unico autor y un unico estudio.
+- Entrenado sobre unas 1450 noticias de la BBC de 2004 y 2005: estilo, tematicas y vocabulario muy estrechos; generalizara mal a otros dominios o a prensa actual.
+- Las referencias del dataset son en un 94,8 % frases copiadas del articulo y ocupan cerca del 45 % de su longitud; el modelo aprende a seleccionar y copiar, no a abstraer.
+- Las metricas ROUGE y BERTScore se calculan contra una unica referencia extractiva por articulo y no miden exactitud factual; no se realizo evaluacion humana.
+- Riesgo de alucinacion no cuantificado: al ser un modelo extractivo, el riesgo de inventar hechos es menor, pero puede reproducir frases fuera de contexto o distorsionar el sentido al recortar.
+- Solo ingles; no hay soporte multilingue.
+- Ventana de entrada limitada a 1024 tokens: articulos largos se truncan y parte del contenido se pierde.
+- Los articulos de la BBC estan protegidos por derechos de autor; el autor indica que el modelo es para investigacion y educacion, aunque la licencia declarada sea apache-2.0.
+- El rendimiento inferior a una linea base sin entrenamiento en ROUGE-Lsum obliga a cuestionar el uso de este checkpoint como solucion de produccion y a preferirlo como objeto de estudio.
+- Sin datos publicados de latencia, throughput ni evaluacion de sesgos; no hay garantias para despliegue en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MHkhan50/newssum-pegasus-large-bbc
-- Repositorio del estudio: https://github.com/MHKhan50/NewsSum-Bench
-- Split de datos: https://github.com/MHKhan50/NewsSum-Bench/blob/main/results/splits.csv
-- Paper (Zenodo): https://doi.org/10.5281/zenodo.24046039
-- Modelo base: https://huggingface.co/google/pegasus-large
-- Documentacion de PEGASUS en transformers: https://huggingface.co/docs/transformers/model_doc/pegasus
+- Repositorio del estudio (codigo, resultados, notebook de Kaggle): https://github.com/MHKhan50/NewsSum-Bench
+- Particion de datos publicada: https://github.com/MHKhan50/NewsSum-Bench/blob/main/results/splits.csv
+- Paper en Zenodo: https://doi.org/10.5281/zenodo.24136873
+- Software del estudio en Zenodo: https://doi.org/10.5281/zenodo.24046039
 - Dataset BBC News Summary: https://www.kaggle.com/datasets/pariza/bbc-news-summary
+- Modelo base: https://huggingface.co/google/pegasus-large

@@ -45,16 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AlisherAmirbek/Qwen3.6-35B-A3B-heretic-lora · Hugging Face",
-      "url": "https://huggingface.co/AlisherAmirbek/Qwen3.6-35B-A3B-heretic-lora",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "AlisherAmirbek/Qwen3.6-35B-A3B-heretic-lora at main",
-      "url": "https://huggingface.co/AlisherAmirbek/Qwen3.6-35B-A3B-heretic-lora/tree/main",
-      "snippet": "Instructions to use AlisherAmirbek/Qwen3.6-35B-A3B-heretic-lora with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    }
-  ]
+  "sources": []
 }

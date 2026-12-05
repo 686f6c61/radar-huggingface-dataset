@@ -2,95 +2,106 @@
 
 ## Resumen
 
-marian-uk-verbalizer-spans-ct2-int8 es un modelo de normalización de texto en ucraniano orientado a síntesis de voz (text-to-speech), desarrollado por el usuario aloudreader. Su función es convertir los elementos escritos de una frase ucraniana (números, fechas, importes monetarios, unidades, numerales romanos, abreviaturas, palabras en latín, símbolos y marcas de nota al pie) en la forma hablada que leería un narrador, procesando un span marcado cada vez. No reescribe la prosa ordinaria: copia intacto todo lo que queda fuera de los spans detectados.
+marian-uk-verbalizer-spans-ct2-int8 es un modelo de normalización de texto para ucraniano desarrollado por el usuario aloudreader, orientado a la verbalización de elementos escritos en textos destinados a síntesis de voz (TTS). Se trata de un Marian (arquitectura transformer encoder-decoder) de 52,7 millones de parámetros, exportado a CTranslate2 en cuantización INT8, que convierte números, fechas, importes, unidades, numerales romanos, abreviaturas, palabras latinas, símbolos y marcas de nota al pie en la forma hablada que emplearía un narrador.
 
-El modelo es un Marian seq2seq de 52,7 millones de parámetros, exportado a CTranslate2 en cuantización INT8. Se distribuye con el script `spans.py`, que detecta los spans a partir únicamente de la forma de los caracteres y ensambla la salida final, y actúa como implementación de referencia del paquete `accentuk`. Está entrenado sobre el dataset `skypro1111/uk-text-normalization` y ajustado específicamente con pares de spans.
+La innovación principal es su enfoque por tramos (spans): el modelo recibe la oración completa con un único tramo marcado entre corchetes dobles y devuelve únicamente la lectura hablada de ese tramo, de modo que el texto fuera de los tramos se copia literalmente del original y la prosa ordinaria nunca se reescribe. Esta estrategia reduce el riesgo de alteraciones no deseadas en el texto y permite que un detector basado en la forma de los caracteres (spans.py) localice los tramos y ensamble el resultado final.
 
-Su relevancia radica en que aborda un problema concreto de los pipelines TTS en ucraniano (la lectura correcta de elementos no léxicos) con un modelo muy pequeño (54 MB en INT8) que corre en CPU a 10,2 ms por frase, y con una tasa de alteración de palabras fuera de los spans de solo el 0,45%, muy inferior a la de alternativas como el modelo de frase completa E54 (4,99%) o un verbalizador Gemma-3-270M (8,08%).
+El modelo está pensado para integrarse en pipelines de TTS en ucraniano, donde la correcta lectura de cifras y símbolos es crítica. Su tamaño reducido (54 MB en INT8) y su latencia de 9,6 ms por oración en CPU de escritorio lo hacen adecuado para despliegues en producción sin GPU, y su licencia MIT facilita el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Marian (transformer encoder-decoder seq2seq), checkpoint E60 |
+| Arquitectura | Marian (transformer encoder-decoder), revisión E69 |
 | Parametros totales | 52,7 millones |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | entrada truncada a 192 tokens; longitud maxima de decodificacion 96 tokens |
-| Tipos de cuantizacion | INT8 (CTranslate2) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada truncada a 192 tokens en el ejemplo de uso; decodificación limitada a 96 tokens) |
+| Tipos de cuantizacion | INT8 (exportación CTranslate2); no se documentan otras |
 | Idiomas soportados | ucraniano (uk) |
 | Licencia | MIT |
-| Formato de pesos | CTranslate2 (`model.bin`); tokenizador Marian |
+| Formato de pesos | CTranslate2 (modelo convertido); el modelo original es Marian |
+| Tamano del repositorio | 0,1 GB (54 MB el modelo INT8) |
+| Dataset de entrenamiento | skypro1111/uk-text-normalization |
+| Pipeline declarado | text2text-generation (text-generation en la ficha de HF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Marian de tipo encoder-decoder con atención completa, en su variante E60, con 52,7 millones de parámetros. La innovación de diseño no está en la arquitectura, sino en la formulación de la tarea: en lugar de reescribir la frase completa, se marca un único span con `[[ ]]` dentro de la frase original y el modelo genera únicamente la forma hablada de ese span. Todo el texto fuera de los spans se copia del original, lo que minimiza el riesgo de que el modelo altere prosa que no necesita normalización. La detección de spans la realiza `spans.py` basándose solo en la forma de los caracteres, sin diccionarios ni reglas dependientes del idioma, y ese mismo script ensambla el resultado final.
+El modelo sigue la arquitectura Marian estándar, un transformer encoder-decoder seq2seq con 52,7 millones de parámetros, en su variante E69 del proyecto. La tarea se formula como traducción de una oración con un tramo marcado `[[ ]]` a la lectura hablada de ese tramo exclusivamente, lo que permite copiar el resto del texto sin modificaciones. La generación se realiza con beam_size=1 y requiere configurar min_decoding_length=0 para permitir lecturas vacías (por ejemplo, marcas de nota al pie que no se pronuncian) y suppress_sequences=[["<s>"]] para evitar que el token de inicio se genere como salida.
 
-El entrenamiento consistió en un ajuste fino (warm start) del modelo E54 del mismo proyecto, que trabaja a nivel de frase completa. Sobre los pares frase-escrita/frase-hablada de E54 se generaron 1,1 millones de pares de spans mediante alineación de palabras escritas y habladas, a los que se añadieron marcas de nota al pie leídas como nada, nombres de gobernantes antes de numerales romanos en todos los casos y recuentos animados sobremuestreados. El ajuste se realizó durante dos épocas con una tasa de aprendizaje de 5e-5.
+El entrenamiento parte de E54, el modelo de oración completa del mismo proyecto, sobre el que se aplicó un calentamiento con 1,1 millones de pares de tramos extraídos por alineación entre palabras escritas y habladas, incluyendo marcas de nota al pie leídas como vacío, nombres de gobernantes antes de numerales romanos en todos los casos y recuentos animados sobremuestreados, con dos épocas a 5e-5. La revisión E69 corresponde a E60 entrenado una época adicional a 3e-5 sobre 400.000 filas de tramos más filas generadas para listas numeradas, encabezados romanos, palabras en mayúsculas, erratas OCR de "3" por З, años y periodos vitales entre paréntesis, rangos de días, años a. C., números de nota al pie y texto empresarial y técnico (miles agrupados por espacios, versiones, temperaturas con signo, decimales pequeños, importes en $/€/£ y tipos de cambio, horas, rangos de días de la semana, ÷, tallas, fechas, unidades como мс, А, В, м³, мм рт. ст., direcciones IP, números de contrato, casos de número tras preposición, duraciones y ratios). El detector de spans.py también marca ÷, rangos de días de la semana y palabras de dos letras sin vocal.
 
 ## Capacidades
 
-- Verbalización de números, fechas, importes monetarios, unidades de medida y numerales romanos al ucraniano hablado.
-- Expansión de abreviaturas, palabras en latín y símbolos como parte de la lectura de un narrador.
+- Verbalización de números cardinales y ordinales en contexto (por ejemplo, "2 поверсі" a "другому поверсі").
+- Lectura de fechas, años, periodos vitales entre paréntesis, años a. C. y rangos de días.
+- Conversión de importes monetarios en dólares, euros y libras, así como tipos de cambio.
+- Lectura de unidades de medida (мс, А, В, м³, мм рт. ст., entre otras), tallas y temperaturas con signo.
+- Interpretación de horas (formatos 00:xx, rangos y tras preposiciones) y rangos de días de la semana.
+- Expansión de numerales romanos en encabezados de sección y nombres de gobernantes.
+- Tratamiento de abreviaturas, palabras latinas, símbolos (÷), direcciones IP, números de contrato, versiones y ratios.
 - Lectura de marcas de nota al pie como cadena vacía (no se pronuncian).
-- Normalización span a span: solo se modifica el fragmento marcado y se preserva el resto de la frase original.
-- Detección automática de spans basada únicamente en la forma de los caracteres, sin reglas específicas del idioma.
-- Operación como componente de un pipeline de text-to-speech, integrado en el paquete `accentuk`.
-- No dispone de tool calling, soporte de agentes, razonamiento multi-paso ni capacidades multimodales (visión o audio).
+- Detección de tramos basada únicamente en la forma de los caracteres mediante spans.py.
+- Soporte de listas numeradas y palabras en mayúsculas.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Preprocesado en pipelines TTS en ucraniano: el modelo convierte cifras, fechas y abreviaturas en su forma hablada antes de pasarlas al sintetizador, evitando lecturas incorrectas. Su tamaño de 54 MB y su latencia de 10,2 ms por frase en CPU lo hacen apto para procesado por lotes.
-- Audiolibros y narración automatizada: con una tasa de alteración de palabras fuera de los spans del 0,45%, resulta adecuado para narraciones largas donde la fidelidad del texto original es crítica.
-- Normalización de contenido editorial y prensa: permite convertir cifras y símbolos de artículos a forma hablada para versiones de audio sin reescribir la redacción original.
-- Accesibilidad y lectura asistida: integración en lectores de pantalla o asistentes de voz que deban pronunciar correctamente fechas, unidades y numerales de documentos ucranianos.
-- Procesado por lotes en servidores sin GPU: al ejecutarse en CTranslate2 sobre CPU, permite normalizar grandes volúmenes de texto en infraestructura estándar sin aceleradores dedicados.
-- Integración en herramientas de conversión de texto a voz de código abierto: el script `spans.py` actúa como implementación de referencia, lo que facilita su incorporación en el paquete `accentuk` y en otros proyectos que necesiten segmentar y verbalizar spans.
+- Síntesis de voz de audiolibros en ucraniano: el modelo convierte cifras, fechas y abreviaturas en su forma hablada antes de enviar el texto al motor TTS, preservando intacta la prosa narrativa gracias al enfoque por tramos y a la copia literal del texto no marcado.
+- Lectura automática de documentos empresariales y técnicos: con un rendimiento del 90,0 % y 91,7 % en los conjuntos business_v1 y business_v2, es adecuado para verbalizar informes con importes, tipos de cambio, versiones y unidades de medida.
+- Accesibilidad para personas con discapacidad visual: integración en lectores de pantalla que necesitan pronunciar correctamente números de contrato, direcciones IP o tallas en interfaces y documentos ucranianos.
+- Asistentes de voz y sistemas de atención telefónica: la latencia de 9,6 ms por oración en CPU permite verbalizar respuestas con cifras en tiempo real sin necesidad de GPU.
+- Preparación de corpus para entrenamiento de TTS: normalización masiva de textos con dígitos, latín, abreviaturas o símbolos, como demuestra su uso sobre 1.323 oraciones de audiolibros.
+- Despliegue en dispositivos de borde o servidores sin GPU: los 54 MB en INT8 y CTranslate2 permiten ejecutar el modelo en CPU de escritorio o entornos con recursos limitados.
+- Normalización de textos OCR ruidosos: el entrenamiento incluye erratas como "3" por З, lo que ayuda a limpiar digitalizaciones antes de su lectura.
 
 ## Benchmarks y rendimiento
 
-Los datos de calidad los aporta el propio autor (medidos el 2026-10-14). La "spoken match" no tiene en cuenta mayúsculas, puntuación ni guiones, ya que no se oyen. La comparación se realiza frente al modelo de frase completa E54 del mismo proyecto y frente a un verbalizador Gemma-3-270M.
+Resultados de coincidencia hablada (sin distinguir mayúsculas, puntuación ni guiones; una línea cuenta solo si todos los tramos son correctos), medidos el 2026-10-21 con esta exportación CT2 INT8 en CPU:
 
-| Prueba | Este modelo (CT2 INT8, CPU) | E54, frase completa | Gemma-3-270M verbalizer, frase completa |
-|---|---:|---:|---:|
-| Particiones reservadas de `skypro1111/uk-text-normalization`, 3.619 filas | 88,86% | 89,53% | ~90,2% |
-| 1.102 frases de audiolibro con dígitos, latín, abreviaturas o símbolos (referencias de Qwen3.8-27B) | 70,05% | 62,61% | 58,89% |
-| Frases de audiolibro con una palabra fuera de los spans alterada | 0,45% | 4,99% | 8,08% |
+| Prueba | E69 (este modelo) | E60 (revisión anterior) |
+|---|---:|---:|
+| Particiones reservadas de skypro1111/uk-text-normalization, 3.619 filas | 88,34 % | 88,86 % |
+| 1.323 oraciones de audiolibro con dígitos, latín, abreviaturas o símbolos (referencias de cinco jueces, revisión manual) | 61,90 % | 59,56 % |
+| Texto empresarial y técnico, 30 líneas (business_v1) | 90,0 % | 56,7 % |
+| Texto empresarial y técnico, 36 líneas (business_v2) | 91,7 % | 38,9 % |
+| Texto empresarial no visto, 41 líneas, juzgado a ciegas por un LLM | 27/41 | 21/41 |
 
-Rendimiento medido: 10,2 ms por frase en la CPU de un portátil con spans procesados por lotes. El modelo ocupa 54 MB.
+Las referencias de texto real se rehicieron en octubre de 2026 con cinco jueces LLM y una pasada manual, admitiendo varias lecturas aceptables por oración, por lo que los valores de E60 son inferiores a los de las referencias antiguas del 2026-10-14. business_v1 y business_v2 guiaron los datos de E66-E69 y no son pruebas no vistas. Rendimiento: 9,6 ms por oración en CPU de escritorio con tramos por lotes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; en INT8 ocupa 54 MB, por lo que puede ejecutarse íntegramente en memoria de sistema.
-- GPU recomendadas: no disponible (el modelo está pensado para CPU; no se documentan recomendaciones de GPU).
-- Cabe en GPU de consumo: sí, cualquier GPU con al menos unos cientos de megabytes libres podría ejecutarlo, aunque no es su entorno objetivo.
-- Opciones de despliegue: CTranslate2 (formato nativo del export), con el tokenizador Marian de Transformers. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: 10,2 ms por frase en la CPU de un portátil con procesado de spans por lotes.
+- VRAM estimada para inferencia: no requiere GPU; el modelo INT8 ocupa 54 MB y puede ejecutarse íntegramente en CPU.
+- GPU recomendadas: no aplica; cualquier GPU con soporte CTranslate2 podría usarse, pero no se documentan requisitos específicos.
+- Cabe en cualquier GPU de consumo y en CPU de escritorio; el tamaño del repositorio es de 0,1 GB.
+- Opciones de despliegue: CTranslate2 (biblioteca principal), con MarianTokenizer de Transformers para la tokenización; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 9,6 ms por oración en CPU de escritorio con tramos por lotes; no se publican cifras de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | Spoken match (audiolibros, 1.102 frases) | Palabras alteradas fuera de spans | Licencia |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| marian-uk-verbalizer-spans CT2 INT8 (este) | 52,7 M | Verbalización span a span | 70,05% | 0,45% | MIT |
-| E54 (mismo proyecto) | 52,7 M | Verbalización de frase completa | 62,61% | 4,99% | no disponible en la informacion proporcionada |
-| Gemma-3-270M verbalizer | 270 M | Verbalización de frase completa | 58,89% | 8,08% | no disponible en la informacion proporcionada |
+| marian-uk-verbalizer-spans-ct2-int8 (E69) | 52,7 M | no disponible | 61,90 % en audiolibros; 90-91,7 % en business_v1/v2 | MIT | Hugging Face, CTranslate2 |
+| marian-uk-verbalizer E60 (revisión anterior del mismo proyecto) | 52,7 M | no disponible | 59,56 % en audiolibros; 56,7 % y 38,9 % en business_v1/v2 | MIT | Hugging Face |
+| Otros modelos de normalización de texto para TTS en ucraniano | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-En las particiones reservadas de `skypro1111/uk-text-normalization`, el modelo E54 (89,53%) y Gemma-3-270M (~90,2%) obtienen puntuaciones ligeramente superiores a este modelo (88,86%). Sin embargo, en frases reales de audiolibro el enfoque span a span supera a ambos, y reduce drásticamente la alteración de texto fuera de los spans.
+No se dispone de información sobre modelos alternativos comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Está especializado exclusivamente en ucraniano; no soporta otros idiomas.
-- La tarea es de normalización de texto, no de generación libre: no debe emplearse como modelo conversacional ni de razonamiento.
-- La entrada se trunca a 192 tokens, por lo que frases muy largas pueden perder contexto para la detección y verbalización de spans.
-- Es obligatorio usar `min_decoding_length=0` en CTranslate2; con el valor por defecto (1) el modelo no puede leer una marca de nota al pie como cadena vacía e inventa una palabra para ella.
-- Es obligatorio usar `suppress_sequences=[["<s>"]]`, ya que este export comienza la decodificación desde `<s>`, que nunca debe generarse.
-- En las particiones reservadas del dataset de normalización rinde algo por debajo de los modelos de frase completa comparados; su ventaja se concentra en texto real de audiolibro.
-- No se documentan sesgos específicos ni tasa de alucinación más allá de las métricas de palabras alteradas fuera de spans.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que su adopción y mantenimiento comunitario son limitados.
-- El pipeline tag de Hugging Face figura como `text-generation`, mientras que la model card indica `text2text-generation`; conviene verificar la configuración de carga en producción.
+- El modelo solo soporta ucraniano; no se ha entrenado ni evaluado para otros idiomas.
+- El rendimiento en texto real de audiolibros es del 61,90 %, lo que implica que aproximadamente una de cada tres oraciones contiene al menos un tramo mal verbalizado.
+- En texto empresarial no visto el rendimiento cae al 27/41 (aproximadamente 65,9 %), lo que indica una generalización limitada fuera de los dominios cubiertos en el entrenamiento.
+- Riesgo de alucinación en tramos: si no se configura min_decoding_length=0, el modelo inventa una palabra para las marcas de nota al pie en lugar de devolver una lectura vacía.
+- La exportación requiere suppress_sequences=[["<s>"]] para evitar que el token de inicio se genere como salida.
+- El detector de tramos se basa únicamente en la forma de los caracteres, por lo que puede pasar por alto casos ambiguos no cubiertos por sus reglas.
+- Los conjuntos business_v1 y business_v2 no son pruebas no vistas, ya que guiaron los datos de E66-E69; sus cifras no deben interpretarse como rendimiento en datos completamente nuevos.
+- No se documentan sesgos específicos, pero al ser un modelo entrenado sobre un dataset concreto puede reflejar las convenciones de lectura de ese corpus.
+- La licencia MIT permite uso comercial sin restricciones adicionales documentadas.
+- No se documentan capacidades de tool calling, agentes ni multimodalidad; su uso debe limitarse a la verbalización de tramos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aloudreader/marian-uk-verbalizer-spans-ct2-int8
-- Paquete `accentuk`: https://github.com/vacuum-in/accentuk
-- Código de entrenamiento y evaluación: https://github.com/vacuum-in/marian-uk-verbalizer
-- Dataset de entrenamiento: https://huggingface.co/datasets/skypro1111/uk-text-normalization
+- Repositorio de entrenamiento y evaluación: https://github.com/vacuum-in/marian-uk-verbalizer
+- Paquete accentuk: https://github.com/vacuum-in/accentuk
+- Dataset de normalización: https://huggingface.co/datasets/skypro1111/uk-text-normalization

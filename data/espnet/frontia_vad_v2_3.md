@@ -2,85 +2,102 @@
 
 ## Resumen
 
-`espnet/frontia_vad_v2_3` es un detector de actividad de voz (VAD) desarrollado por el equipo de ESPnet. Se trata de un unico modelo TCN en modo dual que cubre tanto la deteccion en linea (streaming, con look-ahead cero) como la deteccion fuera de linea (con 124 frames de look-ahead, aproximadamente 0,99 s), a diferencia de la familia anterior `frontia_vad_v1_*`, que publicaba un checkpoint por modo. El modelo resuelve el problema de segmentar habla frente a silencio y ruido en flujos de audio, un paso previo habitual en pipelines de diarizacion, reconocimiento de voz y limpieza de corpus.
+Frontia VAD v2.3 es un detector de actividad de voz (VAD) desarrollado por el equipo de ESPnet, publicado en Hugging Face bajo el identificador `espnet/frontia_vad_v2_3`. Se trata de un modelo de audio especializado que asigna a cada trama de 8 ms la probabilidad de que haya habla, y que además puede emplearse como base para diarización de un solo hablante (todos los hablantes se colapsan en una única etiqueta "habla"). Su principal novedad frente a la versión anterior `frontia_vad_v1_*` es que un único modelo TCN sirve tanto para modo en línea como para modo fuera de línea, evitando mantener dos artefactos separados.
 
-La entrada se procesa en frames de 8 ms (16 kHz, STFT de 512 puntos sin centrado, hop de 128 muestras, 40 canales mel) y el modelo emite una probabilidad de habla por frame. Se entrena como diarizacion de un solo hablante (`num_spk 1`), fusionando todas las voces de una grabacion en una unica etiqueta de "habla". El checkpoint se publica con licencia CC BY-SA 4.0 y se distribuye a traves de la libreria ESPnet, sin pesos en formato safetensors ni GGUF en el repositorio.
+El modelo trabaja sobre audio a 16 kHz con STFT de 512 puntos sin centrado, hop de 128 muestras y 40 canales mel, lo que produce una resolución temporal de 8 ms por trama. La arquitectura es una red convolucional temporal (TCN) con 5 bloques, 2 repeticiones por bloque, cuello de botella de 64 y dimensión oculta de 128, con normalización de capa acumulativa y un decodificador lineal. El modo en línea no lee audio futuro (look-ahead 0), mientras que el modo fuera de línea usa 124 tramas de look-ahead (aproximadamente 0,99 s).
 
-Su relevancia actual radica en la unificacion de modos en un solo modelo y en la documentacion explicita de la regla de decision y la latencia resultante, lo que facilita su integracion tanto en aplicaciones en tiempo real como en procesamiento por lotes. No obstante, el autor no publica todavia resultados de benchmarks sobre los conjuntos de evaluacion de la version anterior.
+La relevancia de este modelo radica en su doble modo de operación con un solo conjunto de pesos y en su licencia CC-BY-4.0, que permite uso comercial con atribución. Está pensado para integrarse en pipelines de ESPnet mediante `DiarizeSpeech` o, una vez fusionado el PR espnet/espnet#7041, mediante `VoiceActivityDetector.for_mode` y la CLI `espnet detect`. El repositorio ocupa 0.0 GB según la información disponible, lo que sugiere pesos muy compactos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TCN (red convolucional temporal), 5 bloques x 2 repeticiones, bottleneck 64, hidden 128, salida 128, kernel 3, normalizacion de capa acumulativa, `future_taps 2`, MVN global y decoder lineal |
+| Arquitectura | TCN (red convolucional temporal), 5 bloques x 2 repeticiones, bottleneck 64, hidden 128, kernel 3, normalizacion de capa acumulativa, future_taps 2 |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; procesa frames de 8 ms de forma continua (look-ahead 0 en modo online, 124 frames en modo offline) |
+| Longitud de contexto | no aplica; procesa audio por tramas de 8 ms con look-ahead 0 (online) o 124 tramas / 0,99 s (offline) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el VAD es independiente del idioma en la practica, pero no se declara) |
-| Licencia | CC BY-SA 4.0 |
-| Formato de pesos | pesos ESPnet (cargables via `DiarizeSpeech.from_pretrained`); no se indica safetensors ni GGUF |
+| Idiomas soportados | no disponible (el modelo detecta habla, no transcribe; los conjuntos de evaluacion incluyen AMI, LibriCSS y AISHELL-5) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | no disponible (repo de 0.0 GB; se carga via `DiarizeSpeech.from_pretrained` de ESPnet) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una TCN con cinco bloques convolucionales repetidos dos veces, bottleneck de 64, hidden de 128, salida de 128, kernel de 3 y normalizacion de capa acumulativa. Incorpora `future_taps 2` y se entrena conjuntamente con `look_aheads: [0, 124]`, lo que le permite operar en modo online (sin futuro) y offline (hasta 124 frames de futuro) con los mismos pesos. La entrada se normaliza con MVN global y la salida pasa por un decoder lineal que produce la probabilidad de habla por frame.
+El modelo es un TCN con 5 bloques convolucionales, cada uno repetido 2 veces, con cuello de botella de 64, dimensión oculta de 128 y salida de 128, kernel de tamaño 3 y normalización de capa acumulativa. Incorpora `future_taps 2` y se entrena con `look_aheads: [0, 124]`, es decir, el mismo conjunto de pesos aprende a operar con y sin audio futuro. La entrada se normaliza con MVN global y la salida pasa por un decodificador lineal que produce la probabilidad de habla por trama. El front-end es una STFT de 512 puntos sin centrado, hop de 128 muestras (8 ms a 16 kHz) y 40 canales mel.
 
-El entrenamiento se realizo con ESPnet 202609.post1 y PyTorch 2.11.0, con la configuracion `train_dualmode_v2_3_lr1e-3.yaml`, y se selecciono el checkpoint promediando los dos mejores segun `valid.acc`. El modelo se plantea como diarizacion de un solo hablante (`diar1`, `num_spk 1`), de modo que todas las voces de una grabacion se colapsan en una etiqueta binaria de habla. No se detalla en la informacion disponible el volumen de datos de entrenamiento, su composicion ni si se aplicaron tecnicas de RLHF o DPO (no aplicables en un VAD).
+El entrenamiento se realizó como diarización de un solo hablante (`diar1`, `num_spk 1`), fusionando todos los hablantes de cada grabación en una única etiqueta de habla. Según la model card, se usó ESPnet 202609.post1 y PyTorch 2.11.0, con el fichero de configuración `train_dualmode_v2_3_lr1e-3.yaml` y selección de checkpoint por media de `valid.acc` de los 2 mejores checkpoints. No se especifican en la información disponible el número de horas de audio, la composición exacta del dataset ni si hubo etapas de RLHF o DPO (no aplicables típicamente a un VAD, pero no confirmado).
 
 ## Capacidades
 
-- Deteccion de actividad de voz por frame con probabilidad calibrada, en dos modos: online (look-ahead 0) y offline (look-ahead de 124 frames, 0,99 s).
-- Procesamiento en streaming en tiempo real con latencia de decision de aproximadamente 128 ms en modo online, de los cuales unos 96 ms corresponden al filtro de mediana centrado de 25 frames.
-- Procesamiento por lotes de grabaciones completas en modo offline para limpieza de corpus y segmentacion previa a ASR o diarizacion.
-- Salida de probabilidad por frame que el usuario puede postprocesar con su propia regla de decision (umbral y filtro de mediana).
-- Integracion con el ecosistema ESPnet mediante `DiarizeSpeech.from_pretrained` con `num_spk=1`.
-- No se documentan capacidades de tool calling, agentes, vision, audio multimodal ni modo de razonamiento; es un modelo puramente de clasificacion de audio frame a frame.
+- Detección de actividad de voz por trama con resolución de 8 ms, devolviendo una probabilidad de habla por trama.
+- Operación en modo en línea con look-ahead 0, apto para micrófono y streams en vivo.
+- Operación en modo fuera de línea con look-ahead de 124 tramas (0,99 s), apto para grabaciones completas y limpieza de corpus.
+- Modo diarización de un solo hablante: colapsa todos los hablantes en una etiqueta "habla".
+- Regla de decisión configurable: umbral (por defecto 0,6) y filtro de mediana centrado de 25 tramas, ajustables mediante `threshold=` y `median=`.
+- Integración con ESPnet mediante `DiarizeSpeech.from_pretrained` y, tras el PR espnet/espnet#7041, mediante `VoiceActivityDetector.for_mode`, la CLI `espnet detect` y la herramienta MCP `detect`.
+- No soporta tool calling, function calling, agentes, visión, audio generativo ni razonamiento multi-paso: es un modelo discriminativo de audio.
 
 ## Casos de uso
 
-- Deteccion de voz en asistentes de voz en tiempo real: el modo online con look-ahead cero permite decidir si el usuario esta hablando frame a frame, con una latencia de unos 128 ms incluyendo el filtro de mediana, adecuada para activacion por voz y control de microfono.
-- Segmentacion previa a ASR en pipelines de transcripcion: aplicar el modo offline sobre grabaciones completas para recortar regiones de silencio antes de pasar el audio a un reconocedor, reduciendo coste computacional y falsos positivos.
-- Limpieza de corpus de entrenamiento: filtrar segmentos sin habla en grandes conjuntos de audio antes de entrenar modelos de reconocimiento o diarizacion, usando el modo offline con umbral 0,6 y sin filtro de mediana.
-- Diarizacion de un solo hablante: usar el modelo como bloque de deteccion de habla dentro de un pipeline de diarizacion donde ya se conoce que hay una unica voz, por ejemplo en entrevistas o notas de voz.
-- Telefonia y centros de contacto: deteccion de actividad de voz en flujos de audio telefonicos para suprimir silencios y mejorar la experiencia en conversaciones multi-turno, con el modo online para baja latencia.
-- Investigacion en procesamiento de audio: punto de partida reproducible en ESPnet para experimentos de VAD y comparacion de arquitecturas TCN, con configuracion de entrenamiento publicada.
-- Herramientas de edicion de audio o podcast: marcado automatico de regiones con voz para facilitar el corte y la mezcla, usando el modo offline sobre el fichero completo.
+- Segmentación de reuniones y transcripción: el modo fuera de línea con look-ahead de 0,99 s permite recortar silencios antes de pasar el audio a un ASR, reduciendo coste computacional y errores de transcripción en grabaciones de AMI o similar.
+- Asistentes de voz en tiempo real: el modo en línea con look-ahead 0 y latencia de unos 128 ms (de los cuales 96 ms son del filtro de mediana) sirve para activar la captura solo cuando hay habla en el micrófono.
+- Limpieza de corpus de audio: aplicar el modo fuera de línea sobre grandes colecciones para eliminar segmentos no hablados antes de entrenar modelos de ASR o de diarización.
+- Diarización de un solo hablante: usar la salida por trama como etiqueta "habla" en pipelines que requieren separar habla de ruido sin distinguir interlocutores.
+- Detección de turnos en sistemas de subtitulado en directo: la resolución de 8 ms y el filtro de mediana de 25 tramas permiten marcar inicio y fin de intervención con bordes limpios, sin segmentos de una sola trama.
+- Preprocesado en pipelines de CI/CD de audio: integrar `espnet detect` en un flujo automatizado que valide que las grabaciones de un dataset contienen habla antes de aceptarlas.
+- Filtrado de llamadas en centros de contacto: descartar automáticamente audios sin habla (buzón, ruido) antes de encolarlos para revisión humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el checkpoint no ha sido evaluado todavia en los conjuntos de evaluacion de la version v1 y que no se publica tabla de detection error para este checkpoint. Las reglas de decision (umbral 0,6; mediana centrada de 25 frames en online, sin mediana en offline) se ajustaron sobre `ami_mh_dev_v1`, pero no se aportan metricas numericas.
+Resultados publicados en la model card: medias macro sobre 23 conjuntos (los 21 de `frontia_vad_v1` más LibriCSS y AISHELL-5 eval), con DetER mediante md-eval sobre grabaciones completas con collar 0 y EER por trama.
+
+| Modo | Mediana | Umbral | DetER macro (%) | EER macro por trama (%) |
+|---|---|---|---|---|
+| online (look-ahead 0) | 1 | 0.5 | 11.77 | 14.84 |
+| online (look-ahead 0) | 25 | 0.6 | 11.57 | 14.29 |
+| offline (look-ahead 124) | 1 | 0.6 | 9.90 | 12.49 |
+| offline (look-ahead 124) | 25 | 0.6 | 9.79 | 12.37 |
+
+Comparativa con la versión anterior, sobre los mismos conjuntos y con el mismo scorer:
+
+| Modelo | Look-ahead | Mediana | DetER macro (%) | EER macro (%) |
+|---|---|---|---|---|
+| frontia_vad_v2_3 offline | 124 | 25 | 9.79 | 12.37 |
+| frontia_vad_v1_offline | 124 | 1 | 11.02 | 12.99 |
+| frontia_vad_v1_offline | 124 | 11 | 10.97 | 12.94 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el modelo es una TCN pequena (hidden 128, bottleneck 64), por lo que se espera que quepa holgadamente en GPU de consumo, aunque no se publican cifras.
-- GPU recomendadas: no disponible; por tamano de arquitectura, cualquier GPU consumer moderna deberia ser suficiente, pero no hay datos oficiales.
-- Compatibilidad con GPU de consumo: previsiblemente si, dado el tamano reducido de la red, aunque no confirmado en la documentacion.
-- Opciones de despliegue: ESPnet (`DiarizeSpeech.from_pretrained`). El wrapper `VoiceActivityDetector.for_mode`, la CLI `espnet detect` y una herramienta MCP estan en preparacion y no estan todavia en `espnet` master. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: en modo online, la probabilidad de cada frame esta lista 32 ms despues del inicio del frame, y el filtro de mediana centrado de 25 frames anade 96 ms, para un total de aproximadamente 128 ms. Con mediana 1, la decision es final en cuanto se calcula la probabilidad. No se publican cifras de throughput.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; por el tamano del repo (0.0 GB) y la arquitectura TCN con hidden 128, se espera un consumo muy bajo, pero no se confirma.
+- GPU recomendadas: no disponible; por el perfil del modelo, cualquier GPU consumer moderna debería ser suficiente, pero no se aporta dato oficial.
+- Cabe en GPU consumer: probablemente sí, aunque no confirmado en la información disponible.
+- Opciones de despliegue: ESPnet (`DiarizeSpeech.from_pretrained`, `VoiceActivityDetector.for_mode`), CLI `espnet detect` y herramienta MCP `detect` tras el PR espnet/espnet#7041. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia: en modo online, la probabilidad de la trama i está lista 32 ms después de su inicio; el filtro de mediana centrado de 25 tramas añade 96 ms, total aproximado de 128 ms. En modo offline se suma el look-ahead de 992 ms más 96 ms. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Modos | Look-ahead | Licencia | Disponibilidad |
+| Modelo | Tipo | Look-ahead | DetER macro (%) | EER macro (%) | Licencia |
 |---|---|---|---|---|---|
-| `espnet/frontia_vad_v2_3` | TCN dual | online y offline en un solo checkpoint | 0 / 124 frames | CC BY-SA 4.0 | Hugging Face (ESPnet) |
-| `espnet/frontia_vad_v1_*` | TCN | un checkpoint por modo | segun checkpoint | no disponible en la informacion | Hugging Face (ESPnet) |
-| Otros VAD (p. ej. Silero VAD, WebRTC VAD) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
+| espnet/frontia_vad_v2_3 | TCN dual-mode | 0 / 124 | 11.57 / 9.79 | 14.29 / 12.37 | cc-by-4.0 |
+| espnet/frontia_vad_v1_offline | TCN offline | 124 | 10.97 (mediana 11) | 12.94 | no disponible |
+| Otros VAD de ESPnet | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion con alternativas fuera de ESPnet no puede completarse con los datos disponibles; no se aportan parametros, contexto ni metricas de rendimiento de esos sistemas en la informacion proporcionada.
+La información disponible solo permite comparar con `frontia_vad_v1_offline`, que obtiene peor DetER y EER que la versión 2.3 en modo offline con la misma métrica. No se aportan datos de alternativas externas como Silero VAD o WebRTC VAD.
 
 ## Limitaciones y advertencias
 
-- No se han publicado resultados de benchmarks ni tabla de detection error para este checkpoint; el rendimiento real no esta cuantificado en la documentacion.
-- El modelo se entrena como diarizacion de un solo hablante: no distingue entre hablantes y colapsa todas las voces en una etiqueta de habla.
-- El filtro de mediana del modo online es centrado, no causal, lo que introduce 96 ms adicionales de latencia; con mediana 1 la latencia baja, pero cambia el comportamiento de la decision.
-- La regla de decision se ajusto unicamente sobre `ami_mh_dev_v1`; puede no generalizar a otros dominios, idiomas o condiciones acusticas.
-- No se declaran idiomas soportados ni sesgos conocidos; al ser un VAD, el riesgo principal es la confusion entre habla y ruido no verbal en condiciones acusticas adversas.
-- Licencia CC BY-SA 4.0: permite uso comercial, pero obliga a compartir las obras derivadas bajo la misma licencia y a atribuir; conviene revisar las implicaciones antes de integrarlo en productos propietarios.
-- El wrapper de conveniencia, la CLI y la herramienta MCP no estan todavia en `espnet` master; hasta que esten disponibles, hay que usar `DiarizeSpeech` directamente.
-- No se documentan formatos de cuantizacion ni pesos en safetensors o GGUF, lo que limita el despliegue fuera del ecosistema ESPnet.
+- La decisión por defecto en modo online no es estrictamente causal: el filtro de mediana centrado de 25 tramas espera 12 tramas posteriores (96 ms). Con `median 1` la decisión sí es causal.
+- El umbral (0,6) se ajustó sobre `ami_mh_dev_v1`; puede no ser óptimo para otros dominios o condiciones acústicas.
+- El modelo está entrenado como diarización de un solo hablante: no distingue interlocutores, solo habla frente a no habla.
+- No se especifican los idiomas ni la composición del dataset de entrenamiento, por lo que el comportamiento fuera de los dominios evaluados (AMI, LibriCSS, AISHELL-5 y los 21 conjuntos de v1) no está caracterizado.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí puede haber falsos positivos en audio con música, ruido o habla superpuesta.
+- Licencia CC-BY-4.0: permite uso comercial con atribución; es necesario citar al autor y conservar el aviso de licencia.
+- Para usar `VoiceActivityDetector.for_mode`, la CLI `espnet detect` y la herramienta MCP `detect` es necesario esperar a la fusión del PR espnet/espnet#7041 y a la siguiente release; hasta entonces debe usarse `DiarizeSpeech` y aplicar la regla de decisión manualmente.
+- El repositorio figura con tamano 0.0 GB, lo que puede indicar que los pesos no están alojados en el repo o que la información de tamano no es fiable.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/espnet/frontia_vad_v2_3
-- ESPnet (repositorio y documentacion): https://github.com/espnet/espnet
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos especificos del modelo.
+- Hugging Face: https://huggingface.co/espnet/frontia_vad_v2_3
+- Pull request de ESPnet: https://github.com/espnet/espnet/pull/7041
+- ESPnet (repositorio principal): https://github.com/espnet/espnet
+- Modelo anterior de referencia: https://huggingface.co/espnet/frontia_vad_v1_offline

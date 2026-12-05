@@ -2,97 +2,87 @@
 
 ## Resumen
 
-METTLE 1.5 es un modelo de extracción de características (feature extraction) para patología computacional e histopatología, desarrollado por Slideflow Labs. Se trata de un fine-tune de robustez sobre H-optimus-0 de Bioptimus, diseñado específicamente para mejorar la consistencia de las representaciones frente a la variación entre escáneres de portaobjetos y a las diferencias de tinción, manteniendo al mismo tiempo información morfológica biológicamente útil.
+mettle-1.5 es un modelo fundacional de extraccion de caracteristicas (feature extraction) especializado en patologia computacional e histopatologia, desarrollado por slideflow-labs. Se trata de un fine-tuning del modelo bioptimus/H-optimus-0, un transformer de vision preentrenado sobre imagenes histologicas, que mettle-1.5 adapta para generar representaciones densas de alta calidad sobre teselas (tiles) de portaobjetos digitales de tejido.
 
-El modelo emplea una arquitectura ViT-g/14 con cuatro tokens de registro (register tokens) y una cabeza de refinamiento CLS. Trabaja sobre teselas (tiles) de imagen RGB de 224 × 224 píxeles y produce por defecto un embedding CLS refinado de 1.536 dimensiones, con la opción de generar un vector de 3.072 dimensiones que combina el CLS refinado con la media de los parches espaciales. Con aproximadamente 1.136 millones de parámetros, es un modelo de escala "g" (giant) orientado a extracción de características, no a generación.
+El modelo resuelve un problema concreto en el pipeline de patologia digital: obtener embeddings robustos y transferibles de imagenes de tejido teñido con H&E u otras tinciones, que sirvan como base para tareas downstream como clasificacion de subtipos tumorales, deteccion de metastasis, prediccion de biomarcadores o recuperacion por similitud. Con 1.136.353.296 parametros (aproximadamente 1,14 mil millones) y pesos en safetensors, se posiciona como un extractor de caracteristicas de tamano medio, adecuado para inferencia por lotes sobre grandes colecciones de teselas.
 
-Su relevancia radica en el problema de la variabilidad técnica en imágenes histopatológicas: un mismo tejido teñido y escaneado con equipos distintos produce representaciones divergentes que degradan los pipelines de downstream (clasificación, recuperación, clustering). METTLE 1.5 aborda esta falta de robustez mediante un ajuste fino específico, y su empaquetado preserva los valores tensoriales originales byte a byte, lo que facilita la reproducibilidad.
+La relevancia actual del modelo radica en la creciente adopcion de modelos fundacionales de vision en patologia como sustitutos de extractores entrenados especificamente por tarea, lo que reduce la necesidad de reentrenamiento por cada nuevo problema clinico. La licencia cc-by-nc-nd-4.0 restringe el uso comercial y la creacion de obras derivadas, y el acceso esta restringido en Hugging Face, requiriendo aceptar condiciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-g/14 con cuatro register tokens y cabeza de refinamiento CLS |
-| Parametros totales | 1.136.353.296 (1,14 mil millones) |
+| Arquitectura | Transformer de vision (fine-tuning de bioptimus/H-optimus-0); detalles internos no disponibles |
+| Parametros totales | 1.136.353.296 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión por teselas; entrada 224 × 224 RGB) |
-| Tipos de cuantizacion | no disponible (pesos en precisión original, sin cuantizaciones publicadas) |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (`model.safetensors`), con `custom_code` y `trust_remote_code` requerido |
-| Dimensión de salida | 1.536 (CLS) o 3.072 (CLS + media espacial) |
-| Entrada | Tesela RGB 224 × 224, interpolación bicúbica |
-| Normalización | media `[0.707223, 0.578729, 0.703617]`, desviación `[0.211883, 0.230117, 0.177517]` |
-| Modelo base | bioptimus/H-optimus-0 |
-| Tamaño del repo | 4,5 GB |
+| Longitud de contexto | no disponible (modelo de vision; el contexto equivale al tamano de imagen de entrada, no especificado) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje natural) |
+| Licencia | cc-by-nc-nd-4.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Vision Transformer ViT-g/14, es decir, un transformer de visión de escala giant con parches de 14 × 14 píxeles, al que se añaden cuatro register tokens y una cabeza de refinamiento sobre el token CLS. Los register tokens son una técnica introducida para absorber artefactos de atención y mejorar la calidad de las representaciones globales; la cabeza de refinamiento transforma el CLS en el embedding final de 1.536 dimensiones. Existe una segunda vista de salida que concatena el CLS refinado con la media de los parches espaciales (excluyendo CLS y register tokens), resultando en 3.072 dimensiones. Las dimensiones de la cabeza están especificadas en `config.json`.
+mettle-1.5 deriva de bioptimus/H-optimus-0, un modelo fundacional de vision para histopatologia. La arquitectura subyacente es un transformer de vision, aunque la model card disponible no detalla la configuracion exacta de capas, dimensiones ocultas, numero de cabezas de atencion ni el tamano de parche (patch size) utilizado. El modelo se distribuye con codigo personalizado (tag custom_code), lo que implica que su carga requiere confiar en la implementacion remota del repositorio.
 
-El modelo es un fine-tune de robustez sobre H-optimus-0, orientado a mejorar la consistencia de representaciones entre escáneres y variaciones de tinción. La model card no detalla el volumen de datos de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF/DPO (poco habituales en un extractor de características). El empaquetado se verificó rigurosamente: los 577 tensores guardados coinciden byte a byte con el checkpoint fuente, el paquete carga vía `AutoModel` sin pesos faltantes ni inesperados, y ambas vistas de características coinciden con una implementación de referencia usando el checkpoint original hasta una diferencia absoluta máxima de 1,79e-7 en inferencia CPU float32. Las identidades de los artefactos y resultados de test están en `verification.json`; los checksums, en `weights_manifest.json`. El runtime probado fue PyTorch 2.13.0, timm 1.0.29 y Transformers 4.57.1.
+No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del corpus de imagenes histologicas, ni sobre si se aplicaron tecnicas de alineacion como RLHF o DPO (poco habituales en modelos de vision). Tampoco se detalla el procedimiento de fine-tuning respecto al modelo base: no se especifica si se congelaron capas, que tarea de preentrenamiento se uso (contrastiva, enmascaramiento, etc.) ni la resolucion de entrenamiento. Toda esta informacion figura como no disponible en la documentacion accesible.
 
 ## Capacidades
 
-- Extracción de características de imágenes histopatológicas a nivel de tesela (224 × 224 RGB).
-- Generación de embeddings globales de 1.536 dimensiones (vista `cls`).
-- Generación de embeddings de 3.072 dimensiones combinando CLS refinado y media espacial de parches (vista `cls_mean`).
-- Robustez mejorada frente a variación de escáner y tinción, orientada a mantener morfología biológicamente útil.
-- Integración con el ecosistema Transformers mediante `AutoImageProcessor` y `AutoModel` con `trust_remote_code=True`.
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un extractor de características puro.
-- No es un sistema de diagnóstico autónomo; la model card declara explícitamente que no realiza afirmaciones de rendimiento clínico ni de benchmark para este checkpoint.
+- Extraccion de caracteristicas (embeddings) de imagenes de tejido histologico, principalmente teselas de portaobjetos digitales.
+- Generacion de representaciones vectoriales para tareas downstream de clasificacion, regresion y recuperacion por similitud.
+- Procesamiento de imagenes de patologia computacional (histopatologia, tinciones H&E y potencialmente otras).
+- No es un modelo generativo de texto: no produce lenguaje natural.
+- Soporte de tool calling / function calling: no disponible (no aplica a un extractor de caracteristicas).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no aplica).
+- Capacidades multilingues: no disponibles (modelo de vision, sin modulo linguistico).
+- Capacidades especiales: orientado a feature extraction como tarea principal declarada en el pipeline de Hugging Face.
 
 ## Casos de uso
 
-- Búsqueda y recuperación de imágenes (image retrieval) en archivos de patología: los embeddings de 1.536 o 3.072 dimensiones permiten indexar teselas y recuperar casos morfológicamente similares mediante similitud vectorial, con la ventaja de que la robustez frente a escáneres reduce falsos negativos por dominio técnico.
-- Clasificación downstream de tejidos: usar el modelo como extractor congelado y entrenar un clasificador lineal o una cabeza ligera sobre los embeddings para tareas como subtipado tumoral o detección de regiones de interés.
-- Clustering no supervisado de teselas: agrupar millones de parches por morfología para descubrimiento de patrones o control de calidad de datasets, aprovechando la consistencia de representación entre fuentes.
-- Mitigación de batch effects entre laboratorios: al mejorar la consistencia entre escáneres y tinciones, los embeddings sirven para armonizar cohorts multi-centro antes de análisis estadísticos o de entrenamiento de modelos.
-- Construcción de pipelines de weak supervision / multiple instance learning (MIL): los embeddings por tesela alimentan agregadores MIL para predicción a nivel de portaobjetos (por ejemplo, pronóstico o subtipos), un patrón estándar en patología computacional.
-- Preprocesado para modelos generativos o de segmentación: los embeddings pueden servir como condicionamiento o como features para tareas de segmentación de núcleos o síntesis de imágenes.
-- Benchmarking de robustez: evaluar la estabilidad de representaciones frente a distintos escáneres comparando vistas `cls` y `cls_mean` en un mismo tejido.
+- Clasificacion de subtipos tumorales: los embeddings generados por mettle-1.5 sobre teselas de tejido pueden alimentar un clasificador ligero (regresion logistica o MLP) entrenado con pocas muestras etiquetadas, aprovechando la representacion transferible del modelo base.
+- Deteccion de metastasis en ganglios linfaticos: extraer caracteristicas de cada tesela del portaobjetos y agregarlas para entrenar un detector binario de tejido metastasico, reduciendo el coste de anotacion frente a entrenar un CNN desde cero.
+- Prediccion de biomarcadores moleculares: usar los embeddings como entrada a modelos de regresion que estimen estado mutacional o expresion genica a partir de morfologia, una aplicacion habitual de los modelos fundacionales en patologia.
+- Recuperacion de imagenes por similitud (image retrieval): indexar los embeddings de una coleccion de teselas y permitir busquedas de casos morfologicamente similares para apoyo diagnostico o docencia.
+- Control de calidad de portaobjetos: detectar artefactos, tejido mal teñido o regiones no diagnosticas comparando la distribucion de embeddings frente a un conjunto de referencia.
+- Investigacion traslacional y cohortes retrospectivas: generar representaciones de grandes archivos de portaobjetos para estudios de asociacion morfologia-desenlace, dado que el modelo procesa teselas de forma independiente y escala bien en inferencia por lotes.
+- Preentrenamiento de modelos de multiple-instance learning (MIL): servir como extractor fijo de caracteristicas para arquitecturas MIL que operan a nivel de portaobjetos completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card declara explícitamente que no realiza afirmaciones de benchmark ni de rendimiento clínico para este checkpoint. El único dato cuantitativo de rendimiento es la verificación de empaquetado: diferencia absoluta máxima de 1,79e-7 frente a la implementación de referencia en CPU float32.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 1,14 mil millones de parámetros, en float32 los pesos ocupan aproximadamente 4,5 GB; en float16/bfloat16, unos 2,3 GB. El tamaño del repo (4,5 GB) es consistente con pesos en precisión original.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para inferencia en fp16 con batch pequeño; A100, H100 o L40S para procesamiento masivo de teselas con batches grandes.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070/4080/4090; incluso tarjetas de 8 GB pueden ejecutar batches pequeños en fp16.
-- Opciones de despliegue: Transformers con `trust_remote_code=True` (ruta oficial documentada); el modelo usa `custom_code` y nombres de tensor `backbone.*`, por lo que cargadores alternativos (vLLM, llama.cpp, Ollama, TGI) no están documentados ni soportados para este caso de uso de visión. Para servir a escala conviene envolver el modelo en un servidor de inferencia propio (por ejemplo, FastAPI + TorchScript/ONNX si se exporta).
-- Latencia y throughput: no disponibles en la información proporcionada. Dependerán del batch, la GPU y la resolución fija de 224 × 224.
+- VRAM estimada para inferencia: con 1,14 mil millones de parametros en precision FP16, los pesos ocupan aproximadamente 2,3 GB; en FP32, unos 4,5 GB. A ello hay que sumar memoria para activaciones y lotes de imagenes, por lo que se recomienda un minimo de 8-12 GB de VRAM para inferencia por lotes en FP16.
+- GPU recomendadas: NVIDIA A100, H100 o L40S para procesamiento de grandes volumenes de teselas; RTX 4090 o RTX 3090 para desarrollo y lotes moderados.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 8 GB de VRAM (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090) en FP16.
+- Opciones de despliegue: la libreria declarada es transformers, por lo que la via principal es `AutoModel` con codigo personalizado (requiere `trust_remote_code=True`). No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI, ya que son herramientas orientadas a modelos de lenguaje y este es un modelo de vision.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/entrada | Salida | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| METTLE 1.5 | 1,14 mil M | tesela 224 × 224 | 1.536 o 3.072 dim | no disponible | Hugging Face, `custom_code` |
-| H-optimus-0 (base) | no disponible en la información | tesela 224 × 224 | no disponible | no disponible | Hugging Face (bioptimus) |
-| METTLE 1 (pre-release) | no disponible en la información | tesela 224 × 224 | no disponible | no disponible | Hugging Face (slideflow-labs) |
-| Otros extractores de patología (p. ej. UNI, Virchow, Prov-GigaPath) | no disponibles en la información | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| slideflow-labs/mettle-1.5 | 1.136.353.296 | no disponible | cc-by-nc-nd-4.0 | Hugging Face, acceso restringido |
+| bioptimus/H-optimus-0 (modelo base) | no disponible | no disponible | no disponible | Hugging Face |
+| Otros extractores de patologia (p. ej. UNI, Virchow, Prov-GigaPath) | no disponible | no disponible | no disponible | no disponible |
 
-La comparación cuantitativa con alternativas no está disponible: la model card no publica benchmarks y no se dispone de datos de rendimiento de los modelos comparables en la información proporcionada. La comparación más directa es con su modelo base H-optimus-0, del que METTLE 1.5 es un fine-tune de robustez, y con METTLE 1 (pre-release), su checkpoint anterior.
+La comparativa cuantitativa con alternativas de la misma categoria no esta disponible en la informacion proporcionada. Se sabe que mettle-1.5 es un fine-tuning de H-optimus-0, por lo que su rendimiento deberia ser igual o superior al del modelo base en las tareas para las que fue ajustado, pero no se aportan cifras que lo confirmen.
 
 ## Limitaciones y advertencias
 
-- No es un sistema de diagnóstico autónomo: la model card lo declara explícitamente como extractor de características de teselas, sin afirmaciones de rendimiento clínico.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; verificar antes de cualquier despliegue en producción.
-- Sesgos conocidos: no documentados en la información disponible; al entrenar sobre datos histopatológicos, puede heredar sesgos de representación demográfica, de tejido o de equipos de escaneo del dataset de origen.
-- Riesgo de alucinación: no aplica en el sentido generativo (no produce texto), pero los embeddings pueden no capturar morfología relevante en tejidos o tinciones fuera de distribución.
-- Limitaciones de idioma: no aplica (modelo de visión); no procesa texto.
-- Dependencia de `trust_remote_code=True` y de `custom_code`: implica ejecutar código del autor, con el riesgo de seguridad asociado; auditar antes de usar en entornos sensibles.
-- Compatibilidad: consumidores que cargan directamente el checkpoint plano `.pt` original requieren su formato existente o un cargador safetensors explícitamente compatible; el loader de Hugging Face usa nombres de tensor `backbone.*`.
-- Entrada fija de 224 × 224: no está documentado el soporte de resoluciones mayores ni de estrategias de multi-escala.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de mejora de robustez frente a H-optimus-0 en la información disponible; conviene validar en el dominio propio.
-- Cero descargas y un solo "like" en Hugging Face: modelo muy reciente y con escasa validación comunitaria.
+- Licencia cc-by-nc-nd-4.0: prohibe el uso comercial y la creacion de obras derivadas, lo que impide su integracion en productos o servicios de pago y limita su uso a investigacion y evaluacion no comercial.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que anade friccion a la reproducibilidad.
+- Codigo personalizado: la carga requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor del repositorio; conviene auditar el codigo antes de usarlo en entornos de produccion.
+- Es un modelo de vision sin capacidades linguisticas: no procesa texto ni mantiene conversaciones.
+- Sesgos conocidos: no documentados en la informacion disponible; como modelo entrenado sobre datos histologicos, puede heredar sesgos de representacion de poblaciones, tinciones o escaneres del corpus de entrenamiento.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero los embeddings pueden producir predicciones erroneas si se usan fuera de la distribucion de tejidos o tinciones con los que fue entrenado.
+- Limitaciones de contexto o idioma: al ser un modelo de vision, el concepto de contexto linguistico no aplica; no se especifica la resolucion de entrada soportada ni el tamano de tesela recomendado.
+- Caveat para produccion: la ausencia de benchmarks publicados y de documentacion detallada sobre el entrenamiento dificulta justificar su eleccion frente a alternativas consolidadas en un entorno clinico regulado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/slideflow-labs/mettle-1.5
-- Modelo base H-optimus-0: https://huggingface.co/bioptimus/H-optimus-0
-- Checkpoint anterior METTLE 1 (pre-release): https://huggingface.co/slideflow-labs/mettle-1
-- Repositorio de Slideflow Labs: no disponible en la información proporcionada
-- Paper o blog técnico: no disponible en la información proporcionada
-- Demo: no disponible en la información proporcionada
+- Modelo base: https://huggingface.co/bioptimus/H-optimus-0
+- Paper referenciado en los tags (arXiv:2611.31536): https://arxiv.org/abs/2611.31536

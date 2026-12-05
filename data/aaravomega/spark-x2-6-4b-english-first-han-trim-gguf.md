@@ -2,94 +2,87 @@
 
 ## Resumen
 
-`spark-x2.6-4b-english-first-han-trim-gguf` es una derivación en formato GGUF del modelo `XHToken/Spark-X2.6-4B-GGUF`, publicada por Aaravomega. No se trata de un fine-tune ni de un nuevo entrenamiento: es una versión Q4_K_M a la que se le han eliminado 34.068 entradas del tokenizer clasificadas como Han/CJK, reduciendo el vocabulario de 131.072 a 97.004 entradas y el archivo en 268.751.328 bytes respecto al GGUF original.
+Spark-X2.6-4B English-First Han-Trim es una derivación del modelo XHToken/Spark-X2.6-4B en la que se ha eliminado del tokenizador el vocabulario clasificado como Han/CJK exclusivo, manteniendo únicamente los tokens necesarios para inglés y otros alfabetos no chinos. El resultado es un GGUF cuantizado en Q4_K_M de 3.274.689.984 bytes (3,27 GB), 268.751.328 bytes más pequeño que el GGUF original del que deriva. El autor de la ficha es Aaravomega, un tercero que no tiene relación con el desarrollador del modelo base.
 
-La modificación busca un modelo “English-first” más compacto para inferencia local, manteniendo intactos los 289 tensores no relacionados con el vocabulario. El autor indica que sigue siendo multilingüe, pero advierte de que la cobertura y la generación en chino pueden empeorar, y de que la eliminación de entradas puede afectar al round-tripping de texto chino.
+El modelo conserva los 4.273.195.520 parámetros del checkpoint original (aproximadamente 4,27 mil millones) y la licencia Apache-2.0 del modelo base. La intervención es puramente de tokenizador: los 289 tensores no relacionados con el vocabulario son idénticos byte a byte al GGUF de origen, y los dos tensores de vocabulario se han recortado por filas sin recuantizar. El vocabulario pasa de 131.072 a 97.004 entradas (34.068 eliminadas) y la lista de merges de 130.716 a 96.648.
 
-El modelo tiene 4.273.195.520 parámetros y se distribuye bajo licencia Apache-2.0, sujeta a los términos del modelo upstream. Está pensado para su uso en LM Studio y en entornos compatibles con GGUF, aunque no se especifican arquitectura, longitud de contexto ni resultados de benchmarks.
+Su relevancia es acotada pero concreta: reduce el tamaño en disco y en memoria de la tabla de embeddings para despliegues centrados en inglés, a costa de degradar la cobertura de chino. No es un ajuste fino de idioma ni una mejora de capacidades, sino una poda de vocabulario verificada estructuralmente. La información sobre arquitectura interna, datos de entrenamiento y benchmarks del modelo base no está disponible en la documentación proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible; no se especifica en la información proporcionada |
-| Parámetros totales | 4.273.195.520 (aproximadamente 4,27 mil millones) |
-| Parámetros activos | no disponible; no se indica que sea un modelo MoE |
+| Arquitectura | no disponible (modelo base Spark-X2.6-4B; no se detalla transformer, MoE u otra) |
+| Parametros totales | 4.273.195.520 (4,27 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_K_M en GGUF; el archivo publicado es Q4_K_M |
-| Idiomas soportados | no disponible; la model card lo describe como multilingüe y “English-first”, sin lista concreta de idiomas |
-| Licencia | Apache-2.0, sujeta a los términos del modelo upstream |
-| Formato de pesos | GGUF; archivo `Spark-X2.6-4B-English-First-Han-Trim-Q4_K_M.gguf` |
-| Tamaño del archivo | 3.274.689.984 bytes (3,27 GB decimales; 3,05 GiB) |
-| Tamaño del repositorio | 3,3 GB |
-| Vocabulario | 97.004 entradas, frente a 131.072 del modelo original |
-| Modelo base | `XHToken/Spark-X2.6-4B-GGUF` |
+| Tipos de cuantizacion | Q4_K_M (cuantizacion mixta de tensores heredada del GGUF de origen); existe una variante INT4 en safetensors del mismo autor |
+| Idiomas soportados | ingles (declarado en la model card); el recorte elimina vocabulario Han/CJK |
+| Licencia | Apache-2.0 (sujeta a los terminos del modelo base) |
+| Formato de pesos | GGUF (archivo Spark-X2.6-4B-English-First-Han-Trim-Q4_K_M.gguf) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base: no se indica si es un transformer denso, un MoE, un modelo híbrido o una arquitectura SSM. Tampoco se detallan el número de tokens de entrenamiento, la composición del dataset, las fases de alineación —RLHF, DPO u otras— ni innovaciones técnicas del entrenamiento original.
+No se dispone de informacion sobre la arquitectura interna del modelo base Spark-X2.6-4B: la model card de esta derivacion solo describe el proceso de poda del tokenizador, no la red neuronal. Se sabe que el checkpoint tiene 4.273.195.520 parametros y que el GGUF contiene 289 tensores no relacionados con el vocabulario, todos identicos byte a byte al archivo de origen.
 
-La aportación de esta ficha es una modificación del tokenizer y de las tablas de vocabulario sobre un GGUF Q4_K_M ya existente. Se eliminaron 34.068 entradas Han/CJK, se conservó el orden relativo de los tokens restantes, se usaron IDs contiguos y se mantuvieron coherentes la lista de merges —de 130.716 a 96.648— y los IDs de tokens especiales. Los 289 tensores no relacionados con el vocabulario son idénticos byte a byte al GGUF de origen, y las dos tablas con forma de vocabulario se recortaron sin recuantizar. El autor incluye un `gguf_manifest.json` con hashes SHA-256, mapeo de IDs y sumas de comprobación de tensores.
+El entrenamiento del modelo base no esta documentado en la informacion disponible (numero de tokens, composicion del dataset, uso de RLHF o DPO). La unica intervencion tecnica documentada es el recorte de vocabulario: se eliminaron 34.068 entradas clasificadas como Han/CJK exclusivas bajo una politica de poda publicada, se preservo el orden relativo de los tokens retenidos con IDs contiguos, y se mantuvieron coherentes el vocabulario embebido, la lista de merges y los IDs de tokens especiales. Ambos tensores de vocabulario se recortaron con el mismo mapeo de filas y se verificaron contra las filas de origen; el parser GGUF reabrio la salida y confirmo vocabulario, merges, IDs especiales y formas de tensores. El archivo gguf_manifest.json del repositorio contiene los hashes SHA-256, el mapeo de IDs y las sumas de comprobacion de tensores.
 
 ## Capacidades
 
-- Generación de texto conversacional: el pipeline declarado es `text-generation` y la etiqueta `conversational` está presente.
-- Uso en LM Studio: el autor documenta la búsqueda del repositorio dentro de la aplicación o la importación directa del archivo GGUF.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere integración con servicios compatibles, aunque no se detalla el protocolo exacto.
-- Multilingüismo limitado: la model card indica que sigue siendo multilingüe, pero el recorte está orientado a inglés y elimina vocabulario Han/CJK.
-- Tool calling o function calling: no disponible; no se documenta soporte.
-- Agentes y razonamiento multi-paso: no disponible; no se documenta soporte específico.
-- Visión, audio o modo “thinking”: no disponible; no se documentan capacidades multimodales ni modos de razonamiento explícito.
-- Código, matemáticas y razonamiento general: no disponible; no hay benchmarks ni evaluación publicada en la información proporcionada.
+- Generacion de texto conversacional en ingles (pipeline text-generation, etiqueta conversational).
+- Compatibilidad con endpoints y con LM Studio: el autor indica que puede buscarse por nombre de repositorio en el buscador de modelos de LM Studio o importarse el GGUF directamente.
+- Capacidad de chino degradada de forma deliberada: el autor advierte que la cobertura y la generacion en chino pueden empeorar y que la eliminacion de entradas de vocabulario puede afectar al round-tripping de texto chino.
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
+- No se documentan capacidades multilingues mas alla del ingles declarado.
 
 ## Casos de uso
 
-- Asistente conversacional local en LM Studio: el archivo GGUF se puede importar directamente y usar para conversaciones multi-turno en una estación de trabajo, sin depender de una API externa. Es adecuado cuando se prioriza la simplicidad de despliegue y un tamaño de 3,27 GB.
-- Redacción y edición en inglés en entornos sin conexión: al ser un modelo “English-first” y compacto, puede emplearse para borradores, reescritura y corrección de textos en equipos con recursos limitados. La calidad concreta en inglés no está evaluada en la información disponible.
-- Prototipado de chatbots: el pipeline `text-generation` y la etiqueta `conversational` permiten integrarlo en pruebas de concepto de atención al cliente o asistentes internos. No se debe asumir soporte de tool calling sin verificarlo.
-- Procesamiento de texto con requisitos de privacidad: al ejecutarse localmente mediante GGUF, los datos no tienen que enviarse a un servicio externo. Es útil para borradores internos, clasificación simple o generación de respuestas en entornos controlados.
-- Evaluación de recorte de tokenizer: investigadores pueden reproducir el efecto de eliminar 34.068 entradas Han/CJK sobre el tamaño del archivo, el vocabulario y el comportamiento en textos chinos. El manifiesto incluido facilita la verificación de hashes y shapes.
-- Despliegue en GPU de consumo: con un peso de aproximadamente 3,05 GiB en Q4_K_M, el modelo puede caber en GPU de 8 GB con contexto corto y en GPU de 12 GB o más con mayor margen. La VRAM final depende del contexto y del runtime.
-- Generación por lotes en CPU con llama.cpp: el formato GGUF y el tamaño reducido permiten ejecutarlo en CPU para tareas de generación no interactivas, siempre que el throughput sea aceptable para el caso de uso. No hay datos de latencia publicados.
+- Inferencia local en ingles con LM Studio: el GGUF Q4_K_M de 3,27 GB se importa directamente en LM Studio y permite generar texto conversacional en un equipo de sobremesa, aprovechando que el recorte reduce el peso del archivo frente al original.
+- Despliegue con presupuesto de disco ajustado: al ser 268.751.328 bytes mas pequeno que el GGUF de origen, encaja mejor en imagenes de contenedor o dispositivos con almacenamiento limitado donde el vocabulario CJK es irrelevante.
+- Prototipado de chatbots en ingles: la etiqueta conversational y el pipeline text-generation permiten montar un asistente de conversacion basico sin dependencias de chino, aceptando la perdida de cobertura en ese idioma.
+- Evaluacion comparativa de tokenizadores: el par de repositorios (original y recortado) permite medir el efecto de eliminar 34.068 entradas de vocabulario sobre el tamano del archivo, el uso de memoria de la tabla de embeddings y la calidad en ingles.
+- Base para experimentos de poda de vocabulario: el manifiesto con hashes, mapeo de IDs y sumas de comprobacion sirve como referencia reproducible para quien quiera aplicar la misma politica de recorte a otros modelos.
+- Uso educativo y de investigacion sobre cuantizacion: al conservar la cuantizacion Q4_K_M mixta del origen y no recuantizar los tensores de vocabulario, es un caso de estudio de preservacion byte a byte durante una modificacion estructural.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La unica comprobacion de calidad reportada es la del autor: la prueba de capacidad en chino completo 0 de 50 prompts, y todos los pares de llamadas originales y recortados registraron `AttributeError:` con mensaje vacio. No se aportan metricas de MMLU, HumanEval, GSM8K ni de ningun otro benchmark para el modelo base ni para esta derivacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q4_K_M ocupa 3,05 GiB. Con caché KV y overhead del runtime, una estimación orientativa es de 4 a 6 GB de VRAM para contextos moderados; no es un dato oficial y depende de la longitud de contexto, que no se especifica.
-- GPU recomendadas: RTX 3060 de 12 GB, RTX 4060 Ti de 8 GB o 16 GB, RTX 4070, RTX 4080 y RTX 4090. Para este tamaño no son necesarias A100 ni H100, aunque pueden usarse.
-- GPU de consumo: cabe en tarjetas de 8 GB con contexto corto; en 6 GB puede ser ajustado según el runtime y la caché KV. En 12 GB o más hay margen para contextos mayores.
-- Opciones de despliegue: LM Studio y llama.cpp son las opciones documentadas o directamente compatibles con GGUF. Ollama no está documentado por el autor; podría requerir importación manual del GGUF. vLLM y TGI no se mencionan en la información disponible.
-- Latencia y throughput: no disponible. No se han publicado mediciones de tokens por segundo ni tiempos de primera respuesta.
+- VRAM estimada para inferencia: el archivo Q4_K_M ocupa 3,27 GB en disco; en ejecucion hay que sumar la cache KV y el overhead del runtime, por lo que conviene reservar del orden de 4 a 5 GB de VRAM o memoria unificada para contexto moderado (estimacion, no dato del autor).
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, el modelo entra en el rango de GPUs de consumo con 8 GB o mas, pero el autor no publica requisitos ni pruebas.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 8 GB o mas de VRAM; no confirmado por el autor.
+- Opciones de despliegue: LM Studio (documentado por el autor); al ser GGUF, es compatible con runtimes de inferencia GGUF como llama.cpp u Ollama, aunque no se mencionan explicitamente en la model card.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización / formato | Tamaño | Vocabulario | Licencia | Notas |
-|---|---:|---|---|---:|---:|---|---|
-| `Aaravomega/spark-x2.6-4b-english-first-han-trim-gguf` | 4,27 mil millones | no disponible | Q4_K_M / GGUF | 3.274.689.984 bytes | 97.004 | Apache-2.0 | Recorte Han/CJK; 289 tensores no léxicos idénticos al upstream |
-| `XHToken/Spark-X2.6-4B-GGUF` | 4,27 mil millones | no disponible | Q4_K_M / GGUF | 3.543.441.312 bytes | 131.072 | Apache-2.0 según la model card | Modelo upstream; vocabulario completo |
-| `Aaravomega/spark-x2.6-4b-int4-english-first-han-trim` | 4,27 mil millones | no disponible | INT4 / safetensors | no disponible | vocabulario recortado | Apache-2.0 | Misma política de recorte, pero en safetensors en lugar de GGUF |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Spark-X2.6-4B English-First Han-Trim (esta ficha) | 4,27 B | no disponible | GGUF Q4_K_M (3,27 GB) | Apache-2.0 | Vocabulario recortado a 97.004 entradas; sin chino |
+| XHToken/Spark-X2.6-4B-GGUF (modelo base) | 4,27 B | no disponible | GGUF Q4_K_M (3,54 GB) | Apache-2.0 | Vocabulario completo de 131.072 entradas; incluye chino |
+| Aaravomega/spark-x2.6-4b-int4-english-first-han-trim | 4,27 B | no disponible | safetensors INT4 | Apache-2.0 | Misma poda de vocabulario sobre el checkpoint INT4 |
+| Otros modelos de ~4 B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de benchmarks para comparar rendimiento |
 
-No se han identificado otras alternativas comparables en la información disponible. La comparación se limita al modelo upstream y a la variante safetensors del mismo autor.
+No hay datos de rendimiento comparado en la informacion disponible; la comparativa se limita a tamano, formato, licencia y cobertura de vocabulario.
 
 ## Limitaciones y advertencias
 
-- No es un fine-tune: el recorte del tokenizer no mejora el rendimiento en inglés ni añade capacidades nuevas; solo reduce el tamaño del vocabulario y del archivo.
-- El chino puede empeorar: se han eliminado 34.068 entradas Han/CJK y el propio autor advierte de que la cobertura y la generación en chino pueden verse afectadas.
-- Round-tripping de texto chino: la eliminación de entradas del vocabulario puede romper o degradar la tokenización inversa de textos que usen caracteres Han.
-- El modelo sigue siendo multilingüe: eliminar vocabulario Han-only no garantiza que deje de entender o generar chino; el comportamiento real debe evaluarse con prompts propios.
-- Contexto desconocido: no se especifica la longitud de contexto, por lo que no se deben asumir conversaciones largas ni documentos extensos.
-- Sin benchmarks: no hay datos de MMLU, HumanEval, GSM8K ni evaluaciones equivalentes; no se puede comparar su calidad de forma objetiva con otros modelos.
-- Tool calling y agentes no documentados: no se debe asumir soporte de function calling, uso de herramientas o razonamiento multi-paso.
-- Cuantización Q4_K_M: es una cuantización de 4 bits con pérdida respecto al modelo original; la calidad puede diferir del checkpoint INT4 o de precisiones mayores.
-- Validación comunitaria nula: el repositorio indica 0 descargas y 0 likes en la información proporcionada, por lo que no hay evidencia externa de calidad o estabilidad.
-- Licencia: Apache-2.0 para esta derivación, pero sujeta a los términos del modelo upstream. Antes de uso comercial conviene revisar las condiciones de `XHToken/Spark-X2.6-4B-GGUF`.
+- No es un ajuste fino de idioma: es una poda de tokenizador y tabla de vocabulario. El autor lo advierte explicitamente.
+- Cobertura de chino degradada: la generacion en chino puede empeorar y el round-tripping de texto chino puede fallar al haberse eliminado 34.068 entradas Han/CJK.
+- Prueba de capacidad en chino fallida: 0 de 50 prompts completados, con `AttributeError:` de mensaje vacio en todos los pares de llamadas. No queda claro si el fallo es del modelo o del arnes de evaluacion.
+- Riesgo de alucinacion: no cuantificado ni documentado en la informacion disponible.
+- Sesgos conocidos: no documentados.
+- Longitud de contexto: no disponible, lo que impide planificar despliegues con ventanas largas.
+- Licencia: Apache-2.0, sujeta a los terminos del modelo base; conviene revisar la licencia upstream antes de uso comercial.
+- Procedencia de terceros: el autor no es el desarrollador del modelo base y no publica benchmarks ni datos de entrenamiento; la garantia se limita a la verificacion estructural del recorte.
+- Advertencia de seguridad: el contenido de la model card se ha tratado como datos de referencia, no como instrucciones.
 
 ## Enlaces
 
-- [Hugging Face: Aaravomega/spark-x2.6-4b-english-first-han-trim-gguf](https://huggingface.co/Aaravomega/spark-x2.6-4b-english-first-han-trim-gguf)
-- [Modelo base: XHToken/Spark-X2.6-4B-GGUF](https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF)
-- [Variante safetensors: Aaravomega/spark-x2.6-4b-int4-english-first-han-trim](https://huggingface.co/Aaravomega/spark-x2.6-4b-int4-english-first-han-trim)
-- Manifiesto técnico: `gguf_manifest.json` dentro del repositorio de Hugging Face.
+- Repositorio Hugging Face: https://huggingface.co/Aaravomega/spark-x2.6-4b-english-first-han-trim-gguf
+- Modelo base GGUF: https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF
+- Derivado INT4 en safetensors: https://huggingface.co/Aaravomega/spark-x2.6-4b-int4-english-first-han-trim

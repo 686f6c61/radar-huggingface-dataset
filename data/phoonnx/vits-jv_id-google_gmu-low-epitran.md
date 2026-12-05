@@ -2,54 +2,55 @@
 
 ## Resumen
 
-`vits-jv_id-google_gmu-low-epitran` es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Mycroft AI para su motor de voces Mimic 3 y empaquetado posteriormente por Phoonnx para su libreria de inferencia ONNX. El modelo genera audio a partir de texto en javanes (codigo `jv-ID`) y forma parte de la coleccion de voces VITS que Phoonnx distribuye en Hugging Face. Su relevancia radica en que permite sintesis de voz offline para una lengua de bajos recursos como el javanes, dentro del ecosistema OVOS/Mycroft.
+vits-jv_id-google_gmu-low-epitran es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Mycroft AI dentro del proyecto mimic3-voices y empaquetado por Phoonnx para su libreria ONNX de TTS. El modelo convierte texto en idioma javanes (codigo `jv-ID`) en audio, tomando como entrada fonemas en alfabeto IPA generados mediante el fonemizador Epitran. Su relevancia radica en que cubre una lengua de bajos recursos como el javanes dentro de un ecosistema de TTS ligero y desplegable en local, orientado a asistentes de voz y aplicaciones OVOS.
 
-El modelo no es un LLM ni un transformer generativo de texto: es un sistema TTS end-to-end que combina un codificador de texto, un predictor de duraciones y un decoder acustico con un vocoder integrado (esquema VITS). El repositorio ocupa aproximadamente 0,1 GB, lo que lo hace muy ligero y apto para despliegue en dispositivos con recursos limitados.
+El repositorio tiene un tamano de 0,1 GB y se distribuye en formato ONNX, lo que facilita la inferencia en CPU y en entornos sin GPU dedicada. La voz procede del conjunto `google-gmu_low` de mimic3-voices, una variante de baja calidad (low) pensada para un consumo de recursos reducido. No se dispone de informacion sobre el numero de parametros, la longitud de contexto ni los datos exactos de entrenamiento en la informacion proporcionada.
 
-La entrada de texto no es texto plano directo: requiere una conversion previa a fonemas IPA mediante Epitran, gestionada por la libreria `scriptconv` de Phoonnx. Esto condiciona tanto el pipeline de uso como los requisitos de instalacion.
+El modelo se integra en el ecosistema Phoonnx mediante el gestor `TTSModelManager` y el plugin `ovos-tts-plugin-phoonnx` para OVOS/Mycroft, lo que permite su uso tanto en scripts Python como en asistentes de voz configurables. Su licencia CC-BY-SA-4.0 permite uso comercial con atribucion y compartir-al-igual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (text-to-speech end-to-end) |
+| Arquitectura | VITS (variational inference TTS, extremo a extremo) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a TTS) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible (pesos en ONNX) |
 | Idiomas soportados | javanes (`jv-ID`) |
 | Licencia | CC-BY-SA-4.0 |
 | Formato de pesos | ONNX |
-| Tamano del repositorio | ~0,1 GB |
 | Entrada de texto | fonemas Epitran en alfabeto IPA |
-| Libreria de inferencia | phoonnx |
+| Tamano del repositorio | 0,1 GB |
+| Libreria | phoonnx |
 | Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), que integra en un unico sistema un codificador de texto, un predictor de duraciones basado en alineamiento monotono, un decoder generativo condicionado por variables latentes y un vocoder neuronal. Esta integracion elimina la necesidad de un vocoder separado y permite sintesis de audio de extremo a extremo a partir de fonemas.
+VITS es una arquitectura de sintesis de voz extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador generativo basado en flujos normalizadores y un discriminador adversarial entrenado de forma conjunta. Este diseno permite generar audio directamente a partir de fonemas sin necesidad de un vocoder separado, lo que simplifica el despliegue y reduce la latencia. La variante empaquetada aqui corresponde a la voz `google-gmu_low` del repositorio mimic3-voices de Mycroft AI, identificada como de baja calidad (low) para minimizar el coste computacional.
 
-El modelo procede del repositorio `MycroftAI/mimic3-voices`, en la ruta `voices/jv_ID/google-gmu_low`, donde Mycroft AI publico las voces de Mimic 3. No se dispone de informacion sobre el corpus de entrenamiento, el numero de horas de audio, la composicion del dataset ni si se aplicaron tecnicas de ajuste fino adicionales. La etiqueta `google_gmu_low` sugiere una voz derivada de un corpus de Google con calidad "low", pero este extremo no esta confirmado en la informacion disponible.
-
-Phoonnx se limita a empaquetar los pesos originales en formato ONNX y a integrarlos en su pipeline de inferencia, sin que conste reentrenamiento ni modificacion de la arquitectura.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas adicionales mas alla de las propias de VITS. El front-end de texto delega en la libreria scriptconv, que normaliza el texto y lo convierte a fonemas IPA mediante `EpitranPhonemizer` del modulo `scriptconv.phonemizers.mul`.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto en javanes (`jv-ID`), con salida en formato WAV.
-- Conversion de texto a fonemas IPA mediante `EpitranPhonemizer` de la libreria `scriptconv` (extra `scriptconv[epitran]`).
-- Inferencia offline mediante ONNX, sin dependencia de servicios en la nube.
-- Integracion con OVOS a traves del plugin `ovos-tts-plugin-phoonnx`, configurable en `mycroft.conf`.
-- Gestion de voces mediante `TTSModelManager`, con carga y fusion de voces por defecto.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision ni audio de entrada: es exclusivamente un modelo TTS.
+- Sintesis de voz (text-to-speech) a partir de texto en javanes, con salida en formato WAV.
+- Conversion de texto a fonemas IPA mediante Epitran como paso previo a la sintesis.
+- Generacion de audio en local sin dependencia de servicios en la nube.
+- Integracion con asistentes de voz OVOS/Mycroft mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecucion sobre ONNX Runtime, con soporte para CPU y potencialmente GPU segun el runtime.
+- No soporta tool calling, function calling, agentes, vision ni audio de entrada.
+- Capacidad multilingue limitada exclusivamente al javanes (`jv-ID`).
+- No dispone de modo de razonamiento (thinking mode) ni etiquetas think.
 
 ## Casos de uso
 
-- Asistentes de voz offline en javanes: el modelo puede integrarse en OVOS o en cualquier aplicacion Python que use `phoonnx` para sintetizar respuestas habladas sin conexion a internet, gracias a su formato ONNX y su tamano reducido (~0,1 GB).
-- Lectura de contenido en javanes: conversion de articulos, noticias o documentacion a audio para aplicaciones de accesibilidad o consumo pasivo, usando el pipeline `scriptconv` + `phoonnx`.
-- Sistemas de anuncios y notificaciones: generacion de avisos hablados en dispositivos embebidos (Raspberry Pi, cajas inteligentes) donde el modelo cabe en almacenamiento y memoria limitados.
-- Localizacion de interfaces de voz: incorporacion de una voz javanesa a productos que ya soportan el ecosistema Mycroft/OVOS, seleccionando la voz `mimic3/jv_ID/google-gmu_low` en la configuracion.
-- Prototipado de aplicaciones TTS multilingues: uso como una de las voces de la coleccion VITS de Phoonnx para comparar calidad y latencia entre idiomas dentro de un mismo framework.
-- Investigacion en lenguas de bajos recursos: base para experimentos de sintesis en javanes, evaluacion de inteligibilidad o generacion de datos de audio sintetico para otros pipelines.
+- Asistentes de voz en javanes: integracion en OVOS/Mycroft mediante `ovos-tts-plugin-phoonnx` para que el asistente responda oralmente en javanes, configurando la voz en `mycroft.conf`.
+- Lectura de contenido en javanes: conversion de articulos, noticias o documentacion a audio para aplicaciones de accesibilidad o consumo en movilidad.
+- Sistemas de anuncios publicos locales: generacion de mensajes de voz en javanes para estaciones, aeropuertos o comercios en regiones de Java.
+- Audiolibros y narracion automatizada: sintesis por lotes de textos largos en javanes usando el gestor `TTSModelManager` y escritura directa a ficheros WAV.
+- Prototipado de interfaces conversacionales: desarrollo de chatbots de voz para mercados de Indonesia con un modelo ligero de 0,1 GB desplegable en hardware modesto.
+- Investigacion en TTS de bajos recursos: uso como linea base para experimentos de sintesis en javanes y comparacion con otros sistemas VITS de la coleccion Phoonnx.
+- Educacion y aprendizaje de javanes: generacion de pronunciaciones de referencia a partir de texto para herramientas de aprendizaje de idiomas.
 
 ## Benchmarks y rendimiento
 
@@ -57,37 +58,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; por el tamano del repositorio (~0,1 GB) es previsible que quepa en GPU consumer con pocos cientos de MB, aunque no se confirma en la informacion.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: no confirmada; el formato ONNX permite ejecucion en CPU y en GPU mediante ONNX Runtime.
-- Opciones de despliegue: `phoonnx` (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS. No consta soporte nativo en vLLM, llama.cpp, Ollama ni TGI, que no estan orientados a TTS VITS.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el tamano del repositorio (0,1 GB) sugiere un modelo muy ligero que puede ejecutarse en CPU sin GPU dedicada.
+- GPU recomendadas: no se especifican; al usar ONNX Runtime, cualquier GPU compatible con el runtime puede acelerar la inferencia, pero no es un requisito.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano reducido, aunque no se dispone de cifras oficiales.
+- Opciones de despliegue: ONNX Runtime a traves de phoonnx; plugin `ovos-tts-plugin-phoonnx` para OVOS/Mycroft.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| vits-jv_id-google_gmu-low-epitran (este) | VITS | javanes | ONNX | CC-BY-SA-4.0 | Hugging Face (Phoonnx) |
-| Otras voces de la coleccion VITS de Phoonnx | VITS | varios | ONNX | segun voz | Hugging Face (Phoonnx) |
-| Voces originales de Mycroft Mimic 3 | VITS | varios | varios | CC-BY-SA-4.0 (upstream) | GitHub MycroftAI/mimic3-voices |
+| Modelo | Arquitectura | Idioma | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|---|
+| vits-jv_id-google_gmu-low-epitran | VITS | javanes | no disponible | no disponible | CC-BY-SA-4.0 | ONNX |
+| Otras voces VITS de la coleccion Phoonnx | VITS | varios | no disponible | no disponible | variable | ONNX |
+| Voces originales mimic3-voices | VITS | varios | no disponible | no disponible | variable | variable |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada. La principal diferencia frente a otras voces de la coleccion Phoonnx es el idioma (javanes) y el uso de Epitran como fonemizador.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en TTS: no genera texto, no razona y no admite instrucciones.
-- Idioma limitado al javanes (`jv-ID`); no se garantiza un comportamiento correcto con texto en otros idiomas.
-- Requiere conversion previa a fonemas IPA con Epitran; texto sin normalizar o con caracteres no soportados puede producir una sintesis incorrecta.
-- La etiqueta `low` en el nombre sugiere una calidad de voz reducida, aunque no se detalla en la informacion disponible.
-- Licencia CC-BY-SA-4.0: permite uso comercial con atribucion y obliga a compartir las obras derivadas bajo la misma licencia; conviene revisar las implicaciones antes de integrarlo en productos propietarios.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion acustica ni evaluaciones de inteligibilidad.
-- El modelo no ha recibido descargas ni interacciones en Hugging Face en el momento de la consulta, por lo que no hay evidencia de uso en produccion.
-- Depende de la libreria `phoonnx` en version preliminar (`pip install --pre phoonnx`), lo que implica una API potencialmente inestable.
+- Modelo de baja calidad (`low`) por diseno: la salida de audio puede presentar menor naturalidad que variantes de mayor calidad.
+- Cobertura linguistica limitada exclusivamente al javanes; no admite otros idiomas.
+- Dependencia del fonemizador Epitran: errores en la conversion a IPA degradan la sintesis.
+- Riesgo de alucinacion acustica: pronunciacion incorrecta de palabras fuera del vocabulario o de nombres propios.
+- Sesgos potenciales derivados del dataset de entrenamiento original de mimic3-voices, no documentados en la informacion disponible.
+- Licencia CC-BY-SA-4.0: permite uso comercial con atribucion y obliga a compartir las obras derivadas bajo la misma licencia.
+- No apto para tareas de razonamiento, codigo, vision ni agentes.
+- El modelo esta empaquetado para la libreria phoonnx; su uso fuera de ese ecosistema requiere adaptar el pipeline ONNX manualmente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-jv_id-google_gmu-low-epitran
-- Repositorio upstream (Mycroft AI): https://github.com/MycroftAI/mimic3-voices/tree/master/voices/jv_ID/google-gmu_low
+- Hugging Face: https://huggingface.co/Phoonnx/vits-jv_id-google_gmu-low-epitran
+- Repositorio upstream (mimic3-voices, voz jv_ID/google-gmu_low): https://github.com/MycroftAI/mimic3-voices/tree/master/voices/jv_ID/google-gmu_low
 - Libreria phoonnx: https://github.com/TigreGotico/phoonnx
 - Libreria scriptconv: https://github.com/TigreGotico/scriptconv
 - Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

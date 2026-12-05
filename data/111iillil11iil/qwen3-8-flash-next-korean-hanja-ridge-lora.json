@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "111iillil11iil/Qwen3.8-Flash-Next-Korean-Hanja-Ridge-LoRA",
+  "slug": "111iillil11iil-qwen3-8-flash-next-korean-hanja-ridge-lora",
+  "author": "111iillil11iil",
+  "url": "https://huggingface.co/111iillil11iil/Qwen3.8-Flash-Next-Korean-Hanja-Ridge-LoRA",
+  "created_at": "2026-12-05T07:23:52.000Z",
+  "updated_at": "2026-12-05T07:42:58.000Z",
+  "license": "qwen-community-1.0",
+  "license_family": "non-commercial",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "gguf",
+    "lora",
+    "llama.cpp",
+    "korean",
+    "ridge-regression",
+    "text-generation",
+    "ko",
+    "base_model:ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+    "base_model:adapter:ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 250880,
+  "parameters_human": "250880",
+  "storage_bytes": 1004352,
+  "storage_human": "1 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.8-Flash-Next, ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

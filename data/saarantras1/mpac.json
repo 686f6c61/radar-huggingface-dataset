@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 124,
+  "downloads_30d": 126,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Association France-ioi",
-      "url": "https://www.france-ioi.org/",
-      "snippet": "France-ioi organise les olympiades françaises, et entraîne les équipes de France pour les olympiades internationales, destinées aux …Read more"
-    },
-    {
-      "title": "France-IOI – Cours et problèmes",
-      "url": "https://www.france-ioi.org/algo/chapters.php",
-      "snippet": "Le C++ est un langage de programmation impératif. Inventé au début des années 1980, il apporte de nouveaux concepts au langage …"
-    },
-    {
-      "title": "France-IOI — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/France-IOI",
-      "snippet": "France-IOI a été fondée en 2004 afin de structurer l’entrainement et la sélection pour les IOI, commencés à l’association Prologin …"
-    },
-    {
-      "title": "Login module - France-ioi",
-      "url": "https://login.france-ioi.org/login",
-      "snippet": "Forgot Your login or password? Reset Mentions Légales"
-    },
-    {
-      "title": "France-IOI : Le site d'entraînement à la programmation et l'algorithmique",
-      "url": "https://www.tice-education.fr/tous-les-articles-er-ressources/codage/1058-france-ioi-le-site-d-entrainement-a-la-programmation-et-l-algorithmique",
-      "snippet": "Feb 1, 2016 · France-IOI diffuse gratuitement des outils et contenus permettant de progresser rapidement dans ces domaines, et …"
-    }
-  ]
+  "sources": []
 }

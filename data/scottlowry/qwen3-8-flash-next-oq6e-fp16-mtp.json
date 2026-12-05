@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 155,
+  "downloads_30d": 143,
   "trending_score": 0,
   "parameters": 179999981459,
   "parameters_human": "180.00B",
@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "scottlowry/Qwen3.8-Flash-Next-oQ6e-fp16-mtp · Hugging Face",
-      "url": "https://huggingface.co/scottlowry/Qwen3.8-Flash-Next-oQ6e-fp16-mtp",
-      "snippet": "Instructions to use scottlowry/Qwen3.8-Flash-Next-oQ6e-fp16-mtp with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Swift1.5-Qwen3.8-Flash-Next-oQ6e-fp16-mtp - Hugging Face",
-      "url": "https://huggingface.co/scottlowry/Swift1.5-Qwen3.8-Flash-Next-oQ6e-fp16-mtp",
-      "snippet": "Instructions to use scottlowry/Swift1.5-Qwen3.8-Flash-Next-oQ6e-fp16-mtp with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Qwen3.8-Flash-Next - GitHub",
-      "url": "https://github.com/QwenLM/Qwen3.8-Flash-Next/",
-      "snippet": "Qwen3.8-Flash-Next upgrades the model systematically along four aspects — attention, residual, embedding and optimization — improving model capability while further optimizing computational efficiency, model capacity and training stability: Attention A GDN + QSA hybrid architecture."
-    },
-    {
-      "title": "qwen/qwen3.8-flash-next • LM Studio",
-      "url": "https://lmstudio.ai/models/qwen/qwen3.8-flash-next",
-      "snippet": "Qwen3.8-Flash-Next is an experimental preview of the architecture that will underpin Qwen4, built around a fundamental rethinking of how the core components of modern large language models interact at scale."
-    },
-    {
-      "title": "Qwen3.8 - lmstudio.ai",
-      "url": "https://lmstudio.ai/models/qwen3.8",
-      "snippet": "Qwen3.8-27B is a dense 27B vision-language model for coding, professional work, research, and long-horizon agentic tasks, with configurable reasoning and a native 262K-token context window."
-    }
-  ]
+  "sources": []
 }

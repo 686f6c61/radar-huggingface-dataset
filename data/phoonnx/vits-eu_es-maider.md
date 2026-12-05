@@ -2,11 +2,11 @@
 
 ## Resumen
 
-vits-eu_es-maider es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por el HiTZ Center (Universidad del País Vasco) bajo el identificador HiTZ/TTS-eu_maider. Phoonnx lo ha empaquetado en formato ONNX para su uso con su librería de TTS phoonnx, lo que facilita su integración en aplicaciones Python y en el asistente de voz OVOS. El modelo está especializado en euskera (código `eu-ES`) y convierte texto en fonemas mediante el fonemizador AhoTTS antes de generar la onda de audio.
+vits-eu_es-maider es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por el HiTZ Center (Universidad del Pais Vasco/EHU) y empaquetado por Phoonnx para su uso con la libreria ONNX phoonnx. El modelo esta especializado en euskera (eu-ES) y convierte texto en audio mediante un front-end fonemizador basado en AhoTTS y el alfabeto IPA. Su relevancia radica en que cubre una lengua de bajos recursos como el euskera dentro de un ecosistema de TTS ligero y desplegable en local.
 
-Se trata de un modelo compacto (el repositorio ocupa aproximadamente 0,1 GB) orientado a la síntesis de voz en euskera, un idioma con recursos limitados en el ecosistema TTS. Su relevancia radica en ofrecer una alternativa ligera, con licencia Apache 2.0 y formato ONNX, para integrar voces en euskera en aplicaciones de asistencia por voz, lectura de textos o sistemas embebidos sin depender de servicios en la nube.
+El paquete tiene un tamano de repositorio de aproximadamente 0,1 GB y se distribuye en formato ONNX, lo que facilita la inferencia en CPU y en entornos con recursos limitados. Forma parte de la coleccion de modelos VITS empaquetados por Phoonnx, que busca estandarizar la ejecucion de TTS en Python y en el asistente de voz OVOS.
 
-La ficha se basa en la información disponible en la model card y en los metadatos de Hugging Face; los detalles sobre datos de entrenamiento, número de parámetros y benchmarks no están publicados en la información proporcionada.
+No es un modelo de lenguaje generativo ni un LLM: es un sistema neuronal de sintesis de voz de un solo hablante (voz "maider"), por lo que sus capacidades se limitan a la conversion texto-a-habla en euskera. La licencia declarada es Apache 2.0, lo que permite uso comercial con las condiciones habituales de atribucion.
 
 ## Especificaciones tecnicas
 
@@ -15,41 +15,35 @@ La ficha se basa en la información disponible en la model card y en los metadat
 | Arquitectura | VITS (variational inference with adversarial learning for end-to-end text-to-speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | no disponible (pesos en ONNX) |
-| Idiomas soportados | euskera (`eu-ES`) |
+| Longitud de contexto | no disponible (modelo TTS, no gestiona contexto conversacional) |
+| Tipos de cuantizacion | no disponible (pesos en ONNX; cuantizacion no documentada) |
+| Idiomas soportados | euskera (eu-ES) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX |
-| Entrada de texto | fonemas AhoTTS en alfabeto IPA |
-| Libreria | phoonnx |
-| Tamano del repositorio | ~0,1 GB |
-| Pipeline | text-to-speech |
+| Formato de pesos | ONNX (libreria phoonnx) |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz end-to-end que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial entrenado con pérdidas de reconstrucción y adversariales. Este enfoque permite generar audio de forma directa a partir de fonemas sin necesidad de un vocoder externo, lo que reduce la latencia y simplifica el despliegue.
+VITS es una arquitectura end-to-end de sintesis de voz que combina un encoder de texto, un prior variacional, un decoder basado en flujos normalizadores y un discriminador adversarial multi-periodo, entrenado con perdidas de reconstruccion, KL y adversariales. El modelo genera directamente la forma de onda o un espectrograma mediante decodificacion neuronal, sin necesidad de vocoder externo separado.
 
-El modelo original fue desarrollado por el HiTZ Center y publicado como HiTZ/TTS-eu_maider. Phoonnx lo ha convertido a ONNX y lo ha integrado en su librería, añadiendo un front-end de texto basado en scriptconv que normaliza el texto y lo convierte a fonemas AhoTTS en alfabeto IPA antes de la inferencia. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El modelo deriva de HiTZ/TTS-eu_maider, un sistema TTS del HiTZ Center para euskera. No se dispone en la informacion proporcionada de detalles sobre el numero de horas de audio de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o ajuste fino adicional. El front-end de texto utiliza el fonemizador AhoTTS (AhoTTSPhonemizer de scriptconv) que convierte el texto en euskera a fonemas IPA antes de la sintesis.
 
 ## Capacidades
 
-- Síntesis de voz en euskera (`eu-ES`) a partir de texto escrito.
-- Conversión de texto a fonemas mediante el fonemizador AhoTTS (alfabeto IPA) integrado en scriptconv.
-- Generación de audio en formato WAV mediante la API de phoonnx (`synthesize_wav`).
-- Integración con OVOS a través del plugin `ovos-tts-plugin-phoonnx`.
-- Uso en Python mediante `TTSModelManager` y la voz `hitz/eu_maider-vits`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni otras capacidades de modelos de lenguaje; es exclusivamente un modelo TTS.
-- No se han documentado capacidades multilingües más allá del euskera.
+- Sintesis de voz (text-to-speech) a partir de texto en euskera (eu-ES).
+- Conversion de texto a fonemas IPA mediante el fonemizador AhoTTS integrado en scriptconv.
+- Generacion de audio en formato WAV mediante la API de phoonnx.
+- Integracion con el asistente de voz OVOS a traves del plugin ovos-tts-plugin-phoonnx.
+- Voz unica de un solo hablante (identificada como "maider").
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio de entrada ni modo thinking: es exclusivamente un modelo TTS.
 
 ## Casos de uso
 
-- Asistencia por voz en euskera: integración en el asistente OVOS mediante el plugin `ovos-tts-plugin-phoonnx` para leer respuestas y notificaciones en euskera, aprovechando la licencia Apache 2.0 y el formato ONNX para despliegue local.
-- Lectura de textos y accesibilidad: conversión de documentos, artículos o avisos a audio en euskera para personas con discapacidad visual o para consumo en formato audio, usando la API `synthesize_wav` de phoonnx.
-- Sistemas de megafonía y avisos automatizados: generación de anuncios pregrabados o dinámicos en euskera en estaciones, aeropuertos o edificios públicos, con un modelo ligero (~0,1 GB) que puede ejecutarse en hardware modesto.
-- Aplicaciones educativas de aprendizaje del euskera: síntesis de palabras y frases para ejercicios de pronunciación, aprovechando la salida fonémica IPA del front-end AhoTTS.
-- Integración en pipelines de Python: uso como componente TTS dentro de aplicaciones de procesamiento de lenguaje natural o de generación de contenido multimedia, gracias a la librería phoonnx y al formato ONNX.
-- Prototipado de interfaces de voz: desarrollo de asistentes conversacionales o chatbots con salida de voz en euskera en entornos de investigación, sin depender de APIs comerciales.
-- Despliegue en dispositivos con recursos limitados: al ser un modelo ONNX de tamaño reducido, puede ejecutarse en entornos embebidos o en CPU, lo que facilita su uso en quioscos interactivos o dispositivos IoT.
+- Lectura de contenido en euskera: conversion de articulos, noticias o documentacion a audio para accesibilidad o consumo pasivo, aprovechando el soporte nativo de la lengua y su front-end fonemizador especifico.
+- Asistentes de voz locales en OVOS: integracion como modulo TTS en mycroft.conf para dotar de voz en euskera a asistentes domesticos que funcionan en local sin dependencia de la nube.
+- Sistemas de navegacion o avisos por voz: generacion de mensajes cortos y dinamicos en euskera para aplicaciones de transporte, industria o domotica donde se requiere sintesis rapida en CPU.
+- Audiolibros y podcast automatizados: sintesis por lotes de textos largos en euskera, dado el reducido tamano del modelo (0,1 GB) que permite procesar grandes volumenes con recursos modestos.
+- Educacion y aprendizaje de euskera: generacion de pronunciaciones de referencia a partir de texto, usando la salida fonetica IPA y el audio sintetizado como apoyo didactico.
+- Prototipado de interfaces conversacionales: despliegue rapido en entornos de desarrollo con phoonnx en Python para validar flujos de voz antes de invertir en soluciones comerciales.
 
 ## Benchmarks y rendimiento
 
@@ -57,36 +51,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; por el tamaño del repositorio (~0,1 GB) se espera un consumo de memoria reducido, apto para CPU.
-- GPU recomendadas: no disponible; al ser un modelo ONNX pequeño, no requiere GPU dedicada para funcionar.
-- Compatibilidad con GPU de consumo: previsiblemente sí, dado el tamaño reducido del modelo, aunque no se especifican modelos concretos.
-- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y ejecución mediante ONNX Runtime.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del repositorio (0,1 GB) se espera un consumo de memoria muy bajo, apto para CPU.
+- GPU recomendadas: no se especifican; al ser un modelo ONNX ligero puede ejecutarse en CPU y en GPU consumer de gama baja sin problemas.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con al menos unos cientos de MB de memoria libre, aunque no hay datos oficiales.
+- Opciones de despliegue: phoonnx (Python), plugin ovos-tts-plugin-phoonnx para OVOS, y ejecucion ONNX Runtime subyacente.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia, el modelo upstream HiTZ/TTS-eu_maider es la fuente original de este empaquetado, pero no se han publicado datos comparativos de rendimiento.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Idiomas |
+| Modelo | Arquitectura | Idioma | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| vits-eu_es-maider (este) | no disponible | no aplica | Apache 2.0 | ONNX | eu-ES |
-| HiTZ/TTS-eu_maider (upstream) | no disponible | no aplica | Apache 2.0 | no disponible | eu-ES |
-| Otros modelos VITS de Phoonnx | no disponible | no aplica | Apache 2.0 (según colección) | ONNX | varios |
+| vits-eu_es-maider (este modelo) | VITS | eu-ES | no aplica | Apache 2.0 | Hugging Face (Phoonnx) |
+| HiTZ/TTS-eu_maider | VITS | eu-ES | no aplica | Apache 2.0 (segun upstream) | Hugging Face (HiTZ) |
+| Otros VITS de la coleccion Phoonnx | VITS | varias lenguas | no aplica | variable | Hugging Face (Phoonnx) |
+
+No se dispone de datos de rendimiento comparativo (MOS, WER, latencia) en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta euskera (`eu-ES`); no está entrenado para otros idiomas.
-- No se dispone de información sobre sesgos de género, acento o dialecto en la voz generada.
-- Riesgo de alucinación no aplica en el sentido de modelos de lenguaje, pero la calidad de la síntesis puede degradarse con texto fuera de dominio, abreviaturas o símbolos no normalizados por scriptconv.
-- La entrada debe pasar por el fonemizador AhoTTS; un texto mal normalizado puede producir pronunciaciones incorrectas.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo upstream HiTZ/TTS-eu_maider y de las dependencias (scriptconv, phoonnx).
-- No se han publicado métricas de calidad (MOS, WER) ni benchmarks, lo que dificulta evaluar su rendimiento frente a alternativas.
-- El modelo está empaquetado para phoonnx; su uso fuera de esa librería requiere adaptar el pipeline ONNX y el front-end de fonemas.
+- Modelo de un solo hablante: no permite cambiar de voz ni clonar voces.
+- Limitado exclusivamente al euskera (eu-ES); no soporta otros idiomas ni code-switching.
+- Al ser un modelo TTS, puede presentar errores de pronunciacion en palabras extranas, siglas, numeros o nombres propios no cubiertos por el fonemizador AhoTTS.
+- No se dispone de informacion sobre sesgos acusticos, calidad subjetiva (MOS) ni robustez ante textos ruidosos.
+- Riesgo de artefactos o prosodia poco natural en frases muy largas o con puntuacion atipica, comun en arquitecturas VITS.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo upstream HiTZ/TTS-eu_maider y de las dependencias (scriptconv, AhoTTS) antes de produccion.
+- El modelo depende de la libreria phoonnx y del extra scriptconv[eu]; cambios en estas dependencias pueden afectar a la reproducibilidad.
+- No apto para tareas de comprension, razonamiento o generacion de texto: es unicamente un sintetizador de voz.
 
 ## Enlaces
 
-- [Hugging Face: Phoonnx/vits-eu_es-maider](https://huggingface.co/Phoonnx/vits-eu_es-maider)
-- [Modelo upstream: HiTZ/TTS-eu_maider](https://huggingface.co/HiTZ/TTS-eu_maider)
-- [Repositorio phoonnx](https://github.com/TigreGotico/phoonnx)
-- [Repositorio scriptconv](https://github.com/TigreGotico/scriptconv)
-- [Colección VITS de Phoonnx](https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65)
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-eu_es-maider
+- Modelo upstream: https://huggingface.co/HiTZ/TTS-eu_maider
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

@@ -19,8 +19,8 @@
     "music",
     "ace-step",
     "acentaur",
-    "base_model:ACE-Step/acestep-v15-xl-sft",
-    "base_model:adapter:ACE-Step/acestep-v15-xl-sft",
+    "base_model:ACE-Music/acestep-v15-xl-sft",
+    "base_model:adapter:ACE-Music/acestep-v15-xl-sft",
     "license:apache-2.0",
     "region:us"
   ],

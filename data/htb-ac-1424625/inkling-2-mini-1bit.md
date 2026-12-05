@@ -2,102 +2,90 @@
 
 ## Resumen
 
-Inkling 2 Mini es un modelo multimodal de tipo image-text-to-text desarrollado por Thinking Machines Lab, Inc. y publicado el 20 de noviembre de 2026 bajo licencia Apache 2.0. Acepta entradas de texto e imagen y genera texto, y está orientado a aplicaciones de tipo agéntico, asistentes de código, chatbots y sistemas de generación aumentada por recuperación (RAG). El checkpoint distribuido en Hugging Face bajo el identificador `htb-ac-1424625/Inkling-2-mini-1bit` es una variante cuantizada a 1 bit del modelo original alojado en `thinkingmachines/Inkling-2-Mini`.
+Inkling-2-mini-1bit es una cuantización de 1 bit del modelo multimodal Inkling 2 Mini, desarrollada por el usuario htb-ac-1424625. El modelo original, Inkling-2-Mini, pertenece a thinkingmachines y es un transformer de tipo mixto de expertos (MoE) que acepta entradas de imagen y texto y genera texto conversacional. Esta versión concreta se ha obtenido ejecutando el script `ungguf.py` sobre la cuantización GGUF de 1 bit publicada por Unsloth (variante UD-IQ1_S), reconvirtiendo el resultado a Safetensors para su uso con la librería transformers.
 
-La arquitectura es un transformer decoder-only con mezcla dispersa de expertos (MoE) y capas recurrentes ("looped"): 24 capas de pesos, de las cuales las 12 centrales se ejecutan tres veces con pesos compartidos, lo que da 48 aplicaciones de capa por token. El modelo tiene 26.400 millones de parámetros totales y 3.400 millones activos por token, que ascienden a 5.400 millones efectivos por token debido al bucle de capas. Emplea 128 expertos por capa con enrutamiento de 8 por token y una ventana de contexto de hasta 1.000.000 de tokens.
+El objetivo de esta ficha es ofrecer un modelo que, en teoría, quepa en una GPU de consumo manteniendo un rendimiento comparable al original. Con 15.240.673.280 parámetros totales y un repositorio de 15,5 GB, la cuantización reduce drásticamente el espacio de almacenamiento, aunque el formato de pesos resultante es Safetensors de 8 bits según las etiquetas del repositorio, lo que conviene tener en cuenta al planificar el despliegue.
 
-La relevancia de esta variante concreta radica en su empaquetado: el checkpoint original se distribuye en unos 20 GB con precisiones mixtas NVFP4 y MXFP8, y esta versión de 1 bit busca reducir aún más el peso para despliegue en hardware de consumo. La información pública disponible sobre esta variante cuantizada es muy limitada, por lo que varios datos técnicos se indican como no disponibles.
+Su relevancia actual radica en la posibilidad de ejecutar un modelo multimodal MoE de gran tamaño en hardware asequible, algo poco habitual en modelos de esta categoría. No obstante, la información pública disponible es muy limitada: no se detallan idiomas soportados, datos de entrenamiento ni resultados de benchmarks, por lo que muchas especificaciones deben marcarse como no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con MoE disperso y capas recurrentes (looped); vision transformer para imágenes |
-| Parametros totales | 26,4B |
-| Parametros activos | 3,4B por token (5,4B efectivos por token por el bucle de capas) |
-| Longitud de contexto | Hasta 1.000.000 de tokens |
-| Tipos de cuantizacion | Checkpoint original en NVFP4 y MXFP8; esta variante en 1 bit (detalles del esquema no disponibles) |
-| Idiomas soportados | Inglés y soporte multilingüe general (lista completa no disponible) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | No disponible para esta variante; el original se distribuye como checkpoint único de ~20 GB |
+| Arquitectura | Transformer MoE (mixture of experts) multimodal imagen-texto |
+| Parámetros totales | 15.240.673.280 |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | 1 bit (UD-IQ1_S reconvertido a Safetensors); etiqueta del repo: 8-bit, modelopt |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer autoregresivo multimodal con 24 capas de pesos. Las 12 capas centrales se ejecutan tres veces con pesos compartidos, de modo que cada token atraviesa 48 aplicaciones de capa. Cada capa enruta cada token a 8 de 128 expertos en las capas feed-forward de tipo MoE. La atención combina capas locales y globales. La modalidad de imagen se procesa mediante un vision transformer y se proyecta junto con el texto a un espacio oculto compartido que el decoder procesa conjuntamente.
+El modelo base es un transformer de mezcla de expertos (MoE) con capacidad multimodal de entrada imagen-texto y salida de texto, orientado a conversación. La cuantización aquí presentada parte del GGUF de Unsloth en formato UD-IQ1_S (1 bit) y se reconvierte a Safetensors mediante el script `ungguf.py`, de modo que el resultado es un checkpoint cargable con transformers. Las etiquetas del repositorio indican además 8-bit y modelopt, lo que sugiere que el proceso de conversión pudo aplicar alguna forma de cuantización adicional o de empaquetado de pesos.
 
-El entrenamiento utilizó datos de texto, imagen y vídeo de fuentes públicas, de terceros, generados internamente y sintéticos o aumentados. El proceso de curación incluye limpieza, deduplicación y filtrado para eliminar datos de baja calidad y para objetivos de seguridad. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo original pasó por RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal. Todo lo relativo al entrenamiento del modelo original debe consultarse en la model card de thinkingmachines/Inkling-2-Mini, que no forma parte de la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto e instrucciones conversacionales multi-turno.
-- Comprensión de imágenes: entrada de cualquier imagen basada en píxeles, con rendimiento óptimo entre 40 px y 4096 px por dimensión.
-- Razonamiento multimodal conjunto sobre texto e imagen en un espacio oculto compartido.
-- Soporte para múltiples lenguajes de programación según la model card.
-- Uso previsto en sistemas agénticos y de tool-use, asistentes de código, chatbots y RAG.
-- Soporte multilingüe general, con inglés como idioma principal.
-- Capacidad de fine-tuning posterior mediante las plataformas Miles y SkyRL, y de ajuste vía Tinker.
+- Generación de texto conversacional multi-turno.
+- Comprensión de imágenes combinadas con texto (pipeline image-text-to-text).
+- Razonamiento multimodal a partir de entradas visuales y textuales.
+- Arquitectura MoE, que activa solo una fracción de los expertos por token (el número exacto de parámetros activos no está disponible).
+- Compatibilidad con endpoints (etiqueta endpoints_compatible), lo que facilita su despliegue como servicio.
+- Soporte de tool calling y function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo thinking, audio): no disponible.
 
 ## Casos de uso
 
-- Asistentes de código en producción: el modelo puede integrarse en pipelines de revisión y generación de código, apoyándose en su soporte para múltiples lenguajes de programación y su uso previsto en asistentes de código.
-- Sistemas agénticos con tool calling: su orientación explícita a sistemas de tool-use permite construir agentes que encadenen llamadas a herramientas y razonamiento multi-paso.
-- RAG sobre documentación extensa: con una ventana de hasta 1M tokens, puede ingerir grandes volúmenes de contexto recuperado y responder preguntas con fundamento documental.
-- Análisis de documentos con imágenes: al aceptar texto e imagen, es adecuado para extraer información de capturas, diagramas o páginas escaneadas junto a su texto asociado.
-- Chatbots de atención al cliente multi-turno: la ventana de contexto larga permite mantener historiales extensos sin truncar.
-- Despliegue en hardware de consumo: el empaquetado de 1 bit y el tamaño compacto del checkpoint original permiten inferencia local en Apple Silicon con 32 GB o más, y en GPUs con 32 GB o más de VRAM.
-- Prototipado e investigación con fine-tuning: acceso mediante Tinker, Miles y SkyRL para ajuste supervisado y RL.
+- Asistente conversacional multimodal en local: el modelo puede mantener diálogos multi-turno combinando texto e imágenes, y su cuantización de 1 bit permite ejecutarlo en una GPU de consumo, lo que resulta útil para prototipos y demos sin infraestructura en la nube.
+- Descripción y análisis de imágenes en entornos con recursos limitados: gracias a su naturaleza image-text-to-text, puede generar descripciones o responder preguntas sobre capturas, diagramas o fotografías en un portátil con GPU dedicada.
+- Investigación sobre cuantización extrema: sirve como caso de estudio para evaluar cómo afecta una cuantización de 1 bit al rendimiento de un MoE multimodal, comparándolo con el modelo original.
+- Prototipado de aplicaciones de accesibilidad: conversión de contenido visual en texto explicativo para usuarios con discapacidad visual, desplegando el modelo en hardware asequible.
+- Evaluación de pipelines de conversión GGUF a Safetensors: el script `ungguf.py` y el checkpoint resultante permiten probar flujos de reconversión y validar la compatibilidad con transformers.
+- Docencia y experimentación académica: al caber en una GPU de consumo, facilita prácticas sobre modelos MoE multimodales sin necesidad de clústeres.
+- Pruebas de integración con endpoints compatibles: la etiqueta endpoints_compatible permite desplegarlo tras una API y validar aplicaciones cliente en entornos de desarrollo.
 
 ## Benchmarks y rendimiento
 
-La model card original incluye una tabla de evaluaciones comparativa con Gemma 4 31B, Muse Glimmer, Qwen3.8-27B y Nemotron 3.5 Super VL, pero los valores numéricos no están disponibles en la información proporcionada. No se han publicado resultados de benchmarks verificables en la información disponible para esta variante cuantizada a 1 bit.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Checkpoint original: ~20 GB en NVFP4 y MXFP8, según la model card.
-- VRAM estimada para esta variante de 1 bit: no disponible de forma explícita; por el tamaño del original, se espera que quepa en configuraciones de 32 GB o menos, pero el dato no está confirmado.
-- Hardware soportado oficialmente para el original: 1x NVIDIA DGX Spark; Apple Silicon con 32 GB o más (MacBook, Mac mini, Mac Studio); otras GPUs con 32 GB o más de VRAM recomendados.
-- Cabe en GPU de consumo: previsiblemente sí en modelos con 24-32 GB de VRAM (por ejemplo, RTX 4090 con 24 GB), aunque no está confirmado para esta variante.
-- Frameworks de despliegue: Hugging Face Transformers, SGLang, vLLM, TokenSpeed, NVIDIA Dynamo, Unsloth (incluye GGUF cuantizados), llama.cpp (GGUF), Llama App, Ollama y Exo Labs en Apple Silicon.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repositorio ocupa 15,5 GB, por lo que se necesita al menos esa cantidad de memoria para cargar los pesos; con overhead de activaciones y contexto, se recomienda un mínimo de 16-24 GB de VRAM.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A100 (40/80 GB) o H100 para mayor holgura y throughput.
+- Cabe en GPU de consumo: sí, en modelos con 24 GB o más (RTX 3090, RTX 4090); en GPUs de 16 GB puede ser ajustado y requerir técnicas de offloading.
+- Opciones de despliegue: transformers (formato nativo safetensors), llama.cpp u Ollama a partir del GGUF original de Unsloth, y servidores compatibles con endpoints.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Inkling 2 Mini (esta variante) | 26,4B totales / 3,4B activos | 1M tokens | Apache 2.0 | Pesos abiertos en Hugging Face |
-| Gemma 4 31B | 31B (no confirmado) | No disponible | No disponible | Referenciado en la model card |
-| Qwen3.8-27B | 27B (no confirmado) | No disponible | No disponible | Referenciado en la model card |
-| Nemotron 3.5 Super VL | No disponible | No disponible | No disponible | Referenciado en la model card |
-| Muse Glimmer | No disponible | No disponible | No disponible | Referenciado en la model card |
+| Inkling-2-mini-1bit | 15.240.673.280 | no disponible | apache-2.0 | Hugging Face (htb-ac-1424625) |
+| Inkling-2-Mini (original) | no disponible | no disponible | no disponible | Hugging Face (thinkingmachines) |
+| Inkling-2-Mini-GGUF (Unsloth) | no disponible | no disponible | no disponible | Hugging Face (unsloth) |
 
-Los datos de rendimiento comparativo no están disponibles en la información proporcionada; la model card solo referencia estos modelos como términos de comparación sin valores numéricos accesibles.
+No se dispone de datos de rendimiento ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que la comparación se limita a disponibilidad y licencia.
 
 ## Limitaciones y advertencias
 
-- Esta variante concreta está cuantizada a 1 bit; la cuantización agresiva puede degradar la calidad de generación y la fidelidad multimodal respecto al checkpoint original, aunque no se han publicado evaluaciones que lo cuantifiquen.
-- La información pública sobre esta variante es mínima: no hay descargas ni likes, y no se detallan el esquema exacto de cuantización ni los resultados de evaluación.
-- Riesgo de alucinación inherente a los modelos generativos; no se documentan medidas específicas de mitigación para esta variante.
-- Sesgos: no se documentan sesgos conocidos ni evaluaciones de sesgo en la información disponible.
-- Idiomas: el soporte multilingüe se describe de forma genérica; el rendimiento fuera del inglés no está cuantificado.
-- Licencia Apache 2.0 permite uso comercial, pero la model card remite a una Política de Uso Aceptable del modelo que puede imponer restricciones adicionales.
-- El uso previsto excluye explícitamente aplicaciones no contempladas en la política del proveedor; conviene revisarla antes de producción.
-- No se especifican limitaciones de contexto específicas más allá del máximo de 1M tokens.
+- La cuantización de 1 bit puede degradar la calidad de las respuestas respecto al modelo original; no hay benchmarks que cuantifiquen esa pérdida.
+- El proceso de reconversión GGUF a Safetensors mediante `ungguf.py` es experimental y puede introducir inconsistencias en los pesos.
+- No se documentan sesgos conocidos, pero al no haber información sobre los datos de entrenamiento no es posible evaluarlos.
+- Riesgo de alucinación inherente a los modelos generativos, sin datos específicos sobre su magnitud en esta cuantización.
+- Idiomas soportados no disponibles: no se puede garantizar un buen rendimiento en castellano.
+- Longitud de contexto no disponible, lo que impide planificar casos de uso con documentos largos.
+- Aunque la licencia es apache-2.0, conviene verificar la licencia del modelo original y del GGUF de Unsloth antes de un uso comercial en producción.
+- El número de descargas (146) y de likes (0) es bajo, lo que sugiere poca validación por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face (esta variante): https://huggingface.co/htb-ac-1424625/Inkling-2-mini-1bit
-- Hugging Face (modelo original): https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Blog de Hugging Face: https://hf.co/blog/inkling2mini
-- Playground de Tinker: https://tinker.thinkingmachines.ai/playground
-- Tinker Cookbook: https://github.com/thinking-machines-lab/tinker-cookbook
-- Paquete tml-renderers: https://pypi.org/project/tml-renderers/
-- Receta de SGLang: https://docs.sglang.io/cookbook/autoregressive/ThinkingMachines/Inkling-2-Mini
-- Receta de vLLM: https://recipes.vllm.ai/thinkingmachines/Inkling-2-Mini
-- TokenSpeed: https://lightseek.org/tokenspeed/recipes/models#inkling-2-mini
-- Unsloth: https://unsloth.ai/docs/inkling-2-mini
-- Llama App: https://llama.app/
-- Ollama: https://ollama.com/library/inkling-2-mini
-- Miles: https://miles.radixark.com/docs/models/thinkingmachines/inkling-2-mini
-- SkyRL: https://docs.skyrl.ai/docs/models/inkling2
-- Política de uso aceptable: https://thinkingmachines.ai/model-acceptable-use-policy/
+- Modelo en Hugging Face: https://huggingface.co/htb-ac-1424625/Inkling-2-mini-1bit
+- Modelo original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- GGUF de Unsloth: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/blob/main/Inkling-2-Mini-UD-IQ1_S.gguf
+- Script de conversión: https://huggingface.co/htb-ac-1424625/Inkling-2-mini-1bit/blob/main/ungguf.py
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

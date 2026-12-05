@@ -2,81 +2,85 @@
 
 ## Resumen
 
-RONOM es un modelo de aprendizaje automatico orientado a la resolucion de ecuaciones en derivadas parciales, concretamente la ecuacion de Burgers viscosa unidimensional. Lo desarrolla OneScience-Group, un grupo de investigacion centrado en aplicaciones cientificas de IA, y se distribuye como un paquete reproducible que incluye codigo de modelo, configuracion, scripts de entrenamiento e inferencia, y un checkpoint entrenado (`weight/best_model.pth`). Su proposito es servir como referencia reproducible para experimentos de generalizacion de entrada en el contexto de operadores neuronales aplicados a dinamica de fluidos.
+RONOM es un modelo de aprendizaje cientifico orientado a la resolucion de ecuaciones en derivadas parciales (PDE), concretamente a la generalizacion de entrada en la ecuacion de Burgers viscosa unidimensional. Lo desarrolla OneScience-Group como paquete reproducible del experimento descrito en el articulo arXiv:2507.12814. No es un modelo de lenguaje: combina un codificador convolucional de orden reducido, un Neural ODE en espacio latente y un decodificador, con integracion RK4 de paso fijo.
 
-El modelo se enmarca en la linea de trabajo de los operadores neuronales (neural operators), una familia de arquitecturas disenadas para aprender mapeos entre espacios funcionales, a diferencia de las redes neuronales convencionales que aprenden mapeos entre vectores de dimension finita. RONOM se evalua sobre un conjunto de 1.000 trayectorias de la ecuacion de Burgers con 1.025 puntos espaciales y 101 pasos temporales, con una division de 600 trayectorias de entrenamiento, 200 de validacion y 200 de prueba.
+El modelo trabaja sobre mallas de 33 puntos espaciales y 11 puntos temporales, con cuatro canales latentes. Se entrena sobre 1.000 trayectorias simuladas de la ecuacion de Burgers (600 de entrenamiento, 200 de validacion y 200 de test) y su objetivo es predecir la evolucion temporal del campo a partir de una condicion de entrada, evaluando la capacidad de generalizacion ante condiciones no vistas.
 
-La relevancia de este paquete es fundamentalmente metodologica: proporciona un punto de partida reproducible con un RMSE de prueba de 0,00170540, comparable al 0,00134 reportado en la Tabla 1(a) del paper asociado. No obstante, la informacion publica disponible es muy limitada en cuanto a arquitectura detallada, numero de parametros y regimen de entrenamiento, por lo que muchos apartados de esta ficha se marcan como no disponibles.
+Es relevante para investigadores en dinamica de fluidos computacional y surrogate modeling que necesiten un punto de partida reproducible y ligero (checkpoint de 0,0 GB, formato PyTorch) para experimentar con modelos de orden reducido combinados con Neural ODEs. El paquete incluye codigo, configuracion, scripts de entrenamiento, inferencia y visualizacion, resultados registrados y el checkpoint seleccionado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (operador neuronal para EDPs; detalles no especificados en la model card) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje; la entrada es una malla de 1.025 puntos espaciales) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (metadatos de la model card); el modelo no procesa lenguaje natural |
-| Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`best_model.pth`) |
+| Arquitectura | Codificador convolucional de orden reducido + Neural ODE en espacio latente + decodificador (integracion RK4 de paso fijo) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; ventana fija de 33 puntos espaciales x 11 puntos temporales |
+| Tipos de cuantizacion | no disponible (checkpoint en precision nativa PyTorch) |
+| Idiomas soportados | en (solo metadatos y documentacion; el modelo no procesa lenguaje) |
+| Licencia | apache-2.0 |
+| Formato de pesos | .pth (PyTorch, `weight/best_model.pth`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo. Por el nombre del paquete (RONOM) y el contexto de la tarea (resolucion de la ecuacion de Burgers viscosa 1D), se trata de un operador neuronal, pero no se especifica si es un Fourier Neural Operator (FNO), un DeepONet, un modelo basado en transformers o una variante hibrida. Tampoco se documenta el numero de capas, dimensiones ocultas ni mecanismos de atencion o convolucion espectral.
+RONOM sigue un esquema de modelado de orden reducido para PDEs: un codificador convolucional comprime el campo de entrada a un espacio latente de cuatro canales, un Neural ODE evoluciona ese estado latente en el tiempo mediante integracion RK4 de paso fijo y un decodificador reconstruye el campo fisico en la malla de salida. La configuracion del experimento fija 33 puntos espaciales, 11 puntos temporales y cuatro canales latentes.
 
-El entrenamiento se realizo una unica vez sobre el conjunto de datos OneScience/RONOM-Burgers, que contiene 1.000 trayectorias con entrada de forma [1000, 1025] y salida de forma [1000, 101, 1025], con `tspan` [1, 101] y precision float64. La division es de 600 trayectorias para entrenamiento, 200 para validacion y 200 para prueba. No se especifica el numero de tokens (no aplica), la composicion exacta del dataset mas alla de las trayectorias, ni si se emplearon tecnicas de RLHF, DPO o similares. El autor advierte explicitamente que los numeros reportados corresponden a una unica ejecucion y no garantizan resultados en reentrenamientos.
+El entrenamiento se realizo durante 5.000 epocas sobre las primeras 600 trayectorias del dataset Burgers.mat (1.000 trayectorias en total, formato float64, entrada [1000,1025] y salida [1000,101,1025]). Las 200 trayectorias siguientes se usaron para validacion y las 200 finales como test independiente. No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion, algo esperable al no tratarse de un modelo generativo de lenguaje.
 
 ## Capacidades
 
-- Prediccion de la evolucion temporal de la ecuacion de Burgers viscosa unidimensional sobre una malla de 1.025 puntos espaciales y 101 pasos temporales.
-- Generalizacion de entrada: el experimento principal evalua la capacidad del modelo de generalizar a condiciones de entrada no vistas durante el entrenamiento.
-- Inferencia reproducible: se incluyen scripts (`scripts/inference.py`, `scripts/result.py`) para generar y visualizar resultados.
-- Entrenamiento reproducible: se incluye `scripts/train.py` y `config/config.yaml` para reentrenar el modelo con los mismos hiperparametros.
-- Visualizacion de resultados: scripts de postprocesado y generacion de graficas.
-- No se documentan capacidades de generacion de texto, codigo, matematicas simbolicas, vision, audio, tool calling ni razonamiento multi-paso.
+- Prediccion de la evolucion temporal de la ecuacion de Burgers viscosa 1D sobre una malla fija de 33 x 11 puntos.
+- Generalizacion a condiciones de entrada no vistas dentro del regimen del experimento.
+- Modelado de orden reducido en espacio latente con dinamica continua via Neural ODE.
+- Integracion temporal determinista con RK4 de paso fijo.
+- Entrenamiento e inferencia reproducibles mediante scripts incluidos (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`).
+- Visualizacion de resultados y metricas registradas en `results/`.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Reproduccion de experimentos cientificos: el paquete permite replicar el experimento de generalizacion de entrada de la ecuacion de Burgers con un RMSE de prueba de 0,00170540, util para validar resultados de un paper o comparar implementaciones.
-- Benchmark de operadores neuronales: sirve como referencia base para comparar nuevas arquitecturas de operadores neuronales sobre un problema estandar de dinamica de fluidos.
-- Docencia en ML cientifico: el paquete incluye datos, configuracion, entrenamiento e inferencia, lo que facilita su uso en cursos o talleres sobre operadores neuronales y EDPs.
-- Prototipado de simulaciones de fluidos: permite explorar la sustitucion de simuladores numericos costosos por un modelo aprendido en un regimen 1D controlado.
-- Investigacion en generalizacion: el diseno del experimento (600/200/200) permite estudiar el comportamiento del modelo ante condiciones de entrada fuera de distribucion.
-- Desarrollo de pipelines de inferencia cientifica: los scripts de inferencia y visualizacion pueden integrarse en flujos de postprocesado y analisis de resultados.
+- Investigacion en surrogate modeling de PDEs: usar el checkpoint y los scripts como linea base reproducible para comparar variantes de codificadores, dimensión latente o integradores temporales en la ecuacion de Burgers.
+- Validacion de tecnicas de orden reducido: el paquete permite aislar el efecto del Neural ODE latente frente a alternativas como autoencoders puramente convolucionales o modelos puramente fisicos.
+- Docencia y formacion: el experimento es lo bastante pequeno (33 x 11 puntos, 1.000 trayectorias) para ejecutarse en un nodo con GPU/DCU modesto y servir como ejemplo didactico de pipelines scientific machine learning.
+- Reproducibilidad de articulos: el paquete incluye configuracion, resultados y checkpoint, lo que facilita verificar las cifras del articulo (RMSE de test 0,00170540 frente a 0,00134 reportado).
+- Prototipado de control y asimilacion de datos: la dinamica latente aprendida puede emplearse como emulador rapido de la PDE en bucles de optimizacion o estimacion de estado donde una simulacion numerica completa seria demasiado costosa.
+- Benchmarking de infraestructura cientifica: sirve para validar entornos PyTorch en clusters GPU/DCU y flujos de descarga de datasets via ModelScope antes de escalar a experimentos mayores.
 
 ## Benchmarks y rendimiento
 
-| Metrica | RONOM (checkpoint incluido) | Paper, Tabla 1(a) |
-|---|---|---|
-| RMSE en trayectorias de prueba | 0,00170540 | 0,00134 |
+| Metrica | RONOM (checkpoint publicado) | Articulo (tabla 1(a)) | Diferencia |
+|---|---|---|---|
+| RMSE medio en test | 0,00170540 | 0,00134 | +27,3% |
+| Error L2 relativo medio | 0,00986709 | no disponible | no disponible |
 
-No se han publicado resultados adicionales de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el modelo no es un modelo de lenguaje y no se evalua en esas tareas.
+No se han publicado en la informacion disponible resultados de benchmarks tipo MMLU, HumanEval o GSM8K, que no aplican a este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se especifica el tamano del modelo ni el numero de parametros).
-- GPU recomendadas: no disponible; el autor indica que para entrenamiento se requiere un entorno PyTorch con acelerador, sin especificar modelo concreto.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ejecucion directa con PyTorch (`scripts/inference.py`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible; el checkpoint ocupa 0,0 GB y la malla de entrada es de 33 x 11 puntos, por lo que la huella es muy reducida y probablemente inferior a 1 GB en inferencia.
+- GPU recomendadas: cualquier GPU o DCU con soporte para la build de PyTorch utilizada; el autor menciona nodos GPU/DCU asignados para reentrenamiento, sin especificar modelos.
+- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU consumer moderna con PyTorch compatible, dado el tamano del modelo y de la malla.
+- Opciones de despliegue: scripts PyTorch nativos (`scripts/inference.py`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros operadores neuronales (FNO, DeepONet, PINN, etc.) ni con modelos de la misma categoria, y no se dispone de datos de parametros, contexto o rendimiento de alternativas en la documentacion facilitada.
+No se dispone en la informacion proporcionada de datos sobre modelos comparables de surrogate modeling de PDEs (parametros, contexto, rendimiento o licencia) para construir una comparativa fiable. Se indica por tanto: no disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo se entreno una sola vez; el autor advierte que los numeros reportados no garantizan resultados en otra ejecucion.
-- Ambito muy restringido: solo la ecuacion de Burgers viscosa 1D con la malla y el rango temporal especificados; no es un modelo generalista.
-- No se documenta la arquitectura interna, el numero de parametros ni el regimen de entrenamiento, lo que dificulta la evaluacion tecnica independiente.
-- No se han publicado analisis de sesgos, alucinacion o robustez fuera de distribucion mas alla del experimento de generalizacion de entrada.
-- Licencia Apache 2.0 para el codigo, pero el autor advierte que la licencia del dataset no debe inferirse de la licencia del codigo; debe consultarse la pagina del dataset.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- No apto para tareas de lenguaje natural, codigo, vision ni agentes.
+- Ambito restringido: solo resuelve la ecuacion de Burgers viscosa 1D en la configuracion del experimento (33 puntos espaciales, 11 temporales); no es un solver general de PDEs.
+- Rendimiento inferior al del articulo: el RMSE de test es un 27,3% superior al reportado (0,00170540 frente a 0,00134), por lo que debe tomarse como reproduccion aproximada y no como cifra de referencia.
+- Variabilidad entre ejecuciones: el autor advierte que el checkpoint procede de una ejecucion concreta y otra ejecucion puede diferir.
+- Dependencia de dataset externo: la inferencia y el reentrenamiento requieren descargar Burgers.mat desde ModelScope o Zenodo; el repositorio de Hugging Face no incluye los datos.
+- Licencia: el codigo y el modelo usan apache-2.0, pero los terminos de redistribucion del dataset no deben inferirse de la licencia del codigo.
+- Sin soporte de lenguaje: no debe emplearse para tareas de NLP, agentes, tool calling ni generacion de texto.
+- Sin documentacion sobre sesgos, alucinacion o robustez fuera del regimen de entrenamiento; la extrapolacion a condiciones fisicas distintas de las del dataset no esta validada en la informacion disponible.
+- Los scripts Slurm especificos del cluster original requieren adaptacion fuera de el.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OneScience-Group/RONOM
+- Modelo en Hugging Face: https://huggingface.co/OneScience-Group/RONOM
+- Articulo: https://arxiv.org/abs/2507.12814
 - Dataset en ModelScope: https://www.modelscope.cn/datasets/OneScience/RONOM-Burgers
-- Procedencia de datos (Zenodo): https://zenodo.org/records/21451819
+- Dataset original en Zenodo: https://zenodo.org/records/21451819

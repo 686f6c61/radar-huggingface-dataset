@@ -2,93 +2,93 @@
 
 ## Resumen
 
-`timmyboy26/gemma-3-12b-it-qat-q4_0-gguf` es una réplica no modificada de una selección de ficheros del repositorio oficial `google/gemma-3-12b-it-qat-q4_0-gguf`, publicado por el usuario timmyboy26 para su uso dentro de la aplicación LLM Hub. No se trata de un modelo nuevo ni de un ajuste fino: es una redistribución de los pesos cuantizados de Gemma 3 12B en su variante instruct (it) sometida a Quantization-Aware Training (QAT) con cuantización Q4_0 y empaquetada en formato GGUF.
+Este repositorio contiene una copia sin modificar de los ficheros del modelo `google/gemma-3-12b-it-qat-q4_0-gguf`, alojada por el usuario timmyboy26 para su uso en la aplicacion LLM Hub. Se trata de la version cuantizada en formato GGUF del modelo Gemma 3 12B en su variante instruction-tuned (it) y con Quantization-Aware Training (QAT) a 4 bits, publicada originalmente por Google. El repositorio no anade ninguna modificacion tecnica sobre el original: es un espejo de ficheros seleccionados de la revision `7929e34ac7c459bbfd1f38d7358e6839f204578b`.
 
-El modelo subyacente es Gemma 3 12B, un transformer decoder-only denso de Google DeepMind con 11.765.788.416 parámetros, diseñado para generación de texto, razonamiento, código y conversación multilingüe. La variante QAT Q4_0 reduce el peso del repositorio a unos 8,9 GB, lo que permite su despliegue en GPUs de consumo y en CPU mediante llama.cpp y derivados.
+Gemma 3 es la tercera generacion de la familia de modelos abiertos de Google, disenada para tareas conversacionales, razonamiento, generacion de codigo y comprension multimodal (texto e imagen en las variantes que lo soportan). La variante de 12B de parametros ofrece un equilibrio entre capacidad y coste de inferencia, y la version QAT q4_0 reduce el peso del modelo a aproximadamente 8,9 GB en disco, lo que facilita su despliegue en hardware de consumo.
 
-Su relevancia práctica es la de ofrecer una copia espejo del checkpoint oficial con licencia Gemma, útil cuando el repositorio original no está accesible desde el entorno de despliegue. El repositorio no incluye documentación técnica propia, ni datos de benchmarks, ni información sobre idiomas o pipeline; toda la información técnica debe referenciarse al modelo base de Google.
+La relevancia de esta ficha radica en que el modelo base (Gemma 3 12B) es uno de los modelos abiertos de referencia de 2025-2026, y la cuantizacion QAT oficial de Google preserva buena parte de la calidad del modelo en precision completa mientras reduce drasticamente los requisitos de memoria. Este repositorio concreto es un espejo comunitario, por lo que para produccion conviene referenciar el repositorio oficial de Google.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Gemma 3), según modelo base |
-| Parametros totales | 11.765.788.416 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (referirse a la model card de google/gemma-3-12b-it) |
-| Tipos de cuantizacion | Q4_0 (QAT), formato GGUF |
-| Idiomas soportados | no disponibles en la informacion proporcionada |
-| Licencia | Gemma Terms of Use (license: gemma) |
+| Arquitectura | Transformer decoder-only (familia Gemma 3), no disponible el detalle exacto en la informacion proporcionada |
+| Parametros totales | 11.765.788.416 (11,77 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_0 con Quantization-Aware Training (QAT), formato GGUF |
+| Idiomas soportados | No disponibles en la informacion proporcionada |
+| Licencia | Gemma Terms of Use |
 | Formato de pesos | GGUF |
 | Tamano del repositorio | 8,9 GB |
-| Pipeline | no disponible |
-| Revision del modelo base | 7929e34ac7c459bbfd1f38d7358e6839f204578b |
-| Descargas / likes | 0 / 0 |
+| Modelo base | google/gemma-3-12b-it-qat-q4_0-gguf |
+| Revision base | 7929e34ac7c459bbfd1f38d7358e6839f204578b |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde al modelo base `google/gemma-3-12b-it-qat-q4_0-gguf`: un transformer decoder-only denso de la familia Gemma 3, con aproximadamente 11,77 mil millones de parámetros. La variante "it" indica ajuste por instrucciones y la variante "qat" indica que el checkpoint se ha entrenado con Quantization-Aware Training para que la cuantización Q4_0 degrade lo mínimo posible la calidad respecto al modelo en precisión completa.
+La informacion proporcionada no detalla la arquitectura interna mas alla de la pertenencia a la familia Gemma 3 y de que se trata de un modelo decoder-only instruction-tuned. El modelo base emplea Quantization-Aware Training (QAT): durante el entrenamiento se simula la cuantizacion a 4 bits para que los pesos aprendan a ser robustos frente a la perdida de precision, de modo que la version q4_0 resultante conserva mas calidad que una cuantizacion post-entrenamiento equivalente. El resultado se serializa en formato GGUF, el formato nativo de llama.cpp y de los runners compatibles.
 
-Este repositorio concreto no aporta información sobre el corpus de entrenamiento, el número de tokens, la composición del dataset, ni sobre el uso de RLHF, DPO u otras técnicas de alineación. Tampoco documenta innovaciones técnicas propias: es una copia de ficheros del repositorio oficial de Google. Cualquier detalle sobre datos de entrenamiento o metodología debe consultarse en la documentación oficial de Gemma 3 publicada por Google DeepMind.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO mas alla del ajuste de instrucciones implicito en la variante "it". Tampoco se detalla si esta variante de 12B incorpora vision, aunque la familia Gemma 3 incluye capacidades multimodales en algunas de sus variantes; para este repositorio concreto no hay confirmacion en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en modo instruct, heredadas del modelo base Gemma 3 12B IT.
-- Razonamiento y resolución de problemas de complejidad media, según las capacidades documentadas por Google para Gemma 3 12B.
-- Generación de código y tareas de matemáticas, dentro del perfil del modelo base.
-- Capacidades multilingües: no detalladas en la información proporcionada; consultar la model card oficial.
-- Soporte de tool calling y function calling: no confirmado en la información disponible para este repositorio; verificar en la documentación de Gemma 3.
-- Capacidades multimodales (visión): no confirmadas en este repositorio; la variante y los ficheros incluidos pueden no cubrir el proyector visual.
-- Modo "thinking" o razonamiento extendido: no disponible en la información proporcionada.
+- Generacion de texto conversacional multi-turno (pipeline etiquetado como "conversational").
+- Ajuste de instrucciones (instruction-tuned), orientado a seguir indicaciones del usuario.
+- Razonamiento y generacion de codigo, segun las capacidades declaradas de la familia Gemma 3; no hay detalle especifico en la informacion proporcionada.
+- Soporte de tool calling / function calling: no confirmado en la informacion disponible para esta variante.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
+- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que sugiere despliegue via servicios de inferencia compatibles con la API de Hugging Face.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con GPU de consumo: el GGUF Q4_0 de 8,9 GB permite ejecutar el modelo con llama.cpp u Ollama en GPUs con 12-16 GB de VRAM, sin depender de servicios en la nube.
-- Asistente conversacional en aplicaciones de escritorio: la aplicación LLM Hub, para la que se publica esta copia, puede cargar el GGUF y ofrecer chat multi-turno con contexto gestionado por el runtime.
-- Prototipado de pipelines RAG en local: al ser un modelo instruct de 12B, sirve para generar respuestas sobre documentos recuperados en entornos sin conectividad o con requisitos de privacidad.
-- Evaluación comparativa de cuantizaciones: útil para medir la pérdida de calidad de QAT Q4_0 frente a otras cuantizaciones (Q5_K_M, Q8_0) del mismo modelo base en tareas concretas.
-- Generación de código asistida en IDE con backend local: integrable mediante servidores compatibles con la API de OpenAI (llama.cpp server, Ollama) para autocompletado y explicación de fragmentos.
-- Fine-tuning ligero o LoRA sobre el modelo base: aunque este repositorio es solo de inferencia, sirve como referencia de pesos para experimentar con adaptadores sobre la variante QAT.
-- Reproducibilidad de experimentos: al fijar la revisión `7929e34...` del repositorio oficial, permite replicar resultados con un checkpoint inmutable.
+- Asistente conversacional local: al ser un GGUF de ~8,9 GB, puede ejecutarse en un portatil con GPU de consumo o incluso en CPU con llama.cpp, ofreciendo un chatbot privado sin dependencia de la nube.
+- Generacion de codigo en entornos sin conexion: la variante instruction-tuned permite autocompletar y explicar codigo en un IDE local, con la ventaja de que no se envian datos a terceros.
+- Prototipado rapido de aplicaciones LLM: la compatibilidad con endpoints y con runners GGUF (llama.cpp, Ollama) permite integrar el modelo en un backend de pruebas en minutos.
+- Procesamiento por lotes de documentos: con 12B de parametros y cuantizacion QAT, se puede ejecutar en una sola GPU de 16-24 GB para resumir, clasificar o extraer informacion de lotes de texto.
+- Educacion e investigacion: sirve como modelo de referencia abierto para experimentos de evaluacion de cuantizacion, comparando la calidad de la version QAT q4_0 frente al modelo en BF16.
+- Despliegue en dispositivos con memoria limitada: el formato GGUF y la cuantizacion a 4 bits permiten ejecutarlo en GPUs consumer como RTX 3060 de 12 GB o superiores, algo inviable con el modelo en precision completa.
+- Fine-tuning ligero sobre la base: aunque el repositorio es de inferencia, el modelo base puede servir de punto de partida para adaptaciones con LoRA en tareas de dominio especifico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas propias ni comparaciones; para datos de rendimiento debe consultarse la documentación oficial de Gemma 3 12B publicada por Google DeepMind.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 7-9 GB con Q4_0 para los pesos, más overhead de contexto KV; en la práctica, 10-12 GB de VRAM para contextos moderados.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070/4080, RTX 4090, A100 y H100 para despliegues con mayor concurrencia.
-- Cabe en GPU de consumo: sí, en tarjetas con 12 GB o más de VRAM; en 8 GB puede requerir offloading parcial a CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y servidores compatibles con la API de OpenAI basados en llama.cpp. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones; requieren conversión a safetensors.
-- Latencia y throughput: no disponibles en la información proporcionada; dependerán del hardware, del backend y de la longitud de contexto.
+- VRAM estimada para inferencia: el fichero GGUF ocupa 8,9 GB; se recomienda al menos 10-12 GB de VRAM para cargar el modelo completo en GPU con contexto moderado, o ~10 GB de RAM si se ejecuta en CPU.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080, RTX 4090, A100, H100. Cualquier GPU con 12 GB o mas puede alojar el modelo; con 16 GB o mas se dispone de margen para contextos largos.
+- Cabe en GPU de consumo: si, en modelos con 12 GB o mas de VRAM; en GPUs de 8 GB seria necesario descargar capas a CPU (offloading parcial).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con la API de Hugging Face (tag `endpoints_compatible`). vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requeririan conversion a safetensors.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| timmyboy26/gemma-3-12b-it-qat-q4_0-gguf | 11,77 B | no disponible | GGUF Q4_0 | Gemma Terms of Use | Copia espejo del checkpoint oficial QAT |
-| google/gemma-3-12b-it-qat-q4_0-gguf | 11,77 B | no disponible en la informacion | GGUF Q4_0 | Gemma Terms of Use | Repositorio oficial de origen |
-| google/gemma-3-12b-it | 11,77 B | no disponible en la informacion | safetensors | Gemma Terms of Use | Variante instruct sin cuantizar |
-| Mistral 12B / alternativas densas de tamano similar | ~12 B | no disponible en la informacion | safetensors, GGUF | variable | Comparación no verificada en la información disponible |
+| gemma-3-12b-it-qat-q4_0-gguf (este repo) | 11,77 B | No disponible | GGUF q4_0 | Gemma Terms | Espejo comunitario |
+| google/gemma-3-12b-it-qat-q4_0-gguf (original) | 11,77 B | No disponible | GGUF q4_0 | Gemma Terms | Repositorio oficial de Google |
+| Gemma 3 12B en BF16 (referencia) | 11,77 B | No disponible | safetensors | Gemma Terms | Repositorio oficial de Google |
+| Otros modelos abiertos de ~12B (p. ej. variantes de Llama o Mistral) | ~7-13 B | Variable | safetensors/GGUF | Variable | Segun cada modelo |
 
-No se dispone de datos de benchmarks para establecer una comparación cuantitativa con alternativas; la comparativa se limita a parámetros, formato y licencia.
+La comparativa detallada con alternativas de la misma categoria no esta disponible en la informacion proporcionada; los datos de contexto y rendimiento de los modelos comparados no se han facilitado.
 
 ## Limitaciones y advertencias
 
-- Es una copia no modificada: no aporta mejoras, ajustes ni correcciones respecto al repositorio oficial de Google.
-- Licencia Gemma Terms of Use: el uso comercial está permitido bajo esas condiciones, pero existen restricciones recogidas en la Gemma Prohibited Use Policy; es obligatorio revisarlas antes de desplegar.
-- Riesgo de alucinación inherente a los modelos de lenguaje de 12B; no debe usarse como fuente de verdad sin verificación.
-- La cuantización Q4_0, aunque mitigada por QAT, puede degradar tareas sensibles a precisión (matemáticas, código complejo, razonamiento de varios pasos).
-- No se documentan idiomas soportados en este repositorio; la cobertura multilingüe depende del modelo base y debe validarse empíricamente.
-- No se confirma soporte de tool calling, visión ni modo thinking en este paquete GGUF concreto.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria ni señales de mantenimiento.
-- Fecha de creación indicada como 2026-11-16, posterior a la fecha actual en muchos entornos; verificar la integridad de los ficheros antes de usarlos en producción.
-- Sin información sobre el pipeline de inferencia ni sobre el tokenizador incluido; comprobar que el GGUF contiene la plantilla de chat correcta para el modo instruct.
+- Es un espejo comunitario, no el repositorio oficial: para uso en produccion conviene referenciar `google/gemma-3-12b-it-qat-q4_0-gguf` y verificar la integridad de los ficheros.
+- La cuantizacion a 4 bits introduce una perdida de precision respecto al modelo en BF16; aunque QAT mitiga parte de esa perdida, no la elimina por completo.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de esta escala; no se han publicado evaluaciones especificas en la informacion disponible.
+- Sesgos conocidos: no documentados en la informacion proporcionada; se recomienda evaluar el modelo en el dominio de aplicacion antes de desplegarlo.
+- Restricciones de licencia: el uso esta sujeto a los Gemma Terms of Use y a la Gemma Prohibited Use Policy, que imponen condiciones adicionales frente a licencias puramente permisivas (Apache 2.0, MIT).
+- Idiomas soportados no confirmados: no se puede garantizar un rendimiento adecuado fuera de los idiomas cubiertos por el modelo base.
+- Longitud de contexto no confirmada en la informacion disponible; conviene consultar la model card oficial de Google antes de disenar aplicaciones con contextos largos.
+- El repositorio no incluye demos, espacio de inferencia ni pipeline declarado, por lo que la validacion de calidad corre a cargo del usuario.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/timmyboy26/gemma-3-12b-it-qat-q4_0-gguf
-- Repositorio oficial de origen: https://huggingface.co/google/gemma-3-12b-it-qat-q4_0-gguf
-- Términos de uso de Gemma: https://ai.google.dev/gemma/terms
-- Política de uso prohibido de Gemma: https://ai.google.dev/gemma/prohibited_use_policy
+- Repositorio oficial del modelo base: https://huggingface.co/google/gemma-3-12b-it-qat-q4_0-gguf
+- Aplicacion LLM Hub: https://github.com/timmyy123/LLM-Hub
+- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
+- Politica de uso prohibido de Gemma: https://ai.google.dev/gemma/prohibited_use_policy

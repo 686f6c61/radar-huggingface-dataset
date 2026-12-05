@@ -2,118 +2,116 @@
 
 ## Resumen
 
-sonabo-v2 es un modelo de síntesis de voz (text-to-speech) para armenio oriental, desarrollado por Davit Ghazaryan (usuario `davitlive5`) como parte de un esfuerzo open source por dotar a este idioma de infraestructura de voz. Se trata de un fine-tune del modelo base Qwen/Qwen3-TTS-12Hz-0.6B-Base, que originalmente no soporta armenio; este ajuste le permite leer texto armenio con una tasa de error de palabra (WER) de aproximadamente el 5 % en una prueba de ida y vuelta con ASR, además de clonar voces y emitir audio en streaming.
+sonabo-v2 es un modelo de síntesis de voz (text-to-speech) para armenio oriental, desarrollado por Davit Ghazaryan (usuario davitlive5) como parte de un esfuerzo abierto por la tecnología del habla en armenio. Se trata de un fine-tune del modelo base Qwen3-TTS-12Hz-0.6B-Base de Alibaba Qwen, que no soporta armenio de forma nativa; este ajuste añade la capacidad de leer texto armenio con claridad, clonar voces a partir de una grabación corta de referencia y emitir audio en streaming.
 
-El modelo combina un "talker" de 0,6B parámetros con un tokenizador/codec de voz de 12,5 Hz, produce audio mono a 24 kHz y acepta referencias de voz de entre 3 y 30 segundos mediante embeddings de hablante (x-vector). Su relevancia actual radica en que cubre un idioma con muy poca representación en el ecosistema TTS y, al mismo tiempo, conserva parte del rendimiento del modelo base en inglés y ruso, lo que permite atender a hablantes de las tres lenguas con un único modelo.
+El modelo combina un componente de generación (talker) de aproximadamente 0,6 mil millones de parámetros con un tokenizador y códec de voz a 12,5 Hz, y produce audio monofónico a 24 kHz. Su relevancia radica en que cubre un idioma de bajos recursos como el armenio oriental manteniendo buena parte del rendimiento del modelo base en inglés y ruso, lo que permite atender a hablantes de los tres idiomas con un único modelo.
 
-La versión v2 corrige el principal defecto de sonabo-v1, que había degradado gravemente el ruso y parcialmente el inglés. Con licencia Apache-2.0 y un tamaño de repositorio de 2,5 GB, está pensado tanto para prototipado en una sola GPU como para despliegue en producción con vLLM-Omni.
+La ficha se basa en la model card publicada, que reporta un WER de aproximadamente el 5 % en una prueba de ida y vuelta con ASR y un tiempo hasta el primer audio de unos 30 ms cuando se sirve con vLLM-Omni. El repositorio tiene un tamaño de 2,5 GB y licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-TTS (talker transformer + codec/tokenizador de voz a 12,5 Hz) |
-| Parametros totales | 914.643.008 (0,6B talker + codec) |
+| Arquitectura | Qwen3-TTS (talker + tokenizador/códec de voz a 12,5 Hz), fine-tune de Qwen3-TTS-12Hz-0.6B-Base |
+| Parametros totales | 914.643.008 (según safetensors); la model card indica 0,6B para el talker |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el autor recomienda bfloat16) |
-| Idiomas soportados | armenio oriental (hy-AM); lectura adicional de ingles y ruso |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | armenio oriental (hy-AM); también lee inglés y ruso |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
-
-Otros datos tecnicos: salida de audio mono a 24 kHz, clonacion de voz por x-vector a partir de 3-30 s de audio de referencia, streaming disponible mediante vLLM-Omni o la API de streaming de `qwen-tts`, y libreria `qwen-tts`.
+| Frecuencia de muestreo de salida | 24 kHz mono |
+| Clonación de voz | x-vector (embedding de hablante) a partir de 3-30 s de audio de referencia |
+| Streaming | sí (vLLM-Omni o API de streaming de qwen-tts) |
+| Hardware recomendado | 1 GPU con ≥6 GB de VRAM; funciona en CPU pero más lento que tiempo real |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del checkpoint Qwen3-TTS-12Hz-0.6B-Base, que emplea una arquitectura de dos componentes: un "talker" de 0,6B parametros que genera tokens de voz y un codec/tokenizador de habla con frecuencia de 12,5 Hz que convierte esos tokens en forma de onda de audio a 24 kHz. La adaptacion al armenio se realizo sobre el modelo base, que no soportaba este idioma, y se complementa con un modulo de normalizacion de texto (`hy_norm`) que convierte digitos, fechas, horas y abreviaturas en palabras antes de la sintesis.
+El modelo es un fine-tune del Qwen3-TTS-12Hz-0.6B-Base, una arquitectura de síntesis de voz de Qwen que separa la generación de tokens de habla (talker) de la decodificación mediante un tokenizador y códec a 12,5 Hz. El ajuste se realizó sobre el checkpoint base para incorporar el armenio oriental, idioma que el modelo original no soporta. La model card no detalla el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; esa información no está disponible.
 
-La model card no detalla el volumen de datos de entrenamiento, la composicion del corpus ni si se aplicaron tecnicas de RLHF o DPO. Si se documentan decisiones de inferencia criticas: el modo `non_streaming_mode=True` (texto completo por delante, audio aun en streaming) es obligatorio porque el armenio consume aproximadamente un token BPE por caracter y, en modo de texto en streaming, el texto se queda atras respecto al audio y el WER sube hasta el 50 %; la clonacion por x-vector (`x_vector_only_mode=True`) supera claramente a la clonacion en contexto con transcripcion (WER de ~12 % en ese segundo caso). El despliegue recomendado usa vLLM-Omni con un `codec_chunk_ramp: [4, 6, 10, 16, 25]` que envia el primer audio tras 4 tramas de codec en lugar de 25, eliminando un silencio inicial de unos 230 ms.
+Entre las innovaciones prácticas documentadas destaca el uso de clonación por x-vector (embedding de hablante) en lugar de clonación en contexto: según el autor, la clonación en contexto con audio y transcripción de referencia era claramente peor para armenio (WER de aproximadamente el 12 % frente al 5 % con x-vector). También es relevante el modo `non_streaming_mode=True`, que entrega la frase completa al modelo antes de generar el audio (el audio sigue emitiéndose en streaming): sin él, el WER en armenio sube hasta aproximadamente el 50 % porque el texto se queda rezagado respecto al audio. El repositorio incluye además la utilidad `hy_norm` para normalizar números, fechas, horas, moneda, porcentajes y abreviaturas antes de la síntesis.
 
 ## Capacidades
 
-- Sintesis de voz en armenio oriental con inteligibilidad alta (WER ~5 % en prueba ASR de ida y vuelta).
-- Clonacion de voz zero-shot a partir de 3-30 s de audio de un unico hablante, sin necesidad de transcripcion (x-vector).
-- Streaming de audio con latencia baja (unos 30 ms hasta el primer audio jugable en configuracion de un solo stream).
-- Lectura de texto en ingles y ruso ademas del armenio, con calidad recuperada respecto a v1.
-- Normalizacion de texto integrada para numeros, fechas, horas y abreviaturas (`hy_norm.normalize`).
-- Manejo de textos largos mediante division en frases (script `inference.py` de referencia).
-- Salida de audio PCM16 LE mono a 24 kHz, adecuada para integracion en pipelines de telefonia y asistentes.
-- No se documentan capacidades de tool calling, agentes, vision ni audio de entrada.
+- Generación de voz en armenio oriental con inteligibilidad medida (WER de ida y vuelta con ASR de aproximadamente el 5 %).
+- Lectura de inglés y ruso manteniendo buena parte del rendimiento del modelo base.
+- Clonación de voz a partir de 3-30 s de audio de referencia de un solo hablante, sin necesidad de transcripción.
+- Streaming de audio con latencia baja (unos 30 ms hasta el primer audio reproducible con vLLM-Omni).
+- Normalización de texto integrada mediante `hy_norm` (dígitos, fechas, horas, moneda, porcentajes, abreviaturas).
+- Soporte de despliegue en servidor con vLLM-Omni y API compatible con `/v1/audio/speech`.
+- No se documentan capacidades de tool calling, agentes, visión ni audio de entrada más allá de la referencia de voz.
 
 ## Casos de uso
 
-- Atencion al cliente telefonica en armenio: el modelo puede generar respuestas habladas en tiempo real con un factor de tiempo real de 0,14 por stream en una RTX 5070, lo que permite mantener conversaciones fluidas con varios llamantes simultaneos.
-- Sistemas de anuncios y megafonia: la normalizacion de numeros, fechas y horas hace que el modelo sea adecuado para leer turnos, importes o avisos con cifras sin errores de pronunciacion.
-- Audiolibros y contenido editorial en armenio: la clonacion de voz permite narrar textos largos con una voz consistente a partir de una grabacion breve, dividiendo el texto en frases.
-- Asistentes de voz multilingues: al conservar ingles y ruso, un mismo despliegue puede atender a usuarios que alternan idiomas, con WER de 3,75 en ingles y 23,60 en ruso en la prueba del autor.
-- Accesibilidad y lectura de pantalla: sintesis de contenido web o de documentos en armenio con salida en streaming, util para usuarios con discapacidad visual.
-- Doblaje y localizacion de contenido audiovisual: clonacion de la voz del actor original a partir de una muestra y generacion de pistas de audio en armenio para videos o cursos.
-- Prototipado e investigacion en tecnologias del habla armenias: al ser Apache-2.0 y ejecutable en CPU (mas lento que tiempo real) o en una GPU de 6 GB, sirve como base para experimentos academicos y para complementar los modelos ASR Lapillus del mismo autor.
+- Atención al cliente automatizada en armenio: el modelo puede leer respuestas generadas por un LLM en armenio oriental con WER bajo y clonar la voz de un agente concreto, de modo que un mismo sistema atienda llamadas en armenio, inglés y ruso.
+- Sistemas de respuesta interactiva de voz (IVR): con tiempos hasta el primer audio de 30 ms en una sola secuencia y un factor de tiempo real de 0,14, es adecuado para menús y avisos donde la latencia percibida importa.
+- Lectura de textos largos y documentos: la normalización de números, fechas y horas (conjunto de prueba específico con WER del 5 %) lo hace apto para locutar noticias, avisos administrativos o contenido educativo.
+- Accesibilidad: conversión de texto a voz para usuarios con discapacidad visual en armenio, con voces personalizadas clonadas a partir de grabaciones del propio usuario o de locutores autorizados.
+- Doblaje y producción de audio: generación de pistas de voz para vídeos y materiales formativos en armenio, con la posibilidad de mantener una voz consistente mediante el mismo x-vector de referencia.
+- Servicios multilingües con una sola infraestructura: al conservar inglés y ruso, un único despliegue puede cubrir a hablantes de los tres idiomas sin mantener modelos separados.
+- Integración en pipelines de streaming: el servidor vLLM-Omni con `codec_chunk_ramp` permite emitir audio desde los primeros fotogramas del códec, útil en asistentes conversacionales en tiempo real.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente). Conjunto de evaluacion: 112 frases por voz (habla leida, dominios mixtos, no vistas en entrenamiento) mas 20 frases con numeros, fechas y horas. La inteligibilidad se mide transcribiendo el audio generado con el ASR Lapillus-v2 y calculando WER contra el texto de entrada; la naturalidad con UTMOS (1-5) y la similitud de voz con similitud coseno de embeddings de hablante basados en WavLM.
+Resultados declarados por el autor (no verificados de forma independiente). Conjunto de evaluación: 112 frases por voz (habla leída, dominios mixtos, no vistas en entrenamiento) más 20 frases con números, fechas y horas. La inteligibilidad se mide transcribiendo el audio generado con un modelo ASR armenio (Lapillus-v2) y calculando el WER frente al texto de entrada.
 
 | Voz | WER ↓ | CER ↓ | UTMOS ↑ | Similitud de hablante ↑ |
 |---|---|---|---|---|
 | Voz femenina | 4,91 | 1,10 | 3,71 | 0,847 |
 | Voz masculina | 4,27 | 1,00 | 4,09 | 0,855 |
-| Conjunto numeros/fechas (femenina) | 5,00 | 1,95 | no disponible | no disponible |
+| Conjunto de números/fechas (femenina) | 5,00 | 1,95 | — | — |
 
-Otros idiomas (WER en prueba ASR de ida y vuelta, menor es mejor):
+Otros idiomas (WER, ida y vuelta con ASR, menor es mejor):
 
-| Modelo | Ingles | Ruso |
+| Modelo | Inglés | Ruso |
 |---|---|---|
 | Qwen3-TTS-12Hz-0.6B-Base (sin armenio) | 3,12 | 16,85 |
-| sonabo-v1 | 6,25 | 55,62 |
-| sonabo-v2 | 3,75 | 23,60 |
+| sonabo-v1 | 3,75 | 23,60 |
 
-Velocidad de servicio (medida con sonabo-v1, misma arquitectura; RTX 5070 de 12 GB, vLLM-Omni 0.32, PCM en streaming):
+Velocidad de servicio (medida en un checkpoint anterior con la misma arquitectura; RTX 5070 de 12 GB, vLLM-Omni 0.32, PCM en streaming):
 
-| Streams concurrentes | Primer audio jugable (mediana / peor caso) | Factor de tiempo real por stream |
+| Streams concurrentes | Tiempo hasta el primer audio (mediana / peor) | Factor de tiempo real por stream |
 |---|---|---|
 | 1 | 30 / 35 ms | 0,14 |
 | 8 | 70 / 154 ms | 0,26 |
 | 16 | 144 / 405 ms | 0,41 |
 | 32 | 476 / 826 ms | 0,68 |
 
-Ajustes de evaluacion: prompt de voz x-vector, `non_streaming_mode=True`, temperatura 0,9. El autor advierte de que parte del WER restante proviene del propio modelo ASR.
-
 ## Requisitos de hardware
 
-- VRAM estimada: 6 GB o mas recomendados para inferencia en una GPU; el modelo tambien funciona en CPU, pero mas lento que tiempo real.
-- GPU recomendadas: RTX 5070 de 12 GB (mediciones del autor), y por tamano del modelo cualquier GPU consumer con 8 GB o mas deberia ser suficiente; no se publican mediciones en A100 ni H100.
-- Cabe en GPU consumer: si, con al menos 6-8 GB de VRAM; ejecucion en CPU posible con latencia superior al tiempo real.
-- Despliegue: vLLM-Omni 0.32 (recomendado para produccion, con `vllm serve ... --omni` y el fichero `vllm/qwen3_tts_hy.yaml`), o la libreria `qwen-tts` en Python con `device_map="cuda:0"` y `dtype=torch.bfloat16`.
-- Latencia y throughput: 30 ms de mediana hasta el primer audio con 1 stream y factor de tiempo real de 0,14; con 32 streams concurrentes, 476 ms de mediana y factor de 0,68 por stream (medido en RTX 5070 con vLLM-Omni 0.32).
+- VRAM estimada: se recomienda una GPU con al menos 6 GB de VRAM para inferencia; el repositorio ocupa 2,5 GB.
+- GPU recomendadas: cualquier GPU con ≥6 GB; las mediciones de velocidad se hicieron en una RTX 5070 de 12 GB. Para mayor concurrencia, GPU de datacenter como A100 o H100 son opciones razonables, aunque no se publican mediciones específicas en ellas.
+- Cabe en GPU de consumo: sí, en tarjetas con ≥6 GB (por ejemplo, RTX 5070 y modelos con VRAM similar).
+- CPU: funciona, pero más lento que tiempo real según la model card.
+- Opciones de despliegue: vLLM-Omni (recomendado para producción, con configuración `vllm/qwen3_tts_hy.yaml`), API de streaming de la librería `qwen-tts` y script `inference.py` incluido en el repositorio.
+- Latencia y throughput: con vLLM-Omni, 30 ms de mediana hasta el primer audio con 1 stream y 476 ms con 32 streams concurrentes; factor de tiempo real de 0,14 con 1 stream y 0,68 con 32.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Notas |
-|---|---|---|---|---|
-| sonabo-v2 | 0,6B (talker) + codec 12,5 Hz | Armenio oriental, ingles, ruso | Apache-2.0 | Fine-tune con clonacion de voz y streaming; WER armenio ~4,3-4,9 |
-| Qwen3-TTS-12Hz-0.6B-Base | 0,6B (talker) + codec 12,5 Hz | No soporta armenio; WER 3,12 en ingles y 16,85 en ruso | Apache-2.0 (heredada del modelo base) | Modelo de partida; no util para armenio |
-| sonabo-v1 | 0,6B (talker) + codec 12,5 Hz | Armenio, ingles, ruso | Apache-2.0 | Version anterior; ruso muy degradado (WER 55,62) |
+| Modelo | Parámetros | Idiomas | Clonación de voz | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| sonabo-v2 | ~0,6B (914.643.008 según safetensors) | Armenio oriental, inglés, ruso | Sí (x-vector) | Apache-2.0 | Hugging Face |
+| Qwen3-TTS-12Hz-0.6B-Base | 0,6B | Sin armenio; inglés y ruso | Sí | Apache-2.0 | Hugging Face |
+| Lapillus-v2 / Lapillus-v3 | no disponible | Armenio (reconocimiento de voz, no TTS) | no aplica | no disponible | Hugging Face |
 
-No se dispone de comparaciones con otros modelos TTS multilingues en la informacion proporcionada.
+La comparación directa con otros modelos TTS específicos para armenio no está disponible en la información proporcionada. Frente a su modelo base, sonabo-v2 añade armenio oriental a costa de un ligero empeoramiento en inglés (WER 3,75 frente a 3,12) y en ruso (23,60 frente a 16,85).
 
 ## Limitaciones y advertencias
 
-- El modelo solo esta entrenado para armenio oriental; el armenio occidental no esta cubierto.
-- El ingles y el ruso se conservan parcialmente: el ruso presenta un WER de 23,60, claramente peor que el modelo base (16,85).
-- Riesgo de alucinacion y errores de pronunciacion en textos no normalizados: es necesario aplicar `hy_norm.normalize` a digitos, fechas y abreviaturas.
-- Usar `non_streaming_mode=True` de forma obligatoria con armenio; en modo de texto en streaming el WER sube hasta ~50 %.
-- La clonacion en contexto (audio de referencia mas transcripcion) empeora el resultado en armenio (WER ~12 %); se recomienda x-vector.
-- No se incluyen voces de referencia en el repositorio: el usuario debe aportar grabaciones de hablantes que hayan consentido ser clonados, con las implicaciones eticas y legales que ello conlleva.
-- Parte del WER reportado procede del modelo ASR usado en la evaluacion, no solo del TTS.
-- Los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente.
-- No se documentan sesgos especificos ni limitaciones de contexto; la longitud de contexto no esta disponible.
-- La licencia Apache-2.0 permite uso comercial, pero el uso de clonacion de voz exige cumplir la normativa aplicable sobre derechos de imagen y voz.
+- El WER de aproximadamente el 5 % incluye parte del error del propio modelo ASR utilizado para la evaluación; el error real de síntesis puede ser distinto.
+- Es imprescindible usar `non_streaming_mode=True`: en el modo de texto en streaming por defecto, el WER en armenio sube hasta aproximadamente el 50 %.
+- La clonación en contexto (audio más transcripción) es claramente peor para armenio (WER de aproximadamente el 12 %); debe usarse x-vector.
+- El texto debe normalizarse con `hy_norm.normalize`, ya que el modelo se entrenó con texto escrito con números y fechas deletreados.
+- El repositorio no incluye voces de referencia: es responsabilidad del usuario aportar grabaciones de hablantes que hayan consentido ser clonados.
+- Riesgo de uso indebido de la clonación de voz (suplantación, contenido falso); no se documentan mecanismos de marca de agua o detección en la información disponible.
+- El rendimiento en ruso empeora de forma notable respecto al modelo base (WER 23,60 frente a 16,85), por lo que no es la mejor opción para producción en ese idioma.
+- No se detallan sesgos conocidos, composición del dataset de entrenamiento ni resultados de benchmarks verificados de forma independiente.
+- La licencia Apache-2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base y la normativa aplicable sobre síntesis de voz.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/davitlive5/sonabo-v2
 - Modelo base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base
-- Version anterior: https://huggingface.co/davitlive5/sonabo-v1
-- Modelos ASR armenios Lapillus: https://huggingface.co/davitlive5/Lapillus-v2
+- Modelos de reconocimiento de voz armenio Lapillus-v3: https://huggingface.co/davitlive5/Lapillus-v3
+- Modelo ASR Lapillus-v2 (usado en la evaluación): https://huggingface.co/davitlive5/Lapillus-v2
 - Paper referenciado en los tags (arXiv:2601.15621): https://arxiv.org/abs/2601.15621

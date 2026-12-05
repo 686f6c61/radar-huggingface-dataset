@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 140,
+  "downloads_30d": 149,
   "trending_score": 0,
   "parameters": 51668614,
   "parameters_human": "51.7M",
@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Tridex EPDM Membrane | VM Building Solutions Belgique",
-      "url": "https://www.vmbuildingsolutions.com/fr-be/epdm/tridex-epdm",
-      "snippet": "Le Tridex-EPDM est une étanchéité de haute qualité et durable pour votre toit. Cette membrane élastique est légère et résistante …"
-    },
-    {
-      "title": "TRIDEX – Novovet",
-      "url": "https://www.laboratoiresnovovet.com/produit/tridex/",
-      "snippet": "Description Diurétique et anti-inflammatoire – 50 et 100ml Télécharger la fiche produit : TRIDEX"
-    },
-    {
-      "title": "Membrane EPDM Tridex | VM Building Solutions France",
-      "url": "https://www.vmbuildingsolutions.com/fr-fr/epdm/membrane-epdm-tridex",
-      "snippet": "Climat de montagne (alt. > 900 m), mise en oeuvre particulière (voir CCT Tridex), nous consulter. Pour une végétalisation extensive …"
-    },
-    {
-      "title": "RCP Tridex - medvet.ma",
-      "url": "https://medvet.ma/medicaments/rcps/996",
-      "snippet": "TRIDEX Composition: Trichlormethiazide ........................................................10,00 mg Dexamethasone sodium …"
-    },
-    {
-      "title": "Membrane Epdm Tridex - materiaux-naturels.fr",
-      "url": "https://www.materiaux-naturels.fr/produit/1925-membrane-epdm-tridex",
-      "snippet": "Le rouleau de caoutchouc epdm Tridex est destiné à l'étanchéité à l'eau pour les toitures, les balcons, les gouttières ou les …"
-    }
-  ]
+  "sources": []
 }

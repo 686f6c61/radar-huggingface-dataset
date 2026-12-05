@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Velvet2-3B es un modelo de lenguaje de 3.900 millones de parametros desarrollado por AlmawaveLabs, el laboratorio de IA del grupo italiano Almawave. Se presenta como un modelo ajustado por instrucciones (instruction-tuned), orientado a conversacion y a *function calling*, con soporte declarado para seis idiomas europeos: ingles, italiano, portugues, espanol, aleman y frances. La ficha tecnica lo etiqueta como derivado de la familia Mistral, lo que situa su arquitectura en la estirpe de transformers densos decoder-only con atencion de tipo sliding window, aunque no se detalla la configuracion exacta de capas ni el contexto maximo en la informacion disponible.
+Velvet2-3B es un modelo de lenguaje de 3.900 millones de parametros desarrollado por AlmawaveLabs, el laboratorio de IA del grupo italiano Almawave. Se trata de un modelo derivado de la familia Mistral, afinado para instrucciones, conversacion y function calling, con soporte nativo para seis idiomas europeos: ingles, italiano, portugues, espanol, aleman y frances. Su publicacion en Hugging Face se produjo en octubre de 2026 y la ultima actualizacion del repositorio data de noviembre de 2026.
 
-El modelo llega con licencia Apache 2.0, un peso de repositorio de 7,8 GB en formato safetensors (compatible con pesos en precision completa o bf16/fp16) y acceso restringido en Hugging Face, lo que exige aceptar condiciones antes de descargarlo. Su interes practico para el publico hispanohablante reside en el multilinguismo declarado (incluye castellano) y en la orientacion explicita a *tool calling*, un nicho donde los modelos pequenos de 3-4B suelen flaquear frente a alternativas mas grandes.
+El modelo resuelve el problema de disponer de un LLM compacto, con licencia Apache 2.0 y capacitado para tareas de agente y llamada a funciones en un entorno multilingue europeo, algo poco habitual en el segmento de los 3-4 mil millones de parametros, donde predominan modelos centrados en ingles o con licencias mas restrictivas. Su tamano permite desplegarlo en una unica GPU de consumo con cuantizacion, lo que lo hace atractivo para prototipado, despliegue en el borde y aplicaciones con requisitos de soberania de datos.
 
-La relevancia actual del modelo es doble: por un lado, ofrece una opcion ligera y comercialmente permisiva (Apache 2.0) para despliegues en produccion con presupuesto de GPU contenido; por otro, al estar especializado en function calling y conversacion multilingue, se posiciona como candidato para agentes y asistentes en entornos europeos donde la soberania del dato y el cumplimiento normativo pesan. La informacion publica disponible es, sin embargo, limitada: no hay ficha de modelo con detalles de entrenamiento, benchmarks publicados ni datos de contexto maximo.
+La relevancia actual radica en la combinacion de licencia permisiva, entrenamiento especifico para function calling y cobertura multilingue, orientada a casos de uso empresariales en el mercado europeo. El acceso al repositorio esta restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso decoder-only, derivado de la familia Mistral (detalles de capas y atencion no disponibles) |
-| Parametros totales | 3.887.792.640 (~3,9B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en la ficha; al ser safetensors en transformers, compatible con cuantizacion via bitsandbytes, GPTQ, AWQ y GGUF (conversion externa) |
-| Idiomas soportados | Ingles (en), italiano (it), portugues (pt), espanol (es), aleman (de), frances (fr) |
+| Arquitectura | Transformer decoder-only (familia Mistral) |
+| Parametros totales | 3.887.792.640 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; compatible con cuantizacion estandar via herramientas externas) |
+| Idiomas soportados | en, it, pt, es, de, fr |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); sin GGUF oficial publicado en la informacion disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Velvet2-3B es un transformer denso decoder-only de aproximadamente 3,9 mil millones de parametros. La etiqueta `mistral` en Hugging Face indica que su arquitectura base pertenece a la familia Mistral, lo que implica componentes estandar de esta estirpe (RMSNorm, SwiGLU, RoPE), si bien no se especifican en la informacion disponible el numero de capas, la dimension oculta, el numero de cabezas de atencion ni si emplea sliding window attention. Tampoco se detalla la longitud de contexto nativa, un dato critico para evaluar su idoneidad en tareas de contexto largo.
+Velvet2-3B es un transformer decoder-only de tipo denso, construido sobre la arquitectura Mistral segun los tags del repositorio. Con 3.887.792.640 parametros, se situa en el segmento de los modelos compactos, lo que condiciona tanto su huella de memoria como su capacidad de razonamiento frente a modelos de mayor escala. No se ha publicado en la informacion disponible el detalle de la configuracion interna (numero de capas, dimensiones ocultas, cabezas de atencion ni tipo de atencion).
 
-En cuanto al entrenamiento, la ficha menciona un ajuste por instrucciones (*instruction-tuned*) y un dataset propio llamado `AlmawaveLabs/TriQA`, presumiblemente orientado a calidad de respuesta y conversacion multilingue, aunque no se publican el numero de tokens de preentrenamiento, la composicion del corpus, ni si se aplicaron tecnicas de RLHF, DPO o preference tuning. La orientacion a *function calling* sugiere un ajuste supervisado especifico con trazas de llamadas a herramientas, pero no hay documentacion tecnica que lo confirme. En resumen, la informacion sobre el proceso de entrenamiento es escasa y no permite reproducir ni auditar el pipeline.
+En cuanto al entrenamiento, la model card lo describe como instruction-tuned, conversational y optimizado para function calling, con un enfasis explicito en el multilingueismo europeo. El unico dataset referenciado en los tags es AlmawaveLabs/TriQA, presumiblemente empleado en la fase de ajuste. No se dispone de informacion sobre el volumen total de tokens de preentrenamiento, la composicion del corpus, ni sobre si se aplicaron tecnicas de RLHF, DPO u otras variantes de alineacion. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional multilingue en seis idiomas europeos (en, it, pt, es, de, fr).
-- Ajuste por instrucciones para seguir ordenes y mantener formato de respuesta.
-- Soporte declarado de *function calling* / *tool calling*, lo que permite invocar funciones externas y APIs estructuradas.
-- Capacidad para conversaciones multi-turno con mantenimiento de contexto (si bien la longitud de contexto no esta documentada).
-- Apropiado para tareas de razonamiento basico y generacion de codigo, aunque sin benchmarks publicados que lo confirmen.
-- Compatible con `text-generation-inference` y con `endpoints_compatible`, lo que facilita su despliegue en infraestructura de inferencia estandar.
-- No se declaran capacidades de vision, audio ni modo de razonamiento explicito (*thinking mode*).
+- Generacion de texto conversacional multi-turno en seis idiomas europeos.
+- Seguimiento de instrucciones (instruction tuning) para tareas de formato, resumen y transformacion de texto.
+- Function calling / tool calling, segun los tags del repositorio, lo que permite integrarlo en pipelines de agentes.
+- Razonamiento multi-paso orientado a agentes, aunque sin datos publicados sobre su robustez en cadenas largas.
+- Capacidades multilingues nativas en ingles, italiano, portugues, espanol, aleman y frances.
+- No se ha documentado soporte de vision, audio ni modo de razonamiento explicito (thinking mode) en la informacion disponible.
+- Compatible con text-generation-inference y endpoints compatibles, segun los tags.
 
 ## Casos de uso
 
-- **Atencion al cliente multilingue en Europa**: el modelo cubre castellano, italiano, portugues, aleman, frances e ingles, lo que permite desplegar un unico asistente para mercados de la UE sin multiplicar modelos. Su ajuste conversacional encaja en dialogos multi-turno de soporte de nivel 1.
-- **Agentes con function calling en back-office**: gracias a su soporte de *tool calling*, puede conectarse a APIs internas (consulta de pedidos, gestion de tickets, extraccion de datos de CRM) y ejecutar flujos multi-paso con validacion de parametros.
-- **Generacion de codigo asistida en IDE**: con 3,9B parametros y licencia Apache 2.0, es viable integrarlo en un plugin de autocompletado o generacion de tests dentro de un pipeline de CI/CD, sin coste de licencia y con latencia baja en GPU consumer.
-- **Extraccion de informacion estructurada de documentos**: combinado con function calling, puede transformar texto libre (correos, formularios) en JSON validado contra un esquema, util en procesos de digitalizacion de facturas o partes de trabajo en empresas espanolas.
-- **Resumen y reescritura de contenido en castellano**: para medios, editoriales o administraciones publicas que necesitan procesar textos en espanol y otras lenguas cooficiales europeas, con la ventaja de una licencia permisiva para uso comercial.
-- **Prototipado rapido de asistentes verticales**: al ser un modelo de 3,9B, se puede afinar (*fine-tuning*) sobre dominios concretos (legal, sanitario, turistico) en una sola GPU, lo que abarata la experimentacion frente a modelos de 7B o superiores.
-- **Despliegue en entornos con requisitos de soberania del dato**: al poder ejecutarse on-premise y con Apache 2.0, encaja en organismos que no pueden enviar datos a APIs de terceros.
+- Atencion al cliente multilingue: el modelo puede gestionar conversaciones en espanol, italiano, portugues, aleman o frances desde un unico despliegue, lo que reduce la necesidad de mantener un modelo por idioma en mercados europeos.
+- Agentes con llamada a funciones: gracias al entrenamiento en function calling, puede integrarse en flujos donde el modelo decide que herramienta invocar (consultas a bases de datos, APIs internas, busquedas) y devuelve argumentos estructurados.
+- Asistentes internos para pymes: su tamano de 3,9 mil millones de parametros permite desplegarlo en una GPU de consumo con cuantizacion, lo que facilita pilotos de IA generativa sin infraestructura de centro de datos.
+- Procesamiento de documentos administrativos: resumen y extraccion de informacion de textos en varios idiomas europeos, aprovechando su cobertura linguistica para entornos publicos y juridicos.
+- Clasificacion y enrutado de tickets: el modelo puede etiquetar y derivar solicitudes entrantes segun su contenido, con salida estructurada via tool calling.
+- Generacion asistida en entornos con requisitos de soberania de datos: al ser Apache 2.0 y desplegable on-premise, encaja en organizaciones que no pueden enviar datos a APIs externas.
+- Prototipado rapido de aplicaciones conversacionales: su integracion con transformers y TGI permite levantar un endpoint funcional en pocas horas.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: en bf16/fp16, aproximadamente 7,8 GB de pesos mas overhead de activaciones y cache KV (estimacion practica de 10-12 GB para contexto moderado); en cuantizacion de 8 bits, ~4-5 GB; en 4 bits, ~2,5-3,5 GB. Estas cifras son estimaciones basadas en el tamano del modelo, no datos oficiales.
-- **GPU recomendadas**: A100 40/80 GB o H100 para despliegues de alta concurrencia con vLLM o TGI; L40S o A10G para produccion de coste medio; RTX 4090 (24 GB) para desarrollo y serving de baja concurrencia en precision completa.
-- **GPU consumer**: cabe con holgura en RTX 4090, RTX 4080, RTX 3090 y, en cuantizacion 4 bits, en GPUs de 8 GB como RTX 3060 Ti o RTX 4060. Tambien es viable en CPU con llama.cpp si se convierte a GGUF.
-- **Opciones de despliegue**: transformers (nativo), text-generation-inference (declarado en los tags), vLLM, llama.cpp/Ollama (requiere conversion a GGUF, no hay GGUF oficial en la informacion disponible), y endpoints compatibles con la API de Hugging Face.
-- **Latencia y throughput**: no disponibles. Como referencia orientativa para un modelo de ~4B en una RTX 4090 con vLLM, se espera un throughput de decenas a centenares de tokens por segundo segun lote y cuantizacion, pero no hay mediciones publicadas para este modelo concreto.
+- VRAM estimada para inferencia en FP16/BF16: en torno a 7,8 GB solo para pesos, mas overhead de KV cache y activaciones; se recomienda al menos 16 GB para contexto moderado.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 4 GB de pesos; en 4 bits, alrededor de 2 GB, con margen adicional para cache y contexto.
+- GPU recomendadas para produccion: A100, H100 o L40S para despliegues concurrentes; RTX 4090 o A6000 para cargas medias.
+- Cabe en GPU de consumo: si, en tarjetas con 8-16 GB (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090) aplicando cuantizacion.
+- Opciones de despliegue: transformers, text-generation-inference (soportado segun tags), vLLM, llama.cpp y Ollama mediante conversion a GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Acceso |
 |---|---|---|---|---|---|
-| Velvet2-3B (AlmawaveLabs) | ~3,9B | No disponible | en, it, pt, es, de, fr | Apache 2.0 | Gated en HF |
-| Mistral-7B-Instruct (Mistral AI) | 7,2B | 32K (v0.2/v0.3) | Principalmente en, con multilingue limitado | Apache 2.0 | Abierto |
-| Llama 3.2 3B Instruct (Meta) | 3,2B | 128K | Multilingue amplio (8 idiomas oficiales) | Llama 3.2 Community License | Gated en HF |
-| Qwen2.5-3B-Instruct (Alibaba) | 3,1B | 32K (hasta 128K en variantes) | Multilingue amplio (29 idiomas) | Apache 2.0 (variantes) | Abierto |
+| Velvet2-3B | 3,89 B | no disponible | en, it, pt, es, de, fr | Apache 2.0 | Gated en HF |
+| Mistral-7B-Instruct | 7,24 B | 32k (segun version) | principalmente en | Apache 2.0 | Abierto |
+| Llama 3.2 3B Instruct | 3,21 B | 128k | multilingue amplio | Llama Community License | Gated en HF |
+| Qwen2.5-3B-Instruct | 3,09 B | 32k | multilingue amplio | Apache 2.0 | Abierto |
 
-La comparativa es orientativa: no hay benchmarks publicados de Velvet2-3B que permitan contrastar calidad frente a Mistral-7B-Instruct, Llama 3.2 3B o Qwen2.5-3B. La ventaja diferencial de Velvet2-3B es su combinacion de licencia Apache 2.0, tamano contenido y cobertura explicita de las principales lenguas europeas, con enfasis en italiano y portugues. Su principal desventaja frente a los competidores es la falta de documentacion publica sobre contexto, entrenamiento y evaluacion.
+La comparativa se limita a datos publicos de cada familia; no se dispone de resultados de benchmarks de Velvet2-3B que permitan una comparacion cuantitativa de rendimiento. Frente a Llama 3.2 3B y Qwen2.5-3B, Velvet2-3B destaca por su enfoque explicito en idiomas europeos y function calling, mientras que sus competidores ofrecen ventanas de contexto documentadas y ecosistemas mas amplios.
 
 ## Limitaciones y advertencias
 
-- **Acceso restringido**: el modelo es *gated* en Hugging Face; es necesario aceptar condiciones y disponer de cuenta autenticada para descargarlo, lo que puede complicar pipelines automatizados.
-- **Documentacion insuficiente**: no se publican contexto maximo, detalles de arquitectura, composicion del dataset ni resultados de benchmarks, lo que dificulta una evaluacion rigurosa previa a produccion.
-- **Riesgo de alucinacion**: como todo modelo generativo de ~4B, es propenso a inventar datos, especialmente en tareas factuales o de razonamiento complejo; requiere validacion externa en produccion.
-- **Sesgos**: no hay model card con evaluacion de sesgos; al entrenarse presumiblemente con datos web multilingues, puede reproducir estereotipos y sesgos de genero, raza o nacionalidad.
-- **Cobertura limitada a seis idiomas**: fuera de en, it, pt, es, de y fr el rendimiento puede degradarse notablemente; no se declaran lenguas cooficiales espanolas (catalan, gallego, euskera).
-- **Function calling no verificado**: la capacidad de *tool calling* esta declarada en los tags, pero sin ejemplos, esquemas ni evaluacion publica que la respalden.
-- **Licencia Apache 2.0**: permisiva para uso comercial, pero conviene revisar si los pesos derivados de Mistral arrastran obligaciones adicionales de la licencia original de Mistral AI (la ficha no lo aclara).
-- **Sin GGUF oficial**: para despliegue en CPU o GPUs de gama baja sera necesario convertir los pesos, con el riesgo de degradacion en la conversion.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga, lo que anade friccion a pipelines automatizados.
+- Ventana de contexto no documentada: no se ha publicado la longitud maxima de contexto, lo que dificulta planificar cargas con documentos largos.
+- Riesgo de alucinacion inherente a modelos de 3-4 mil millones de parametros, especialmente en tareas de razonamiento complejo o conocimiento factual actualizado.
+- Sesgos: no se ha publicado informacion sobre evaluaciones de sesgo ni sobre la composicion del corpus de entrenamiento, por lo que no es posible estimar sesgos de genero, culturales o linguisticos.
+- Cobertura multilingue declarada pero no cuantificada: no hay benchmarks por idioma que confirmen un rendimiento homogeneo entre en, it, pt, es, de y fr.
+- Sin datos de benchmarks publicados: la ausencia de resultados en MMLU, HumanEval, GSM8K u otras pruebas impide validar su calidad frente a alternativas.
+- Licencia Apache 2.0: permisiva para uso comercial, pero conviene revisar las condiciones adicionales del acceso gated en Hugging Face.
+- Para produccion se recomienda evaluacion propia en el dominio objetivo y, si se usa function calling, validacion estricta de los argumentos generados antes de ejecutar acciones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AlmawaveLabs/Velvet2-3B
-- Dataset TriQA: https://huggingface.co/datasets/AlmawaveLabs/TriQA
-- Perfil del autor en Hugging Face: https://huggingface.co/AlmawaveLabs
-- Sitio corporativo de Almawave: https://www.almawave.com (no verificado en la busqueda; enlace de referencia del desarrollador)
+- Modelo en Hugging Face: https://huggingface.co/AlmawaveLabs/Velvet2-3B
+- Dataset referenciado: https://huggingface.co/datasets/AlmawaveLabs/TriQA
+- Organizacion en Hugging Face: https://huggingface.co/AlmawaveLabs

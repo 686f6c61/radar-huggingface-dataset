@@ -2,50 +2,51 @@
 
 ## Resumen
 
-MediaPipe Decision Maker — GLiNER2.5-Decide es un paquete de modelos `.task` para la tarea Decision Maker de MediaPipe, derivado del modelo `fastino/GLiNER2.5-Decide`. Lo publica la comunidad `litert-community` y está pensado para ejecutar clasificación zero-shot de texto directamente en dispositivo (Android, iOS, web, Python y Flutter) sin depender de un servidor. Se distribuye en dos variantes según la ventana de contexto: `gliner_s256.task` (981,2 MB) y `gliner_s512.task` (1,08 GB).
+MediaPipe Decision Maker — GLiNER2.5-Decide es un paquete de clasificación de texto de tipo cross-encoder bidireccional, convertido al formato `.task` de MediaPipe para la tarea `DecisionMaker` (toma de decisiones por elección entre etiquetas). Está publicado por la comunidad `litert-community` y deriva del modelo original `fastino/GLiNER2.5-Decide`, un encoder DeBERTa-v3-large adaptado a clasificación zero-shot mediante el framework GLiNER2. La conversión la realiza LiteRT (antes TensorFlow Lite) para ejecución on-device en Android, iOS, web, Python y Flutter.
 
-El modelo subyacente es un cross-encoder bidireccional basado en un encoder DeBERTa-v3-large con pesos en FP16. La tarea Decision Maker permite plantear hasta 32 etiquetas (marcadores `[L]`) y obtener, en una sola pasada de cross-attention, la probabilidad de que el texto de entrada corresponda a cada una de ellas. Esto lo convierte en una alternativa práctica a los clasificadores zero-shot tradicionales cuando la inferencia debe ocurrir localmente y con baja latencia.
+El modelo resuelve un problema muy concreto: dado un contexto de texto y hasta 32 etiquetas candidatas (marcadores `[L]`), decide cuál de ellas aplica, en una sola pasada de cross-attention. No genera texto libre; es un clasificador de elección múltiple pensado para enrutamiento, triaje y decisiones deterministas en el dispositivo, sin depender de la nube. Se distribuye en dos variantes según la ventana de contexto: 256 tokens (981,2 MB) y 512 tokens (1,08 GB).
 
-Es relevante porque empaqueta un encoder grande (DeBERTa-v3-large) en formato LiteRT/TFLite optimizado para MediaPipe, con tokenizador y embeddings empaquetados en el propio `.task`, lo que simplifica el despliegue en aplicaciones móviles y web. La licencia Apache-2.0 facilita su uso comercial.
+Es relevante ahora porque empaqueta un encoder de 435 M de parámetros en FP16 dentro de un contenedor MediaPipe listo para producción móvil, con API unificada en cinco plataformas. La licencia Apache-2.0 y el soporte oficial de Google AI Edge lo hacen atractivo para integraciones comerciales que exigen privacidad y baja latencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder bidireccional basado en encoder DeBERTa-v3-large |
-| Parametros totales | no disponible (encoder DeBERTa-v3-large; repo de 2,1 GB) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Cross-encoder transformer bidireccional (DeBERTa-v3-large) con cabeza de clasificación y cross-attention sobre marcadores de etiqueta |
+| Parametros totales | Aproximadamente 435 M (DeBERTa-v3-large); no se detalla desglose exacto en la model card |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 256 tokens (`gliner_s256.task`) o 512 tokens (`gliner_s512.task`) |
-| Tipos de cuantizacion | Pesos FP16 (`wfp16`); tensores de entrada/salida en float32 |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | `.task` (MediaPipe bundle con `model.tflite`, `tokenizer.json` y `token_embeddings_fp16.bin`) |
+| Tipos de cuantizacion | Pesos en FP16 (`wfp16`); tensores de entrada/salida en float32; no se listan otras cuantizaciones |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.task` de MediaPipe (contenedor con `model.tflite`, `tokenizer.json` y `token_embeddings_fp16.bin`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder bidireccional construido sobre un encoder DeBERTa-v3-large. A diferencia de los enfoques bi-encoder que codifican texto y etiquetas por separado, aquí el texto de entrada y hasta 32 marcadores de etiqueta (`[L]`) se procesan conjuntamente en una única pasada de cross-attention, lo que permite modelar la interacción entre la consulta y cada etiqueta candidata. La salida es un tensor `[1, 1, 1, 32]` con las puntuaciones por etiqueta.
+El modelo es un cross-encoder bidireccional basado en DeBERTa-v3-large. En lugar de codificar contexto y etiquetas por separado, atiende conjuntamente el contexto de entrada y hasta 32 marcadores de etiqueta `[L]` en una única pasada de cross-attention, produciendo una puntuación por etiqueta. Las entradas del sub-modelo `model.tflite` son tres tensores: embeddings de tokens `[1, N, 1024]`, máscara de atención `[1, N]` y representación de etiquetas `[1, 32, N]`, con N = 256 o 512. La salida es `[1, 1, 1, 32]`, es decir, una puntuación por cada una de las 32 etiquetas.
 
-Los pesos se han convertido a FP16 (`wfp16`) desde `fastino/GLiNER2.5-Decide`, y el paquete se genera a partir de `litert-community/GLiNER2.5-Decide-LiteRT`. El bundle `.task` incluye el submodelo `model.tflite`, el `tokenizer.json` y un fichero `token_embeddings_fp16.bin`. La entrada del submodelo `model.tflite` es de forma `[1, 256, 1024]` (o `[1, 512, 1024]` en la variante de 512), junto con máscaras y los marcadores de etiqueta. No se detallan en la información disponible los datos de entrenamiento (número de tokens, composición del dataset) ni si hubo RLHF/DPO.
+La conversión a LiteRT mantiene los pesos del encoder en FP16 y separa los embeddings de tokens en un fichero `token_embeddings_fp16.bin` de 262,17 MB, lo que reduce el tamaño del grafo TFLite. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; esos detalles corresponden al modelo base `fastino/GLiNER2.5-Decide`, cuya model card no se ha incluido aquí. La innovación técnica destacable es el empaquetado on-device con atención conjunta contexto-etiquetas en una sola pasada, que evita ejecutar el encoder una vez por etiqueta.
 
 ## Capacidades
 
-- Clasificación zero-shot de texto mediante etiquetas definidas en tiempo de inferencia (hasta 32 marcadores `[L]`).
-- Evaluación conjunta de contexto y etiquetas en una sola pasada de cross-attention.
-- Soporte de `normalize_prior` para normalizar las probabilidades entre etiquetas.
-- Inferencia en dispositivo en Android, iOS, web (JavaScript), Python y Flutter a través de MediaPipe Tasks.
-- Salida de probabilidades por etiqueta (`res.probabilities`) y clave seleccionada (`res.selected_key`).
-- No soporta tool calling, agentes, visión, audio ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
-- Capacidad multilingüe limitada al inglés según la model card.
+- Clasificación zero-shot de texto: asigna un texto de entrada a una de hasta 32 etiquetas definidas en tiempo de inferencia, sin reentrenamiento.
+- Toma de decisiones por elección (`ChoiceQuestion`): selecciona la opción más probable entre un conjunto de criterios descritos en lenguaje natural.
+- Enrutamiento y triaje: útil para decidir la categoría o el flujo de una consulta (por ejemplo, reembolso frente a soporte técnico).
+- Ejecución on-device: inferencia local en Android, iOS, web, Python y Flutter mediante MediaPipe Tasks.
+- Procesamiento por lotes de una sola muestra: los tensores tienen dimensión de batch fija igual a 1.
+- Soporte de contexto de 256 o 512 tokens según la variante elegida.
+- No soporta generación de texto, tool calling, razonamiento multi-paso, visión ni audio.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: clasificar un mensaje entrante entre categorías como `refund_request` o `technical_support` usando `DecisionMaker.evaluate_choice`, tal como muestra el ejemplo de la model card.
-- Moderación de contenido en el cliente: etiquetar textos de usuario en una app móvil antes de enviarlos al servidor, aprovechando la inferencia on-device.
-- Clasificación de intenciones en asistentes de voz o chatbots embebidos: determinar la intención del usuario entre un conjunto fijo de hasta 32 etiquetas con latencia local.
-- Triaje de correos o mensajes en aplicaciones de productividad: asignar etiquetas como `urgent`, `newsletter` o `personal` sin salir del dispositivo.
-- Filtrado previo en pipelines de datos: preclasificar grandes volúmenes de texto en web o Python antes de un procesamiento más costoso.
-- Detección de temas en contenido generado por usuarios en redes o foros, con la ventana de 512 tokens para entradas más largas.
-- Clasificación de reseñas de producto por aspecto (calidad, envío, atención), usando etiquetas definidas dinámicamente.
+- Triaje de atención al cliente: clasificar cada mensaje entrante en categorías como reembolso, soporte técnico o facturación usando `ChoiceQuestion` con criterios en lenguaje natural; la ventana de 512 tokens permite incluir el historial reciente de la conversación.
+- Enrutamiento de tickets en aplicaciones móviles: ejecutar el modelo en el propio dispositivo para decidir a qué cola interna enviar una incidencia antes de sincronizar con el backend, reduciendo llamadas de red y preservando la privacidad del texto.
+- Moderación de contenido ligera: etiquetar mensajes de usuario como spam, ofensivo o válido en apps de mensajería, con latencia local y sin enviar contenido a servidores externos.
+- Clasificación de intenciones en asistentes de voz o chatbots: mapear la transcripción del usuario a una intención predefinida (consulta de saldo, cambio de plan, cancelación) con hasta 32 intenciones simultáneas.
+- Etiquetado de documentos y correos: asignar categorías a correos o formularios en aplicaciones de escritorio o web mediante la integración de MediaPipe para JavaScript.
+- Filtrado previo en pipelines de datos: descartar o clasificar registros antes de un procesamiento más costoso, aprovechando que el modelo corre en el dispositivo y no requiere GPU dedicada.
+- Aplicaciones Flutter multiplataforma: integrar la decisión en una única base de código para Android e iOS usando el paquete oficial `flutter-mediapipe`.
 
 ## Benchmarks y rendimiento
 
@@ -53,42 +54,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el bundle ocupa 981,2 MB (`s256`) o 1,08 GB (`s512`); el submodelo `model.tflite` descomprimido ocupa 710,7 MB y 811,4 MB respectivamente, más 262,2 MB de embeddings FP16.
-- GPU recomendadas: no se especifican; el modelo está orientado a CPU/NPU móvil mediante LiteRT y MediaPipe.
-- Cabe en GPU de consumo: sí, por tamaño; pero el objetivo es inferencia on-device en móvil, web y edge.
-- Opciones de despliegue: MediaPipe Tasks (Python, Web/JavaScript, Android Kotlin/Java, iOS Swift, Flutter Dart); LiteRT/TFLite.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el modelo está pensado para ejecución on-device; en escritorio o servidor, el grafo TFLite de 710,72 MB (256 tokens) o 811,38 MB (512 tokens) más los embeddings FP16 de 262,17 MB requieren del orden de 1 a 2 GB de memoria, dependiendo del runtime y de si se mantienen copias en float32.
+- GPU recomendadas: no se especifican; al ser LiteRT/TFLite, puede ejecutarse en CPU, GPU móvil (GPU delegate) o NPU según el backend disponible en cada plataforma.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 2 GB de memoria libre, aunque el objetivo principal son dispositivos móviles.
+- Opciones de despliegue: MediaPipe Tasks (`DecisionMaker`) en Python, Android, iOS, web y Flutter; el sub-modelo `model.tflite` puede ejecutarse con el intérprete LiteRT/TFLite directamente.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; dependen del dispositivo y del delegado (CPU, GPU o NPU) empleado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Formato on-device |
 |---|---|---|---|---|---|
-| MediaPipe-DecisionMaker-GLiNER2.5-Decide | DeBERTa-v3-large (no detallado) | 256 / 512 tokens | Clasificación zero-shot on-device | apache-2.0 | Hugging Face (litert-community) |
-| fastino/GLiNER2.5-Decide (modelo base) | DeBERTa-v3-large | no disponible | Clasificación zero-shot | no disponible en esta ficha | Hugging Face |
-| litert-community/GLiNER2.5-Decide-LiteRT | DeBERTa-v3-large | no disponible | Clasificación zero-shot en LiteRT | no disponible en esta ficha | Hugging Face |
-| Clasificadores zero-shot genéricos (p. ej. basados en NLI) | variable | variable | Clasificación zero-shot | variable | variable |
+| MediaPipe-DecisionMaker-GLiNER2.5-Decide | ~435 M (DeBERTa-v3-large) | 256 / 512 tokens | Clasificación zero-shot, hasta 32 etiquetas | Apache-2.0 | `.task` MediaPipe / TFLite |
+| fastino/GLiNER2.5-Decide (modelo base) | ~435 M (DeBERTa-v3-large) | No disponible en la información | Clasificación zero-shot GLiNER2 | Apache-2.0 (según este repo) | Safetensors / PyTorch |
+| litert-community/GLiNER2.5-Decide-LiteRT | ~435 M | No disponible en la información | Clasificación zero-shot | Apache-2.0 | LiteRT |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés según la model card; el rendimiento en otros idiomas no está garantizado.
+- Solo admite inglés; el rendimiento en otros idiomas no está garantizado.
 - Ventana de contexto limitada a 256 o 512 tokens; textos más largos deben truncarse o dividirse.
-- Máximo de 32 etiquetas por consulta.
-- Es un clasificador, no un modelo generativo: no produce texto libre ni razona de forma multi-paso.
-- Riesgo de sesgos y alucinación de etiquetas heredado del modelo base; no se documentan evaluaciones de sesgo en la información disponible.
-- La licencia Apache-2.0 permite uso comercial, pero conviene revisar el fichero `NOTICE` por atribuciones de componentes.
-- El rendimiento real depende del backend LiteRT y del hardware; no se publican cifras de latencia ni precisión.
-- La fecha de creación indicada (2026-11-18) y el contador de descargas (0) sugieren un modelo muy reciente o de baja adopción; verificar estabilidad antes de producción.
+- Número máximo de etiquetas fijo en 32 por inferencia.
+- No es un modelo generativo: no produce texto, no razona en varios pasos y no soporta tool calling.
+- Riesgo de clasificación errónea en textos ambiguos o con etiquetas solapadas; conviene calibrar umbrales en producción.
+- No se documentan sesgos específicos ni evaluación de robustez en la información disponible.
+- El tamaño del paquete (aproximadamente 1 GB) puede ser elevado para aplicaciones móviles con restricciones de almacenamiento.
+- Aunque la licencia es Apache-2.0, deben respetarse las atribuciones del fichero `NOTICE` y las condiciones del modelo base.
+- La fecha de creación del repositorio (2026) y la ausencia de benchmarks publicados aconsejan validar el modelo con datos propios antes de desplegarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/litert-community/MediaPipe-DecisionMaker-GLiNER2.5-Decide
+- Modelo en Hugging Face: https://huggingface.co/litert-community/MediaPipe-DecisionMaker-GLiNER2.5-Decide
 - Modelo base: https://huggingface.co/fastino/GLiNER2.5-Decide
 - Conversión LiteRT: https://huggingface.co/litert-community/GLiNER2.5-Decide-LiteRT
+- Documentación de MediaPipe Decision Maker: https://developers.google.com/edge/mediapipe/solutions/decision/decision_maker
+- Ejemplo Android: https://github.com/google-ai-edge/mediapipe-samples/tree/main/examples/decision_maker/android
+- Ejemplo iOS: https://github.com/google-ai-edge/mediapipe-samples/tree/main/examples/decision_maker/ios
+- Cuaderno Python (Colab): https://colab.research.google.com/github/google-ai-edge/mediapipe-samples/blob/main/examples/decision_maker/python/decision_maker.ipynb
+- Ejemplo web: https://github.com/google-ai-edge/mediapipe-samples-web/blob/main/src/tasks/decision-maker.ts
+- Ejemplo Flutter: https://github.com/google/flutter-mediapipe/tree/main/samples/decision/decision_maker
 - Demo web: https://google-ai-edge.github.io/mediapipe-samples-web/#/decision/decision_maker
-- Documentación Decision Maker: https://developers.google.com/edge/mediapipe/solutions/decision/decision_maker
-- Setup Python: https://developers.google.com/edge/mediapipe/solutions/setup_python
-- Setup Web/JavaScript: https://developers.google.com/edge/mediapipe/solutions/setup_web
-- Setup Android: https://developers.google.com/edge/mediapipe/solutions/setup_android
-- Setup iOS: https://developers.google.com/edge/mediapipe/solutions/setup_ios
-- Setup Flutter: https://developers.google.com/edge/mediapipe/solut (enlace truncado en la información disponible)
-- Paper referenciado: arXiv:2507.18546
+- Paper de referencia (arXiv:2507.18546): https://arxiv.org/abs/2507.18546

@@ -2,86 +2,89 @@
 
 ## Resumen
 
-Kreatix K2 2B Reasoning es un modelo vision-lenguaje de 2.284.122.848 parámetros desarrollado por KreatixLabs, publicado bajo licencia Apache 2.0. Se construye a partir de Kreatix K2 450M Reasoning mediante una técnica de "cirugía" que preserva la función exacta del modelo original: no requiere entrenamiento para obtener los pesos iniciales, sino que escala profundidad, anchura y torre de visión mediante duplicación e inserción de capas con inicialización identidad. El resultado reproduce las salidas del modelo de 450M hasta el orden de reducción en coma flotante (~1e-5 en logits fp32) al inicializarse, dejando aproximadamente 218M parámetros dormidos en el LM y ~22M en el ViT listos para ser entrenados.
+Kreatix K2 2B Reasoning es un checkpoint de investigación publicado por KreatixLabs que consiste en la ampliación por escalado de profundidad y anchura del modelo Kreatix K2 450M Reasoning. La operación se realiza mediante una técnica de cirugía funcional exacta (clonación de capas inicializadas en la identidad y duplicación de matrices con factores 0.5), de modo que en el momento de la inicialización el modelo de 2B reproduce las salidas del modelo de 450M hasta el orden de reducción en coma flotante (~1e-5 en logits fp32). No se ha realizado entrenamiento adicional sobre esta versión.
 
-La arquitectura combina un transformer con capas Gated DeltaNet (atención de estado fijo con decodificación lineal) y componentes NoPE, lo que permite extrapolación natural de contexto hasta un `max_seq_len` de 1.048.576 tokens. Incluye una torre de visión de ~230M parámetros (ViT de 16 capas, hidden 1024, 16 cabezas) y un pipeline image-text-to-text. El modelo soporta inglés y finés, e incorpora un system prompt de identidad integrado ("KreatixK2") que se inyecta automáticamente en cada chat salvo que el llamador proporcione el suyo.
+El modelo emplea una arquitectura híbrida propietaria denominada K2, que combina capas de atención con Gated DeltaNet de estado fijo y un esquema NoPE (sin codificación posicional explícita), lo que permite extrapolación natural de contexto. Incorpora además una torre de visión de aproximadamente 230M de parámetros, lo que lo convierte en un modelo image-text-to-text con capacidad multimodal.
 
-Es relevante ahora porque ejemplifica una estrategia de escalado sin entrenamiento (depth-up scaling y width duplication function-preserving) que permite a un laboratorio pequeño obtener un modelo base de 2B con visión a partir de un modelo de 450M, reduciendo drásticamente el coste computacional de la fase de inicialización. La librería propia `k2` y la ausencia de pesos en formatos estándar (GGUF, safetensors estándar de transformers) limitan su adopción inmediata fuera del ecosistema del autor.
+Su relevancia es fundamentalmente metodológica: demuestra que es posible escalar un modelo pequeño a uno cuatro veces mayor preservando exactamente la función original, dejando parámetros "dormidos" (~218M en el LM y ~22M en el ViT) listos para ser activados mediante fine-tuning. No obstante, el propio autor lo posiciona como un checkpoint de investigación para entrenamiento continuado, no como un asistente conversacional listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas Gated DeltaNet (atención de estado fijo), NoPE, torre ViT para visión |
+| Arquitectura | K2 híbrida: Gated DeltaNet de estado fijo + atención, NoPE, sin sesgo posicional; torre ViT multimodal |
 | Parametros totales | 2.284.122.848 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1.048.576 tokens (`max_seq_len`); escalado logN activo a partir de ~8k tokens (`attn_logn_base=8192`) |
-| Tipos de cuantizacion | No disponible (el repo solo publica pesos en safetensors; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | Inglés (en), finés (fi) |
+| Parametros activos | no disponible (no es MoE; ~218M dormidos en LM y ~22M en ViT) |
+| Longitud de contexto | 1.048.576 tokens (`max_seq_len`), con escalado logN de query a partir de ~8k (`attn_logn_base=8192`) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan recetas de cuantización) |
+| Idiomas soportados | en, fi |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 4,6 GB); tokenizer en `tokenizer.json`; requiere la librería `k2` |
+| Formato de pesos | safetensors (repo de 9,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer híbrido que combina capas Gated DeltaNet con atención de estado fijo y decodificación lineal, junto con componentes NoPE (sin codificación posicional explícita) que favorecen la extrapolación de contexto. La construcción parte de Kreatix K2 450M Reasoning y aplica una receta de escalado que preserva la función: la profundidad pasa de 24 a 40 capas insertando 16 clones con inicialización identidad en el patrón `DDDA` repetido 10 veces; la anchura oculta se duplica de 1024 a 2048 duplicando columnas de entrada a 0,5 y filas de salida, manteniendo `rms(dup(x)) == rms(x)` para conservar exactitud en RMSNorm; el MLP SwiGLU crece de 2816 a 5632 duplicando cada neurona con columnas de `mlp.down` a 0,5. La cabeza `lm_head` se desata del embedding con `lm_head = 0.5 * dup(embed cols)`. La torre de visión se amplía de 512 a 1024 de hidden, de 8 a 16 cabezas (manteniendo `head_dim` 64 para no alterar la rejilla rotatoria 2D), MLP de 1408 a 2816 y profundidad de 8 a 16 con clones identidad, resultando en un ViT de ~230M parámetros.
+La arquitectura K2 parte del modelo de 450M y se escala mediante una receta de cirugía funcional exacta. La profundidad pasa de 24 a 40 capas: las 24 originales se conservan en su orden exacto y se insertan 16 clones inicializados en la identidad con patrón `DDDA` repetido 10 veces, que actúan como no-ops exactos en la inicialización. La anchura oculta se duplica de 1024 a 2048 duplicando columnas de entrada a 0.5 y filas de salida, manteniendo la equivalencia `rms(dup(x)) == rms(x)` para RMSNorm. La MLP SwiGLU crece de 2816 a 5632 duplicando cada neurona con las columnas de `mlp.down` a 0.5. La cabeza de salida se desata (`lm_head = 0.5 * dup(embed cols)`), siguiendo el patrón de la familia para modelos de 2B o más.
 
-No se documenta en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF, DPO o SFT tras la inicialización. La model card indica explícitamente que los pesos publicados son el resultado de la cirugía function-preserving y que los ~218M parámetros dormidos del LM (más ~22M del ViT) "están listos para ser entrenados" en un fine-tune posterior; por tanto, el modelo publicado es un punto de partida estructural, no un modelo completamente entrenado en su configuración de 2B. La innovación técnica destacable es precisamente esa receta de escalado sin entrenamiento, verificada con tokens greedy idénticos en texto e imagen respecto al modelo de 450M.
+La torre de visión se amplía de 512 a 1024 dimensiones ocultas, de 8 a 16 cabezas (manteniendo head_dim 64 para no alterar la rejilla rotatoria 2D), MLP de 1408 a 2816 y profundidad de 8 a 16 con clones identidad, resultando en un ViT de ~230M de parámetros. El modelo incorpora un system prompt de identidad integrado (`kreatix/identity.py`) que se aplica a cada chat salvo que el llamante proporcione el suyo. No se ha realizado entrenamiento posterior a la inicialización: los parámetros añadidos están dormidos y el modelo reproduce el comportamiento del 450M.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el modelo está etiquetado como "reasoning" y hereda la calibración del 450M, con modo de razonamiento implícito en el prompt de identidad.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`): torre ViT de ~230M parámetros que acepta entradas visuales junto con texto.
-- Identidad integrada: inyecta automáticamente el system prompt de `kreatix/identity.py` en cada chat salvo que el llamador aporte el suyo, manteniendo la calibración de identidad KreatixLabs en inglés y finés.
-- Contexto largo: `max_seq_len` de 1.048.576 tokens con extrapolación natural gracias a NoPE + Gated DeltaNet de estado fijo y escalado logN de query más allá de ~8k tokens.
-- Multilingüe limitado: inglés y finés documentados; no se declaran otros idiomas.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, audio ni modos de "thinking" explícitos en la información disponible.
+- Generación de texto en inglés y finés con el conocimiento heredado del modelo de 450M.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) gracias a la torre ViT ampliada.
+- Razonamiento de tipo chain-of-thought heredado del linaje K2 Reasoning del modelo base.
+- Contexto largo nominal de hasta 1.048.576 tokens con extrapolación vía Gated DeltaNet de estado fijo y escalado logN de query.
+- Identidad Kreatix integrada mediante system prompt por defecto en inglés y finés.
+- Capacidad latente de razonamiento y matemáticas que solo se activará tras el fine-tuning de los parámetros dormidos; en el estado actual es la del modelo de 450M (débil e inconsistente).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Procesamiento de documentos largos con imágenes: gracias a su ventana de 1.048.576 tokens y a la torre ViT, puede ingerir contratos, informes o expedientes completos con figuras y tablas en una sola pasada, útil para extracción de información y resumen en inglés o finés.
-- Análisis de imágenes técnicas en finés: al ser uno de los pocos modelos que declara soporte de finés con visión, encaja en sectores como administración pública finlandesa, documentación técnica o atención al ciudadano con capturas y formularios.
-- Base para fine-tune vertical: los ~218M parámetros dormidos del LM y ~22M del ViT están pensados para ser entrenados, por lo que sirve como punto de partida de bajo coste para adaptar un modelo de 2B a dominios concretos (legal, médico, industrial) sin partir de cero.
-- Investigación en escalado function-preserving: el modelo es un caso de estudio reproducible de depth-up scaling y width duplication, útil para laboratorios que quieran validar recetas de crecimiento de modelos sin reentrenar.
-- Prototipado de asistentes multimodales en CPU: la referencia del autor (~5 tok/s prefill, ~0,6 tok/s decode en fp32 con 8 hilos) permite validar pipelines en entornos sin GPU antes de desplegar en servidores.
-- Experimentación con contexto ultra-largo: para tareas de recuperación de información en corpus de más de 100k tokens con imágenes intercaladas, donde la extrapolación NoPE + DeltaNet evita el coste cuadrático de la atención estándar.
-- Evaluación de identidad y alineación: el system prompt integrado permite estudiar cómo un modelo pequeño mantiene coherencia de identidad en conversaciones multi-turno en dos idiomas.
+- Investigación en escalado de modelos: sirve como banco de pruebas para estudiar cómo se activan parámetros dormidos tras la clonación de capas y la duplicación de matrices, comparando el comportamiento antes y después del fine-tuning con los logs públicos del run T4.
+- Fine-tuning supervisado de razonamiento: al ser un checkpoint pre-entrenado con función preservada, es un punto de partida directo para SFT y DPO con datasets de razonamiento, aprovechando los ~218M de parámetros latentes del LM.
+- Entrenamiento de contexto largo: el diseño NoPE + Gated DeltaNet y el `max_seq_len` de 1.048.576 lo hacen adecuado para experimentos de extensión de ventana con escalado logN, midiendo degradación por tramos.
+- Investigación multimodal: la torre ViT de ~230M con clones identidad permite estudiar la transferencia de capacidades visión-lenguaje tras el fine-tuning, partiendo de una función exacta verificada en texto e imagen.
+- Reproducibilidad y auditoría de recetas de escalado: útil para validar la equivalencia numérica (~1e-5 en logits fp32) entre el modelo pequeño y el grande en distintas plataformas y precisiones.
+- Desarrollo de modelos pequeños para entornos restringidos: el linaje de 450M y 2B apunta a despliegues en CPU o GPUs de gama baja una vez entrenado, con una referencia de ~5 tok/s de prefill y ~0,6 tok/s de decode en CPU fp32 con 8 hilos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta una verificación de equivalencia funcional: al inicializarse, el 2B reproduce las salidas del 450M/750M con ~1e-5 de diferencia en logits fp32 y tokens greedy idénticos en texto e imagen. Como referencia de rendimiento en CPU (fp32, 8 hilos) el autor indica ~5 tok/s en prefill y ~0,6 tok/s en decode, y señala que el entorno previsto es serving en GPU (menciona B300 como objetivo del entrenador K2).
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo pesa 4,6 GB en safetensors; en fp16/bf16 se necesitan aproximadamente 4,6 GB de VRAM solo para pesos, más overhead de activaciones y KV/estado. En fp32 serían ~9,1 GB.
-- GPU recomendadas: el autor menciona explícitamente las B300 como objetivo del entrenador; para inferencia no se documentan GPU concretas. Por tamaño, una RTX 4090 (24 GB) o A100/H100 son suficientes para los pesos en bf16.
-- Cabe en GPU consumer: sí, en tarjetas con 8 GB o más en bf16 (RTX 3060 12 GB, RTX 4070, RTX 4090), siempre que la librería `k2` soporte el dispositivo.
-- Opciones de despliegue: la model card solo documenta `scripts/generate.py` con la librería `k2` propia y flag `--device cpu`. No se documenta soporte de vLLM, llama.cpp, Ollama, TGI ni formatos GGUF.
-- Latencia y throughput: referencia CPU fp32 con 8 hilos ~5 tok/s prefill y ~0,6 tok/s decode. No hay datos de throughput en GPU.
+- VRAM estimada: no disponible de forma explícita; el repo de safetensors ocupa 9,1 GB, lo que sugiere pesos en fp32 (2,28B parámetros × 4 bytes ≈ 9,1 GB). En bf16 serían ~4,6 GB y en int8 ~2,3 GB, aunque no se documentan recetas de cuantización.
+- GPU recomendadas: el autor menciona las B300 como runtime objetivo del entrenador K2; no se especifican GPUs de inferencia recomendadas.
+- GPU de consumo: no confirmado. Por tamaño, un modelo de 2,28B en bf16 (~4,6 GB) cabría en GPUs de consumo con 8 GB o más, pero no hay validación publicada.
+- Opciones de despliegue: el autor proporciona `scripts/generate.py` con `--device cpu`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y la librería propietaria `k2` sugiere que no hay soporte estándar en esos motores.
+- Latencia y throughput: referencia del autor en CPU fp32 con 8 hilos, ~5 tok/s de prefill y ~0,6 tok/s de decode. El serving en GPU es el runtime previsto, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Visión | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Kreatix K2 2B Reasoning | 2,28B | 1.048.576 | Sí (ViT ~230M) | en, fi | Apache 2.0 | Hugging Face, librería `k2` propia |
-| Kreatix K2 450M Reasoning (base) | ~450M | No disponible | Sí | en, fi | Apache 2.0 | Hugging Face |
-| Alternativas de ~2B con visión | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Estado |
+|---|---|---|---|---|---|
+| Kreatix K2 2B Reasoning | 2,28B | 1.048.576 | Sí (ViT ~230M) | Apache 2.0 | Checkpoint de investigación sin entrenar tras el escalado |
+| Kreatix K2 450M Reasoning (base) | ~450M | no disponible | no disponible | Apache 2.0 | Modelo base del que hereda el comportamiento |
+| Kreatix K2 750M | no disponible | no disponible | no disponible | no disponible | Mencionado como referencia de equivalencia en la model card |
 
-No se dispone en la información proporcionada de datos de benchmarks ni de especificaciones de modelos comparables de la misma categoría (vision-lenguaje de ~2B) que permitan una comparación cuantitativa fiable. La comparación más directa posible es con su propio modelo base de 450M, del que hereda función exacta al inicializarse.
+No se dispone de datos de benchmarks ni de comparativas con modelos de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo no completamente entrenado en su configuración de 2B: los pesos publicados son el resultado de la cirugía function-preserving; ~218M parámetros del LM y ~22M del ViT están dormidos y requieren fine-tune para aprovecharse. El rendimiento efectivo es el del 450M hasta que se entrene.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad en MMLU, HumanEval, GSM8K ni tareas de razonamiento visual.
-- Idiomas limitados a inglés y finés; no se declara soporte de castellano ni de otros idiomas.
-- Ecosistema cerrado: requiere la librería `k2` y no publica GGUF ni integración con vLLM, llama.cpp, Ollama o TGI, lo que dificulta el despliegue en producción estándar.
-- Riesgo de alucinación: no documentado por el autor; al ser un modelo pequeño y parcialmente entrenado, el riesgo es presumiblemente alto en tareas de conocimiento factual.
-- Sesgos: no se documenta ninguna evaluación de sesgos ni de seguridad.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el system prompt de identidad integrado (`kreatix/identity.py`) puede condicionar el comportamiento en producción si no se sobrescribe.
-- Contexto declarado de 1.048.576 tokens sin validación pública de recuperación efectiva a esa longitud; el escalado logN solo actúa más allá de ~8k tokens.
-- Throughput en CPU muy bajo (~0,6 tok/s decode), lo que hace inviable el uso interactivo sin GPU.
+- Es un checkpoint de investigación sin entrenamiento posterior al escalado: hereda íntegramente las limitaciones del 450M, incluyendo errores factuales, bucles de repetición, seguimiento de instrucciones débil y aritmética poco fiable.
+- No debe tratarse como asistente conversacional en producción; el propio autor lo desaconseja explícitamente.
+- Los ~218M de parámetros dormidos del LM y ~22M del ViT no aportan capacidad hasta que se entrenen; el rendimiento efectivo es el del modelo de 450M.
+- Idiomas limitados a inglés y finés; no hay soporte documentado de castellano ni de otros idiomas.
+- La ventana de 1.048.576 tokens es nominal y no está validada empíricamente más allá de la extrapolación teórica del diseño NoPE + Gated DeltaNet.
+- Riesgo de alucinación elevado por el estado de entrenamiento y el tamaño efectivo del modelo base.
+- Licencia Apache 2.0 permite uso comercial, pero el estado del checkpoint hace inviable su uso comercial directo sin un fine-tuning previo.
+- No se documentan sesgos específicos ni evaluaciones de seguridad.
+- La librería `k2` es propietaria y no se indica compatibilidad con motores de inferencia estándar, lo que puede complicar el despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/KreatixLabs/Kreatix-K2-2B-Reasoning
-- Modelo base (450M): https://huggingface.co/KreatixLabs/Kreatix-K2-450M-Reasoning
-- Repositorio del autor en Hugging Face: https://huggingface.co/KreatixLabs
+- Modelo base: https://huggingface.co/KreatixLabs/Kreatix-K2-450M-Reasoning
+- Run de fine-tuning T4: https://huggingface.co/KreatixLabs/Kreatix-K2-2B-T4-run
+- Sección de limitaciones del modelo base: https://huggingface.co/KreatixLabs/Kreatix-K2-450M-Reasoning#limitations
+- Paper, blog, repositorio o demo adicionales: no disponible en la información proporcionada.

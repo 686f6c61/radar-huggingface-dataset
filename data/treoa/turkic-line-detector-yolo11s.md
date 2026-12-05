@@ -2,91 +2,93 @@
 
 ## Resumen
 
-`turkic-line-detector-yolo11s` es un detector de lineas de texto (text-line detection) orientado a OCR sobre imagenes de documentos, desarrollado por el usuario treoa (autoria declarada: Anuar Suleimenov, Zhalgasbek Bolatov, Aidana Baglanova, Anel Kadirbekova y A. T. Nguyen, Nazarbayev University). Se trata de un modelo YOLO11s de Ultralytics reentrenado como etapa 2 del pipeline de un proyecto de reconocimiento de escritura manuscrita para lenguas turquicas escritas en alfabeto latino y cirilico (kazajo, kirguis, uzbeko, turco, azeri, tatar, bashkir, turcomano y yakuto).
+`turkic-line-detector-yolo11s` es un modelo de deteccion de objetos basado en YOLO11s, desarrollado por el usuario treoa en el marco de un proyecto de investigacion de la Universidad Nazarbayev (2026), cuyo objetivo es localizar lineas de texto en fotografias y escaneos de paginas manuscritas e impresas. No transcribe texto: devuelve una caja delimitadora por cada linea detectada, que despues se recorta y se pasa a un lector de lineas dentro del pipeline `treoa/turkic-ocr-page-pipeline`. Cubre nueve lenguas turcicas (kazajo, kirguis, uzbeko, turcomano, turco, azeri, tatar, bashkir y sajá) en escritura cirilica y latina.
 
-El modelo no transcribe texto: su tarea es localizar y devolver las cajas delimitadoras de cada linea de texto en una imagen de pagina. El paquete de la release incluye un script `infer.py` que procesa una imagen, una carpeta o un manifiesto TSV y emite un TSV con identificador, numero de lineas, cajas y puntuaciones; el recorte y la lectura posterior de cada caja corresponde al "line reader" del pipeline de pagina del proyecto.
+El modelo parte de los pesos preentrenados de YOLO11s y se entrena en dos etapas: primero sobre 1.557 fotografias reales de cuadernos escolares rusos y despues sobre esas mismas imagenes mas 3.916 paginas generadas sinteticamente en los diez pares lengua-escritura. El checkpoint publicado corresponde a la epoca 95 de 227, seleccionada por la mejor mAP50-95 sobre 450 paginas de validacion.
 
-Es relevante por dos motivos: cubre un nicho poco atendido (deteccion de lineas manuscritas en lenguas turquicas con mezcla de escrituras latina y cirilica) y publica una version concreta de pesos (retrain D5) que excluye las paginas generadas con una fuente de uso personal, sustituyendo al detector anterior `yolo_s2` empleado en todos los resultados a nivel de pagina reportados por el proyecto antes del 26 de noviembre de 2026. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamano declarado del repo es 0.0 GB.
+Su relevancia practica esta en ser un componente especializado y ligero (9,4 millones de parametros en `best.pt`) para la fase de segmentacion de lineas en pipelines OCR de lenguas turcicas, un nicho con poca cobertura en modelos genericos. La contrapartida es que la mayor parte del entrenamiento usa datos sinteticos y el rendimiento sobre paginas reales cae de forma notable respecto a las generadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11s (Ultralytics), deteccion de objetos; etapa 2 (stage-2) de un pipeline OCR |
-| Parametros totales | no disponible |
+| Arquitectura | YOLO11s (Ultralytics), deteccion de objetos de una etapa |
+| Parametros totales | 9.428.179 (almacenados en media precision en `best.pt`) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos `best.pt` en formato PyTorch/Ultralytics) |
-| Idiomas soportados | kk, ky, uz, tr, az, tt, ba, tk, sah (escritura latina y cirilica) |
-| Licencia | AGPL-3.0 (codigo y pesos) |
-| Formato de pesos | `best.pt` (PyTorch, Ultralytics); sha256 95e795874dc01691aee0a9eaf69d5f6661b9908833c80ffa622577206ed6547b, 19 304 858 bytes |
+| Tipos de cuantizacion | no disponible (checkpoint `best.pt` en media precision; no se documentan variantes GGUF/ONNX) |
+| Idiomas soportados | kk, ky, uz, tr, az, tt, ba, tk, sah (nueve lenguas turcicas; escritura cirilica y latina) |
+| Licencia | AGPL-3.0 |
+| Formato de pesos | `best.pt` (checkpoint Ultralytics, pickle de Python) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un detector YOLO11s, es decir, una red convolucional de una sola etapa para deteccion de objetos, ajustada para la tarea especifica de localizar lineas de texto en imagenes de pagina. La model card identifica los pesos como `yolo_s2_d5` (ruta original `DATA/checkpoints/r5/linedet/detectors/yolo_s2_d5/weights/best.pt`, job 55706), con las rutas de metadatos relativizadas en el job 55950. Se trata de un reentrenamiento de la etapa 2 que excluye las paginas generadas con una fuente de uso personal (decision del propietario D5); el detector anterior, `yolo_s2`, se entreno con 83 paginas generadas adicionales dibujadas con esa fuente.
+Se trata de una red de deteccion de objetos YOLO11s, una arquitectura convolucional de una sola etapa pensada para inferencia rapida, adaptada aqui a la tarea de deteccion de lineas de texto en lugar de clases genericas. El entrenamiento se hizo en dos etapas con tamano de imagen 1280 y semilla 20261121: la primera desde cero sobre 1.557 fotografias de cuadernos escolares rusos (School Notebooks RU); la segunda continuo sobre esas mismas fotos mas 3.916 paginas del generador de paginas del proyecto, dibujadas en los diez pares lengua-escritura. El checkpoint publicado es la epoca 95 de 227.
 
-La model card indica que la informacion completa de entrenamiento (datos, metricas, ajustes de decodificacion y notas de licencia) esta en el fichero `model_card.json` del repositorio, y que la comparacion entre ambos detectores sobre las mismas paginas de validacion se encuentra en `metrics.comparison_with_earlier_detector`. El numero de tokens de entrenamiento, la composicion exacta del dataset y el uso de tecnicas como RLHF o DPO no aplican a un detector de vision y no se detallan en la informacion disponible. No se documentan innovaciones arquitectonicas propias mas alla del ajuste de YOLO11s a la tarea.
+Ninguna de las paginas generadas de entrenamiento se dibujo con una fuente de uso personal; el detector de los experimentos principales del informe se habia entrenado con 83 paginas mas que si lo hacian, y estos pesos se reentrenaron sin ellas. No se usaron KOHTD, HKR ni paginas de test para entrenar. No se documenta uso de RLHF/DPO ni tecnicas de decodificacion especulativa, al no tratarse de un modelo generativo de lenguaje.
 
 ## Capacidades
 
-- Deteccion de lineas de texto en imagenes de documentos, incluyendo escritura manuscrita.
-- Salida de cajas delimitadoras con puntuaciones de confianza por linea.
-- Procesamiento por lotes: una imagen, una carpeta de imagenes o un manifiesto TSV, con salida en TSV (id, n_lines, boxes, scores).
-- Ejecucion en CPU y en GPU.
-- Cobertura de lenguas turquicas en escritura latina y cirilica (kk, ky, uz, tr, az, tt, ba, tk, sah) a nivel de deteccion de lineas.
-- No realiza reconocimiento de texto (transcripcion): esa funcion corresponde al line reader del pipeline.
-- No se documenta soporte de tool calling, function calling, agentes ni modos de razonamiento (no aplica a este tipo de modelo).
+- Deteccion de lineas de texto en fotografias y escaneos de paginas, tanto manuscritas como impresas.
+- Salida de una caja por linea (`[x0, y0, x1, y1]` en pixeles de la imagen de entrada) con puntuacion de confianza; no devuelve texto.
+- Cobertura de nueve lenguas turcicas en cirilico y latin: kk, ky, uz, tr, az, tt, ba, tk, sah.
+- Procesamiento por lotes mediante `--images` (fichero o carpeta) o `--manifest` (TSV con columnas `id` e `image`), con salida TSV (`id`, `n_lines`, `boxes`, `scores`).
+- Inferencia en CPU o GPU (`--device cpu`).
+- Configuracion de inferencia: confianza 0.25, NMS IoU 0.6, maximo 300 cajas.
+- Integracion con el pipeline de pagina `treoa/turkic-ocr-page-pipeline` para recortar cajas y pasarlas a un lector de lineas.
 
 ## Casos de uso
 
-- Digitalizacion de archivos manuscritos en lenguas turquicas: el detector localiza las lineas de cada pagina escaneada y entrega las cajas al line reader del pipeline para su transcripcion, lo que permite procesar fondos documentales en kazajo, kirguis, uzbeko, turco, azeri, tatar, bashkir, turcomano o yakuto con un unico detector.
-- Preprocesado OCR en produccion: integrado como primera etapa antes de un motor de reconocimiento, segmenta paginas completas en lineas y reduce el ruido que introduciria pasar la pagina entera al lector.
-- Procesamiento por lotes de corpus documentales: el script `infer.py` acepta una carpeta o un manifiesto TSV y devuelve un TSV con cajas y puntuaciones, lo que facilita la ejecucion desatendida sobre colecciones grandes y la trazabilidad por identificador.
-- Analisis de layout en investigacion linguistica: las cajas y el recuento de lineas por pagina permiten estudiar estructura de documentos, densidad de texto y variabilidad de escritura entre lenguas y alfabetos.
-- Segmentacion previa en pipelines de reconocimiento de escritura manuscrita (HTR): al aislar lineas, mejora la precision de modelos de transcripcion que trabajan a nivel de linea y no de pagina.
-- Filtrado y control de calidad de digitalizaciones: las puntuaciones de confianza por caja permiten descartar o revisar manualmente paginas con detecciones de baja calidad antes de enviarlas a un lector costoso.
-- Despliegue en entornos sin GPU: al ejecutarse tambien en CPU, sirve para digitalizacion de bajo volumen en estaciones de trabajo o servidores sin acelerador.
+- Digitalizacion de cuadernos escolares y apuntes manuscritos: el modelo localiza cada linea de una fotografia de pagina para que un lector OCR posterior transcriba el contenido, lo que resulta util en proyectos de preservacion documental en lenguas turcicas.
+- Procesamiento por lotes de archivos documentales: usando `--manifest` con un TSV de identificadores y rutas, se pueden segmentar cientos de paginas en una sola ejecucion y volcar las cajas a un TSV para su consumo aguas abajo.
+- Preprocesado en pipelines OCR multilingues: al soportar cirilico y latin en nueve lenguas, sirve como etapa de segmentacion comun antes de un lector especifico por lengua, evitando mantener detectores separados.
+- Indexacion y busqueda de documentos escaneados: las cajas por linea permiten recortar regiones y alimentar un motor de reconocimiento que genere texto indexable, por ejemplo en archivos administrativos o academicos de Asia Central.
+- Investigacion en reconocimiento de escritura manuscrita: el modelo y su codigo de entrenamiento (`treoa/turkic-ocr-code`) permiten reproducir el pipeline y evaluar el impacto de la deteccion de lineas en la tasa de error de caracteres de un lector.
+- Despliegue en entornos con recursos limitados: con 9,4 millones de parametros y latencia de 0,015 s por pagina en una H100, puede ejecutarse en CPU o en GPU de gama media para tareas de segmentacion en tiempo casi interactivo.
+- Extraccion de estructura de pagina para analisis documental: las cajas permiten estimar numero de lineas por pagina y su distribucion vertical, util para control de calidad o clasificacion de documentos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a `metrics.comparison_with_earlier_detector` (comparacion con el detector anterior `yolo_s2` sobre las mismas paginas de validacion) y a las cifras de CER a nivel de pagina del proyecto, pero los valores numericos no se incluyen en la informacion proporcionada.
+| Conjunto de validacion | Precision (IoU 0.5) | Recall (IoU 0.5) | F1 (IoU 0.5) | F1 (IoU 0.75) |
+|---|---|---|---|---|
+| 300 paginas generadas | 0.997 | 0.997 | 0.997 | 0.992 |
+| 150 paginas School Notebooks RU | 0.788 | 0.759 | 0.773 | 0.618 |
+
+El checkpoint se selecciono sobre estas mismas paginas, por lo que las cifras son algo optimistas. Las lineas de referencia de las fotos de cuaderno se reconstruyeron a partir de cajas de palabras, lo que explica parte de la diferencia. En el seguimiento del informe, estos pesos junto con el lector del proyecto procesaron las 150 fotos de cuaderno con un CER de pagina del 30,9% (sin orden); con cajas de linea perfectas el mismo lector alcanzo el 19,6%. La deteccion por si sola tardo una mediana de 0,015 s por pagina en una H100.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; por el tamano de los pesos (19,3 MB para `best.pt`), la huella es reducida y compatible con GPUs de gama baja, aunque no se publica una cifra oficial.
-- GPU recomendadas: no se especifican modelos concretos (A100, H100, RTX 4090 u otros) en la informacion disponible.
-- Compatibilidad con GPU de consumo: el modelo declara ejecucion en CPU y GPU; por el tamano de los pesos es previsible que quepa en GPUs de consumo, pero no se confirma con datos publicados.
-- Opciones de despliegue: el paquete incluye `infer.py` y `requirements.txt` con las versiones exactas de paquetes del entorno `CODE/.venv_kraken`; la libreria declarada es Ultralytics. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a un detector de vision).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 9,4 millones de parametros en media precision el checkpoint ocupa unos 19,3 MB, por lo que la huella de memoria es muy reducida.
+- GPU recomendadas: H100 (referencia de latencia medida, 0,015 s por pagina); cualquier GPU con soporte CUDA 12.8 segun el entorno fijado en `requirements.txt`.
+- Cabe en GPU de consumo: si, dado el tamano del modelo; no se documentan modelos concretos probados.
+- Opciones de despliegue: inferencia por linea de comandos con `infer.py` (CPU o GPU); al ser un checkpoint Ultralytics, es compatible con el ecosistema de la libreria `ultralytics`. No se documentan exportaciones a ONNX, TensorRT ni otros formatos.
+- Latencia y throughput: mediana de 0,015 s por pagina en una H100 para la deteccion; no se publican cifras de throughput ni latencia en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| turkic-line-detector-yolo11s | YOLO11s, deteccion de lineas | no disponible | no aplica | AGPL-3.0 | Hugging Face (treoa) |
-| yolo_s2 (detector anterior del mismo proyecto) | YOLO11s, deteccion de lineas | no disponible | no aplica | no disponible | Uso interno del proyecto; comparado en `metrics.comparison_with_earlier_detector` |
-| Kraken (segmentacion de lineas) | Segmentacion de lineas para HTR | no disponible | no aplica | no disponible | Codigo abierto; referenciado indirectamente por el nombre del entorno `.venv_kraken` |
+No se han publicado en la informacion disponible comparaciones con otros detectores de lineas de texto (por ejemplo, variantes de DBNet, EAST o detectores genericos YOLO adaptados a OCR). Los unicos datos comparativos internos son los del propio informe: el detector de los experimentos principales se entreno con 83 paginas adicionales con fuente de uso personal y estos pesos se reentrenaron sin ellas.
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada; la unica comparacion documentada es la del detector D5 frente a `yolo_s2` sobre las mismas paginas de validacion, cuyos valores no se incluyen.
+| Modelo | Parametros | Contexto | F1 (IoU 0.5) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| turkic-line-detector-yolo11s | 9,4 M | no aplica | 0,773 (cuadernos) / 0,997 (generadas) | AGPL-3.0 | Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo solo detecta lineas de texto; no transcribe. Requiere un line reader externo para obtener texto.
-- Los pesos corresponden al reentrenamiento D5, que excluye las paginas generadas con una fuente de uso personal. Los resultados de pagina publicados por el proyecto antes del 26 de noviembre de 2026 (ejecuciones `e2e_yolo_s2_*`, cifras de CER de pagina y resultados del paper) se obtuvieron con el detector anterior `yolo_s2`, no con estos pesos; no deben atribuirse a esta release sin verificar la comparacion.
-- Cobertura linguistica limitada a las nueve lenguas turquicas declaradas; el comportamiento fuera de ese conjunto no esta documentado.
-- Licencia AGPL-3.0 para codigo y pesos: impone obligaciones de copyleft y de publicacion del codigo fuente a quien ofrezca el modelo como servicio en red; conviene revisar `LICENSE` y `NOTICE` antes de un uso comercial. El codigo de Ultralytics conserva su propia copyright.
-- Riesgo de falsos positivos y negativos en paginas con layouts atipicos, ruido de escaneo o escritura muy variable: no se documentan metricas de error en la informacion disponible.
-- Sesgos: no se documentan sesgos conocidos; el entrenamiento esta sesgado hacia las lenguas y los estilos de escritura del corpus del proyecto.
-- Sin descargas ni likes en el momento de la consulta y con el repositorio marcado como 0.0 GB: no hay evidencia de uso en produccion por terceros.
-- La model card completa esta en `model_card.json`; los detalles de entrenamiento, metricas y ajustes de decodificacion deben consultarse alli antes de desplegar.
+- El modelo devuelve cajas en orden de confianza; el pipeline de pagina las ordena en filas de 15 px (sobre pagina de 1280 px) y luego de izquierda a derecha, lo que falla en paginas multicolumna, paginas rotadas y lineas muy inclinadas.
+- El F1 de linea en fotos de cuaderno es 0,77 a IoU 0.5, frente a 0,997 en paginas generadas: existe una brecha grande entre datos sinteticos y reales.
+- Salvo los cuadernos rusos, todas las paginas de entrenamiento son generadas; no se uso ninguna pagina real en las nueve lenguas para entrenar, lo que limita la generalizacion a documentos reales de esas lenguas.
+- Solo se realizo una ejecucion de entrenamiento y no se puntuaron paginas de test para este detector de forma aislada.
+- Las metricas de validacion se calcularon sobre el mismo conjunto usado para elegir el checkpoint, por lo que estan sesgadas al alza.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si de falsos positivos y omisiones de lineas en paginas con ruido, layouts complejos o caligrafias no representadas.
+- Licencia AGPL-3.0 para `best.pt` e `infer.py`: el uso comercial exige cumplir las obligaciones de copyleft de la AGPL, lo que puede condicionar su integracion en productos propietarios. Ultralytics sostiene que los modelos entrenados con su codigo quedan bajo AGPL-3.0.
+- `best.pt` es un pickle de Python: debe cargarse solo si se confia en su procedencia.
+- No se documentan sesgos demograficos o linguisticos especificos mas alla de la sobrerrepresentacion de datos sinteticos y de cuadernos rusos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/treoa/turkic-line-detector-yolo11s
-- Fichero `model_card.json` (card completa): https://huggingface.co/treoa/turkic-line-detector-yolo11s/blob/main/model_card.json
-- Pesos `best.pt`: https://huggingface.co/treoa/turkic-line-detector-yolo11s/blob/main/best.pt
-- Script de inferencia `infer.py`: https://huggingface.co/treoa/turkic-line-detector-yolo11s/blob/main/infer.py
-- Licencia AGPL-3.0: https://huggingface.co/treoa/turkic-line-detector-yolo11s/blob/main/LICENSE
-- Aviso legal y datos de entrenamiento `NOTICE`: https://huggingface.co/treoa/turkic-line-detector-yolo11s/blob/main/NOTICE
-- Ultralytics (framework): https://github.com/ultralytics/ultralytics
-- Referencia bibliografica: Suleimenov, A., Bolatov, Z., Baglanova, A., Kadirbekova, A., Nguyen, A. T. (2026). A Handwriting Recognition Model for Turkic Languages in Latin and Cyrillic Script. Project report, Nazarbayev University (sin URL disponible).
+- Pipeline de pagina: https://huggingface.co/treoa/turkic-ocr-page-pipeline
+- Codigo de entrenamiento e inferencia: https://huggingface.co/treoa/turkic-ocr-code
+- Ultralytics (libreria y YOLO11): https://github.com/ultralytics/ultralytics
+- Informe del proyecto: A Handwriting Recognition Model for Turkic Languages in Latin and Cyrillic Script. Project report, Nazarbayev University, 2026 (no se proporciona URL directa).

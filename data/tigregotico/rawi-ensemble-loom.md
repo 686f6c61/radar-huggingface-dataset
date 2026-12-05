@@ -2,93 +2,93 @@
 
 ## Resumen
 
-rawi-ensemble-loom es un paquete GGUF autocontenido que combina los modelos de diacritización árabe rawi-v2 y rawi-v3 en un único artefacto para el motor de inferencia loom. Lo desarrolla TigreGotico y resuelve un problema muy concreto: restaurar las marcas diacríticas (harakat) en texto árabe no vocalizado, una tarea crítica para TTS, traducción y enseñanza del árabe. No es un modelo de lenguaje generativo, sino un sistema discriminativo token a token basado en dos redes BiLSTM que emiten 75 logits por carácter de entrada.
+rawi-ensemble-loom es un paquete GGUF que empaqueta el ensemble de diacritización del árabe formado por los modelos rawi-v2 y rawi-v3, ambos desarrollados por TigreGotico. El artefacto no es un transformer generativo al uso, sino un contenedor de inferencia para el motor loom: incluye 16 grafos (las dos redes BiLSTM del ensemble y sus componentes) más un driver en Lua que aplica la compuerta de ensemble. El modelo resuelve una tarea concreta y bien delimitada: restaurar las marcas diacríticas (harakat) sobre texto árabe no vocalizado.
 
-El artefacto empaqueta 12 grafos (una capa de embedding, dos capas BiLSTM por dirección y una cabeza de salida por cada red) más un driver en Lua que aplica la compuerta de ensemble. El conjunto suma 4.864.150 parámetros y se distribuye en dos ficheros GGUF (F16 y F32) bajo licencia Apache 2.0. Es relevante porque demuestra el patrón de "modelo como fichero ejecutable" con driver embebido, y porque ofrece una alternativa determinista y ligera frente a los LLM para una tarea lingüística acotada.
+Con 4.864.150 parámetros totales y un tamaño de repositorio de 0,1 GB, es un modelo muy pequeño y especializado, pensado para ejecutarse en CPU. Se distribuye en dos variantes de precisión, F16 y F32, con paridad verificada frente a la salida ONNX en fp32. La relevancia actual reside en que demuestra el formato loom GGUF como vía de despliegue de redes recurrentes bidireccionales fuera del ecosistema habitual de llama.cpp, con latencias de decenas de milisegundos por frase en hardware de consumo.
 
-La dependencia clave es que el driver invoca `loom.run_bi_lstm_and_retain`, una operación que aún vive en un pull request de loom.cpp; sin ese motor parcheado, la inferencia falla en la primera llamada. El modelo es de nicho, con cero descargas y cero likes en el momento de la consulta, y solo soporta árabe.
+La licencia Apache 2.0 y el soporte exclusivo del idioma árabe lo sitúan como una pieza de preprocesado lingüístico para pipelines de TTS, búsqueda o enseñanza del árabe, más que como un modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de dos redes BiLSTM (rawi-v2 + rawi-v3) empaquetadas como 12 grafos loom con driver Lua |
+| Arquitectura | Ensemble de 2 redes BiLSTM (rawi-v2 + rawi-v3) con compuerta de ensemble, empaquetadas como 16 grafos en un GGUF loom |
 | Parametros totales | 4.864.150 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa secuencias token a token; el set de prueba tiene 934 frases y 24.477 caracteres) |
-| Tipos de cuantizacion | F16 y F32 (ficheros GGUF publicados) |
+| Longitud de contexto | no disponible (procesa secuencias completas por frase; sin límite declarado) |
+| Tipos de cuantizacion | F16 y F32 (sin cuantización de bloque tipo Q4/Q8) |
 | Idiomas soportados | arabe (ar) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (rawi_ensemble.f16.gguf, rawi_ensemble.f32.gguf) |
+| Formato de pesos | GGUF (variantes `rawi_ensemble.f16.gguf` y `rawi_ensemble.f32.gguf`); checkpoints originales en `.pth` en el Hub |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un ensemble de dos redes BiLSTM independientes (rawi-v2 y rawi-v3) que se ejecutan dentro de un mismo fichero GGUF. Cada red aporta una capa de embedding, dos capas BiLSTM (una por dirección) y una cabeza de clasificación; el driver Lua combina las salidas mediante una compuerta de ensemble y devuelve `gated_logits` de dimensión T × 75 en orden row-major. La salida son logits por carácter para el conjunto de diacríticos árabes, no texto generado.
+Cada red del ensemble sigue una estructura BiLSTM: una capa de embedding, dos capas BiLSTM (cada una compuesta por una proyección de entrada y una celda por dirección) y una cabeza de salida que produce 75 logits por token, correspondientes a las posibles combinaciones de diacríticos. El driver en Lua combina las salidas de ambas redes mediante una compuerta de ensemble y devuelve `gated_logits` en disposición row-major con forma T × 75.
 
-El preprocesado es explícito y forma parte del contrato del modelo: normalización NFD, eliminación de símbolos (categoría Unicode So) y de marcas combinantes (categoría Mn), y mapeo de cada carácter a un id mediante `char_to_idx` del vocabulario de rawi-v2 (`rawi_v2.vocab.json`), con `<UNK>` para caracteres desconocidos. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; al ser un modelo discriminativo de etiquetado, esos mecanismos no resultan aplicables. La innovación técnica destacable es el empaquetado: el driver Lua se incrusta en el GGUF y sustituye la llamada por paso de tiempo `run_bi_recurrent_and_retain` por la llamada fusionada `run_bi_lstm_and_retain`, que ejecuta cada capa BiLSTM como un único grafo.
+La innovación técnica destacable está en la implementación de la recurrencia: cada capa BiLSTM calcula la mitad de entrada (`W_ih x + b`) para toda la secuencia en un único producto matricial y después realiza un barrido paso a paso que solo añade `W_hh h` (referencias ADR-137 y ADR-144 del proyecto loom.cpp). Esto reduce el coste del bucle recurrente. El modelo base se entrenó presumiblemente sobre corpus árabe diacritizado, aunque la model card no detalla el número de tokens ni la composición del dataset, ni menciona RLHF o DPO (no aplicables a una tarea de etiquetado secuencial). La paridad se valida contra una salida ONNX en fp32 sobre 934 frases (24.477 caracteres).
 
 ## Capacidades
 
-- Diacritización de texto árabe: añade las marcas vocálicas (harakat) carácter a carácter sobre texto no vocalizado.
-- Salida de logits por token (T × 75) que permite posprocesado propio, umbrales de confianza y decodificación restringida.
-- Ensemble de dos redes con compuerta aprendida, orientado a reducir el error respecto a cada red individual.
-- Procesamiento por secuencias completas con normalización Unicode NFD integrada en el contrato de entrada.
-- Sin soporte de tool calling ni function calling.
-- Sin capacidades de agente ni razonamiento multi-paso.
-- Sin capacidades de visión ni audio.
-- Sin modo "thinking" ni generación de texto libre.
-- Monolingüe: únicamente árabe.
+- Diacritización del árabe: asigna a cada carácter una distribución sobre 75 posibles etiquetas de diacríticos y devuelve los logits correspondientes.
+- Procesamiento de secuencias completas por frase mediante recurrencia bidireccional, lo que aprovecha contexto a izquierda y derecha de cada carácter.
+- Normalización de entrada definida: NFD, eliminación de símbolos (categoría So) y de marcas combinantes (categoría Mn), mapeo con `char_to_idx` del vocabulario de rawi-v2 y `<UNK>` para caracteres desconocidos.
+- Ejecución en CPU con el runtime `loom-py-rt` 1.0.0 o superior.
+- No soporta tool calling, function calling, agentes, visión, audio ni generación de texto libre: es un modelo discriminativo de etiquetado.
 
 ## Casos de uso
 
-- Vocalización para síntesis de voz (TTS) en árabe: el modelo restaura las harakat que el sintetizador necesita para una pronunciación correcta; su salida token a token encaja directamente en un pipeline de fonemización previa.
-- Preprocesado para traducción automática árabe: la diacritización reduce la ambigüedad léxica antes de pasar el texto a un traductor, y el bajo coste computacional (4,86 M de parámetros) permite ejecutarlo en cada petición.
-- Enseñanza del árabe y materiales didácticos: generación automática de textos vocalizados para niveles iniciales, con la posibilidad de filtrar por confianza usando los logits de salida.
-- Recuperación de información y búsqueda: normalizar y vocalizar corpus históricos o periodísticos para mejorar el emparejamiento entre consultas vocalizadas y documentos sin vocalizar.
-- Corpus lingüísticos y anotación: etiquetado masivo de texto árabe con marcas diacríticas como paso previo a estudios morfológicos, aprovechando el formato GGUF para despliegue local sin GPU.
-- Aplicaciones de lectura asistida: integrarse en lectores o extensiones que muestran la vocalización bajo demanda, con inferencia en CPU gracias al tamaño reducido del modelo.
-- Verificación de motores de inferencia: el repositorio incluye `test/onnx_fp32_logits.f32` y scripts de paridad, útiles como caso de prueba para validar implementaciones de GGUF o de la operación BiLSTM fusionada.
+- Preprocesado para síntesis de voz en árabe: la diacritización previa es necesaria para que un TTS pronuncie correctamente palabras ambiguas; el modelo procesa frases completas en decenas de milisegundos y encaja en un pipeline de baja latencia.
+- Enseñanza del árabe y materiales didácticos: añadir vocalización automática a textos sin harakat para estudiantes, con la ventaja de que la salida es determinista y verificable frente a la referencia ONNX.
+- Búsqueda y recuperación de información en árabe: normalizar y vocalizar índices para mejorar el emparejamiento entre consultas diacritizadas y documentos sin diacríticos.
+- Corrección ortográfica y lingüística: detectar vocalizaciones improbables en textos parcialmente diacritizados y proponer la secuencia más probable según los logits.
+- Etiquetado de corpus para entrenamiento: generar anotaciones de diacritización a escala sobre grandes volúmenes de texto árabe no vocalizado, con throughput alto en CPU.
+- Despliegue en entornos sin GPU: al ser un modelo de 4,86 M de parámetros y 0,1 GB, puede ejecutarse en servidores modestos o dispositivos embebidos con el runtime loom, sin depender de CUDA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente describe un procedimiento de verificación de paridad numérica contra la salida ONNX en fp32 (`test/onnx_fp32_logits.f32`, 24.477 caracteres × 75 logits) mediante `scripts/check_parity.py`, que comprueba la equivalencia de los logits y registra tiempos en `f16_times.txt`; no se aportan métricas de precisión (accuracy, DER) ni cifras de latencia o throughput.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que no aplican a esta tarea. La model card sí reporta métricas de paridad y velocidad:
+
+| Metrica | F32 | F16 |
+|---|---|---|
+| Latencia mediana por frase (Ryzen 3 3250U, 1 hilo) | 23,3 ms | 31,8 ms |
+| Barrido por paso sin proyección | 27,4 ms | 43,0 ms |
+| Diferencias de argmax vs ONNX fp32 (sobre 24.477 caracteres) | 0 | 2 |
+| Máxima diferencia absoluta vs ONNX fp32 | 1,3e-5 | 0,015 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 100 MB en F16 (4,86 M de parámetros equivalen a unos 10 MB de pesos, más overhead de los 12 grafos y del motor loom); en la práctica el modelo cabe en memoria de CPU sin problema.
-- GPU recomendadas: no se requieren; cualquier GPU con soporte de ggml sirve, incluida una integrada.
-- Cabe en cualquier GPU de consumo e incluso en dispositivos de gama baja; el cuello de botella es el motor loom, no los pesos.
-- Opciones de despliegue: exclusivamente loom.cpp con la operación `run_bi_lstm_and_retain` (pull request pendiente). No hay soporte documentado para llama.cpp, Ollama, vLLM ni TGI, ya que el fichero contiene un driver Lua y grafos específicos de loom.
-- Latencia y throughput: no disponibles; el repositorio incluye un binario de prueba (`scripts/rawi_run.cpp`) que escribe tiempos de ejecución, pero no se publican cifras.
+- VRAM: no requiere GPU; el modelo ocupa 0,1 GB en disco y una fracción mínima en memoria (los pesos F32 rondan los 19,5 MB).
+- GPU recomendadas: no aplica; el runtime documentado es CPU (`loom-py-rt`). Cualquier CPU x86 moderna es suficiente.
+- Cabe en cualquier GPU de consumo y en la mayoría de sistemas embebidos, aunque no hay soporte GPU documentado.
+- Opciones de despliegue: `loom-py-rt` 1.0.0 o superior (Python) y el binario de ejemplo `rawi_run` compilado contra loom.cpp; no hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: mediana de 23,3 ms por frase en F32 y 31,8 ms en F16 sobre un AMD Ryzen 3 3250U con un solo hilo para el barrido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Tarea | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| rawi-ensemble-loom | 4,86 M | Ensemble BiLSTM, GGUF para loom | no disponible | Apache 2.0 | Hugging Face, requiere loom parcheado |
-| rawi-v2 (modelo base) | no disponible | BiLSTM de diacritización | no disponible | no disponible | Hugging Face (checkpoints .pth) |
-| rawi-v3 (modelo base) | no disponible | BiLSTM de diacritización | no disponible | no disponible | Hugging Face |
-| LLM generativos multilingües | miles de millones | Transformer decoder | 8k-128k tokens | variable | amplia |
+| rawi-ensemble-loom | 4,86 M | Diacritización del arabe | no disponible | Apache 2.0 | GGUF loom |
+| rawi-v2 (modelo base) | no disponible | Diacritización del arabe | no disponible | Apache 2.0 | `.pth` / ONNX |
+| rawi-v3 (modelo base) | no disponible | Diacritización del arabe | no disponible | Apache 2.0 | `.pth` |
+| CATT / Mishkal (referencias del dominio) | no disponible | Diacritización del arabe | no disponible | no disponible | no disponible |
 
-La comparación directa con LLM generativos no es homogénea: rawi-ensemble-loom es un etiquetador especializado, no un generador, y su ventaja es el coste (menos de 5 M de parámetros) y el determinismo de la salida. No se dispone de datos de rendimiento de rawi-v2 ni rawi-v3 en la información proporcionada para comparar la calidad del ensemble frente a sus componentes.
+No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia crítica del motor: el driver llama a `loom.run_bi_lstm_and_retain`, que solo existe en un pull request de loom.cpp; un motor sin esa operación aborta en la primera llamada.
-- Solo árabe: no hay soporte multilingüe ni de otros sistemas de escritura.
-- No es un modelo generativo: no produce texto, solo logits por carácter; requiere un decodificador externo para obtener la salida vocalizada.
-- Preprocesado obligatorio: omitir la normalización NFD o la eliminación de símbolos (So) y marcas combinantes (Mn) degrada la entrada respecto al contrato de entrenamiento.
-- Riesgo de error en casos ambiguos: la diacritización árabe es intrínsecamente ambigua y los logits pueden reflejar sesgos del corpus de entrenamiento; no se documentan análisis de sesgo.
-- Vocabulario cerrado: los caracteres fuera de `char_to_idx` se mapean a `<UNK>`, lo que puede afectar a texto con signos, cifras o variantes ortográficas no cubiertas.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar la licencia de los checkpoints base rawi-v2 y rawi-v3, no detallada en la información disponible.
-- Madurez baja: cero descargas y cero likes, creado y actualizado el mismo día; sin evidencia de uso en producción.
-- El repositorio reporta un tamaño de 0.0 GB, lo que sugiere que los ficheros GGUF pueden no estar materializados o que la métrica no se ha actualizado.
+- Modelo de un solo idioma (árabe) y una sola tarea; no sirve para generación de texto ni para otros idiomas.
+- La salida son logits (T × 75), no texto diacritizado: el consumidor debe aplicar argmax y reconstruir la secuencia, lo que añade complejidad de integración.
+- La variante F16 introduce 2 discrepancias de argmax sobre 24.477 caracteres respecto a fp32; para aplicaciones sensibles a la exactitud conviene usar F32.
+- Dependencia de un runtime poco extendido (`loom-py-rt`, loom.cpp) y de una rama no fusionada de loom-exporter (`feat/projected-bi-recurrent-call`) para reconstruir el GGUF, lo que aumenta el riesgo de mantenimiento.
+- El preprocesado de entrada es estricto (NFD, eliminación de categorías So y Mn); un tratamiento distinto degrada los resultados sin aviso.
+- No se documentan sesgos del corpus de entrenamiento ni tasas de error por tipo de palabra (por ejemplo, nombres propios o préstamos).
+- Licencia Apache 2.0 permite uso comercial, pero no se ofrece garantía ni soporte por parte del autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TigreGotico/rawi-ensemble-loom
+- Modelo en Hugging Face: https://huggingface.co/TigreGotico/rawi-ensemble-loom
 - Modelo base rawi-v2: https://huggingface.co/TigreGotico/rawi-v2
 - Modelo base rawi-v3: https://huggingface.co/TigreGotico/rawi-v3
-- Vocabulario (`rawi_v2.vocab.json`): incluido en el repositorio de rawi-v2
-- Motor loom.cpp: repositorio de loom.cpp con el pull request de `run_bi_lstm_and_retain` (referenciado en la model card, sin URL directa en la información disponible)
-- Scripts de exportación y paridad: `scripts/export_rawi_ensemble.py`, `scripts/swap_driver.py`, `scripts/check_parity.py` y `scripts/rawi_run.cpp` en el repositorio del modelo
+- Runtime loom-py-rt: https://pypi.org/project/loom-py-rt/
+- Exportador loom-exporter: https://github.com/loom-ai-org/loom-exporter
+- Pull request de referencia (BiRecurrentCall): https://github.com/loom-ai-org/loom-exporter/pull/99

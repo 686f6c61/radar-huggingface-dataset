@@ -2,111 +2,83 @@
 
 ## Resumen
 
-Sega-Image-5.5-Hyperion es un modelo publicado en Hugging Face por el usuario the123manaic bajo el identificador `the123manaic/Sega-Image-5.5-Hyperion`, etiquetado como modelo de texto a imagen (pipeline `text-to-image`) y asociado a la supuesta tecnología "Segacopter Generation 5.5" (`sega-image-5.5`). La model card describe una arquitectura denominada `SegaDiTRaymarcher` con 24 000 millones de parámetros y afirma capacidades de razonamiento mediante Tree-of-Thought con 64 ramas especulativas.
+Sega-Image-5.5-Hyperion es un modelo publicado en Hugging Face por el usuario the123manaic bajo el paraguas denominado "Segacopter Technology", etiquetado como generación 5.5 de la familia `sega-image-5.5` y orientado a la generación de imágenes a partir de texto (pipeline `text-to-image`). La model card describe una arquitectura propietaria llamada `SegaDiTRaymarcher` de 24B parámetros, con mecanismos de verificación mediante árbol de pensamiento (tree-of-thought) y ramificación especulativa.
 
-Sin embargo, la información disponible presenta inconsistencias graves que deben tenerse en cuenta antes de cualquier evaluación. El recuento real de parámetros en los pesos safetensors publicados es de 1792 —un valor ridículamente pequeño para cualquier modelo generativo—, muy alejado de los 24B que declara la model card. Además, el repositorio no registra descargas ni interacciones, y las métricas anunciadas ("Epistemic IQ 99.8%", "Token Efficiency 93.7%") no son estándares reconocidos en la literatura.
+Sin embargo, existe una discrepancia crítica entre la documentación y los artefactos publicados: el recuento real de parámetros en los ficheros safetensors es de 1792 (no 24B), y el código de ejemplo de la model card utiliza `AutoModelForCausalLM` y `AutoTokenizer`, clases propias de modelos de lenguaje causal, no de modelos de difusión para imágenes. Esta incoherencia entre las métricas declaradas, el tamaño real de los pesos y el pipeline anunciado es la característica más relevante del modelo desde el punto de vista de la evaluación técnica.
 
-Por todo ello, esta ficha documenta lo que el autor declara, señalando explícitamente qué datos no son verificables o entran en contradicción con la evidencia del propio repositorio. Se recomienda tratar el modelo como no validado y no apto para uso en producción sin una auditoría previa de los pesos y del código.
+El modelo cuenta con 126 descargas y 0 likes en el momento de la consulta, fue creado el 15 de noviembre de 2026 y actualizado el 28 de noviembre de 2026. Se distribuye bajo licencia Apache 2.0 y declara compatibilidad con endpoints. Dada la falta de verificación independiente y las inconsistencias señaladas, debe tratarse con cautela en cualquier evaluación de producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | `SegaDiTRaymarcher` (declarada por el autor; no verificable) |
-| Parámetros totales | 1792 según safetensors; 24B según la model card (contradicción) |
-| Parámetros activos | no disponible |
+| Arquitectura | `SegaDiTRaymarcher` (según model card); pesos compatibles con `transformers` |
+| Parametros totales | 1792 (recuento real en safetensors); la model card declara 24B |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Librería | transformers |
-| Pipeline | text-to-image |
-| Tarea declarada | generación de imágenes a partir de texto |
-| Velocidad declarada | 240 tokens/s |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación | 2026-11-15 |
 
 ## Arquitectura y entrenamiento
 
-El autor describe la arquitectura como `SegaDiTRaymarcher`, lo que sugiere un Diffusion Transformer (DiT) con algún mecanismo de "ray marching" propietario; ninguno de estos términos corresponde a arquitecturas reconocidas en la literatura pública de modelos de difusión. La model card menciona además un esquema de verificación Tree-of-Thought con 12 pasadas y 64 ramas especulativas, una técnica que en la práctica se emplea en modelos de lenguaje, no en modelos de difusión de imágenes, lo que añade otra inconsistencia conceptual.
+La model card declara una arquitectura denominada `SegaDiTRaymarcher`, presumiblemente una variante de Diffusion Transformer (DiT) con un componente de "raymarching", aunque no se aporta documentación técnica, paper ni repositorio que describa su funcionamiento. Se mencionan mecanismos de verificación mediante tree-of-thought con 12 pasadas y 64 ramas especulativas, así como una "Token Efficiency" del 93,7% y un "Epistemic IQ" del 99,8%, métricas que no corresponden a ningún estándar reconocido en la literatura de generación de imágenes ni de modelos de lenguaje.
 
-No se proporciona información sobre el corpus de entrenamiento, el número de tokens, la composición del dataset, ni sobre posibles fases de RLHF, DPO o ajuste fino. El ejemplo de código de la model card utiliza `AutoModelForCausalLM` y `AutoTokenizer`, clases propias de modelos de lenguaje, pese a que el pipeline declarado es `text-to-image`; esto indica que el snippet probablemente no funciona tal cual. No hay evidencia de innovaciones técnicas verificables (atención lineal, decodificación especulativa real, etc.).
+No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset, la existencia de fases de RLHF o DPO, ni sobre innovaciones técnicas verificables. El código de ejemplo de la model card emplea `AutoModelForCausalLM`, lo que sugiere que los pesos podrían corresponder a un modelo de lenguaje causal de tamaño muy reducido (1792 parámetros) en lugar de a un modelo de difusión de 24B. No hay evidencia publicada que permita resolver esta contradicción.
 
 ## Capacidades
 
-- Generación de imágenes a partir de descripciones textuales, según el pipeline declarado.
-- Razonamiento estructurado mediante Tree-of-Thought con ramas especulativas (declarado, no verificado).
-- Verificación especulativa de hipótesis (12 pasadas, 64 ramas), según la model card.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
+- Generación de imágenes a partir de texto: es la capacidad declarada por el pipeline tag `text-to-image`.
+- Razonamiento mediante tree-of-thought: la model card menciona verificación con 12 pasadas y 64 ramas especulativas, sin documentación técnica que lo respalde.
+- Generación de texto: el ejemplo de uso con `AutoModelForCausalLM` sugiere compatibilidad con la API de modelos causales de `transformers`, aunque no se detalla su comportamiento.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible más allá de la mención a tree-of-thought.
 - Capacidades multilingües: no disponible.
-- Modo "thinking" o razonamiento explícito: no disponible.
-- Capacidades de audio o vídeo: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Prototipado experimental de generación de imágenes: el modelo podría emplearse para pruebas preliminares de pipelines text-to-image, siempre que se valide primero que los pesos cargan y producen salidas coherentes. El recuento de 1792 parámetros hace muy probable que la generación sea de baja calidad.
-- Docencia y análisis crítico de model cards: resulta útil como caso de estudio de discrepancias entre métricas declaradas y pesos reales, para formar a desarrolladores en la auditoría de repositorios de Hugging Face.
-- Investigación sobre evaluación de modelos no convencionales: sirve para probar herramientas de verificación de safetensors, conteo de parámetros y detección de inconsistencias en metadatos.
-- Pruebas de integración con `transformers`: permite comprobar el comportamiento de `AutoModelForCausalLM` y `AutoTokenizer` frente a un repositorio con configuración atípica.
-- Benchmarking de pipelines de validación de modelos: útil como entrada negativa en suites de control de calidad que verifiquen el pipeline declarado frente a los pesos reales.
-- Demostraciones de riesgos en la cadena de suministro de modelos: ejemplifica la necesidad de firmar y auditar artefactos antes de desplegarlos en producción.
-- No se recomienda su uso en aplicaciones orientadas a usuarios finales, producción, investigación con resultados publicables ni sistemas críticos.
+- Prototipado experimental de pipelines text-to-image: el modelo puede cargarse con `transformers` y safetensors para explorar la API declarada, aunque la viabilidad real depende de resolver la discrepancia entre el tamaño de los pesos y la arquitectura anunciada.
+- Evaluación de modelos emergentes en investigación: útil como caso de estudio sobre inconsistencies entre model cards y artefactos publicados, un fenómeno relevante en la auditoría de modelos open weight.
+- Docencia sobre verificación de modelos: sirve para ilustrar la importancia de comprobar el recuento real de parámetros en safetensors frente a las métricas declaradas por el autor.
+- Pruebas de integración con endpoints compatibles: el tag `endpoints_compatible` permite experimentar con despliegues gestionados, siempre que el modelo supere una validación previa.
+- Generación de imágenes en entornos de baja capacidad: si los pesos reales son de 1792 parámetros, el modelo cabría en cualquier hardware, aunque la calidad sería previsiblemente muy limitada.
+- Análisis de licencias y cumplimiento: al ser Apache 2.0, puede estudiarse su estructura de pesos y metadatos sin restricciones de uso comercial, aunque la falta de documentación limita su aplicabilidad real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Las únicas cifras aportadas por el autor son métricas no estándar y no verificables:
-
-| Métrica declarada | Valor | Verificabilidad |
-|---|---|---|
-| Velocidad de síntesis | 240 tokens/s | No verificable |
-| Eficiencia de tokens | 93.7% | Métrica no estándar |
-| "Epistemic IQ" | 99.8% | Métrica no estándar |
-| Pasadas de verificación ToT | 12 | No verificable |
-| Ramas especulativas | 64 | No verificable |
-
-No se dispone de MMLU, HumanEval, GSM8K, FID, CLIP score ni ninguna otra métrica reconocida para este modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye métricas propietarias (240 tokens/sec, 93,7% de token efficiency, 99,8% de "Epistemic IQ") que no son verificables ni comparables con estándares como MMLU, HumanEval, GSM8K, FID o CLIP score.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Con 1792 parámetros según safetensors, la inferencia cabría en cualquier GPU consumer, pero esta cifra contradice los 24B declarados; no es posible estimar con fiabilidad.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: indeterminada por la contradicción entre parámetros declarados y reales.
-- Opciones de despliegue: la model card solo menciona `transformers` con `use_safetensors=True`. No hay indicios de soporte para vLLM, llama.cpp, Ollama, TGI ni Diffusers, pese a ser un modelo declarado text-to-image.
-- Latencia y throughput: solo la cifra no verificable de 240 tokens/s aportada por el autor.
+- VRAM estimada para inferencia: si se atiende al recuento real de safetensors (1792 parámetros), la inferencia cabría en cualquier GPU consumer e incluso en CPU; si se atiende a la declaración de 24B, requeriría al menos 48 GB en FP16 y alrededor de 24 GB en cuantización de 8 bits.
+- GPU recomendadas: no disponible con base verificable; para un modelo de 24B serían necesarias A100 80GB, H100 o configuraciones multi-GPU; para 1792 parámetros bastaría una GTX 1060 o superior.
+- Cabe en GPU consumer: sí, según el recuento real de parámetros; incierto según la declaración de 24B.
+- Opciones de despliegue: `transformers` con safetensors (según la model card); compatibilidad con vLLM, llama.cpp, Ollama o TGI no está confirmada.
+- Latencia y throughput estimados: la model card declara 240 tokens/sec, sin especificar hardware ni metodología de medición.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque el modelo no declara métricas estándar ni se ha validado su funcionamiento. A modo orientativo, se muestran alternativas consolidadas de texto a imagen de código abierto:
-
-| Modelo | Parámetros | Contexto / resolución | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Sega-Image-5.5-Hyperion | 1792 (safetensors) / 24B (declarado) | no disponible | Apache 2.0 | Hugging Face, sin descargas |
-| Stable Diffusion 3 Medium | ~2B | 1024×1024 | Stability AI Community | Hugging Face, ampliamente usado |
-| FLUX.1 [schnell] | ~12B | hasta 2048×2048 | Apache 2.0 | Hugging Face, muy usado |
-| PixArt-Σ | ~0.6B | 1024×1024, hasta 4K con refinamiento | T5 + licencia propia | Hugging Face |
+| Sega-Image-5.5-Hyperion | 1792 reales / 24B declarados | no disponible | Apache 2.0 | Hugging Face |
+| Alternativas de difusión text-to-image (p. ej. SDXL, FLUX.1) | no comparable por falta de datos verificables del modelo evaluado | no disponible | varía | Hugging Face |
 
-La comparación solo es válida en términos de categoría declarada; no hay datos de rendimiento del modelo evaluado que permitan contrastarlo con estas alternativas.
+No es posible establecer una comparativa rigurosa con modelos de la misma categoría porque no se dispone de benchmarks verificables ni de especificaciones coherentes del modelo evaluado. Las alternativas open weight de generación de imágenes (SDXL, FLUX.1, etc.) cuentan con documentación técnica, papers y evaluaciones independientes que este modelo no ofrece.
 
 ## Limitaciones y advertencias
 
-- Discrepancia crítica entre los 24B declarados en la model card y los 1792 parámetros reales en safetensors: existe una alta probabilidad de que los pesos publicados no correspondan a lo descrito o sean inutilizables.
-- El snippet de ejemplo usa clases de modelo causal de lenguaje (`AutoModelForCausalLM`) para un pipeline declarado de texto a imagen, por lo que probablemente no funciona como se indica.
-- Las métricas "Epistemic IQ" y "Token Efficiency" no son estándares reconocidos; no deben tomarse como indicadores de calidad.
-- No se documentan sesgos conocidos, pero al no conocerse el corpus de entrenamiento no puede descartarse ningún tipo de sesgo.
-- Riesgo elevado de alucinación y de salidas incoherentes si los pesos son en la práctica un modelo trivial de 1792 parámetros.
-- Idiomas soportados no especificados: no puede garantizarse el funcionamiento en castellano ni en ningún otro idioma.
-- Licencia Apache 2.0: permite uso comercial según los términos de la licencia, pero la falta de verificación del modelo hace desaconsejable cualquier despliegue comercial.
-- Cero descargas y cero interacciones: no hay evidencia de uso real ni de validación por parte de la comunidad.
-- El nombre "Segacopter" y marcas asociadas podrían plantear problemas de marca registrada ajenos a la licencia del modelo.
-- No apto para producción, sistemas críticos ni investigación con resultados publicables sin auditoría previa de pesos y código.
+- Discrepancia crítica entre el recuento real de parámetros en safetensors (1792) y el declarado en la model card (24B), lo que impide validar la arquitectura anunciada.
+- Uso de `AutoModelForCausalLM` en el ejemplo de la model card para un pipeline `text-to-image`, lo que sugiere una posible confusión entre modelo de lenguaje y modelo de difusión.
+- Métricas declaradas ("Epistemic IQ", "Token Efficiency", "Tree-of-Thought Verification") sin definición técnica ni metodología reproducible.
+- Ausencia de paper, repositorio, blog o demo que respalde las capacidades anunciadas.
+- Riesgo elevado de alucinación y de comportamiento impredecible en producción dada la falta de validación independiente.
+- Idiomas soportados no especificados, lo que impide garantizar cobertura multilingüe.
+- Licencia Apache 2.0 permite uso comercial, pero la falta de documentación sobre los datos de entrenamiento impide evaluar riesgos de sesgo o de propiedad intelectual en las salidas.
+- No recomendable para entornos de producción sin una auditoría previa de los pesos, del tokenizador y del comportamiento real del modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/the123manaic/Sega-Image-5.5-Hyperion
-- Perfil del autor: https://huggingface.co/the123manaic
-- Documentación de Diffusers (alternativa recomendada para text-to-image): https://huggingface.co/docs/diffusers
-- Documentación de Transformers: https://huggingface.co/docs/transformers
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- No se han encontrado papers, blogs, repositorios ni demos adicionales asociados a este modelo en la información disponible.
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.

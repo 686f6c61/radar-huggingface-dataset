@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 7,
-  "downloads_30d": 86,
+  "downloads_30d": 345,
   "trending_score": 0,
   "parameters": 30697345596,
   "parameters_human": "30.70B",
@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "L&G Cyber Security UCITS ETF | ISPY | IE00BYPLS672 - justETF",
-      "url": "https://www.justetf.com/it/etf-profile.html?isin=IE00BYPLS672",
-      "snippet": "Sep 28, 2015 · Il L&G Cyber Security UCITS ETF replica l'indice ISE Cyber Security UCITS. L’indice ISE Cyber Security UCITS …"
-    },
-    {
-      "title": "L&G Cyber Security UCITS ETF | A14WU5 | IE00BYPLS672 - justETF",
-      "url": "https://www.justetf.com/en/etf-profile.html?isin=IE00BYPLS672",
-      "snippet": "Sep 28, 2015 · The L&G Cyber Security UCITS ETF seeks to track the ISE Cyber Security UCITS index. The ISE Cyber Security …"
-    },
-    {
-      "title": "L&G Cyber Security UCITS ETF | A14WU5 | IE00BYPLS672 - justETF",
-      "url": "https://www.justetf.com/de/etf-profile.html?isin=IE00BYPLS672",
-      "snippet": "Der L&G Cyber Security UCITS ETF bildet den ISE Cyber Security UCITS Index nach. Der ISE Cyber Security UCITS Index bietet …"
-    },
-    {
-      "title": "L&G Cyber Security Innovation UCITS ETF USD Acc - justETF",
-      "url": "https://www.justetf.com/en/etf-profile.html?isin=IE000ST40PX8",
-      "snippet": "Description The L&G Cyber Security Innovation UCITS ETF USD Acc seeks to track the Solactive Cyber Security Innovation index. …"
-    },
-    {
-      "title": "L&G Cyber Security UCITS ETF | USPY | IE00BYPLS672 - justETF",
-      "url": "https://www.justetf.com/fr/etf-profile.html?isin=IE00BYPLS672",
-      "snippet": "Sep 28, 2015 · Le L&G Cyber Security UCITS ETF reproduit l'index ISE Cyber Security UCITS. L'indice ISE Cyber Security UCITS …"
-    }
-  ]
+  "sources": []
 }

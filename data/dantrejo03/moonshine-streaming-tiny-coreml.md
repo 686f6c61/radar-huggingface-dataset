@@ -2,105 +2,93 @@
 
 ## Resumen
 
-Moonshine Streaming Tiny for Core ML es una conversión del modelo de reconocimiento automático del habla (ASR) Moonshine Streaming Tiny de UsefulSensors al formato Core ML de Apple, publicada por el usuario dantrejo03. El objetivo es ejecutar transcripción de voz en streaming directamente en un Apple Watch, transcribiendo mientras el usuario todavía habla, sin depender de la nube. El repositorio incluye cinco submodelos en float16 que cubren el pipeline completo: frontend de audio, encoder, adapter, cálculo de claves/valores de atención cruzada y un paso de decodificador con caché de autoatención gestionada mediante `MLState`.
+Moonshine Streaming Tiny — Core ML es una conversión a Core ML del modelo de reconocimiento automático del habla Moonshine Streaming Tiny, desarrollado originalmente por Useful Sensors bajo licencia MIT. La conversión la publica el usuario dantrejo03 y su objetivo es permitir la transcripción de voz totalmente en el dispositivo en plataformas Apple (iOS, macOS y watchOS), aprovechando el Neural Engine. El modelo base es un sistema ASR ligero especializado en inglés, pensado para entornos con recursos limitados y baja latencia.
 
-La relevancia de esta conversión es práctica: demuestra que un modelo ASR de tipo streaming puede fragmentarse en piezas compatibles con el Neural Engine de un reloj inteligente y mantener latencia interactiva. El modelo base es un transformer encoder-decoder ligero, entrenado únicamente en inglés, con licencia MIT. El repositorio pesa aproximadamente 0,1 GB y los pesos se distribuyen como paquetes `.mlpackage` (no como safetensors ni GGUF).
+La relevancia de esta ficha radica en que no se trata de un modelo nuevo entrenado desde cero, sino de un empaquetado optimizado para Apple: el repositorio contiene dos variantes, batch y streaming, que cubren dos patrones de uso distintos (transcripción push-to-talk y transcripción en tiempo real por fragmentos de 80 ms). El tamaño del repositorio es de aproximadamente 0,1 GB, lo que confirma su orientación a dispositivos de gama alta de consumo y wearables.
 
-No se trata de un modelo nuevo entrenado desde cero, sino de un artefacto de despliegue orientado a watchOS 11, iOS 18 y macOS 15. La ficha describe tanto el modelo base subyacente como los detalles específicos de esta conversión Core ML.
+No se dispone de información sobre la arquitectura interna del modelo base (número de parámetros, tipo de transformer, datos de entrenamiento) en la documentación proporcionada; la model card se centra en los detalles de la conversión Core ML, los requisitos de plataforma y las métricas de precisión de la conversión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Moonshine Streaming Tiny) convertido a Core ML en cinco submodelos float16 |
-| Parametros totales | no disponible (el repositorio ocupa ~0,1 GB; el decoder_step pesa 41 MB, el encoder 14 MB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | Ventana de audio de hasta 15,36 s por segmento (768 frames de memoria); encoder con ventana de 116 frames de features |
-| Tipos de cuantizacion | float16 en todos los submodelos Core ML; no se publican variantes int8/int4 |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | no disponible (modelo base Moonshine Streaming Tiny; la conversión usa componentes encoder/decoder/frontend en Core ML) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no aplica (audio); ventana de audio de hasta 15 s en batch y hasta 15,36 s por emisión en streaming |
+| Tipos de cuantizacion | no disponible (se distribuyen paquetes `.mlpackage`; no se detallan precisiones) |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | `.mlpackage` (Core ML), tokenizer en `tokenizer.bin` |
+| Formato de pesos | Core ML (`.mlpackage`, compilado a `.mlmodelc` en Xcode) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Moonshine Streaming Tiny es un transformer encoder-decoder diseñado para ASR en streaming. La conversión Core ML lo divide en cinco piezas: un frontend convolucional que transforma 1280 muestras de audio (80 ms a 16 kHz) en 4 frames de features; un encoder que procesa ventanas de 116 frames con máscara de validez; un adapter que añade información posicional a los frames codificados; un módulo `cross_kv` que calcula claves y valores de atención cruzada; y un paso de decodificador que recibe un token y devuelve logits sobre un vocabulario de 32.768 tokens. El decodificador mantiene su caché de autoatención como estado Core ML (`MLState`), con formas `k_self`/`v_self` de `[6, 1, 8, 128, 64]` en float16 (6 capas, 8 cabezas).
+La información disponible no detalla la arquitectura interna del modelo base Moonshine Streaming Tiny (tipo de transformer, número de capas, dimensión oculta o composición del dataset). Lo que sí se documenta es la estructura de la conversión Core ML: un frontend de extracción de características, un encoder y un decoder, empaquetados como modelos Core ML independientes. En la variante streaming, el frontend procesa audio en fragmentos de 80 ms y debe ejecutarse con `.cpuOnly`, ya que en el Neural Engine de un Apple Watch Series 9 calcula características incorrectas; el resto de componentes puede ejecutarse con `.cpuAndNeuralEngine`.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original. La conversión en sí no reentrena pesos: replica el comportamiento del pipeline Python de referencia, y el autor indica que los tokens finales coinciden con dicho pipeline en las grabaciones de prueba. La innovación técnica destacable es la fragmentación del grafo para que cada submodelo quepa y se ejecute en el Neural Engine de un Apple Watch, incluyendo un diseño de formas de 64 dimensiones por cabeza para evitar reubicaciones de memoria en cada llamada.
+El modelo base fue entrenado por Useful Sensors y liberado bajo licencia MIT; esta ficha no puede confirmar detalles de RLHF, número de tokens de entrenamiento ni composición del corpus, por lo que se marcan como no disponibles. La innovación principal de esta conversión es el diseño para el Neural Engine y la separación en dos flujos (batch y streaming) con requisitos de cómputo distintos.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en inglés con salida de texto token a token.
-- Transcripción en streaming: permite transcribir mientras se graba, reutilizando el estado del decodificador del segmento.
-- Procesamiento por segmentos de hasta 15,36 s de audio (768 frames de memoria en la atención cruzada).
-- Decodificación autorregresiva con realimentación del token de mayor puntuación y parada en token de fin o límite de 6,5 tokens por segundo de audio (máximo 128 tokens).
-- Tokenizador propio incluido (`tokenizer.bin`) con 32.768 entradas y decodificación UTF-8 tras sustituir `▁` por espacio.
-- Ejecución en dispositivo con Neural Engine en Apple Watch Series 9 o posterior; el frontend debe ejecutarse solo en CPU.
-- No soporta tool calling, function calling, agentes, visión, audio de entrada distinto de voz ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al inglés.
+- Reconocimiento automático del habla en inglés, con transcripción de audio de 16 kHz mono float32.
+- Modo batch (push-to-talk): el encoder procesa el audio mientras se graba y el decoder genera la transcripción al finalizar, con una ventana de hasta 15 s.
+- Modo streaming: procesa audio en fragmentos de 80 ms y muestra texto mientras la persona habla, con hasta 15,36 s por emisión.
+- Ejecución totalmente en el dispositivo, sin conexión a red, en iOS 18, macOS 15 y watchOS 11 o posteriores.
+- Aprovechamiento del Neural Engine de Apple (con la excepción del frontend en streaming, que requiere CPU).
+- No se documentan capacidades de tool calling, agentes, visión, audio de salida ni razonamiento multi-paso; es un modelo estrictamente ASR.
 
 ## Casos de uso
 
-- Transcripción en directo en Apple Watch: la app captura audio en fragmentos de 80 ms, ejecuta el frontend en CPU y el resto del pipeline en CPU + Neural Engine, mostrando texto mientras el usuario habla. Es adecuado porque el modelo está fragmentado para caber en un reloj y el estado del decodificador persiste durante el segmento.
-- Notas de voz dictadas sin conexión: el usuario graba hasta 15,36 s por segmento y obtiene la transcripción en el propio dispositivo, sin enviar audio a la nube. La licencia MIT y el tamaño reducido (~0,1 GB) facilitan su integración en apps watchOS.
-- Subtitulado de conversaciones cortas en entornos sin red: al ejecutarse localmente en watchOS/iOS/macOS, sirve para escenarios de privacidad estricta donde no se permite salida de datos.
-- Asistentes de accesibilidad: transcripción en tiempo real de voz a texto para personas con dificultades auditivas, con latencia de paso de decodificador de 12,4 ms de mediana en Series 9.
-- Prototipado de ASR en el borde: investigadores pueden usar la conversión como referencia para medir latencia y consumo en Neural Engine sin depender de infraestructura servidor.
-- Integración en apps de macOS/iOS: el mismo pipeline puede compilarse y ejecutarse en Mac o iPhone (watchOS 11, iOS 18, macOS 15), útil para pruebas y para despliegues en dispositivos Apple más potentes.
-- Dictado por voz en aplicaciones de campo: registro de observaciones breves en entornos con conectividad intermitente, aprovechando la ejecución totalmente local.
+- Dictado push-to-talk en aplicaciones iOS: la variante batch transcribe hasta 15 s de audio con una precisión prácticamente idéntica al modelo original (4,32 % WER frente a 4,31 %), y es la opción recomendada cuando el usuario espera el texto al terminar de hablar.
+- Subtitulado en directo en el Apple Watch: la variante streaming permite mostrar palabras mientras la persona habla, con fragmentos de 80 ms, adecuada para conversaciones cortas en un wearable.
+- Notas de voz transcritas sin conexión: al ejecutarse en el dispositivo, el audio no sale del terminal, lo que resulta útil para aplicaciones de privacidad y cumplimiento normativo.
+- Asistentes de voz integrados en apps macOS: la ventana de 15 s y la latencia baja permiten comandos y consultas cortas sin enviar datos a la nube.
+- Accesibilidad: transcripción de conversaciones cara a cara en tiempo real para personas con discapacidad auditiva, usando la variante streaming en iPhone o Apple Watch.
+- Procesamiento por lotes de clips cortos en servidores macOS con Neural Engine: transcripción de audios de hasta 15 s en pipelines locales, sin dependencia de servicios externos.
+- Aplicaciones de campo sin conectividad: grabación y transcripción de informes breves en dispositivos Apple desconectados, gracias a la ejecución 100 % local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de esta conversión en la información disponible. El autor indica explícitamente que no midió la tasa de error de palabras (WER) para esta conversión y remite a la model card del modelo original, que reporta un 12,01 % de media en el Open ASR Leaderboard.
-
-Datos de rendimiento en dispositivo publicados por el autor (Apple Watch Series 9):
-
 | Metrica | Valor |
 |---|---|
-| Paso de decodificador (mediana) | 12,4 ms |
-| Fin de grabación a texto final (4,8 s de voz) | 424 ms |
-| Fin de grabación a texto final (8,4 s de voz) | 629 ms |
-| Fin de grabación a texto final (14-15 s de voz) | ~1,26 s |
-| WER de esta conversión | no medida |
-| WER del modelo original (Open ASR Leaderboard) | 12,01 % de media |
+| WER en LibriSpeech test-clean (hasta 15 s), variante batch | 4,32 % |
+| WER en LibriSpeech test-clean (hasta 15 s), modelo original | 4,31 % |
+
+No se han publicado en la información disponible otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) ni métricas de latencia o throughput más allá de la indicación cualitativa de que la variante batch es más rápida desde el final de la grabación hasta el texto.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: no aplica VRAM de GPU; el pipeline se ejecuta en el Neural Engine y CPU del dispositivo. El repositorio completo ocupa ~0,1 GB; el submodelo mayor es `decoder_step.mlpackage` con 41 MB.
-- Dispositivos compatibles: Apple Watch Series 9 o posterior (un Series 8 con Neural Engine de 2 núcleos rechaza los modelos); también Mac y iPhone con watchOS 11, iOS 18 o macOS 15.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica, al ser un artefacto Core ML para Apple Silicon y Neural Engine.
-- Cabe en hardware de consumo Apple: sí, en Apple Watch Series 9+, iPhone y Mac compatibles con las versiones de sistema indicadas.
-- Opciones de despliegue: Core ML (`MLModel`, `MLModelConfiguration`, `MLState`); el autor proporciona el paquete Swift `MoonshineTranscription` en el repositorio de GitHub. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: paso de decodificador de 12,4 ms de mediana; tiempo de finalización de 424 ms a ~1,26 s según duración del audio (Series 9).
+- Plataformas: iOS 18, macOS 15 y watchOS 11 o posteriores; en Apple Watch, Series 9 o posterior.
+- Unidades de cómputo: `.cpuAndNeuralEngine` para todos los componentes, salvo el `Frontend.mlpackage` de la variante streaming, que debe ejecutarse con `.cpuOnly`.
+- VRAM: no aplica; el modelo se ejecuta en el Neural Engine y la CPU del dispositivo. El repositorio ocupa aproximadamente 0,1 GB.
+- GPU recomendadas: no aplica (no se usa GPU dedicada; se apoya en el Neural Engine de Apple).
+- Cabe en dispositivos de consumo Apple (iPhone, iPad, Mac y Apple Watch Series 9 o posterior), no en GPU de escritorio convencionales.
+- Despliegue: Core ML y Xcode; los `.mlpackage` deben compilarse a `.mlmodelc` dentro del target de la app, ya que un Apple Watch no puede compilarlos por sí mismo.
+- Latencia y throughput: no se proporcionan cifras concretas; la model card solo indica que la variante batch es más rápida que la streaming desde el final de la grabación hasta la aparición del texto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/ventana | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Moonshine Streaming Tiny (Core ML, esta ficha) | no disponible (~0,1 GB repo) | 15,36 s por segmento | en | MIT | `.mlpackage` | Optimizado para Apple Watch Series 9+ |
-| Moonshine Streaming Tiny (original, UsefulSensors) | no disponible | no disponible en la informacion | en | MIT (según modelo base) | safetensors (presumible, no confirmado) | WER 12,01 % medio en Open ASR Leaderboard |
-| Whisper (variantes pequeñas) | no disponible en la informacion | no disponible en la informacion | multilingue | MIT/Apache según variante | varios | No se dispone de datos comparativos en la informacion proporcionada |
-| Otros ASR ligeros para el borde | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos en la informacion proporcionada |
+| Modelo | Tipo | Idiomas | Contexto de audio | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Moonshine Streaming Tiny — Core ML (esta ficha) | ASR conversión Core ML | en | 15 s batch / 15,36 s streaming | MIT | Hugging Face |
+| Moonshine Streaming Tiny (original) | ASR | en | no disponible | MIT | Hugging Face (UsefulSensors) |
+| Whisper (variantes pequeñas) | ASR | multilingüe | 30 s | MIT | Hugging Face (OpenAI) |
 
-No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas concretas más allá del modelo base original.
+La comparación cuantitativa con alternativas no está disponible en la información proporcionada; no se aportan parámetros, WER ni latencias de los modelos comparados.
 
 ## Limitaciones y advertencias
 
-- Solo inglés, igual que el modelo original; no soporta otros idiomas.
-- El autor advierte que el modelo puede alucinar o repetir texto.
-- No se ha medido el WER de esta conversión; el 12,01 % corresponde al modelo original y puede no reflejar el rendimiento exacto del pipeline Core ML.
-- Requiere Apple Watch Series 9 o posterior; un Series 8 con Neural Engine de 2 núcleos rechaza los modelos.
-- El frontend debe ejecutarse con `computeUnits = .cpuOnly`; en el Neural Engine de un Series 9 calcula features incorrectas.
-- Requiere watchOS 11, iOS 18 o macOS 15 por el uso de `MLState` en la caché del decodificador.
-- Los modelos no pueden compilarse en el reloj: deben compilarse en Xcode o en Mac/iPhone y distribuirse como `.mlmodelc`.
-- Segmentos limitados a 15,36 s de audio; el estado se reinicia entre segmentos.
-- Límite de decodificación de 6,5 tokens por segundo de audio (máximo 128 tokens), lo que puede truncar transcripciones densas.
-- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base original y de sus dependencias.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte comunitario limitados.
-- Diseñado para inferencia en dispositivo Apple; no es adecuado para despliegue en servidores con GPU convencionales.
+- Solo soporta inglés; no se documentan otros idiomas.
+- Ventana de audio limitada: 15 s en batch y 15,36 s por emisión en streaming, lo que obliga a segmentar audios largos.
+- El frontend de la variante streaming debe ejecutarse en CPU; si se fuerza el Neural Engine en un Apple Watch Series 9, produce características incorrectas.
+- Requiere compilar los `.mlpackage` a `.mlmodelc` en Xcode antes de instalar en el dispositivo; no es un artefacto listo para ejecutar directamente en watchOS.
+- Depende de versiones recientes de los sistemas operativos Apple (iOS 18, macOS 15, watchOS 11) y de hardware con Neural Engine (Series 9 o posterior en reloj).
+- No se dispone de información sobre sesgos, tasas de alucinación ni robustez ante acentos o ruido de fondo.
+- Licencia MIT, que permite uso comercial, pero se recomienda revisar la model card del modelo base para detalles de atribución y condiciones.
+- Al ser una conversión, cualquier mejora o corrección debe provenir del modelo base de Useful Sensors.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dantrejo03/moonshine-streaming-tiny-coreml
-- Modelo base (UsefulSensors): https://huggingface.co/UsefulSensors/moonshine-streaming-tiny
-- Repositorio de la app y código de conversión: https://github.com/dantrejo03/moonshine-watchos
-- Open ASR Leaderboard (referencia de WER del modelo original): no disponible en la información proporcionada
+- Repositorio Hugging Face: https://huggingface.co/dantrejo03/moonshine-streaming-tiny-coreml
+- Modelo base: https://huggingface.co/UsefulSensors/moonshine-streaming-tiny
+- Repositorio GitHub de la integración Swift: https://github.com/dantrejo03/swift-moonshine-coreml
+- Organización Useful Sensors / Moonshine: https://huggingface.co/UsefulSensors

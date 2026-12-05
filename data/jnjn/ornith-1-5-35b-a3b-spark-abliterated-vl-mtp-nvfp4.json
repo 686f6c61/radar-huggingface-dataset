@@ -41,7 +41,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 139,
+  "downloads_30d": 143,
   "trending_score": 0,
   "parameters": 35951822704,
   "parameters_human": "35.95B",
@@ -61,31 +61,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Johnson & Johnson: Changing health for humanity",
-      "url": "https://www.jnj.com/",
-      "snippet": "Johnson & Johnson MedTech innovates at the intersection of biology and technology. With a focus on treating with pinpoint precision …"
-    },
-    {
-      "title": "JNJN - YouTube",
-      "url": "https://www.youtube.com/channel/UC9fkmEuCIosK9ushd-3DzJA",
-      "snippet": "JNJN @JNJN_music_official • 1 subscriber • 1 video Ambient / Electronic Artist ...more Ambient / Electronic Artist ...more ...more"
-    },
-    {
-      "title": "JNJN - INTO THE NEW WORLD (w/NANA.KR) - YouTube",
-      "url": "https://www.youtube.com/watch?v=sMJyki1nRQA",
-      "snippet": "Apr 9, 2026 · JNJN - INTO THE NEW WORLD (w/NANA.KR) Track 3 of the album \"HyperScream!!\" Purchase Here: …"
-    },
-    {
-      "title": "Johnson & Johnson Innovative Medicine France",
-      "url": "https://www.jnj.com/innovativemedicine/france/",
-      "snippet": "Depuis plus de 50 ans, Johnson & Johnson Innovative Medicine s’engage pour les patients dans le domaine de l’oncologie …"
-    },
-    {
-      "title": "Journée Nationale des Jumeaeux Numérique",
-      "url": "https://jumeaunumérique.fr/",
-      "snippet": "Oct 30, 2023 · Les objectifs La Journée nationale de développement du jumeau numérique est une journée spéciale où les acteurs …"
-    }
-  ]
+  "sources": []
 }

@@ -2,90 +2,137 @@
 
 ## Resumen
 
-cine-embed-mpnet-enrich-v1 es un modelo de embeddings de frases (sentence encoder) publicado por cine-labs, un proyecto asociado al motor de recomendacion `cine-rec-engine`. Se trata de un ajuste fino (fine-tune) de segundo nivel sobre `sentence-transformers/paraphrase-multilingual-mpnet-base-v2`, orientado especificamente al canal de recuperacion por embeddings de un sistema de recomendacion de peliculas. El modelo no genera texto: transforma cadenas de texto en vectores densos de 768 dimensiones que permiten calcular similitud semantica entre titulos de catalogo y consultas.
+cine-embed-mpnet-enrich-v1 es un modelo de embeddings de frases desarrollado por cine-labs, un fine-tune de sentence-transformers/paraphrase-multilingual-mpnet-base-v2 orientado especificamente a la similitud de catalogos de cine y television. Forma parte de cine-rec-engine, un motor de recomendacion que organiza su espacio vectorial en cinco "espacios" intercambiables; este es el pensado para catalogos multilingues (hebreo e ingles) con enriquecimiento de etiquetas cinematograficas.
 
-La particularidad del modelo es que esta entrenado sobre textos canonicos que incluyen etiquetas cinematograficas. El formato base codifica cada titulo como un bloque `Title: {title} ({year})` seguido de `Overview: {overview}`, y opcionalmente admite un enriquecimiento (`tmdb_cinematic`) con lineas de arco emocional, ritmo, narrativa, subgeneros y experiencia. El modelo rinde mejor con la plantilla enriquecida, pero mantiene un comportamiento aceptable con la plantilla limpia de titulo y sinopsis.
+El modelo resuelve el problema de recuperar titulos similares dentro de un catalogo a partir de descripciones canonicas enriquecidas (arco emocional, ritmo, narrativa, subgeneros, experiencia y sinopsis) o, en su defecto, del par titulo + sinopsis. Con 278 millones de parametros y una dimension de embedding de 768, se situa en la gama media de encoders multilingues, pero ajustado especificamente al dominio del catalogo audiovisual.
 
-Con 278.043.648 parametros y un tamano de repositorio de 0,6 GB, es un modelo compacto pensado para indexar catalogos completos y servir busquedas semanticas de baja latencia. Su relevancia actual es practica: cubre un nicho concreto (recuperacion semantica multilingue en dominios de cine) con licencia MIT sobre los pesos derivados, lo que facilita su integracion en produccion.
+Es relevante porque demuestra que un fine-tune de dominio sobre un encoder multilingue generico supera a modelos generales mucho mas grandes (bge-m3, multilingual-e5-large) en la tarea concreta de similitud de catalogos, con una mejora medida de +0.026 en genre-Jaccard@5 sobre su modelo base, con intervalo de confianza del 95 % que excluye el cero. Su licencia MIT y su integracion con Text Embeddings Inference lo hacen directamente desplegable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa, segun tag `xlm-roberta`), variante MPNet de sentence-transformers |
+| Arquitectura | Transformer encoder (XLM-RoBERTa, base de paraphrase-multilingual-mpnet-base-v2) |
 | Parametros totales | 278.043.648 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base admite secuencias de hasta 512 tokens, no confirmado en esta ficha) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | multilingue (sin listado explicito de idiomas) |
-| Licencia | MIT para este fine-tune; el modelo base es Apache-2.0 y sus terminos siguen aplicando a los pesos derivados |
-| Formato de pesos | safetensors (libreria `sentence-transformers`) |
-| Dimensiones del embedding | 768 |
-| Pipeline | feature-extraction |
-| Tamano del repositorio | 0,6 GB |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar de sentence-transformers) |
+| Idiomas soportados | he, en |
+| Licencia | MIT |
+| Formato de pesos | safetensors |
+| Dimension de embedding | 768 |
+| Tamano del repositorio | 0.6 GB |
+| Modelo base | sentence-transformers/paraphrase-multilingual-mpnet-base-v2 (Apache-2.0) |
+| Prefijos query/passage | no (sin prefijos) |
+| Compatibilidad de despliegue | text-embeddings-inference, endpoints_compatible, sentence-transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de tipo XLM-RoBERTa en la configuracion MPNet empleada por `sentence-transformers`, con 278 millones de parametros y salida de embeddings de 768 dimensiones. Se obtiene mediante un ajuste fino de segundo nivel sobre `paraphrase-multilingual-mpnet-base-v2`, es decir, el autor parte de un encoder multilingue ya entrenado para similitud de frases y lo reajusta sobre un corpus especifico del dominio cinematografico.
+El modelo es un encoder transformer de tipo XLM-RoBERTa heredado de paraphrase-multilingual-mpnet-base-v2, con 278 millones de parametros y salida de embeddings de 768 dimensiones. No emplea arquitecturas MoE, SSM ni hibridas: es un encoder denso clasico orientado a similitud semantica mediante sentence-transformers. El pooling y la normalizacion son los del modelo base, sin prefijos de query ni de passage, lo que simplifica la integracion en pipelines de recuperacion.
 
-El entrenamiento se realiza sobre "textos canonicos que incluyen etiquetas cinematograficas", segun la model card. No se especifican el numero de tokens, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO (poco habituales en encoders de similitud). La innovacion tecnica destacable es la plantilla de entrada enriquecida con metadatos de TMDb (arco emocional, ritmo, narrativa, subgeneros y experiencia), que el motor `cine-rec-engine` construye automaticamente y que el modelo aprende a explotar para mejorar la recuperacion semantica.
+El entrenamiento consiste en un fine-tune de dominio sobre el modelo base, ajustado para la similitud de catalogos de cine y television. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (no disponible). La innovacion principal no esta en la arquitectura sino en el diseno de la entrada: el modelo esta construido para la plantilla canonica enriquecida del motor, que incluye lineas de arco emocional, ritmo, narrativa, subgeneros y experiencia cuando la tabla opcional tmdb_cinematic esta poblada, y recurre al fallback de titulo + sinopsis en caso contrario. Los resultados reportados se midieron precisamente sobre ese fallback.
 
 ## Capacidades
 
-- Generacion de embeddings de frases de 768 dimensiones para similitud semantica y recuperacion (retrieval).
-- Extraccion de caracteristicas (`feature-extraction`) para indexacion vectorial de catalogos.
-- Similitud de frases multilingue (`sentence-similarity`), heredada del modelo base.
-- Procesamiento de textos canonicos de peliculas con metadatos cinematograficos estructurados.
-- Compatibilidad con Text Embeddings Inference (tag `text-embeddings-inference`) y con endpoints compatibles.
-- Integracion nativa con la libreria `sentence-transformers`.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision ni audio: es exclusivamente un encoder de texto.
+- Generacion de embeddings de frases para similitud semantica y recuperacion (feature-extraction).
+- Similitud de catalogos audiovisuales: recupera titulos vecinos dentro de un catalogo de cine y television.
+- Procesamiento de descripciones canonicas enriquecidas con etiquetas cinematograficas (arco emocional, ritmo, narrativa, subgeneros, experiencia).
+- Modo fallback con entrada reducida a titulo y sinopsis cuando no hay enriquecimiento disponible.
+- Capacidad multilingue limitada a hebreo e ingles; las consultas en hebreo de texto libre funcionan (7/12 aciertos en top-10 en la prueba del autor).
+- No soporta tool calling ni function calling (es un encoder, no un modelo generativo).
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Recuperacion semantica en un motor de recomendacion de peliculas: el modelo indexa el catalogo completo como vectores de 768 dimensiones y responde a consultas en lenguaje natural recuperando los titulos mas proximos por similitud coseno. Es su proposito original dentro de `cine-rec-engine`.
-- Busqueda por descripcion vaga o tematica ("pelicula lenta y melancolica sobre la perdida"): la plantilla enriquecida con arco emocional, ritmo y experiencia permite al encoder capturar atributos que el titulo y la sinopsis por si solos no reflejan.
-- Deduplicacion y agrupacion de titulos: al comparar embeddings de fichas canonicas se pueden detectar entradas duplicadas o casi duplicadas en un catalogo, o agrupar peliculas por similitud tematica.
-- Construccion de espacios vectoriales para busqueda hibrida: combinar el canal denso de este encoder con un canal lexico (BM25) en un pipeline de recuperacion por etapas para un portal de cine.
-- Clasificacion y etiquetado asistido: usar los embeddings como caracteristicas de entrada para modelos posteriores de clasificacion de genero, prediccion de popularidad o deteccion de similitud entre franquicias.
-- Sistemas de "mas como esto": calcular vecinos mas cercanos en el espacio de embeddings para generar recomendaciones item-a-item a partir de la ficha enriquecida de una pelicula semilla.
-- Soporte multilingue en catalogos internacionales: al derivar de un modelo multilingue, permite consultas y fichas en distintos idiomas dentro del mismo espacio vectorial (siempre que la calidad multilingue del fine-tune se valide empiricamente).
+- Recomendacion de titulos similares en plataformas de streaming: se codifica el catalogo completo con la plantilla enriquecida y se buscan los vecinos mas cercanos por similitud coseno para alimentar un carrusel de "titulos relacionados". El modelo esta ajustado exactamente a esta tarea y supera a encoders generales mas grandes en la metrica del autor.
+- Busqueda semantica en catalogos multilingues: permite que un usuario escriba una descripcion en hebreo o en ingles y recupere titulos relevantes, gracias a su cobertura bilingue y a su rendimiento medido en consultas libres en hebreo.
+- Enriquecimiento de metadatos de catalogo: al generar embeddings de cada titulo se pueden detectar duplicados, agrupar titulos por tematica o construir clusters de subgeneros sin etiquetado manual.
+- Deduplicacion y union de catalogos tras una fusion o adquisicion: los embeddings permiten identificar titulos equivalentes entre dos catalogos con distinto idioma de metadatos.
+- Personalizacion ligera en produccion: al ser un encoder de 278 M de parametros y 0.6 GB, se puede servir con Text Embeddings Inference en CPU o GPU modesta y calcular recomendaciones por similitud en tiempo real sin un LLM generativo.
+- Filtrado previo en pipelines RAG internos sobre documentacion de cine: los embeddings sirven como etapa de recuperacion antes de un modelo generativo que redacte la respuesta.
+- Prototipado rapido con sentence-transformers: la API estandar permite integrar el modelo en pocas lineas para experimentar con un catalogo propio antes de comprometerse con una infraestructura mayor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de recuperacion (Recall@k, nDCG, MRR) ni comparaciones cuantitativas con el modelo base.
+Resultados declarados por el autor del modelo (no verificados de forma independiente), medidos sobre 80 titulos de TMDB nunca usados en entrenamiento, con vecinos extraidos solo de esos 80:
+
+| Metrica | Valor |
+|---|---|
+| Held-out genre-Jaccard@5 | 0.290 |
+| Mejora sobre el modelo base (paraphrase-multilingual-mpnet-base-v2) | +0.026 (IC 95 %: +0.002 a +0.049) |
+| Mejora sobre beeformer/Llama-movielens-mpnet | +0.027 (IC 95 %: 0.000 a +0.053, borderline) |
+
+Comparativa de catalog similarity (held-out, n=80) reportada en la model card:
+
+| Encoder | Dim | genre-Jaccard@5 |
+|---|---|---|
+| cine-embed-bge-v1 | 768 | 0.325 |
+| cine-embed-e5-enrich-v1 | 768 | 0.310 |
+| BAAI/bge-base-en-v1.5 | 768 | 0.299 |
+| cine-embed-mpnet-enrich-v1 | 768 | 0.290 |
+| cine-embed-mpnet-v1 | 768 | 0.281 |
+| BAAI/bge-m3 | 1024 | 0.274 |
+| intfloat/multilingual-e5-large | 1024 | 0.272 |
+| sentence-transformers/all-mpnet-base-v2 | 768 | 0.271 |
+| paraphrase-multilingual-mpnet-base-v2 | 768 | 0.264 |
+| beeformer/Llama-movielens-mpnet | 768 | 0.263 |
+| cine-embed-minilm-v1 | 384 | 0.259 |
+| intfloat/multilingual-e5-base | 768 | 0.257 |
+| sentence-transformers/all-MiniLM-L6-v2 | 384 | 0.232 |
+
+Consultas libres en hebreo (held-out, n=12):
+
+| Encoder | Aciertos en top-10 | Rango mediano |
+|---|---|---|
+| cine-embed-mpnet-v1 | 8/12 | 6 |
+| cine-embed-mpnet-enrich-v1 | 7/12 | 8 |
+| cine-embed-e5-enrich-v1 | 6/12 | 8 |
+| paraphrase-multilingual-mpnet-base-v2 | 7/12 | 6 |
+| intfloat/multilingual-e5-base | 7/12 | 7 |
+| BAAI/bge-m3 | 9/12 | 1 |
+| intfloat/multilingual-e5-large | 7/12 | 2 |
+| beeformer/Llama-movielens-mpnet | 0/12 | 468 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,1 GB en fp32 (278 M parametros x 4 bytes) y en torno a 0,6 GB en fp16; el repositorio ocupa 0,6 GB en safetensors.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; para indexacion a gran escala se recomienda A100, H100 o L4 por throughput. Una RTX 4090 o RTX 3090 ofrece margen sobrado.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (RTX 3060 en adelante) e incluso en CPU para catalogos pequenos.
-- Opciones de despliegue: `sentence-transformers` (Python), Text Embeddings Inference (TEI), endpoints compatibles, y el propio `cine-rec-engine` mediante `models/fetch_encoders.py` (descarga fijada y verificada con sha256).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en FP16: aproximadamente 0.6 GB de pesos, con un pico de 1-2 GB contando activaciones y batches pequenos.
+- VRAM estimada en FP32: aproximadamente 1.1 GB de pesos.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; A100, H100 o L4 para alto throughput; RTX 4090, RTX 3090, RTX 4060 Ti para despliegue de gama media.
+- Cabe sobradamente en GPU de consumo: RTX 3060, RTX 4060, GTX 1660 o incluso inferencia en CPU para catalogos pequenos.
+- Opciones de despliegue: Text Embeddings Inference (soportado de forma nativa segun los tags), sentence-transformers, Hugging Face Inference Endpoints (endpoints_compatible), y exportacion a ONNX para servir en CPU.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por tamano y arquitectura se espera un throughput alto en GPU y viable en CPU para lotes moderados.
+- Almacenamiento: 0.6 GB de repositorio, facil de cachear en disco o en un contenedor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dimensiones | Contexto | Licencia | Notas |
+| Modelo | Parametros | Dimension | Idiomas | genre-Jaccard@5 (held-out) | Licencia |
 |---|---|---|---|---|---|
-| cine-embed-mpnet-enrich-v1 | 278 M | 768 | no disponible | MIT (fine-tune), base Apache-2.0 | Especializado en fichas de cine enriquecidas |
-| sentence-transformers/paraphrase-multilingual-mpnet-base-v2 | 278 M | 768 | no disponible | Apache-2.0 | Modelo base; proposito general multilingue |
-| Otros encoders multilingues de proposito general | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| cine-embed-mpnet-enrich-v1 | 278 M | 768 | he, en | 0.290 | MIT |
+| BAAI/bge-m3 | 568 M | 1024 | multilingue | 0.274 | MIT |
+| intfloat/multilingual-e5-large | 560 M | 1024 | multilingue | 0.272 | MIT |
+| paraphrase-multilingual-mpnet-base-v2 | 278 M | 768 | multilingue | 0.264 | Apache-2.0 |
+| beeformer/Llama-movielens-mpnet | no disponible | 768 | en | 0.263 | no disponible |
 
-La comparacion cuantitativa de rendimiento frente al modelo base u otras alternativas no esta disponible; el autor no publica metricas que permitan establecerla.
+Frente a bge-m3 y multilingual-e5-large, el modelo de cine-labs obtiene una puntuacion superior en la tarea especifica de similitud de catalogos pese a tener la mitad de parametros y la mitad de dimension de embedding, a costa de una cobertura linguistica mucho mas reducida (solo hebreo e ingles). En consultas libres en hebreo, sin embargo, bge-m3 rinde mejor (9/12 frente a 7/12), lo que sugiere que la ventaja del modelo se concentra en la similitud de catalogos y no en la recuperacion por consulta libre.
 
 ## Limitaciones y advertencias
 
-- Modelo de proposito especifico: esta ajustado para fichas canonicas de peliculas; su rendimiento fuera de ese dominio (texto general, otros idiomas no validados) puede degradarse respecto al modelo base.
-- Dependencia del formato de entrada: rinde mejor con la plantilla enriquecida `Title/Overview` mas lineas de metadatos; usarlo con texto libre sin estructura puede reducir la calidad de los embeddings.
-- Riesgo de sesgo heredado: al derivar de un modelo multilingue entrenado con datos web, puede arrastrar sesgos de representacion cultural y de genero presentes en el corpus original y en los metadatos de TMDb.
-- Sin datos de evaluacion publicados: no hay benchmarks que permitan estimar la ganancia real frente al modelo base ni garantizar calidad en produccion sin una validacion propia.
-- Licencia: MIT sobre el fine-tune, pero los pesos derivados siguen sujetos a los terminos Apache-2.0 del modelo base; conviene conservar los avisos de licencia correspondientes.
-- Adopcion practica: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion por terceros.
-- No apto para generacion de texto, razonamiento, tool calling ni tareas multimodales: es exclusivamente un encoder de similitud.
+- Disenado para la plantilla canonica enriquecida; sin las etiquetas cinematograficas funciona en modo fallback (titulo + sinopsis), y los resultados reportados se midieron precisamente en ese fallback.
+- La ventaja sobre beeformer/Llama-movielens-mpnet es borderline: el limite inferior del intervalo de confianza es 0.000 a n=80.
+- Los margenes por debajo de ±0.03 deben tratarse como paridad segun el propio autor.
+- Evaluado sobre un unico catalogo demo de 828 titulos de TMDB con una particion held-out de 80; la generalizacion a otros catalogos no esta medida.
+- Cobertura linguistica limitada a hebreo e ingles; otros idiomas no estan soportados de forma declarada.
+- Al ser un encoder de similitud, no genera texto ni razona: no sirve para tareas generativas, tool calling ni agentes.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de recuperar vecinos espurios cuando la sinopsis es ambigua o muy corta.
+- No se detallan sesgos conocidos en la model card (no disponible); como encoder entrenado sobre metadatos de TMDB, puede heredar sesgos de representacion del catalogo.
+- Licencia MIT: permite uso comercial sin restricciones de atribucion mas alla de la propia licencia, pero conviene verificar la licencia del modelo base (Apache-2.0) y de los datos de entrenamiento, no detallados.
+- El modelo solo tiene 155 descargas y 1 like en Hugging Face en el momento de la consulta: validacion externa muy limitada, por lo que conviene evaluarlo en el catalogo propio antes de produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cine-labs/cine-embed-mpnet-enrich-v1
-- Repositorio del motor: https://github.com/DovBerKaplan/cine-rec-engine
-- Documentacion de encoders del motor: https://github.com/DovBerKaplan/cine-rec-engine/blob/main/models/README.md
-- Perfil del autor: https://github.com/DovBerKaplan
+- Hugging Face: https://huggingface.co/cine-labs/cine-embed-mpnet-enrich-v1
 - Modelo base: https://huggingface.co/sentence-transformers/paraphrase-multilingual-mpnet-base-v2
+- Repositorio del motor: https://github.com/cine-labs/cine-rec-engine
+- Script de evaluacion: https://github.com/cine-labs/cine-rec-engine/blob/main/eval/compare_encoders.py
+- Modelo comparable beeformer/Llama-movielens-mpnet: https://huggingface.co/beeformer/Llama-movielens-mpnet

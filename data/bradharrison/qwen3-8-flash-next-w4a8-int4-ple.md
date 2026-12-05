@@ -2,93 +2,88 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next W4A8-INT4-PLE es una cuantizacion GPTQ de 4 bits (W4A8: pesos de 4 bits, activaciones int8) del checkpoint BF16 original de Qwen3.8-Flash-Next, publicado por Qwen bajo la arquitectura interna `qwen4_exp`. El trabajo lo firma Brad Harrison, un tercero no afiliado a Qwen, y esta pensado para servir el modelo en hardware AMD (etiqueta `rdna2` explicita en la model card) mediante una build de vLLM con soporte para la arquitectura `qwen4_exp` y para el offload del modulo PLE a CPU.
+Qwen3.8-Flash-Next W4A8 es una cuantización GPTQ de 4 bits del modelo multimodal Qwen3.8-Flash-Next, desarrollado por el equipo Qwen (Alibaba). La cuantización la firma el usuario independiente bradharrison y reduce el checkpoint original a aproximadamente 75 GB de pesos empaquetados en 19 shards safetensors, con el objetivo declarado de hacer viable el despliegue del modelo en hardware con memoria limitada. El modelo base emplea la arquitectura `qwen4_exp` y procesa entradas de imagen y texto (pipeline `image-text-to-text`).
 
-El checkpoint original pesa 128.799.735.699 parametros (unos 128,8 mil millones) e incluye una tabla de embeddings n-gram PLE en bf16 de 95,4 GiB, lo que lo hace inviable en GPUs de consumo. Esta version elimina esa tabla del checkpoint principal y la externaliza como un sidecar int4 de grupo 16 (unos 30 GB, 128 shards), reduciendo el payload del modelo a unos 75 GB repartidos en 19 shards de safetensors. Es, por tanto, una pieza de infraestructura mas que un modelo nuevo: no cambia tokenizer, plantilla de chat ni configuraciones, solo el formato numerico y el empaquetado del PLE.
+El modelo cuenta con 128.799.735.699 parámetros totales según los safetensors del repositorio. La innovación principal de esta versión es la externalización de la tabla de embeddings n-gram PLE (95,4 GiB en bf16 en el checkpoint original) a un sidecar int4 de grupo 16 de unos 30 GB, junto con la cuantización W4A8 de las 74.028 capas lineales del modelo de lenguaje. Se mantienen en bf16 el módulo drafter MTP, los embeddings de tokens, la cabeza de salida, la torre de visión y las proyecciones PLE.
 
-Su relevancia es acotada pero concreta: permite desplegar un modelo multimodal de ~129B con ventana de contexto larga en nodos con GPUs AMD de gama alta, algo que el checkpoint BF16 original no permite sin un cluster mucho mayor. La contrapartida es una dependencia estricta de un fork de vLLM y de un contrato de sidecar muy especifico, lo que limita su portabilidad fuera de ese entorno.
+Es relevante ahora porque permite evaluar el modelo base en entornos con GPUs de menor VRAM, aunque el propio autor advierte explícitamente en la model card que se trata de una cuantización defectuosa para contexto largo ("BAD QUANT", según sus propias palabras), por lo que su uso en producción está desaconsejado más allá de pruebas experimentales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (`qwen4_exp`) con modulo MTP drafter y tabla PLE n-gram externalizada |
+| Arquitectura | qwen4_exp (transformer multimodal, con modulo drafter MTP y embeddings n-gram PLE) |
 | Parametros totales | 128.799.735.699 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GPTQ W4A8 (pesos int4, activaciones int8, simetrica, group size 128, `desc_act=false`, true-sequential, activation-group-aware); sidecar PLE int4 grupo 16 con escalas fp16 |
+| Tipos de cuantizacion | W4A8 GPTQ (pesos 4 bits, activaciones int8, simetrica, group size 128, desc_act=false, true-sequential); sidecar PLE int4 grupo 16 RTN con escalas fp16 y zero-point fijo 8 |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (heredada del release OEM) |
-| Formato de pesos | safetensors (19 shards, ~75 GB) + sidecar int4 PLE en `ple-int4/` (128 shards + META.json, ~30 GB) |
+| Licencia | qwen-community-1.0 (heredada del modelo base) |
+| Formato de pesos | safetensors (19 shards, ~75 GB de payload) + sidecar PLE en `ple-int4/` (128 shards + META.json, ~30 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del checkpoint original de Qwen3.8-Flash-Next: un transformer multimodal con torre de vision y merger, modulo MTP (multi-token prediction) para decodificacion especulativa, y una tabla de embeddings n-gram PLE de gran tamano (248.320 x 2.560 entradas por tensor de embedding y lm_head) que se usa como memoria de recuperacion externa. El autor no documenta el entrenamiento del modelo base; esta ficha solo cubre el proceso de cuantizacion, realizado con `gptqmodel 7.6.0` sobre un corpus de calibracion propio no detallado.
+El modelo base Qwen3.8-Flash-Next emplea la arquitectura `qwen4_exp`, que combina un modelo de lenguaje con una torre de visión y un merger para entradas image-text-to-text. Incluye un módulo drafter MTP (multi-token prediction) para decodificación especulativa y una tabla de embeddings n-gram PLE de gran tamaño (95,4 GiB en bf16, con dimensiones 248320x2560 para embed_tokens y lm_head). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original.
 
-El alcance de la cuantizacion es selectivo: los 74.028 lineales del modelo de lenguaje se convierten a W4A8 (el 83,8 % de los bytes del payload son pesos empaquetados de 4 bits y el 2,6 % escalas fp16). Se mantienen en bf16, por diseno, el modulo MTP drafter (~5,2 GB, para preservar la tasa de aceptacion de los drafts), `embed_tokens` y `lm_head` (~2,5 GB), la torre de vision y el merger (~0,9 GB), las normas, sesgos y las 9 proyecciones PLE pequenas. La tabla PLE grande se sustituye por un sidecar cuantizado con RTN de grupo 16, escalas fp16, zero-point fijo en 8 y nibble bajo primero, disenado para ser compatible byte a byte con el contrato del worker de offload PLE en CPU de vLLM.
+Esta versión cuantizada aplica GPTQ W4A8 con `gptqmodel 7.6.0` sobre un corpus de calibración personalizado, cubriendo las 74.028 capas lineales del modelo de lenguaje (83,8% de los bytes de payload en pesos de 4 bits y 2,6% en escalas fp16). Se mantienen en bf16 el drafter MTP (~5,2 GB) para preservar la aceptación de borradores, embed_tokens y lm_head (~2,5 GB), la torre de visión y el merger (~0,9 GB), las normas, sesgos y las 9 proyecciones PLE pequeñas. La tabla PLE externa se sustituye por un sidecar int4 con cuantización RTN de grupo 16, compatible a nivel de bytes con el contrato del worker de offload de CPU para PLE.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Procesamiento de imagen y texto (`image-text-to-text`): incluye torre de vision y merger en bf16.
-- Generacion de codigo y matematicas (capacidades heredadas del modelo base, no verificadas en esta cuantizacion).
-- Decodificacion especulativa mediante el modulo MTP drafter conservado en bf16.
-- Recuperacion de contexto largo mediante la tabla PLE n-gram externalizada y offloaded a CPU.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento: hereda las capacidades del modelo base Qwen3.8-Flash-Next, aunque no se detallan en la información disponible.
+- Procesamiento de imagen y texto: pipeline `image-text-to-text`, con torre de visión y merger mantenidos en bf16.
+- Decodificación especulativa: el módulo drafter MTP se conserva en precisión completa para mantener la aceptación de borradores.
+- Embeddings n-gram PLE: tabla externalizada en sidecar int4, pensada para offload a CPU.
+- Tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo thinking, audio u otras capacidades especiales: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue de un modelo multimodal de ~129B en nodos AMD: el sidecar int4 PLE y los 19 shards de ~75 GB permiten cargar el modelo en un servidor con varias GPUs RDNA2 de gama alta y CPU con suficiente RAM para el worker de offload, algo imposible con el checkpoint BF16 de 95,4 GiB solo en la tabla PLE.
-- Procesamiento de documentos con imagenes en produccion: al conservar la torre de vision en bf16 y aceptar entradas image-text, sirve para extraccion de datos de facturas, tickets o formularios combinando OCR implicito con razonamiento sobre el texto.
-- Asistentes conversacionales de contexto largo: la tabla PLE n-gram actua como memoria de recuperacion externa, adecuada para dialogos multi-turno con historial extenso y base de conocimiento fija.
-- Generacion de codigo asistida en pipelines internos: el modelo base soporta generacion de codigo; esta cuantizacion reduce el coste por token al mantener los pesos en int4, aunque requiere validar la calidad tras la cuantizacion antes de usarlo en CI/CD.
-- Investigacion en cuantizacion y offload: el repositorio documenta dos validaciones independientes del sidecar (divergencia media de 0,20 pasos y peor caso de 1,20 sobre 3.072 filas x 48 shards frente a `primitive-ai/Qwen3.8-Flash-Next-PLE-quant`, y 48/48 shards dentro de banda frente al ground truth bf16), lo que lo convierte en material de referencia para estudiar cuantizacion de tablas de embeddings gigantes.
-- Evaluacion comparativa de backends de inferencia: util para medir el rendimiento de vLLM con soporte `qwen4_exp` y offload PLE en AMD frente a alternativas en NVIDIA.
-- Prototipado de asistentes multimodales en entornos con licencia qwen-community-1.0: valido para uso interno y desarrollo, con revision legal previa si se plantea explotacion comercial.
+- Evaluación experimental del modelo base en hardware limitado: la cuantización W4A8 reduce el payload a ~75 GB, lo que permite probar Qwen3.8-Flash-Next en configuraciones con menos VRAM que el checkpoint original, útil para investigación comparativa de calidad de cuantización.
+- Pruebas de pipelines multimodales imagen-texto: al conservar la torre de visión en bf16, sirve para validar flujos de captioning o VQA en entornos de desarrollo antes de migrar a pesos completos.
+- Investigación sobre cuantización PLE: el sidecar int4 de grupo 16 con contrato de offload a CPU es un caso de estudio para quienes trabajan en externalización de tablas de embeddings de gran tamaño.
+- Benchmarking de decodificación especulativa: el drafter MTP en bf16 permite medir tasas de aceptación de borradores en un modelo cuantizado.
+- Desarrollo de infraestructura de serving: útil para probar integraciones con workers de offload de CPU para PLE en pipelines propios.
+- Validación de calidad de cuantización GPTQ: comparar salidas de esta versión frente al modelo base en tareas cortas permite caracterizar el impacto del esquema W4A8 con group size 128 y desc_act=false.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye metricas de validacion del sidecar PLE (divergencia media de 0,20 pasos, peor caso de 1,20 sobre 3.072 filas x 48 shards; 48/48 shards dentro de banda frente al ground truth bf16), que miden fidelidad de la cuantizacion, no calidad de tarea.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el payload del modelo son ~75 GB en pesos (4 bits dominantes mas bf16 en MTP, embeddings, vision y normas). Con cache KV y margen de activaciones, se necesita un nodo multi-GPU; no cabe en una sola GPU de 80 GB en configuracion holgada.
-- RAM de sistema: el sidecar PLE int4 (~30 GB) se sirve desde CPU mediante el worker de offload, por lo que se recomienda al menos 64 GB de RAM dedicada al proceso.
-- GPU recomendadas: el autor apunta a hardware AMD con soporte `rdna2`; no se documentan modelos NVIDIA validados. Para el checkpoint base sin cuantizar harian falta varios nodos; esta version esta pensada para un nodo AMD de gama alta.
-- GPU de consumo: no cabe en RTX 4090 (24 GB), RTX 3090 (24 GB) ni similares por el tamano del payload.
-- Opciones de despliegue: exclusivamente vLLM con una build que incluya `qwen4_exp` y soporte de offload PLE en CPU (worker `rdna2`), configurando `VLLM_PLE_QUANT_DIR=<repo>/ple-int4`. No hay soporte documentado para llama.cpp, Ollama, TGI ni transformers puro pese a la etiqueta `transformers` del repo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: payload de ~75 GB en safetensors más ~30 GB de sidecar PLE; el sidecar está diseñado para offload a CPU, por lo que la VRAM necesaria para los pesos en GPU ronda los 75 GB, más overhead de activaciones y caché KV.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño, se requiere al menos una GPU con 80 GB (A100, H100) o varias GPUs consumer agregadas.
+- Cabe en consumer GPU: no de forma individual; sería necesario repartir los shards entre varias GPUs (por ejemplo, varias RTX 4090 de 24 GB) o usar offload a CPU.
+- Opciones de despliegue: la model card indica "Serving: Coming Soon", sin instrucciones publicadas; la librería declarada es transformers y los tags incluyen `endpoints_compatible` y `amd`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bradharrison/Qwen3.8-Flash-Next-W4A8-INT4-PLE | 128,8B | no disponible | GPTQ W4A8 + sidecar PLE int4 | qwen-community-1.0 | Hugging Face, requiere vLLM parcheado |
-| Qwen/Qwen3.8-Flash-Next (OEM) | 128,8B | no disponible | bf16 | qwen-community-1.0 | Hugging Face, checkpoint oficial |
-| primitive-ai/Qwen3.8-Flash-Next-PLE-quant | no disponible | no disponible | AWQ-derived para PLE | no disponible | Hugging Face, citado como referencia de validacion |
+| bradharrison/Qwen3.8-Flash-Next-W4A8-INT4-PLE | 128,8 B | no disponible | W4A8 GPTQ + sidecar PLE int4 | qwen-community-1.0 | Hugging Face, 189 descargas |
+| Qwen/Qwen3.8-Flash-Next (base) | 128,8 B | no disponible | bf16 | qwen-community-1.0 | Hugging Face (modelo original) |
+| Alternativas de mismo tamaño | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks que permitan comparar calidad entre estas variantes. La comparacion se limita a formato, empaquetado y requisitos de despliegue.
+No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia estricta de un fork de vLLM con soporte `qwen4_exp` y del contrato del worker PLE `rdna2`; no funciona con transformers estandar ni con otros servidores de inferencia.
-- La cuantizacion W4A8 puede degradar calidad en tareas sensibles (matematicas, codigo, razonamiento largo); no se han publicado evaluaciones que lo cuantifiquen.
-- El modulo MTP se conserva en bf16, pero su tasa de aceptacion tras la cuantizacion del resto del modelo no esta documentada.
-- El sidecar PLE introduce un punto de fallo adicional: si la ruta `VLLM_PLE_QUANT_DIR` o el formato de los 128 shards no coinciden exactamente, el modelo no arranca o produce salidas corruptas.
-- Sesgos conocidos: no documentados en la informacion disponible; se heredan los del checkpoint base.
-- Riesgo de alucinacion: no evaluado para esta variante.
-- Idiomas soportados: no disponibles.
-- Licencia qwen-community-1.0: es una licencia "other" con terminos comunitarios; conviene revisar el archivo LICENSE antes de cualquier uso comercial, ya que puede imponer restricciones de atribucion o de despliegue.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion ni de validacion por terceros independientes del autor.
-- Fecha de creacion en 2026: verificar que el checkpoint base y el fork de vLLM sigan disponibles y mantenidos.
+- El autor marca explícitamente la cuantización como defectuosa para contexto largo ("BAD QUANT" repetido en la model card): no debe usarse en escenarios de ventana de contexto extendida.
+- La model card no documenta el motivo técnico del fallo en contexto largo; no hay análisis publicado del error.
+- Riesgo de degradación adicional por cuantización: las 74.028 capas lineales en W4A8 con group size 128 y desc_act=false pueden introducir divergencias frente al modelo base, especialmente en tareas de razonamiento y matemáticas.
+- El sidecar PLE int4 usa RTN de grupo 16 con zero-point fijo 8; cualquier desviación del contrato de bytes del worker de offload puede producir resultados incorrectos.
+- Idiomas soportados no documentados: no se puede garantizar calidad multilingüe.
+- Licencia qwen-community-1.0: es necesario revisar el archivo LICENSE del repositorio para confirmar las restricciones de uso comercial, que no se detallan en la información disponible.
+- Sin instrucciones de serving publicadas ("Coming Soon"): no hay guía oficial de despliegue con vLLM, llama.cpp, TGI u Ollama.
+- Sesgos conocidos y tasa de alucinación: no disponible en la información proporcionada.
+- El repositorio tiene solo 189 descargas y 2 likes, con fecha de actualización posterior a la de creación; se trata de una cuantización de autor independiente sin validación comunitaria amplia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/bradharrison/Qwen3.8-Flash-Next-W4A8-INT4-PLE
+- Modelo en Hugging Face: https://huggingface.co/bradharrison/Qwen3.8-Flash-Next-W4A8-INT4-PLE
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Referencia de validacion del sidecar PLE: https://huggingface.co/primitive-ai/Qwen3.8-Flash-Next-PLE-quant
-- Licencia: LICENSE dentro del repositorio de Hugging Face
-- gptqmodel: no se proporciona enlace en la informacion disponible
-- vLLM con soporte `qwen4_exp`: no se proporciona enlace en la informacion disponible
+- Sidecar PLE int4: https://huggingface.co/bradharrison/Qwen3.8-Flash-Next-W4A8-INT4-PLE/tree/main/ple-int4
+- Licencia: https://huggingface.co/bradharrison/Qwen3.8-Flash-Next-W4A8-INT4-PLE/blob/main/LICENSE

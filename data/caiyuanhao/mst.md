@@ -2,83 +2,100 @@
 
 ## Resumen
 
-MST (Mask-guided Spectral-wise Transformer) es un modelo de reconstruccion de imagenes hiperespectrales (HSI) a partir de mediciones comprimidas, desarrollado por Yuanhao Cai en el contexto de su investigacion doctoral en la Johns Hopkins University. El repositorio de Hugging Face `CaiYuanhao/MST` contiene pesos con licencia Apache 2.0, mientras que el codigo de entrenamiento e inferencia se distribuye en el repositorio de GitHub `caiyuanhao1998/MST`, descrito por el autor como "a toolbox for spectral compressive imaging".
+MST es una familia de modelos de reconstruccion de imagenes hiperespectrales (HSI) basados en transformers, publicada originalmente en CVPR 2022 por Yuanhao Cai, Jing Lin, Xiaowan Hu, Haoqian Wang, Xin Yuan, Yulun Zhang, Radu Timofte y Luc Van Gool. El repositorio de Hugging Face `CaiYuanhao/MST` no contiene un modelo de lenguaje, sino un zoo de checkpoints de PyTorch para *spectral compressive imaging* (SCI): reconstruir un cubo hiperespectral de 28 bandas a partir de una unica medida comprimida codificada por una mascara de sensing. Incluye 20 checkpoints de 12 familias de modelos (MST, CST, DAUHST, BiSRNet, MST++, HDNet, ADMM-Net, BIRNAT, DGSMP, GAP-Net, λ-Net y otras).
 
-A diferencia de los modelos generativos de lenguaje, MST aborda un problema de vision por computador: la reconstruccion de cubos hiperespectrales a partir de capturas comprimidas (spectral compressive imaging, SCI). La arquitectura se basa en un transformer con atencion espectral (spectral-wise self-attention), que explota la alta correlacion entre bandas espectrales para recuperar la senal original. El modelo se entrena con una mascara de muestreo que modela el patron de adquisicion del sensor.
+La arquitectura MST original es un transformer con atencion guiada por la mascara de sensing y orientada al eje espectral, que modela dependencias entre canales espectrales en lugar de entre parches espaciales. El objetivo es resolver un problema inverso mal condicionado: la camara CASSI captura una sola imagen 2D que mezcla informacion espacial y espectral, y el modelo aprende a deshacer esa mezcla. La tarea es distinta de la reconstruccion espectral a partir de fotografias RGB convencionales (esa es la tarea de MST++, tambien incluido en el ecosistema).
 
-La relevancia actual del modelo radica en su aplicacion a sistemas de imagen hiperespectral de bajo coste, donde una unica captura 2D codificada permite reconstruir decenas de bandas espectrales mediante inferencia. El repositorio de Hugging Face no incluye model card descriptiva (solo la licencia), por lo que la mayor parte de la informacion tecnica procede del repositorio de GitHub del autor.
+El interes actual del repositorio radica en que agrupa en un unico paquete de 0,5 GB los pesos preentrenados de referencia para la mayoria de metodos publicados de SCI entre 2019 y 2023, lo que facilita la comparacion reproducible. La licencia Apache 2.0 permite uso comercial. No es un modelo generativo de texto ni un modelo multimodal de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion espectral (spectral-wise self-attention), Mask-guided Spectral-wise Transformer |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer con atencion espectral guiada por mascara (MST); el zoo incluye tambien modelos de unfolding, CNN y binarizados |
+| Parametros totales | no disponible (varia por checkpoint; el repo contiene 20 checkpoints) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de vision) |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | no disponible (checkpoints en punto flotante PyTorch `.pth`) |
+| Idiomas soportados | no disponible (ingles en la model card; el modelo no procesa texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repo de 0.5 GB; el codigo de GitHub sugiere checkpoints PyTorch) |
+| Formato de pesos | `.pth` (PyTorch state dict) |
 
 ## Arquitectura y entrenamiento
 
-MST es un transformer disenado especificamente para imagenes hiperespectrales. Su componente central es un mecanismo de atencion espectral que calcula la similitud entre tokens a lo largo de la dimension espectral, en lugar de la dimension espacial. Esto se justifica porque en HSI las bandas adyacentes presentan una correlacion muy alta, mientras que la variabilidad espacial es mayor. El modelo incorpora ademas una mascara de muestreo (mask-guided) que codifica el patron de adquisicion del sensor compresivo, de modo que la red aprende a invertir la codificacion fisica del sistema de captura.
+MST (Mask-guided Spectral-wise Transformer) procesa la medida comprimida 2D junto con la mascara de sensing y aplica atencion a lo largo de la dimension espectral: cada token corresponde a una banda espectral de un parche espacial, y la atencion calcula afinidades entre bandas. Esto reduce la complejidad respecto a la atencion espacial clasica y explota la correlacion espectral fuerte de las escenas naturales. La mascara de sensing se inyecta para condicionar la reconstruccion al patron de codificacion concreto, lo que permite generalizar entre distintas configuraciones de camara. La simulacion del repositorio reconstruye 28 bandas espectrales.
 
-El entrenamiento se realiza sobre pares de mediciones comprimidas y cubos hiperespectrales de referencia. El repositorio de GitHub del autor incluye el codigo de entrenamiento en `MST/real/train_code/exp/`, con scripts como `train_s.py` para metodos alternativos a BiSRNet, y menciona la disponibilidad de logs de entrenamiento, modelos entrenados y HSI reconstruidas. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO (no aplicables en este dominio).
+El zoo incluye variantes con filosofias distintas: CST (transformer de sparse attention coarse-to-fine, ECCV 2022), DAUHST (unfolding con half-shuffle transformer y conciencia de degradacion, NeurIPS 2022), BiSRNet (red binarizada, NeurIPS 2023), HDNet (aprendizaje dual en dominio espacial y espectral, CVPR 2022) y metodos de unfolding clasicos como ADMM-Net y GAP-Net. Los detalles exactos de datos de entrenamiento (numero de escenas, tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada; los papers asociados describen los protocolos, pero no se reproducen aqui.
 
 ## Capacidades
 
-- Reconstruccion de imagenes hiperespectrales a partir de una unica captura comprimida 2D.
-- Modelado de correlaciones espectrales mediante atencion a lo largo del eje de bandas.
-- Integracion de la mascara de muestreo del sensor en el proceso de inferencia.
-- Aplicable a pipelines de "spectral compressive imaging" con distintos metodos de muestreo (el codigo soporta variantes como BiSRNet y otras).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step.
-- No es un modelo multilingue ni generativo de texto.
+- Reconstruccion de cubos hiperespectrales de 28 bandas a partir de medidas comprimidas de tipo CASSI con la mascara de sensing correspondiente.
+- Modelado de dependencias entre canales espectrales mediante atencion espectral.
+- Condicionamiento por mascara de sensing, lo que permite adaptar la reconstruccion a distintos patrones de codificacion.
+- Reconstruccion espectral desde imagenes RGB (variante MST++, ganadora del NTIRE 2022 Spectral Recovery from RGB Images Challenge).
+- Mejora de imagen en condiciones de baja iluminacion (variante Retinexformer, publicada en repositorio separado `CaiYuanhao/Retinexformer`, segundo puesto en NTIRE 2024).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
+- No dispone de modo thinking, vision general, audio ni generacion de texto.
 
 ## Casos de uso
 
-- Reconstruccion de cubos hiperespectrales en laboratorio: a partir de una captura codificada por una camara de apertura codificada (CASSI), el modelo invierte la medicion y devuelve el cubo HSI para analisis espectral posterior.
-- Imagen hiperespectral de bajo coste: permite sustituir sensores de barrido por una unica exposicion 2D mas reconstruccion por red, reduciendo el coste hardware y el tiempo de adquisicion.
-- Analisis remoto de materiales: la reconstruccion de decenas de bandas permite clasificar materiales o detectar firmas espectrales en escenas capturadas con un sensor compresivo.
-- Investigacion en vision espectral: el repositorio de GitHub sirve como toolbox para comparar metodos de reconstruccion (BiSRNet y alternativas) bajo el mismo pipeline de entrenamiento.
-- Prototipado en laboratorios con recursos GPU limitados: el autor indica que `train_s.py` permite entrenar metodos alternativos cuando no se dispone de la mascara o de GPU potentes.
-- Validacion de sistemas de captura: las HSI reconstruidas y los logs publicados en `MST/real/train_code/exp/` permiten reproducir y auditar resultados experimentales.
+- Investigacion en imagen hiperespectral: servir de baseline reproducible para comparar nuevos metodos de SCI contra MST, CST, DAUHST y el resto de checkpoints incluidos en el zoo.
+- Validacion de pipelines CASSI: usar los pesos preentrenados para verificar que la simulacion de mascara, la medida comprimida y el preprocesado son correctos antes de entrenar un modelo propio.
+- Teledeteccion y agricultura de precision: reconstruir firmas espectrales de cultivos a partir de capturas snapshot, utiles para estimar indices de vegetacion (NDVI, PRI) sin escaner espectral.
+- Inspeccion industrial y control de calidad: detectar defectos o contaminantes que solo son visibles en bandas fuera del rango RGB, usando la reconstruccion de 28 bandas como entrada a un clasificador posterior.
+- Imagen medica y biologica experimental: reconstruir cubos hiperespectrales de muestras teñidas o tejidos donde la adquisicion por barrido es demasiado lenta.
+- Docencia y divulgacion: los demos Gradio en Hugging Face Spaces permiten ilustrar el problema inverso de SCI y la diferencia entre reconstruccion espectral y fotografia RGB convencional.
+- Benchmarking de eficiencia: comparar variantes ligeras (MST-S, CST-S) frente a variantes grandes (MST-L, CST-L) en terminos de calidad de reconstruccion y coste computacional.
+- Transferencia a nuevos sensores: reajustar la mascara de sensing y hacer fine-tuning de los checkpoints para camaras CASSI con distinto patron de codificacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio de Hugging Face no incluye model card con metricas, y la busqueda web solo referencia el codigo y los logs de entrenamiento en GitHub, sin cifras de PSNR, SAM o SSIM verificables en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a los papers asociados (arXiv 2111.07910, 2203.04845, 2205.10102, 2305.10299, 2203.02149) y al repositorio de GitHub para las tablas comparativas, pero no reproduce cifras (PSNR, SSIM, SAM) en el texto proporcionado. No se inventan numeros.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repo (0.5 GB) sugiere checkpoints de un transformer de escala moderada, pero no se especifica el numero de parametros.
-- GPU recomendadas: no disponible. El autor menciona en GitHub la existencia de usuarios con "limited GPU resources", lo que implica que el entrenamiento completo puede requerir GPUs de gama alta, pero no se detallan modelos concretos.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
-- Opciones de despliegue: el codigo de GitHub esta orientado a PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- VRAM estimada: no disponible de forma explicita; el repo completo ocupa 0,5 GB, por lo que un unico checkpoint es manejable en GPUs de consumo, pero la resolucion de entrada (parches espaciales y 28 bandas) condiciona el pico de memoria.
+- GPU recomendadas: no especificadas en la model card; por el tipo de tarea (transformers sobre parches espaciales con atencion espectral) se beneficia de GPUs con al menos 8-12 GB, como RTX 3060/4070 o superiores; para entrenamiento, A100 o H100.
+- Cabe en GPU de consumo: probablemente si para inferencia de un checkpoint individual; no confirmado con cifras.
+- Opciones de despliegue: PyTorch nativo (los checkpoints son `.pth`), con scripts del repositorio de GitHub; los demos Gradio de Hugging Face Spaces sirven como referencia de despliegue. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Familia | Parametros | Contexto / bandas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MST (CaiYuanhao) | Transformer espectral para SCI | no disponible | no aplica | Apache 2.0 | Hugging Face + GitHub |
-| BiSRNet | Red para SCI (referenciada en el repo) | no disponible | no aplica | no disponible | Referenciada en GitHub del autor |
-| Metodos alternativos en `train_s.py` | Varios | no disponible | no aplica | no disponible | GitHub del autor |
+| MST (este repo) | Transformer espectral | no disponible | 28 bandas | Apache 2.0 | Pesos en HF |
+| CST | Transformer sparse coarse-to-fine | no disponible | 28 bandas | Apache 2.0 | Pesos en HF (mismo repo) |
+| DAUHST | Unfolding + half-shuffle transformer | no disponible | 28 bandas | Apache 2.0 | Pesos en HF (mismo repo) |
+| HDNet | CNN dual-domain | no disponible | 28 bandas | Apache 2.0 | Pesos en HF (mismo repo) |
+| MST++ | Transformer multi-stage (RGB a HSI) | no disponible | 31 bandas (NTIRE) | Apache 2.0 | Repo separado `MST-plus-plus` |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria.
+Las alternativas comparables son en su mayoria variantes incluidas en el propio zoo, lo que limita la comparacion externa. No se dispone de cifras de parametros ni de rendimiento para construir una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- La model card de Hugging Face solo contiene la licencia; no hay documentacion de uso, limitaciones ni sesgos.
-- El modelo esta especializado en reconstruccion hiperespectral; no es un modelo de lenguaje ni de proposito general.
-- No se especifican sesgos conocidos, pero al ser un modelo de vision entrenado sobre datasets concretos, puede generalizar mal fuera de la distribucion de escenas y sensores de entrenamiento.
-- Riesgo de artefactos de reconstruccion en escenas con baja relacion senal-ruido o patrones de mascara distintos a los de entrenamiento.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en produccion.
-- El repositorio de Hugging Face tiene 0 descargas y 1 like, lo que indica ausencia de validacion comunitaria.
-- No hay informacion sobre el formato exacto de los pesos ni instrucciones de carga desde Hugging Face.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes; cualquier uso en ese sentido es un error de interpretacion.
+- La reconstruccion depende de la mascara de sensing y del modelo de medida; usar una mascara distinta a la de entrenamiento degrada la calidad sin fine-tuning.
+- Solo se documenta la simulacion de 28 bandas; el rendimiento en capturas reales de camara puede diferir del simulado.
+- La model card esta en ingles y no detalla sesgos, composicion del dataset ni evaluacion de robustez; no hay informacion sobre sesgos conocidos.
+- Riesgo de artefactos y alucinacion espectral: en escenas fuera de distribucion (iluminacion extrema, materiales no vistos) el modelo puede inventar estructuras espectrales plausibles pero incorrectas.
+- La licencia Apache 2.0 permite uso comercial, pero los papers asociados pueden tener terminos adicionales sobre los datasets de entrenamiento; conviene revisarlos antes de un despliegue en produccion.
+- El repositorio mezcla checkpoints de familias muy distintas con convenciones de entrada posiblemente distintas; no se garantiza compatibilidad directa entre todos ellos sin adaptar el codigo del toolbox.
+- No hay garantia de mantenimiento: la ultima actualizacion del repo es de noviembre de 2026 segun los metadatos, pero la informacion sobre issues abiertos o soporte no esta disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/CaiYuanhao/MST
-- GitHub del proyecto: https://github.com/caiyuanhao1998/MST
-- Perfil del autor en GitHub: https://github.com/caiyuanhao1998
+- GitHub del toolbox: https://github.com/caiyuanhao1998/MST
+- Paper MST (CVPR 2022): https://arxiv.org/abs/2111.07910
+- Paper CST (ECCV 2022): https://arxiv.org/abs/2203.04845
+- Paper DAUHST (NeurIPS 2022): https://arxiv.org/abs/2205.10102
+- Paper BiSRNet (NeurIPS 2023): https://arxiv.org/abs/2305.10299
+- Paper HDNet (CVPR 2022): https://arxiv.org/abs/2203.02149
+- Proyecto MST++ (NTIRE 2022): https://github.com/caiyuanhao1998/MST-plus-plus
+- Demo SCI reconstruction: https://huggingface.co/spaces/CaiYuanhao/MST
+- Demo RGB-to-HSI (MST++): https://huggingface.co/spaces/CaiYuanhao/MST-plus-plus
+- Repo Retinexformer (NTIRE 2024): https://huggingface.co/CaiYuanhao/Retinexformer
+- Articulo de divulgacion MST (Zhihu): https://zhuanlan.zhihu.com/p/501101943
+- Articulo de divulgacion CST (Zhihu): https://zhuanlan.zhihu.com/p/544979161
+- Articulo de divulgacion DAUHST (Zhihu): https://zhuanlan.zhihu.com/p/576280023

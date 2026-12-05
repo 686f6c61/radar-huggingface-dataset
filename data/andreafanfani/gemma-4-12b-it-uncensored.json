@@ -46,7 +46,7 @@
   "disabled": false,
   "removed": true,
   "removed_at": "2026-11-30T07:06:04.223Z",
-  "removal_pattern": "isolated",
+  "removal_pattern": "account_gone",
   "renamed_to": "andreafanfani/gemma-4-12B-it-abliterated",
   "renamed_at": "2026-11-28T07:13:59.044Z",
   "benchmarks": [],

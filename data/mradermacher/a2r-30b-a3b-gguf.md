@@ -2,92 +2,100 @@
 
 ## Resumen
 
-A2R-30B-A3B-GGUF es una colección de cuantizaciones GGUF del modelo A2R-30B-A3B, desarrollada por mradermacher a partir del modelo base de PleasedPenguin. El modelo base es un modelo de lenguaje multimodal orientado al audio, especializado en atribución de hablante en conversaciones multi-party (varios interlocutores). El nombre sugiere una arquitectura de mezcla de expertos (MoE) con 30 mil millones de parámetros totales y 3 mil millones activos, aunque esta característica no está confirmada en la documentación disponible.
+A2R-30B-A3B-GGUF es la distribucion en formato GGUF del modelo A2R-30B-A3B, desarrollado originalmente por PleasedPenguin y cuantizado por mradermacher. Se trata de un modelo de lenguaje y audio orientado a la atribucion de hablantes en conversaciones multipartitas (speaker attribution), es decir, la tarea de identificar quien ha dicho que en una grabacion con varias personas hablando. El modelo combina un backbone de lenguaje con capacidades de procesamiento de audio, lo que lo situa en la categoria de audio-language models.
 
-La relevancia de esta versión cuantizada radica en que permite ejecutar un modelo de 30B en hardware de consumo o en entornos con VRAM limitada, gracias a los distintos niveles de cuantización ofrecidos (desde Q2_K hasta Q8_0). El repositorio incluye diez archivos GGUF con diferentes tamaños, lo que facilita elegir el equilibrio entre calidad y requisitos de memoria. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+La relevancia de esta publicacion radica en que permite ejecutar localmente un modelo de 30.500 millones de parametros en hardware de consumo gracias a las cuantizaciones GGUF, que reducen el peso desde los aproximadamente 61 GB en fp16 hasta 11,4 GB en Q2_K. El nombre A3B sugiere una arquitectura de mezcla de expertos con aproximadamente 3.000 millones de parametros activos, aunque este dato no esta confirmado en la informacion disponible.
 
-## Especificaciones técnicas
+El modelo esta publicado bajo licencia Apache 2.0, lo que facilita su uso comercial, y esta etiquetado exclusivamente para el idioma ingles. La cuantizacion incluye 11 variantes estaticas, desde Q2_K hasta Q8_0, y existe una version alternativa con cuantizacion ponderada por imatrix en un repositorio separado.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere MoE, sin confirmar) |
-| Parametros totales | 30.532.646.912 (30,5B) |
-| Parametros activos | 3B (según nomenclatura A3B, no confirmado) |
+| Arquitectura | Audio-language model con backbone transformer; posible MoE segun nomenclatura A3B (no confirmado) |
+| Parametros totales | 30.532.646.912 (30,53 B) |
+| Parametros activos | aproximadamente 3 B segun nomenclatura A3B (no confirmado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (el modelo base usa safetensors) |
+| Formato de pesos | GGUF (cuantizado); safetensors en el modelo base |
+| Tamano del repositorio | 208,1 GB |
+| Modelo base | PleasedPenguin/A2R-30B-A3B |
+| Cuantizador | mradermacher |
+| Fecha de creacion | 27 de agosto de 2026 |
+| Ultima actualizacion | 7 de octubre de 2026 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo base (número de capas, dimensiones, tipo de atención, etc.) ni sobre el proceso de entrenamiento (volumen de datos, composición del dataset, técnicas de alineación como RLHF o DPO). Los únicos datos disponibles son los tags de Hugging Face, que indican que se trata de un modelo de audio-lenguaje con capacidades de atribución de hablante y soporte para conversaciones multi-party. El nombre "A2R-30B-A3B" sugiere una arquitectura de mezcla de expertos con 30B parámetros totales y 3B activos, pero esta información no está confirmada en la documentación pública.
+La informacion disponible no detalla la arquitectura interna del modelo base. La nomenclatura A2R-30B-A3B es coherente con un diseno de mezcla de expertos (MoE) de 30.500 millones de parametros totales y aproximadamente 3.000 millones activos por token, patron habitual en modelos como Qwen3-30B-A3B, pero no se confirma en la model card. Las etiquetas del repositorio indican que se trata de un audio-language model con capacidades de reconocimiento de hablantes y procesamiento de conversaciones multipartitas, lo que implica un codificador de audio acoplado a un decodificador de lenguaje.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste por instrucciones. La model card del repositorio cuantizado es puramente operativa: describe el proceso de cuantizacion, los ficheros generados y las instrucciones de uso, sin detallar el entrenamiento. Las cuantizaciones se han generado con la herramienta de mradermacher (quantize_version 2, output_tensor_quantised 1, convert_type hf) y se ha omitido el fichero mmproj, lo que sugiere que la parte multimodal de audio no esta incluida en estos GGUF o requiere un fichero separado.
 
 ## Capacidades
 
-Según los tags y la descripción del modelo, las capacidades declaradas son:
-
-- Procesamiento de audio y lenguaje (audio-language model).
-- Atribución de hablante (speaker attribution) en conversaciones con múltiples participantes.
-- Soporte para diálogos multi-party (más de dos interlocutores).
-- Generación de texto conversacional.
-
-No se especifican capacidades adicionales como tool calling, razonamiento multi-step, generación de código o matemáticas. Tampoco se indica si el modelo acepta entradas de audio directamente o solo texto transcrito.
+- Procesamiento de audio y atribucion de hablantes en conversaciones con multiples participantes.
+- Identificacion de quien habla en cada segmento de una grabacion (speaker diarization/attribution).
+- Modelo de lenguaje conversacional con soporte de generacion de texto.
+- Etiquetado como modelo de audio y lenguaje, con pipeline orientado a tareas de habla.
+- Capacidades multilingues limitadas al ingles segun la model card.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo thinking, vision o audio generativo: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-Dado que la información disponible es limitada, los casos de uso se infieren de las capacidades declaradas y deben validarse con pruebas reales:
-
-- Transcripción de reuniones con atribución de hablante: el modelo puede procesar conversaciones grabadas y asignar cada intervención al interlocutor correcto, lo que facilita la generación de actas o resúmenes estructurados.
-- Análisis de llamadas de atención al cliente: permite identificar quién dijo qué en una conversación telefónica, útil para evaluar la calidad del servicio o detectar problemas recurrentes.
-- Subtitulado de contenido audiovisual con identificación de personajes: en entrevistas, podcasts o programas con varios participantes, el modelo puede generar subtítulos que indiquen quién está hablando.
-- Asistentes de voz para entornos multi-usuario: en hogares u oficinas con varios usuarios, el modelo podría distinguir entre diferentes voces y adaptar sus respuestas según el interlocutor.
-- Investigación en lingüística y análisis de conversaciones: los investigadores pueden usar el modelo para estudiar patrones de interacción, turnos de habla o solapamientos en diálogos naturales.
-- Generación de resúmenes de debates o paneles: a partir de grabaciones, el modelo puede producir resúmenes que atribuyan correctamente las opiniones a cada participante.
+- Transcripcion de reuniones con atribucion de hablantes: el modelo puede procesar el audio de una reunion y etiquetar cada intervencion con el participante correspondiente, lo que simplifica la generacion de actas y la busqueda posterior por persona.
+- Analisis de llamadas de atencion al cliente: permite separar las intervenciones del agente y del cliente para evaluar tiempos de respuesta, cumplimiento de protocolos y calidad del servicio sin revision manual.
+- Investigacion en ciencias sociales y linguistica: facilita el analisis de corpus de entrevistas o grupos focales, atribuyendo cada fragmento a su interlocutor para estudios de turnos de palabra y solapamientos.
+- Generacion de subtitulos con identificacion de interlocutor: util para plataformas de video, television y podcast que necesitan subtitulos en los que se distinga visualmente quien habla.
+- Accesibilidad en reuniones y clases: permite construir herramientas que resalten al hablante activo en tiempo real o generen resumenes por participante para personas con dificultades auditivas.
+- Moderacion y compliance en grabaciones multipartitas: identificar patrones de intervencion por hablante en entornos regulados (finanzas, salud) para auditoria de conversaciones.
+- Despliegue en local con llama.cpp u Ollama: al estar en GGUF, permite integrar el modelo en estaciones de trabajo sin GPU de datacenter, lo que resulta adecuado para prototipos y entornos con requisitos de privacidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos sobre MMLU, HumanEval, GSM8K ni métricas específicas de atribución de hablante o comprensión auditiva.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Los requisitos dependen del archivo GGUF elegido. La siguiente tabla estima la VRAM necesaria para cargar el modelo en memoria (sin considerar capas fuera de VRAM ni overhead del runtime):
-
-| Cuantización | Tamaño de archivo | VRAM estimada (mínima) |
-|---|---|---|
-| Q2_K | 11,4 GB | ~12 GB |
-| Q3_K_S | 13,4 GB | ~14 GB |
-| Q3_K_M | 14,8 GB | ~16 GB |
-| Q3_K_L | 16,0 GB | ~17 GB |
-| Q4_K_S | 17,6 GB | ~19 GB |
-| Q4_K_M | 18,7 GB | ~20 GB |
-| Q5_K_S | 21,2 GB | ~22 GB |
-| Q5_K_M | 21,8 GB | ~23 GB |
-| Q6_K | 25,2 GB | ~27 GB |
-| Q8_0 | 32,6 GB | ~34 GB |
-
-- Las cuantizaciones Q2_K y Q3_K_S caben en GPUs de consumo como la RTX 3090 (24 GB) o RTX 4090 (24 GB) con margen.
-- Q4_K_M y superiores requieren GPUs profesionales (A100 40 GB, A6000 48 GB) o el uso de técnicas de offloading a CPU.
-- Para inferencia en CPU, se puede usar llama.cpp u Ollama, aunque la velocidad será significativamente menor.
-- Para despliegue en producción con GPU, se recomienda vLLM o TGI, siempre que soporten el formato GGUF (vLLM tiene soporte experimental para GGUF; TGI requiere conversión a safetensors).
+- VRAM estimada para inferencia: aproximadamente 11,4 GB en Q2_K, 16,7 GB en IQ4_XS, 18,7 GB en Q4_K_M, 25,2 GB en Q6_K y 32,6 GB en Q8_0.
+- GPU recomendadas: para Q4_K_M o superiores, una RTX 4090 (24 GB) cubre hasta Q5_K_M; para Q6_K y Q8_0 se recomienda A100 40 GB, H100 o RTX 6000 Ada.
+- Cabe en GPU de consumo: si, en tarjetas de 12 GB con Q2_K (con margen limitado), de 16 GB con Q3_K_L o IQ4_XS, y de 24 GB con Q4_K_M o Q5_K_M.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; el modelo base usa transformers.
+- Latencia y throughput estimados: no disponibles. Al ser un posible MoE con aproximadamente 3 B de parametros activos, se espera un throughput superior al de un modelo denso de 30 B, pero no hay mediciones publicadas.
+- Nota: el repositorio no incluye el fichero mmproj, por lo que la inferencia de audio podria requerir componentes adicionales del modelo base.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa fiable con otros modelos de audio-lenguaje con atribución de hablante. No se conocen modelos de referencia con características equivalentes (mismo tamaño, misma especialización) en el ecosistema open source. Por tanto, esta sección se considera no disponible.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| A2R-30B-A3B-GGUF | 30,53 B (aprox. 3 B activos) | no disponible | en | Apache 2.0 | GGUF | Atribucion de hablantes en audio multipartito |
+| Qwen3-30B-A3B | 30,5 B (3,3 B activos) | 32 768 nativo, extensible | multilingue | Apache 2.0 | safetensors, GGUF | Referencia MoE de proposito general; sin audio |
+| Whisper large-v3 | 1,55 B | 30 s por ventana | multilingue | MIT | safetensors, GGUF | Transcripcion; no hace atribucion de hablantes por si solo |
+| Qwen2-Audio-7B-Instruct | 8,2 B | no disponible | multilingue | Apache 2.0 | safetensors | Audio-language model; sin enfasis en diarizacion |
+
+La comparativa con modelos de diarizacion dedicados (pyannote, NeMo) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La información pública sobre el modelo base es muy escasa: no se documentan sesgos, riesgos de alucinación ni limitaciones específicas del dominio de audio.
-- Al ser una cuantización, se espera una degradación de la calidad respecto al modelo original en fp16, especialmente en las cuantizaciones más agresivas (Q2_K, Q3_K_*). La pérdida puede manifestarse en errores de atribución de hablante o en respuestas menos coherentes.
-- El modelo solo está declarado para inglés; su rendimiento en otros idiomas es desconocido.
-- No se ha verificado el comportamiento del modelo en tareas fuera de la atribución de hablante y el diálogo multi-party. No se recomienda su uso en tareas de razonamiento general o generación de código sin pruebas previas.
-- La licencia Apache 2.0 permite uso comercial, pero se debe revisar si el modelo base tiene restricciones adicionales (no se ha encontrado ninguna en la documentación).
-- El repositorio de cuantizaciones no incluye el modelo en formato safetensors; para usar vLLM o TGI puede ser necesario convertir el GGUF o descargar el modelo base original.
+- Idioma: el modelo esta etiquetado unicamente para ingles; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea deficiente.
+- Tarea especializada: esta disenado para atribucion de hablantes en audio multipartito, no como modelo de proposito general; su uso para generacion de texto libre puede dar resultados pobres.
+- El repositorio GGUF no incluye el fichero mmproj, por lo que la parte de audio podria no ser funcional solo con estos ficheros.
+- Riesgo de alucinacion en la atribucion de hablantes cuando hay solapamientos, ruido de fondo o voces similares; no hay datos publicados sobre tasas de error.
+- Sesgos: no documentados; al entrenarse presumiblemente con audio en ingles, puede tener sesgos de acento, genero y edad no evaluados.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base podria tener condiciones adicionales no reflejadas en la model card del cuantizador; conviene revisar el repositorio original.
+- No hay informacion sobre la longitud de contexto soportada, lo que dificulta planificar el procesamiento de grabaciones largas.
+- Modelo con pocas descargas (163) y sin likes en el momento de la consulta, lo que indica escasa validacion por parte de la comunidad.
+- El peso del repositorio (208,1 GB) obliga a descargar solo la cuantizacion necesaria, no el repositorio completo.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/A2R-30B-A3B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/A2R-30B-A3B-GGUF
 - Modelo base: https://huggingface.co/PleasedPenguin/A2R-30B-A3B
-- Perfil de mradermacher: https://huggingface.co/mradermacher
-- Página de descargas de mradermacher: https://hf.tst.eu/model
-- Solicitudes de modelos: https://huggingface.co/mradermacher/model_requests
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/A2R-30B-A3B-i1-GGUF
+- Pagina de resumen del cuantizador: https://hf.tst.eu/model#A2R-30B-A3B-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafico comparativo de perplejidad por cuantizacion (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png

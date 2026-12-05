@@ -2,85 +2,90 @@
 
 ## Resumen
 
-findr-models es un paquete de modelos publicado por quantumaikr que da soporte a la aplicación de búsqueda local findr. No se trata de un modelo conversacional de propósito general, sino de una colección de tres componentes especializados que trabajan en conjunto dentro de la aplicación: un módulo de ranking (`rank/`) que reordena archivos candidatos comparándolos con la consulta, un módulo de compuerta (`gate/`) que decide si existe o no un archivo adecuado y estima la probabilidad de coincidencia por candidato, y un módulo de extracción de consulta (`qu/`) que descompone la pregunta en contenido, tiempo, persona y acción realizada.
+findr-models es un conjunto de modelos empaquetados por quantumaikr para la aplicación de búsqueda local findr, una herramienta que realiza búsqueda semántica sobre archivos del usuario sin salir del ordenador. El repositorio no contiene un único modelo, sino tres subconjuntos con funciones diferenciadas: `rank/` reordena los archivos candidatos comparándolos de nuevo con la consulta, `gate/` decide si existe o no un archivo relevante y calcula la probabilidad de acierto por candidato, y `qu/` descompone la pregunta en contenido, tiempo, persona y acción realizada. El conjunto suma 596.049.920 parámetros en formato safetensors, con variantes adicionales en ONNX y GGUF.
 
-El repositorio contiene 596.049.920 parámetros en formato safetensors (aproximadamente 0,6 GB), lo que sitúa a los componentes en la escala de cientos de millones de parámetros, coherente con tareas de clasificación y ranking ligeras que deben ejecutarse en el PC del usuario. El modelo declara soporte exclusivo para coreano (`ko`) y licencia Apache-2.0, lo que permite uso comercial sin restricciones adicionales.
+La relevancia del proyecto es acotada pero clara: ofrece un pipeline de recuperación y filtrado diseñado para ejecutarse íntegramente en el PC del usuario, con licencia Apache-2.0, lo que permite uso comercial y modificación. El modelo está orientado exclusivamente al coreano (tag `ko`) y su integración está pensada para el comando `findr setup`, que descarga únicamente los componentes necesarios.
 
-Su relevancia radica en el enfoque de privacidad por diseño: todo el procesamiento ocurre localmente en el equipo del usuario, sin llamadas a servicios externos, y el comando `findr setup` descarga automáticamente solo los componentes necesarios. Es un ejemplo de empaquetado de modelos pequeños y especializados para búsqueda semántica local en lugar de un único modelo monolítico.
+No se dispone de información sobre la arquitectura interna de cada submodelo, el contexto máximo ni el proceso de entrenamiento; la model card se limita a describir la función de cada carpeta. Cualquier evaluación detallada debe hacerse a partir de los pesos publicados y del repositorio de la aplicación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 596.049.920 |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Arquitectura | no disponible (repositorio con tres submodelos: rank, gate, qu) |
+| Parametros totales | 596.049.920 (safetensors) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (el modulo `qu/` se ejecuta en llama.cpp); otras cuantizaciones no disponibles |
-| Idiomas soportados | Coreano (ko) |
+| Tipos de cuantizacion | no disponible (se publican pesos en safetensors, ONNX y GGUF) |
+| Idiomas soportados | coreano (ko) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors y GGUF |
+| Formato de pesos | safetensors, ONNX, GGUF |
+| Tamano del repositorio | 2,4 GB |
+| Descargas | 151 |
+| Fecha de creacion | 2026-11-07 |
+| Ultima actualizacion | 2026-11-08 |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna de los componentes (transformer, encoder, etc.), el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO. Lo que sí se documenta es la división funcional en tres módulos: `rank/` para reordenar candidatos comparándolos con la consulta, `gate/` para determinar la ausencia de coincidencias y puntuar la probabilidad de acierto por candidato, y `qu/` para el análisis estructurado de la consulta en dimensiones de contenido, tiempo, persona y acción.
+La información disponible no detalla la arquitectura de ninguno de los tres submodelos. Por la estructura del repositorio se deduce un diseño modular de recuperación: `rank/` actúa como reranker sobre los candidatos recuperados, `gate/` como clasificador de relevancia con salida de "ningún archivo coincide" más una puntuación por candidato, y `qu/` como extractor de campos estructurados de la consulta (contenido, tiempo, persona y acción). El submodelo `qu/` se ejecuta explícitamente mediante llama.cpp, lo que implica pesos en GGUF para ese componente.
 
-El módulo `qu/` está diseñado para ejecutarse sobre llama.cpp, lo que implica que dispone de pesos en formato GGUF y puede correr en CPU o GPU con cuantización. El tamaño total del repositorio (0,6 GB) sugiere pesos de precisión reducida o cuantizados, adecuados para inferencia local en hardware de consumo. No se han publicado detalles sobre innovaciones técnicas como decodificación especulativa o atención lineal.
+No se han publicado datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas como decodificación especulativa o atención lineal. La model card únicamente indica que todo el procesamiento ocurre en el PC del usuario y remite al repositorio de GitHub de la aplicación para el flujo de instalación.
 
 ## Capacidades
 
-- Ranking de archivos candidatos frente a una consulta en lenguaje natural (módulo `rank/`).
-- Detección de ausencia de coincidencias: el módulo `gate/` decide cuándo no hay ningún archivo adecuado y calcula la probabilidad de coincidencia por candidato.
-- Extracción estructurada de consultas: descomposición en contenido, tiempo, persona y acción realizada (módulo `qu/`).
-- Procesamiento íntegramente local, sin dependencia de servicios en la nube.
-- Soporte de búsqueda local sobre archivos del usuario en coreano.
-- Ejecución en llama.cpp para el componente de análisis de consulta.
-- No se documentan capacidades de generación de texto libre, código, matemáticas, visión, tool calling ni razonamiento multi-paso.
+- Reordenación de candidatos: comparación de cada archivo candidato con la consulta para producir un orden final de relevancia.
+- Detección de ausencia de resultados: el componente `gate/` decide cuándo ningún archivo del índice responde a la pregunta.
+- Puntuación de probabilidad por candidato: salida numérica de adecuación para cada archivo evaluado.
+- Extracción estructurada de consultas: separación de contenido, referencia temporal, persona y acción realizada en la pregunta.
+- Ejecución local: todo el pipeline corre en el dispositivo del usuario, sin llamadas a servicios externos.
+- Integración con llama.cpp para el componente de análisis de consultas.
+- Soporte exclusivo de coreano; no se declaran capacidades multilingües.
+- No se documentan tool calling, razonamiento multi-paso, visión ni modo de pensamiento.
 
 ## Casos de uso
 
-- Búsqueda de archivos en el escritorio: el módulo `rank/` reordena los candidatos recuperados por un índice local comparándolos con la consulta, mejorando la precisión del primer resultado en buscadores de archivos personales.
-- Filtrado de falsos positivos: el módulo `gate/` evita que la aplicación devuelva resultados irrelevantes cuando ningún archivo coincide, calculando una puntuación de probabilidad por candidato que permite fijar umbrales de confianza.
-- Consultas con restricciones temporales: el módulo `qu/` separa la dimensión de tiempo de la consulta (por ejemplo, "el informe del mes pasado"), lo que permite aplicar filtros por fecha antes del ranking.
-- Búsqueda por persona o acción: al extraer las dimensiones de persona y acción realizada, la aplicación puede localizar documentos asociados a un interlocutor o a una tarea concreta ("lo que me envió María sobre la reunión").
-- Asistentes de escritorio con privacidad estricta: al ejecutarse todo en el PC del usuario, el paquete es adecuado para entornos donde los documentos no pueden salir del equipo (legal, sanidad, administración pública).
-- Integración en herramientas de línea de comandos: el comando `findr setup` descarga solo los módulos necesarios, lo que facilita el despliegue en scripts y flujos de automatización locales.
-- Aplicaciones de gestión documental en coreano: el soporte nativo del idioma permite indexar y consultar corpus en coreano sin modelos multilingües de mayor tamaño.
+- Búsqueda semántica de archivos personales: el pipeline `rank/` + `gate/` permite localizar documentos por descripción en lenguaje natural y descartar consultas sin coincidencia real, útil en gestores de archivos locales.
+- Asistentes de escritorio con privacidad estricta: al ejecutarse íntegramente en local, encaja en productos donde los archivos del usuario no pueden salir del dispositivo, como despachos legales o entornos sanitarios.
+- Filtrado previo en pipelines RAG domésticos: `gate/` puede usarse como primera etapa para evitar que un generador responda con contexto irrelevante cuando no hay documento adecuado.
+- Búsqueda con filtros temporales: el componente `qu/` extrae referencias de tiempo y persona de la consulta, lo que permite acotar la recuperación a documentos de un periodo o autor concreto.
+- Indexación de historiales de conversación o notas: la descomposición en contenido, tiempo, persona y acción facilita consultas del tipo "qué decidimos sobre X la semana pasada".
+- Aplicaciones de escritorio para el mercado coreano: es el único idioma soportado, por lo que su nicho natural son herramientas para usuarios coreanohablantes.
+- Evaluación de rerankers ligeros: con 596 millones de parámetros totales y licencia Apache-2.0, sirve como referencia para comparar rerankers multilingües de tamaño similar en tareas de recuperación en coreano.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; con 596 millones de parámetros, la inferencia en FP16 requeriría aproximadamente 1,2 GB de memoria, y en cuantización de 4 bits alrededor de 0,3-0,4 GB, aunque estos cálculos son estimaciones a partir del recuento de parámetros y no cifras publicadas por el autor.
-- GPU recomendadas: no disponibles. Por tamaño, el paquete cabe con holgura en GPU de consumo como RTX 3060, RTX 4060 o superiores.
-- Cabe en GPU de consumo: sí, según el tamaño de los pesos; no hay requisitos oficiales confirmados.
-- Opciones de despliegue: llama.cpp para el módulo `qu/` (documentado); el resto de módulos se integra a través de la aplicación findr. No se documenta soporte para vLLM, TGI u Ollama.
+- VRAM estimada: no disponible con precisión al no conocerse la arquitectura de cada submodelo. Como referencia, 596 millones de parámetros en fp16 ocupan aproximadamente 1,2 GB; en int8, unos 0,6 GB; en int4, unos 0,3 GB.
+- GPU recomendadas: no disponibles. Por tamaño, el conjunto cabe en GPUs de consumo con 4-8 GB de VRAM, pero el autor no publica requisitos oficiales.
+- GPU de consumo: previsiblemente compatible con RTX 3060, RTX 4060 y superiores, así como con ejecución en CPU mediante llama.cpp para el componente `qu/`.
+- Opciones de despliegue: llama.cpp para `qu/` (indicado en la model card); ONNX Runtime para los pesos ONNX; los safetensors permiten carga con las librerías habituales de Hugging Face.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| findr-models | 596 M (total del paquete) | no disponible | Coreano | Apache-2.0 | Ranking, compuerta y análisis de consulta para búsqueda local |
-| BGE-reranker (familia) | ~300 M (variantes) | no disponible en esta ficha | Multilingüe en algunas variantes | MIT en variantes habituales | Reranking de recuperación |
-| MiniLM cross-encoder | ~22-118 M | 512 tokens en variantes habituales | Multilingüe en variantes | Apache-2.0 en variantes | Reranking y clasificación de pares |
+No se dispone de datos de rendimiento que permitan una comparación cuantitativa con rerankers o clasificadores de recuperación de tamaño comparable. La comparación se limita a atributos objetivos:
 
-La comparación con modelos de reranking genéricos es aproximada: findr-models no es un único modelo sino un paquete con tres funciones diferenciadas, y no se dispone de métricas públicas que permitan una comparación cuantitativa rigurosa. Los datos de las alternativas corresponden a especificaciones habituales de sus familias y deben verificarse en cada versión concreta.
+| Modelo | Parametros | Contexto | Idiomas | Licencia |
+|---|---|---|---|---|
+| findr-models (este) | 596 M (conjunto) | no disponible | coreano | Apache-2.0 |
+| Alternativas de reranking multilingües | no disponible | no disponible | no disponible | no disponible |
+
+No se identifican en la información proporcionada modelos comparables concretos con datos verificables.
 
 ## Limitaciones y advertencias
 
-- El soporte de idioma declarado es exclusivamente coreano; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea deficiente.
-- No es un modelo de propósito general: no genera texto libre, no responde preguntas abiertas ni ejecuta código; su uso está acotado a las tres funciones de búsqueda descritas.
-- Al ser un paquete de componentes especializados, su evaluación requiere integrarlo en la aplicación findr o replicar su pipeline; no se puede evaluar de forma aislada con prompts convencionales.
-- No se han publicado benchmarks, por lo que no es posible estimar su precisión frente a alternativas de reranking.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- Riesgo de alucinación en el módulo `qu/`: al tratarse de un modelo pequeño de extracción, puede producir descomposiciones incorrectas de la consulta en casos ambiguos; no hay datos publicados sobre tasas de error.
-- La licencia Apache-2.0 permite uso comercial, pero conviene revisar el archivo `LICENSE` del repositorio y las dependencias de la aplicación findr para confirmar condiciones.
-- No se documentan sesgos conocidos; al estar entrenado para coreano, puede heredar sesgos del corpus de entrenamiento, que no se describe.
+- Cobertura lingüística restringida al coreano; no hay evidencia de funcionamiento en castellano ni en otros idiomas.
+- Ausencia total de datos de entrenamiento, evaluación y arquitectura, lo que impide auditar sesgos o estimar la tasa de alucinación del componente de extracción.
+- El repositorio agrupa tres modelos con funciones distintas; no debe tratarse como un modelo generativo de propósito general.
+- Sin benchmarks publicados, no hay garantía de calidad frente a alternativas en producción.
+- Aunque la licencia Apache-2.0 permite uso comercial, la aplicación que lo consume (findr) puede tener sus propias condiciones; conviene revisar el repositorio de GitHub antes de integrarlo.
+- El número de descargas (151) y la ausencia de likes indican una adopción muy limitada y poca validación externa.
+- La fecha de creación indicada (2026-11-07) es futura respecto a los datos habituales de seguimiento, lo que conviene verificar antes de citar el modelo en documentación.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/quantumaikr/findr-models
+- Modelo en Hugging Face: https://huggingface.co/quantumaikr/findr-models
 - Repositorio de la aplicación findr: https://github.com/quantumaikr/findr

@@ -2,55 +2,51 @@
 
 ## Resumen
 
-Swift-1.5-Qwen3.8-27b-oQ8e-mtp es una version cuantizada del modelo ukisai/Swift-1.5-Qwen3.8-27b, publicada por el usuario scottlowry. Se trata de un artefacto derivado: no es un entrenamiento nuevo, sino una conversion a cuantizacion mixta de 8 bits realizada con la herramienta oQ (oMLX v0.7.0) y empaquetada en formato MLX safetensors. El objetivo es poder ejecutar un modelo de aproximadamente 27.781 millones de parametros en hardware de Apple Silicon (Mac con memoria unificada) reduciendo el peso del checkpoint a unos 30 GB de repositorio.
+Swift-1.5-Qwen3.8-27b-oQ8e-mtp es una cuantizacion mixta de 8 bits del modelo ukisai/Swift-1.5-Qwen3.8-27b, publicada por el usuario scottlowry. Se ha generado con la herramienta oQ (oMLX v0.7.4.dev1) y esta empaquetada en formato MLX, es decir, pensada para ejecutarse en Apple Silicon mediante el framework MLX de Apple. El checkpoint conserva la arquitectura original Qwen 3.5 (tag qwen3_5) con 27.781 millones de parametros, incluyendo un cabezal MTP (multi-token prediction) de 0.425B y un modulo de vision de 0.461B.
 
-El modelo base pertenece a la familia qwen3_5 y esta vinculado a Swift-1.5, un linaje de ajuste fino sobre Qwen3, segun la nomenclatura del propio identificador. La quantizacion emplea 8 bits con group size 64 y formato MLX safetensors, lo que lo hace compatible con el stack mlx / mlx-lm pensado para chips M-series. El sufijo "mtp" del nombre no aparece documentado en la model card, por lo que su significado concreto (posiblemente multi-token prediction u otra variante) no puede confirmarse con la informacion disponible.
+El interes de esta ficha radica en que demuestra un flujo de cuantizacion mixta que mantiene el 98,1 % de los pesos en affine 8-bit con grupo de 64 y reserva BF16 para una fraccion pequena (1,86 %), logrando un promedio efectivo de 8,639 bits por peso. El resultado ocupa 27,94 GiB, lo que permite cargar un modelo de casi 28B con vision y decodificacion especulativa en equipos con memoria unificada de 32 GB o mas.
 
-Su relevancia es fundamentalmente practica: permite desplegar localmente en un Mac un modelo de ~28B en 8 bits sin depender de GPUs NVIDIA ni de servicios en la nube. Al no haber resultados de benchmarks publicados ni datos de entrenamiento en la informacion proporcionada, la evaluacion debe centrarse en su base subyacente y en la fidelidad de la cuantizacion respecto al modelo original.
+Se trata de un artefacto derivado, no de un modelo entrenado desde cero: no aporta datos propios de entrenamiento y su calidad depende enteramente del modelo base ukisai/Swift-1.5-Qwen3.8-27b. Es relevante ahora porque el ecosistema MLX esta consolidando herramientas de cuantizacion de precision mixta que igualan en eficiencia a las soluciones GGUF para hardware Apple.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer tipo qwen3_5 (segun tag del repositorio; detalles no disponibles) |
-| Parametros totales | 27.781.427.952 (~27,78B) |
-| Parametros activos | no disponible (no se confirma que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits, cuantizacion mixta (oQ), group size 64 |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | MLX safetensors |
-| Tamano del repositorio | 30,0 GB |
-| Libreria | mlx |
-| Modelo base | ukisai/Swift-1.5-Qwen3.8-27b |
-| Herramienta de cuantizacion | oQ / oMLX v0.7.0 |
-| Fecha de creacion | 2026-10-07 |
+| Arquitectura | Transformer denso Qwen 3.5 (tag qwen3_5) con cabezal MTP y modulo de vision |
+| Parametros totales | 27.781.427.952 (27,781B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Mixta: affine 8-bit grupo 64 (98,143 % de los pesos) + BF16 (1,857 %); promedio efectivo 8,639 bits/peso |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors en formato MLX (libreria mlx), repo de 30,0 GB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre el entrenamiento del modelo base ni sobre el proceso de cuantizacion mas alla de los parametros declarados. El repositorio no documenta numero de tokens, composicion del dataset, fases de RLHF/DPO ni innovaciones de arquitectura. La unica informacion tecnica es que el modelo deriva de ukisai/Swift-1.5-Qwen3.8-27b, que responde al tipo declarado qwen3_5, y que ha sido procesado con oQ (oMLX v0.7.0).
+El checkpoint es una cuantizacion del modelo base ukisai/Swift-1.5-Qwen3.8-27b, que a su vez se apoya en la familia Qwen 3.5. La arquitectura es un transformer denso de 27,78B parametros con tres componentes diferenciados: el modelo de lenguaje (26,896B, 28,579 GB), un modulo de vision (0,461B, 0,921 GB) y un cabezal MTP (0,425B, 0,500 GB). El cabezal MTP permite decodificacion multi-token, una tecnica de decodificacion especulativa que predice varios tokens por paso para aumentar el throughput.
 
-La innovacion tecnica relevante en este artefacto concreto es la cuantizacion mixta de precision a 8 bits con group size 64 en formato MLX safetensors. Este esquema busca preservar la calidad del modelo en capas sensibles mientras reduce el espacio en disco y la memoria necesaria para inferencia en Apple Silicon. No se documenta si el sufijo "mtp" implica prediccion multi-token, decodificacion especulativa u otra tecnica; se indica como no disponible.
+La cuantizacion se ha realizado con oQ (oMLX v0.7.4.dev1), una herramienta de precision mixta que asigna 8 bits con grupo de 64 a la practica totalidad de las capas y mantiene en BF16 el 1,857 % restante, presumiblemente capas sensibles como embeddings o normas. No hay informacion sobre el dataset de entrenamiento, el numero de tokens, ni si hubo RLHF o DPO: esos datos pertenecen al modelo base y no se reproducen en esta model card. La unica innovacion documentada es el esquema de cuantizacion mixta con promedio efectivo de 8,639 bits/peso.
 
 ## Capacidades
 
-- Generacion de texto: heredada del modelo base; no verificada de forma independiente en esta version cuantizada.
-- Razonamiento: no disponible (sin benchmarks ni evaluaciones publicadas).
-- Codigo y matematicas: no disponible (sin evaluaciones publicadas).
-- Tool calling / function calling: no disponible.
+- Generacion de texto y razonamiento: heredadas del modelo base Qwen 3.5 de 27B; no se documentan capacidades especificas en la model card.
+- Vision: el checkpoint incluye un modulo de vision de 0,461B parametros, por lo que se espera soporte de entrada de imagenes, aunque no se detalla en la informacion disponible.
+- Decodificacion multi-token: el cabezal MTP de 0,425B habilita prediccion especulativa de varios tokens, orientada a reducir la latencia de generacion.
+- Codigo y matematicas: no disponible de forma explicita; depende del modelo base.
+- Tool calling y function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (idiomas no declarados).
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
-- Ejecucion local en Apple Silicon: capacidad confirmada por el formato MLX y la libreria declarada.
+- Capacidades multilingues: no disponible.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en Mac: ejecutar un modelo de ~28B en 8 bits mediante MLX en un Mac con memoria unificada suficiente, evitando GPUs dedicadas y servicios en la nube. Adecuado para desarrolladores que trabajan en entornos Apple y quieren privacidad de datos.
-- Prototipado offline: usar el modelo en cuadernos o scripts locales para experimentar con generacion de texto sin coste por token, gracias al formato MLX safetensors y su integracion con mlx-lm.
-- Asistente de escritorio privado: integrarlo en aplicaciones de escritorio para Mac donde la inferencia ocurre en el propio equipo, sin enviar datos a terceros.
-- Evaluacion comparativa de cuantizacion: servir como artefacto de referencia para medir la perdida de calidad de una cuantizacion oQ de 8 bits frente al modelo base ukisai/Swift-1.5-Qwen3.8-27b.
-- Reproduccion de experimentos: al estar derivado de un modelo base concreto, permite reproducir experimentos sobre ese linaje de ajuste fino en hardware Apple.
-- Desarrollo de pipelines MLX: punto de partida para construir herramientas de generacion de texto sobre el stack MLX, aprovechando que el repositorio ya esta en ese formato.
+- Inferencia local en Mac con memoria unificada: el checkpoint de 27,94 GiB cabe en equipos Apple Silicon con 32 GB o mas, lo que permite ejecutar un modelo de casi 28B con vision en un portatil o Mac Studio sin GPU dedicada.
+- Prototipado de asistentes multimodales: el modulo de vision integrado permite construir demos que procesen imagenes y texto en local, util para validar ideas antes de pasar a infraestructura en la nube.
+- Evaluacion de tecnicas de cuantizacion: investigadores pueden comparar la calidad de esta cuantizacion mixta de 8,639 bits/peso frente al modelo base en BF16 para medir la degradacion introducida.
+- Generacion de texto asistida de baja latencia: el cabezal MTP permite decodificacion especulativa, adecuada para aplicaciones interactivas donde la latencia por token es critica.
+- Desarrollo de pipelines MLX: sirve como referencia para integrar modelos cuantizados con oQ en aplicaciones Swift o Python sobre MLX, incluyendo carga, tokenizacion y generacion.
+- Experimentacion con decodificacion multi-token: el cabezal MTP permite estudiar el impacto de la prediccion especulativa en throughput y calidad en hardware Apple.
+- Fine-tuning ligero sobre el checkpoint cuantizado: aunque la cuantizacion limita el entrenamiento completo, puede servir de base para adaptaciones con tecnicas compatibles con MLX.
 
 ## Benchmarks y rendimiento
 
@@ -58,35 +54,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM / memoria unificada estimada: al tratarse de un checkpoint de 8 bits con un repositorio de 30,0 GB, se necesita un Mac con al menos 32 GB de memoria unificada para una ejecucion ajustada; se recomienda 48-64 GB para mayor margen y contexto amplio.
-- GPU: este artefacto esta orientado a Apple Silicon (chips M-series) mediante MLX. No esta pensado para GPUs NVIDIA (A100, H100, RTX 4090) porque el formato MLX safetensors no es compatible directamente con CUDA.
-- Cabe en consumer GPU: no aplica en el sentido clasico (GPU de escritorio NVIDIA). El equivalente consumer es un Mac con memoria unificada; encaja en equipos de gama alta con 32 GB o mas.
-- Opciones de despliegue: stack MLX (mlx, mlx-lm); otras herramientas no estan confirmadas en la informacion proporcionada.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria unificada estimada: 27,94 GiB para cargar el checkpoint completo en memoria; se recomienda al menos 32 GB de memoria unificada para dejar margen al contexto y a los buffers de inferencia.
+- GPU recomendadas: Apple Silicon (series M1/M2/M3/M4, especialmente variantes Pro, Max y Ultra). No es compatible de forma nativa con CUDA sin conversion previa a otro formato.
+- Cabe en GPU de consumo: si, en equipos Apple con 32 GB o mas de memoria unificada. No cabe en GPUs dedicadas de 24 GB (RTX 4090) sin cuantizacion adicional o descarga parcial.
+- Opciones de despliegue: MLX (libreria nativa), mlx-lm para generacion de texto y mlx-vlm para el modulo de vision. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI en este formato.
+- Latencia y throughput: no disponibles. El cabezal MTP esta disenado para mejorar el throughput mediante decodificacion especulativa, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| scottlowry/Swift-1.5-Qwen3.8-27b-oQ8e-mtp | ~27,78B | no disponible | MLX safetensors (8 bits) | no disponible | Version cuantizada oQ |
-| ukisai/Swift-1.5-Qwen3.8-27b | no disponible | no disponible | no disponible | no disponible | Modelo base del anterior |
-| Alternativas de ~28B equivalentes | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables |
+| Swift-1.5-Qwen3.8-27b-oQ8e-mtp | 27,781B | No disponible | 8,639 bits/peso efectivos (MLX) | No disponible | Hugging Face (135 descargas) |
+| ukisai/Swift-1.5-Qwen3.8-27b (base) | 27,781B | No disponible | BF16 | No disponible | Hugging Face |
+| Qwen 3.5 27B (familia original) | ~27B | No disponible | Multiples | No disponible | Hugging Face |
 
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con modelos de la misma categoria.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Artefacto derivado: es una cuantizacion, no un modelo entrenado; su calidad depende del modelo base y del esquema de cuantizacion aplicado.
-- Perdida de precision: la cuantizacion de 8 bits puede degradar ligeramente la calidad respecto al modelo original; no se han publicado mediciones.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no cuantificado para esta version.
-- Idiomas y contexto: no declarados; no puede asumirse soporte multilingue ni una longitud de contexto concreta.
-- Licencia: no disponible, por lo que el uso comercial queda sin clarificar. Debe verificarse la licencia del modelo base antes de cualquier despliegue productivo.
-- Compatibilidad de plataforma: al estar en formato MLX safetensors, su uso esta limitado a Apple Silicon; no es portable directamente a vLLM, TGI, llama.cpp u Ollama sin conversion.
-- Adopcion: cero descargas y cero likes en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
-- Documentacion escasa: la model card no detalla dataset, contexto ni el significado del sufijo "mtp".
+- Modelo derivado: no aporta entrenamiento propio; cualquier sesgo o limitacion del modelo base ukisai/Swift-1.5-Qwen3.8-27b se hereda sin cambios.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible verificar la licencia del modelo base antes de desplegarlo en produccion.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; la cuantizacion de 8 bits puede introducir degradacion adicional respecto al BF16 original.
+- Compatibilidad limitada: el formato MLX solo se ejecuta de forma nativa en Apple Silicon; no es portable directamente a CUDA, ROCm ni CPU convencional.
+- Contexto e idiomas desconocidos: no se documenta la longitud de contexto ni los idiomas soportados, lo que dificulta planificar su uso en produccion multilingue.
+- Repo de 30 GB: la descarga y el almacenamiento requieren espacio considerable; la model card indica que se re-descargue si se tiene una copia anterior a la actualizacion del 2026-11-11.
+- Sin senales de comunidad: 0 likes y 135 descargas indican poca validacion externa; conviene probar el checkpoint antes de confiar en el.
+- El cabezal MTP y el modulo de vision anaden complejidad: no todos los runtimes MLX pueden aprovecharlos sin configuracion adicional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/scottlowry/Swift-1.5-Qwen3.8-27b-oQ8e-mtp
+- Modelo en Hugging Face: https://huggingface.co/scottlowry/Swift-1.5-Qwen3.8-27b-oQ8e-mtp
 - Modelo base: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27b
-- Herramienta oQ / oMLX: https://github.com/jundot/omlx
+- Herramienta de cuantizacion oQ (oMLX): https://github.com/jundot/omlx
+- Framework MLX: https://github.com/ml-explore/mlx

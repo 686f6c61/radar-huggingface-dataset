@@ -2,114 +2,109 @@
 
 ## Resumen
 
-feishengmt es un modelo de traducción automática especializado en narrativa wuxia y xianxia, desarrollado por el usuario hsilvosa como un ajuste fino (fine-tune) del modelo base tencent/Hy-MT2-1.8B. Su propósito principal es traducir texto chino a inglés preservando las convenciones del género: terminología de cultivación, honoríficos (Senior/Junior Brother), nombres recurrentes y, de forma destacada, la gestión autónoma de comillas y párrafos. El modelo incorpora además una segunda etapa de adaptación que le permite responder en francés, portugués, español, indonesio, japonés y coreano cuando se le solicita.
+feishengmt es un modelo de traduccion automatica especializado en ficcion wuxia y xianxia, desarrollado por hsilvosa como un ajuste fino (LoRA fusionado en los pesos) del modelo tencent/Hy-MT2-1.8B. Resuelve un problema muy concreto: la traduccion del chino al ingles de novelas web de artes marciales y cultivacion, un genero con vocabulario propio (terminos de cultivacion, honorificos, nombres recurrentes) que los modelos de traduccion genericos tratan de forma inconsistente. El modelo tiene 1.791.080.448 parametros y se distribuye bajo licencia Apache 2.0.
 
-Con 1.791.080.448 parámetros y una arquitectura densa Hunyuan v1 (hunyuan_v1_dense), el modelo se distribuye bajo licencia Apache 2.0 en formato safetensors, con variantes GGUF (1,1 GB) y ONNX/WebGPU para navegador. El repositorio incluye un pipeline propio que segmenta el texto en ventanas de párrafos completos de hasta 400 caracteres, inyecta un glosario y verifica la coherencia de párrafos y comillas en la salida, volviendo a traducir en fragmentos menores cuando la comprobación falla.
+La version 1.2 incorpora un glosario curado (Glossary v2, 175 terminos de cultivacion, honorificos, sectas y objetos) y una etapa de ajuste por preferencias. El modelo esta construido principalmente para ingles, pero una segunda etapa corta lo adapta para responder tambien en frances, portugues, espanol, indonesio, japones y coreano cuando se solicita explicitamente. Se distribuye junto con un pipeline en Python que segmenta el texto en ventanas de parrafos completos (hasta 400 caracteres), inyecta entradas del glosario y verifica la coherencia de parrafos y comillas en la salida.
 
-La relevancia de este modelo radica en su enfoque vertical: en lugar de competir en traducción generalista, resuelve problemas concretos de la traducción de novelas web chinas, como las comillas `「」`, los caracteres tradicionales y las citas que se extienden entre párrafos. Su tamaño contenido (1,8B) permite ejecutarlo en una única GPU de consumo, lo que lo hace accesible para proyectos de traducción editorial o de aficionados.
+Es relevante ahora porque cubre un nicho desatendido por los modelos de traduccion generalistas y porque su autor publica una evaluacion comparativa rigurosa frente al modelo base y frente a Index-Translate-2B, con intervalos de confianza por bootstrap. Ademas ofrece versiones cuantizadas GGUF (1,1 GB) y ONNX/WebGPU para navegador, lo que facilita su despliegue en entornos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (hunyuan_v1_dense) |
+| Arquitectura | Transformer denso (hunyuan_v1_dense), ajuste fino LoRA fusionado sobre tencent/Hy-MT2-1.8B |
 | Parametros totales | 1.791.080.448 |
 | Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | no disponible (el pipeline trabaja con ventanas de hasta 400 caracteres) |
-| Tipos de cuantizacion | GGUF (version cuantizada de 1,1 GB); safetensors en bf16 |
+| Tipos de cuantizacion | GGUF disponible en repo separado (1,1 GB); ONNX/WebGPU para navegador |
 | Idiomas soportados | zh, en, fr, pt, es, id, ja, ko |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors; GGUF; ONNX (WebGPU) |
+| Formato de pesos | safetensors (transformers); GGUF y ONNX en repos derivados |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de tencent/Hy-MT2-1.8B, un transformer denso de la familia Hunyuan v1 con 1,8 mil millones de parámetros. El ajuste se realizó mediante LoRA con r=16 y alpha=32 aplicado a todas las proyecciones de atención y MLP, en precisión bf16 y sobre una única RTX 3060, tras lo cual los pesos LoRA se fusionaron en los pesos finales.
+El modelo parte de tencent/Hy-MT2-1.8B, un transformer denso de 1.800 millones de parametros orientado a traduccion. Sobre esa base se aplico un ajuste fino con LoRA que posteriormente se fusiono en los pesos, entrenado sobre texto wuxia y xianxia. El entrenamiento se centro en dos objetivos: adquirir el vocabulario y las convenciones del genero (terminos de cultivacion, honorificos como Senior/Junior Brother, nombres recurrentes) y operar a nivel de parrafo en lugar de fragmentos cortos, generando las comillas de forma autonoma incluso cuando el chino usa corchetes angulares o caracteres tradicionales, cuando una cita abarca varios parrafos o cuando la entrada empieza o termina a mitad de una cita.
 
-El entrenamiento consta de dos etapas. La primera, centrada en inglés, utilizó aproximadamente 23.000 ejemplos (7,4 millones de tokens) de ventanas de párrafos en chino con su traducción al inglés, provenientes de un corpus chino-inglés de wuxia y xianxia. El lado chino se perturbó aleatoriamente (caracteres tradicionales, comillas `「」`, bordes cortados) mientras el inglés mantenía comillas dobles limpias, de modo que el modelo aprendiera a generar las comillas por sí mismo. Se incluyó un glosario (honoríficos, vocabulario de cultivación, nombres recurrentes) en el prompt durante el entrenamiento, con learning rate 2e-4, una época, 715 pasos y 2 horas 12 minutos de cómputo. La segunda etapa, para los otros seis idiomas, empleó unos 1.000 ejemplos generados por el propio modelo de la etapa 1 a partir de ventanas chinas de entrenamiento, conservados solo si mantenían los mismos párrafos y estaban en el idioma solicitado.
+La version 1.2 anade una etapa de ajuste por preferencias sobre la 1.1 y actualiza el glosario a Glossary v2. El pipeline incluido aplica coincidencia de spans no solapados sobre el glosario, reglas ampliadas para unidades de tiempo (时辰, 一炷香, 一盏茶, 一刻钟), presets de convencion (core, ri, martial, pinyin) y overrides opcionales por novela. Tras la traduccion verifica que la salida conserve los mismos parrafos y las mismas comillas que el origen, y reintenta en partes mas pequenas cuando no se cumple. No se detalla en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset.
 
 ## Capacidades
 
-- Traducción chino-inglés de narrativa wuxia y xianxia con vocabulario y convenciones del género.
-- Gestión autónoma de comillas: genera las comillas dobles inglesas a partir de `「」`, de comillas en caracteres tradicionales y de citas que se extienden entre párrafos o que empiezan o terminan a mitad de una cita.
-- Traducción por párrafos completos (hasta 400 caracteres por ventana), no por fragmentos cortos.
-- Traducción a francés, portugués, español, indonesio, japonés y coreano cuando se solicita explícitamente en el prompt.
-- Aceptación del nombre del idioma destino tanto en chino (`英语`, `法语`, etc.) como en inglés (`English`, `French`, etc.).
-- Integración con el pipeline incluido en el repositorio para segmentación, glosario y verificación de coherencia.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Traduccion chino-ingles de ficcion wuxia y xianxia a nivel de parrafo, con vocabulario especializado del genero.
+- Traduccion a frances, portugues, espanol, indonesio, japones y coreano cuando se solicita el idioma en el prompt (sin el pipeline especializado, que es solo para ingles).
+- Generacion autonoma de comillas y preservacion de la estructura de parrafos, incluidos casos de citas multi-parrafo y entradas que empiezan o terminan a mitad de cita.
+- Manejo de caracteres tradicionales y de comillas chinas de estilo 「」.
+- Aplicacion de glosario curado de 175 terminos de cultivacion, honorificos, sectas y objetos, con presets de convencion y overrides por novela.
+- Ajuste por preferencias (version 1.2) orientado a reducir omisiones de frases y a mantener nombres propios.
+- No se menciona soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Traducción editorial de novelas web chinas: el modelo traduce capítulos completos por ventanas de párrafos, manteniendo la estructura de comillas y diálogos, lo que reduce la revisión manual frente a traductores generalistas.
-- Localización de fan translations de wuxia y xianxia: el glosario integrado en el pipeline asegura consistencia en honoríficos y términos de cultivación a lo largo de una obra extensa.
-- Preprocesado para publicación digital: la verificación de que la salida conserva el mismo número de párrafos y comillas que el original permite automatizar controles de calidad antes de la maquetación.
-- Traducción multilingüe de catálogos de novelas: con la segunda etapa, un mismo capítulo puede verterse a español, francés, portugués, indonesio, japonés o coreano enviando un párrafo o ventana corta por petición.
-- Despliegue en navegador: la variante ONNX/WebGPU permite ofrecer traducción de capítulos directamente en el cliente sin infraestructura de servidor.
-- Prototipado en hardware de consumo: al caber en una RTX 3060 durante el entrenamiento y disponer de GGUF de 1,1 GB, es viable montar un servicio de traducción en una estación de trabajo doméstica.
-- Investigación en traducción literaria: sirve como caso de estudio de ajuste fino con LoRA sobre un modelo de traducción pequeño para un dominio muy específico.
+- Traduccion de novelas web para plataformas de publicacion: el modelo procesa capitulos completos mediante el pipeline de ventanas de hasta 400 caracteres, manteniendo la estructura de parrafos y comillas, lo que reduce la revision manual antes de publicar.
+- Localizacion de catalogos de wuxia/xianxia a varios idiomas: cambiando el nombre del idioma en el prompt se obtienen versiones en frances, portugues, espanol, indonesio, japones o coreano, util para editoriales que licencian obras chinas en multiples mercados.
+- Traduccion asistida para fansubs y comunidades de traduccion: el glosario con presets (core, ri, martial, pinyin) permite fijar convenciones coherentes entre capitulos y entre traductores de un mismo proyecto.
+- Preprocesado de corpus para investigacion en PLN: el modelo sirve para generar traducciones de referencia de novelas chinas y estudiar terminologia de genero, con evaluacion reproducible mediante chrF, BLEU y COMET.
+- Despliegue en navegador o en equipos sin GPU: la version ONNX/WebGPU y la GGUF de 1,1 GB permiten traduccion local en el cliente, util para lectores que quieren traducir mientras leen sin enviar texto a un servidor.
+- Traduccion por lotes en pipelines de CI o scripts: la CLI (`python -m webnovel_mt.translate`) acepta glosarios TSV personalizados, lo que facilita integrar la traduccion en flujos automatizados de procesamiento de capitulos.
+- Creacion de glosarios por obra: la opcion de overrides por novela permite fijar nombres propios y terminos especificos de una saga concreta sin contaminar el glosario general.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados corresponden a una única ejecución con decodificación greedy sobre ventanas de capítulos reservados para evaluación, con referencias humanas y chrF como métrica aproximada.
+Evaluacion de la version 1.2 sobre tres conjuntos (novelas no vistas, test externo de BWB y dominio interno), decodificacion greedy, ventana completa como un unico prompt:
 
-Traducción chino-inglés (modo pipeline, ventanas):
+| Sistema | Novelas no vistas chrF / BLEU / COMET | Test externo chrF / BLEU / COMET | Dominio interno chrF / BLEU / COMET |
+|---|---|---|---|
+| feishengmt 1.2 | 49,1 / 19,2 / 78,1 | 53,0 / 22,6 / 81,2 | 55,2 / 23,1 / 77,6 |
+| feishengmt 1.1 | 47,7 / 19,1 / 77,3 | 51,6 / 21,8 / 80,6 | 53,3 / 22,3 / 76,6 |
+| feishengmt 1.0 | 43,2 / 15,2 / 76,2 | 48,2 / 18,6 / 79,6 | 52,9 / 21,6 / 76,8 |
+| Hy-MT2-1.8B (base) | 45,9 / 15,9 / 78,0 | 49,0 / 18,7 / 81,0 | 45,9 / 13,2 / 76,5 |
+| Index-Translate-2B | 48,7 / 18,8 / 78,3 | 51,8 / 21,3 / 81,2 | 50,3 / 15,5 / 77,1 |
 
-| Variante de la fuente | Conjunto 1 (30 ventanas) chrF / comillas | Conjunto 2 (40 ventanas) chrF / comillas |
-|---|---|---|
-| Limpia | 63,0 / 100 % | 47,9 / 97,5 % |
-| Comillas `「」` | 62,9 / 100 % | 48,1 / 95 % |
-| Cita cortada entre párrafos | 63,8 / 100 % | 48,3 / 96 % |
-| Caracteres tradicionales | 63,0 / 100 % | 47,1 / 97,5 % |
-| Tradicional y `「」` | 62,9 / 100 % | 47,1 / 95 % |
+Diferencias de COMET de la version 1.2 con intervalo de confianza del 95 % (bootstrap pareado):
 
-La versión v0.1 del modelo, con fragmentos de 250 caracteres, obtuvo chrF 44,8 en el conjunto 2 y no reprodujo las comillas de una cita dividida entre párrafos en ninguna ventana (frente al 96 % actual). En una comprobación con extractos de novelas chinas más antiguas, 26 de 38 párrafos con comillas conservaron el mismo número de comillas que el original (19 en v0.1).
+| | Frente a 1.1 | Frente a 1.0 | Frente al modelo base | Frente a Index-Translate-2B |
+|---|---|---|---|---|
+| Novelas no vistas | +0,9 (+0,6 a +1,1) | +1,9 (+1,5 a +2,3) | +0,1 (-0,2 a +0,4) | -0,2 (-0,5 a +0,0) |
+| Test externo | +0,7 (+0,6 a +0,8) | +1,6 (+1,3 a +2,1) | +0,3 (+0,1 a +0,4) | +0,0 (-0,1 a +0,2) |
+| Dominio interno | +1,0 (+0,5 a +1,7) | +0,8 (+0,5 a +1,1) | +1,1 (+0,8 a +1,5) | +0,5 (+0,2 a +0,8) |
 
-Otros idiomas (60 ventanas, sin referencias; se mide idioma de respuesta y similitud LaBSE frente al modelo base):
-
-| Idioma | Respuesta en el idioma pedido (nombre en chino) | Nombre en inglés (20 ventanas) |
-|---|---|---|
-| Francés | 98 % | 100 % |
-| Portugués | 97 % | 95 % |
-| Español | 97 % | 100 % |
-| Indonesio | 97 % | 100 % |
-| Japonés | 98 % | 85 % |
-| Coreano | 100 % | 100 % |
-
-Antes de la segunda etapa, las cifras eran del 48 al 92 % con el nombre en chino y del 0 al 20 % con el nombre en inglés. La similitud LaBSE es equivalente a la del modelo base (diferencias de -0,02 a +0,01). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+chrF, no usado en entrenamiento, sube junto con COMET: +1,4, +1,4 y +1,9 frente a la 1.1. Las traducciones son mas completas (unas 1,02 palabras por palabra de referencia frente a 0,93-0,96 de la 1.1), en parte por menos frases omitidas y por nombres conservados. En un conjunto de 22 pasajes de novelas antiguas en caracteres tradicionales sin referencias, la puntuacion sin referencia sube de -42,7 (1.1) a -40,5, pero Index-Translate-2B sigue por delante (-36,7): el chino antiguo no esta resuelto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: en torno a 3,6 GB solo para pesos, más overhead de activaciones y contexto; no se proporciona una cifra oficial.
-- VRAM estimada con la cuantización GGUF de 1,1 GB: aproximadamente 1,5-2 GB en total, según la ventana de contexto.
-- GPU recomendadas: RTX 3060 (utilizada para el entrenamiento LoRA), RTX 4090, A100 o H100 para mayor throughput.
-- Cabe en GPU de consumo: sí, tanto en bf16 como en la variante GGUF.
-- Opciones de despliegue: transformers (>=5.6) con el pipeline incluido, llama.cpp/Ollama para la variante GGUF, y ONNX Runtime WebGPU para navegador. No se documenta soporte de vLLM ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en precision completa (fp16): en torno a 3,6 GB para los 1.791 millones de parametros, mas overhead de activaciones y cache.
+- La version GGUF de 1,1 GB permite inferencia en CPU o en GPU de gama baja con llama.cpp u Ollama.
+- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 3060, RTX 4060, RTX 4090) para fp16; para lotes grandes o mayor throughput, A100 o H100.
+- Cabe en GPU consumer: si, en modelos con 8 GB o mas en fp16 y en practicamente cualquier GPU moderna con la GGUF cuantizada.
+- Opciones de despliegue: transformers (>=5.6) con el pipeline incluido, llama.cpp u Ollama con la GGUF, ONNX Runtime Web/WebGPU para navegador. No se menciona soporte explicito de vLLM ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | COMET (test externo) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| feishengmt | 1,79B | no disponible | 8 | Apache 2.0 | Traducción wuxia/xianxia zh→en y multilingüe |
-| tencent/Hy-MT2-1.8B (base) | 1,8B | no disponible | no disponible | no disponible | Traducción generalista |
-| Modelos de traducción generalistas de tamaño similar | no disponible | no disponible | no disponible | no disponible | Traducción general |
+| feishengmt 1.2 | 1,79 B | no disponible | 81,2 | Apache 2.0 | HF (safetensors, GGUF, ONNX) |
+| Hy-MT2-1.8B (base) | 1,8 B | no disponible | 81,0 | no disponible en la informacion | HF (Tencent) |
+| Index-Translate-2B | 2 B (aprox.) | no disponible | 81,2 | no disponible en la informacion | HF |
 
-La comparación cuantitativa con alternativas no está disponible en la información proporcionada; el único punto de referencia documentado es el propio modelo base y la versión v0.1 del mismo proyecto.
+feishengmt 1.2 supera al modelo base en chrF y BLEU de forma clara en los tres conjuntos y en COMET en el test externo y en dominio interno, mientras que en novelas no vistas la diferencia en COMET frente al base no es concluyente (+0,1, intervalo -0,2 a +0,4). Frente a Index-Translate-2B, la ventaja es solida en dominio interno (+0,5) y neutra en el test externo, mientras que en novelas no vistas queda ligeramente por detras (-0,2). La ventaja practica de feishengmt esta en el pipeline, el glosario y las versiones ligeras para despliegue.
 
 ## Limitaciones y advertencias
 
-- El pipeline incluido solo está adaptado al inglés: sus comprobaciones de comillas siguen convenciones inglesas y su glosario es inglés. Para los otros idiomas hay que enviar un párrafo o ventana corta y verificar manualmente el resultado.
-- El modelo está construido principalmente para inglés; el rendimiento en los otros seis idiomas es secundario y se midió sin referencias humanas, solo con similitud LaBSE e idioma de respuesta.
-- chrF es una guía aproximada: las referencias humanas siguen sus propias convenciones, por lo que las cifras no reflejan calidad editorial absoluta.
-- Riesgo de alucinación y de deriva semántica en pasajes largos o con terminología poco frecuente; el pipeline mitiga parte del problema con la verificación de párrafos y comillas, pero no garantiza fidelidad de contenido.
-- En la comprobación con novelas antiguas, 12 de 38 párrafos con comillas no coincidieron, en su mayoría por erratas en la fuente y por títulos de libros entre `《》`.
-- Es una versión modificada de Hy-MT2-1.8B y no está respaldada por Tencent.
-- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base y de los corpus de entrenamiento antes de un uso comercial a gran escala.
-- No se documentan sesgos específicos ni evaluaciones de seguridad en la información disponible.
+- El modelo esta construido principalmente para chino-ingles; el soporte de frances, portugues, espanol, indonesio, japones y coreano proviene de una segunda etapa corta y el pipeline de validacion solo cubre ingles, por lo que el autor recomienda enviar un parrafo o ventana corta y revisar el resultado manualmente.
+- El chino antiguo y las novelas en caracteres tradicionales no estan resueltos: en el conjunto de 22 pasajes antiguos, la puntuacion sin referencia (-40,5) queda por debajo de Index-Translate-2B (-36,7).
+- Riesgo de omision de frases y de perdida de nombres propios, mitigado en parte por la etapa de preferencias de la 1.2 pero no eliminado.
+- El glosario v2 no incluye nombres especificos de novelas; para mantener nombres propios hay que aportar overrides por novela mediante `--glossary`.
+- Es un modelo derivado de Hy-MT2-1.8B y no esta respaldado por Tencent; la licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base.
+- No se han publicado datos sobre sesgos, robustez ante entradas adversarias ni comportamiento fuera del dominio de ficcion wuxia/xianxia.
+- La longitud de contexto nativa no se documenta; el pipeline asume ventanas de hasta 400 caracteres, por lo que textos mas largos deben segmentarse.
+- No se menciona soporte de tool calling ni de modo de razonamiento explicito; no debe asumirse.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hsilvosa/feishengmt
-- Versión GGUF: https://huggingface.co/hsilvosa/feishengmt-GGUF
-- Versión ONNX/WebGPU: https://huggingface.co/hsilvosa/feishengmt-ONNX
+- Version GGUF: https://huggingface.co/hsilvosa/feishengmt-GGUF
+- Version ONNX/WebGPU: https://huggingface.co/hsilvosa/feishengmt-ONNX
 - Modelo base: https://huggingface.co/tencent/Hy-MT2-1.8B
-- Referencia arXiv citada en los tags: arxiv:2605.22064 (no verificada en la información disponible)
+- Blog del autor sobre el desarrollo: https://hsilvosa.com/projects/feishengmt/
+- Paper de referencia del corpus BWB (Jiang et al., 2022): no disponible como enlace en la informacion proporcionada
+- Paper citado en los tags (arXiv:2605.22064): https://arxiv.org/abs/2605.22064

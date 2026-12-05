@@ -2,114 +2,111 @@
 
 ## Resumen
 
-Indic TTS Normalizer (small) es un modelo de normalización de texto para síntesis de voz (TTS) desarrollado por el usuario altslate. Su función es reescribir texto escrito en su forma hablada para diez lenguas de la India: convierte cifras, importes en rupias, horas, fechas, años, porcentajes, decimales, números de teléfono, unidades, ordinales, rangos y marcadores deportivos en palabras dentro del alfabeto nativo de cada idioma. Resuelve un problema concreto y bien documentado: muchos modelos TTS para lenguas índicas leen mal los dígitos o directamente los omiten (la propia model card de indic-parler-tts reconoce los números como limitación conocida).
+Indic TTS Normalizer (small) es un modelo de normalización de texto para síntesis de voz (TTS) en diez idiomas de la India. Lo desarrolla el usuario independiente altslate y se construye sobre google/byt5-small, un transformer encoder-decoder de 299.637.760 parámetros. Su función es convertir texto escrito con dígitos y símbolos (cantidades en rupias, horas, fechas, años, porcentajes, decimales, números de teléfono, unidades, ordinales, rangos y marcadores de críquet) en su forma hablada dentro del alfabeto nativo, de modo que un motor TTS pueda leerlo correctamente.
 
-El modelo parte de google/byt5-small, un encoder-decoder T5 con tokenización a nivel de byte, y cuenta con 299.637.760 parámetros totales. Se distribuye bajo licencia Apache 2.0 en formatos safetensors y ONNX, con variantes en fp32 y cuantización dinámica int8 por canal. Su relevancia actual radica en que se sitúa como una etapa de preprocesado previa a cualquier pipeline TTS en lenguas índicas, con resultados medidos frente a alternativas basadas en reglas y frente a modelos generativos de mayor tamaño.
+El problema que resuelve es concreto: muchos modelos TTS para lenguas índicas leen mal los dígitos o los omiten. Colocar este normalizador delante del sintetizador evita esos fallos sin necesidad de reglas artesanales por idioma. Cubre hindi, bengalí, tamil, telugu, maratí, guyaratí, canarés, malabar y punyabí, además de urdu.
 
-La entrada se formula con un prefijo de código de idioma (`hi-tn:`, `bn-tn:`, etc.) seguido del texto, y la salida es ese mismo texto con las expresiones numéricas y simbólicas verbalizadas. El modelo está pensado para alimentarse frase a frase, con un `max_new_tokens` de aproximadamente cuatro veces la longitud de la entrada en bytes.
+La relevancia actual del modelo está en su enfoque de preprocesado ligero: con 300 millones de parámetros y licencia Apache 2.0, puede ejecutarse en local (incluso en el navegador mediante transformers.js) y encadenarse a cualquier pipeline TTS existente. La revisión v6, de noviembre de 2026, corrige errores de normalización Unicode (NFC), nombres de unidades ausentes en CLDR y ordinales con sufijos alternativos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (T5 con tokenización a nivel de byte, base google/byt5-small) |
+| Arquitectura | Transformer encoder-decoder (T5, basado en google/byt5-small) |
 | Parametros totales | 299.637.760 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo byt5-small; la model card recomienda procesar una frase a la vez) |
-| Tipos de cuantizacion | fp32 y int8 dinámica por canal (ONNX) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (repo con safetensors y ONNX) |
 | Idiomas soportados | hi, bn, ta, te, mr, gu, kn, ml, pa, ur |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors y ONNX (encoder y decoder, con y sin past, y merged) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de google/byt5-small, un transformer encoder-decoder de la familia T5 que opera sobre bytes en lugar de subpalabras. Esta elección es coherente con la tarea: al no depender de un vocabulario subword específico, el modelo maneja de forma nativa los alfabetos de las diez lenguas objetivo (devanagari, bengalí, tamil, telugu, gujarati, kannada, malayo, gurmuji y arábigo-urdu) sin fragmentaciones problemáticas. La tarea se plantea como text2text-generation con un prefijo de idioma en la entrada.
+El modelo parte de ByT5-small, una variante de T5 que opera directamente sobre bytes en lugar de tokens de subpalabra. Esta elección es coherente con la tarea: al trabajar a nivel de byte, el modelo maneja sin problemas los alfabetos índicos, los signos diacríticos combinados y los símbolos monetarios, sin depender de un vocabulario de subpalabras que podría fragmentar grafemas complejos. El pipeline declarado es text2text-generation y la tarea, text-normalization (verbalization).
 
-La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO; esos datos figuran como no disponibles. Sí se explicita que los tests de evaluación se construyeron con material no visto durante el entrenamiento: el split de validación de Wikipedia de Dakshina (600 frases, 60 por idioma) para el test A, mensajes cortos generados por Qwen3.8-27B para el test B, y conjuntos programáticos generados por reglas y retenidos del entrenamiento (test-prog con 2.194 frases, test-multi con 1.000 y test-pair con 936). El juicio de calidad en los tests A y B lo realiza Qwen3.8-27B, que según el autor no escribió datos de entrenamiento. No se mencionan innovaciones como decodificación especulativa o atención lineal.
+Los datos de entrenamiento no se detallan en la información disponible (número de tokens, composición exacta, uso de RLHF o DPO). La model card sí indica que los conjuntos de evaluación A y B no se usaron para entrenar ni para elegir hiperparámetros, y que las pruebas programáticas se generan con el mismo generador que los datos de entrenamiento, por lo que miden cobertura de patrones y no robustez ante texto real. La revisión v5 se reentrenó sobre los mismos datos en forma Unicode NFC, y la v6 incorpora correcciones derivadas de una auditoría de errores: unidades ausentes en CLDR (km, m, cm, litro, hora y minuto en urdu; milímetros en todos los idiomas), ordinales con sufijos alternativos y el dígito cero canarés/malabar escrito en lugar del anusvara dentro de palabras.
 
 ## Capacidades
 
-- Verbalización de números cardinales en diez lenguas índicas, con salida en el alfabeto nativo correspondiente.
-- Conversión de importes en rupias, incluidos céntimos (por ejemplo, `₹1,250.50` → «एक हज़ार दो सौ पचास रुपये और पचास पैसे»).
-- Lectura de horas con indicadores AM/PM y formatos horarios.
-- Expansión de fechas y años (por ejemplo, `১৯৭১` → «ঊনিশশো একাত্তর»).
-- Verbalización de porcentajes y decimales (por ejemplo, `2.5%` → «दोन पूर्णांक पाच टक्के»).
-- Lectura dígito a dígito de números de teléfono.
-- Conversión de unidades y magnitudes (GB, km, litros, etc.).
-- Expansión de ordinales y rangos numéricos.
-- Lectura de marcadores deportivos, incluidos resultados de críquet con overs y wickets.
-- Procesamiento por frases con prefijo de código de idioma (`hi-tn`, `bn-tn`, `ta-tn`, `te-tn`, `mr-tn`, `gu-tn`, `kn-tn`, `ml-tn`, `pa-tn`, `ur-tn`).
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, visión ni audio; el modelo es exclusivamente de normalización textual.
+- Normalización de números cardinales a palabras en el alfabeto nativo de cada idioma.
+- Verbalización de cantidades monetarias en rupias, incluyendo parte decimal (p. ej. «₹1,250.50» → «mil doscientos cincuenta rupias y cincuenta paise»).
+- Lectura de horas y expresiones temporales («4:30 PM» → «cuatro y media de la tarde»).
+- Conversión de fechas y años a forma hablada.
+- Porcentajes, decimales y números de teléfono.
+- Unidades de medida (km, GB, litros, etc.) con el nombre correcto en cada idioma.
+- Ordinales y rangos numéricos.
+- Marcadores de críquet.
+- Soporte multilingüe para diez lenguas índicas en un único modelo.
+- Salida en Unicode NFC, apta para motores TTS y comparación de cadenas.
+- Ejecución local en navegador mediante transformers.js (sin enviar el texto a un servidor).
 
 ## Casos de uso
 
-- Preprocesado de pipelines TTS en lenguas índicas: se coloca delante del sintetizador para que este reciba texto ya verbalizado y no tenga que leer dígitos. Es el caso de uso central y el que motiva el modelo, dado que muchos TTS índicos fallan con números.
-- Locución automática de noticias económicas: importes en rupias, porcentajes de inflación y variaciones bursátiles se convierten en palabras antes de pasar al motor de voz, evitando lecturas erróneas de cifras con separadores de miles y decimales.
-- Anuncios de resultados deportivos: los marcadores de críquet con overs, runs y wickets se verbalizan correctamente, como muestra el ejemplo en urdu de la model card.
-- Sistemas de atención telefónica automatizada: los números de teléfono, horas de cita y referencias de pedido se leen dígito a dígito o como cardinales según corresponda antes de la síntesis.
-- Accesibilidad y lectores de pantalla: normalización de texto con fechas, unidades y cifras para que la salida hablada sea inteligible en hindi, bengalí, tamil y el resto de lenguas soportadas.
-- Generación de audiolibros y contenido educativo: conversión de años históricos, ordinales y rangos numéricos en su forma hablada natural dentro del alfabeto de destino.
-- Despliegue en navegador o en el dispositivo: las variantes ONNX int8 (unos 460 MB para el conjunto cuantizado) permiten ejecución local con onnxruntime o transformers.js, de modo que el texto no sale del dispositivo del usuario, como demuestra el Space asociado.
+- Preprocesado de pipelines TTS comerciales: insertar el modelo antes del sintetizador para que lea correctamente precios, fechas y horas en asistentes de voz, audiolibros o sistemas de megafonía en lenguas índicas.
+- Accesibilidad y lectura de pantalla: convertir el contenido de interfaces, facturas o notificaciones con cifras en texto hablado inteligible para usuarios con discapacidad visual.
+- Atención al cliente por voz: normalizar mensajes con importes, plazos y números de referencia antes de sintetizarlos, evitando que el TTS omita o deforme los dígitos.
+- Generación de contenido educativo en audio: verbalizar ejercicios de matemáticas, datos históricos o unidades científicas en el idioma nativo del estudiante.
+- Difusión de información financiera: leer cotizaciones, tipos de cambio y porcentajes de variación en boletines de voz o pódcast automatizados.
+- Integración en el navegador: usar la versión ONNX con transformers.js para normalizar texto en aplicaciones web sin infraestructura de servidor, manteniendo la privacidad del texto del usuario.
+- Localización de productos: adaptar la verbalización de cifras a cada una de las diez lenguas sin mantener reglas manuales por idioma.
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card. «Judge-ok» exige que todos los números y símbolos se lean correctamente, que no cambie nada más y que no quede ningún dígito ni símbolo `₹ % °` en la salida. Mayor es mejor.
+La model card reporta resultados de tres tipos de prueba. «Judge-ok» indica la proporción de salidas validadas por un modelo juez (Qwen3.8-27B) que consideran cada número y símbolo leído correctamente y sin cambios adicionales; mayor es mejor.
 
 | Sistema | test A (Wikipedia) | test B (mensajes) |
 |---|---|---|
-| Este modelo | 0.720 | 0.703 |
-| Reglas con indic-numtowords | 0.607 | 0.388 |
+| Este modelo (v6) | 0.807 | 0.762 |
+| Reglas: indic-numtowords (NFC) | 0.647 | 0.428 |
 | indic-tts-preprocess 0.1.1 | 0.157 | 0.102 |
 | Qwen3-4B-Instruct con prompt | 0.068 | 0.068 |
 | Entrada sin cambios | 0 | 0 |
 
-Desglose por idioma (este modelo / reglas):
+Resultados por idioma (modelo / reglas):
 
-| Test | hi | bn | ta | te | mr | gu | kn | ml | pa | ur |
+| | hi | bn | ta | te | mr | gu | kn | ml | pa | ur |
 |---|---|---|---|---|---|---|---|---|---|---|
-| A | .87/.80 | .90/.50 | .60/.57 | .32/.28 | .87/.60 | .82/.68 | .68/.58 | .65/.65 | .73/.75 | .77/.65 |
-| B | .85/.57 | .65/.42 | .87/.48 | .32/.12 | .63/.40 | .72/.35 | .67/.30 | .72/.45 | .83/.37 | .78/.43 |
+| A | .87/.80 | .93/.50 | .62/.58 | .92/.60 | .88/.60 | .82/.68 | .75/.57 | .77/.75 | .73/.75 | .78/.63 |
+| B | .87/.57 | .68/.42 | .88/.50 | .78/.47 | .65/.40 | .70/.37 | .72/.28 | .73/.52 | .80/.35 | .80/.42 |
 
-Coincidencia exacta en los tests programáticos: test-prog 0.992 (reglas 0.172), test-multi 0.977 y test-pair 0.997. Por tipo en test-prog: ordinales 0.96, números de teléfono 0.98, resto entre 0.99 y 1.00. El autor advierte que estas frases provienen del mismo generador que los datos de entrenamiento, por lo que miden cobertura de patrones, no robustez ante texto real.
-
-En ONNX con decodificación greedy, el autor reporta comparaciones contra PyTorch sobre conjuntos programáticos retenidos (test-prog con 150 filas y test-multi con 100 filas), aunque el texto de la model card se corta en la tabla y no permite reproducir los valores numéricos de esa comparación.
+Coincidencia exacta en pruebas programáticas (v6): test-prog 0.991, test-multi 0.979, test-pair 0.998. Por tipo en test-prog: ordinales 0.90, teléfonos 0.99, resto entre 0.99 y 1.00. El autor advierte que el juez es pesimista: de 254 salidas rechazadas de la v5, retiró 160 rechazos al pedirle que nombrara el error, por lo que las puntuaciones subestiman el modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 299,6 millones de parámetros, en fp32 el modelo ocupa aproximadamente 1,2 GB de pesos; en int8 dinámico la cifra baja a unos 0,3 GB de pesos (el conjunto ONNX int8 completo, encoder y decoder con y sin past, ocupa unos 460 MB).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para fp32; tarjetas consumer como RTX 3060, RTX 4060 o superiores son más que suficientes. Para despliegues de alto volumen, A100 o H100 aportan margen de sobra, aunque el modelo es pequeño para aprovecharlas.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU dedicada moderna e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: transformers (PyTorch), onnxruntime, transformers.js en navegador, y text-generation-inference según los tags del repositorio. No se documentan integraciones específicas con vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la información proporcionada. La recomendación de procesar una frase a la vez y fijar `max_new_tokens` a unas cuatro veces la longitud de la entrada en bytes condiciona el rendimiento en producción.
+- Con 299,6 millones de parámetros, la inferencia en fp32 requiere aproximadamente 1,2 GB de pesos; en fp16, unos 0,6 GB; en int8, alrededor de 0,3 GB (estimación a partir del recuento de parámetros, no publicada por el autor).
+- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, RTX 4090 y similares, así como en CPU para uso por lotes.
+- Despliegue posible con transformers (PyTorch), ONNX Runtime, transformers.js en navegador y, por la etiqueta text-generation-inference, potencialmente en TGI; no se confirma soporte de vLLM, llama.cpp u Ollama en la información disponible.
+- Latencia y throughput no disponibles.
+- El tamaño del repositorio es de 10,5 GB, lo que incluye pesos en safetensors y ONNX.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Enfoque | Idiomas índicos | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| altslate/indic-tts-normalizer-small | 299,6 M | Normalización TTS con modelo seq2seq | 10 | apache-2.0 | Hugging Face, ONNX, Space de demostración |
-| indic-numtowords (reglas) | no aplica | Conversión numérica basada en reglas | Cobertura variable | no disponible | GitHub (AI4Bharat) |
-| indic-tts-preprocess 0.1.1 | no aplica | Preprocesado basado en reglas | Solo hindi y marati | no disponible | PyPI |
-| Qwen3-4B-Instruct con prompt | 4 B (aproximado) | LLM generativo con instrucciones | Multilingüe general | no disponible | Hugging Face |
+| altslate/indic-tts-normalizer-small | 299,6 M | no disponible | Normalización TTS neuronal (ByT5) | Apache 2.0 | Hugging Face, ONNX, transformers.js |
+| indic-numtowords (reglas) | no aplica | no aplica | Conversión número-palabra basada en reglas | no disponible | GitHub (AI4Bharat) |
+| indic-tts-preprocess 0.1.1 | no aplica | no aplica | Preprocesado TTS (solo hindi y maratí) | no disponible | PyPI |
+| Qwen3-4B-Instruct (con prompt) | 4 B | no disponible | LLM generalista usado como normalizador | no disponible | Hugging Face |
 
-Frente a las alternativas basadas en reglas, el modelo supera a indic-numtowords en todos los idiomas en el test B y en ocho de diez en el test A (empata en malayo y queda por debajo en punyabí). Frente a indic-tts-preprocess, la diferencia es muy amplia porque esta herramienta solo cubre hindi y marati. Frente a un LLM general de 4B con prompt, el modelo especializado obtiene una puntuación muy superior (0.720 y 0.703 frente a 0.068 en ambos tests).
+El modelo supera a las reglas en todos los idiomas en test B y en todos menos punyabí en test A, y supera ampliamente a indic-tts-preprocess y a un LLM generalista con prompt.
 
 ## Limitaciones y advertencias
 
-- El rendimiento en telugu es bajo en todos los sistemas evaluados (0.32 en ambos tests). El autor señala que el juez rechazó salidas que leían los años como números planos, que es precisamente como los lee este modelo y las reglas, y que no pudo verificar con un hablante nativo si esas salidas eran correctas.
-- En punyabí, el test A queda por debajo de las reglas (0.73 frente a 0.75); en malayo empatan (0.65).
-- Los tests programáticos proceden del mismo generador que los datos de entrenamiento, por lo que sus puntuaciones altas miden cobertura de patrones, no robustez ante texto real.
-- El conjunto de 20 frases de ejemplo de la model card se usó para localizar errores durante el desarrollo, por lo que no constituye un test limpio.
-- La evaluación de los tests A y B depende de un juez automático (Qwen3.8-27B) y no de anotación humana, con el riesgo de sesgo que ello implica.
-- No se documentan sesgos demográficos, culturales o de otro tipo; la información disponible no permite evaluarlos.
-- Riesgo de alucinación: al ser un modelo seq2seq de normalización, puede alterar texto que no debería tocar o introducir verbalizaciones incorrectas en construcciones no vistas; la model card no cuantifica este riesgo más allá de las métricas de coincidencia exacta.
-- La longitud de contexto no está especificada y la recomendación es procesar una frase a la vez, lo que limita su uso directo sobre documentos largos sin un segmentador previo.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base google/byt5-small debe verificarse por separado; la model card no detalla condiciones adicionales.
-- El repositorio registra cero descargas y cero likes en el momento de la consulta, y la fecha de creación indicada es 2026-11-22, lo que conviene contrastar antes de adoptarlo en producción.
+- El juez automático es pesimista y comete errores propios sobre palabras numéricas, por lo que las métricas subestiman el rendimiento real; aun así, son la referencia comparable entre sistemas.
+- En punyabí, test A queda por debajo de las reglas (0.73 frente a 0.75), con 60 frases por idioma y un margen de una frase de aproximadamente 0,017.
+- Las pruebas programáticas usan el mismo generador que los datos de entrenamiento y miden cobertura de patrones, no robustez ante texto real.
+- Riesgo de alucinación o de reescritura no deseada: el modelo podría alterar texto sin cifras o introducir cambios no solicitados; la validación del juez exige que nada más cambie, pero no hay garantía absoluta.
+- Cobertura limitada a los diez idiomas listados; no se declaran otros idiomas.
+- La longitud de contexto no está publicada, lo que dificulta planificar entradas largas.
+- No se documentan sesgos específicos ni evaluación de sesgos en la información disponible.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; conviene revisar las obligaciones de la licencia en producción.
+- El modelo es un componente de preprocesado, no un TTS completo: requiere integrarse con un sintetizador posterior.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/altslate/indic-tts-normalizer-small
-- Demostración en el navegador (transformers.js): https://huggingface.co/spaces/altslate/indic-tts-normalizer
+- Demo en el navegador (Space): https://huggingface.co/spaces/altslate/indic-tts-normalizer
 - Modelo base: https://huggingface.co/google/byt5-small
-- indic-numtowords (AI4Bharat): https://github.com/AI4Bharat/indic-numtowords
+- indic-numtowords (reglas de referencia): https://github.com/AI4Bharat/indic-numtowords
 - indic-tts-preprocess en PyPI: https://pypi.org/project/indic-tts-preprocess/

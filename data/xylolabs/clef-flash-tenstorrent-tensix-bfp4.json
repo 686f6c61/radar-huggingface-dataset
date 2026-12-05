@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/clef-flash-Tenstorrent-Tensix-BFP4",
   "created_at": "2026-11-13T20:55:08.000Z",
-  "updated_at": "2026-12-02T03:05:10.000Z",
+  "updated_at": "2026-12-04T19:43:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 139,
+  "downloads_30d": 144,
   "trending_score": 0,
   "parameters": 9409813744,
   "parameters_human": "9.41B",
@@ -55,5 +55,31 @@
   "renamed_to": "Xylolabs/clef-flash-Tenstorrent-Tensix",
   "renamed_at": "2026-11-28T06:42:31.032Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Xylolabs/Sophon-Realtime-4B-Flash-Tenstorrent-Tensix · Hugging Face",
+      "url": "https://huggingface.co/Xylolabs/Sophon-Realtime-4B-Flash-Tenstorrent-Tensix",
+      "snippet": "Xylolabs / Sophon-Realtime-4B-Flash-Tenstorrent-Tensix Like 0 Follow Xylolabs Inc. 34 Text Generation Safetensors bfloat8_b …"
+    },
+    {
+      "title": "clef-flash-Tensix-BFP4 API & Inference Endpoint | FriendliAI",
+      "url": "https://friendli.ai/models/Xylolabs/clef-flash-Tensix-BFP4",
+      "snippet": "The model evaluates every allowed option in one forward pass. It does not generate a textual answer. Vision weights are retained …"
+    },
+    {
+      "title": "clef-flash-Tenstorrent-Tensix-BFP4 - FriendliAI",
+      "url": "https://friendli.ai/models/Xylolabs/clef-flash-Tenstorrent-Tensix-BFP4",
+      "snippet": "The model evaluates every allowed option in one forward pass. It does not generate a textual answer. Vision weights are retained …"
+    },
+    {
+      "title": "Clef for Tenstorrent Tensix - a Xylolabs Collection - Hugging Face",
+      "url": "https://huggingface.co/collections/Xylolabs/clef-for-tenstorrent-tensix",
+      "snippet": "Wan2.2 UMT5 components for Tenstorrent Tensix LTX-2.5 components for Tenstorrent Tensix Cosmos 3 for Tenstorrent Tensix …"
+    },
+    {
+      "title": "GitHub - XylolabsInc/tensix-bfp-gptq: Quantize Hugging Face LLMs to ...",
+      "url": "https://github.com/XylolabsInc/tensix-bfp-gptq/tree/main",
+      "snippet": "This tool rounds the linear layers of a Hugging Face LLM onto TT-NN's block floating point formats, ttnn.bfloat4_b (BFP4) and …"
+    }
+  ]
 }

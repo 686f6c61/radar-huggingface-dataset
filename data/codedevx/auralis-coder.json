@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Microsoft Excel | Free Online Spreadsheets Software",
-      "url": "https://www.microsoft.com/en-us/microsoft-365/excel?msockid=27555b3fb0df619923ff4ceeb1076096",
-      "snippet": "Microsoft Excel is the industry leading spreadsheet application and data analysis tool. Explore free spreadsheet software tools with …"
-    },
-    {
-      "title": "Kalkulationstabellen kostenlos online bearbeiten | Microsoft Excel für ...",
-      "url": "https://excel.cloud.microsoft/de-de/",
-      "snippet": "Erstellen und Bearbeiten von Kalkulationstabellen online mit Microsoft Excel für das Web. Einfache Formatierung, Analyse und …"
-    },
-    {
-      "title": "Microsoft Excel | Kostenlose Online-Tabellenkalkulationssoftware",
-      "url": "https://www.microsoft.com/de-de/microsoft-365/excel?msockid=27555b3fb0df619923ff4ceeb1076096",
-      "snippet": "Microsoft Excel ist die branchenführende Tabellenkalkulationsanwendung und ein Tool zur Datenanalyse. Entdecken Sie kostenlose …"
-    },
-    {
-      "title": "Edit spreadsheets online for free | Microsoft Excel for the Web",
-      "url": "https://excel.cloud.microsoft/en-gb/",
-      "snippet": "Create and edit spreadsheets online with Microsoft Excel for the web. Easy formatting, analysis, and real-time collaboration from any …"
-    },
-    {
-      "title": "Microsoft Excel - Download",
-      "url": "https://microsoft-excel.en.softonic.com/",
-      "snippet": "Sep 4, 2026 · Microsoft Excel is built for organizing data, running calculations, and turning tables into decisions. With Formulas and …"
-    }
-  ]
+  "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "skhmn",
   "url": "https://huggingface.co/skhmn/EKA-1-W4A16-Marlin-24GB",
   "created_at": "2026-12-02T13:49:40.000Z",
-  "updated_at": "2026-12-02T13:51:21.000Z",
+  "updated_at": "2026-12-04T19:42:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 53,
+  "downloads_30d": 168,
   "trending_score": 0,
   "parameters": 27117118656,
   "parameters_human": "27.12B",

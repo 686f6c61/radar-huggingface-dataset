@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 67,
+  "downloads_30d": 267,
   "trending_score": 0,
   "parameters": 1543714304,
   "parameters_human": "1.54B",
@@ -58,6 +58,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Multi-Turn Data Analysis (Tool Calling)",
+      "dataset": "SmolDataEnvs (eval_matched, 88 tasks, max_turns=6)",
+      "metric": "pass@1",
+      "value": 23.86
+    },
+    {
+      "task": "Multi-Turn Data Analysis (Tool Calling)",
+      "dataset": "SmolDataEnvs (eval_matched, 88 tasks, max_turns=6)",
+      "metric": "Tool Execution Success Rate",
+      "value": 80.81
+    },
+    {
+      "task": "Multi-Turn Data Analysis (Tool Calling)",
+      "dataset": "SmolDataEnvs (eval_matched, 88 tasks, max_turns=6)",
+      "metric": "Hard Tier pass@1",
+      "value": 7.69
+    }
+  ],
   "sources": []
 }

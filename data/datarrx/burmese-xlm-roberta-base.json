@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "DatarrX/burmese-xlm-roberta-base",
+  "slug": "datarrx-burmese-xlm-roberta-base",
+  "author": "DatarrX",
+  "url": "https://huggingface.co/DatarrX/burmese-xlm-roberta-base",
+  "created_at": "2026-12-05T05:23:57.000Z",
+  "updated_at": "2026-12-05T05:24:39.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "my"
+  ],
+  "tags": [
+    "safetensors",
+    "xlm-roberta",
+    "mlm",
+    "burmese",
+    "myanmar",
+    "nlp",
+    "my",
+    "base_model:FacebookAI/xlm-roberta-base",
+    "base_model:finetune:FacebookAI/xlm-roberta-base",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 278295186,
+  "parameters_human": "278.3M",
+  "storage_bytes": 1130303174,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": "FacebookAI/xlm-roberta-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

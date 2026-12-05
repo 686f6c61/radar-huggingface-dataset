@@ -2,85 +2,90 @@
 
 ## Resumen
 
-Whisper-tiny Hinglish es un ajuste fino del modelo `openai/whisper-tiny` desarrollado por Abhishek Gautam para transcribir habla india en hindi, inglés e hinglish (código alternado) directamente a escritura romana natural, tal y como se escribe en mensajería informal (`kya scene hai`, no `क्या सीन है`). El modelo resuelve el problema de la transliteración posterior al reconocimiento, ya que emite texto romano de forma end-to-end sin necesidad de un paso adicional de conversión desde devanagari.
+Whisper-tiny Hinglish (Romanized) es un ajuste fino de `openai/whisper-tiny` desarrollado por Abhishek Gautam, orientado a transcripción automática de voz (ASR) en hindi, inglés y habla code-switched hinglish de India, con una particularidad: emite directamente texto en script romano natural (el modo en que los usuarios escriben hinglish, p. ej. `kya scene hai`), sin pasar por devanagari ni por un paso posterior de transliteración.
 
-Con 37,7 millones de parámetros (39 M según la model card), arquitectura encoder-decoder de 4 capas por bloque y entrada de 80 filtros mel a 16 kHz, está diseñado para ejecutarse en CPU y dispositivos de borde. Su relevancia actual radica en cubrir un caso de uso muy común en la India: el dictado y la transcripción de conversaciones con alternancia de idiomas, donde los modelos estándar suelen fallar o requieren post-procesado.
+El modelo resuelve un problema práctico de los pipelines de dictado y subtitulado para usuarios indios: la mayoría de ASR devuelve devanagari para el hindi, lo que obliga a un módulo adicional de romanización en tiempo de inferencia. Aquí la romanización se aprende de extremo a extremo, de modo que la salida ya es copiable y pegable.
 
-## Especificaciones técnicas
+Con 37,7 millones de parámetros (4 capas de encoder y 4 de decoder, 80 mel, 16 kHz), hereda la arquitectura y el tamaño de Whisper-tiny y está pensado para ejecución en CPU y dispositivos de borde. Es un modelo pequeño y rápido, no un modelo de referencia en precisión: el propio autor lo presenta como una herramienta de conveniencia para audio corto y claro.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper-tiny (encoder-decoder transformer, 4 capas encoder + 4 capas decoder, 80-mel, 16 kHz) |
-| Parametros totales | 37.760.640 (según safetensors) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 30 segundos (nativo de Whisper-tiny; se recomienda `chunk_length_s=30` para clips más largos) |
-| Tipos de cuantizacion | No disponible (la model card indica que "cuantiza bien", pero no especifica formatos) |
-| Idiomas soportados | Hindi, inglés, hinglish (código alternado) |
-| Licencia | Apache-2.0 (según la model card) |
+| Arquitectura | Transformer encoder-decoder (Whisper), 4 capas encoder + 4 capas decoder, 80 mel, 16 kHz |
+| Parametros totales | 37.760.640 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | ventana de audio de 30 s por segmento (nativa de Whisper); entrenado con utterances de ~0,5-20 s |
+| Tipos de cuantizacion | safetensors fp32 (~150 MB); el autor indica que cuantiza bien, sin detallar formatos |
+| Idiomas soportados | hindi, inglés y hinglish (code-switching hindi-inglés, acento indio) |
+| Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Whisper-tiny: un transformer encoder-decoder con 4 capas en cada bloque, atención de 8 cabezas y 384 dimensiones ocultas, entrenado originalmente por OpenAI sobre 680.000 horas de audio multilingüe. Este ajuste fino se realizó sobre tres corpus de habla india: HiACC (adultos y niños, con acento indio), MUCS (hindi-inglés con código alternado, segmentado con Kaldi) y Common Voice (hindi e indic). Los fragmentos se filtraron a duraciones de 0,5 a 20 segundos.
+La arquitectura es la de Whisper-tiny sin modificaciones estructurales: un transformer encoder-decoder con 4 capas en cada bloque, entrada de espectrograma mel de 80 canales a 16 kHz y ventana de 30 segundos. El ajuste fino conserva el tokenizador y la cabeza de salida del modelo base, pero cambia la distribución de los targets.
 
-La innovación clave está en el preprocesado de los objetivos: las transcripciones originales en devanagari se romanizaron con LIPI, un modelo CTC compacto que produce grafías de hinglish tipeado (`क्या` → `kya`, `है` → `hai`), mientras que los tramos en inglés se dejaron intactos. Así, el modelo aprende la correspondencia audio → romano directamente, sin necesidad de LIPI en inferencia. No se menciona el uso de RLHF ni DPO; se trata de un fine-tuning supervisado estándar.
+El entrenamiento se realizó sobre corpus de habla india con alto grado de code-switching: HiACC (adultos y niños, habla leída y conversacional con acento indio), MUCS 2021 Hindi-English (enunciados code-switched segmentados con Kaldi) y Common Voice Hindi/Indic. Las utterances se filtraron a un rango de ~0,5-20 s. La innovación clave está en la preparación de datos: todos los targets en devanagari se convirtieron a romano natural mediante LIPI, un modelo CTC compacto devanagari→romano que genera grafías del tipo `क्या` → `kya`, `है` → `hai`; los tramos en inglés se dejaron intactos. Así el modelo aprende audio → romano de extremo a extremo y LIPI solo se usa en la fase de datos, no en inferencia. No se documenta el uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Transcripción de habla hindi, inglés e hinglish a texto romano natural, sin paso de transliteración posterior.
-- Manejo de código alternado dentro de una misma frase (p. ej., "with my daughter aur jo meri daughter hai usko bahut pasand hai diwali").
-- Salida siempre en romano, incluso para habla puramente hindi.
-- Funciona en CPU y dispositivos de borde gracias a su tamaño reducido (~150 MB en fp32).
-- Robusto ante acentos indios en audio corto, claro y de tipo conversacional o dictado.
-- No requiere token de idioma forzado; el modelo emite romano para cualquier entrada.
+- Transcripción de voz a texto (ASR/STT) en hindi, inglés y hinglish code-switched dentro de una misma frase.
+- Salida directa en script romano natural, sin necesidad de token de idioma forzado ni transliteración posterior.
+- Manejo de cambios de idioma intra-oración en una sola pasada.
+- Inferencia en tiempo real en CPU y por debajo del segundo en GPU modesta.
+- Procesamiento de audio largo mediante chunking (`chunk_length_s=30` en el pipeline de Transformers).
+- Entrada de audio crudo a 16 kHz mono o ficheros WAV vía `transformers.pipeline`.
+- No soporta tool calling, function calling, razonamiento multi-paso ni otras capacidades de agente: es exclusivamente un modelo ASR.
 
 ## Casos de uso
 
-- Dictado en aplicaciones móviles para usuarios indios: el modelo transcribe notas de voz o dictados en hinglish directamente a texto romano, listo para enviar por mensajería o guardar en notas, sin necesidad de teclados devanagari.
-- Transcripción de reuniones y conversaciones con código alternado: en entornos empresariales o educativos donde se mezcla hindi e inglés, el modelo genera actas en romano que pueden integrarse en herramientas de documentación.
-- Subtitulado automático de vídeos cortos en hinglish: para creadores de contenido en plataformas como YouTube o Instagram, el modelo produce subtítulos en romano que reflejan la forma real de hablar, mejorando la accesibilidad.
-- Asistentes de voz en aplicaciones de mensajería: integrado en un pipeline de ASR, permite enviar mensajes de voz transcritos a texto romano en apps como WhatsApp o Telegram, donde el usuario prefiere escribir en hinglish.
-- Transcripción de notas de voz en aplicaciones de chat: el modelo puede procesar clips de audio de hasta 20 segundos (o más con chunking) y devolver el texto en romano, facilitando la búsqueda y el archivado.
-- Accesibilidad para personas con dificultades de lectura en devanagari: usuarios que prefieren la escritura romana pueden beneficiarse de transcripciones automáticas de contenido hablado en hindi, sin necesidad de aprender a leer devanagari.
-- Procesamiento de llamadas de atención al cliente (con limitaciones): aunque el modelo no está entrenado para audio telefónico ni ruido de fondo intenso, puede transcribir consultas cortas y claras en hinglish para su análisis posterior.
+- Dictado en dispositivos móviles: el modelo convierte voz hinglish en texto romano listo para insertar en un campo de texto, sin módulo de transliteración, gracias a su tamaño de 37,7 M de parámetros que permite ejecución en CPU.
+- Subtitulado de vídeo corto en redes sociales: para clips de menos de 30 s con habla india mixta hindi-inglés, el pipeline con `chunk_length_s=30` produce subtítulos en roman que el usuario final puede editar directamente.
+- Transcripción de notas de voz en aplicaciones de mensajería: el formato de salida coincide con el estilo de escritura real de los usuarios de hinglish, lo que reduce la fricción de corrección manual.
+- Asistentes de voz para mercados indios: la salida romana simplifica el post-procesado de intenciones en sistemas que no manejan devanagari en su capa de NLU.
+- Indexación y búsqueda de audio conversacional corto: transcripción rápida en CPU de grabaciones de atención al cliente de hasta 20 s para búsqueda por texto en roman.
+- Prototipado y evaluación de pipelines ASR: como modelo ligero sirve de baseline para medir la ganancia de modelos mayores en tareas de code-switching hinglish.
+- Herramientas de accesibilidad en entornos con hardware limitado: transcripción en tiempo real en dispositivos de borde sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas como WER, CER ni comparaciones con otros modelos. Se desconoce el rendimiento cuantitativo frente a alternativas como Whisper-base o modelos específicos para hinglish.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas WER, MMLU, HumanEval ni comparaciones cuantitativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en fp32; con cuantización a 8 bits o 4 bits, puede ejecutarse en GPU con menos de 500 MB.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM (p. ej., NVIDIA GTX 1050 Ti, RTX 2060) o incluso CPU moderna; el modelo es de propósito para borde.
-- Compatibilidad con GPU de consumo: sí, cabe en cualquier GPU de consumo actual (RTX 3060, RTX 4090, etc.) y también en CPU con tiempo real.
-- Opciones de despliegue: transformers pipeline (como se muestra en la model card), también compatible con Hugging Face Inference Endpoints, o mediante exportación a ONNX para inferencia en CPU.
-- Latencia y throughput: tiempo real en CPU (según la model card), sub-segundo en GPU modesta. No se proporcionan cifras exactas de throughput.
+- VRAM estimada: menos de 1 GB en fp32 (~150 MB de pesos más activaciones y buffers de audio); en cuantización int8 el peso baja de forma notable, aunque el autor no publica cifras exactas.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) ejecuta el modelo con latencia inferior al segundo por clip; también es viable en GPU de datacenter (A100, H100) aunque sobredimensionadas para este tamaño.
+- Cabe en GPU consumer: sí, en todas las gamas actuales, e incluso en CPU y dispositivos de borde.
+- Opciones de despliegue: `transformers.pipeline` con `chunk_length_s=30`; al ser un Whisper estándar es compatible con los formatos y runners habituales de Whisper (por ejemplo, conversión a GGUF para llama.cpp/whisper.cpp y despliegue con servidores de inferencia compatibles con Transformers), si bien el autor solo documenta el uso vía pipeline.
+- Latencia y throughput: el autor indica tiempo real en CPU y por debajo del segundo en GPU modesta; no se publican cifras de throughput (tokens/s o RTF) medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Salida | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| whisper-tiny-hinglish (este) | 37,7 M | 30 s | Romano natural | Apache-2.0 | Hugging Face |
-| openai/whisper-tiny | 39 M | 30 s | Devanagari (para hindi) | MIT | Hugging Face |
-| openai/whisper-base | 74 M | 30 s | Devanagari (para hindi) | MIT | Hugging Face |
+| whisper-tiny-hinglish (este) | 37,7 M | 30 s por segmento | hindi, inglés, hinglish | MIT | Salida romana directa, sin transliteración |
+| openai/whisper-tiny | 39 M | 30 s por segmento | multilingüe (99 idiomas) | MIT | Modelo base; salida en script nativo (devanagari para hindi) |
+| openai/whisper-small | 244 M | 30 s por segmento | multilingüe | MIT | Mayor precisión, más coste computacional; requiere romanización posterior |
 
-La comparación directa con otros modelos de ASR hinglish no está disponible en la información proporcionada. Frente a Whisper-tiny original, la diferencia principal es la salida en romano y el ajuste específico a acentos indios, aunque el modelo base tiene un rendimiento superior en inglés general. No se dispone de datos de WER para comparar cuantitativamente.
+No se dispone de datos de rendimiento comparativo (WER) entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Precisión limitada en audio ruidoso, habla rápida, acentos muy marcados, solapamiento de hablantes o jerga de dominio específico; es un modelo pequeño, no state-of-the-art.
-- Deriva ortográfica en inglés: palabras poco comunes pueden transcribirse fonéticamente (p. ej., `crackers` → `crakers`), debido al sesgo del entrenamiento hacia acento indio y peso del hindi.
-- Romanización fonética no canónica: las grafías varían (`hai`/`hain`, `ki`/`kii`); no existe una ortografía romana única para el hindi.
-- Limitado a fragmentos cortos (entrenado con ≤ 20 s); para audio más largo se requiere chunking con `chunk_length_s=30`, pero la calidad en grabaciones muy largas no está probada.
-- Sin puntuación ni mayúsculas fiables; la salida está ligeramente puntuada como mucho.
-- Solo cubre hindi, inglés e hinglish; otros idiomas indios quedan fuera del alcance.
-- Dominio restringido a habla leída o guionizada; audio de campo lejano, telefonía y ruido de fondo intenso están subrepresentados en el entrenamiento.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base Whisper-tiny tiene licencia MIT; no hay restricciones adicionales conocidas.
+- Precisión propia de un modelo pequeño: errores esperables en audio con ruido, habla rápida, acentos fuertes, hablantes solapados o jerga de dominio.
+- Deriva ortográfica en inglés: palabras poco comunes pueden salir con grafía fonética (`crackers` → `crakers`) por el sesgo hacia el acento indio y el peso del hindi en el entrenamiento.
+- La romanización es fonética, no canónica: variantes como `hai`/`hain` o `ki`/`kii` son legítimas y no hay una grafía única correcta.
+- Formato corto: entrenado con utterances de hasta ~20 s; la calidad en grabaciones muy largas no está probada.
+- Puntuación y mayúsculas poco fiables: la salida está ligeramente puntuada como máximo.
+- Alcance lingüístico limitado a hindi, inglés e hinglish con acento indio; otras lenguas indicas quedan fuera.
+- Dominio restringido a habla leída o guiada; el habla de campo lejano, telefonía y ruido de fondo intenso está infrarrepresentada.
+- Riesgo de alucinación en transcripciones: como todo modelo generativo de ASR, puede producir texto plausible no presente en el audio, especialmente con silencios o ruido.
+- Licencia MIT para los pesos, pero los datos de entrenamiento incluyen MUCS 2021 (CC BY-SA 4.0); la aplicación de la cláusula ShareAlike a los pesos derivados es jurídicamente discutida, por lo que conviene revisarla antes de uso comercial.
+- Sesgos potenciales derivados de los corpus (acento indio, habla leída, posible desequilibrio de género y edad en HiACC y Common Voice), no cuantificados en la model card.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/abhishekgautamm/whisper-tiny-hinglish
-- Modelo base (openai/whisper-tiny): https://huggingface.co/openai/whisper-tiny
-- Repositorio de LIPI (herramienta de romanización): https://github.com/ABHISHEKgauti25/lipi
-- Página oficial de Whisper (OpenAI): https://openai.com/index/whisper/
-- Repositorio de Whisper en GitHub: https://github.com/openai/whisper
+- Modelo base: https://huggingface.co/openai/whisper-tiny
+- LIPI (romanizador devanagari→romano usado en preparación de datos): https://github.com/ABHISHEKgauti25/lipi
+- HiACC (corpus): https://doi.org/10.5281/zenodo.15551669
+- MUCS 2021 Hindi-English (OpenSLR SLR104): https://openslr.org/104/

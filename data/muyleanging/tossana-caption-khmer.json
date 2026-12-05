@@ -49,6 +49,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Image Captioning",
+      "dataset": "Flickr8k test, captions machine-translated to Khmer (1,000 photos)",
+      "metric": "CIDEr (Khmer clusters, beam 5)",
+      "value": 88.1
+    },
+    {
+      "task": "Image Captioning",
+      "dataset": "COCO Karpathy test, captions machine-translated to Khmer (1,000 photos)",
+      "metric": "CIDEr (Khmer clusters, beam 5)",
+      "value": 116
+    }
+  ],
   "sources": []
 }

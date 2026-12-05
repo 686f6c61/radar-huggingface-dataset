@@ -2,118 +2,105 @@
 
 ## Resumen
 
-Chatterbox Multilingual MLX Q8 G64 es una version cuantizada del modelo de sintesis de voz (text-to-speech) chatterbox-multilingual-v3, publicada por el usuario groxaxo. Se trata de un checkpoint de 677.696.431 parametros (~678 M) convertido desde los pesos FP32 originales a cuantizacion afina de 8 bits con grupos de 64 elementos, empleando el framework MLX de Apple. El objetivo es reducir el espacio en disco y el consumo de memoria durante la inferencia en chips de Apple Silicon, manteniendo la calidad de audio. El checkpoint principal pasa de 2.711,11 MB en FP32 a 877,79 MB en Q8, es decir, una reduccion de aproximadamente el 67,6 % en tamano.
+Chatterbox Multilingual MLX Q8 G64 es una cuantización de 8 bits en formato MLX affine con grupos de 64 elementos del modelo de síntesis de voz mlx-community/chatterbox-multilingual-v3, publicada por el usuario groxaxo. El objetivo es reducir el peso del checkpoint principal de 2.711,11 MB en FP32 a 877,79 MB manteniendo la fidelidad del audio generado, de modo que el modelo pueda ejecutarse en hardware Apple Silicon con un consumo de memoria notablemente menor. El checkpoint contiene 677.696.431 parámetros y ocupa 0,9 GB en el repositorio.
 
-El modelo esta disenado para generar voz a partir de texto y clonar voces empleando una grabacion de referencia proporcionada por el usuario. Soporta 23 idiomas segun los metadatos (arabe, danes, aleman, griego, ingles, espanol, finlandes, frances, hebreo, hindi, italiano, japones, coreano, malayo, neerlandes, noruego, polaco, portugues, ruso, sueco, suajili, turco y chino). La licencia es MIT, lo que permite uso comercial sin restricciones adicionales.
+El modelo resuelve el problema del coste de memoria y de almacenamiento en la inferencia local de text-to-speech multilingüe con clonación de voz: es una arquitectura de síntesis (no un transformer de lenguaje) que acepta una grabación de referencia del usuario para condicionar la voz generada. Soporta 23 idiomas, entre ellos español, inglés, alemán, francés, chino, japonés, árabe o hindi, y se distribuye con licencia MIT, lo que permite uso comercial sin restricciones adicionales.
 
-Su relevancia actual radica en que demuestra que es viable ejecutar un sistema TTS multilingue con clonacion de voz en hardware de consumo con memoria unificada (probado en un MacBook Air M5 con 24 GiB de RAM), con un factor de tiempo real agregado de 0,740 en la configuracion Q8, lo que significa que genera audio mas rapido que el tiempo de reproduccion. El repositorio incluye un paquete experimental completo con recetas de cuantizacion, transcripciones, figuras y scripts de revalidacion.
+La relevancia actual del checkpoint reside en su política de cuantización selectiva: 651 matrices principales se almacenan en Q8 y el loader convierte además 37 matrices externas del S3Tokenizer a Q8 en tiempo de carga, alcanzando 688 matrices cuantizadas en ejecución, mientras que 1.836 tensores no soportados (incluidas las convoluciones) permanecen en FP32. El autor publica un paquete de evaluación con métricas derivadas de fidelidad, latencia y ediciones ASR que permite comparar Q8 frente a Q6 y FP32.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal para text-to-speech basada en chatterbox-multilingual-v3; emplea un tokenizador de audio S3TokenizerV2 externo. Detalle de capas no disponible |
-| Parametros totales | 677.696.431 (~678 M) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo TTS; no se especifica ventana de contexto textual en la informacion) |
-| Tipos de cuantizacion | Afina de 8 bits (Q8) con grupos de 64 (G64); se documenta tambien una variante Q6 G64 en el paquete experimental. El modelo base esta en FP32 |
-| Idiomas soportados | 23: arabe, danes, aleman, griego, ingles, espanol, finlandes, frances, hebreo, hindi, italiano, japones, coreano, malayo, neerlandes, noruego, polaco, portugues, ruso, sueco, suajili, turco y chino |
+| Arquitectura | Arquitectura de síntesis de voz Multilingual V3 con decodificador HiFT V3 y tokenizador S3TokenizerV2; no es un transformer de lenguaje |
+| Parametros totales | 677.696.431 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo text-to-speech, no de contexto textual) |
+| Tipos de cuantizacion | MLX affine 8-bit con grupos de 64 (Q8 G64); se compara con Q6 G64 y FP32 en la evaluación |
+| Idiomas soportados | ar, da, de, el, en, es, fi, fr, he, hi, it, ja, ko, ms, nl, no, pl, pt, ru, sv, sw, tr, zh (23 idiomas) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (cuantizados) |
-| Libreria de inferencia | mlx-audio 0.5.7 y MLX 0.32.3 (probado) |
-| Modelo base | mlx-community/chatterbox-multilingual-v3 |
-| Tamano del repositorio | 0,9 GB |
+| Formato de pesos | safetensors (MLX); librería mlx-audio |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo mas alla de que deriva de chatterbox-multilingual-v3 y que emplea un tokenizador externo S3TokenizerV2 (aproximadamente 494,87 MB de descarga y cache separada). El checkpoint principal contiene 651 matrices compatibles almacenadas como Q8; el cargador incluido convierte ademas 37 matrices externas del S3Tokenizer a Q8 en tiempo de carga, alcanzando 688 matrices Q8 en ejecucion. Los tensores no soportados permanecen en FP32 original.
+El checkpoint deriva de mlx-community/chatterbox-multilingual-v3, un modelo de síntesis de voz con arquitectura Multilingual V3. La cuantización se aplica sobre los pesos originales en FP32: 651 matrices principales compatibles se almacenan como Q8 y el loader incluido convierte 37 matrices externas del S3Tokenizer a Q8 en el momento de la carga, sumando 688 matrices Q8 en ejecución. Los 1.836 tensores no soportados, incluidas las convoluciones, se mantienen en FP32. El S3TokenizerV2 externo sigue siendo una descarga separada de aproximadamente 494,87 MB y sus pesos en disco no se reemplazan.
 
-El proceso de cuantizacion es una receta nativa de MLX afina de 8 bits con agrupacion de 64. No se especifican en la model card los datos de entrenamiento (numero de tokens, composicion del dataset, si se aplico RLHF o DPO para la version original). El paquete experimental incluido documenta la reproduccion con seis prompts (tres en ingles, tres en espanol), dos semillas (42 y 123) y 36 mediciones emparejadas. El autor indica que se puede reproducir la configuracion completa evaluada mediante el script `load_q8.py`, ya que el cargador estandar de mlx-audio solo cuantiza el checkpoint principal.
+La model card advierte de una consideración de compatibilidad del runtime: en las builds de MLX-Audio cuyo decodificador HiFT V3 aplica una pendiente negativa final de LeakyReLU de 0,1 antes de `conv_post`, la fuente oficial V3 usa 0,01 en esa posición; conviene verificar la implementación del runtime o emplear una versión con el decodificador V3 corregido. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO, por lo que esos datos deben considerarse no disponibles. La evaluación publicada incluye 72 clips primarios (seis frases en inglés y español por dos semillas), 12 autocontroles FP32 y 24 renders de temporización.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) a partir de texto, con salida de audio.
-- Clonacion de voz mediante una grabacion de referencia aportada por el usuario (`prepare_conditionals`).
-- Soporte de generacion multilingue en 23 idiomas, aunque la evaluacion experimental documentada solo cubre ingles y espanol.
-- Parametros de control de generacion: `exaggeration`, `cfg_weight`, `temperature`, `repetition_penalty`, `min_p`, `top_p` y `max_new_tokens`.
-- Configuracion de semilla aleatoria para reproducibilidad.
-- No se documentan capacidades de tool calling, function calling, agentes, vision ni audio de entrada (mas alla de la referencia de voz para clonacion).
+- Síntesis de voz multilingüe en 23 idiomas, incluidos español, inglés, alemán, francés, italiano, portugués, ruso, chino, japonés, coreano, árabe, hindi y turco.
+- Clonación de voz a partir de una grabación de referencia proporcionada por el usuario; el checkpoint no contiene voces privadas pregrabadas.
+- Generación con decodificador nativo de 10 pasos, según la evaluación publicada.
+- Inferencia en hardware Apple Silicon mediante la librería mlx-audio.
+- Ejecución con menor huella de memoria que el modelo FP32 (checkpoint principal de 877,79 MB frente a 2.711,11 MB).
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio de entrada o modo de razonamiento, al tratarse de un modelo text-to-speech.
 
 ## Casos de uso
 
-- Audiolibros y narracion automatizada: el modelo genera voz natural a partir de texto con control de prosodia (`exaggeration`, `cfg_weight`), y el factor de tiempo real de 0,740 en Q8 permite producir audio mas rapido que su reproduccion en un MacBook Air M5.
-- Asistentes de voz en local: al ejecutarse sobre MLX en Apple Silicon con un pico de asignacion de 2,029 GiB en Q8, puede integrarse en aplicaciones de escritorio sin depender de servicios en la nube.
-- Clonacion de voz personalizada: la funcion `prepare_conditionals` permite condicionar la sintesis con una grabacion de referencia, util para preservar una identidad vocal concreta en contenido generado por el propio usuario autorizado.
-- Doblaje y localizacion de contenido: con soporte declarado para 23 idiomas, sirve para generar pistas de voz en distintos idiomas, aunque conviene validar la calidad por idioma ya que la evaluacion solo cubrio ingles y espanol.
-- Prototipado de interfaces conversacionales: la API de mlx-audio facilita generar respuestas habladas en aplicaciones de chat o agentes de voz durante fases de desarrollo.
-- Generacion de avisos y locuciones automatizadas: para sistemas de anuncios, mensajes de bienvenida o contenido de accesibilidad, con la ventaja de que la licencia MIT permite uso comercial.
-- Investigacion en cuantizacion de modelos de audio: el repositorio incluye el paquete experimental completo (prompts, semillas, mediciones, figuras y scripts de revalidacion offline), lo que lo hace util como referencia reproducible para estudiar el impacto de Q8 y Q6 sobre WER, MOS predicho y prosodia.
+- Audiolibros y narración automatizada: el modelo convierte texto largo en voz con una referencia de locutor concreta, y su ventana de memoria reducida permite mantener sesiones de síntesis en un Mac sin agotar la RAM.
+- Doblaje y localización de contenidos: al soportar 23 idiomas, se puede generar una misma locución en español, inglés, francés o alemán clonando la voz del actor original a partir de una muestra de referencia.
+- Asistentes de voz locales: integrado en una aplicación de escritorio para macOS mediante mlx-audio, permite sintetizar respuestas sin enviar texto a servicios en la nube, con licencia MIT para distribución comercial.
+- Accesibilidad: generación de voz personalizada para personas con dificultades del habla, clonando una voz de referencia y manteniendo el procesamiento en el dispositivo.
+- Prototipado de videojuegos y contenido interactivo: síntesis de diálogos de personajes en varios idiomas con un coste de memoria de aproximadamente 1,5 GiB de RSS en el proceso completo, según la evaluación del autor.
+- Evaluación comparativa de cuantizaciones: el paquete de evaluación incluido (CSV por clip, transcripciones y figuras) sirve para replicar la comparación Q8 frente a Q6 y FP32 en un pipeline de investigación de compresión de modelos de voz.
+- Generación de avisos y locuciones para sistemas de megafonía o atención telefónica: la latencia medida de generación en caliente es de 5,569 segundos de mediana para Q8, adecuada para síntesis por lotes más que para conversación en tiempo real estricto.
 
 ## Benchmarks y rendimiento
 
-Datos del informe experimental (ejecucion del 9 de octubre de 2026 en MacBook Air M5 con 24 GiB, alimentacion por bateria, escritorio activo y orden fijo FP32 → Q8 → Q6):
+La model card publica una comparación controlada FP32 frente a Q8 G64 y Q6 G64 sobre 12 clips (media):
 
-| Metrica | FP32 | Q8 G64 | Q6 G64 |
-|---|---:|---:|---:|
-| Checkpoint principal (MB decimales) | 2711,114 | 877,794 | 718,359 |
-| Generacion en caliente media (segundos) | 4,925 | 2,687 | 2,580 |
-| Factor de tiempo real agregado | 1,386 | 0,740 | 0,705 |
-| RSS de proceso pico (GiB) | 3,226 | 1,521 | 1,372 |
-| Asignacion MLX pico (GiB) | 4,197 | 2,029 | 1,884 |
-| WER estricto agrupado (Parakeet) | 7,33 % (11/150) | 6,67 % (10/150) | 8,67 % (13/150) |
-| MOS predicho UTMOSv2, ingles | 3,032 | 3,117 | 3,121 |
-| MOS predicho, espanol (exploratorio) | 2,643 | 2,737 | 2,749 |
-| Desviacion estandar de tono (semitonos) | 2,617 | 2,567 | 2,632 |
+| Metrica (comparacion FP32, media sobre 12 clips) | Q8 G64 | Q6 G64 |
+|---|---:|---:|
+| Similitud de locutor con decodificador controlado (coseno, mayor es mejor) | 0,999778 | 0,998462 |
+| Error RMS log-mel controlado (dB, menor es mejor) | 0,332138 | 1,000980 |
+| Coseno de magnitud mel controlado (mayor es mejor) | 0,999722 | 0,997190 |
+| Convergencia espectral controlada (menor es mejor) | 0,034758 | 0,111073 |
+| Coseno de forma de onda alineada controlada (mayor es mejor) | 0,978470 | 0,878268 |
+| Similitud de locutor en generación completa (coseno) | 0,954568 | 0,917357 |
+| Ediciones de palabra ASR estricto en generación completa | 29/216 (13,43%) | 43/216 (19,91%) |
+| Mediana de generación en caliente (segundos) | 5,569 | 5,839 |
+| RSS máximo del proceso completo (GiB) | 1,510 | 1,362 |
 
-Advertencias del propio autor: la MOS predicha no equivale a la MOS de oyentes humanos. La diferencia inglesa Q6−Q8 fue de +0,003593 con intervalo bootstrap del 95 % de [−0,140297, +0,211669] y solo tres prompts en ingles, por lo que no establece ni un ganador perceptual ni equivalencia. La calibracion en espanol no esta validada para este corpus. La comparacion FP32 anterior (cohorte distinta) indico una reduccion del 53,2 % en RSS pico y del 28,7 % en tiempo medio de generacion para Q8 frente a FP32. No se han publicado comparaciones con otros modelos TTS en la informacion disponible.
+El autor señala que FP32 presenta por sí mismo 18/216 ediciones ASR en generación completa, que la similitud coseno es un proxy de identidad de VoiceEncoder y no una medida MOS, y que tres frases por idioma son insuficientes para establecer equivalencia o un ranking universal. No se publican resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, que no aplican a un modelo de síntesis de voz.
 
 ## Requisitos de hardware
 
-- Entorno probado: Apple Silicon con MLX (mlx-audio 0.5.7 y MLX 0.32.3), validado en un MacBook Air M5 con 24 GiB de memoria unificada.
-- Memoria en Q8 G64: pico de RSS de proceso de 1,521 GiB y pico de asignacion MLX de 2,029 GiB.
-- Memoria en Q6 G64: pico de RSS de 1,372 GiB y pico de asignacion MLX de 1,884 GiB.
-- Memoria en FP32 (referencia): pico de RSS de 3,226 GiB y pico de asignacion MLX de 4,197 GiB.
-- Almacenamiento: el checkpoint principal ocupa 877,79 MB en Q8; el tokenizador externo S3TokenizerV2 anade una cache separada de aproximadamente 494,87 MB.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada suficiente (validado con 24 GiB). No se aportan datos para GPUs NVIDIA (A100, H100, RTX 4090) porque el modelo esta empaquetado para MLX/Metal.
-- Opciones de despliegue: mlx-audio con backend MLX/Metal; se menciona que el runtime de servicio oMLX no es necesario. No se documentan vLLM, llama.cpp, Ollama ni TGI para este checkpoint.
-- Latencia y throughput: generacion media en caliente de 2,687 s (Q8) y 2,580 s (Q6) frente a 4,925 s (FP32) sobre los prompts de prueba; factor de tiempo real agregado de 0,740 (Q8) y 0,705 (Q6), lo que indica generacion mas rapida que la reproduccion.
+- VRAM/RAM estimada: el checkpoint principal ocupa 877,79 MB en Q8; el proceso completo alcanzó un RSS máximo de 1,510 GiB en la evaluación del autor, incluyendo el S3TokenizerV2 externo de aproximadamente 494,87 MB.
+- Hardware objetivo: Apple Silicon con MLX (la librería es mlx-audio); no se documenta soporte para GPU NVIDIA en esta ficha.
+- Cabe en equipos de consumo con memoria unificada de 8 GB o superior, dado el reducido tamaño del checkpoint y del tokenizador.
+- Opciones de despliegue: mlx-audio con el loader estándar (cuantiza solo el checkpoint principal) o el script `load_q8.py` incluido para reproducir la configuración completa evaluada con las 37 matrices externas en Q8.
+- Latencia: mediana de generación en caliente de 5,569 segundos para Q8 y 5,839 segundos para Q6; una recheck de Q6 dio una mediana de 5,941 segundos. Las mediciones se realizaron con batería y actividad de escritorio, por lo que la temporización es orientativa.
+- No se documentan throughput, soporte de vLLM, llama.cpp, Ollama ni TGI para este checkpoint.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros modelos TTS comparables en la informacion proporcionada. La unica comparacion documentada es entre las variantes de cuantizacion del propio modelo:
+| Modelo | Parametros | Contexto | Formato y cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| groxaxo/chatterbox-multilingual-MLX-Q8-G64 | 677.696.431 | no disponible | safetensors MLX, Q8 G64 | MIT | Hugging Face |
+| mlx-community/chatterbox-multilingual-v3 (base) | no disponible en la informacion | no disponible | MLX, presumiblemente FP32 | no disponible en la informacion | Hugging Face |
+| groxaxo/Chatterbox-Turbo-MLX-oQ6-G64 | no disponible en la informacion | no disponible | MLX, Q6 G64 | no disponible en la informacion | Hugging Face |
+| groxaxo/Chatterbox-Multilingual-es-mx-latam-MLX-8bit | no disponible en la informacion | no disponible | MLX, 8-bit | no disponible en la informacion | Hugging Face |
 
-| Variante | Tamano del checkpoint | Factor de tiempo real | RSS pico | WER estricto |
-|---|---:|---:|---:|---:|
-| FP32 (base) | 2711,11 MB | 1,386 | 3,226 GiB | 7,33 % |
-| Q8 G64 (este repositorio) | 877,79 MB | 0,740 | 1,521 GiB | 6,67 % |
-| Q6 G64 (experimental) | 718,36 MB | 0,705 | 1,372 GiB | 8,67 % |
-
-Comparativa con modelos alternativos de la misma categoria: no disponible.
+La comparación se limita a variantes del mismo modelo base y de la misma familia de cuantizaciones MLX publicadas por el mismo autor; no se dispone de datos de benchmarks frente a otros sistemas TTS como XTTS, Bark o F5-TTS en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se evaluaron ingles y espanol, pese a que los metadatos declaran 23 idiomas; la calidad en el resto de idiomas no esta validada.
-- La MOS predicha (UTMOSv2) no es MOS de oyentes humanos; no se reclama ninguna puntuacion perceptual de naturalidad ni de similitud de voz.
-- La comparacion Q6 frente a Q8 en ingles no establece un ganador perceptual ni equivalencia, con solo tres prompts y un intervalo bootstrap que incluye el cero.
-- La calibracion de MOS en espanol se marca como exploratoria y no validada para este corpus.
-- El modelo requiere una grabacion de referencia aportada por el usuario; el autor advierte que es un checkpoint generico y que se debe aportar audio de referencia para el que se tenga autorizacion de uso.
-- Mayor desviacion estandar de tono no implica mejor calidad prosodica.
-- Las diferencias de velocidad y consumo se midieron con alimentacion por bateria y orden fijo de ejecucion, por lo que requieren replicacion controlada.
-- Las mediciones de RSS y de asignacion MLX se solapan y no deben sumarse.
-- El tokenizador S3TokenizerV2 es una descarga externa de ~494,87 MB y sus pesos en disco no se reemplazan; el cargador estandar de mlx-audio solo cuantiza el checkpoint principal.
-- No se documentan riesgos especificos de sesgo ni tasas de alucinacion; al ser un modelo TTS, el riesgo principal es la fidelidad de la pronunciacion y la prosodia, no la veracidad factual.
-- Licencia MIT: permite uso comercial, pero la responsabilidad sobre el uso de voces clonadas y los derechos de las grabaciones de referencia recae en el usuario.
+- La evaluación de fidelidad se basa en seis frases (tres en inglés, tres en español) y dos semillas; el propio autor advierte que es insuficiente para establecer equivalencia entre cuantizaciones o un ranking universal.
+- La generación completa puede divergir del original: se observaron omisiones de frases en algunas transcripciones ASR y un valor atípico de ritmo en Q6 de 400 tokens y 16 segundos.
+- La similitud coseno de locutor es un proxy de identidad de VoiceEncoder, no una medida MOS ni un porcentaje perceptual; no se realizaron nuevas mediciones de MOS, tono ni potencia en el seguimiento de fidelidad.
+- Las mediciones de temporización se hicieron con batería y actividad de escritorio, y las asignaciones de memoria de MLX y el RSS se solapan, por lo que las cifras de latencia y memoria deben tomarse como orientativas.
+- El decodificador HiFT V3 requiere verificar la pendiente negativa de LeakyReLU antes de `conv_post` (0,01 en la fuente oficial frente a 0,1 en algunas builds de MLX-Audio); usar un runtime incorrecto puede degradar el audio sin necesidad de recuantizar.
+- El S3TokenizerV2 externo no se incluye en el repositorio y debe descargarse por separado (aproximadamente 494,87 MB); el loader estándar de mlx-audio no aplica la cuantización completa evaluada.
+- Los resultados de la release LatAm no certifican este checkpoint; deben validarse con audio generado en el runtime propio.
+- No se documentan sesgos lingüísticos o de locutor específicos, riesgos de alucinación textual (no aplica a un modelo TTS) ni restricciones comerciales adicionales más allá de la licencia MIT.
+- El uso de clonación de voz exige consentimiento del locutor de referencia y cumplimiento de la normativa aplicable sobre síntesis de voz.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/groxaxo/chatterbox-multilingual-MLX-Q8-G64
 - Modelo base: https://huggingface.co/mlx-community/chatterbox-multilingual-v3
-- Tokenizador externo: https://huggingface.co/mlx-community/S3TokenizerV2
-- Entrada del experimento y reproduccion: experiments/omlx-q6-q8-2026-10-09/README.md
-- Informe de rendimiento, WER y consumo: experiments/omlx-q6-q8-2026-10-09/docs/performance/REPORT.md
-- Informe de naturalidad y prosodia: experiments/omlx-q6-q8-2026-10-09/docs/naturalness/REPORT.md
-- PDF de naturalidad: experiments/omlx-q6-q8-2026-10-09/docs/naturalness/chatterbox-naturalidad.pdf
-- CSV de metricas: experiments/omlx-q6-q8-2026-10-09/docs/naturalness/metrics.csv
-- Manifiesto del paquete: experiments/omlx-q6-q8-2026-10-09/MANIFEST.sha256
-- Origen del archivo: experiments/omlx-q6-q8-2026-10-09/data/archive-origin.json
-- Metodos de validacion y limites conocidos: experiments/omlx-q6-q8-2026-10-09/docs/ARCHIVE_VALIDATION.md
+- Tokenizador externo S3TokenizerV2: https://huggingface.co/mlx-community/S3TokenizerV2
+- Release LatAm Q8: https://huggingface.co/groxaxo/Chatterbox-Multilingual-es-mx-latam-MLX-8bit
+- Evaluación Turbo de referencia: https://huggingface.co/groxaxo/Chatterbox-Turbo-MLX-oQ6-G64/tree/7a7622c467c1d8aafb05fb93af739f84804c2093/evaluation
+- Repositorio de experimentos: https://github.com/groxaxo/experimentos/tree/bb217a2779e39b1d583df286e1c00bac4092df46/chatterbox-multilingual/fidelity-2026-10-10

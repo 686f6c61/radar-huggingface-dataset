@@ -25,8 +25,8 @@
     "license:other",
     "region:us"
   ],
-  "likes": 87,
-  "downloads_30d": 142,
+  "likes": 88,
+  "downloads_30d": 152,
   "trending_score": 11,
   "parameters": null,
   "parameters_human": null,
@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AI Video Generation Model | LTX",
-      "url": "https://ltx.io/model/video-generation-model",
-      "snippet": "Explore LTX video generation model&#x27;s capabilities to create and edit videos with AI. Generate video from text, images, or audio for production-ready content."
-    },
-    {
-      "title": "LTX-2.5 Model Open Source: AI Video Generator",
-      "url": "https://ltx.io/model/open-source",
-      "snippet": "LTX-2.5 is an open source AI video generator built on a diffusion transformer architecture for production, research, education, and experimentation."
-    },
-    {
-      "title": "LTX (text-to-video model) - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/LTX_(text-to-video_model)",
-      "snippet": "LTX-2.5 reported to add native multishot generation and a pretrained checkpoint intended for domain-specific fine-tuning. The release continued LTX&#x27;s development as a world model, with applications including robotics and physical AI."
-    },
-    {
-      "title": "WepeNerd (WepeNerd) - Hugging Face",
-      "url": "https://huggingface.co/WepeNerd/models",
-      "snippet": "AI & ML interests ... Recent Activity updated a model 25 days ago ... published a model 25 days ago ... liked a model almost 2 years ago"
-    },
-    {
-      "title": "Wepenerd - Find Top AI Models on Hugging Face",
-      "url": "https://www.aimodels.fyi/creators/huggingface/WepeNerd",
-      "snippet": "Looking for Wepenerd&#x27;s top AI models? Browse their full Hugging Face collection of 1 model. Explore AI models and contributions by Wepenerd on Huggingface."
-    }
-  ]
+  "sources": []
 }

@@ -2,130 +2,109 @@
 
 ## Resumen
 
-Smaug-AI-Text-Detector-E4B es un modelo de deteccion de texto generado por IA desarrollado por Abacus.AI. Se trata de un fine-tuning del modelo base google/gemma-4-E4B-it, adaptado mediante aprendizaje supervisado para una tarea de clasificacion a nivel de oracion (token-classification). El modelo etiqueta cada oracion de un texto como humana, generada por IA o asistida por IA (escrita por una persona y posteriormente editada por una IA), y ademas emite un veredicto global para el documento completo.
+Smaug-AI-Text-Detector-E4B es un modelo de deteccion de texto generado por IA desarrollado por Abacus.AI. Se trata de un fine-tuning del modelo multimodal google/gemma-4-E4B-it, adaptado especificamente para la tarea de clasificacion por tokens (token-classification) orientada a identificar que fragmentos de un texto han sido escritos por humanos, generados por IA o asistidos por IA. El modelo etiqueta cada frase del texto de entrada y, ademas, emite un veredicto global.
 
-El modelo resuelve un problema creciente en entornos academicos, editoriales y de moderacion de contenido: distinguir prosa humana de prosa sintetica, incluyendo casos dificiles como textos de hablantes no nativos de ingles o revisiones cientificas pulidas por IA. Frente a detectores cerrados como Pangram, Abacus.AI publica los pesos bajo licencia Apache 2.0, lo que permite auditoria, despliegue on-premise y ajuste fino adicional.
+La relevancia del modelo radica en su enfoque granular: no se limita a clasificar un documento completo como humano o artificial, sino que localiza las porciones sospechosas, lo que resulta util para auditoria editorial, verificacion academica y moderacion de contenido. Con 7.463.059.474 parametros y un contexto de lectura de 12.000 tokens, ofrece una alternativa de pesos abiertos (licencia Apache 2.0) frente a detectores propietarios como Pangram.
 
-Con 7.463.059.474 parametros totales (aproximadamente 7,5 mil millones) y una ventana de lectura de 12.000 tokens, el modelo esta pensado para analisis de documentos de extension media. La version E4B es la variante compacta de una familia que incluye un modelo mayor, Smaug-AI-Text-Detector-35B-A3B, orientado a mayor precision.
+Abacus.AI publica tambien una variante de mayor tamano, Smaug-AI-Text-Detector-35B-A3B, orientada a una mayor precision. El modelo E4B esta pensado para despliegues con requisitos de hardware mas moderados y para integraciones en pipelines de transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Gemma 4, fine-tuning supervisado) |
+| Arquitectura | Transformer derivado de google/gemma-4-E4B-it (fine-tuning para token-classification) |
 | Parametros totales | 7.463.059.474 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 12.000 tokens (ventana de lectura efectiva declarada) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; sin variantes GGUF publicadas) |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 15,0 GB) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 12.000 tokens (limite de lectura declarado en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 15,0 GB |
+| Pipeline | token-classification |
+| Libreria | transformers (>=5.23) |
+| Requiere trust_remote_code | si (custom_code) |
+| Descargas / likes | 158 / 2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-E4B-it, un transformer decoder-only de la familia Gemma 4, y se somete a un fine-tuning supervisado para una tarea de etiquetado a nivel de token/oracion con tres clases (humano, generado por IA, asistido por IA). La salida se agrega posteriormente en segmentos de caracteres con etiqueta y confianza, y en un veredicto global calculado por reglas: el texto se clasifica como humano si al menos el 90% de su extension esta etiquetada como humana, como IA si al menos el 80% es IA generada, y como mixto en el resto de casos. El modelo expone un metodo `analyze()` propio a traves de `trust_remote_code`, lo que implica codigo personalizado de inferencia y post-procesado.
+El modelo parte de google/gemma-4-E4B-it, un transformer preentrenado e instruido por Google, y se somete a un fine-tuning supervisado para una tarea de etiquetado por tokens con tres clases: humano, generado por IA y asistido por IA. La salida se estructura en segmentos con offsets de caracteres sobre un texto normalizado (saltos de linea y espacios repetidos colapsados, comillas tipograficas y guiones largos convertidos a caracteres ASCII), lo que permite mapear cada etiqueta a su fragmento original.
 
-No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card tampoco especifica innovaciones arquitectonicas mas alla del fine-tuning sobre Gemma 4. El preprocesado aplicado al texto de entrada es ligero: normaliza saltos de linea y espacios repetidos a un espacio simple, y convierte comillas tipograficas y guiones largos en caracteres ASCII. Los indices `start` y `end` de los segmentos se refieren al texto tras esa limpieza (`text_scored`).
+El veredicto global se deriva por reglas de agregacion: se etiqueta como humano si al menos el 90 % del texto es humano, como IA si al menos el 80 % es generado por IA, y como mixto en el resto de casos. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO; esa informacion no esta disponible. El modelo se distribuye con codigo personalizado (custom_code), por lo que la carga requiere trust_remote_code.
 
 ## Capacidades
 
-- Deteccion de texto generado por IA a nivel de oracion, con etiqueta y puntuacion de confianza por segmento.
-- Deteccion de texto asistido por IA (escrito por humano y editado por IA), categoria diferenciada de la generacion pura.
-- Veredicto global del documento (Human, Mixed, AI) mediante umbrales explicitos sobre la proporcion de texto por etiqueta.
-- Salida de la proporcion de texto bajo cada etiqueta (`share`), util para metricas agregadas.
-- Analisis de documentos de hasta 12.000 tokens.
-- Marca de texto corto (`short`) cuando la entrada tiene menos de 50 palabras, advirtiendo de fiabilidad reducida.
-- Solo idioma ingles; no se declaran capacidades multilingues.
-- No se declaran capacidades de tool calling, agentes, vision ni audio.
+- Deteccion de texto generado por IA a nivel de frase, con etiquetas humano, generado por IA y asistido por IA.
+- Veredicto global agregado del documento (humano, IA o mixto) con proporciones por clase.
+- Localizacion de segmentos mediante offsets de caracteres (start/end) sobre el texto normalizado.
+- Procesamiento de textos de hasta 12.000 tokens.
+- Marca de texto corto: activa result["short"] cuando la entrada tiene menos de 50 palabras, advirtiendo de fiabilidad reducida.
+- Capacidad multilingue limitada al ingles segun la model card.
+- No se documentan capacidades de tool calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Moderacion de contenido en plataformas editoriales: el modelo permite marcar articulos o comentarios sospechosos de generacion sintetica y, gracias al etiquetado por oracion, distinguir secciones humanas de secciones generadas dentro del mismo documento.
-- Verificacion academica de ensayos y trabajos: con tasas de falsos positivos declaradas muy bajas en corpus de estudiantes (PERSUADE, ELLIPSE), puede integrarse en flujos de revision previa, siempre como senal auxiliar y no como prueba definitiva.
-- Revision de articulos cientificos y peer review: la deteccion de revisiones pulidas por IA (benchmark Saha Peer Review) permite a editores de revistas senalar revisiones asistidas y solicitar declaracion explicita.
-- Analisis forense de documentos legales o contractuales: la salida por segmentos ayuda a identificar que clausulas pudieron redactarse o reescribirse con asistencia de IA, con trazabilidad por indice de caracteres.
-- Auditoria de pipelines de generacion de contenido: equipos que producen texto con LLM pueden usar el detector para medir cuanto texto sintetico se cuela en publicaciones y establecer controles de calidad.
-- Investigacion sobre deteccion de IA: al ser open-weight y Apache 2.0, sirve como base para estudiar robustez frente a ataques de evasion (typos, trucos de caracteres) y para comparar contra detectores cerrados.
-- Clasificacion por lotes de grandes corpus: la ventana de 12.000 tokens y la salida estructurada facilitan el procesamiento por documentos en pipelines de datos.
+- Verificacion editorial: revisar articulos o manuscritos antes de publicacion, localizando parrafos sospechosos de generacion automatica mediante las etiquetas por frase y el reparto porcentual.
+- Integridad academica: analizar ensayos y trabajos de estudiantes para detectar secciones generadas por IA, apoyandose en los benchmarks del modelo sobre corpus como PERSUADE, PELIC y ELLIPSE.
+- Moderacion de contenido en plataformas: clasificar envios de usuarios y marcar automaticamente los textos con alta proporcion de contenido generado para revision humana.
+- Auditoria de resenas y opiniones: detectar resenas sinteticas en marketplaces o plataformas de opiniones procesando lotes de textos cortos y agregando los veredictos.
+- Control de calidad en generacion de contenido: verificar que los textos producidos por redaccion asistida mantienen la proporcion deseada de contenido humano frente a generado.
+- Investigacion sobre deteccion de IA: usar los pesos abiertos como linea base reproducible en estudios sobre deteccion, sesgo y robustez de clasificadores, al estar bajo licencia Apache 2.0.
+- Filtrado de datos de entrenamiento: descartar o marcar porciones de corpus web que presenten alta probabilidad de generacion por IA antes de usarlos en el entrenamiento de otros modelos.
 
 ## Benchmarks y rendimiento
 
-Todas las cifras son porcentajes; en ambos casos, menor es mejor. La comparacion es contra Pangram 4 o 4.1.
+La model card reporta tasas de falsos positivos (FPR) en porcentaje; valores mas bajos indican mejor rendimiento.
 
-**Tasa de falsos positivos (FPR): texto humano etiquetado erroneamente**
-
-| Benchmark | Textos | E4B | Pangram |
-|:---|---:|---:|---:|
-| FineWeb (paginas web 2015-2021) | 132.617 | 0,010 | 0,009 |
+| Benchmark | Textos | Smaug-AI-Text-Detector-E4B | Pangram (4 o 4.1) |
+|---|---:|---:|---:|
+| FineWeb (paginas web, 2015-2021) | 132.617 | 0,010 | 0,009 |
 | PERSUADE (ensayos de estudiantes) | 25.994 | 0,004 | 0,00 |
 | PELIC (ensayos de aprendices de ingles) | 15.000 | 0,23 | 0,01 |
 | ELLIPSE (ensayos escolares de aprendices) | 3.909 | 0,00 | 0,00 |
 | Liang et al., TOEFL (no nativos) | 91 | 0,00 | 0,00 |
-| UChicago (textos humanos) | 1.992 | 0,05 | 0,00 |
-| Epoch AI Style Imitation (prosa humana experta) | 495 | 0,00 | 0,00 |
-| Saha Peer Review (revisiones humanas) | 468 | 0,0 | 0,0 |
-| Saha Peer Review, easy (revisiones pulidas por IA) | 915 | 3,0 | 1,4 |
-| Saha Peer Review, hard (revisiones pulidas por IA) | 1.887 | 8,7 | 2,5 |
+| UChicago (Jabarian e Imas) | 1.992 | 0,05 | 0,00 |
+| Epoch AI Style Imitation | 495 | 0,00 | 0,00 |
+| Saha Peer Review | 468 | 0,0 | 0,0 |
 
-**Tasa de falsos negativos (FNR): texto de IA etiquetado erroneamente**
-
-| Benchmark | Textos | E4B | Pangram |
-|:---|---:|---:|---:|
-| MELD-eval, sin ataque | 31.448 | 0,00 | 0,00 |
-| MELD-eval, seis ataques (typos y trucos de caracteres) | 188.688 | 0,10 | 0,01 |
-| Sem-Detect (revisiones escritas por IA) | 6.744 | 0,00 | 4,5 |
-| UChicago (texto de IA) | 7.968 | 0,29 | 0,00 |
-| GEDE (ensayos escritos por IA) | 190 | 0,53 | 0,0 |
-| Epoch AI Style Imitation (IA que imita autores reales) | 594 | 1,68 | 2,86 |
-| VUB (articulos academicos escritos por IA) | 39 | 5,1 | 0,0 |
-| Saha Peer Review, easy, prompt basico | 274 | 0,0 | 1,8 |
-| Saha Peer Review, easy, prompt experto | 274 | 0,0 | 0,0 |
-| Saha Peer Review, easy, a partir de puntos clave humanos | 936 | 0,6 | 3,7 |
-| Saha Peer Review, hard, prompt basico | 750 | 0,0 | 0,0 |
-| Saha Peer Review, hard, prompt experto | 600 | 0,0 | 0,0 |
-| Saha Peer Review, hard, a partir de puntos clave humanos | 2.000 | 0,3 | 1,1 |
-
-Notas de la model card: las cifras de FNR marcadas con daga corresponden a FPR del 1% (0,1% para Sem-Detect); las marcadas con doble daga se calculan con la regla que emplea el informe de Pangram 4; el dato de FineWeb de Pangram procede de una muestra propia distinta.
+No se han publicado en la informacion disponible resultados de benchmarks de precision, recall, MMLU, HumanEval ni GSM8K para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 15 GB solo para pesos, mas overhead de activaciones y KV cache para 12.000 tokens; en la practica, 20-24 GB de VRAM como minimo recomendado.
-- Cuantizacion: no se publican pesos GGUF ni cuantizaciones oficiales; en fp8 o int8 podria reducirse a unos 8-9 GB, pero requeriria conversion propia.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para produccion; RTX 4090 (24 GB) es viable en fp16 con margen ajustado.
-- GPU de consumo: cabe en RTX 4090 y potencialmente en RTX 3090 (24 GB); en GPUs de 16 GB requeriria cuantizacion no oficial.
-- Despliegue: transformers>=5.23 con `trust_remote_code=True`; no se documentan integraciones con vLLM, TGI, llama.cpp u Ollama.
+- VRAM estimada para inferencia en precision completa (BF16/FP16): aproximadamente 15 GB solo para pesos, mas memoria para activaciones y cache KV; en la practica se recomienda al menos 18-24 GB.
+- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB) para precision completa; GPUs con 16 GB requeririan cuantizacion, no documentada oficialmente.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) o RTX 3090 (24 GB) en BF16; en GPUs de 16 GB no hay variantes cuantizadas publicadas.
+- Despliegue: transformers (>=5.23) con trust_remote_code; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| Smaug-AI-Text-Detector-E4B | 7,46 B | 12.000 tokens | Apache 2.0 | Pesos abiertos en HF | Etiquetado por oracion, tres clases |
-| Smaug-AI-Text-Detector-35B-A3B | no disponible (MoE, 3B activos por el nombre) | no disponible | no disponible | Pesos abiertos en HF | Variante mayor del mismo autor, mas precisa segun la model card |
-| Pangram 4 / 4.1 | no disponible | no disponible | propietaria | API/servicio cerrado | Referencia de comparacion en los benchmarks; mejor FPR en PELIC y en revisiones pulidas por IA |
-| Detectores clasicos (p. ej. clasificadores RoBERTa entrenados ad hoc) | ~0,1-0,4 B | 512 tokens tipicamente | variable | variable | Menor contexto y sin etiquetado por oracion; no comparados en la model card |
+| Smaug-AI-Text-Detector-E4B | 7,46 B | 12.000 tokens | Apache 2.0 | Deteccion por frase y global | Pesos abiertos en HF |
+| Smaug-AI-Text-Detector-35B-A3B | no disponible | no disponible | no disponible | Deteccion, mayor precision segun el autor | Pesos abiertos en HF |
+| Pangram 4 / 4.1 | no disponible | no disponible | Propietaria | Deteccion de texto IA | Servicio comercial |
+
+La comparacion cuantitativa con Pangram se limita a las tasas de falsos positivos de la tabla de benchmarks; no se dispone de datos de precision ni de recall para ninguno de los modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo admite ingles; el rendimiento en otros idiomas no esta caracterizado.
-- Entradas de menos de 50 palabras se marcan como poco fiables (`short = true`); no debe usarse para frases sueltas.
-- Sesgo documentado hacia falsos positivos en textos de aprendices de ingles: FPR del 0,23% en PELIC frente al 0,01% de Pangram, y hasta 8,7% en revisiones humanas pulidas por IA (Saha hard).
-- Falsos positivos en textos humanos editados con IA: la categoria "asistido por IA" puede absorber prosa humana que paso por correctores o asistentes.
-- Riesgo de evasion: aunque robusto frente a seis tipos de ataque en MELD-eval (FNR 0,10%), tecnicas de parafraseo adversario no evaluadas pueden degradar la deteccion.
-- No debe usarse como prueba unica en contextos disciplinarios o academicos: la propia model card no lo presenta como veredicto definitivo y las tasas de error, aunque bajas, no son nulas.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor; conviene auditar el repositorio antes de desplegar en produccion.
-- No se publican cuantizaciones oficiales ni integraciones con servidores de inferencia de alto rendimiento, lo que complica el despliegue a escala.
-- El modelo base Gemma 4 puede arrastrar sesgos de su corpus de preentrenamiento; la model card no documenta evaluaciones de sesgo especificas para esta tarea.
-- La licencia Apache 2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base google/gemma-4-E4B-it si estas difieren.
+- Solo soporta ingles; el rendimiento en otros idiomas no esta documentado.
+- Textos de menos de 50 palabras producen etiquetas poco fiables (result["short"] se activa).
+- Solo se procesan los primeros 12.000 tokens; el contenido posterior no se evalua.
+- La tasa de falsos positivos en PELIC (0,23 %) es notablemente superior a la de Pangram (0,01 %), lo que indica mayor riesgo de marcar como IA textos de aprendices de ingles.
+- Riesgo de clasificacion erronea en textos humanos con estilo formulaico o muy uniforme, y en textos de IA editados manualmente.
+- No se documentan sesgos especificos ni evaluaciones de robustez frente a ataques adversariales o parafraseo.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma puede imponer condiciones adicionales de uso que deben revisarse antes de desplegar en produccion.
+- Requiere trust_remote_code, lo que implica ejecutar codigo del autor del modelo; conviene auditar el repositorio antes de usarlo en entornos sensibles.
+- Un veredicto de deteccion no debe usarse como prueba concluyente en contextos disciplinarios o legales sin revision humana.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/abacusai/Smaug-AI-Text-Detector-E4B
-- Variante mayor: https://huggingface.co/abacusai/Smaug-AI-Text-Detector-35B-A3B
+- Demo (Space): https://huggingface.co/spaces/abacusai/Smaug-AI-Text-Detector-E4B
 - Blog tecnico: https://blog.abacus.ai/blog/2026/11/24/smaug-ai-text-detector
+- Modelo mayor (35B-A3B): https://huggingface.co/abacusai/Smaug-AI-Text-Detector-35B-A3B
+- Modelo base: https://huggingface.co/google/gemma-4-E4B-it
 - Pagina de Abacus.AI: https://abacus.ai
 - Organizacion en Hugging Face: https://huggingface.co/abacusai
-- Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Paper de referencia (arXiv:2607.27183): https://arxiv.org/abs/2607.27183
-- Model card de Pangram 4.1 (comparativa): https://www.pangram.com/research/model-card/pangram-4-1
-- Blog de Pangram sobre ensayos de estudiantes: https://www.pangram.com/blog/pangram-performance-diverse-student-essays

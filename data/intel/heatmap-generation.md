@@ -2,94 +2,96 @@
 
 ## Resumen
 
-Heatmap Generation es un caso de uso de analitica de metro (transporte urbano) publicado por Intel en Hugging Face. No se trata de un modelo de lenguaje, sino de un pipeline de deteccion de objetos y agregacion de mapas de calor de velocidad: detecta objetos en cada fotograma de video y colorea cada region de la escena segun la velocidad a la que se desplaza el trafico. El resultado es una capa superpuesta codificada por color (rojo para trafico rapido, amarillo/verde para velocidad media, azul para trafico lento o detenido).
+Heatmap Generation es un caso de uso de analitica metropolitana publicado por Intel en Hugging Face que combina deteccion de objetos en video con agregacion de mapas de calor de velocidad. No es un modelo de lenguaje ni un transformer generativo: es un pipeline de vision por computador que detecta objetos en cada fotograma, estima su velocidad a partir del desplazamiento entre fotogramas consecutivos y deposita esa estimacion sobre la huella del objeto, promediando por localizacion con suavizado gaussiano para producir una capa coloreada (rojo = trafico rapido, amarillo/verde = velocidad media, azul = trafico lento o detenido).
 
-El componente de deteccion se construye sobre YOLO26 de Ultralytics (variantes `yolo26n`, `yolo26s`, `yolo26m` y `yolo26l`), con DETR (`detr-resnet-50` de Facebook) como alternativa basada en transformer y sin NMS. Los pesos se exportan a OpenVINO IR y se cuantizan a INT8 mediante NNCF para inferencia eficiente en CPU, GPU y NPU de Intel. El repositorio ocupa aproximadamente 0,1 GB y esta etiquetado con licencia MIT.
+El componente de deteccion se basa en YOLO26 de Ultralytics (variantes `yolo26n`, `yolo26s`, `yolo26m` y `yolo26l`), con DETR ResNet-50 de Facebook como alternativa transformer sin NMS. Los pesos se exportan a OpenVINO IR y se pueden cuantizar a INT8 con NNCF, de modo que la inferencia se ejecuta sobre CPU, GPU o NPU de Intel. El repositorio ocupa 0,1 GB y esta pensado para despliegues de borde con requisitos de alta tasa de fotogramas.
 
-Su relevancia actual radica en el despliegue en el borde (edge AI): forma parte del stack Intel DLStreamer 2026.3.0 RC1 junto con OpenVINO GenAI 2026.5.0.0.dev20261030, lo que permite ejecutar analitica de video en tiempo real sobre hardware Intel sin depender de aceleradores dedicados. Es una pieza practica para equipos que construyen soluciones de movilidad, seguridad vial o analisis de flujos peatonales.
+La relevancia actual del artefacto es practica: empaqueta en un unico repositorio el script de exportacion y cuantizacion, un ejemplo de inferencia con OpenVINO y otro con DLStreamer, ademas de la logica de agregacion del heatmap. Esto reduce el trabajo de integracion para equipos que construyen analitica de trafico, flujos peatonales o deteccion de incidentes sobre hardware Intel, sin necesidad de reentrenar un detector.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector de objetos YOLO26 (CNN, Ultralytics) o DETR ResNet-50 (transformer, sin NMS); agregacion de heatmap por desplazamiento entre fotogramas |
+| Arquitectura | Detector YOLO26 (CNN, por defecto) o DETR ResNet-50 (transformer, alternativa); agregacion de heatmap por desplazamiento entre fotogramas con suavizado gaussiano |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
-| Tipos de cuantizacion | FP32, FP16, INT8 (cuantizacion post-entrenamiento con NNCF) |
-| Idiomas soportados | en (etiqueta de idioma del repositorio; el modelo no procesa texto) |
-| Licencia | MIT (repositorio); los pesos base YOLO26 son AGPL-3.0 y DETR es Apache-2.0 |
-| Formato de pesos | OpenVINO IR (`.xml` / `.bin`); exportacion desde PyTorch (Ultralytics y Hugging Face Transformers) |
+| Longitud de contexto | no aplica (modelo de vision); entrada 640 x 640 en YOLO26 y 800 x 800 en DETR |
+| Tipos de cuantizacion | FP32, FP16, INT8 (post-training quantization con NNCF) |
+| Idiomas soportados | en (etiquetas de clase en ingles; el modelo no procesa texto) |
+| Licencia | MIT (repo); pesos YOLO26 bajo AGPL-3.0; DETR bajo Apache-2.0 |
+| Formato de pesos | OpenVINO IR (`.xml` / `.bin`); pesos origen PyTorch via Ultralytics o Hugging Face Transformers |
+| Salida del detector | `[1, 300, 6]` para YOLO26; `[1, 100, 6]` para DETR |
+| Clases detectadas | 80 clases COCO |
+| Hardware soportado | CPU, GPU y NPU de Intel (FP32 no soportado en NPU) |
+| Libreria | openvino |
+| Pipeline | object-detection |
 
 ## Arquitectura y entrenamiento
 
-El pipeline combina dos etapas. La primera es un detector de objetos: por defecto YOLO26, un detector en tiempo real de la familia Ultralytics con variantes de distinto tamano (`n`, `s`, `m`, `l`), entrada de 640 x 640 y salida de tensor `[1, 300, 6]`. Como alternativa se ofrece DETR ResNet-50, un detector basado en transformer, sin supresion de no maximos, con entrada de 800 x 800 y salida `[1, 100, 6]`; el script de exportacion incorpora la normalizacion, la decodificacion de cajas y el remapeo de clases dentro del IR de OpenVINO, de modo que ambos modelos producen el mismo formato de salida y los mismos identificadores de clase. La segunda etapa estima la velocidad a partir del desplazamiento por fotograma de cada deteccion, lo deposita sobre la huella del objeto y lo promedia por localizacion con suavizado gaussiano para generar la capa coloreada.
+El repositorio no entrena ningun modelo propio: reutiliza detectores preentrenados en COCO. YOLO26 es un detector en tiempo real de Ultralytics con salida densa de cajas y clases; DETR es un detector transformer con decodificacion de conjuntos y sin supresion no maxima, entrenado tambien en COCO. El script de exportacion embebe en el IR de OpenVINO la normalizacion de DETR, la decodificacion de cajas y el remapeo de clases, de forma que ambos modelos producen el mismo esquema de salida y los mismos identificadores de clase, lo que permite intercambiarlos con una constante `MODEL` en los ejemplos.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento ni sobre el proceso de ajuste, ya que el repositorio reutiliza pesos preentrenados en COCO (80 clases) y no entrena un modelo nuevo. La innovacion tecnica destacable es la conversion a OpenVINO IR con cuantizacion INT8 mediante NNCF, que habilita inferencia en CPU, GPU y NPU de Intel, y la integracion con DLStreamer para procesamiento de video por etapas.
+La innovacion del artefacto esta en la capa de agregacion, no en el detector. Para cada objeto detectado se calcula su desplazamiento por fotograma como estimacion de velocidad, se deposita ese valor sobre la huella del objeto y se acumula por localizacion; un suavizado gaussiano convierte el acumulado en una capa de color continua. El flujo de cuantizacion usa NNCF en modo post-training para INT8, con soporte de precision mixta. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO, algo esperable al tratarse de un detector preentrenado y no de un modelo generativo.
 
 ## Capacidades
 
-- Deteccion de objetos sobre las 80 clases de COCO en flujos de video.
+- Deteccion de objetos sobre las 80 clases COCO en flujo de video, con variantes de distinto tamano para equilibrar recall y velocidad.
 - Estimacion de velocidad por objeto a partir del desplazamiento entre fotogramas consecutivos.
-- Generacion de mapas de calor de velocidad con suavizado gaussiano y esquema de color rojo (rapido), amarillo/verde (medio) y azul (lento o estacionario).
-- Seguimiento implicito de objetos entre fotogramas para calcular desplazamientos.
-- Ejecucion en CPU, GPU y NPU de Intel mediante OpenVINO.
-- Cuantizacion INT8 con NNCF para maximizar el rendimiento en el borde.
-- Seleccion entre dos detectores (YOLO26 y DETR) con la misma interfaz de salida.
-- Integracion con Intel DLStreamer para pipelines de analitica de video.
-- No soporta tool calling, agentes, razonamiento multi-paso ni modalidad de texto; es exclusivamente vision por computador.
+- Generacion de mapas de calor de velocidad coloreados por region (rojo, amarillo/verde, azul).
+- Ejecucion en CPU, GPU y NPU de Intel mediante OpenVINO, con precisiones FP32, FP16 e INT8.
+- Integracion con DLStreamer para pipelines de video en produccion, ademas del ejemplo nativo con la API de OpenVINO.
+- Intercambio de detector (YOLO26 o DETR) manteniendo el mismo formato de salida y el mismo codigo de ejemplo.
+- No soporta tool calling, function calling, razonamiento multi-paso, agentes ni generacion de texto; no es un modelo linguistico.
+- No dispone de modo thinking, vision generativa, audio ni capacidades multimodales mas alla del video de entrada.
 
 ## Casos de uso
 
-- Mapa de velocidad del trafico: procesar grabaciones de camaras de trafico y generar una capa coloreada que identifique corredores rapidos y carriles congestionados; la variante `yolo26n` o `yolo26s` permite alta tasa de fotogramas en dispositivos de borde.
-- Deteccion de congestion: identificar zonas persistentemente azules (velocidad baja) para planificacion de seguridad vial y priorizacion de intervenciones.
-- Analisis de flujo peatonal: comparar vias de paso rapido con areas de permanencia en estaciones de metro o intercambiadores, usando la velocidad estimada por desplazamiento.
-- Deteccion de incidentes: marcar movimientos inusualmente rapidos o detenidos que puedan indicar accidentes, vehiculos averiados o comportamientos anomalos.
-- Analitica en el borde para ciudades: desplegar el pipeline en hardware Intel (CPU, GPU integrada o NPU) en farolas o armarios de comunicaciones, sin enviar video a la nube.
-- Monitorizacion de aparcamientos y zonas de carga: distinguir vehiculos estacionarios (azul) de trafico en movimiento para gestion de ocupacion.
-- Integracion en plataformas de video analitico: usar DLStreamer para encadenar deteccion, seguimiento y agregacion de heatmap en un pipeline reproducible con OpenVINO.
-- Evaluacion comparativa de detectores: emplear el mismo codigo de muestra con YOLO26 y DETR para medir throughput y recall en el hardware objetivo antes de decidir el despliegue.
+- Mapeo de velocidad de trafico: el pipeline detecta vehiculos en cada fotograma y colorea las vias segun la velocidad media, lo que permite identificar corredores rapidos y carriles congestionados en una sola pasada de video.
+- Deteccion de congestion: las zonas persistentemente azules (velocidad baja o nula) se extraen del heatmap acumulado para priorizar revisiones de seguridad vial y planes de regulacion.
+- Analisis de flujo peatonal: comparar pasillos de transito rapido frente a zonas de permanencia permite dimensionar aceras, accesos y areas de espera en estaciones o recintos.
+- Deteccion de incidentes: picos anomalos de velocidad o movimientos detenidos en zonas donde no se esperan permiten generar alertas automaticas para operadores de trafico.
+- Analitica en el borde con NPU: al soportar INT8 en NPU y GPU integrada, el pipeline puede ejecutarse en dispositivos de bajo consumo en camaras o gabinetes de campo, sin enviar video a la nube.
+- Procesamiento por lotes de grabaciones: el ejemplo de OpenVINO recibe un video y escribe `output_openvino.mp4` y `heatmap.jpg`, lo que facilita analisis offline de archivos historicos para estudios de movilidad.
+- Integracion en pipelines DLStreamer: el ejemplo con DLStreamer permite encadenar deteccion y agregacion dentro de infraestructuras de video existentes basadas en GStreamer.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una matriz de validacion de dispositivos (`DEVICE_SUPPORT_MATRIX.md`) con resultados medidos en CPU, GPU y NPU, pero no se incluyen cifras en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Al ser un detector de objetos y no un modelo de lenguaje, los requisitos dependen de la variante elegida; las variantes `yolo26n` y `yolo26s` estan pensadas para despliegue de alto FPS en el borde.
-- GPU recomendadas: no se especifican modelos concretos; la model card indica soporte para CPU, GPU y NPU de Intel.
-- Compatibilidad de precision por dispositivo: FP32 en CPU y GPU (no en NPU); FP16 en CPU, GPU y NPU; INT8 en CPU, GPU y NPU.
-- Cabe en GPU de consumo: no disponible como dato explicito; el enfasis del repositorio es el despliegue en hardware Intel integrado y de borde.
-- Opciones de despliegue: OpenVINO Runtime, OpenVINO GenAI, Intel DLStreamer y scripts de exportacion propios (`export_and_quantize.sh`).
-- Stack requerido: Python 3.11 o superior, OpenVINO, Intel DLStreamer 2026.3.0 RC1 y OpenVINO GenAI 2026.5.0.0.dev20261030 (entorno de desarrollo, no version estable).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 0,1 GB y las variantes `yolo26n` y `yolo26s` estan pensadas para despliegue de borde, por lo que el consumo de memoria es reducido en FP16 e INT8.
+- GPU recomendadas: no se listan modelos concretos; el soporte declarado es CPU, GPU y NPU de Intel a traves de OpenVINO.
+- Compatibilidad con GPU de consumo: no se especifica en la informacion disponible; el enfasis esta en hardware Intel (CPU, iGPU y NPU).
+- Opciones de despliegue: OpenVINO Runtime, DLStreamer, exportacion desde Ultralytics o Hugging Face Transformers y cuantizacion con NNCF. No se mencionan vLLM, llama.cpp ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles; la model card indica que las variantes pequenas (`yolo26n`, `yolo26s`) son las recomendadas para alta tasa de fotogramas en el borde y que DETR es mas pesado y corre a menor tasa de fotogramas.
+- Matriz de precision y dispositivo: FP32 en CPU y GPU (no en NPU); FP16 e INT8 en CPU, GPU y NPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Entrada | Salida | Licencia | Notas |
 |---|---|---|---|---|---|
-| YOLO26 (por defecto) | Detector CNN en tiempo real | 640 x 640 | `[1, 300, 6]` | AGPL-3.0 | Maximo throughput en el borde; variantes `n`, `s`, `m`, `l` |
-| DETR ResNet-50 (alternativa) | Detector transformer sin NMS | 800 x 800 | `[1, 100, 6]` | Apache-2.0 | Mas pesado y con menor tasa de fotogramas; licencia permisiva |
-| Heatmap Generation (este repositorio) | Pipeline de deteccion + agregacion de velocidad | Segun detector | Capa de heatmap coloreada | MIT (repositorio) | Envuelve ambos detectores con la misma interfaz de salida |
-
-No se dispone de comparativas con otros pipelines de generacion de heatmaps de trafico en la informacion proporcionada.
+| YOLO26 (variantes n/s/m/l) | Detector CNN en tiempo real | 640 x 640 | `[1, 300, 6]` | AGPL-3.0 | Maximo throughput en el borde; mayor recall en variantes grandes |
+| DETR ResNet-50 | Detector transformer sin NMS | 800 x 800 | `[1, 100, 6]` | Apache-2.0 | Licencia permisiva, mas pesado y menor tasa de fotogramas |
+| Heatmap Generation (este repo) | Pipeline de deteccion + agregacion de velocidad | Variable (video) | Video anotado y `heatmap.jpg` | MIT (repo) | Envuelve a los dos anteriores con exportacion OpenVINO y cuantizacion INT8 |
 
 ## Limitaciones y advertencias
 
-- La licencia MIT del repositorio no cubre los pesos base: YOLO26 se distribuye bajo AGPL-3.0, lo que impone obligaciones de copyleft para uso en red y puede condicionar el uso comercial. DETR, bajo Apache-2.0, es la opcion si se requiere una licencia permisiva.
-- La estimacion de velocidad se basa en el desplazamiento por fotograma, no en calibracion metrologica de la escena; las velocidades son relativas y dependen de la tasa de fotogramas y de la perspectiva de la camara.
-- El detector se limita a las 80 clases de COCO; objetos fuera de ese conjunto no se detectan ni contribuyen al heatmap.
-- El stack requerido (DLStreamer 2026.3.0 RC1 y OpenVINO GenAI 2026.5.0.0.dev20261030) es una version de desarrollo, no una release estable, con el riesgo de cambios de API y menor soporte.
-- FP32 no esta soportado en NPU, lo que restringe la precision en ese dispositivo.
-- Riesgo de falsos positivos y de oclusiones en escenas densas, con impacto directo en el mapa de velocidad agregado.
-- No se han publicado evaluaciones de sesgo ni de robustez en condiciones de iluminacion adversas, lluvia o vision nocturna.
-- El repositorio tiene un numero muy bajo de descargas (21) y ningun "like", lo que sugiere poca validacion por parte de la comunidad.
+- La licencia MIT del repositorio no cubre los pesos de YOLO26, publicados bajo AGPL-3.0; su uso comercial en productos derivados exige revisar las obligaciones de esa licencia o decantarse por DETR (Apache-2.0).
+- La estimacion de velocidad se basa en el desplazamiento por fotograma, sin calibracion de perspectiva ni escala metrica; las velocidades son relativas a la imagen, no absolutas.
+- El heatmap depende de la calidad de la deteccion: oclusiones, objetos pequenos o lejanos y cambios de iluminacion degradan la huella y la velocidad estimada.
+- Solo se soportan las 80 clases COCO; clases fuera de ese conjunto no se detectan.
+- FP32 no esta soportado en NPU, lo que obliga a FP16 o INT8 en ese dispositivo.
+- El modelo solo declara el idioma `en` en metadatos y no procesa texto; no hay soporte multilingue que evaluar.
+- No se documentan sesgos especificos ni tasas de alucinacion, pero al ser un detector entrenado en COCO hereda los sesgos de ese dataset en cuanto a clases, contextos y condiciones de captura.
+- No se publican benchmarks de precision ni de latencia en la informacion disponible, por lo que cualquier estimacion de rendimiento en produccion debe medirse en el hardware objetivo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Intel/heatmap-generation
+- Repositorio en Hugging Face: https://huggingface.co/Intel/heatmap-generation
 - Documentacion de YOLO26 (Ultralytics): https://docs.ultralytics.com/models/yolo26/
 - DETR ResNet-50 en Hugging Face: https://huggingface.co/facebook/detr-resnet-50
 - Paper de DETR (arXiv:2005.12872): https://arxiv.org/abs/2005.12872
-- Instalacion de OpenVINO: https://docs.openvino.ai/2026/get-started/install-openvino.html
-- Instalacion de Intel DLStreamer: https://docs.openedgeplatform.intel.com/dev/edge-ai-libraries/dlstreamer/get_started/install/install_guide_ubuntu.html
+- Script de exportacion y cuantizacion: https://huggingface.co/Intel/heatmap-generation/resolve/main/export_and_quantize.sh
+- Ejemplo OpenVINO: https://huggingface.co/Intel/heatmap-generation/blob/main/openvino_sample.py
+- Intel Driver & Support Assistant: https://www.intel.com/content/www/us/en/support/detect.html
+- Pagina corporativa de Intel: https://www.intel.com/content/www/us/en/homepage.html

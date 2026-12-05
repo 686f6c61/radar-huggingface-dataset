@@ -2,87 +2,102 @@
 
 ## Resumen
 
-Surjo-Image-Preview es un modelo publicado por SurjoLabs en Hugging Face bajo el identificador `SurjoLabs/Surjo-Image-Preview`. Por su etiquetado (`diffusers`, `safetensors`) y por el propio nombre del repositorio, se trata de un modelo de generacion de imagenes basado en difusion distribuido a traves de la libreria Diffusers, con pesos en formato safetensors. El repositorio ocupa 28,2 GB, lo que situa el conjunto de pesos en el rango de los modelos de difusion de gran tamano.
+Surjo-Image-Preview es un modelo de difusión texto-a-imagen de tamano muy reducido (108,27 millones de parametros) desarrollado por SurjoLabs. Se trata de un Diffusion Transformer (DiT) con arquitectura de bucles ("looped"), entrenado desde cero con rectified flow matching para generar imagenes de 256x256 pixeles. Es relevante porque demuestra que es posible obtener resultados competitivos en tareas de composicion de escenas con un presupuesto de parametros dos ordenes de magnitud inferior al de los modelos de difusion convencionales (que suelen superar los 1.000 millones).
 
-El modelo esta alojado con acceso restringido (gated): para descargarlo es necesario aceptar previamente las condiciones establecidas por el autor en la pagina de Hugging Face. Esta publicado por SurjoLabs, un autor del que no se dispone de informacion adicional verificable en la documentacion consultada, y se encuentra en estado de previsualizacion (preview), segun indica su propio nombre.
+El modelo emplea un encoder de texto congelado (LiquidAI/LFM2.5-Encoder-230M, 1024 dimensiones, 128 tokens) y un VAE derivado del decodificador pequeno de FLUX.2. Los pesos publicados son el artefacto EMA del entrenamiento, lo que segun el autor corresponde a la mejor calidad equivalente. La licencia Apache 2.0 y su reducido tamano lo convierten en una opcion atractiva para experimentacion, prototipado rapido y despliegue en hardware modesto.
 
-No se ha podido confirmar informacion sobre la arquitectura concreta, el proceso de entrenamiento, la licencia ni los datos de rendimiento. La busqueda web realizada no devolvio resultados tecnicos relacionados con este modelo, por lo que los apartados correspondientes se completan con "no disponible" siguiendo el principio de no inventar datos.
+Se presenta como una "preview" de una version completa futura (Surjo-Image) que incluira mas datos y una arquitectura refinada. El modelo esta pensado exclusivamente para generacion de imagen a partir de texto en ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusion, segun la libreria diffusers) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica / no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | DiT con bucles (looped latent DiT), flow matching rectificado |
+| Parametros totales | 108.270.400 (108,3 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 128 tokens de texto (encoder congelado) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, bf16/fp16 en inferencia) |
+| Idiomas soportados | ingles (segun model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (custom code, requiere `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion publica sobre la arquitectura interna del modelo. Las unicas pistas disponibles son las etiquetas del repositorio (`diffusers` y `safetensors`), que indican que se trata de un modelo de difusion compatible con la libreria Diffusers y que sus pesos se almacenan en formato safetensors. El tamano del repositorio, 28,2 GB, sugiere un conjunto de pesos de gran tamano, pero no permite deducir el numero de parametros ni la topologia de la red (U-Net, transformer de difusion u otra variante).
+La arquitectura es un transformer de difusion con latentes empaquetados de forma `(128, 16, 16)` (256 tokens) y resolucion de imagen de 256x256. La configuracion interna incluye `DIM` 512, `DEPTH` 18 (7 bloques pre + 4 bloques en bucle ejecutados dos veces + 7 bloques post, lo que da una profundidad efectiva de 22), 8 cabezas de 64 dimensiones con QK-RMSNorm, RoPE 2D y MLP SwiGLU. La dimension de texto es 1024 con RMSNorm y proyector, e incorpora una representacion REPA de 384 dimensiones (DINOv2-S) con schedule HASTE desactivada tras el 70% del entrenamiento. El numero de iteraciones de bucle (`LOOP_ITERS`) es 2.
 
-Tampoco hay datos sobre el volumen de tokens o imagenes de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de ajuste como RLHF, DPO o destilacion. No se ha publicado informacion sobre innovaciones tecnicas asociadas (decodificacion especulativa, atencion lineal u otras).
+El entrenamiento se realizo sobre aproximadamente 5,89 millones de filas del dataset `QLNI/FLUX-Reason-6M-flux2-latents` (latentes FLUX.2 precalculados con la primera caption de cada fila), durante 10 epocas (58,9 millones de muestras) y 57.510 pasos con batch global de 1024. Se uso AdamW (0,9/0,99, sin weight decay, clip 1.0), tasa de aprendizaje de 2e-4 a ~2e-5 con coseno y 5.000 pasos de warmup, maestros en fp32 y computo en bf16, con EMA de 0,9999. La NLL de validacion final fue 0,30116. El autor declara que el horizonte de decaimiento se excedio por la longitud del warmup, aterrizando en ~2,35e-5 en lugar de 2e-5 (calificado de cosmetico).
 
 ## Capacidades
 
-- Generacion de imagenes a partir de descripciones textuales, presumiblemente mediante text-to-image, segun el etiquetado de difusion (no confirmado por documentacion oficial).
-- No se dispone de informacion sobre soporte de image-to-image, inpainting, outpainting o edicion guiada.
-- No hay datos disponibles sobre soporte de tool calling ni function calling (no aplica habitualmente a modelos de difusion puros).
-- No hay datos disponibles sobre capacidades de agente o razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues del codificador de texto asociado.
-- No se ha confirmado la existencia de un modo especial de generacion (thinking mode, control de estilo, referencias de personaje, etc.), vision o audio.
+- Generacion de imagenes a partir de descripciones textuales en ingles a 256x256 px.
+- Composicion de escenas con objetos, atributos y recuento (segun evaluacion GenEval2).
+- Generacion con classifier-free guidance (CFG 3.0 recomendado) y sampling en 50 pasos.
+- Soporte de inferencia en bf16 (GPU sm80+) y fp16 (GPU anteriores, como T4).
+- Capacidad de bucle iterativo configurable (`loop_iters=2` por defecto) y salida con deep supervision opcional (`deepsup=False`).
+- No dispone de tool calling, function calling, capacidades de agente, vision de entrada, audio ni modo de razonamiento explicito.
+- Multilingue: no; el encoder de texto y el entrenamiento estan orientados a ingles.
 
 ## Casos de uso
 
-Dado que no se dispone de especificaciones funcionales confirmadas, los siguientes casos son aplicaciones tipicas de un modelo de difusion text-to-image del tamano estimado, y deberian validarse antes de llevarlos a produccion:
-
-- Generacion de imagenes para prototipado de producto: el modelo puede producir bocetos visuales a partir de descripciones textuales para iterar conceptos antes de encargar renders finales.
-- Creacion de material grafico para marketing: generacion de ilustraciones y piezas visuales para campanas, evitando costes de fotografia de stock.
-- Asistencia al diseno conceptual: artistas y disenadores pueden usarlo como fuente de referencias visuales en fases tempranas del proceso creativo.
-- Generacion de assets para videojuegos: bocetos de entornos, personajes u objetos que despues se refinan manualmente.
-- Contenido editorial e ilustracion: creacion de imagenes de apoyo para articulos, blogs o publicaciones.
-- Experimentacion e investigacion: analisis comparativo de modelos de difusion por parte de equipos de investigacion en vision por computador.
-- Automatizacion de pipelines generativos: integracion en flujos que requieran generacion de imagenes en lote, siempre que la licencia lo permita.
-- Educacion y divulgacion: generacion de material visual explicativo para aulas o tutoriales.
-
-La idoneidad concreta de cada caso depende de la licencia y del rendimiento real del modelo, datos que no estan disponibles.
+- Prototipado rapido de pipelines texto-a-imagen: gracias a sus 108 M de parametros y 0,4 GB de repo, se puede cargar y ejecutar en minutos para validar ideas antes de escalar a modelos mayores.
+- Generacion de imagenes de baja resolucion para maquetas y wireframes: util en diseno de interfaces o documentos donde se necesitan placeholders visuales generados a partir de texto.
+- Experimentacion academica con arquitecturas DiT con bucles: su profundidad efectiva de 22 con solo 18 bloques fisicos y su receta de flow matching lo hacen idoneo para estudiar el efecto del looping en difusion.
+- Despliegue en hardware de gama baja: al caber en GPUs consumer e incluso en entornos con poca VRAM, sirve para demos locales o entornos educativos sin acceso a clusters.
+- Generacion de datos sinteticos a pequena escala: para aumentar datasets de vision en tareas donde la resolucion de 256 px es suficiente (clasificacion, deteccion de objetos simple).
+- Evaluacion comparativa de encoders de texto congelados: al usar LFM2.5-Encoder-230M, permite estudiar como afecta un encoder pequeno a la calidad de generacion frente a alternativas mayores.
+- Pruebas de integracion en pipelines de difusion personalizados: su naturaleza de codigo custom (`trust_remote_code=True`) lo hace util para desarrolladores que quieran adaptar el sampler o el scheduler.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se dispone de metricas como FID, CLIP score, MMLU, HumanEval ni GSM8K, ni de comparaciones cuantitativas con otros modelos.
+Evaluacion GenEval2 (Kamath et al., 2025): 800 prompts, Soft-TIFA con Qwen3-VL-8B-Instruct, 1 imagen por prompt, 256 px, 50 pasos, CFG 3.0, semilla 42. La metrica principal es Soft-TIFA GM.
+
+| Metrica | Surjo-Image-Preview | Supra2-IMG |
+|---|---|---|
+| Soft-TIFA GM | 8,07 | 6,80 |
+| Soft-TIFA AM | 42,30 | 36,38 |
+| object | 61,03 | 46,77 |
+| attribute | 45,80 | 43,56 |
+| count | 22,30 | 22,14 |
+| position | 28,91 | 31,07 |
+| verb | 2,03 | 1,51 |
+
+El modelo supera a Supra2-IMG en objetos, atributos, recuento y verbos, pero cede en posicion. Ambos modelos tienen un rendimiento muy bajo en verbos (~2%) y dificultades notables en recuento (~22%), que el autor atribuye a limitaciones propias de modelos pequenos y no a una brecha entre ambos.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 28,2 GB, por lo que la inferencia en precision completa (fp16 o bf16) requiere en torno a 28-32 GB de VRAM solo para los pesos, mas el consumo adicional de los codificadores y el overhead de las activaciones.
-- GPU recomendadas para inferencia sin cuantizacion: NVIDIA A100 (40 GB o 80 GB), NVIDIA H100 (80 GB) o NVIDIA A6000 (48 GB). El modelo no cabe en GPUs de consumo con 24 GB o menos en precision completa sin tecnicas de offloading.
-- Cabe en GPU de consumo (RTX 4090 con 24 GB, RTX 3090 con 24 GB) unicamente mediante cuantizacion, offloading a CPU/RAM o carga por etapas, siempre que el pipeline de Diffusers lo soporte. Estos datos son estimaciones basadas en el tamano del repositorio, no en documentacion oficial.
-- Opciones de despliegue: al estar etiquetado con `diffusers`, es esperable compatibilidad con la libreria Diffusers de Hugging Face. No hay confirmacion de soporte para vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a modelos de lenguaje y no a difusion).
-- No se dispone de datos de latencia ni throughput medidos.
-- El acceso esta restringido (gated), por lo que antes de desplegar es necesario solicitar y obtener acceso en Hugging Face.
+- VRAM estimada para inferencia: el modelo (108 M de parametros) ocupa aproximadamente 0,2 GB en bf16/fp16; sumando encoder de texto (230 M) y VAE, el total ronda 1-2 GB en bf16, por lo que cabe holgadamente en cualquier GPU consumer moderna.
+- GPU recomendadas: cualquier GPU con soporte CUDA; el autor menciona explicitamente T4 (fp16) y GPUs sm80+ (A100, H100, RTX 30xx/40xx) para bf16.
+- Cabe en GPU consumer: si, incluidas GTX 16xx (fp16), RTX 20xx, 30xx y 40xx.
+- Opciones de despliegue: el ejemplo oficial usa `diffusers` 0.39.0 y `transformers` 5.13.1 con `trust_remote_code=True`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a LLM, no a difusion).
+- Latencia y throughput: no disponible en la informacion proporcionada. El sampler recomendado es de 50 pasos con CFG 3.0, lo que implica 100 evaluaciones del modelo por imagen (dos por paso por el CFG).
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre parametros, contexto, rendimiento o licencia de Surjo-Image-Preview para establecer una comparacion rigurosa con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto texto | Resolucion | Licencia | Soft-TIFA GM |
+|---|---|---|---|---|---|
+| Surjo-Image-Preview | 108,3 M | 128 tokens | 256x256 | Apache 2.0 | 8,07 |
+| Supra2-IMG | no disponible | no disponible | no disponible | no disponible | 6,80 |
+| Modelos de difusion tipicos (p. ej. SD/SDXL) | >1.000 M | 77 tokens | 512-1024 | varias | no disponible |
+
+La comparativa directa con Supra2-IMG es la unica publicada por el autor. Frente a modelos de difusion convencionales, Surjo-Image-Preview es entre uno y dos ordenes de magnitud mas pequeno, lo que se traduce en menor resolucion de salida y menor calidad en composiciones complejas. No se dispone de datos de benchmarks frente a SDXL, SD 1.5 u otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay model card publica con detalles de arquitectura, entrenamiento o uso previsto, lo que dificulta evaluar su fiabilidad.
-- Estado de previsualizacion: el propio nombre ("Preview") sugiere que el modelo puede ser una version temprana, no definitiva o sujeta a cambios.
-- Licencia desconocida: no se ha especificado la licencia, por lo que no se puede confirmar si su uso comercial esta permitido. Es imprescindible aclararlo antes de cualquier despliegue en produccion.
-- Sesgos: no se dispone de informacion sobre el dataset de entrenamiento ni sobre analisis de sesgos. Los modelos de difusion entrenados con datos web suelen reproducir sesgos de genero, etnia, edad y cultura, pero no hay confirmacion para este modelo concreto.
-- Riesgo de alucinacion visual: como cualquier modelo generativo de imagenes, puede producir contenido incoherente, artefactos anatomicos o representaciones inexactas de la realidad.
-- Acceso restringido: el repositorio esta gated y requiere aceptar condiciones, lo que limita la reproducibilidad y la evaluacion independiente.
-- Idioma: no hay informacion sobre que idiomas maneja el codificador de texto asociado; es probable que el rendimiento sea optimo en ingles y degradado en otros idiomas, pero no esta confirmado.
-- Sin benchmarks: no existen metricas publicas que permitan estimar su calidad frente a alternativas consolidadas.
-- Resultados de busqueda no concluyentes: la busqueda web no ha devuelto informacion tecnica relevante sobre el modelo, por lo que gran parte de esta ficha queda marcada como no disponible.
+- Resolucion limitada a 256x256 px, insuficiente para muchos casos de produccion que requieren 512 px o mas.
+- Rendimiento muy bajo en verbos (~2% en Soft-TIFA) y en recuento (~22%), lo que limita la generacion de acciones y cantidades precisas.
+- Posicionamiento de objetos inferior a Supra2-IMG (28,91 frente a 31,07), por lo que las composiciones espaciales pueden ser imprecisas.
+- Solo soporta ingles; no se documentan capacidades multilingues.
+- Requiere `trust_remote_code=True` y versiones muy concretas de `transformers` (5.13.1) y `diffusers` (0.39.0), lo que puede generar problemas de compatibilidad en entornos con otras versiones.
+- Es una version "preview"; el autor anuncia pesos finales y una version completa (Surjo-Image) con mas datos y arquitectura refinada, por lo que la API y el comportamiento pueden cambiar.
+- Riesgo de alucinacion visual: como todo modelo generativo, puede producir imagenes incoherentes con el prompt, especialmente en escenas con multiples objetos o relaciones espaciales.
+- Sesgos: no se documentan sesgos especificos, pero al entrenarse sobre un dataset derivado de FLUX-Reason-6M puede heredar sesgos de ese corpus.
+- Licencia Apache 2.0 permite uso comercial, pero al depender de componentes de terceros (encoder LiquidAI y VAE FLUX.2) conviene revisar las licencias de esos componentes por separado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SurjoLabs/Surjo-Image-Preview
-- Pagina del autor (SurjoLabs) en Hugging Face: https://huggingface.co/SurjoLabs
-- Documentacion de Diffusers: https://huggingface.co/docs/diffusers
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la busqueda realizada.
+- Modelo en Hugging Face: https://huggingface.co/SurjoLabs/Surjo-Image-Preview
+- Dataset de entrenamiento: https://huggingface.co/datasets/QLNI/FLUX-Reason-6M-flux2-latents
+- Encoder de texto: https://huggingface.co/LiquidAI/LFM2.5-Encoder-230M
+- VAE: https://huggingface.co/SurjoLabs/FLUX.2-small-decoder-vae
+- Paper GenEval2 (Kamath et al., 2025): https://arxiv.org/abs/2512.16853
+- Referencias adicionales citadas en los tags: https://arxiv.org/abs/2606.11289, https://arxiv.org/abs/2609.40305, https://arxiv.org/abs/2603.09078

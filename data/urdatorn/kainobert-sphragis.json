@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 136,
+  "downloads_30d": 139,
   "trending_score": 0,
   "parameters": 136120832,
   "parameters_human": "136.1M",
@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?other=authorial-language-model",
-      "snippet": "Urdatorn/sphragis-alm-olmo3-7b-dionysius-of-halicarnassus 7B•Updated about 10 hours ago"
-    },
-    {
-      "title": "Dark Web AI Tools & Uncensored Models 2026 - Complete Guide | TorWiki",
-      "url": "https://torwiki.org/learn/darknet-ai/",
-      "snippet": "Complete guide to dark web AI: WormGPT, FraudGPT, GhostGPT, jailbreak techniques, uncensored LLMs, and AI services on Tor. Updated April 2026."
-    },
-    {
-      "title": "Urdatorn/sphragis-alm-olmo3-7b-plato · Hugging Face",
-      "url": "https://huggingface.co/Urdatorn/sphragis-alm-olmo3-7b-plato",
-      "snippet": "Sphragis authorial language model: Plato One of seventeen authorial language models (ALMs) for the Sphragis Ancient Greek authorship-attribution benchmark, following Huang, Murakami and Grieve (2025), \"Attributing authorship via the perplexity of authorial language models\", PLoS ONE 20 (7): e0327081. Each model is a full further-pretraining of allenai/Olmo-3-1025-7B (revision ..."
-    },
-    {
-      "title": "GitHub - sphragis-oss/sphragis: EU AI Act compliance gateway for Claude ...",
-      "url": "https://github.com/sphragis-oss/sphragis",
-      "snippet": "Sphragis The EU AI Act compliance gateway you actually control. A single Go binary that sits between your apps and any OpenAI- or Anthropic-compatible LLM, with first-class support for Claude (Claude Code and the Anthropic SDKs)."
-    },
-    {
-      "title": "GitHub - Urdatorn/Urdatorn",
-      "url": "https://github.com/Urdatorn/Urdatorn",
-      "snippet": "Urdatorn \"They&#x27;re not poets but mere mechanics. Look at these collections of so-called verse. Three poems and sixty pages of operating instructions.\""
-    }
-  ]
+  "sources": []
 }

@@ -2,95 +2,127 @@
 
 ## Resumen
 
-cine-embed-e5-enrich-v1 es un modelo de embeddings de frases (sentence encoder) publicado por cine-labs como fine-tune de `intfloat/multilingual-e5-base`. Su propósito es servir como canal de recuperación por embeddings en el motor de recomendación `cine-rec-engine`, codificando fichas de catálogo (título, año, sinopsis y, opcionalmente, metadatos cinematográficos enriquecidos) en un espacio vectorial multilingüe de 768 dimensiones. No es un modelo generativo: es un encoder para similitud semántica y extracción de características.
+cine-embed-e5-enrich-v1 es un modelo de embeddings de frases especializado en similitud de catálogos de cine y television, desarrollado por cine-labs. Se trata de un fine-tune de intfloat/multilingual-e5-base (278 millones de parámetros, arquitectura XLM-RoBERTa) orientado a una tarea concreta: dado un título con metadatos (sinopsis, etiquetas cinemáticas de arco emocional, ritmo, narrativa y subgéneros), producir un vector de 768 dimensiones que recupere títulos similares dentro de un catálogo. Forma parte de una familia de cinco encoders intercambiables del motor de recomendación cine-rec-engine.
 
-La arquitectura subyacente es XLM-RoBERTa en configuración base, con 278.043.648 parámetros totales (aproximadamente 278 M), empaquetada en formato `sentence-transformers` y pesos `safetensors`. El modelo mantiene las convenciones de prefijos de E5 (`query:` / `passage:`), que el motor de cine-rec-engine aplica automáticamente. El repositorio ocupa 0,6 GB y se distribuye bajo licencia MIT para el fine-tune, con la licencia Apache-2.0 del modelo base aplicable a los pesos derivados.
+El modelo resuelve el problema de la recuperación semántica multilingüe en catálogos audiovisuales: combina consultas en inglés y hebreo sobre un mismo espacio vectorial, algo que los encoders solo-inglés no consiguen. Su principal argumento es la eficiencia: con 278 millones de parámetros supera en similitud de género a modelos de propósito general de 560-568 millones como BAAI/bge-m3 y multilingual-e5-large, con una mejora medida de +0,036 y +0,039 respectivamente sobre la métrica genre-Jaccard@5 en un conjunto de validación de 80 títulos.
 
-Su relevancia es acotada y de nicho: se trata de un artefacto especializado para un pipeline de recomendación cinematográfica concreto, no un modelo de propósito general. Resulta útil para quien quiera reproducir o reutilizar el canal de recuperación de cine-rec-engine, o como ejemplo de fine-tune de E5 sobre texto estructurado de catálogo. El modelo no registra descargas ni likes en el momento de la consulta y no declara una lista explícita de idiomas soportados más allá de "multilingual".
+La relevancia actual reside en su carácter de componente de producción: licencia MIT, formato safetensors, integración directa con sentence-transformers y text-embeddings-inference, y convenciones E5 estándar (prefijos `query:` y `passage:`). Es un modelo pequeño, desplegable en CPU, pensado para incrustarse en pipelines de recomendación y búsqueda más que para uso conversacional general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa base (transformer encoder), empaquetado con sentence-transformers |
+| Arquitectura | Transformer encoder (XLM-RoBERTa), fine-tune de intfloat/multilingual-e5-base |
 | Parametros totales | 278.043.648 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | multilingüe (sin lista explícita; heredado de multilingual-e5-base) |
-| Licencia | MIT para el fine-tune; Apache-2.0 del modelo base aplicable a los pesos derivados |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16; admite cuantizacion estandar de sentence-transformers, no documentada por el autor) |
+| Idiomas soportados | he, en (segun la model card) |
+| Licencia | MIT |
 | Formato de pesos | safetensors |
-| Dimensiones de embedding | 768 |
-| Modelo base | intfloat/multilingual-e5-base |
-| Pipeline | feature-extraction / sentence-similarity |
+| Dimension del embedding | 768 |
 | Tamano del repositorio | 0,6 GB |
+| Pipeline | feature-extraction / sentence-similarity |
+| Prefijos de entrada | `query: ` y `passage: ` (convencion E5) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de `intfloat/multilingual-e5-base`, que a su vez es un XLM-RoBERTa base adaptado al paradigma E5 (embeddings de texto con prefijos de tarea). La arquitectura es un transformer encoder bidireccional con pooling para producir un vector de 768 dimensiones por entrada. No hay innovaciones arquitectónicas propias: se mantiene la estructura del modelo base y se ajustan los pesos para el dominio de catálogo cinematográfico.
+El modelo es un encoder transformer bidireccional basado en XLM-RoBERTa, heredado de intfloat/multilingual-e5-base (Apache-2.0), con 278 millones de parámetros y salida de 768 dimensiones. La innovación no está en la arquitectura sino en el ajuste fino: el autor entrena sobre pares de títulos de TMDB enriquecidos con etiquetas cinemáticas (arco emocional, ritmo, narrativa, subgéneros, experiencia) además de título, año y sinopsis, de modo que el espacio vectorial captura similitud de género y tono, no solo similitud léxica de sinopsis.
 
-La información disponible no detalla el volumen de datos de entrenamiento, la composición del dataset, ni si se emplearon técnicas de contraste (por ejemplo, InfoNCE con negativos duros), RLHF o DPO. La model card únicamente especifica el formato de entrada canónico (`Title: {title} ({year})` y `Overview: {overview}`, con líneas opcionales de enriquecimiento `Emotional arc`, `Pacing`, `Narrative`, `Sub-genres` y `Experience`) y que las convenciones de prefijos E5 se aplican automáticamente desde el motor. No se documentan hiperparámetros, épocas ni estrategia de minado de negativos.
+El detalle del dataset de entrenamiento, el número de tokens y si se aplicaron técnicas de RLHF o DPO no están disponibles en la información proporcionada. La model card indica que la evaluación se realizó sobre 80 títulos de TMDB nunca usados como anclas de entrenamiento, con vecinos extraídos solo de esos 80, y bootstrap pareado sobre títulos (10.000 remuestreos) para cada diferencia reportada. El modelo mantiene las convenciones de entrada de la familia E5: prefijo `passage: ` en el lado del catálogo y `query: ` en el lado de la consulta.
 
 ## Capacidades
 
-- Generación de embeddings de frases y documentos de 768 dimensiones para similitud semántica y recuperación.
-- Codificación de texto estructurado de catálogo cinematográfico con plantilla canónica (título, año, sinopsis).
-- Soporte de plantilla enriquecida opcional con metadatos cinematográficos (arco emocional, ritmo, narrativa, subgéneros, experiencia).
-- Espacio multilingüe heredado de multilingual-e5-base, con convenciones de prefijo `query:` / `passage:`.
-- Extracción de características (`feature-extraction`) para uso en pipelines de búsqueda vectorial.
-- Compatibilidad con Text Embeddings Inference (tag `text-embeddings-inference`) y endpoints compatibles.
-- No soporta generación de texto, tool calling, razonamiento multi-paso, visión ni audio: es exclusivamente un encoder.
+- Generación de embeddings de frases y documentos para similitud semántica y recuperación (feature-extraction).
+- Similitud de catálogo audiovisual: recupera títulos con género, tono y subgéneros afines a partir de metadatos enriquecidos.
+- Recuperación multilingüe inglés-hebreo en un espacio vectorial compartido: consultas en hebreo recuperan títulos descritos en inglés.
+- Procesamiento de entradas estructuradas de varias líneas (título, año, etiquetas cinemáticas, sinopsis).
+- Integración con sentence-transformers, text-embeddings-inference y endpoints compatibles.
+- No soporta tool calling, function calling, razonamiento multi-paso ni modo thinking: es un encoder, no un modelo generativo.
+- No dispone de capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Recuperación por embeddings en un motor de recomendación: el modelo codifica el catálogo como pasajes (`passage:`) y las consultas de usuario como queries (`query:`), permitiendo búsqueda semántica sobre sinopsis y metadatos en el canal de recall de cine-rec-engine.
-- Búsqueda semántica de películas por descripción libre: un usuario describe una trama o atmósfera y el encoder la proyecta al mismo espacio que las fichas, recuperando títulos afines sin depender de coincidencia léxica.
-- Deduplicación y clustering de catálogo: agrupar fichas con sinopsis equivalentes o muy similares mediante similitud coseno sobre los vectores de 768 dimensiones.
-- Recomendación por similitud ítem-ítem: precalcular embeddings del catálogo y servir vecinos más cercanos para "películas similares a esta" con latencia baja en un índice vectorial.
-- Enriquecimiento de metadatos como señal de ranking: usar la plantilla extendida (`Emotional arc`, `Pacing`, `Narrative`, `Sub-genres`, `Experience`) para que el embedding capture atributos cinematográficos además del texto de sinopsis.
-- Evaluación de pipelines de recuperación: servir como encoder de referencia para comparar canales de recall en experimentos offline de recomendación.
-- Sistemas multilingües de catálogo: al heredar el espacio multilingüe de E5, permite consultas en un idioma contra fichas en otro, útil en catálogos internacionales.
+- Recomendación de títulos en plataformas de streaming: se indexa el catálogo con el prefijo `passage:` y se calcula la similitud coseno contra el vector de un título de referencia para generar la sección "títulos similares"; los 768 dimensiones y 278 millones de parámetros permiten indexar catálogos de decenas de miles de títulos en memoria.
+- Búsqueda semántica en hebreo sobre catálogos descritos en inglés: un usuario escribe una descripción libre en hebreo y el modelo la sitúa en el mismo espacio que las sinopsis en inglés, algo que los encoders solo-inglés no logran (0/12 aciertos en top-50 en la sonda del autor).
+- Motor de recomendación híbrido dentro de cine-rec-engine: el modelo actúa como una de las cinco columnas de embeddings del motor, intercambiable con cine-embed-bge-v1 o cine-embed-mpnet-v1 sin cambiar el pipeline de recuperación.
+- Deduplicación y clustering de catálogo: agrupar títulos por similitud de género y tono para detectar duplicados, franquicias o títulos mal etiquetados en la base de datos.
+- Enriquecimiento de fichas editoriales: dado un título nuevo con sinopsis escueta, recuperar los títulos más próximos del catálogo para sugerir etiquetas de subgénero o arco emocional.
+- Filtrado y reordenación de resultados de búsqueda: como segunda etapa de un buscador léxico, reordenar los candidatos por similitud semántica con la consulta del usuario.
+- Despliegue en CPU para servicios de bajo coste: al ser un encoder de 278 millones de parámetros con salida de 768 dimensiones, puede servirse con text-embeddings-inference o sentence-transformers en hardware sin GPU para volúmenes moderados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor del modelo (no verificados de forma independiente). Métrica: genre-Jaccard@5 sobre 80 títulos de TMDB nunca usados en entrenamiento.
+
+| Encoder | Dim | Genre-Jaccard@5 | Delta vs su base (IC 95%) |
+|---|---|---|---|
+| cine-embed-bge-v1 | 768 | 0,325 | +0,026 [-0,004, +0,055] |
+| cine-embed-e5-enrich-v1 | 768 | 0,310 | +0,054 [+0,026, +0,083] |
+| BAAI/bge-base-en-v1.5 (base de bge) | 768 | 0,299 | — |
+| cine-embed-mpnet-enrich-v1 | 768 | 0,290 | +0,026 [+0,002, +0,049] |
+| cine-embed-mpnet-v1 | 768 | 0,281 | +0,016 [-0,009, +0,040] |
+| BAAI/bge-m3 (568M, proposito general) | 1024 | 0,274 | — |
+| intfloat/multilingual-e5-large (560M) | 1024 | 0,272 | — |
+| all-mpnet-base-v2 | 768 | 0,271 | — |
+| paraphrase-multilingual-mpnet-base-v2 | 768 | 0,264 | — |
+| beeformer/Llama-movielens-mpnet | 768 | 0,263 | -0,008 [-0,037, +0,021] |
+| cine-embed-minilm-v1 | 384 | 0,259 | +0,027 [+0,007, +0,048] |
+| intfloat/multilingual-e5-base (base) | 768 | 0,257 | — |
+| all-MiniLM-L6-v2 | 384 | 0,232 | — |
+
+Diferencias entre familias (IC 95%, asterisco = significativa): cine-embed-e5-enrich-v1 supera a BAAI/bge-m3 en +0,036 [+0,012, +0,061]* y a multilingual-e5-large en +0,039 [+0,014, +0,063]*.
+
+Sonda de consultas libres en hebreo (12 descripciones escritas a mano, rango frente a 828 títulos del catálogo de demostración):
+
+| Encoder | Aciertos en top-10 | Rango mediano |
+|---|---|---|
+| cine-embed-mpnet-v1 | 8/12 | 6 |
+| cine-embed-mpnet-enrich-v1 | 7/12 | 8 |
+| cine-embed-e5-enrich-v1 | 6/12 | 8 |
+| paraphrase-multilingual-mpnet-base-v2 | 7/12 | 6 |
+| intfloat/multilingual-e5-base | 7/12 | 7 |
+| BAAI/bge-m3 | 9/12 | 1 |
+| intfloat/multilingual-e5-large | 7/12 | 2 |
+| beeformer/Llama-movielens-mpnet | 0/12 | 468 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,1 GB solo para pesos (278 M parámetros × 4 bytes), más overhead de activaciones y tokenizador.
-- VRAM estimada en fp16/bf16: alrededor de 0,6 GB para pesos; cuantizaciones de 8 bits reducirían a ~0,3 GB, aunque el autor no documenta tipos de cuantización soportados.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para lotes pequeños; A100, H100, L4, T4 o RTX 4090 son holgadas para este tamaño.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4060, RTX 4090, etc.) e incluso en CPU para volúmenes moderados.
-- Opciones de despliegue: `sentence-transformers` (uso documentado), Text Embeddings Inference (tag `text-embeddings-inference`), endpoints compatibles; el autor no documenta integración con llama.cpp, Ollama ni vLLM para este modelo.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 0,6 GB en fp16 para los pesos; en torno a 1,1-1,2 GB en fp32. El pico de memoria depende de la longitud de secuencia y del tamano de lote.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM sirve para lotes pequenos; para alto throughput, A100, H100, L40S o RTX 4090.
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna con 4 GB o más (RTX 3060, RTX 4060, RTX 4090). También es viable en CPU para volúmenes moderados.
+- Opciones de despliegue: sentence-transformers (referencia), text-embeddings-inference (etiqueta `endpoints_compatible`), y el propio motor cine-rec-engine mediante `models/fetch_encoders.py embed --space e5_enrich`. Al ser safetensors, puede convertirse a otros formatos con herramientas estándar.
+- Latencia y throughput estimados: no disponibles; el autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dimensiones | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| cine-embed-e5-enrich-v1 | 278 M | 768 | no disponible | MIT (fine-tune) / Apache-2.0 (base) | Fine-tune de dominio cinematográfico sobre E5 |
-| intfloat/multilingual-e5-base | ~278 M | 768 | no disponible | Apache-2.0 | Modelo base; propósito general multilingüe |
-| intfloat/multilingual-e5-small | ~118 M | 384 | no disponible | MIT | Variante más ligera de la familia E5 |
-| intfloat/multilingual-e5-large | ~560 M | 1024 | no disponible | MIT | Variante mayor de la familia E5 |
+| Modelo | Parametros | Dim | Contexto | Genre-Jaccard@5 | Hebreo top-10 | Licencia |
+|---|---|---|---|---|---|---|
+| cine-embed-e5-enrich-v1 | 278M | 768 | no disponible | 0,310 | 6/12 | MIT |
+| intfloat/multilingual-e5-base (base) | 278M | 768 | 512 (E5 estandar) | 0,257 | 7/12 | MIT |
+| BAAI/bge-m3 | 568M | 1024 | 8192 | 0,274 | 9/12 | MIT |
+| intfloat/multilingual-e5-large | 560M | 1024 | 512 (E5 estandar) | 0,272 | 7/12 | MIT |
+| cine-embed-bge-v1 | no disponible | 768 | no disponible | 0,325 | no aplica (solo inglés) | no disponible |
 
-La comparativa se limita a la familia E5 por ser el linaje directo del modelo; no se dispone de datos de rendimiento comparado (benchmarks) para establecer diferencias cuantitativas con las alternativas.
+El modelo se posiciona como la opción equilibrada de la familia: mejor que su base en similitud de catálogo (+0,054), por encima de gigantes de propósito general con la mitad de parámetros, pero por debajo de cine-embed-bge-v1 en catálogos solo-ingleses y por debajo de cine-embed-mpnet-v1 y bge-m3 en recuperación en hebreo.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en un dominio muy concreto (catálogo cinematográfico); su rendimiento fuera de ese dominio no está documentado y probablemente sea inferior al de su modelo base.
-- No es un modelo generativo: no puede responder preguntas, razonar ni ejecutar tool calling; solo produce embeddings.
-- Riesgo de sesgo heredado del corpus de entrenamiento del modelo base y del dataset de fine-tune, que no se documenta.
-- No se especifica la longitud máxima de contexto ni el truncado aplicado a sinopsis largas; entradas que excedan el límite del tokenizador podrían truncarse silenciosamente.
-- La lista de idiomas no está declarada explícitamente; el soporte multilingüe se asume por herencia del modelo base, sin verificación publicada.
-- La licencia MIT del fine-tune convive con la Apache-2.0 del modelo base; para uso comercial deben respetarse ambas, incluidas las notas de atribución del modelo base.
-- Sin descargas ni validación comunitaria en el momento de la consulta: no hay evidencia pública de calidad en producción más allá de la model card.
-- La plantilla de entrada es rígida: usar un formato distinto al canónico puede degradar la calidad de los embeddings.
-- No se documentan cuantizaciones oficiales ni métricas de latencia/throughput.
+- Requiere las convenciones E5: prefijo `query: ` en consultas y `passage: ` en documentos. Omitirlos degrada la calidad de la recuperación.
+- La recuperación en hebreo queda por detrás de cine-embed-mpnet-v1 dentro de la familia y de BAAI/bge-m3 (cuatro veces mayor) en la sonda publicada; es la opción de equilibrio, no la mejor en hebreo.
+- Las métricas se midieron sobre un único catálogo de demostración de 828 títulos de TMDB con una partición de validación de 80 títulos; el autor advierte que márgenes inferiores a ±0,03 deben tratarse como paridad.
+- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente.
+- Riesgo de alucinación no aplica en el sentido generativo (es un encoder), pero sí existe riesgo de falsos positivos en similitud: títulos con sinopsis parecidas pueden pertenecer a géneros distintos.
+- La licencia MIT permite uso comercial sin restricciones adicionales, pero el modelo base intfloat/multilingual-e5-base es Apache-2.0 y conviene conservar sus avisos.
+- El modelo no genera texto ni razona; no debe emplearse como sustituto de un LLM en tareas conversacionales o de tool calling.
+- La longitud máxima de contexto no está documentada en la información disponible; asumir el límite estándar de la familia E5 (512 tokens) salvo verificación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cine-labs/cine-embed-e5-enrich-v1
-- Repositorio cine-rec-engine: https://github.com/DovBerKaplan/cine-rec-engine
-- Documentación de modelos de cine-rec-engine: https://github.com/DovBerKaplan/cine-rec-engine/blob/main/models/README.md
-- Perfil del autor: https://github.com/DovBerKaplan
 - Modelo base: https://huggingface.co/intfloat/multilingual-e5-base
+- Repositorio del motor: https://github.com/cine-labs/cine-rec-engine
+- Script de evaluación: https://github.com/cine-labs/cine-rec-engine/blob/main/eval/compare_encoders.py
+- BAAI/bge-m3: https://huggingface.co/BAAI/bge-m3
+- intfloat/multilingual-e5-large: https://huggingface.co/intfloat/multilingual-e5-large
+- BAAI/bge-base-en-v1.5: https://huggingface.co/BAAI/bge-base-en-v1.5

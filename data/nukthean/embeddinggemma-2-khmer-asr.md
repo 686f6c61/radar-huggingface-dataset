@@ -2,100 +2,111 @@
 
 ## Resumen
 
-EmbeddingGemma-2 Khmer ASR (Soriya-325M) es un modelo de reconocimiento automático del habla (ASR) especializado en jemer (khmer, `km`), desarrollado por el usuario Nukthean. Combina la torre de audio Conformer de 12 capas de Google EmbeddingGemma-2 (dimensión 1024) con un lector CTC basado en un transformer de 6 capas (d=512, 8 cabezas, 582 unidades de salida). El resultado es un modelo de aproximadamente 324,8 millones de parámetros y 620 MB en safetensors, entrenado exclusivamente para transcribir audio en jemer.
+EmbeddingGemma-2 Khmer ASR es un modelo experimental de reconocimiento automático del habla (ASR) para jemer, desarrollado por el usuario Nukthean sobre la torre de audio Conformer de Google EmbeddingGemma-2. Combina un codificador de audio de 12 capas (d=1024) con un lector CTC basado en Transformer de 6 capas (d=512, 8 cabezas) y un vocabulario de 582 unidades. Con 324,8 millones de parámetros, resuelve la transcripción de audio jemer en texto, una tarea con pocos recursos comparada con el ASR de lenguas mayoritarias.
 
-El modelo resuelve un problema concreto: la escasez de sistemas ASR de calidad para jemer, un idioma de bajos recursos con escritura propia y segmentación léxica compleja. Para ello se apoya en el corpus de 614 horas Digital Divide Data y en dos conjuntos adicionales de dominio conversacional y ministerial. La evaluación reportada alcanza un CER del 3,91 % en dominio y del 15,85 % en el split de test de FLEURS, con un 29,6 % de transcripciones exactas en dominio.
+El modelo es una ejecución temprana conservada para referencia y reproducibilidad. El propio autor indica que la versión recomendada para uso real es Krama Khmer ASR, entrenada sobre 1.568,77 horas y 8 dominios con un vocabulario ortográfico de 3.072 unidades y un rescorer causal de 3 capas. Esta ficha describe el checkpoint aquí publicado, que debe considerarse de investigación.
 
-Es relevante ahora porque demuestra que es posible adaptar una torre de audio preentrenada de un modelo de embeddings a una tarea ASR de un idioma de bajos recursos con hardware modesto (dos T4 en Kaggle), y porque publica métricas detalladas por corpus y split. La licencia Apache 2.0 facilita su uso comercial, aunque la información disponible sobre sesgos, robustez y despliegue en producción es limitada.
+La relevancia actual radica en su enfoque: reutilizar una torre de audio preentrenada de EmbeddingGemma-2 y adaptarla mediante ajuste fino en dos etapas a un idioma de bajos recursos, logrando un CER del 3,91% en el corpus de dominio y del 15,85% en FLEURS (dominio no visto). La licencia Apache 2.0 facilita su reutilización comercial, aunque el estado archivado y los resultados limitados fuera de dominio exigen cautela en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Conformer (torre de audio, 12 capas, d=1024) + transformer CTC Reader (6 capas, d=512, 8 cabezas) |
-| Parametros totales | 324.836.211 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa ventanas de audio; el script trocea en ventanas de 30 s por defecto) |
-| Tipos de cuantizacion | no disponible (se documenta ejecución FP32 en CPU y CUDA en GPU; no se listan cuantizaciones) |
-| Idiomas soportados | jemer (`km`) |
+| Arquitectura | Conformer (torre de audio EmbeddingGemma-2, 12 capas, d=1024) + lector CTC Transformer (6 capas, d=512, 8 cabezas) |
+| Parámetros totales | 324.836.211 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible; procesa audio en ventanas de 30 s con segmentación automática |
+| Tipos de cuantización | no disponible (pesos en safetensors y model.pt; sin variantes GGUF/ONNX publicadas en este repo) |
+| Idiomas soportados | jemer (km) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, ~620 MB) y PyTorch (`model.pt`, ~652 MB) |
+| Formato de pesos | safetensors (~620 MB), model.pt (~652 MB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es híbrida: una torre de audio Conformer de 12 capas y dimensión 1024 procedente de Google EmbeddingGemma-2, seguida de un lector CTC de 6 capas de transformer (d=512, 8 cabezas de atención, vocabulario de salida de 582 unidades). El modelo base es `google/embeddinggemma-2`, del que se reutiliza la torre acústica; el lector CTC se entrena desde cero o se adapta para la tarea de transcripción. El checkpoint publicado corresponde a `soriya-asr-khmer-325m`, con el lector resultante de una mezcla de pesos (alpha = 0,60).
+El modelo sigue un esquema híbrido: un codificador Conformer de 12 capas con dimensión 1024 heredado de google/embeddinggemma-2, seguido de un lector CTC de 6 capas Transformer (d=512, 8 cabezas de atención) que proyecta sobre un vocabulario de 582 unidades. La decodificación es CTC pura, sin modelo de lenguaje externo ni rescorer en este checkpoint.
 
-El entrenamiento se organiza en tres etapas. La primera (Pure Foundation) entrena durante 6.800 pasos, aproximadamente 700 horas de audio, exclusivamente con `Digital-Divide-Data/khmer-speech-dataset`, sin dilución con otros dominios, y descongela las 6 capas superiores del Conformer (6 a 11). La segunda (Joint Multi-Domain Adaptation) añade 1.000 pasos con una mezcla al 50 % de audio conversacional (`sengtha/iany-khmer-voice`) y ministerial (`seanghay/khmer_grkpp_speech`), congela por completo el Conformer (`unfreeze_top_k = 0`) para evitar deriva acústica, aplica VAD por energía con recorte de silencio (250 ms al inicio, 350 ms al final) y verbaliza números en jemer hablado de 0 a 1.000.000.000. La tercera etapa (Reader Weight Souping) interpola linealmente los pesos del lector: 0,40 del modelo base y 0,60 del modelo conjunto, para eliminar borrados en los límites de segmento manteniendo la ortografía conversacional y la fluidez ministerial. El entrenamiento se ejecutó en Kaggle con dos NVIDIA Tesla T4 (15 GB cada una, 30 GB en total) mediante DistributedDataParallel y precisión mixta fp16 con GradScaler.
+El entrenamiento se realizó en dos etapas. La primera (Pure Foundation) consistió en 6.800 pasos sobre aproximadamente 700 horas del corpus Digital-Divide-Data/khmer-speech-dataset, con las 6 capas superiores del Conformer (6-11) descongeladas. La segunda (Joint Multi-Domain Adaptation) añadió 1.000 pasos con una mezcla del 50% de voz conversacional (sengtha/iany-khmer-voice) y 50% de voz ministerial (seanghay/khmer_grkpp_speech), con el Conformer completamente congelado (unfreeze_top_k = 0). El checkpoint seleccionado corresponde al paso 6.800 + 1.000 con un weight soup del lector con alpha = 0,60. No se documenta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Transcripción de voz a texto en jemer a partir de audio de 16 kHz en formatos WAV, MP3, OGG y FLAC.
-- Reconocimiento con CTC, sin necesidad de alineamientos forzados ni decodificador externo de lenguaje en la inferencia documentada.
-- Procesamiento de audio largo mediante troceado automático en ventanas no solapadas (30 s por defecto) para mantener baja latencia y uso de memoria.
-- Verbalización de números en jemer hablado (hasta 1.000.000.000) gracias al preprocesado de la etapa 2.
-- Adaptación a dos dominios adicionales al corpus base: conversacional y ministerial.
-- Ejecución en CPU (FP32) y en GPU CUDA, con detección automática de dispositivo.
-- Normalización de texto jemer mediante `khmernormalizer` y segmentación de palabras con `khmercut` para el cálculo de WER.
-- No se documentan capacidades de tool calling, agentes, visión, audio de entrada distinto de voz ni modo de razonamiento explícito.
+- Transcripción de voz jemer a texto mediante CTC, con entrada de audio a 16 kHz en formatos WAV, MP3, OGG y FLAC.
+- Segmentación automática de audio largo en ventanas no solapadas de 30 segundos para mantener baja latencia y consumo de memoria.
+- Normalización de texto jemer mediante la dependencia khmernormalizer.
+- Evaluación con métricas CER y WER (segmentación con khmercut) y tasa de coincidencia exacta.
+- Ejecución en CPU (FP32) y en GPU NVIDIA (CUDA).
+- No soporta tool calling, function calling, agentes, visión, audio generativo ni modo de razonamiento.
+- Capacidad multilingüe limitada al jemer; no se documenta soporte de otras lenguas.
 
 ## Casos de uso
 
-- Transcripción de archivos de audio de dominio cultural y divulgativo: el modelo rinde con un CER del 3,91 % sobre el corpus Digital Divide Data, por lo que es adecuado para digitalizar y buscar contenido hablado de temática cultural en jemer.
-- Subtitulado y documentación de reuniones ministeriales: la etapa 2 incorpora el corpus `seanghay/khmer_grkpp_speech` con congelación acústica, lo que permite transcribir audio administrativo formal manteniendo la terminología y la verbalización de cifras.
-- Atención al cliente en jemer: la mezcla con audio conversacional (`sengtha/iany-khmer-voice`) hace que el modelo sea utilizable para transcribir llamadas y chats de voz en centros de soporte, con troceado de 30 s para llamadas largas.
-- Generación de corpus etiquetados para entrenar otros modelos: con un 29,6 % de transcripciones exactas y un CER medio del 3,96 % en dominio, sirve como anotador automático de grandes volúmenes de audio jemer antes de una revisión humana.
-- Investigación en ASR de bajos recursos: el modelo documenta con detalle las etapas de entrenamiento, el congelado de capas y la mezcla de pesos, lo que lo convierte en una referencia reproducible para experimentos con Conformer y CTC en idiomas con pocos datos.
-- Despliegue en entornos con hardware modesto: con 324,8 M de parámetros y 620 MB en safetensors, puede ejecutarse en CPU o en una GPU de consumo; el autor lo probó en una AMD RX 6700 XT de 12 GB y en un Intel i5-13400F.
-- Evaluación comparativa de robustez fuera de dominio: el modelo publica resultados completos en FLEURS (`test`, `validation`, `train` y agregado), lo que permite usarlo como línea base en estudios de generalización entre dominios para jemer.
+- Transcripción de archivos de audio históricos o culturales: el modelo alcanza un CER del 3,91% sobre el corpus Digital-Divide-Data, por lo que es adecuado para digitalizar grabaciones de dominio cultural jemer con revisión humana posterior.
+- Subtitulado de material audiovisual en jemer: la segmentación automática en ventanas de 30 segundos permite procesar vídeos largos sin intervención manual, generando transcripciones base para subtítulos.
+- Investigación en ASR de bajos recursos: sirve como referencia reproducible de ajuste fino de una torre Conformer preentrenada sobre un idioma con pocos datos, útil para experimentos comparativos.
+- Prototipado de asistentes de voz en jemer: al ejecutarse en CPU en FP32, permite integrar la transcripción en entornos sin GPU para pruebas de concepto.
+- Análisis de llamadas o entrevistas conversacionales: la etapa 2 incluyó voz conversacional (iany-khmer-voice), lo que aporta cierta robustez en habla espontánea, aunque con las limitaciones de un checkpoint archivado.
+- Extracción de texto para indexación y búsqueda: las transcripciones pueden alimentar motores de búsqueda o sistemas de gestión documental en jemer, con un paso de corrección posterior dado el 29,6% de coincidencia exacta en dominio.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card:
+Evaluación sobre Digital-Divide-Data/khmer-speech-dataset (3.648 clips, 8,60 h, 12 hablantes, semilla 42):
 
-| Corpus / split | Clips | Duración | CER | WER (`khmercut`) | Exact match |
-|---|---:|---:|---:|---:|---:|
-| Digital Divide Data (estratificado, 12 hablantes, seed 42) | 3.648 | 8,60 h | 3,91 % (media 3,96 %, mediana 2,14 %) | 10,31 % | 29,6 % |
-| FLEURS `test` | 771 | 3,15 h | 15,85 % (IC 95 %: 15,01–16,67 %) | 29,28 % | 3,2 % |
-| FLEURS `validation` | 326 | 1,29 h | 16,06 % (IC 95 %: 14,55–17,66 %) | 30,58 % | 3,1 % |
-| FLEURS `train` | 1.675 | 7,10 h | 14,51 % (IC 95 %: 13,87–15,19 %) | 25,42 % | 4,7 % |
-| FLEURS agregado | 2.772 | 11,54 h | 15,06 % (IC 95 %: 14,60–15,56 %) | 27,10 % | 4,1 % |
+| Métrica | Resultado |
+|---|---|
+| CER (corpus) | 3,91% |
+| CER (media) | 3,96% |
+| CER (mediana) | 2,14% |
+| WER (khmercut) | 10,31% |
+| Coincidencia exacta | 29,6% |
 
-El autor señala que el WER en FLEURS está inflado por nombres propios extranjeros y términos latinos que `khmercut` segmenta de forma inconsistente, y que el CER es la métrica fiable para jemer en ese corpus. No se han publicado comparaciones con otros modelos ASR de jemer en la información disponible.
+Evaluación sobre google/fleurs km_kh (dominio no visto):
+
+| Split | Clips | Duración | CER | IC 95% | WER (khmercut) | Coincidencia exacta |
+|---|---|---|---|---|---|---|
+| test | 771 | 3,15 h | 15,85% | 15,01 – 16,67% | 29,28% | 3,2% |
+| validation | 326 | 1,29 h | 16,06% | 14,55 – 17,66% | 30,58% | 3,1% |
+| train | 1.675 | 7,10 h | 14,51% | 13,87 – 15,19% | 25,42% | 4,7% |
+| all | 2.772 | 11,54 h | 15,06% | 14,60 – 15,56% | 27,10% | 4,1% |
+
+El autor señala que el CER es la métrica fiable en jemer para FLEURS, ya que khmercut segmenta de forma inconsistente nombres propios extranjeros y términos latinos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint ocupa 620 MB en safetensors y 652 MB en `model.pt`, por lo que la huella en memoria es reducida.
-- GPU recomendadas: no se especifican; el autor entrenó con 2× NVIDIA Tesla T4 (15 GB cada una) y probó la inferencia en una AMD Radeon RX 6700 XT de 12 GB.
-- Cabe en GPU de consumo: sí, según la prueba del autor en una RX 6700 XT de 12 GB; también se documenta ejecución en CPU (FP32) con un Intel Core i5-13400F y 32 GB de RAM.
-- Opciones de despliegue: el repositorio proporciona el script `soriya_asr.py` con las funciones `load_model` y `transcribe`, basado en PyTorch, `soundfile`, `soxr`, `khmernormalizer`, `transformers` y `huggingface_hub`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 1,3 GB en FP32 (324,8 M de parámetros) y unos 0,7 GB en bf16; el checkpoint ocupa ~620 MB en safetensors.
+- GPU recomendadas: cualquier GPU NVIDIA con al menos 2 GB de VRAM; A100 o H100 no son necesarias pero funcionan. Una RTX 4090 ejecuta el modelo con holgura.
+- Cabe en GPU de consumo: sí, en cualquier tarjeta con 2 GB o más (GTX 1650, RTX 3050, RTX 4060, etc.).
+- Opciones de despliegue: el repositorio proporciona el script embeddinggemma_asr.py con funciones load_model y transcribe; requiere torch, soundfile, soxr, khmernormalizer, transformers, huggingface_hub y safetensors. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos ASR comparables para jemer en la información proporcionada, por lo que la comparativa cuantitativa no está disponible. A modo de referencia estructural:
-
-| Modelo | Parámetros | Contexto | CER en dominio | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / audio | CER (FLEURS km) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Soriya-325M (este modelo) | 324,8 M | no disponible | 3,91 % (Digital Divide Data) | Apache 2.0 | Hugging Face |
-| Alternativas ASR para jemer | no disponible | no disponible | no disponible | no disponible | no disponible |
+| EmbeddingGemma-2 Khmer ASR (este) | 324,8 M | ventanas de 30 s | 15,85% (test) | Apache 2.0 | Hugging Face (archivado) |
+| Krama Khmer ASR | no disponible (658,2 MiB bf16) | no disponible | no disponible | no disponible | Hugging Face (recomendado por el autor) |
+| Krama Khmer ASR ONNX INT8 | no disponible (358,3 MiB) | no disponible | no disponible | no disponible | Hugging Face (CPU sin PyTorch) |
+
+No se dispone de datos de benchmarks de modelos de terceros para una comparación cuantitativa rigurosa en jemer.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta jemer (`km`); no se documenta multilingüismo ni cambio de idioma dentro de una misma grabación.
-- El rendimiento cae de forma notable fuera de dominio: el CER pasa del 3,91 % en Digital Divide Data al 15,85 % en el test de FLEURS, y el exact match baja del 29,6 % al 3,2 %.
-- El WER medido con `khmercut` es sensible a la segmentación y se infla con nombres propios extranjeros y términos latinos; el autor recomienda usar CER como métrica principal.
-- No se documentan evaluaciones de sesgo por hablante, género, edad, dialecto o acento; el corpus de evaluación en dominio cubre 12 hablantes, lo que limita la representatividad.
-- Riesgo de alucinación y de borrados en los límites de segmento: la etapa 3 (weight soup) se aplicó precisamente para mitigar borrados, pero no se publican métricas específicas de inserción o sustitución.
-- El troceado en ventanas de 30 s puede cortar palabras en las fronteras de cada ventana; no se documenta solapamiento entre ventanas.
-- La licencia Apache 2.0 permite uso comercial, pero no se especifican restricciones adicionales sobre los corpus de entrenamiento ni sobre los datos de terceros utilizados.
-- No se documentan cuantizaciones (GGUF, AWQ, GPTQ) ni soporte en motores de inferencia de alto rendimiento, lo que limita el despliegue a gran escala.
-- El modelo se creó y actualizó el 9 de noviembre de 2026 y cuenta con 19 descargas y 1 like, por lo que su validación por la comunidad es todavía muy limitada.
+- Checkpoint archivado y experimental: el autor recomienda usar Krama Khmer ASR para aplicaciones reales.
+- Degradación fuera de dominio: el CER sube del 3,91% en dominio al 15,85% en FLEURS, y la coincidencia exacta cae del 29,6% al 3,2%.
+- WER poco fiable en FLEURS por la segmentación inconsistente de khmercut con nombres extranjeros.
+- Solo soporta jemer; no hay capacidades multilingües documentadas.
+- Sin rescorer ni modelo de lenguaje externo, lo que limita la corrección de errores en decodificación CTC.
+- Riesgo de alucinación y errores en nombres propios, términos técnicos y audio con ruido o acentos no representados en los datos de entrenamiento.
+- Sesgos potenciales derivados de los corpus de entrenamiento (predominio de voz cultural y ministerial), no documentados por el autor.
+- Licencia Apache 2.0 permite uso comercial, pero el estado archivado y la falta de garantías de rendimiento desaconsejan su uso en producción sin evaluación propia.
+- No se documentan cuantizaciones ni formatos optimizados en este repositorio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Nukthean/embeddinggemma-2-khmer-asr
 - Modelo base: https://huggingface.co/google/embeddinggemma-2
-- Corpus Digital Divide Data: https://huggingface.co/datasets/Digital-Divide-Data/khmer-speech-dataset
-- Corpus conversacional: https://huggingface.co/datasets/sengtha/iany-khmer-voice
-- Corpus ministerial: https://huggingface.co/datasets/seanghay/khmer_grkpp_speech
-- FLEURS (jemer): https://huggingface.co/datasets/google/fleurs
+- Versión recomendada (PyTorch): https://huggingface.co/Nukthean/krama-asr-khmer
+- Versión recomendada (ONNX INT8): https://huggingface.co/Nukthean/krama-asr-khmer-onnx
+- Demo en navegador: https://huggingface.co/spaces/Nukthean/krama-asr-khmer-demo
+- Dataset Digital-Divide-Data/khmer-speech-dataset: https://huggingface.co/datasets/Digital-Divide-Data/khmer-speech-dataset
+- Dataset sengtha/iany-khmer-voice: https://huggingface.co/datasets/sengtha/iany-khmer-voice
+- Dataset seanghay/khmer_grkpp_speech: https://huggingface.co/datasets/seanghay/khmer_grkpp_speech
+- Dataset google/fleurs: https://huggingface.co/datasets/google/fleurs

@@ -2,58 +2,55 @@
 
 ## Resumen
 
-Canora French es un modelo de sintesis de voz (text-to-speech) en frances desarrollado por EmpirioLabs. Se trata de un fine-tuning de hexgrad/Kokoro-82M, un modelo TTS de 82 millones de parametros, y hereda por tanto su arquitectura y su tamano reducido. El modelo ofrece dos voces: `camille` (femenina) y `louis` (masculina), y se distribuye con pesos ONNX en precision completa, media precision e int8 para ONNX Runtime y transformers.js, ademas de cargarse con el paquete estandar `kokoro` de Python.
+Canora French es un modelo de síntesis de voz (text-to-speech) en francés desarrollado por EmpirioLabs. Se trata de un fine-tuning de hexgrad/Kokoro-82M, el conocido modelo TTS de 82 millones de parámetros, adaptado específicamente al idioma francés con dos voces integradas: `camille` (femenina) y `louis` (masculina). El modelo mantiene la arquitectura y el tamaño del modelo base, lo que le permite cargarse con el paquete estándar `kokoro` de Python y ejecutarse con la misma velocidad que Kokoro-82M.
 
-El modelo resuelve el problema de la sintesis de voz en frances con una calidad competitiva frente a las voces Piper y la voz francesa original de Kokoro-82M (`ff_siwis`). Segun las mediciones del autor sobre 200 frases no vistas, Canora French alcanza un WER de 5,34% (`louis`) y 6,21% (`camille`), frente al 6,11% de `ff_siwis`, y mejora la naturalidad estimada (UTMOS) de todas las alternativas comparadas. Su licencia Apache 2.0 permite uso comercial sin restricciones.
+El modelo resuelve el problema de la síntesis de voz en francés de calidad con licencia permisiva: ofrece una inteligibilidad (WER de 5,34% a 6,21%) y una naturalidad (UTMOS de 3,98 a 4,10) superiores a todas las voces Piper en francés evaluadas y a la propia voz francesa de Kokoro-82M (`ff_siwis`). Incluye un módulo de conversión de texto a fonemas específico para francés que maneja correctamente números, fechas, horas y precios tal como los pronuncia un hablante nativo.
 
-La relevancia actual del modelo reside en su relacion calidad/tamano: con 82 millones de parametros y un fichero int8 de 115 MB, ofrece una alternativa ligera y desplegable en entornos con recursos limitados (navegador via transformers.js, CPU, dispositivos embebidos) para una de las lenguas con menos cobertura de voces TTS de alta calidad.
+Su relevancia actual radica en que combina un tamaño muy reducido (82 millones de parámetros, archivo ONNX int8 de 115 MB), licencia Apache 2.0 para uso comercial y pesos en formato ONNX en precisión completa, media e int8, lo que facilita el despliegue tanto en servidor con ONNX Runtime como en navegador mediante transformers.js.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Kokoro-82M (fine-tuning); no se detalla la arquitectura interna en la informacion disponible |
-| Parametros totales | 82 millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | ONNX en precision completa, media precision (fp16) e int8 |
-| Idiomas soportados | Frances (fr) |
+| Arquitectura | Kokoro-82M (modelo TTS basado en StyleTTS 2, según el tag `style_text_to_speech_2`) |
+| Parámetros totales | 82 millones |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | Precisión completa, media precisión (half) e int8 (ONNX); PyTorch nativo |
+| Idiomas soportados | Francés (fr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (paquete `kokoro`) y ONNX (full, fp16, int8) |
-| Voces | `camille` (femenina), `louis` (masculina) |
-| Tamano del repositorio | 0,9 GB |
-| Dependencia externa | `espeak-ng` (para el modulo texto-a-fonema) |
+| Formato de pesos | PyTorch (paquete `kokoro`) y ONNX (full, half, int8) |
 
 ## Arquitectura y entrenamiento
 
-Canora French es un fine-tuning de hexgrad/Kokoro-82M, un modelo TTS de 82 millones de parametros. La informacion proporcionada no detalla la arquitectura interna de Kokoro-82M (tipo de decoder, encoder de fonemas, etc.), por lo que este dato se considera no disponible. El modelo se carga con el paquete estandar `kokoro` de Python y requiere un modulo texto-a-fonema de un solo fichero incluido en el repositorio, que invoca el programa externo `espeak-ng`.
+Canora French es un fine-tuning de hexgrad/Kokoro-82M, un modelo de síntesis de voz de 82 millones de parámetros etiquetado en Hugging Face con el tag `style_text_to_speech_2`, lo que lo vincula a la familia StyleTTS 2. El modelo conserva la arquitectura del base, de modo que su rendimiento computacional coincide con el de Kokoro-82M en la misma máquina. La inferencia se realiza mediante el paquete estándar `kokoro` de Python, complementado con un módulo de conversión de texto a fonemas de un solo archivo incluido en el repositorio, que invoca a `espeak-ng`.
 
-No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. El autor si documenta el proceso de evaluacion: 200 frases francesas no vistas, transcritas con `openai/whisper-large-v3` para calcular WER, y UTMOS como estimacion automatica de naturalidad. La innovacion destacable es el tratamiento de numeros, fechas, horas y precios, que se leen como lo haria un hablante nativo de frances.
+No se dispone en la información proporcionada de detalles sobre el volumen de datos de entrenamiento, la composición del dataset, ni sobre si se emplearon técnicas de RLHF o DPO (poco habituales en TTS). La model card sí documenta la evaluación del modelo sobre 200 frases francesas no vistas durante el entrenamiento, con transcripción automática mediante `openai/whisper-large-v3` para calcular el WER y estimación automática de naturalidad mediante UTMOS. Una innovación destacable es el tratamiento específico de números, fechas, horas y precios, que se leen como lo haría un hablante francés nativo, algo que suele fallar en sistemas TTS genéricos.
 
 ## Capacidades
 
-- Sintesis de voz en frances con dos voces: `camille` (femenina) y `louis` (masculina).
-- Lectura correcta de numeros, fechas, horas y precios segun la convencion del frances hablado (por ejemplo, "14 h 35", "3,50 €").
-- Salida de audio de alta inteligibilidad: WER de 5,34% a 6,21% sobre 200 frases no vistas.
-- Naturalidad estimada superior a las voces Piper y a Kokoro-82M `ff_siwis` (UTMOS 4,10 y 3,98 frente a 3,73 de la mejor alternativa).
-- Identificacion de idioma como frances con probabilidad media de 0,99 o superior segun `openai/whisper-large-v3`.
-- Inferencia en PyTorch y en ONNX Runtime (full, fp16, int8).
-- Compatibilidad con transformers.js para ejecucion en navegador.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision ni audio de entrada; es exclusivamente un modelo TTS.
+- Síntesis de voz en francés con dos voces: `camille` (femenina) y `louis` (masculina).
+- Lectura correcta de números, fechas, horas y precios según la convención oral francesa (por ejemplo, "14 h 35", "3,50 €").
+- Salida de audio de alta inteligibilidad (WER de 5,34% a 6,21%) y naturalidad estimada alta (UTMOS de 3,98 a 4,10).
+- Identificación como francés nativo por parte de `whisper-large-v3` con probabilidad media de 1,00 en ambas voces.
+- Ejecución en el paquete estándar `kokoro` de Python, sin modificaciones.
+- Exportación a ONNX en precisión completa, media e int8, compatible con ONNX Runtime y transformers.js.
+- No soporta tool calling, function calling, razonamiento multi-paso ni otras capacidades de modelos de lenguaje: es exclusivamente un modelo TTS.
+- Capacidad multilingüe limitada al francés; no se documentan otros idiomas.
 
 ## Casos de uso
 
-- **Lectura de noticias y boletines en frances**: el modelo convierte articulos en audio con pronunciacion nativa de cifras y fechas, adecuado para podcasts automatizados o servicios de accesibilidad, gracias a su tratamiento especifico de numeros y horas.
-- **Asistentes de voz para atencion al cliente**: con dos voces diferenciadas (`camille` y `louis`) se pueden asignar locutores distintos a flujos o marcas; el modelo int8 de 115 MB permite desplegarlo en servidores modestos con ONNX Runtime.
-- **Sintesis en el navegador con transformers.js**: integracion en aplicaciones web para lectura de contenido sin enviar texto a un servidor, usando los pesos ONNX int8 y aprovechando la velocidad de 5,9x tiempo real medida en CPU.
-- **Audiolibros y contenido educativo**: generacion de narraciones en frances con naturalidad estimada alta (UTMOS 4,10), apta para material didactico o lectura asistida.
-- **Sistemas de anuncios y megafonia**: lectura de horarios, precios y avisos en estaciones o comercios, donde la correcta verbalizacion de "14 h 35" o "3,50 €" es critica.
-- **Prototipado rapido de productos de voz**: al cargarse con el paquete estandar `kokoro` y requerir solo `espeak-ng`, permite validar una idea de producto TTS en frances en pocas lineas de codigo.
-- **Accesibilidad web**: conversion de texto a voz para usuarios con discapacidad visual en sitios en frances, ejecutable en el cliente con transformers.js.
+- Audiolibros y narración en francés: con dos voces diferenciadas, el modelo permite generar narraciones largas alternando `camille` y `louis` para diálogos o secciones, con una velocidad de 5,0x a 5,9x tiempo real que hace viable procesar horas de texto en minutos.
+- Asistentes de voz y atención al cliente en francés: el modelo puede sintetizar respuestas dinámicas en tiempo real gracias a su reducido tamaño y a la velocidad de inferencia, integrándose en pipelines de telefonía o chat de voz.
+- Lectura de datos estructurados: su tratamiento correcto de números, fechas, horas y precios lo hace adecuado para sistemas que leen horarios de transporte, precios de productos o informes financieros en francés.
+- Síntesis en navegador sin servidor: los pesos ONNX int8 (115 MB) permiten ejecutar el modelo del lado del cliente mediante transformers.js, habilitando aplicaciones web de accesibilidad o lectura de contenido sin infraestructura de backend.
+- Sistemas de accesibilidad para personas con discapacidad visual: el modelo puede convertir contenido web o documentos en audio francés de forma local y con licencia Apache 2.0, sin costes de API.
+- Generación de contenido multimedia y vídeo: para doblaje automatizado o generación de pistas de voz en francés en pipelines de producción de vídeo, con dos voces disponibles para variedad.
+- Prototipado rápido de productos de voz: el tamaño reducido y la compatibilidad con el paquete `kokoro` permiten integrar el modelo en entornos de desarrollo con recursos limitados, incluidos portátiles sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por EmpirioLabs el 2026-11-23 sobre 200 frases francesas no vistas. WER mas bajo es mejor; UTMOS (escala 1-5) mas alto es mejor.
+Resultados medidos por EmpirioLabs el 2026-11-23 sobre 200 frases francesas no vistas, con transcripción mediante `openai/whisper-large-v3` y naturalidad estimada con UTMOS (escala 1 a 5):
 
 | Sistema | WER | UTMOS |
 |---|---:|---:|
@@ -68,47 +65,48 @@ Resultados medidos por EmpirioLabs el 2026-11-23 sobre 200 frases francesas no v
 | Piper `fr_FR-mls_1840-low` | 19,11% | 2,95 |
 | Piper `fr_FR-mls-medium` | 31,66% | 3,07 |
 
-En la version int8, `camille` obtiene 6,84% WER y UTMOS 2,92; `louis` obtiene 5,57% WER y UTMOS 3,33 sobre las mismas frases.
+Resultados con el archivo ONNX int8 sobre las mismas frases: `camille` 6,84% WER y UTMOS 2,92; `louis` 5,57% WER y UTMOS 3,33.
 
-Velocidad medida sobre 60 frases en 4 hilos de un AMD EPYC 9534 (segundos de audio por segundo de computo): PyTorch 5,0x tiempo real, ONNX precision completa 5,0x, ONNX int8 5,9x.
+Velocidad medida sobre 60 frases con 4 hilos de un AMD EPYC 9534 (segundos de audio por segundo de cómputo): PyTorch 5,0x tiempo real, ONNX precisión completa 5,0x, ONNX int8 5,9x.
+
+Identificación de idioma (probabilidad media de francés según `whisper-large-v3`): `camille` 1,00, `louis` 1,00; el resto de voces entre 0,98 y 1,00.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: al tratarse de un modelo de 82 millones de parametros, la huella es minima; el fichero ONNX int8 ocupa 115 MB. No se proporcionan cifras exactas de VRAM en la informacion disponible.
-- **GPU recomendadas**: no se especifican en la informacion disponible. Por tamano, el modelo es apto para cualquier GPU consumer moderna; la evaluacion publicada se realizo en CPU (AMD EPYC 9534).
-- **Consumer GPU**: cabe holgadamente en cualquier GPU consumer (RTX 4090, RTX 3060, etc.) e incluso en CPU, dado su tamano.
-- **Opciones de despliegue**: paquete `kokoro` de Python con PyTorch, ONNX Runtime (full, fp16, int8) y transformers.js en navegador. Requiere `espeak-ng` instalado en el sistema.
-- **Latencia y throughput**: 5,0x tiempo real en PyTorch, 5,0x en ONNX full precision y 5,9x en ONNX int8 sobre 4 hilos de un AMD EPYC 9534. El rendimiento depende del procesador y del numero de hilos.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 82 millones de parámetros, el modelo en precisión completa ocupa aproximadamente 330 MB en memoria, y el archivo ONNX int8 es de 115 MB.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer moderna es suficiente. El modelo puede ejecutarse en CPU sin problema.
+- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en CPU y en navegador.
+- Opciones de despliegue: paquete `kokoro` de Python con PyTorch, ONNX Runtime (precisión completa, media o int8) y transformers.js para navegador. Requiere `espeak-ng` instalado para el módulo de texto a fonemas.
+- Latencia y throughput: 5,0x tiempo real con PyTorch y ONNX full, 5,9x con ONNX int8, medidos en un AMD EPYC 9534 con 4 hilos. El rendimiento depende del procesador y del número de hilos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | WER (fr) | UTMOS | Licencia | Formato |
+| Modelo | Parámetros | Idiomas | WER (francés) | UTMOS | Licencia | Formato |
 |---|---|---:|---:|---:|---|---|
-| Canora French `louis` | 82 M | fr | 5,34% | 3,98 | Apache 2.0 | PyTorch, ONNX |
-| Canora French `camille` | 82 M | fr | 6,21% | 4,10 | Apache 2.0 | PyTorch, ONNX |
-| Kokoro-82M `ff_siwis` | 82 M | fr | 6,11% | 3,73 | Apache 2.0 | PyTorch, ONNX |
-| Piper `fr_FR-siwis-medium` | no disponible | fr | 6,48% | 3,49 | no disponible | no disponible |
-| Piper `fr_FR-tom-medium` | no disponible | fr | 6,79% | 2,95 | no disponible | no disponible |
+| Canora French | 82 M | fr | 5,34–6,21% | 3,98–4,10 | Apache 2.0 | PyTorch, ONNX |
+| Kokoro-82M (`ff_siwis`) | 82 M | múltiples | 6,11% | 3,73 | Apache 2.0 | PyTorch, ONNX |
+| Piper `fr_FR-siwis-medium` | no disponible | fr | 6,48% | 3,49 | MIT (Piper) | ONNX |
+| Piper `fr_FR-tom-medium` | no disponible | fr | 6,79% | 2,95 | MIT (Piper) | ONNX |
 
-Canora French mejora la naturalidad (UTMOS) de todas las alternativas comparadas y ofrece un WER comparable o mejor que las mejores voces Piper y que `ff_siwis`, con la ventaja anadida de dos voces y licencia Apache 2.0.
+Canora French mejora la naturalidad (UTMOS) respecto a todas las alternativas evaluadas y ofrece una inteligibilidad comparable o superior a las mejores voces Piper y a la voz francesa de Kokoro-82M, manteniendo el mismo tamaño y licencia permisiva que el modelo base.
 
 ## Limitaciones y advertencias
 
-- Solo soporta frances; no se documentan otras lenguas.
-- Solo dispone de dos voces (`camille` y `louis`); no se documenta clonacion de voz ni control de estilo.
-- Requiere `espeak-ng` instalado como dependencia externa para el modulo texto-a-fonema.
-- La cuantizacion int8 degrada la naturalidad de forma apreciable: UTMOS cae de 4,10 a 2,92 en `camille` y de 3,98 a 3,33 en `louis`, y el WER de `camille` sube de 6,21% a 6,84%.
-- No se documentan sesgos especificos del modelo; al ser un TTS, el riesgo principal es la pronunciacion incorrecta de terminos extranjeros o nombres propios no cubiertos por el modulo texto-a-fonema.
-- No aplica el riesgo de alucinacion de contenido en el sentido de los LLM, pero si puede producir lecturas erroneas de cifras o abreviaturas fuera de los patrones cubiertos.
-- Los resultados de benchmarks proceden del propio autor (EmpirioLabs) y no de una evaluacion independiente.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de `espeak-ng` y del modelo base Kokoro-82M en el contexto de despliegue.
+- Solo soporta francés; no se documentan capacidades en otros idiomas.
+- Solo dispone de dos voces (`camille` y `louis`); no hay control de estilo, emoción ni velocidad documentado en la información disponible.
+- La cuantización int8 degrada la naturalidad de forma notable: UTMOS baja de 4,10 a 2,92 en `camille` y de 3,98 a 3,33 en `louis`, aunque el WER se mantiene razonable.
+- Los benchmarks proceden del propio desarrollador (EmpirioLabs) y se basan en métricas automáticas (WER con Whisper y UTMOS), no en evaluaciones humanas.
+- No se documentan sesgos conocidos ni riesgos de alucinación específicos; como modelo TTS, el riesgo principal es la pronunciación incorrecta de términos no cubiertos por el módulo de texto a fonemas.
+- Requiere `espeak-ng` instalado en el sistema para el módulo de conversión de texto a fonemas.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Kokoro-82M y de las dependencias (`espeak-ng`).
+- No se dispone de información sobre el dataset de entrenamiento, lo que limita la evaluación de posibles sesgos de pronunciación o cobertura léxica.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/empiriolabsai/canora-french
 - Modelo base Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/empiriolabsai/canora-text-to-speech
 - Web de EmpirioLabs: https://empiriolabs.ai
-- Todos los modelos de EmpirioLabs: https://huggingface.co/empiriolabsai
 - Plataforma de EmpirioLabs: https://platform.empiriolabs.ai
+- Todos los modelos de EmpirioLabs: https://huggingface.co/empiriolabsai
 - Discord de EmpirioLabs: https://discord.gg/bM52azW4ZD
-- Resultados (imagen): https://media.empiriolabs.ai/assets/hf/canora-french/v1/results.png

@@ -51,6 +51,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Blender 5.1 Python Script Generation",
+      "dataset": "Local Blender 5.1 Workflow Suite (28 Tasks)",
+      "metric": "Headless Blender 5.1 Execution Pass Rate (25/28)",
+      "value": 89.29
+    },
+    {
+      "task": "Legacy Single-Object Blender 5.1 Script Generation",
+      "dataset": "Local Legacy Single-Object Suite (v3, 12 Tasks)",
+      "metric": "Headless Blender 5.1 Execution Pass Rate (8/12)",
+      "value": 66.67
+    }
+  ],
   "sources": []
 }

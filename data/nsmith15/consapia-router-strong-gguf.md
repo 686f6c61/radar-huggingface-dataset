@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Consapia router (strong) es un ajuste fino (fine-tune) del modelo microsoft/Phi-4-mini-instruct, publicado por el usuario Nsmith15 en Hugging Face. Su funcion especifica es actuar como enrutador de preguntas: recibe una unica pregunta de entrada y la transforma en un plan JSON compuesto por entre 2 y 6 subtareas tipadas. No es, por tanto, un modelo de proposito general, sino un componente especializado dentro de una arquitectura mayor denominada Consapia, orientada a descomponer consultas complejas en pasos ejecutables por otros modelos o herramientas.
+Consapia router (strong) es un modelo de lenguaje especializado en enrutamiento de consultas, desarrollado por Nsmith15 y publicado en Hugging Face bajo licencia MIT. Se trata de un ajuste fino (fine-tuning) del modelo microsoft/Phi-4-mini-instruct, un transformer denso de aproximadamente 3.836 millones de parametros, distribuido exclusivamente en formato GGUF cuantizado Q4_K_M con calibracion mediante importance matrix (imatrix) para uso con llama.cpp y wllama.
 
-El modelo base, Phi-4-mini-instruct de Microsoft, es un transformer denso de aproximadamente 3.800 millones de parametros, disenado originalmente para instrucciones conversacionales. Consapia router hereda esa base y anade un comportamiento de salida estructurada en JSON. El repositorio distribuido contiene unicamente pesos en formato GGUF, cuantizados en Q4_K_M con calibracion mediante importance matrix (imatrix), lo que reduce el peso a unos 2,5 GB y lo hace apto para inferencia en CPU o GPU de gama media mediante llama.cpp y wllama.
+La funcion del modelo es concreta y acotada: recibe una pregunta del usuario y la transforma en un plan JSON compuesto por entre 2 y 6 subtareas tipadas. Es, por tanto, un componente de orquestacion pensado para encadenarse con otros modelos o agentes dentro de una arquitectura mayor, no un modelo de proposito general. Esta especializacion lo aleja de los benchmarks clasicos de conocimiento y lo acerca a tareas de descomposicion y planificacion.
 
-La relevancia de este modelo radica en su enfoque: en lugar de competir como modelo generalista, se posiciona como una pieza de orquestacion ligera que puede ejecutarse localmente o en entornos con recursos limitados. El repositorio esta dividido en partes de 512 MB para facilitar su carga en wllama (implementacion de llama.cpp en WebAssembly), lo que sugiere un uso previsto en navegador o en entornos edge. La licencia es MIT, lo que facilita su integracion comercial, si bien el autor remite a los terminos del modelo base en los archivos LICENSE y NOTICE.
+Su relevancia actual radica en dos factores: por un lado, el tamano reducido (unos 5 GB de repositorio en Q4_K_M) permite desplegarlo en entornos con recursos limitados o incluso en el navegador via wllama; por otro, la fragmentacion del GGUF en partes de 64 MB facilita la descarga paralela desde clientes web. No obstante, la informacion publica disponible es muy escasa: no hay datos de benchmarks, idiomas declarados ni detalles sobre el dataset de ajuste.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de microsoft/Phi-4-mini-instruct) |
-| Parametros totales | 3.836.021.856 (aprox. 3,8 mil millones) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Q4_K_M con importance matrix (imatrix) |
+| Arquitectura | Transformer denso (derivado de microsoft/Phi-4-mini-instruct) |
+| Parametros totales | 3.836.021.856 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M con importance matrix (imatrix); unica cuantizacion publicada |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (dividido en partes de 512 MB, con manifiesto consapia-gguf.json) |
+| Formato de pesos | GGUF (dividido en partes de 64 MB, indexadas en `consapia-gguf.json`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Phi-4-mini-instruct, un transformer denso de aproximadamente 3,8 mil millones de parametros. El autor no detalla en la model card la composicion del dataset de ajuste fino, el numero de tokens utilizados ni si se emplearon tecnicas de RLHF o DPO. Lo unico que se especifica es que el ajuste convierte una pregunta en un plan JSON de 2 a 6 subtareas tipadas, lo que implica un entrenamiento supervisado orientado a la generacion de salida estructurada.
+El modelo hereda la arquitectura de microsoft/Phi-4-mini-instruct, un transformer denso de aproximadamente 3.800 millones de parametros. Sobre esa base se ha realizado un ajuste fino orientado a una tarea especifica: la conversion de una unica pregunta en un plan estructurado en JSON con entre 2 y 6 subtareas tipadas. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset de ajuste, ni si se emplearon tecnicas de RLHF o DPO.
 
-La innovacion tecnica destacable no reside en la arquitectura, sino en el proceso de cuantizacion y empaquetado: se emplea Q4_K_M calibrado con importance matrix para preservar la calidad de los pesos mas relevantes, y el resultado se fragmenta en partes de 512 MB acompanadas de un manifiesto `consapia-gguf.json` que indica al runtime que partes cargar. Este diseno esta pensado explicitamente para wllama, lo que apunta a despliegues en navegador o entornos WebAssembly con restricciones de memoria y de tamano de fichero. No se dispone de informacion sobre tecnicas adicionales como decodificacion especulativa o atencion lineal.
+La innovacion tecnica destacable no esta en la arquitectura sino en el formato de distribucion: los pesos GGUF se han cuantizado a Q4_K_M con calibracion por importance matrix y se han troceado en partes de 64 MB, de modo que un cliente web (wllama) pueda lanzar descargas paralelas y reducir la latencia de carga. El repositorio incluye un fichero `consapia-gguf.json` que enumera todas las partes necesarias para reconstruir el modelo. No se documentan innovaciones en atencion, decodificacion especulativa ni esquemas hibridos.
 
 ## Capacidades
 
-- Generacion de planes JSON estructurados: transforma una pregunta en 2-6 subtareas tipadas, que es su funcion principal y practicamente exclusiva.
-- Razonamiento de descomposicion: interpreta la intencion de la consulta para segmentarla en pasos logicos.
-- Salida estructurada: el formato JSON permite su consumo directo por parte de orquestadores y pipelines automatizados.
-- Ejecucion local: al estar en GGUF Q4_K_M, puede correr en CPU y en GPUs de consumo.
-- Integracion en wllama: el fraccionamiento en partes de 512 MB facilita su carga en entornos WebAssembly.
-- Soporte de tool calling: no disponible de forma explicita en la informacion proporcionada; su salida JSON puede interpretarse como especificacion de tareas, pero no se documenta un protocolo de function calling.
-- Capacidades multilingues: no disponibles; el autor no especifica idiomas.
-- Modo thinking, vision o audio: no disponible.
+- Generacion de texto conversacional, heredada del modelo base Phi-4-mini-instruct.
+- Enrutamiento de consultas: transforma una pregunta en un plan JSON de 2 a 6 subtareas tipadas.
+- Salida estructurada en JSON, apta para consumo programatico por parte de orquestadores y agentes.
+- Ejecucion local en llama.cpp y wllama (entorno navegador) gracias al formato GGUF y al troceado en partes.
+- Capacidades multilingues: no disponibles (no declaradas en la model card).
+- Tool calling / function calling: no documentado de forma explicita; la salida JSON de subtareas tipadas puede interpretarse como un mecanismo afín, pero no se confirma soporte nativo.
+- Razonamiento multi-paso y agentes: orientado a la fase de planificacion, no a la ejecucion de las subtareas.
+- Capacidades especiales (thinking mode, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Orquestacion de agentes multi-paso: el modelo recibe la consulta del usuario y emite un plan JSON con subtareas que un orquestador distribuye entre modelos especializados o herramientas. Su tamano reducido permite ejecutarlo como primer eslabon de la cadena sin consumir recursos significativos.
-- Enrutamiento en pipelines RAG: ante una pregunta compleja, genera subtareas de recuperacion independientes que pueden lanzarse en paralelo contra un indice vectorial, mejorando la cobertura de la busqueda.
-- Despliegue en navegador con wllama: gracias al fraccionamiento en partes de 512 MB y a la cuantizacion Q4_K_M, puede cargarse en una aplicacion web que planifique tareas en el cliente sin enviar la consulta a un servidor.
-- Prototipado rapido de sistemas de descomposicion: al ser un modelo pequeno y con licencia MIT, sirve para validar arquitecturas de routing antes de invertir en modelos mayores.
-- Automatizacion de flujos internos: en un backend con llama.cpp, puede clasificar y descomponer solicitudes entrantes (por ejemplo, tickets de soporte) en subtareas asignables a distintos equipos o servicios.
-- Educacion e investigacion: util como caso de estudio de fine-tuning para salida estructurada sobre un modelo base conocido, y para experimentar con cuantizacion imatrix en entornos con recursos limitados.
-- Procesamiento en edge: en dispositivos con poca VRAM o sin GPU, la version Q4_K_M permite ejecutar el enrutador en CPU con un consumo de memoria moderado.
+- Orquestacion de pipelines multi-agente: el modelo recibe la consulta inicial del usuario y emite un plan JSON con subtareas tipadas que un orquestador distribuye entre agentes especializados. Su tamano reducido permite ejecutarlo como primer eslabon sin coste elevado.
+- Enrutamiento en asistentes con multiples herramientas: dada una pregunta, el modelo decide que 2-6 subtareas componen la respuesta y de que tipo son, lo que permite seleccionar despues la herramienta o modelo adecuado para cada una.
+- Despliegue en navegador con wllama: gracias a la cuantizacion Q4_K_M y al troceado en partes de 64 MB, puede ejecutarse del lado del cliente para enrutar consultas antes de enviarlas a un backend, reduciendo llamadas innecesarias a la API.
+- Preprocesado de consultas en sistemas RAG: el plan JSON generado puede usarse para descomponer una pregunta compleja en subconsultas que se lancen contra un indice vectorial, mejorando la cobertura de recuperacion.
+- Clasificacion y descomposicion de tickets de soporte: en un sistema de atencion al cliente, el router traduce el mensaje del usuario en subtareas tipadas (consulta de pedido, gestion de devolucion, etc.) que se encaminan a los flujos correspondientes.
+- Prototipado rapido de agentes en local: al ser un GGUF de ~5 GB, se puede integrar en un entorno de desarrollo con llama.cpp para iterar sobre la logica de planificacion sin depender de servicios en la nube.
+- Filtrado previo en entornos de bajos recursos: como paso intermedio que decide la complejidad de una consulta antes de invocar un modelo mayor, optimizando coste y latencia.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +54,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de una cuantizacion Q4_K_M de un modelo de 3,8 mil millones de parametros, el fichero pesa aproximadamente 2,5 GB; se necesita espacio de memoria equivalente mas el overhead del contexto y del runtime (tipicamente entre 3 y 4 GB en total).
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM puede alojarlo; una RTX 3060, RTX 4060 o superiores lo ejecutan con holgura. En GPUs de datacenter como A100 o H100 funcionaria, aunque es un modelo pensado para entornos mas modestos.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo moderna con 4 GB o mas de VRAM; tambien en CPU.
-- Opciones de despliegue: llama.cpp y wllama son los entornos documentados por el autor; tambien deberia funcionar en Ollama y en otros runtimes compatibles con GGUF, aunque no se confirma en la model card.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: en torno a 3-4 GB en Q4_K_M (unos 5 GB de repositorio incluyen el conjunto de partes; los pesos cuantizados ocupan aproximadamente 2,3-2,5 GB, mas overhead de contexto y KV cache).
+- GPU recomendadas: cualquier GPU consumer con 6 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4070, etc.); en el extremo profesional, A100 o H100 no son necesarias para este tamano.
+- Cabe en GPU consumer: si, en la mayoria de tarjetas con 6 GB o mas; tambien puede ejecutarse en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp, wllama (navegador), y cualquier runtime compatible con GGUF. No se documenta soporte para vLLM ni TGI, que tipicamente requieren safetensors.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| Consapia router (strong) GGUF | 3,8 mil millones | no disponible | GGUF Q4_K_M | MIT | Enrutamiento y descomposicion en JSON |
-| microsoft/Phi-4-mini-instruct | 3,8 mil millones | no disponible | safetensors y otros | MIT | Instrucciones generales |
-| Modelos de routing especializados de 3-7B | variable | variable | variable | variable | Descomposicion de tareas |
+| Consapia router (strong) | ~3,84 B | no disponible | GGUF Q4_K_M | MIT | Enrutamiento y planificacion JSON |
+| microsoft/Phi-4-mini-instruct | ~3,8 B | no disponible | safetensors, GGUF | MIT | Proposito general, instrucciones |
+| Modelos router especializados de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion mas directa es con el propio modelo base, Phi-4-mini-instruct: Consapia router sacrifica la generalidad conversacional en favor de una salida JSON especializada, pero conserva el mismo tamano y una licencia igualmente permisiva. Frente a otros enrutadores especializados, la ventaja diferencial es su empaquetado para wllama y su cuantizacion imatrix; no se dispone de datos de rendimiento para establecer comparaciones cuantitativas.
+La comparacion directa con otros routers especializados no esta disponible en la informacion proporcionada. El referente mas cercano es el propio modelo base, del que este ajuste hereda arquitectura y tamano pero del que difiere en proposito (planificacion JSON frente a instrucciones generales).
 
 ## Limitaciones y advertencias
 
-- Especializacion estrecha: el modelo esta ajustado para producir planes JSON de 2 a 6 subtareas; su comportamiento fuera de esa tarea no esta documentado y probablemente sea degradado respecto al modelo base.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad en la descomposicion de tareas ni comparaciones con alternativas.
-- Idiomas no especificados: se desconoce si el ajuste fino conserva el multilingueismo del modelo base o si se ha limitado a un idioma concreto.
-- Riesgo de alucinacion: como todo modelo generativo, puede producir subtareas incoherentes, tipos invalidos o JSON malformado; en produccion conviene validar la salida con un esquema estricto.
-- Contexto desconocido: no se indica la longitud de contexto efectiva, lo que dificulta planificar consultas largas.
-- Dependencia del manifiesto: el despliegue requiere cargar todas las partes listadas en `consapia-gguf.json`; una carga parcial o desordenada puede fallar.
-- Licencia: el repositorio declara MIT, pero el autor remite a los terminos del modelo base en los archivos LICENSE y NOTICE; conviene revisarlos antes de un uso comercial.
-- Madurez: el repositorio tiene cero descargas y cero likes en el momento de la consulta, y fue creado en noviembre de 2026; no hay senales de validacion por parte de la comunidad.
-- Sin garantias de mantenimiento: al ser un proyecto de un autor individual, no hay compromiso documentado de actualizaciones o soporte.
+- Modelo altamente especializado: fuera de la tarea de enrutamiento y planificacion JSON su rendimiento puede degradarse respecto al modelo base.
+- Ausencia de benchmarks publicados: no hay evidencia cuantitativa de calidad en la tarea de enrutamiento.
+- Idiomas no declarados: se desconoce el soporte multilingue real; probablemente herede el del modelo base, pero no esta confirmado.
+- Longitud de contexto no documentada: no se puede garantizar el manejo de consultas largas.
+- Riesgo de alucinacion en la generacion del JSON: el modelo puede producir subtareas mal tipadas o planes invalidos, por lo que se recomienda validacion de esquema en produccion.
+- Unica cuantizacion disponible (Q4_K_M): no hay versiones de mayor precision para escenarios que la requieran.
+- Distribucion en multiples partes: requiere cargar todas las partes listadas en `consapia-gguf.json`; una parte faltante o corrupta invalida el modelo.
+- Licencia MIT, pero la model card remite a los ficheros LICENSE y NOTICE del modelo base para los terminos aplicables; conviene revisarlos antes de uso comercial.
+- Escasa trazabilidad: cero likes y ~132 descargas en el momento de la consulta, sin documentacion sobre el dataset de ajuste ni proceso de evaluacion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Nsmith15/consapia-router-strong-GGUF
+- Modelo en Hugging Face: https://huggingface.co/Nsmith15/consapia-router-strong-GGUF
 - Modelo base: https://huggingface.co/microsoft/Phi-4-mini-instruct
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- wllama: https://github.com/ngxson/wllama

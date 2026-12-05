@@ -2,106 +2,109 @@
 
 ## Resumen
 
-tiny-voca Kenosis es una versión cuantizada y optimizada para CPU del modelo de síntesis de voz tiny-voca, desarrollado originalmente por Muhammed Nazeem (n4ze3m) bajo licencia Apache-2.0. Se trata de un modelo text-to-speech (TTS) de dos voces en inglés (`F2` y `M2`) que genera audio a 24 kHz. La versión Kenosis, publicada por CoreEpoch, reduce el peso del fichero ONNX de 21,39 MB a 5,39 MB manteniendo una precisión cercana al original y mejorando notablemente la velocidad de inferencia en CPU, sin reentrenamiento.
+tiny-voca Kenosis es una versión cuantizada a int8 del modelo de síntesis de voz tiny-voca, desarrollado por Core Epoch LLC sobre el trabajo original de Muhammed Nazeem (n4ze3m). Se trata de un modelo TTS en inglés de dos voces (`F2` y `M2`) que genera audio a 24 kHz y que ha sido optimizado para ejecutarse en CPU mediante un único fichero ONNX de 5,39 MB. El problema que resuelve es el despliegue de TTS de baja latencia en entornos sin GPU, como dispositivos edge, portátiles o servidores sin acelerador.
 
-El modelo resuelve un problema concreto: desplegar TTS de calidad en entornos de borde (edge) y CPU sin GPU. Frente a la cuantización dinámica estándar de ONNX Runtime, que reduce el tamaño pero ralentiza la inferencia, Kenosis consigue simultáneamente menor tamaño y mayor velocidad. Un único fichero `.onnx` funciona tanto en ONNX Runtime como en OpenVINO con entradas y salidas idénticas.
+El modelo mantiene una precisión prácticamente idéntica al original (WER de 1,12% frente a 1,00% en ONNX Runtime) reduciendo el tamaño del fichero un 75% respecto a los 21,39 MB del modelo base, y además mejora la velocidad de inferencia en CPU de forma notable: 69,8 ms frente a 109,7 ms con un hilo en ONNX Runtime para una frase de 5,7 segundos.
 
-Su relevancia actual radica en la combinación de tamaño mínimo (5,39 MB), licencia permisiva Apache-2.0 sobre el derivado y latencias que superan 80x tiempo real en un solo hilo de CPU, lo que lo hace apto para asistentes de voz offline, dispositivos embebidos y aplicaciones de accesibilidad sin dependencia de servicios en la nube.
+La relevancia actual radica en que demuestra que la cuantización agresiva (int8) con calibración sobre 64 enunciados puede superar en velocidad al modelo original sin sacrificar calidad perceptible, algo poco habitual en modelos TTS cuantizados, que suelen degradar la prosodia o la inteligibilidad.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | TTS (text-to-speech) basado en tiny-voca; pesos en ONNX |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
-| Tipos de cuantización | int8 (cuantización propietaria Kenosis); también disponible `quantize_dynamic` de ORT como referencia |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | Apache-2.0 (derivado); el cuantizador Kenosis es propietario |
-| Formato de pesos | ONNX (`.onnx`), un único fichero de 5.392.846 bytes |
+| Arquitectura | Red neuronal TTS (detalles no disponibles; modelo base tiny-voca) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrada fonemizada, no tokens de texto libre) |
+| Tipos de cuantizacion | int8 (calibrada, sin reentrenamiento) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache-2.0 (modelo derivado); el cuantizador Kenosis es propietario |
+| Formato de pesos | ONNX (fichero único `tiny_voca_kenosis.onnx`, 5.392.846 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base tiny-voca es un sistema TTS de dos voces que opera a 24 kHz y trabaja sobre fonemas: recibe `tokens` (IDs de fonemas), `stress`, `voice` (0 = F2, 1 = M2), `speed`, `pitch_shift` y `pitch_range`, y devuelve `audio` a 24 kHz junto con `durations`. La fonemización se realiza mediante la librería `dizione`, con datos en el directorio `phonemizer/`.
+El modelo es una derivación cuantizada del TTS tiny-voca de n4ze3m, que genera audio a 24 kHz a partir de fonemas con marcas de estrés. La entrada no es texto directo sino una secuencia de fonemas (`tokens`, `stress`) producida por el fonemizador `dizione`, junto con parámetros de control de voz (`voice`: 0 = F2, 1 = M2), velocidad (`speed`), desplazamiento de tono (`pitch_shift`) y rango de tono (`pitch_range`).
 
-La versión Kenosis no reentrena el modelo: aplica una cuantización propietaria (Kenosis, de Core Epoch LLC) calibrada sobre 64 enunciados en inglés (32 frases originales en ambas voces, disjuntas del conjunto de evaluación). El resultado es un único fichero ONNX que se ejecuta en ONNX Runtime y OpenVINO con la misma interfaz. No se dispone de información sobre la arquitectura interna (transformer, difusión, etc.), el número de tokens de entrenamiento ni el uso de RLHF/DPO en la información proporcionada.
+La cuantización se realizó con el cuantizador propietario Kenosis de Core Epoch LLC, calibrado sobre 64 enunciados en inglés (32 frases originales en ambas voces, disjuntas del conjunto de evaluación) y sin reentrenamiento. El resultado es un único fichero ONNX compatible tanto con ONNX Runtime como con OpenVINO, con entradas y salidas idénticas al modelo original. No se dispone de información sobre el número de tokens de entrenamiento del modelo base ni sobre la composición de su dataset.
 
 ## Capacidades
 
-- Síntesis de voz en inglés a 24 kHz con dos voces: `F2` (femenina) y `M2` (masculina).
-- Control de velocidad (`speed`), desplazamiento de tono (`pitch_shift`) y rango de tono (`pitch_range`).
-- Fonemización integrada mediante `dizione` (con datos CMUdict y homógrafos).
-- Inferencia en CPU pura, sin GPU, en ONNX Runtime y OpenVINO.
-- Ejecución offline y en dispositivos de borde por su tamaño reducido (5,39 MB).
-- Salida de audio normalizable (pico limitado a 0,99) y duraciones por fonema.
-- No soporta tool calling, agentes, visión ni audio de entrada; es exclusivamente TTS.
+- Síntesis de voz en inglés a 24 kHz a partir de texto fonemizado.
+- Dos voces predefinidas: `F2` (femenina) y `M2` (masculina).
+- Control de velocidad de habla mediante el parámetro `speed`.
+- Control de tono mediante `pitch_shift` y `pitch_range`.
+- Salida de audio como array `[1, samples]` y duraciones por fonema `[1, N]`.
+- Ejecución en CPU con ONNX Runtime y OpenVINO.
+- No soporta tool calling, agentes ni razonamiento multi-paso (no es un LLM).
+- No soporta otros idiomas distintos del inglés.
+- No dispone de modo thinking, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Asistentes de voz offline en dispositivos embebidos: el modelo cabe en 5,39 MB y corre en CPU, por lo que puede integrarse en Raspberry Pi o microcontroladores con recursos limitados para leer notificaciones o respuestas sin conexión.
-- Accesibilidad y lectores de pantalla: la síntesis a 24 kHz con control de velocidad y tono permite adaptar la lectura de texto a usuarios con discapacidad visual en tiempo real sobre CPU.
-- Sistemas de navegación o automoción: la baja latencia (69,8 ms para una frase de 5,7 s en un hilo, 81,4x tiempo real) permite anuncios de giro y avisos sin depender de la nube.
-- Atención al cliente en kioscos o terminales: respuestas pregrabadas dinámicas con dos voces y control de tono para mensajes de bienvenida y espera en entornos sin GPU.
-- Pruebas y prototipado de pipelines TTS: el fichero único ONNX y la API sencilla (`tokens`, `stress`, `voice`, `speed`, etc.) facilitan la integración en tests automatizados y CI sin infraestructura de inferencia pesada.
-- Aplicaciones de lectura de contenido en el navegador o escritorio: al ejecutarse en ONNX Runtime CPU, puede empaquetarse en aplicaciones Electron o web (WASM) para leer artículos o notificaciones localmente.
-- Generación de audio para videojuegos o demos: dos voces y control de pitch permiten generar líneas de diálogo rápidas en herramientas de desarrollo sin coste de API.
+- Lectura de notificaciones en aplicaciones de escritorio: el modelo cabe en 5,39 MB y se ejecuta en CPU con latencia de decenas de milisegundos, por lo que puede sintetizar avisos del sistema sin bloquear la interfaz ni requerir GPU.
+- Asistentes de voz offline en dispositivos edge: al funcionar con ONNX Runtime en CPU y no necesitar red, es adecuado para altavoces inteligentes, wearables o sistemas embebidos con recursos limitados.
+- Accesibilidad en aplicaciones web o de escritorio: permite leer en voz alta contenido textual para usuarios con discapacidad visual sin depender de servicios TTS en la nube, con dos voces seleccionables.
+- Generación de audiolibros o podcasts de bajo coste: la velocidad de 177x tiempo real con 4 hilos en ONNX Runtime permite procesar lotes de texto largos en servidores sin GPU.
+- Pruebas automatizadas de pipelines de audio: el script `eval_tts.py` y el conjunto de 68 clips facilitan la validación de regresiones en sistemas que integren TTS.
+- Prototipado rápido de interfaces conversacionales: la API simple (fonemas, voz, velocidad, tono) permite integrar TTS en demos y MVPs sin infraestructura dedicada.
+- Sistemas de navegación o domótica con avisos hablados: la baja latencia (32,1 ms para 5,7 s de audio con 4 hilos) permite respuestas casi instantáneas en entornos de tiempo real.
 
 ## Benchmarks y rendimiento
 
-Precisión (WER, menor es mejor; `faster-whisper` `base.en` sobre 68 clips):
+Precisión (WER, menor es mejor, medido con `faster-whisper base.en` sobre 68 clips):
 
-| Modelo | ONNX Runtime | OpenVINO | Tamaño |
+| Modelo | ONNX Runtime | OpenVINO | Tamano |
 |---|---:|---:|---:|
 | Original | 1,00% (8/804) | 1,00% (8/804) | 21,39 MB |
 | ORT `quantize_dynamic` | 0,87% (7/804) | 0,87% (7/804) | 8,12 MB |
-| **Kenosis** | **1,12% (9/804)** | **1,49% (12/804)** | **5,39 MB** |
+| Kenosis | 1,12% (9/804) | 1,49% (12/804) | 5,39 MB |
 
-Velocidad (mediana de 10 ejecuciones, frase de 5,7 s, CPU con AVX-VNNI; entre paréntesis, múltiplos de tiempo real):
+Velocidad (mediana para una frase de 5,7 s, 10 ejecuciones, CPU con AVX-VNNI; entre paréntesis, múltiplo de tiempo real):
 
-| Runtime | Hilos | Original | ORT `quantize_dynamic` | Kenosis |
+| Runtime | Hilos | Original | Kenosis | ORT `quantize_dynamic` |
 |---|---:|---:|---:|---:|
-| ONNX Runtime | 1 | 109,7 ms (51,7x) | 127,6 ms (45,1x) | **69,8 ms (81,4x)** |
-| ONNX Runtime | 4 | 57,8 ms (98,1x) | 82,1 ms (70,1x) | **32,1 ms (177,0x)** |
-| OpenVINO | 1 | 127,6 ms (44,5x) | 160,1 ms (35,9x) | **89,4 ms (63,6x)** |
-| OpenVINO | 4 | 56,5 ms (100,5x) | 67,2 ms (85,6x) | **39,4 ms (144,2x)** |
+| ONNX Runtime | 1 | 109,7 ms (51,7x) | 69,8 ms (81,4x) | 127,6 ms (45,1x) |
+| ONNX Runtime | 4 | 57,8 ms (98,1x) | 32,1 ms (177,0x) | 82,1 ms (70,1x) |
+| OpenVINO | 1 | 127,6 ms (44,5x) | 89,4 ms (63,6x) | 160,1 ms (35,9x) |
+| OpenVINO | 4 | 56,5 ms (100,5x) | 39,4 ms (144,2x) | 67,2 ms (85,6x) |
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; inferencia en CPU. El fichero ONNX ocupa 5,39 MB, por lo que la memoria RAM necesaria es mínima (del orden de decenas de MB con el runtime).
-- GPU recomendadas: no aplica; el modelo está diseñado para CPU. Puede ejecutarse en GPU vía ONNX Runtime si se configura el proveedor correspondiente, pero no es el objetivo.
-- Cabe en cualquier CPU consumer; los benchmarks usan una CPU con AVX-VNNI. En CPU sin estas extensiones el rendimiento puede ser inferior.
-- Opciones de despliegue: ONNX Runtime (`CPUExecutionProvider`), OpenVINO (`openvino.Core().compile_model(..., "CPU")`), y scripts incluidos `run_tts.py` (CLI sin `dizione`) y `eval_tts.py`.
-- Latencia: 69,8 ms (1 hilo) y 32,1 ms (4 hilos) en ONNX Runtime para una frase de 5,7 s; 89,4 ms y 39,4 ms en OpenVINO.
-- Throughput: hasta 177x tiempo real en ONNX Runtime con 4 hilos.
+- VRAM: no requiere GPU; el modelo está diseñado para CPU.
+- RAM estimada: mínima, dado el tamaño de 5,39 MB del fichero ONNX más el fonemizador y el runtime.
+- GPU recomendadas: no aplica; no se documenta soporte GPU.
+- Cabe en cualquier CPU moderna, incluidos portátiles y dispositivos edge.
+- Opciones de despliegue: ONNX Runtime (`CPUExecutionProvider`) y OpenVINO (`compile_model(..., "CPU")`).
+- Latencia: 69,8 ms con 1 hilo y 32,1 ms con 4 hilos en ONNX Runtime para 5,7 s de audio; 89,4 ms y 39,4 ms respectivamente en OpenVINO.
+- Throughput: hasta 177x tiempo real con 4 hilos en ONNX Runtime.
+- Nota: los benchmarks se midieron en una CPU con AVX-VNNI; el rendimiento puede variar en otras microarquitecturas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño | Voces | Licencia | Runtime |
-|---|---|---|---|---|---|
-| tiny-voca (original) | TTS ONNX | 21,39 MB | 2 (F2, M2) | Apache-2.0 | ORT, OpenVINO |
-| tiny-voca ORT `quantize_dynamic` | TTS ONNX int8 | 8,12 MB | 2 | Apache-2.0 | ORT, OpenVINO |
-| **tiny-voca Kenosis** | TTS ONNX int8 | 5,39 MB | 2 | Apache-2.0 (derivado) | ORT, OpenVINO |
-| Alternativas de otros autores | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | WER (ORT) | Tamano | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| tiny-voca Kenosis | no disponible | no disponible | 1,12% | 5,39 MB | Apache-2.0 (derivado); cuantizador propietario | Hugging Face |
+| tiny-voca original | no disponible | no disponible | 1,00% | 21,39 MB | Apache-2.0 | Hugging Face |
+| tiny-voca ORT `quantize_dynamic` | no disponible | no disponible | 0,87% | 8,12 MB | Apache-2.0 | Hugging Face |
 
 No se dispone de información sobre otros modelos TTS comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés (`en`); no hay capacidades multilingües.
-- Solo dos voces (`F2`, `M2`); no permite clonación ni voces adicionales.
-- El WER en OpenVINO es ligeramente superior (1,49% frente a 1,00% del original); aceptable pero no idéntico.
-- El modelo base usa una señal de ruido aleatoria, por lo que los recuentos de palabras pueden variar en una unidad entre ejecuciones.
-- La licencia Apache-2.0 cubre el derivado, scripts y documentación, pero **no** otorga derechos sobre el cuantizador Kenosis, que es propietario de Core Epoch LLC. Verificar términos antes de uso comercial del proceso de cuantización.
-- `config.json` y `phonemizer/` se redistribuyen sin modificar y mantienen sus propias licencias de terceros (`LICENSE.cmudict`, `LICENSE-homograph-data`).
-- Al ser TTS, no ofrece razonamiento, código, tool calling ni agentes; no debe evaluarse como modelo de lenguaje.
-- Riesgo de alucinación no aplica en el sentido textual, pero sí posibles artefactos o pronunciaciones incorrectas en fonemas ambiguos.
-- El rendimiento depende de extensiones CPU (AVX-VNNI); en hardware más antiguo la latencia puede degradarse.
+- Solo soporta inglés; no hay capacidades multilingües.
+- Solo dispone de dos voces (`F2` y `M2`); no se documenta clonación de voz ni voces adicionales.
+- El WER es ligeramente superior al original (1,12% frente a 1,00% en ONNX Runtime; 1,49% frente a 1,00% en OpenVINO), por lo que hay una pequeña pérdida de precisión.
+- La cuantización se calibró sobre solo 64 enunciados, lo que puede no representar toda la variabilidad del habla; el rendimiento en dominios no cubiertos puede degradarse.
+- El modelo base usa una señal de ruido aleatoria, por lo que los conteos de WER pueden variar en una palabra entre ejecuciones.
+- La licencia Apache-2.0 cubre el modelo derivado, los scripts y la documentación, pero no otorga derechos sobre Kenosis, el cuantizador propietario de Core Epoch LLC.
+- El fonemizador `phonemizer/` se redistribuye sin modificar y conserva sus propias licencias de terceros (`LICENSE.cmudict`, `LICENSE-homograph-data`), que deben respetarse.
+- No se documentan sesgos específicos, pero al ser un modelo entrenado en inglés puede presentar sesgos de pronunciación en nombres propios o términos extranjeros.
+- No es un LLM: no soporta razonamiento, tool calling ni generación de texto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CoreEpoch/tiny-voca-kenosis
+- Modelo en Hugging Face: https://huggingface.co/CoreEpoch/tiny-voca-kenosis
 - Modelo base: https://huggingface.co/n4ze3m/tiny-voca
 - Página de Kenosis y benchmarks: https://coreepoch.dev/kenosis/
-- Repositorio `dizione`: https://github.com/n4ze3m/dizione
+- Repositorio del fonemizador dizione: https://github.com/n4ze3m/dizione
 - Contacto: contact@coreepoch.dev

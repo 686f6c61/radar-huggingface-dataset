@@ -44,11 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Purpleai - a Hugging Face Space by Kamiljdds",
-      "url": "https://huggingface.co/spaces/Kamiljdds/Purpleai",
-      "snippet": "Enter any question or message in the text box and press Send. The app forwards your text to a hosted AI model and shows the generated answer right in the chat window. You get a quick, conversationa..."
-    }
-  ]
+  "sources": []
 }

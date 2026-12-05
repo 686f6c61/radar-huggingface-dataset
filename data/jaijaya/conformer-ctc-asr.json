@@ -1,0 +1,100 @@
+{
+  "schema": 2,
+  "id": "JaiJaya/conformer-ctc-asr",
+  "slug": "jaijaya-conformer-ctc-asr",
+  "author": "JaiJaya",
+  "url": "https://huggingface.co/JaiJaya/conformer-ctc-asr",
+  "created_at": "2026-12-05T10:48:37.000Z",
+  "updated_at": "2026-12-05T10:49:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "conformer",
+    "ctc",
+    "asr",
+    "automatic-speech-recognition",
+    "speech-to-text",
+    "librispeech",
+    "experimental",
+    "en",
+    "dataset:openslr/librispeech_asr",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 266692734,
+  "storage_human": "267 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech ASR (test-clean, <=15s)",
+      "metric": "Test Clean WER (Beam-25 + 40k Lexicon + Snap)",
+      "value": 6.07
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech ASR (test-clean, <=15s)",
+      "metric": "Test Clean WER (Greedy CTC)",
+      "value": 6.97
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech ASR (test-clean, <=15s)",
+      "metric": "Test Clean CER (Beam-25 + 40k Lexicon)",
+      "value": 1.99
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech ASR (test-clean, <=15s)",
+      "metric": "Test Clean CER (Greedy CTC)",
+      "value": 2.1
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech ASR (test-other, <=15s)",
+      "metric": "Test Other WER (Beam-25 + 40k Lexicon + Snap)",
+      "value": 15.51
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech ASR (test-other, <=15s)",
+      "metric": "Test Other WER (Greedy CTC)",
+      "value": 17.41
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech ASR (test-other, <=15s)",
+      "metric": "Test Other CER (Beam-25 + 40k Lexicon)",
+      "value": 6.3
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech ASR (test-other, <=15s)",
+      "metric": "Test Other CER (Greedy CTC)",
+      "value": 6.51
+    }
+  ],
+  "sources": []
+}

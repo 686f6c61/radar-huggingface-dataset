@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 143,
+  "downloads_30d": 146,
   "trending_score": 0,
   "parameters": 183861543,
   "parameters_human": "183.9M",
@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "DEXAFLAMM R 40 kg sud za 0 Kč | TORA, spol. s r.o.",
-      "url": "https://www.torasro.cz/dexaflamm-r-40-kg-sud/",
-      "snippet": "DEXAFLAMM-R se používá jako protipožární nátěr nebo nástřik i jako protipožární těsnicí tmel. Je určen pro ochranu celoplastových …"
-    },
-    {
-      "title": "DEXAFLAMM R 40 kg barrel - TORA, spol. s r.o.",
-      "url": "https://www.torasro.cz/en/dexaflamm-r-40-kg-barrel/",
-      "snippet": "DEXAFLAMM-R is used both as a fire-resistant coating or spray and as a fire-resistant sealant. It is designed to protect all-plastic …"
-    },
-    {
-      "title": "FG500 FLAMGARD 5 kg - stachema.sk",
-      "url": "https://stachema.sk/produkty/detail/A111001-fg500-flamgard-5-kg",
-      "snippet": "Protipožiarna hmota. Pri horení vytvára na povrchu chráneného materiálu nehorľavú tepelne izolujúcu penu. Aplikáciu náterov môže …"
-    },
-    {
-      "title": "Dexaflam: Uses, Dosage, Side Effects, Food Interaction & FAQ",
-      "url": "https://www.medicinesfaq.com/brand/dexaflam",
-      "snippet": "Jan 7, 2025 · Dexaflam is a glucocorticoid medication used to treat rheumatic problems, a number of skin diseases, severe allergies, …"
-    },
-    {
-      "title": "Požiarne utesnenia – SOND-PO, s.r.o. – Protipožiarna ochrana",
-      "url": "https://www.sond-po.sk/ponuka-prac/poziarne-utesnenia/",
-      "snippet": "Naša spoločnosť má vykonanú vlastnú skúšku mäkkej upchávky v akreditačnom skúšobnom ústave FIRES, s.r.o. Batizovce na …"
-    }
-  ]
+  "sources": []
 }

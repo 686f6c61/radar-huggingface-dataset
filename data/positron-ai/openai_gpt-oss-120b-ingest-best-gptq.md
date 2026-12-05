@@ -2,81 +2,85 @@
 
 ## Resumen
 
-`positron-ai/openai_gpt-oss-120b-ingest-best-gptq` es una compilacion cuantizada en GPTQ de 4 bits del modelo `openai/gpt-oss-120b` de OpenAI, publicada por Positron AI. El artefacto esta pensado especificamente para el runtime propietario "tron" de Positron, orientado a servir inferencia sobre hardware FPGA, y no como sustituto general del modelo original en GPUs convencionales. El modelo base es un transformer de tipo mixture-of-experts (MoE) con 116.829.156.672 parametros totales segun los pesos en safetensors.
+`positron-ai/openai_gpt-oss-120b-ingest-best-gptq` es una cuantizacion GPTQ de 4 bits del modelo `openai/gpt-oss-120b` de OpenAI, publicada por Positron AI. No se trata de un modelo nuevo, sino de un artefacto derivado cuyo proposito es servir inferencia sobre la infraestructura FPGA de Positron mediante su runtime propietario `tron`, priorizando la fidelidad del runtime y el despliegue en FPGA por encima de la portabilidad general a GPU.
 
-La relevancia de esta publicacion es acotada: se trata de un build de infraestructura, no de un modelo nuevo. Positron AI prioriza en esta version la fidelidad del runtime y el despliegue en FPGA por encima de la portabilidad a GPU, y la propia model card desaconseja usarlo como reemplazo directo del modelo original sin comparar antes con otros formatos cuantizados. El repositorio ocupa 64,9 GB y se distribuye bajo licencia Apache 2.0, heredada del modelo base.
+El modelo base es un transformer de tipo mezcla de expertos (MoE) con 116.829.156.672 parametros totales segun los pesos safetensors del repositorio. La cuantizacion reduce los pesos a 4 bits con tamano de grupo 64, cuantizacion simetrica y sin `desc_act`, manteniendo las activaciones sin cuantizar. El repositorio ocupa 64,9 GB.
 
-No se publican metricas de calidad (ni divergencia KL, ni exactitud, ni perplejidad) y la validacion se mantiene interna. Cualquier evaluacion de rendimiento debe hacerse contra el modelo original de OpenAI, cuyas especificaciones completas no forman parte de la informacion disponible en esta ficha.
+La relevancia de esta ficha es acotada: el artefacto esta pensado para un runtime y hardware concretos (tron sobre FPGA), no para inferencia general en GPU. La model card declara explicitamente que no se publican metricas de calidad ni de rendimiento, y que la validacion se gestiona internamente. Para despliegues convencionales conviene evaluar el modelo original u otras cuantizaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE) tipo transformer; metadatos `gpt_oss` en transformers |
-| Parametros totales | 116.829.156.672 (segun safetensors) |
+| Arquitectura | transformer MoE (heredada de openai/gpt-oss-120b) |
+| Parametros totales | 116.829.156.672 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GPTQ 4 bits (pesos 4-bit, activaciones sin cuantizar), grupo 64, simetrica, `desc_act=false`, damp 0,05 |
+| Tipos de cuantizacion | GPTQ 4-bit, grupo 64, simetrica, sin desc_act, damp 0,05 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (GPTQ), libreria transformers |
 
 ## Arquitectura y entrenamiento
 
-El artefacto deriva de `openai/gpt-oss-120b`, un modelo MoE segun los metadatos del repositorio (tag `gpt_oss`, campo "MoE experts per token: 64" en la model card). Esta ficha no dispone de informacion sobre el numero de capas, dimension oculta, atencion, regimen de entrenamiento, volumen de tokens, composicion del dataset ni si hubo RLHF o DPO en el modelo base. Esos datos deben consultarse en la model card oficial de OpenAI.
+El artefacto no aporta informacion sobre la arquitectura interna ni sobre el entrenamiento del modelo base; solo se indica que deriva de `openai/gpt-oss-120b`, un modelo de mezcla de expertos segun la metadata de cuantizacion (se mencionan 64 expertos por token como parametro de calibracion). Los pesos originales estan en bf16 y esta build los convierte a 4 bits mediante GPTQ.
 
-En cuanto al proceso de cuantizacion, se aplico GPTQ sobre pesos en bf16 con GPTQModel 5.8.0, transformers 4.57.6, torch 2.9.1 y CUDA 12.8. La calibracion uso una mezcla multidominio de 128 muestras con longitud de secuencia 1024. Las activaciones no se cuantizan. El resultado esta optimizado para el runtime "tron" de Positron sobre FPGA, no para kernels estandar de GPU.
+La cuantizacion se realizo con GPTQModel 5.8.0, transformers 4.57.6, torch 2.9.1 y CUDA 12.8, usando un dataset de calibracion mixto y multironda de 128 muestras con longitud de secuencia 1024. Solo se cuantizan los pesos; las activaciones permanecen sin cuantizar. No se documentan innovaciones adicionales ni detalles sobre RLHF, DPO o composicion del dataset de entrenamiento original.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Hereda las capacidades del modelo base `openai/gpt-oss-120b`; la informacion proporcionada no detalla cuales son (razonamiento, codigo, matematicas, tool calling, agentes, vision, modo thinking, etc.).
-- Soporte multilingue: no disponible en la informacion proporcionada.
-- Compatibilidad con endpoints declarada en los tags (`endpoints_compatible`).
-- Ejecucion prevista en el runtime "tron" sobre FPGA de Positron.
+- Generacion de texto conversacional (pipeline `text-generation`).
+- Razonamiento y codigo: capacidades heredadas del modelo base, no verificadas en esta build.
+- Tool calling y function calling: no documentado en esta model card.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (modo thinking, vision, audio): no documentadas.
+- Etiquetas `endpoints_compatible` en la metadata, lo que sugiere compatibilidad con endpoints de inferencia.
 
 ## Casos de uso
 
-- Despliegue en infraestructura FPGA de Positron: el artefacto esta construido para la ruta "ingest-serving" del runtime tron, de modo que se usaria como pesos de produccion en ese entorno concreto.
-- Evaluacion comparativa de cuantizaciones: sirve como referencia GPTQ 4-bit frente a otros formatos (GGUF, AWQ, etc.) del mismo modelo base antes de decidir un despliegue.
-- Pruebas de fidelidad de runtime: util para validar que el runtime tron reproduce el comportamiento del modelo en bf16 con pesos de 4 bits.
-- Prototipado de pipelines de generacion de texto en transformers, ya que el repositorio es cargable con la libreria estandar y el tag `gpt_oss`.
-- Investigacion sobre cuantizacion MoE: el ajuste con 64 expertos por token y grupo 64 permite estudiar el impacto de GPTQ en modelos con enrutamiento disperso.
-- Base para ajuste fino o destilacion sobre un checkpoint ya cuantizado en entornos con presupuesto de memoria reducido (sujeto a las limitaciones del formato GPTQ).
+- Despliegue en infraestructura FPGA de Positron: es el unico escenario para el que el autor declara que el artefacto esta optimizado, usando el runtime `tron` y la ruta de ingest-serving.
+- Evaluacion de fidelidad de runtime: util para comparar el comportamiento del modelo cuantizado frente al original en el entorno tron antes de produccion.
+- Prototipado de pipelines conversacionales en hardware no GPU: permite ejecutar un modelo de 116.000 millones de parametros en FPGA con pesos de 4 bits.
+- Investigacion sobre cuantizacion GPTQ en modelos MoE: el artefacto documenta parametros concretos (grupo 64, simetrica, 128 muestras de calibracion) utiles para reproducir o comparar metodologias.
+- Pruebas de compatibilidad con transformers: al publicarse con `library_name: transformers`, sirve para validar carga y ejecucion en dicho ecosistema.
+- Benchmarking interno de calidad tras cuantizacion: aunque el autor no publica metricas, el artefacto permite medir perplexity o KL-divergence frente al modelo base en entornos propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no reporta metricas de rendimiento ni de calidad (sin KL-divergence, exactitud ni perplejidad) y que la validacion se gestiona internamente en Positron AI.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no reporta metricas de rendimiento ni de calidad (ni KL-divergence, ni accuracy, ni perplexity).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. El repositorio pesa 64,9 GB en GPTQ 4-bit, lo que da una cota inferior aproximada para cargar los pesos; el consumo real depende del runtime y de los buffers de activacion.
-- Hardware objetivo declarado: FPGA mediante el runtime "tron" de Positron.
-- GPU recomendadas: no disponibles. La model card advierte que el build prioriza la FPGA sobre la portabilidad a GPU y recomienda comparar con el modelo original y otros formatos antes de desplegar en GPU.
-- Compatibilidad con GPU de consumo: no confirmada; no se garantiza que los kernels GPTQ estandar funcionen con esta configuracion.
-- Opciones de despliegue: transformers (libreria declarada) y runtime tron; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible; el artefacto esta orientado a FPGA, no a GPU.
+- GPU recomendadas: no aplica segun el autor; para GPU conviene usar el modelo original u otras cuantizaciones.
+- Compatibilidad con GPU de consumo: no confirmada; el repositorio pesa 64,9 GB, por lo que no cabe en GPUs de consumo habituales sin tecnicas adicionales.
+- Opciones de despliegue: runtime `tron` sobre FPGA (objetivo principal); compatibilidad con vLLM, llama.cpp, Ollama o TGI no documentada.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| positron-ai/openai_gpt-oss-120b-ingest-best-gptq | 116.829.156.672 | no disponible | GPTQ 4-bit | Apache 2.0 | Hugging Face, orientado a FPGA |
-| openai/gpt-oss-120b (original) | 120B (nominal) | no disponible | bf16 | Apache 2.0 | Hugging Face |
-| Otras cuantizaciones de gpt-oss-120b | no disponible | no disponible | no disponible | Apache 2.0 (heredada) | no disponible |
+| positron-ai/openai_gpt-oss-120b-ingest-best-gptq | 116,8 B (MoE) | no disponible | GPTQ 4-bit | apache-2.0 | Hugging Face, orientado a FPGA/tron |
+| openai/gpt-oss-120b (base) | 116,8 B (MoE) | no disponible | bf16 | apache-2.0 | Hugging Face |
+| Otras cuantizaciones de gpt-oss-120b | 116,8 B (MoE) | no disponible | GGUF/AWQ/GPTQ segun build | apache-2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El artefacto esta optimizado para el runtime tron sobre FPGA; su uso en GPU convencional puede no ofrecer el rendimiento esperado y debe validarse antes.
-- No se publican metricas de calidad: no hay evidencia publica de la degradacion introducida por la cuantizacion GPTQ 4-bit en este modelo.
-- Las activaciones no estan cuantizadas, por lo que el ahorro de memoria se limita a los pesos.
-- Sesgos, riesgo de alucinacion y limitaciones idiomaticas dependen del modelo base y no se detallan en la informacion proporcionada.
-- La licencia Apache 2.0 se hereda del modelo base; las restricciones de uso del modelo original siguen aplicandose.
-- La validacion es interna de Positron AI, sin reproducibilidad publica documentada.
+- El artefacto esta optimizado para el runtime `tron` y FPGA de Positron; su uso en GPU puede no ofrecer el rendimiento o la fidelidad esperados.
+- No se publican metricas de calidad tras la cuantizacion, por lo que el impacto en precision es desconocido.
+- La cuantizacion a 4 bits puede degradar tareas sensibles (matematicas, codigo, razonamiento largo) respecto al modelo en bf16.
+- Riesgo de alucinacion inherente al modelo base; no mitigado ni evaluado en esta build.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Idiomas soportados: no disponibles; no se puede garantizar cobertura multilingue.
+- Longitud de contexto: no disponible, lo que dificulta planificar cargas de contexto largo.
+- Licencia apache-2.0, pero se mantienen las restricciones de uso del modelo original de OpenAI.
+- Solo 160 descargas y 0 likes en el momento de la consulta: ecosistema de validacion muy limitado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/positron-ai/openai_gpt-oss-120b-ingest-best-gptq
+- Hugging Face: https://huggingface.co/positron-ai/openai_gpt-oss-120b-ingest-best-gptq
 - Modelo base: https://huggingface.co/openai/gpt-oss-120b

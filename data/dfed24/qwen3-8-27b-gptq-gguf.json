@@ -26,7 +26,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 99,
+  "downloads_30d": 226,
   "trending_score": 0,
   "parameters": 26895998464,
   "parameters_human": "26.90B",
@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Irida (Pokemon) | Danbooru",
-      "url": "https://danbooru.donmai.us/posts?tags=irida_%28pokemon%29",
-      "snippet": "See over 2.2 thousand Irida (Pokemon) images on Danbooru. Irida (English) / Kai (Japanese) is a character introduced in Pokémon …"
-    },
-    {
-      "title": "Home | Scrolller",
-      "url": "https://scrolller.com/",
-      "snippet": "Explore millions of awesome videos and pictures in an endless random gallery on Scrolller.com."
-    },
-    {
-      "title": "irida - pictures, memes and posts on JoyReactor",
-      "url": "https://joyreactor.com/search/irida",
-      "snippet": "Here we collect best posts, arts, videos, memes related to irida (+18 posts - irida)"
-    },
-    {
-      "title": "Irida (Pokemon) :: Pokemon trainers :: Pokemon Characters :: Pokemon ...",
-      "url": "https://joyreactor.com/tag/Irida%20(Pokemon)",
-      "snippet": "Here we collect jokes, videos, memes and pictures about Irida (Pokemon) (+29 posts - Irida (Pokemon))"
-    },
-    {
-      "title": "irida and rei (pokemon and 1 more) drawn by soso_ (chlgksk110 ...",
-      "url": "https://danbooru.donmai.us/posts/5320015",
-      "snippet": "May 2, 2022 · View this 928x1311 877 KB image"
-    }
-  ]
+  "sources": []
 }

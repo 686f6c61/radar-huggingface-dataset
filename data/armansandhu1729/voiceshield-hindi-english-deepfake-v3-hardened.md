@@ -2,50 +2,53 @@
 
 ## Resumen
 
-voiceshield-hindi-english-deepfake-v3-hardened es un modelo de clasificación de audio publicado en Hugging Face por el usuario ArmanSandhu1729. Por su nombre, el modelo está orientado a la detección de audio deepfake (voz sintética o manipulada) en un contexto bilingüe hindi-inglés, aunque la model card no documenta explícitamente esta función ni el proceso de entrenamiento asociado.
+voiceshield-hindi-english-deepfake-v3-hardened es un modelo de clasificacion de audio publicado en Hugging Face por el usuario ArmanSandhu1729. Por su identificador y su pipeline (`audio-classification`), esta orientado a la deteccion de voz sintetica o manipulada (deepfakes de audio) en entornos bilingues hindi-ingles. Se distribuye como un checkpoint de `transformers` basado en la familia wav2vec2, con pesos en formato safetensors y un total de 315.701.634 parametros.
 
-Técnicamente se trata de un modelo basado en la arquitectura wav2vec2, con 315.701.634 parámetros totales almacenados en formato safetensors y un tamaño de repositorio de 1,3 GB. La librería declarada es transformers y el pipeline asignado es audio-classification, lo que sitúa al modelo en la categoría de clasificadores de audio (probablemente binario: real vs. deepfake).
+El modelo resuelve un problema creciente en verificacion de identidad y moderacion de contenidos: distinguir audio real de audio generado por sintesis de voz o clonacion. Su interes practico radica en la combinacion de dos idiomas muy hablados y en la etiqueta "hardened" del nombre, que sugiere un endurecimiento frente a ataques de evasion, aunque el autor no documenta en que consiste ese endurecimiento.
 
-La relevancia del modelo es limitada en su estado actual: cuenta con cero descargas y cero likes, la model card es la plantilla automática de Hugging Face sin información sustantiva, y no se declara licencia ni idiomas soportados de forma explícita. Cualquier evaluación rigurosa de su calidad requiere probarlo directamente, ya que el autor no ha publicado datos de entrenamiento, benchmarks ni instrucciones de uso.
+La informacion publica es muy limitada: la model card es la plantilla autogenerada por Hugging Face, sin secciones rellenadas, y no se declaran licencia, idiomas, datos de entrenamiento ni resultados de evaluacion. Cualquier uso en produccion exige una validacion propia sobre datos representativos del dominio objetivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec2 (transformer convolucional + atención, según tag) |
+| Arquitectura | wav2vec2 (clasificacion de audio, segun tag de la libreria) |
 | Parametros totales | 315.701.634 |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible (modelo de audio; ventana de entrada no documentada) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantización estándar de transformers pero no documentada) |
-| Idiomas soportados | no disponible (el nombre sugiere hindi e inglés, sin confirmación en la model card) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | hindi e ingles (inferido del identificador; no declarado en la model card) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 2,5 GB |
+| Pipeline | audio-classification |
+| Descargas | 107 |
+| Fecha de creacion | 2026-11-05 |
 
 ## Arquitectura y entrenamiento
 
-El tag `wav2vec2` indica que el modelo parte de la familia wav2vec2 de Meta AI, un extractor de representaciones de audio auto-supervisado que combina un codificador convolucional con un transformer de atención sobre las características latentes. Con 315,7 millones de parámetros, el tamaño es coherente con un wav2vec2-large (aproximadamente 317 M en su configuración base) adaptado a clasificación mediante una cabeza de clasificación sobre el token agregado.
+El tag `wav2vec2` y el pipeline de clasificacion de audio apuntan a un encoder convolucional mas transformer sobre la forma de onda cruda, con una cabeza de clasificacion superpuesta. El recuento de parametros (315,7 millones) es coherente con la variante large de wav2vec2 (aproximadamente 317 millones en su configuracion base de preentrenamiento), aunque el autor no confirma que se trate de esa variante exacta ni detalla si el backbone esta congelado o ajustado de extremo a extremo.
 
-No hay información disponible sobre el dataset de entrenamiento, el número de horas de audio utilizadas, la composición lingüística (hindi/inglés), el balance de clases reales frente a sintéticas, ni sobre si se aplicó algún tipo de aumento de datos o fine-tuning con RLHF/DPO (irrelevante en clasificación de audio, pero no documentado). Tampoco se describen innovaciones técnicas como decodificación especulativa, atención lineal o mecanismos de robustez adversarial, pese al sufijo "hardened" del nombre, que sugiere algún endurecimiento frente a ataques o muestras adversarias sin especificar.
+No hay informacion sobre el volumen ni la composicion del dataset de entrenamiento, el regimen de precision, la funcion de perdida, ni si se aplicaron tecnicas de aumento de datos o adversarial training pese a la etiqueta "hardened". Tampoco se documenta el proceso de preentrenamiento del backbone ni el origen de las muestras reales y sinteticas empleadas. Todos estos datos figuran como "[More Information Needed]" en la model card.
 
 ## Capacidades
 
-- Clasificación de audio: el pipeline declarado es audio-classification, orientado presumiblemente a distinguir voz real de voz sintética (deepfake).
-- Detección de deepfake de voz: el nombre del modelo indica especialización en este dominio, aunque no se documenta el conjunto de etiquetas ni el umbral de decisión.
-- Cobertura bilingüe potencial: el identificador menciona hindi e inglés, sin que la model card lo confirme.
-- Integración con transformers: compatible con `AutoModelForAudioClassification` y `AutoFeatureExtractor` de la librería transformers.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que puede desplegarse en la infraestructura de inferencia de Hugging Face.
-- Tool calling / function calling: no disponible.
-- Capacidades de agente o razonamiento multi-paso: no aplica (modelo discriminativo, no generativo).
-- Capacidades de visión o audio generativo: no disponible.
+- Clasificacion binaria o multiclase de audio para discriminacion entre voz real y voz sintetica o manipulada.
+- Procesamiento de audio en formato de onda, propio de la familia wav2vec2, sin necesidad de extraccion manual de caracteristicas espectrales.
+- Cobertura bilingue hindi-ingles segun el identificador del modelo, aunque no verificada en la documentacion.
+- Integracion con la libreria `transformers` y con el pipeline `audio-classification`.
+- Compatibilidad con endpoints de inferencia (tag `endpoints_compatible`).
+- No se documentan capacidades de transcripcion, diarizacion, identificacion de hablante ni generacion de texto.
 
 ## Casos de uso
 
-- Moderación de contenido en plataformas de audio: el modelo puede integrarse en un pipeline de subida de audio para marcar posibles voces sintéticas antes de su publicación, usando la salida de clasificación como señal de revisión humana.
-- Verificación en banca telefónica: en un contact center con clientes de habla hindi o inglesa, el modelo podría actuar como capa adicional de detección de suplantación de voz en llamadas entrantes, siempre con supervisión y sin sustituir la autenticación multifactor.
-- Detección de desinformación en medios: análisis de clips de audio virales para señalar posibles montajes de voz antes de su difusión, combinado con otras señales (metadatos, verificación de fuente).
-- Investigación en forense de audio: como baseline o componente en estudios académicos sobre detección de deepfakes en entornos bilingües hindi-inglés, dado su tamaño manejable y su formato safetensors.
-- Filtrado previo en datasets de ASR: descartar muestras sintéticas al construir corpus de entrenamiento para reconocimiento de voz, reduciendo contaminación de datos.
-- Prototipado rápido con transformers: al ser un modelo pequeño (1,3 GB), permite iterar localmente en estaciones de trabajo con GPU de gama media para validar hipótesis antes de escalar a modelos mayores.
+- Verificacion en atencion al cliente telefonica: clasificar llamadas entrantes para detectar voz sintetica antes de procesos de autenticacion, reduciendo el riesgo de fraude por clonacion de voz.
+- Moderacion de contenidos en plataformas de audio y podcast: filtrar episodios o mensajes de voz generados automaticamente en hindi o ingles antes de su publicacion.
+- Analisis forense de evidencias: apoyo a peritos que necesitan un primer filtro automatico sobre grabaciones sospechosas, siempre con revision humana posterior.
+- Investigacion en seguridad de modelos de sintesis de voz: emplear el clasificador como discriminador de referencia al evaluar la calidad y detectabilidad de nuevos sistemas TTS.
+- Proteccion de sistemas KYC por voz: incorporar el modelo como capa adicional en procesos de verificacion de identidad basados en biometria vocal.
+- Monitorizacion de campanas de desinformacion: procesar lotes de audio difundidos en redes para identificar clips sinteticos en contextos informativos en hindi e ingles.
+- Generacion de datasets etiquetados: usar las predicciones como preetiquetado semiautomatico para construir corpus de audio real y sintetico, con supervision humana.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +56,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,3 GB en fp32 (tamaño de pesos), alrededor de 0,7 GB en fp16 y 0,35 GB en int8 a 8 bits, sin contar activaciones ni buffers de audio.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; una RTX 3060, RTX 4060 o superior es suficiente. Para lotes grandes, A10G o A100 aportan margen.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (GTX 1660 en adelante) e incluso en CPU para inferencia de un solo clip.
-- Opciones de despliegue: transformers (PyTorch), Hugging Face Inference Endpoints (tag `endpoints_compatible`), ONNX Runtime tras exportación, y potencialmente TorchScript. No se documenta soporte nativo de vLLM, llama.cpp u Ollama (no aplicables a clasificación de audio).
-- Latencia y throughput estimados: no disponibles; para un wav2vec2-large de ~316 M, en una RTX 4090 se espera procesar decenas de clips de pocos segundos por segundo, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,3 GB solo para pesos, mas activaciones y buffers de audio; en la practica, entre 2 y 4 GB segun la longitud del clip.
+- VRAM estimada en fp16 o bf16: alrededor de 0,7 GB para pesos, con un consumo total tipico inferior a 3 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de memoria, como RTX 3050, RTX 4060 o superiores; para procesamiento por lotes a gran escala, A10G, L4, A100 o H100.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna con 4 GB o mas, e incluso en CPU para inferencia en tiempo casi real con clips cortos.
+- Opciones de despliegue: pipeline de `transformers`, servidores de inferencia compatibles con endpoints de Hugging Face, ONNX Runtime tras conversion, y TorchServe; no se documenta soporte nativo de llama.cpp ni Ollama, orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles; dependen de la longitud del audio, del lote y del hardware, y no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Enfoque | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| voiceshield-hindi-english-deepfake-v3-hardened | 315,7 M | audio (ventana no documentada) | Clasificación de audio / deepfake | no disponible | Hugging Face, 0 descargas |
-| Wav2Vec2-base (facebook) | ~95 M | audio (hasta ~10 s típico) | Representaciones de audio / ASR base | Apache 2.0 | Ampliamente disponible |
-| Wav2Vec2-large (facebook) | ~317 M | audio (hasta ~10 s típico) | Representaciones de audio / ASR base | Apache 2.0 | Ampliamente disponible |
-| Modelos de detección de deepfake de audio (p. ej. AASIST, RawNet2) | variable (1-10 M típico) | audio de varios segundos | Detección de spoofing | varía por repo | Repos académicos |
+| voiceshield-hindi-english-deepfake-v3-hardened | 315,7 M | Deteccion de deepfake de audio | hindi, ingles (inferido) | no disponible | Hugging Face, 107 descargas |
+| Wav2Vec2-base (facebook) | ~95 M | Representaciones de voz, ajustable a clasificacion | multilingue (preentrenamiento) | Apache 2.0 | Ampliamente disponible |
+| WavLM (Microsoft) | 94 M - 317 M | Representaciones de voz con modelado de hablante | ingles principalmente | MIT | Hugging Face |
+| Modelos anti-spoofing tipo AASIST | variable | Deteccion de audio falsificado | independiente del idioma | variable segun implementacion | Repositorios academicos |
 
-La comparativa con Wav2Vec2 es la más directa por arquitectura y tamaño, aunque aquellos son modelos base auto-supervisados y este es un clasificador fine-tuneado. Frente a detectores específicos de anti-spoofing como AASIST o RawNet2, este modelo es mucho mayor en parámetros, lo que puede implicar mayor coste de inferencia sin garantía de mejor precisión; no hay datos para confirmarlo.
+La comparacion es aproximada: no existen resultados publicados de este checkpoint que permitan contrastar su precision frente a alternativas consolidadas.
 
 ## Limitaciones y advertencias
 
-- Model card vacía: toda la información de entrenamiento, datos, evaluación y sesgos está marcada como "[More Information Needed]", lo que impide auditar el modelo.
-- Licencia no declarada: no se puede asumir uso comercial; hay que contactar con el autor antes de cualquier despliegue en producción.
-- Sin benchmarks: no hay evidencia publicada de precisión, recall ni robustez frente a ataques adversariales, pese al sufijo "hardened".
-- Riesgo de alucinación no aplica (modelo discriminativo), pero sí riesgo de falsos positivos y falsos negativos en la clasificación de voz.
-- Sesgos desconocidos: al no documentarse la composición del dataset, no se puede evaluar el sesgo por acento, género, edad o variante dialectal del hindi o del inglés.
-- Idiomas no confirmados: el nombre sugiere hindi e inglés, pero la model card no lo garantiza; podría degradarse en otras lenguas o en code-switching.
-- Cero tracción comunitaria: 0 descargas y 0 likes implican ausencia de validación externa y de reportes de errores.
-- Fecha de creación futura (2026-11-05) en los metadatos, lo que sugiere posibles inconsistencias en el registro o un artefacto de subida.
-- Sin instrucciones de uso: no se documenta el preprocesado de audio (frecuencia de muestreo, duración de clip, normalización), imprescindible para reproducir la inferencia.
+- La model card no documenta sesgos, composicion del dataset ni procesos de mitigacion; se desconoce el comportamiento diferencial por genero, edad, acento o dialecto.
+- Riesgo de alucinacion no aplica en sentido estricto, pero si de falsos positivos y falsos negativos: un clasificador de deepfake puede marcar como sintetica una voz real con ruido o codec agresivo.
+- La cobertura linguistica hindi-ingles es una inferencia del nombre del modelo, no una declaracion del autor; el rendimiento en otros idiomas es desconocido.
+- No se especifica la licencia, lo que impide determinar si el uso comercial esta permitido; debe contactarse con el autor antes de cualquier despliegue productivo.
+- El termino "hardened" no va acompanado de documentacion sobre el tipo de ataques frente a los que se ha robustecido el modelo.
+- El numero de descargas (107) y la ausencia de likes sugieren una validacion comunitaria minima; no hay evidencia independiente de su calidad.
+- La fecha de creacion (2026) y la falta de historial de versiones hacen recomendable auditar el repositorio antes de confiar en el.
+- No debe usarse como unica evidencia en decisiones con consecuencias legales o de identidad; se requiere supervision humana y corroboracion con otras senales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ArmanSandhu1729/voiceshield-hindi-english-deepfake-v3-hardened
-- Paper de referencia wav2vec2 (citado en los tags): https://arxiv.org/abs/2006.11477
-- Paper del cálculo de emisiones citado en la model card: https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ML: https://mlco2.github.io/impact
-- Documentación de transformers para audio-classification: https://huggingface.co/docs/transformers/tasks/audio_classification
+- Hugging Face: https://huggingface.co/ArmanSandhu1729/voiceshield-hindi-english-deepfake-v3-hardened
+- Paper de referencia de wav2vec2 citado en los tags: https://arxiv.org/abs/1910.09700 (corresponde a Lacoste et al., 2019, sobre impacto ambiental; no es el paper original de wav2vec2)
+- Calculadora de impacto ambiental citada en la model card: https://mlco2.github.io/impact
+- No se han encontrado en la informacion disponible papers, blogs, repositorios ni demos adicionales del autor.

@@ -2,53 +2,55 @@
 
 ## Resumen
 
-`vits-eu_es-antton-ahotts` es un modelo de síntesis de voz (text-to-speech) en euskera (variante `eu-ES`) desarrollado originalmente por el centro HiTZ y empaquetado por Phoonnx en formato ONNX para su uso con la librería `phoonnx`. El modelo subyacente es [HiTZ/TTS-eu_antton](https://huggingface.co/HiTZ/TTS-eu_antton), un sistema VITS entrenado para la voz "Antton" en euskera. Phoonnx se limita a convertirlo a ONNX y a integrarlo en su ecosistema de TTS, que incluye el front-end de texto `scriptconv` y el plugin para OVOS.
+vits-eu_es-antton-ahotts es un modelo de sintesis de voz (text-to-speech) en euskera (eu-ES) basado en la arquitectura VITS, desarrollado originalmente por el HiTZ Center (Universidad del Pais Vasco) como HiTZ/TTS-eu_antton y empaquetado en formato ONNX por Phoonnx para su uso con la libreria phoonnx. Resuelve la conversion de texto a audio en euskera con una voz concreta (Antton), partiendo de una representacion fonemica en alfabeto IPA generada por el fonemizador AhoTTS.
 
-La relevancia de este modelo reside en su nicho: el euskera es un idioma con recursos limitados en TTS de código abierto, y este paquete ofrece una vía de despliegue lista para producción (ONNX, licencia Apache 2.0, integración con asistentes OVOS) sin necesidad de infraestructura de entrenamiento. El repositorio ocupa 0,1 GB, lo que sugiere un modelo compacto orientado a inferencia en CPU o GPU modesta.
+El modelo se distribuye como un artefacto ONNX ligero (0,1 GB de repositorio) pensado para inferencia local y despliegue en asistentes de voz, especialmente dentro del ecosistema OVOS mediante el plugin ovos-tts-plugin-phoonnx. Su relevancia radica en cubrir una lengua de bajos recursos como el euskera con un modelo de codigo abierto bajo licencia Apache 2.0 y con un pipeline de normalizacion de texto ya integrado.
 
-No se dispone de información pública sobre el número de parámetros, la longitud de contexto ni los datos de entrenamiento en la información proporcionada; la model card se centra en el uso y el empaquetado, no en los detalles arquitectónicos del entrenamiento original.
+No se dispone de informacion sobre el numero de parametros, la longitud de contexto ni los datos exactos de entrenamiento en la documentacion proporcionada; la model card se limita a describir la arquitectura VITS, el idioma y el front-end fonemico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference with adversarial learning for end-to-end TTS) |
+| Arquitectura | VITS (variational inference with adversarial learning for end-to-end text-to-speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
-| Tipos de cuantizacion | no disponible (pesos en ONNX; se desconoce si hay variantes cuantizadas) |
-| Idiomas soportados | euskera (`eu`, variante `eu-ES`) |
+| Longitud de contexto | no disponible (modelo TTS; la entrada es una frase en eu-ES) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
+| Idiomas soportados | euskera (eu-ES) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (empaquetado para `phoonnx`) |
-| Entrada de texto | fonemas ahotts (alfabeto IPA) vía `AhoTTSPhonemizer` de `scriptconv` |
-| Autor original | HiTZ Center |
-| Empaquetador | Phoonnx |
+| Formato de pesos | ONNX |
+| Entrada de texto | fonemas AhoTTS en alfabeto IPA |
 | Tamano del repositorio | 0,1 GB |
+| Libreria | phoonnx |
 | Pipeline | text-to-speech |
+| Autor upstream | HiTZ Center (HiTZ/TTS-eu_antton) |
+| Empaquetado | Phoonnx |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura VITS, un sistema de TTS end-to-end que combina un encoder de texto, un prior variacional, un decoder basado en flujos normalizadores y un discriminador adversarial para el entrenamiento. VITS es conocido por generar audio de forma directa (sin vocoder separado) y por su calidad natural en voces monohablantes. En este caso, el modelo se distribuye ya entrenado y convertido a ONNX; no se incluye información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO (poco habituales en TTS).
+El modelo emplea la arquitectura VITS, un sistema end-to-end de sintesis de voz que combina un encoder de texto, un prior variacional, un decoder generativo y un discriminador adversarial entrenado con aprendizaje adversario, lo que permite generar formas de onda directamente a partir de la secuencia de entrada sin necesidad de un vocoder externo separado. La model card no detalla el numero de parametros ni la configuracion exacta de las capas.
 
-La innovación técnica relevante aquí no está en la arquitectura (VITS es un estándar consolidado desde 2021) sino en el empaquetado: Phoonnx convierte el modelo a ONNX para inferencia portable y lo integra con `scriptconv`, que normaliza el texto y lo convierte a fonemas IPA mediante `AhoTTSPhonemizer`. Esto permite usar el modelo sin depender del framework original de HiTZ y facilita el despliegue en entornos Python y en el asistente de voz OVOS.
+En cuanto al entrenamiento, la informacion disponible no incluye el volumen de datos, la composicion del corpus ni si se aplicaron tecnicas de RLHF o ajuste fino. Lo que si se documenta es el front-end: el texto se normaliza y convierte a fonemas mediante scriptconv, en concreto el fonemizador AhoTTSPhonemizer del modulo scriptconv_copyleft.phonemizers.eu, instalado con el extra scriptconv[eu]. La salida del modelo es audio WAV sintetizado a partir de esos fonemas IPA.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) monohablante en euskera (`eu-ES`) con la voz "Antton".
-- Generación de audio WAV a partir de texto en euskera, mediante la API `voice.synthesize_wav()` de `phoonnx`.
-- Front-end de texto integrado: normalización y conversión a fonemas IPA con `AhoTTSPhonemizer` (extra `scriptconv[eu]`).
-- Integración con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, configurable en `mycroft.conf`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio de entrada ni modo "thinking"; es exclusivamente un modelo TTS.
-- No es multilingüe: solo euskera.
+- Sintesis de voz (text-to-speech) en euskera (eu-ES) a partir de texto plano.
+- Conversion de texto a fonemas IPA mediante el fonemizador AhoTTS integrado en scriptconv.
+- Generacion de audio en formato WAV mediante la API synthesize_wav de phoonnx.
+- Integracion como plugin de TTS en asistentes de voz OVOS (ovos-tts-plugin-phoonnx).
+- Uso local en Python a traves de TTSModelManager y la voz hitz/eu_antton-vits.
+- No se documentan capacidades de clonacion de voz, control de emocion, multilinguismo ni tool calling; es un modelo exclusivamente TTS y monoidioma.
 
 ## Casos de uso
 
-- Asistentes de voz en euskera: integración en OVOS como módulo TTS para respuestas habladas en euskera, seleccionando la voz `hitz/eu_antton-vits` en la configuración del asistente.
-- Lectura de contenido en euskera: convertir artículos, noticias o documentación a audio para accesibilidad o consumo pasivo, usando la API de `phoonnx` en un script Python.
-- Sistemas de anuncios y avisos automatizados: generación de locuciones para transporte público, aeropuertos o comercios en comunidades vascoparlantes, donde el euskera es requisito legal o de servicio.
-- Prototipado de aplicaciones de accesibilidad: lectura de pantalla o conversión de texto a voz para usuarios con discapacidad visual en euskera, aprovechando el formato ONNX para despliegue en dispositivos modestos.
-- Investigación en TTS para lenguas de bajos recursos: uso como baseline o componente en experimentos de síntesis, evaluación o adaptación de voz en euskera, dado que es de código abierto y licencia permisiva.
-- Integración en pipelines de generación de contenido multimedia: producción de pistas de voz para vídeos, pódcast o audiolibros en euskera dentro de flujos automatizados, llamando al modelo desde Python.
+- Asistentes de voz en euskera: integrado en OVOS mediante mycroft.conf, el modelo permite dotar a un asistente domestico de respuestas habladas en eu-ES con la voz Antton, sin depender de servicios en la nube.
+- Lectura de contenido en euskera: conversion de articulos, noticias o documentacion a audio para consumo en movilidad o accesibilidad, usando la API synthesize_wav sobre frases normalizadas por scriptconv.
+- Accesibilidad para personas con discapacidad visual: sintesis de texto de interfaces o documentos en euskera, aprovechando que el modelo es ligero (0,1 GB) y puede ejecutarse en local.
+- Prototipado de aplicaciones de voz: al ser un artefacto ONNX pequeno, sirve para validar pipelines TTS en euskera en entornos de desarrollo sin infraestructura GPU dedicada.
+- Sistemas de anuncios o avisos automatizados: generacion de locuciones en euskera para transporte publico, comercios o servicios municipales, donde se requiere una voz consistente y reproducible.
+- Investigacion en TTS para lenguas de bajos recursos: el modelo sirve como linea base reproducible (VITS + AhoTTS) para experimentos de sintesis en euskera y comparaciones con otros sistemas.
+- Educacion y aprendizaje de euskera: generacion de audio de pronunciacion a partir de texto para materiales didacticos, apoyandose en la representacion fonemica IPA.
 
 ## Benchmarks y rendimiento
 
@@ -56,37 +58,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio es de 0,1 GB, lo que sugiere que el modelo es compacto y probablemente puede ejecutarse en CPU sin GPU dedicada, pero no se confirma en la información proporcionada.
-- GPU recomendadas: no disponible. Por el tamaño del repo, es plausible que funcione en GPU consumer (RTX 3060, RTX 4090) e incluso en CPU, pero no hay datos oficiales.
-- ¿Cabe en consumer GPU? Probablemente sí, dado el tamaño del repositorio (0,1 GB), aunque no se especifica.
-- Opciones de despliegue: `phoonnx` (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a TTS).
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma explicita; por el tamano del repositorio (0,1 GB) y la arquitectura VITS, la inferencia es viable en CPU.
+- GPU recomendadas: no se especifican; para uso en produccion con muchas peticiones concurrentes se puede emplear cualquier GPU moderna con ONNX Runtime, aunque no hay datos oficiales.
+- GPU de consumo: previsiblemente cabe en cualquier GPU de consumo e incluso en CPU, dado el reducido tamano del modelo, aunque no se documenta oficialmente.
+- Opciones de despliegue: phoonnx (Python), plugin ovos-tts-plugin-phoonnx para OVOS y ejecucion ONNX mediante ONNX Runtime.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Arquitectura | Licencia | Formato | Parametros | Contexto |
-|---|---|---|---|---|---|---|
-| vits-eu_es-antton-ahotts (este) | euskera (eu-ES) | VITS | Apache 2.0 | ONNX | no disponible | no aplica |
-| HiTZ/TTS-eu_antton (upstream) | euskera (eu-ES) | VITS | Apache 2.0 | no disponible | no disponible | no aplica |
-| Otros VITS de la colección Phoonnx | varios | VITS | según modelo | ONNX | no disponible | no aplica |
+| Modelo | Arquitectura | Idioma | Licencia | Formato | Parametros |
+|---|---|---|---|---|---|
+| vits-eu_es-antton-ahotts (este) | VITS | eu-ES | Apache 2.0 | ONNX | no disponible |
+| HiTZ/TTS-eu_antton (upstream) | VITS | eu-ES | Apache 2.0 | no disponible | no disponible |
+| Otros modelos VITS empaquetados por Phoonnx | VITS | varios | Apache 2.0 (segun cada modelo) | ONNX | no disponible |
 
-No se dispone de datos de rendimiento comparativo ni de modelos alternativos de TTS en euskera con especificaciones públicas en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo monohablante y monolingüe: solo sintetiza euskera (`eu-ES`); no admite otros idiomas ni cambio de voz.
-- Dependencia del front-end `scriptconv[eu]` y del fonemizador `AhoTTSPhonemizer`: sin él, la entrada de texto no se convierte correctamente a fonemas IPA.
-- No se dispone de información sobre sesgos de voz, calidad en dominios específicos (números, siglas, nombres propios) ni robustez ante texto ruidoso.
-- Riesgo de alucinación no aplica en el sentido de LLM, pero sí puede haber errores de pronunciación o prosodia en palabras fuera del dominio de entrenamiento.
-- Licencia Apache 2.0 permite uso comercial, pero el autor del empaquetado (Phoonnx) remite a la licencia del upstream (HiTZ); conviene verificar la model card original antes de un despliegue comercial.
-- El modelo está empaquetado para `phoonnx` y OVOS; no se garantiza compatibilidad con otros frameworks TTS sin conversión adicional.
-- Fecha de creación del repo (2026-11-14) y actualización (2026-11-16): verificar que la versión publicada coincide con la esperada, dado lo reciente del empaquetado.
-- Solo 21 descargas y 0 likes en el momento de la consulta: poca validación comunitaria.
+- Modelo monoidioma: solo soporta euskera (eu-ES); el texto en otras lenguas producira una sintesis incorrecta o ininteligible.
+- Dependencia del front-end: requiere el fonemizador AhoTTS (scriptconv[eu]) para generar la entrada IPA; un texto mal normalizado degrada la calidad del audio.
+- Voz unica: solo se ofrece la voz Antton; no hay variantes de hablante ni control de prosodia o emocion documentados.
+- Riesgo de artefactos y alucinacion acustica: como todo modelo TTS generativo, puede producir pronunciaciones erroneas en palabras fuera del dominio de entrenamiento o nombres propios.
+- Sesgos: no se documentan sesgos conocidos, pero al entrenarse con un corpus limitado puede presentar una prosodia poco diversa.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo upstream HiTZ/TTS-eu_antton y de las dependencias (scriptconv, phoonnx).
+- Despliegue: la libreria phoonnx se instala con la etiqueta --pre, lo que indica que puede tratarse de una version preliminar con posibles cambios de API.
+- No se documentan requisitos de hardware ni latencias, por lo que la planificacion de produccion debe hacerse con pruebas propias.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Phoonnx/vits-eu_es-antton-ahotts)
-- [Modelo upstream HiTZ/TTS-eu_antton](https://huggingface.co/HiTZ/TTS-eu_antton)
-- [Repositorio phoonnx](https://github.com/TigreGotico/phoonnx)
-- [Repositorio scriptconv](https://github.com/TigreGotico/scriptconv)
-- [Colección VITS de Phoonnx](https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65)
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-eu_es-antton-ahotts
+- Modelo upstream: https://huggingface.co/HiTZ/TTS-eu_antton
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

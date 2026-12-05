@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "nvidia/Nemotron-Labs-Sigma-3B-instruct",
+  "slug": "nvidia-nemotron-labs-sigma-3b-instruct",
+  "author": "nvidia",
+  "url": "https://huggingface.co/nvidia/Nemotron-Labs-Sigma-3B-instruct",
+  "created_at": "2026-10-05T02:23:42.000Z",
+  "updated_at": "2026-12-05T09:31:18.000Z",
+  "license": "nvidia-nemotron-open-model-license",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "nemotron_labs_sigma",
+    "feature-extraction",
+    "nvidia",
+    "pytorch",
+    "nemotron-labs",
+    "text-generation",
+    "conversational",
+    "custom_code",
+    "en",
+    "arxiv:2610.02665",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 9,
+  "downloads_30d": 2502,
+  "trending_score": 0,
+  "parameters": 3834051618,
+  "parameters_human": "3.83B",
+  "storage_bytes": 25362898171,
+  "storage_human": "25.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Téléchargez les pilotes NVIDIA officiels | NVIDIA",
+      "url": "https://www.nvidia.com/fr-fr/drivers/",
+      "snippet": "Téléchargez les pilotes NVIDIA officiels les plus récents pour optimiser votre expérience de jeu sur PC et faire tourner vos …"
+    },
+    {
+      "title": "World Leader in Artificial Intelligence Computing | NVIDIA",
+      "url": "https://www.nvidia.com/",
+      "snippet": "NVIDIA invents the GPU and drives advances in AI, HPC, gaming, creative design, autonomous vehicles, and robotics."
+    },
+    {
+      "title": "Nvidia - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Nvidia",
+      "snippet": "Founded in 1993 by Jensen Huang, Chris Malachowsky, and Curtis Priem, Nvidia is among the largest companies by market …"
+    },
+    {
+      "title": "Nvidia — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Nvidia",
+      "snippet": "Nvidia Corporation est une société multinationale américaine de technologie basée à Santa Clara et immatriculée dans l'État du …"
+    },
+    {
+      "title": "NVIDIA",
+      "url": "https://www.nvidia.fr/default.htm",
+      "snippet": "Explorez les dernières innovations et produits NVIDIA, leader en technologies graphiques et d'intelligence artificielle."
+    }
+  ]
+}

@@ -2,55 +2,53 @@
 
 ## Resumen
 
-vits-es_es-alejandro es un modelo de síntesis de voz (text-to-speech) en espanol de Espana, empaquetado en formato ONNX por Phoonnx a partir del modelo original HiTZ/TTS-es_alejandro desarrollado por el HiTZ Center (Universidad del Pais Vasco). El modelo emplea la arquitectura VITS, un sistema end-to-end de TTS que combina un codificador de texto, un decodificador generativo basado en flujos normales y un discriminador adversarial, y que produce audio de forma directa sin necesidad de un vocoder externo.
+vits-es_es-alejandro es un modelo de sintesis de voz (text-to-speech) en espanol de Espana, desarrollado originalmente por el HiTZ Center de la Universidad del Pais Vasco con el nombre HiTZ/TTS-es_alejandro y empaquetado en formato ONNX por Phoonnx para su uso con la libreria phoonnx. El modelo emplea la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un sistema neuronal end-to-end que transforma texto en forma de onda de audio sin necesidad de un vocoder externo.
 
-La relevancia de este empaquetado reside en su integracion con el ecosistema phoonnx y OVOS: el modelo se distribuye como pesos ONNX listos para inferencia en Python, con un front-end de texto basado en la libreria scriptconv que normaliza el texto y lo convierte a fonemas IPA mediante el fonemizador AhoTTS. Esto lo hace adecuado para asistentes de voz autoalojados y pipelines de TTS en produccion, sin dependencia de frameworks de aprendizaje profundo pesados.
+El modelo esta orientado a la sintesis de voz en castellano (es-ES) a partir de fonemas en alfabeto IPA generados por el fonemizador AhoTTS, integrado en la libreria scriptconv. Su empaquetado como ONNX lo hace especialmente adecuado para despliegue en entornos de produccion ligeros, incluidos asistentes de voz como OVOS/Mycroft, donde se integra mediante el plugin ovos-tts-plugin-phoonnx.
 
-El repositorio ocupa 0,1 GB y esta publicado bajo licencia Apache 2.0, lo que permite uso comercial. La voz esta etiquetada como `hitz/es_alejandro-vits` dentro del gestor de voces de phoonnx. No se dispone de informacion publica sobre el numero de parametros, el dataset de entrenamiento ni metricas de calidad (MOS) en la informacion proporcionada.
+Con un tamano de repositorio de aproximadamente 0,1 GB, se trata de un modelo compacto pensado para inferencia en CPU o GPU de gama baja, con licencia Apache 2.0 que permite uso comercial. Su relevancia actual radica en la escasez de modelos TTS en castellano con licencia permisiva y formato ONNX listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS) |
+| Arquitectura | VITS (end-to-end TTS con aprendizaje adversarial) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no autoregresivo) |
-| Tipos de cuantizacion | no disponible (pesos ONNX; el repo indica formato ONNX) |
+| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto) |
+| Tipos de cuantizacion | no disponible (pesos en ONNX) |
 | Idiomas soportados | es-ES (espanol de Espana) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
-| Tamano del repositorio | 0,1 GB |
-| Entrada de texto | fonemas ahotts, alfabeto IPA |
-| Libreria de inferencia | phoonnx |
-| Pipeline | text-to-speech |
+| Entrada de texto | Fonemas ahotts en alfabeto IPA |
+| Tamano del repositorio | ~0,1 GB |
+| Libreria | phoonnx |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de sintesis de voz end-to-end que integra en un unico modelo un codificador de texto, un prior condicionado por texto, un decodificador basado en flujos normales y un decodificador de audio generativo. El entrenamiento tipico de VITS combina una perdida adversarial (GAN) con una perdida de reconstruccion y una perdida de divergencia KL entre el prior y la posterior, lo que permite generar formas de onda directamente a partir de fonemas sin un vocoder separado. La entrada del modelo son fonemas en alfabeto IPA generados por el fonemizador AhoTTS de scriptconv.
+VITS es una arquitectura de sintesis de voz end-to-end que combina un encoder de texto, un prior variacional condicionado por alineamiento monotono, un decoder generativo basado en flujos normalizadores y un discriminador adversarial multiperiodo. El entrenamiento se realiza con aprendizaje adversarial junto con una perdida de reconstruccion espectral, lo que permite generar formas de onda de audio directamente desde la secuencia de fonemas sin vocoder separado. Esta arquitectura produce voces naturales con prosodia razonable y es notablemente eficiente en inferencia.
 
-No se dispone de informacion en la documentacion proporcionada sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO (no aplicable tipicamente a TTS) ni innovaciones tecnicas especificas del entrenamiento original de HiTZ/TTS-es_alejandro. El empaquetado de Phoonnx se limita a exportar el modelo a ONNX y a integrarlo con el front-end de texto de scriptconv.
+El modelo original fue entrenado por el HiTZ Center sobre un corpus de voz en castellano correspondiente al hablante "alejandro". No se dispone en la informacion proporcionada del numero de horas de audio de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de fine-tuning adicionales. El empaquetado de Phoonnx exporta los pesos a ONNX y define el front-end de texto mediante el fonemizador AhoTTSPhonemizer de scriptconv, que normaliza el texto y lo convierte a fonemas IPA antes de la sintesis.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto en espanol de Espana (es-ES), con salida en formato WAV.
-- Conversion de texto a fonemas IPA mediante el fonemizador AhoTTS (extra `scriptconv[eu]`).
-- Generacion de audio end-to-end sin vocoder externo, gracias a la arquitectura VITS.
-- Integracion con el gestor de voces de phoonnx (`hitz/es_alejandro-vits`).
-- Uso como plugin de TTS en OVOS mediante `ovos-tts-plugin-phoonnx`.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo exclusivamente TTS).
-- No soporta vision, audio de entrada ni modo thinking.
-- Capacidad multilingue limitada a es-ES segun la model card.
+- Sintesis de voz en espanol de Espana a partir de texto plano.
+- Generacion de audio en formato WAV mediante la API `synthesize_wav` de phoonnx.
+- Conversion texto a fonemas IPA mediante el fonemizador AhoTTS integrado en scriptconv.
+- Integracion con asistentes de voz OVOS/Mycroft a traves del plugin `ovos-tts-plugin-phoonnx`.
+- Inferencia en formato ONNX, apta para CPU y GPU sin dependencias de frameworks pesados.
+- Voz unica de hablante (no es un modelo multi-hablante ni clonable).
+- No soporta tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso: es exclusivamente un modelo TTS.
 
 ## Casos de uso
 
-- Asistentes de voz autoalojados: el modelo se integra en OVOS como plugin de TTS, permitiendo construir asistentes por voz sin depender de servicios en la nube y con licencia Apache 2.0 para uso comercial.
-- Lectura de contenido en aplicaciones de accesibilidad: sintesis de texto a voz en espanol para lectores de pantalla o narracion de articulos, con inferencia local en ONNX.
-- Generacion de avisos y locuciones automatizadas: produccion de audio para sistemas de megafonia, centralitas telefonicas o notificaciones, usando la API `synthesize_wav` de phoonnx.
-- Doblaje y narracion de contenido editorial: generacion de pistas de voz para videos, podcasts o audiolibros en espanol de Espana, con la ventaja de un modelo ligero (0,1 GB).
-- Pruebas de integracion en pipelines de CI/CD: al ser un modelo ONNX pequeno, puede ejecutarse en contenedores ligeros para validar flujos de TTS en pruebas automatizadas.
-- Prototipado de interfaces conversacionales: generacion rapida de respuestas habladas en asistentes de voz o chatbots telefonicos durante fases de desarrollo, sin coste de API externa.
-- Educacion y aprendizaje de idiomas: sintesis de frases en espanol para ejercicios de pronunciacion o materiales didacticos, con salida WAV facilmente integrable.
+- Asistentes de voz domesticos: integracion directa en OVOS/Mycroft mediante el plugin ovos-tts-plugin-phoonnx para dotar de voz en castellano a asistentes locales, con inferencia ONNX ligera que puede ejecutarse en dispositivos de bajos recursos.
+- Lectura de notificaciones y alertas: sintesis de mensajes cortos en aplicaciones de monitorizacion o domotica, donde el modelo compacto permite generar audio en tiempo real sin latencia perceptible.
+- Accesibilidad: conversion de texto a voz para lectores de pantalla y aplicaciones de accesibilidad en castellano, aprovechando la licencia Apache 2.0 para distribucion comercial.
+- Generacion de audiolibros o podcasts automatizados: sintesis por lotes de parrafos largos divididos en frases, con la ventaja de un modelo de 0,1 GB que permite procesar grandes volumenes en CPU.
+- Prototipado de interfaces conversacionales: entornos de desarrollo que necesitan una voz en espanol rapidamente desplegable sin depender de APIs en la nube, gracias al formato ONNX y a la instalacion via pip.
+- Sistemas embebidos y edge computing: despliegue en dispositivos con recursos limitados (Raspberry Pi, mini-PC) donde un modelo VITS ONNX de bajo peso es viable frente a alternativas basadas en transformers de mayor tamano.
+- Pruebas automatizadas de pipelines de audio: generacion de audio sintetico en castellano para tests de integracion de sistemas de reconocimiento de voz o de calidad de audio.
 
 ## Benchmarks y rendimiento
 
@@ -58,37 +56,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 0,1 GB, por lo que el modelo es muy ligero y probablemente quepa en CPU y en GPUs de gama baja.
-- GPU recomendadas: no disponible; por tamano, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) seria suficiente, aunque no se confirma en la documentacion.
-- Cabe en GPU consumer: si, por el tamano del repositorio (0,1 GB), aunque no se especifica el consumo exacto.
-- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del repositorio (~0,1 GB), la huella de memoria es muy reducida y cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con soporte ONNX Runtime (RTX 3060, RTX 4090, A100, H100); el modelo no requiere GPU de gama alta.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer e incluso en CPU.
+- Opciones de despliegue: ONNX Runtime a traves de phoonnx; integracion en OVOS/Mycroft con `ovos-tts-plugin-phoonnx`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Licencia | Formato | Contexto/entrada |
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| vits-es_es-alejandro (Phoonnx) | VITS | es-ES | Apache 2.0 | ONNX | fonemas IPA (ahotts) |
-| HiTZ/TTS-es_alejandro (upstream) | VITS | es-ES | Apache 2.0 | no disponible | fonemas IPA |
-| Otros modelos VITS de la coleccion Phoonnx | VITS | varios | no disponible | ONNX | fonemas segun idioma |
+| vits-es_es-alejandro (Phoonnx) | VITS | es-ES | Apache 2.0 | ONNX | Hugging Face |
+| HiTZ/TTS-es_alejandro | VITS | es-ES | Apache 2.0 | no disponible | Hugging Face (upstream) |
+| Otros modelos VITS empaquetados por Phoonnx | VITS | varios | segun modelo | ONNX | coleccion VITS de Phoonnx |
 
-No se dispone de datos de rendimiento (MOS, latencia) para comparar cuantitativamente con alternativas. La comparativa se limita a arquitectura, idioma, licencia y formato.
+No se dispone de datos de rendimiento comparativo ni de modelos alternativos concretos con especificaciones verificables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente de sintesis de voz: no realiza generacion de texto, razonamiento, codigo ni otras tareas de lenguaje.
-- Idioma limitado a es-ES; no se garantiza calidad en otras variantes del espanol ni en otros idiomas.
-- No se han publicado datos sobre sesgos, calidad percibida (MOS) ni robustez ante textos fuera de dominio.
-- Riesgo de alucinacion no aplica en el sentido de generacion de texto, pero si puede haber errores de pronunciacion o entonacion en palabras no vistas durante el entrenamiento.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo upstream HiTZ/TTS-es_alejandro, ya que la model card indica que la licencia se declara en el repositorio original.
-- Dependencia de la libreria phoonnx y del extra `scriptconv[eu]` para el fonemizador AhoTTS; cambios en estas dependencias pueden afectar la inferencia.
-- El repositorio tiene muy pocas descargas (30) y ningun like, por lo que la validacion comunitaria es escasa.
-- No se dispone de informacion sobre latencia, throughput ni requisitos exactos de hardware para produccion.
+- Voz unica: el modelo sintetiza exclusivamente la voz del hablante "alejandro"; no permite seleccion de hablante ni clonacion.
+- Idioma restringido a es-ES: no se garantiza calidad en otras variantes del espanol ni en otros idiomas.
+- Dependencia del front-end: la calidad de sintesis depende del fonemizador AhoTTS de scriptconv; errores de normalizacion o fonemizacion afectan directamente al audio.
+- Riesgo de alucinacion acustica: como todo modelo TTS generativo, puede producir artefactos, prosodia incorrecta o pronunciaciones erroneas en palabras ambiguas, siglas o nombres propios.
+- Sesgos: no se documentan sesgos especificos, pero al entrenarse sobre una unica voz, el modelo hereda las caracteristicas del hablante (acento, timbre, velocidad).
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero se recomienda verificar la licencia del modelo upstream HiTZ/TTS-es_alejandro y de las dependencias (scriptconv, phoonnx) antes de distribuir en produccion.
+- Sin benchmarks publicados: no hay metricas objetivas (MOS, WER) disponibles para evaluar la calidad de sintesis.
+- Madurez: el modelo tiene pocas descargas (129) y ningun "like", por lo que su validacion en produccion es limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-es_es-alejandro
 - Modelo upstream: https://huggingface.co/HiTZ/TTS-es_alejandro
-- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
-- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
 - Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Paper de VITS: no disponible en la informacion proporcionada

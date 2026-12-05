@@ -2,128 +2,102 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-W8A8-DYNAMIC-300i es un checkpoint experimental publicado por el usuario matteiuspi en Hugging Face: una conversion cuantizada del modelo base Qwen/Qwen3.8-Flash-Next, fijado en la revision de4b8e4d43b917e7706784d8bb445c9af86a3540. La conversion se ha realizado con la ruta W8A8_DYNAMIC de Ascend ModelSlim y esta especificamente orientada a ejecutarse sobre dos tarjetas Atlas 300I Duo, expuestas como cuatro dispositivos Ascend 310P3, con tensor parallelism repartido entre los cuatro chips. No es un modelo nuevo ni un fine-tune: es un artefacto de despliegue pensado para servir el modelo base en hardware Ascend en lugar de GPU NVIDIA.
+Qwen3.8-Flash-Next W8A8 Dynamic para Ascend 300I es una conversión cuantizada del modelo multimodal Qwen/Qwen3.8-Flash-Next, publicada por el usuario matteiuspi. No se trata de un modelo nuevo entrenado desde cero, sino de un checkpoint experimental que aplica cuantización W8A8 dinámica mediante Ascend ModelSlim sobre los pesos del modelo base, con el objetivo de ejecutarlo en hardware Ascend de Huawei, en concreto dos tarjetas Atlas 300I Duo expuestas como cuatro dispositivos Ascend 310P3 con paralelismo tensorial entre los cuatro.
 
-El modelo conserva la arquitectura experimental que el autor denomina Qwen4: 48 capas de decoder, 512 expertos enrutados, atencion hibrida que combina Gated DeltaNet con Qwen Sparse Attention, embeddings n-gram PLE, un codificador de vision y pesos MTP (multi-token prediction) para decodificacion especulativa. La cuantizacion solo afecta a las proyecciones lineales de los expertos enrutados (73.728 proyecciones con pesos INT8 y escalas/offsets FP32 por canal de salida); el resto de componentes permanece en FP16, por lo que el resultado no es un checkpoint homogeneamente INT8.
+El checkpoint conserva la arquitectura experimental Qwen4 del modelo base: 48 capas de decodificador, 512 expertos enrutados (MoE), atención híbrida Gated DeltaNet/Qwen Sparse Attention, embeddings PLE de n-gramas, un codificador de visión y pesos MTP (multi-token prediction). El repositorio ocupa 240 GB y el pipeline declarado es image-text-to-text, por lo que cubre entrada de texto e imagen.
 
-Su relevancia es acotada pero clara: es evidencia practica de que un modelo MoE de gran tamano con atencion dispersa puede servirse en aceleradores Ascend de gama de inferencia, con un limite de servicio de 131.072 tokens configurado y una tasa de decodificacion medida de 14,8 a 16,0 tokens/s en peticiones individuales. Conviene subir el nivel de cautela: la propia model card se autodenomina borrador, advierte de que el checkpoint requiere un fork de vLLM no publico y pide explicitamente no hacer publico el repositorio hasta completar la lista de verificacion de release.
+Su relevancia es acotada y muy específica: demuestra que es posible servir un modelo MoE multimodal de gran tamaño en aceleradores Ascend 310P con cuantización INT8 de pesos por canal y activaciones cuantizadas dinámicamente por token dentro del matmul agrupado. El propio autor advierte que es un checkpoint experimental validado localmente, no una versión final, y que requiere un runtime de desarrollo personalizado basado en los forks públicos OpenSensor de vLLM y vLLM Ascend; no funciona como modelo drop-in en el vLLM Ascend estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE experimental (Qwen4): 48 capas de decoder, 512 expertos enrutados, atencion hibrida Gated DeltaNet + Qwen Sparse Attention, embeddings PLE n-gram, encoder de vision, cabezas MTP |
+| Arquitectura | Transformer MoE con 48 capas, 512 expertos enrutados, atencion hibrida Gated DeltaNet/Qwen Sparse Attention, embeddings PLE de n-gramas, codificador de vision y pesos MTP (arquitectura Qwen4 experimental) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (MoE con 512 expertos enrutados; no se especifica el numero de expertos activos por token) |
-| Longitud de contexto | 131.072 tokens como limite de servicio seleccionado para el hito de cuatro chips (`--max-model-len`); capacidad KV asignada en NPU: 142.237 tokens. No es el maximo arquitectonico del modelo |
-| Tipos de cuantizacion | W8A8_DYNAMIC (Ascend ModelSlim): pesos INT8 en las proyecciones de expertos enrutados, con escalas y offsets FP32 por canal de salida; activaciones cuantizadas dinamicamente en tiempo de ejecucion. Resto de componentes en FP16. Checkpoint no uniformemente INT8 |
+| Parametros activos | no disponible (MoE con 512 expertos enrutados; numero de expertos activos no especificado) |
+| Longitud de contexto | 160.000 tokens configurados (correctitud y velocidad de decodificacion a 160K no validadas) |
+| Tipos de cuantizacion | W8A8 Dynamic: pesos de expertos INT8 per-output-channel; activaciones FP16 de entrada cuantizadas dinamicamente por token INT8 dentro del matmul agrupado |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (etiquetada como `license: other` en Hugging Face) |
-| Formato de pesos | Safetensors (254 shards) |
-| Tamano del repositorio | 198,0 GB segun Hugging Face; 240,06 GB (223,57 GiB) segun el export descrito en la model card |
-| Modelo base | Qwen/Qwen3.8-Flash-Next (relacion: quantized) |
-| Libreria de despliegue | vLLM (fork OpenSensor) |
-| Fecha de creacion | 23 de septiembre de 2026 |
-| Ultima actualizacion | 26 de septiembre de 2026 |
-| Descargas / likes | 0 / 2 |
+| Licencia | qwen-community-1.0 (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | Pesos cuantizados INT8 para Ascend ModelSlim con metadatos de loader propios; libreria vLLM |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint reproduce la arquitectura del modelo base sin modificar su topologia: 48 capas de decoder con un esquema de mezcla de expertos de 512 expertos enrutados, atencion hibrida que combina Gated DeltaNet (una variante de estado recurrente lineal) con Qwen Sparse Attention, tablas de embeddings n-gram PLE, un encoder de vision y pesos de multi-token prediction. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base paso por fases de RLHF o DPO: esos datos corresponderian a la model card de Qwen/Qwen3.8-Flash-Next, que no forma parte de la informacion proporcionada.
+El modelo base Qwen3.8-Flash-Next emplea una arquitectura Qwen4 experimental que combina atención híbrida Gated DeltaNet con Qwen Sparse Attention, 48 capas de decodificador y una capa MoE con 512 expertos enrutados. Incluye además embeddings PLE de n-gramas, un codificador de visión para entrada de imagen y pesos MTP para decodificación multi-token. Esta conversión no entrena el modelo: parte del checkpoint Qwen/Qwen3.8-Flash-Next fijado en la revisión de4b8e4d43b917e7706784d8bb445c9af86a3540 y aplica cuantización post-entrenamiento.
 
-La innovacion tecnica del artefacto esta en la ruta de cuantizacion y en la integracion con el runtime, no en el modelo. Ascend ModelSlim aplica W8A8_DYNAMIC unicamente a las 73.728 proyecciones lineales de los expertos enrutados, manteniendo embeddings, tablas PLE, atencion, Gated DeltaNet, expertos compartidos, componentes de vision y la cabeza del modelo en FP16. La ruta de servicio emplea decodificacion especulativa con MTP (profundidad de borrador de 1 token), prefix caching, chunked prefill y grafos exclusivos de decodificacion completa. La integracion de la cabeza MTP y del runner para 310P se incorporo en el fork vLLM Ascend en el commit 839b6657f.
+La innovación técnica de este checkpoint es la ruta de cuantización para el acelerador Ascend 310P. Los pesos de los expertos se almacenan en INT8 con escala por canal de salida, mientras que la ruta de activación del experto acepta tensores FP16 y los cuantiza dinámicamente por token dentro del matmul agrupado, de ahí la denominación W8A8_DYNAMIC. El autor aclara que el borrador MTP del 26 de septiembre usaba matmuls de expertos W8A16 weight-only con activaciones FP16, lo que no altera la ruta W8A8 del modelo objetivo. La revisión de runtime del 30 de septiembre (opensensor/vllm-ascend@d4d2c42f1 junto con opensensor/vllm@3ab5dda29) mantiene este checkpoint en el backend W8A8 existente y añade un backend nativo W4A8 independiente seleccionado por metadatos W4 y política explícita de runtime, sin redirigir los modelos W8 por los kernels W4.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la model card etiqueta el checkpoint como `conversational` y `text-generation`; se ha validado el endpoint `/v1/chat/completions` con respuesta HTTP 200.
-- Razonamiento y generacion de codigo: no hay evaluacion de calidad publicada, pero la model card menciona sesiones reales de KiloCode (un agente de codigo) como carga de trabajo observada.
-- Procesamiento de contexto largo: el runtime acepta peticiones de hasta 131.072 tokens de limite de servicio, con 142.237 tokens de capacidad KV asignada. La peticion mas larga registrada en los logs revisados fue de 43.603 tokens de prompt.
-- Decodificacion especulativa mediante MTP: soportada en el build `qwen38-mtp-grouped-qsa-r21`, con profundidad de borrador de 1 token y caracter provisional.
-- Atencion dispersa (Qwen Sparse Attention) combinada con Gated DeltaNet.
-- Componentes multimodales presentes en los pesos (encoder de vision), pero no soportados: la ruta de servicio en Ascend solo se ha ejercitado para generacion de texto y la model card no reclama ejecucion multimodal.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente multi-paso: no disponibles como capacidad declarada; las sesiones de KiloCode se citan como carga de trabajo, no como funcionalidad validada.
-- Capacidades multilingues: no disponibles.
+- Generación de texto conversacional multi-turno, con soporte de plantilla de chat.
+- Entrada multimodal image-text-to-text: procesamiento de imágenes mediante el codificador de visión integrado.
+- Razonamiento de varios pasos y modo de razonamiento extendido, evidenciado por respuestas que agotan el límite de 8.192 tokens de salida mientras siguen razonando en las pruebas del checkpoint W4 compañero.
+- Decodificación multi-token (MTP) con paridad de calidad provisional pendiente de comparación.
+- Atención dispersa (Qwen Sparse Attention) combinada con Gated DeltaNet para gestionar contextos largos de hasta 160.000 tokens configurados.
+- Embeddings PLE de n-gramas con hashing trasladado a espejos de tokens en CPU y epílogo PLE fusionado para 310P en la revisión integrada.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Servicio de inferencia en hardware Ascend: el caso de uso central del artefacto es desplegar un modelo MoE de gran tamano sobre dos Atlas 300I Duo (cuatro Ascend 310P3) con tensor parallelism de 4, evitando depender de GPU NVIDIA. Es adecuado porque el checkpoint esta cuantizado y validado especificamente para esa topologia.
-- Evaluacion de stacks de cuantizacion en Ascend: equipos de infraestructura pueden usar este checkpoint como banco de pruebas para medir el impacto de W8A8_DYNAMIC en peso de memoria (33,93 GiB por rank), memoria de activaciones (1,56 GiB de pico) y memoria de grafo de decodificacion (0,32 GiB).
-- Analisis de documentos largos: con un limite de servicio de 131.072 tokens y capacidad KV de 142.237 tokens, el modelo esta pensado para ingerir prompts extensos (informes, repositorios, expedientes) en una sola peticion, siempre que se complete la validacion de correctitud a esa longitud.
-- Agentes de codigo en terminal: la carga de trabajo citada en la model card son sesiones de KiloCode (agente de codigo), lo que apunta a su uso como backend de asistentes que leen contextos de repositorio y generan parches de codigo de forma iterativa.
-- Atencion al cliente automatizada multi-turno: el modo conversacional y el prefix caching permiten reutilizar prefijos de conversacion entre turnos, reduciendo el coste de prefill en dialogos largos.
-- Resumen y extraccion de informacion en pipelines por lotes: para lotes de baja concurrencia donde encaje la tasa medida (14,8-16,0 tokens/s en batch uno) y el hardware Ascend ya este amortizado.
-- Investigacion sobre MoE y atencion dispersa: el checkpoint permite estudiar el comportamiento de 512 expertos enrutados con atencion Gated DeltaNet + Sparse Attention bajo cuantizacion INT8 de los expertos, sin necesidad de un cluster de GPU.
-- Validacion de runtimes alternativos: sirve como caso de prueba para los forks OpenSensor de vLLM y vLLM Ascend, incluida la integracion del runner 310P y de la cabeza MTP.
+- Despliegue de inferencia multimodal sobre hardware Ascend: el caso principal es servir un modelo MoE con visión en dos Atlas 300I Duo (cuatro Ascend 310P3) con TP4, aprovechando la cuantización INT8 para reducir la huella de memoria de un repositorio de 240 GB en un entorno sin GPUs NVIDIA.
+- Procesamiento de documentos con imagen y texto: el pipeline image-text-to-text permite extraer y razonar sobre contenido de capturas, formularios o diagramas junto con instrucciones textuales, usando el codificador de visión del modelo base.
+- Investigación en cuantización para aceleradores no NVIDIA: el checkpoint sirve como banco de pruebas reproducible para estudiar el impacto de W8A8 dinámico frente a W4A16/W4A8 en calidad y throughput sobre Ascend 310P, con estudios controlados de decodificación W8 documentados por el autor.
+- Evaluación comparativa de precisión de cuantización: el protocolo de replay GPQA Diamond de 198 preguntas empleado en el checkpoint W4 compañero (puntuación 140/198, 70,71%) es reutilizable para completar la comparación de calidad W8 pendiente.
+- Prototipado de asistentes conversacionales con contexto largo: la ventana configurada de 160.000 tokens permite mantener historiales extensos o corpus documentales largos en una sola sesión, siempre que se acepte que la correctitud a plena longitud aún no está validada.
+- Validación de runtimes personalizados: equipos que mantengan forks de vLLM Ascend pueden usar este repositorio para verificar la integración de kernels agrupados INT8, epílogos PLE fusionados y decodificación especulativa MTP en 310P antes de adoptar cambios en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor indica explicitamente que las cifras recogidas son mediciones de ingenieria provisionales, no un benchmark publico controlado. Se reproducen tal cual:
+| Metrica | Resultado | Contexto |
+|---|---|---|
+| Velocidad de decodificacion W8 | 19,22 tokens/s | Completado de 512 tokens, estudio del 26 de septiembre, prompts cortos |
+| Velocidad de decodificacion W8 (referencia) | ~19 tokens/s | Estudio de decodificacion del 26 de septiembre |
+| Contexto configurado | 160.000 tokens | Mismo hardware; correctitud y velocidad a 160K no validadas |
+| GPQA Diamond (checkpoint W4 compañero, no este W8) | 140/198 (70,71%) | Replay de 198 preguntas en cuatro Ascend 310P3, protocolo estilo AISBench |
+| GPQA Diamond, respuestas con respuesta correcta (W4) | 114/198 Ascend frente a 120/198 RTX 6000 Pro IQ4_XS | Muchas respuestas alcanzaron el limite de 8.192 tokens de salida |
+| Throughput W4 compañero (MTP agrupado) | 29,74 tok/s mediana c1; 60,88 tok/s agregado c4 | Mediciones nativas en dos tarjetas del checkpoint W4 |
 
-| Medicion (25 de septiembre de 2026, build `qwen38-mtp-grouped-qsa-r21`) | Valor observado |
-|---|---:|
-| Limite de servicio (`--max-model-len`) | 131.072 tokens |
-| Capacidad KV asignada en NPU | 142.237 tokens |
-| Rangos TP / secuencias activas | 4 / 1 |
-| Memoria de pesos por rank | 33,93 GiB |
-| Memoria de activaciones de pico por rank | 1,56 GiB |
-| Memoria de grafo de decodificacion por rank | 0,32 GiB |
-| Profundidad de borrador MTP | 1 token |
-| Decodificacion por peticion representativa | 14,8-16,0 tokens/s |
-| Muestra sostenida de decodificacion de 1.359 tokens | 14,8 tokens/s |
-| Completaciones de 201-328 tokens | 15,3-16,0 tokens/s |
-| Prefill en frio de prompts de 24K tokens | 61,5-83,3 s (aprox. 291-394 tokens de prompt/s) |
-
-Linea base de smoke test (23 de septiembre de 2026), conservada como evidencia historica de puesta en marcha y ya superada: contexto probado de 2.304 tokens, carga de pesos de 33,363 GB por rank TP, `/v1/models` y `/v1/chat/completions` con HTTP 200, aproximadamente 7 tokens de prompt/s y generacion entre 0,2 y 1,9 tokens/s. El autor advierte que estas cifras no son mediciones en regimen estacionario ni controladas.
+No se han publicado resultados de benchmarks de calidad para este checkpoint W8A8 en la información disponible; la comparación completa de 198 preguntas GPQA para W8 sigue pendiente según el autor.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: 2 tarjetas Atlas 300I Duo, expuestas como 4 dispositivos Ascend 310P3, con tensor parallelism de 4.
-- Memoria de pesos por rank: 33,93 GiB en el build del 25 de septiembre; 33,363 GB por rank en el smoke test del 23 de septiembre.
-- Memoria adicional por rank: 1,56 GiB de pico de activaciones y 0,32 GiB de grafo de decodificacion.
-- Capacidad KV asignada en NPU: 142.237 tokens, suficiente para el limite de servicio de 131.072 tokens configurado.
-- GPU consumer: no aplicable. No hay soporte declarado para CUDA ni para GPU de consumo; el checkpoint esta cuantizado para el formato y runtime de Ascend.
-- Opciones de despliegue: exclusivamente el fork OpenSensor de vLLM junto con la rama `main` de OpenSensor vLLM Ascend. No es un modelo drop-in para vLLM Ascend estandar ni para vLLM convencional. Revisiones citadas: vLLM `opensensor/vllm@3ab5dda29` (build del 25 de septiembre), vLLM `3756b28a3c63d7d5c5503912cdc5e9dfbbe3c7f6` y vLLM Ascend `e3091d23015e3fa4a75471fc9d57f45e8b6c7a6b` (smoke test), con CANN / `npu-smi` 26.0.rc1.
-- Latencia y throughput medidos: 14,8-16,0 tokens/s de decodificacion por peticion con una unica secuencia activa. Se trata de tiempos por peticion en batch uno, no de un benchmark de throughput con multiples peticiones concurrentes.
-- Prefill: el procesamiento de prompts sin cache esta aun en optimizacion; 24K tokens en frio tardan entre 61,5 y 83,3 segundos. El autor pide no tratar estos tiempos como cifras finales.
+- Hardware objetivo: dos tarjetas Atlas 300I Duo, expuestas como cuatro dispositivos Ascend 310P3, con paralelismo tensorial sobre los cuatro dispositivos.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio de pesos ocupa 240 GB, lo que condiciona el despliegue a configuraciones multi-tarjeta.
+- GPU recomendadas: Ascend 310P3 en Atlas 300I Duo. No se documenta soporte para A100, H100 ni RTX 4090 en esta conversión.
+- Compatibilidad con GPU de consumo: no disponible; el checkpoint está orientado exclusivamente a Ascend.
+- Opciones de despliegue: runtime personalizado basado en los forks OpenSensor de vLLM y vLLM Ascend, en las revisiones opensensor/vllm-ascend@d4d2c42f1 y opensensor/vllm@3ab5dda29. No es compatible como drop-in con el vLLM Ascend estándar. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 19,22 tokens/s para un completado de 512 tokens con prompts cortos (26 de septiembre). El checkpoint W4 compañero alcanza 60,88 tokens/s agregados en concurrencia c4 con MTP agrupado; no son cifras comparables entre configuraciones de servicio distintas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks, parametros totales ni contexto arquitectonico de modelos alternativos dentro de la informacion proporcionada, por lo que no es posible establecer una comparativa de rendimiento fiable. La unica comparacion documentada es contra el propio modelo base sin cuantizar:
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware objetivo |
+|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next W8A8 Dynamic 300I (este) | no disponible (MoE, 512 expertos) | 160.000 configurados | W8A8 Dynamic | qwen-community-1.0 | Ascend 310P3 (Atlas 300I Duo) |
+| Qwen3.8-Flash-Next W4A16 G128 300I | no disponible (mismo base) | no disponible | W4A16 / W4A8 nativo | qwen-community-1.0 | Ascend 310P3 (Atlas 300I Duo) |
+| Qwen/Qwen3.8-Flash-Next (base) | no disponible (MoE, 512 expertos) | no disponible | Sin cuantizar (FP16/BF16 presumiblemente) | qwen-community-1.0 | GPU de datacenter |
 
-| Aspecto | Qwen3.8-Flash-Next (base) | Qwen3.8-Flash-Next W8A8-DYNAMIC-300i |
-|---|---|---|
-| Precision de pesos | FP16 (presumiblemente, no confirmado en la informacion) | INT8 en 73.728 proyecciones de expertos enrutados; FP16 en el resto |
-| Hardware objetivo | no disponible | 4 x Ascend 310P3 (2 x Atlas 300I Duo) |
-| Runtime | no disponible | Fork OpenSensor de vLLM + vLLM Ascend `main` |
-| Tamano del repositorio | no disponible | 240,06 GB (223,57 GiB), 254 shards Safetensors |
-| Licencia | no disponible | qwen-community-1.0 |
-| Rendimiento | no disponible | 14,8-16,0 tokens/s por peticion (medicion provisional) |
-
-Frente a otras alternativas de la misma categoria (modelos MoE grandes con contexto largo), no se han proporcionado datos comparables.
+La comparación con alternativas de otros fabricantes (por ejemplo, modelos MoE multimodales cuantizados para GPU NVIDIA) no está disponible en la información proporcionada. El único punto de comparación documentado es el checkpoint W4 del mismo autor, con mayor throughput medido y una evaluación de calidad GPQA completada que el W8 aún no tiene.
 
 ## Limitaciones y advertencias
 
-- Estado experimental: la model card se autodenomina borrador de un checkpoint validado localmente. Incluye una advertencia explicita de no hacer publico el repositorio hasta completar la lista de verificacion de release.
-- Dependencia de software no publico: el checkpoint requiere el fork OpenSensor de vLLM y la rama `main` de OpenSensor vLLM Ascend. No funciona sobre vLLM Ascend estandar. La revision publica final de `main` debe registrarse despues de fusionar la correccion de prefill en frio.
-- Multimodalidad no soportada: aunque los pesos incluyen un encoder de vision, la ruta de servicio en Ascend solo se ha ejercitado para texto. La ejecucion multimodal no se reclama como soportada.
-- MTP provisional: la decodificacion especulativa con multi-token prediction sigue pendiente de comparacion de calidad y de la congelacion final del runtime.
-- Correctitud a contexto largo no verificada: el valor de 131.072 tokens es un limite de servicio configurado, no el maximo arquitectonico. El hecho de que la asignacion KV encaje en el presupuesto de memoria no demuestra correctitud de extremo a extremo a esa longitud. La peticion mas larga revisada fue de 43.603 tokens y hay sesiones reales que la superan sin recuento recuperado. Una prueba controlada de 100K/131K sigue siendo una puerta de release.
-- Rendimiento de prefill sin consolidar: los tiempos de prefill en frio (61,5-83,3 s para 24K tokens) estan sujetos a cambios tras el arreglo pendiente.
-- Sin datos de calidad: no hay benchmarks publicados de MMLU, HumanEval, GSM8K ni equivalentes. No se puede afirmar nada sobre la degradacion introducida por la cuantizacion INT8 de los expertos.
-- Riesgo de alucinacion: no evaluado en la informacion disponible.
-- Sesgos conocidos: no disponibles.
-- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingue del checkpoint.
-- Licencia: qwen-community-1.0 (etiquetada como `other` en Hugging Face), lo que implica condiciones especificas para uso comercial que deben revisarse en el fichero LICENSE del repositorio antes de cualquier despliegue productivo.
-- Tamano del repositorio: 198,0 GB segun Hugging Face frente a los 240,06 GB (223,57 GiB) declarados para el export; conviene verificar la integridad de la descarga antes de desplegar.
-- Coste de hardware y baja madurez: no cabe en GPU de consumo; requiere infraestructura Ascend especifica y una pila de software en evolucion activa.
+- Checkpoint experimental validado localmente, no una versión final; el autor lo declara explícitamente como tal.
+- No es drop-in en vLLM Ascend estándar: requiere un runtime de desarrollo personalizado basado en los forks OpenSensor.
+- La correctitud y la velocidad de decodificación a la longitud completa de 160.000 tokens no están validadas; las mediciones de 19,22 tokens/s usan prompts cortos.
+- La paridad de calidad de MTP es provisional y está pendiente de comparación.
+- La comparación completa de calidad W8 con las 198 preguntas de GPQA Diamond sigue pendiente; no hay datos de MMLU, HumanEval ni GSM8K para este checkpoint.
+- Riesgo de alucinación: no cuantificado en la información disponible; aplicable el comportamiento del modelo base, no evaluado aquí.
+- Sesgos conocidos: no disponible.
+- Idiomas soportados: no disponible; no se puede confirmar cobertura multilingüe.
+- Licencia qwen-community-1.0: es necesario revisar el archivo LICENSE del repositorio antes de cualquier uso comercial, dado que la licencia se etiqueta como "other" en Hugging Face.
+- El checkpoint W8 no se volvió a ejecutar durante la optimización posterior de kernels W4, por lo que las cifras W8 corresponden al 26 de septiembre y no reflejan las mejoras de PLE de la revisión integrada.
+- La proyección PLE dinámica W8A8 de 2560 a 12800 es una opción explícita de metadatos W4 y no se activa silenciosamente para este checkpoint W8.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/matteiuspi/Qwen3.8-Flash-Next-W8A8-DYNAMIC-300i
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Revision del modelo base fijada: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/tree/de4b8e4d43b917e7706784d8bb445c9af86a3540
-- Fork vLLM de OpenSensor (build del 25 de septiembre de 2026): https://github.com/opensensor/vllm/commit/3ab5dda29acabea01f6a63d0806bdbbb4a27bde5
-- Fork vLLM de OpenSensor (smoke test del 23 de septiembre de 2026): https://github.com/opensensor/vllm/commit/3756b28a3c63d7d5c5503912cdc5e9dfbbe3c7f6
-- vLLM Ascend (smoke test del 23 de septiembre de 2026): https://github.com/opensensor/vllm-ascend/commit/e3091d23015e3fa4a75471fc9d57f45e8b6c7a6b
-- vLLM Ascend (integracion de la cabeza MTP de Qwen4Exp y del runner 310P): https://github.com/opensensor/vllm-ascend/commit/839b6657f2e08b60fcd2d3fa124341003
+- Revisión fijada del modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/tree/de4b8e4d43b917e7706784d8bb445c9af86a3540
+- Checkpoint W4 G128 compañero: https://huggingface.co/matteiuspi/Qwen3.8-Flash-Next-W4A16-G128-300i
+- Fork vLLM Ascend (OpenSensor), revisión del 30 de septiembre: https://github.com/opensensor/vllm-ascend/commit/d4d2c42f1
+- Fork vLLM (OpenSensor), revisión emparejada: https://github.com/opensensor/vllm/commit/3ab5dda29acabea01f6a63d0806bdbbb4a27bde5

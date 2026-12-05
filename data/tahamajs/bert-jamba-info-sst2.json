@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 145,
+  "downloads_30d": 147,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -50,5 +50,16 @@
   "renamed_to": "Hooshaai/bert-jamba-info-sst2",
   "renamed_at": "2026-11-14T08:46:05.029Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Premium Class: Extra Space and Priority Services | Corsair",
+      "url": "https://www.flycorsair.com/en/information/before-flight/travel-class/premium-class",
+      "snippet": "Corsair Premium class As a Premium customer, you enjoy a privileged travel experience from the moment you arrive at the airport. …Read more"
+    },
+    {
+      "title": "Classe Business | Corsair",
+      "url": "https://www.flycorsair.com/fr/information/avant-voyage/classe-de-voyage/classe-business",
+      "snippet": "La classe Business Corsair En tant que client Business, vous bénéficiez de nombreux avantages, et ce, dès votre arrivée à …Read more"
+    }
+  ]
 }

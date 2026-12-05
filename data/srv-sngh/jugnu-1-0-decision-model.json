@@ -54,7 +54,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 102,
+  "downloads_30d": 123,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -71,6 +71,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Intent classification, 77 options in one call",
+      "dataset": "Banking77 (396-item test sample)",
+      "metric": "Accuracy",
+      "value": 89.4
+    },
+    {
+      "task": "Intent classification, 20 options",
+      "dataset": "MASSIVE, English (299-item test sample)",
+      "metric": "Accuracy",
+      "value": 91
+    },
+    {
+      "task": "Jailbreak detection",
+      "dataset": "toxic-chat 0124, jailbreak (365-item test sample)",
+      "metric": "Accuracy",
+      "value": 89.9
+    },
+    {
+      "task": "Prompt-injection detection",
+      "dataset": "deepset prompt-injections (test)",
+      "metric": "Accuracy",
+      "value": 76.3
+    },
+    {
+      "task": "Sentiment",
+      "dataset": "SST-2 (379-item validation sample)",
+      "metric": "Accuracy",
+      "value": 92.9
+    },
+    {
+      "task": "Spam detection",
+      "dataset": "SMS Spam Collection (387-item sample)",
+      "metric": "Accuracy",
+      "value": 91.7
+    }
+  ],
   "sources": []
 }

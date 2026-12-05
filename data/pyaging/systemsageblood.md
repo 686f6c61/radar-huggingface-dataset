@@ -2,78 +2,86 @@
 
 ## Resumen
 
-`pyaging/systemsageblood` es un reloj epigenético (aging clock) desarrollado por el equipo de pyaging dentro del proyecto "Systems Age". Se trata de un modelo de regresión basado en análisis de componentes principales (PCA) y regresión elastic net, entrenado para estimar la edad biológica del sistema sanguíneo a partir de datos de metilación de ADN en sangre completa (whole blood) de Homo sapiens. El modelo forma parte de una batería de 11 relojes que cuantifican la heterogeneidad del envejecimiento en distintos sistemas fisiológicos, y devuelve una puntuación en una escala similar a la edad cronológica.
+Systemsageblood es el componente de sistema sanguíneo de Systems Age, un reloj epigenético de envejecimiento construido sobre datos de metilación de ADN en sangre completa. Lo desarrolla el equipo de Sehgal, Markov, Qin y colaboradores, y se distribuye empaquetado para la librería pyaging por el autor pyaging. No es un modelo de lenguaje: es un modelo predictivo estadístico que estima una edad biológica específica del sistema hematológico a partir de perfiles de metilación, devuelta en una escala asimilable a años.
 
-Su relevancia radica en que ofrece una medida específica del envejecimiento del sistema sanguíneo, lo que permite estudiar el desacoplamiento entre edad cronológica y edad biológica en contextos clínicos y de investigación. A diferencia de los modelos de lenguaje, este es un modelo de biología computacional que se distribuye como pesos entrenados (2.0 GB) bajo licencia BSD-3-Clause, y se integra en la librería `pyaging` para su uso directo con datos de metilación.
+El modelo resuelve un problema concreto en biología del envejecimiento: los relojes epigenéticos clásicos ofrecen una única estimación global de edad biológica, mientras que Systems Age descompone esa señal en 11 sistemas fisiológicos. Este componente aísla la contribución del sistema sanguíneo, lo que permite estudiar heterogeneidad del envejecimiento entre tejidos y órganos. Su relevancia actual radica en que la publicación asociada apareció en Nature Aging en 2025 y el modelo está integrado en el catálogo de relojes de pyaging, lo que facilita su uso reproducible en investigación.
 
-## Especificaciones tecnicas
+Técnicamente, el modelo combina análisis de componentes principales (PCA) sobre biomarcadores del sistema sanguíneo con una regresión elastic net entrenada contra mortalidad. El repositorio ocupa 8,1 GB, coherente con los datos y artefactos asociados a un pipeline de metilación de alta dimensionalidad (arrays de metilación con cientos de miles de CpGs). La licencia declarada en Hugging Face es MIT, pero la model card restringe explícitamente los pesos a uso de investigación bajo los términos de los autores originales.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | PCA + elastic net regression |
-| Parametros totales | no disponible (pesos del modelo, 2.0 GB en repo) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no es un modelo de texto) |
-| Tipos de cuantizacion | no disponible (se distribuye como pesos completos) |
-| Idiomas soportados | no aplica (modelo biologico, no linguistico) |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | no disponible (repo de 2.0 GB, probablemente safetensors o similar, no especificado) |
+| Arquitectura | PCA + regresión elastic net |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de secuencia) |
+| Tipos de cuantización | no disponible (no aplica a este tipo de modelo) |
+| Idiomas soportados | no disponible (no procesa lenguaje) |
+| Licencia | MIT en el repositorio; pesos restringidos a uso de investigación según los términos de los autores |
+| Formato de pesos | no disponible (artefactos compatibles con la librería pyaging) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura clasica de los relojes epigeneticos de segunda generacion: primero se aplica un analisis de componentes principales (PCA) a los niveles de metilacion de ADN en sitios CpG seleccionados, y posteriormente se entrena una regresion elastic net sobre esos componentes para predecir una variable objetivo, en este caso la edad biologica del sistema sanguineo. Segun la model card, el entrenamiento se realizo sobre datos de sangre completa y la puntuacion resultante se calibra en una escala similar a la edad cronologica. El modelo forma parte del trabajo publicado en Nature Aging (Sehgal et al., 2025), donde se describe el sistema completo de 11 relojes. No se han proporcionado detalles sobre el numero de muestras de entrenamiento, el numero de CpGs utilizados ni el proceso de validacion interna, mas alla de la referencia al paper original.
+El modelo sigue un pipeline en dos etapas. Primero aplica un análisis de componentes principales sobre biomarcadores del sistema sanguíneo derivados de datos de metilación de ADN, reduciendo la dimensionalidad del perfil epigenético a un conjunto manejable de componentes. Después ajusta una regresión elastic net sobre esos componentes con la mortalidad como señal de entrenamiento, y transforma la predicción resultante a una escala interpretable como edad. Esta combinación de PCA más regularización L1/L2 es habitual en relojes epigenéticos porque maneja bien la colinealidad extrema entre CpGs y selecciona un subconjunto estable de predictores.
+
+Los datos de entrenamiento son perfiles de metilación de sangre completa de Homo sapiens, según la model card. No se especifican en la información disponible el número exacto de muestras, la composición del dataset ni los detalles del procedimiento de validación. Tampoco se documentan aquí innovaciones adicionales como decodificación especulativa o mecanismos de atención, que no aplican a este tipo de modelo estadístico.
 
 ## Capacidades
 
-- Prediccion de edad biologica del sistema sanguineo a partir de datos de metilacion de ADN en sangre completa.
-- Generacion de una puntuacion en escala de edad (anos), interpretable como desviacion respecto a la edad cronologica.
-- Integracion con la libreria `pyaging` mediante la funcion `pya.pred.predict_age(adata, ["systemsageblood"])`.
-- No soporta generacion de texto, codigo, vision, tool calling ni capacidades de agente, al ser un modelo de regresion biologica.
-- No es multilingue; trabaja exclusivamente con datos de metilacion (matrices de intensidad) de muestras humanas.
+- Predicción de edad biológica específica del sistema sanguíneo a partir de datos de metilación de ADN en sangre completa.
+- Salida en una escala asimilable a años, comparativa con la edad cronológica.
+- Integración directa con el ecosistema pyaging mediante la función `pya.pred.predict_age(adata, ["systemsageblood"])`.
+- Forma parte de un marco más amplio (Systems Age) que cuantifica heterogeneidad del envejecimiento en 11 sistemas fisiológicos.
+- Diseñado para datos de arrays de metilación humanos; no soporta otras especies ni otros tejidos según la información disponible.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, por su naturaleza de modelo predictivo tabular.
 
 ## Casos de uso
 
-- Investigacion en envejecimiento: estimar la edad biologica del sistema sanguineo en cohortes epidemiologicas para estudiar asociaciones con enfermedades, estilo de vida o exposiciones ambientales.
-- Medicina de precision: evaluar el desajuste entre edad cronologica y edad biologica como biomarcador de riesgo en pacientes con patologias hematologicas o inflamatorias.
-- Estudios longitudinales: monitorizar cambios en la edad biologica sanguinea a lo largo del tiempo en ensayos clinicos de intervenciones (dieta, ejercicio, farmacos).
-- Analisis de datos de metilacion existentes: aplicar el modelo a conjuntos publicos de datos de metilacion de sangre (por ejemplo, GEO) para reanalizar resultados con una nueva metrica.
-- Desarrollo de paneles de envejecimiento: combinar este reloj con otros del sistema Systems Age para obtener un perfil multi-sistema en una sola muestra.
-- Control de calidad en estudios epigeneticos: utilizar la edad biologica predicha como variable de verificacion de la integridad de las muestras y la reproducibilidad experimental.
+- Estudios de envejecimiento hematológico: estimar la edad biológica del sistema sanguíneo en cohortes con datos de metilación para analizar si el sistema inmune envejece más rápido o más lento que la edad cronológica.
+- Investigación en heterogeneidad del envejecimiento: comparar la puntuación de este componente con los otros 10 sistemas de Systems Age para identificar patrones de envejecimiento acelerado específicos de tejido.
+- Análisis de mortalidad y supervivencia: usar la predicción como covariable en modelos de riesgo, dado que el elastic net se entrenó contra mortalidad y la puntuación captura señal asociada a desenlaces clínicos.
+- Reproducibilidad en pipelines bioinformáticos: al estar empaquetado en pyaging, permite reejecutar análisis de metilación con una interfaz estandarizada y versionada, reduciendo errores de implementación manual.
+- Estudios de intervención y estilo de vida: evaluar cambios en la edad biológica sanguínea antes y después de intervenciones en cohortes longitudinales con muestras de sangre.
+- Farmacogenómica y ensayos clínicos: estratificar participantes según su edad biológica hematológica para analizar respuestas diferenciales a tratamientos que afectan al sistema inmune.
+- Docencia y formación en epigenética computacional: servir como ejemplo didáctico de reloj epigenético con pipeline PCA más elastic net dentro de un catálogo abierto de relojes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de rendimiento como correlacion con edad cronologica, error absoluto medio (MAE) ni comparaciones con otros relojes epigeneticos. Para obtener estos datos, es necesario consultar el articulo original en Nature Aging (DOI: 10.1038/s43587-025-00958-3).
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El modelo ocupa 2.0 GB en disco, por lo que es viable en cualquier equipo con almacenamiento suficiente.
-- La inferencia sobre datos de metilacion es computacionalmente ligera (una regresion sobre componentes principales), por lo que no requiere GPU. Puede ejecutarse en CPU en pocos segundos para una muestra individual.
-- No se requieren GPUs especificas; un portatil con 8 GB de RAM es suficiente para cargar el modelo y hacer predicciones con `pyaging`.
-- El despliegue se realiza mediante la libreria `pyaging` en Python; no se contemplan opciones como vLLM, llama.cpp u Ollama, dado que no es un modelo de lenguaje.
-- La latencia es minima (del orden de milisegundos a segundos por muestra, dependiendo del numero de CpGs en la matriz de entrada).
+- Inferencia sobre CPU: el modelo es una regresión elastic net con proyección PCA, por lo que la predicción en sí es ligera y no requiere GPU.
+- El cuello de botella es el preprocesado de datos de metilación (normalización de arrays, selección de CpGs), que puede requerir decenas de GB de RAM según el tamaño de la cohorte.
+- El repositorio ocupa 8,1 GB, por lo que conviene disponer de espacio en disco suficiente para descargar los artefactos.
+- GPU no necesaria para la predicción; opcional para acelerar el procesamiento de matrices de metilación en cohortes grandes.
+- Despliegue mediante la librería pyaging en Python; no aplican servidores de inferencia tipo vLLM, TGI u Ollama, orientados a modelos de lenguaje.
+- Latencia y throughput no disponibles; en la práctica dominados por el preprocesado de los datos de entrada más que por el modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Especie | Tejido | Licencia | Disponibilidad |
+| Modelo | Tipo | Predictor | Tejido | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| systemsageblood | PCA + elastic net | Homo sapiens | Sangre completa | BSD-3-Clause | Hugging Face (pyaging) |
-| Horvath clock (2013) | Elastic net | Homo sapiens | Multi-tejido | No especificada (uso academico) | Scripts en GitHub |
-| PhenoAge (Levine et al., 2018) | Elastic net | Homo sapiens | Sangre | No especificada (uso academico) | Scripts en GitHub |
-| GrimAge (Lu et al., 2019) | Elastic net + surrogates | Homo sapiens | Sangre | No especificada (uso academico) | Scripts en GitHub |
+| systemsageblood | PCA + elastic net | Edad biológica del sistema sanguíneo | Sangre completa | MIT en repo; pesos solo investigación | Hugging Face / pyaging |
+| Relojes epigenéticos clásicos (p. ej. Horvath, Hannum) | Regresión regularizada sobre CpGs | Edad biológica global | Múltiples tejidos | Variable según implementación | Implementaciones en pyaging y otras librerías |
+| Otros componentes de Systems Age | PCA + elastic net | Edad biológica por sistema fisiológico | Según sistema | Pesos solo investigación | Hugging Face / pyaging |
 
-Nota: los relojes clasicos (Horvath, PhenoAge, GrimAge) no se distribuyen como pesos en Hugging Face y tienen licencias mas restrictivas; `systemsageblood` destaca por su licencia permisiva y su integracion en un ecosistema moderno (`pyaging`). No se dispone de comparativas de rendimiento publicas entre estos modelos en la informacion proporcionada.
+La comparación cuantitativa con alternativas concretas no está disponible en la información proporcionada. La diferencia conceptual principal frente a los relojes clásicos es la especificidad de sistema: systemsageblood no estima una edad biológica global, sino la del sistema hematológico, lo que permite análisis de heterogeneidad que los relojes globales no ofrecen.
 
 ## Limitaciones y advertencias
 
-- No se han publicado metricas de validacion externa en la model card; el rendimiento real en poblaciones distintas a la de entrenamiento es desconocido.
-- El modelo esta entrenado exclusivamente para sangre completa humana; su aplicacion a otros tejidos o especies requiere recalibracion.
-- Los relojes epigeneticos pueden verse afectados por la composicion celular de la muestra; no se especifica si se aplico correccion por tipos celulares.
-- La licencia BSD-3-Clause permite uso comercial, pero el modelo se distribuye sin garantias; el autor no se hace responsable de interpretaciones clinicas.
-- No es un modelo generativo ni de lenguaje; cualquier intento de usarlo como tal es incorrecto.
-- El modelo fue creado en 2026 segun los metadatos de Hugging Face, pero la publicacion asociada es de 2025; verificar la version y el DOI para reproducibilidad.
+- Restricción de uso: la model card indica que los pesos quedan limitados a uso de investigación bajo los términos de los autores originales; la licencia MIT del repositorio no relicencia los pesos. Verificar los términos antes de cualquier uso comercial.
+- Aplicable únicamente a Homo sapiens y a sangre completa; no se documenta validez en otros tejidos u otras especies.
+- Requiere datos de metilación de ADN procesados con el pipeline esperado por pyaging; entradas mal normalizadas o plataformas distintas pueden degradar la predicción.
+- No se documentan en la información disponible métricas de calibración, intervalos de confianza ni análisis de sesgo por edad, sexo o ancestría.
+- Riesgo de interpretación clínica indebida: es una herramienta de investigación, no un dispositivo médico ni un test diagnóstico validado.
+- El entrenamiento contra mortalidad puede introducir correlaciones con factores de riesgo y comorbilidades que no reflejan exclusivamente envejecimiento del sistema sanguíneo.
+- Sin datos publicados de benchmarks en la información disponible, no es posible comparar su rendimiento numérico con relojes alternativos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pyaging/systemsageblood
-- Documentacion de pyaging (Clock Catalogue): https://pyaging.readthedocs.io
-- Articulo original: Sehgal, R., Markov, Y., Qin, C., et al. (2025). Systems Age: a single blood methylation test to quantify aging heterogeneity across 11 physiological systems. Nature Aging, 5, 1880–1896. DOI: https://doi.org/10.1038/s43587-025-00958-3
+- Modelo en Hugging Face: https://huggingface.co/pyaging/systemsageblood
+- Catálogo de relojes de pyaging: https://pyaging.readthedocs.io
+- Publicación: Sehgal, R., Markov, Y., Qin, C., et al. (2025). Systems Age: a single blood methylation test to quantify aging heterogeneity across 11 physiological systems. Nature Aging, 5, 1880–1896.
+- DOI del paper: https://doi.org/10.1038/s43587-025-00958-3

@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 145,
+  "downloads_30d": 114,
   "trending_score": 0,
   "parameters": 5058255360,
   "parameters_human": "5.06B",
@@ -50,5 +50,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Sambal (cuisine) — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Sambal_%28cuisine%29",
+      "snippet": "Le sambal est un condiment ou une sauce d'origine indonésienne et malaisienne à base de piments. Il peut être plus ou moins …"
+    },
+    {
+      "title": "Sambal - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/Sambal",
+      "snippet": "Sambal may be served raw or cooked and can function as a condiment, a flavouring base or a standalone side dish. The history of …"
+    },
+    {
+      "title": "Sambal - Recette Traditionnelle Indonésienne | 196 flavors",
+      "url": "https://www.196flavors.com/fr/indonesie-sambal/",
+      "snippet": "Adapté aux végétariens et végétaliens et d’origine indonésienne, le sambal, également connu sous le nom de sambal oelek, est une …"
+    },
+    {
+      "title": "La recette de sauce sambal oelek maison la plus facile à faire!",
+      "url": "https://chefcuisto.com/recette/sambal-oelek-maison/",
+      "snippet": "Aug 25, 2026 · Vous êtes un gros fan de la sauce Sambal Oelek et vous aimeriez en faire à la maison? Voici une recette super facile!"
+    },
+    {
+      "title": "Le sambal oelek, qu'est-ce que c'est - Marc Winer",
+      "url": "https://marcwiner.com/sambal-oelek/",
+      "snippet": "Oct 24, 2022 · “Sambal” est mot indonésien qui désigne directement le mélange à base de piments, tandis que “oelek” se rapporte …"
+    }
+  ]
 }

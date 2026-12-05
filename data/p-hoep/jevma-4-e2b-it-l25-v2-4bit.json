@@ -5,7 +5,7 @@
   "author": "p-hoep",
   "url": "https://huggingface.co/p-hoep/jevma-4-E2B-it-L25-v2-4bit",
   "created_at": "2026-12-04T18:30:07.000Z",
-  "updated_at": "2026-12-04T18:40:15.000Z",
+  "updated_at": "2026-12-04T23:45:57.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 2,
   "trending_score": 0,
   "parameters": 3303875865,
   "parameters_human": "3.30B",

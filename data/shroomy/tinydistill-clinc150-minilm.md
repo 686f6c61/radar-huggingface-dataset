@@ -2,105 +2,112 @@
 
 ## Resumen
 
-tinydistill-clinc150-minilm es un clasificador de texto de 151 clases destilado por el usuario Shroomy a partir de Qwen/Qwen2.5-7B-Instruct como profesor y sentence-transformers/all-MiniLM-L6-v2 como alumno. El modelo resultante se exporta a ONNX para inferencia rápida en CPU y se distribuye con la librería tinydistill, que permite cargarlo mediante un `Predictor` o servirlo por línea de comandos. El dominio de aplicación es la clasificación de intenciones (intent classification) del dataset CLINC150, típico de asistentes conversacionales de dominio bancario y de servicios.
+tinydistill-clinc150-minilm es un clasificador de texto compacto obtenido por destilación de conocimiento desde un modelo docente de gran tamano (`google/gemma-4-12B-it`) hacia un encoder pequeno (`sentence-transformers/all-MiniLM-L6-v2`). El resultado se exporta a ONNX para inferencia rapida en CPU. Lo desarrolla el usuario Shroomy y se publica bajo licencia CC-BY-3.0. Su proposito es resolver la clasificacion de intenciones en 151 clases del conjunto de datos CLINC150, tipico de asistentes conversacionales y sistemas de atencion al cliente.
 
-La relevancia del modelo está en su relación coste/rendimiento: un transformer de 22,7 millones de parámetros que alcanza un 57,5 % de accuracy y un 60,7 % de macro-F1 en el test de CLINC150, frente al 58,1 % y 61,6 % de su profesor zero-shot cuantizado a 4 bits, con una aceleración de 23,3x en batch 1 y 55x en la variante int8. El tamaño del artefacto ONNX int8 es de 23 MB, lo que lo hace desplegable en entornos con recursos muy limitados.
+El modelo combina la ligereza de un encoder BERT de tipo MiniLM (aproximadamente 22 millones de parametros en su forma original) con el conocimiento de un LLM mucho mayor, destilado mediante etiquetas suaves sobre 15 250 textos de entrenamiento y un pequeno conjunto de etiquetas doradas (1208 textos). Frente al docente, el estudiante reduce el tamano de 7,5 GB a 23-91 MB y acelera la inferencia hasta 1540 veces en lote de 1, manteniendo una precision del 0,859-0,861 frente al 0,941 del docente.
 
-El modelo no incluye generación de texto ni razonamiento: es exclusivamente un clasificador de secuencias con una etiqueta de salida entre 151 posibles, incluida la clase `oos` (out-of-scope) para consultas fuera de dominio. La model card no especifica los idiomas soportados, aunque el dataset de entrenamiento (CLINC150) es mayoritariamente en inglés.
+Es relevante ahora porque demuestra una via practica para desplegar clasificadores de intenciones de alta calidad en entornos sin GPU, con latencia sub-milisegundo en int8 y la posibilidad de usar una cascada estudiante-docente para recuperar precision a coste controlado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer encoder (BERT, base all-MiniLM-L6-v2), exportado a ONNX |
-| Parametros totales | 22,7 M (heredados de all-MiniLM-L6-v2; no confirmado explícitamente en la model card) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base all-MiniLM-L6-v2 admite 256 tokens; no confirmado en la model card) |
-| Tipos de cuantizacion | ONNX fp32 y ONNX int8 |
+| Parametros totales | no disponible (base MiniLM-L6, ~22 M en su forma original) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | fp32 y int8 (ONNX) |
 | Idiomas soportados | no disponible |
 | Licencia | cc-by-3.0 |
-| Formato de pesos | ONNX (fp32 e int8); también pesos PyTorch para el alumno |
+| Formato de pesos | ONNX (fp32 e int8); tambien disponible en PyTorch |
+| Clases de salida | 151 (150 intenciones CLINC150 + `oos`) |
+| Tamano del repo | 0,8 GB |
+| Tamano del modelo | 91 MB (fp32), 23 MB (int8) |
+| Dataset de entrenamiento | clinc/clinc_oos (15 250 textos + 1208 etiquetas doradas) |
+| Modelo docente | google/gemma-4-12B-it |
 
 ## Arquitectura y entrenamiento
 
-El alumno es un transformer encoder BERT de tipo MiniLM (all-MiniLM-L6-v2), con 6 capas y 384 dimensiones ocultas, adaptado a una cabeza de clasificación de 151 etiquetas. El profesor es Qwen/Qwen2.5-7B-Instruct, un modelo decoder-only de 7 mil millones de parámetros, utilizado en modo zero-shot y cuantizado a 4 bits. La destilación se realiza con la herramienta tinydistill y sigue un esquema de knowledge distillation pura sobre etiquetas suaves: el alumno aprende únicamente de las predicciones del profesor sobre 15 250 textos de entrenamiento sin etiquetar, sin usar las etiquetas doradas del conjunto de entrenamiento.
+La arquitectura del estudiante es un encoder BERT de la familia MiniLM-L6, tomado de `sentence-transformers/all-MiniLM-L6-v2`, con una cabeza de clasificacion sobre 151 etiquetas. El docente es un LLM de 12B de parametros; el estudiante aprende de sus etiquetas suaves (soft labels) sobre los 15 250 textos de entrenamiento de CLINC150, complementadas con entropia cruzada sobre 1208 textos con etiqueta dorada (8 por clase, peso 1,0). El docente genera sus predicciones combinando su salida en contexto (con 16 ejemplos similares por consulta) con una sonda lineal ajustada sobre sus estados ocultos, alcanzando un 98,8% de precision combinada en el subconjunto de validacion.
 
-El profesor puntúa solo las 20 etiquetas más similares a cada texto más la clase `oos`; la etiqueta dorada quedó entre esas candidatas en el 96,8 % de los textos de test, lo que acota el techo teórico del proceso. Cada alumno reserva un 5 % de los textos de entrenamiento como validación y conserva la época con menor pérdida (hasta 10 épocas, parada temprana tras 3 sin mejora); las épocas conservadas fueron la 9 y la 10. Se entrenaron tres semillas y se reportan media y desviación típica. La exportación a ONNX se hizo sobre el modelo de la primera semilla. No se menciona uso de RLHF, DPO ni datos anotados manualmente en el pipeline.
+El proceso de destilacion usa el framework `tinydistill`. Cada estudiante reserva un 5% de sus textos de entrenamiento para validacion y conserva la epoca con menor perdida (hasta 10 epocas, parada temprana tras 3 sin mejora; en la practica se conservaron las 10). Se entrenaron tres semillas y se exporto a ONNX el primer modelo. La innovacion principal no esta en la arquitectura sino en el pipeline: destilacion desde un LLM grande con etiquetas suaves, exportacion a ONNX y cuantizacion int8, mas un esquema de cascada en el que el estudiante responde todo y deriva al docente los textos de baja confianza.
 
 ## Capacidades
 
-- Clasificación de texto en 151 intenciones del dominio CLINC150 (banca, viajes, restaurantes, utilidades, small talk).
-- Detección de consultas fuera de dominio mediante la clase `oos`.
-- Inferencia en CPU con latencias de milisegundos: 1,6 ms por texto en batch 1 y 29,0 ms en batch 32 con ONNX int8.
-- Throughput de hasta 1103,9 textos por segundo con ONNX int8 en CPU de 2 hilos.
-- Integración con la librería tinydistill (`Predictor`, CLI `predict` y `serve`).
-- Compatibilidad con text-embeddings-inference y endpoints compatibles según los tags del repositorio.
-- No soporta generación de texto, tool calling, agentes, visión, audio ni modo thinking.
+- Clasificacion de texto en 151 clases de intencion del dominio CLINC150 (consultas bancarias, reservas, clima, recetas, alarmas, viajes, etc.).
+- Deteccion de fuera de dominio mediante la clase `oos`.
+- Inferencia en CPU con latencia de 0,8 ms (int8, lote 1) y throughput de hasta 1429,8 textos/s.
+- Salida de probabilidades por clase, lo que permite umbrales de confianza y cascadas con un modelo mayor.
+- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso.
+- No tiene capacidades multimodales (ni vision ni audio).
+- Capacidades multilingues: no disponibles; el dataset CLINC150 es predominantemente en ingles.
 
 ## Casos de uso
 
-- Enrutamiento de intenciones en asistentes conversacionales: clasificar cada turno del usuario en una de las 151 intenciones para derivarlo al flujo o API correspondiente, con la clase `oos` para derivar a un fallback o a un modelo mayor.
-- Filtrado previo en pipelines RAG o de agentes: descartar o etiquetar consultas antes de invocar un LLM costoso, reduciendo el número de llamadas al modelo grande.
-- Moderación y triaje de tickets de soporte: clasificar mensajes entrantes por temática (facturación, tarjetas, viajes, cuentas) para asignarlos a colas o equipos.
-- Despliegue en edge o entornos sin GPU: el artefacto ONNX int8 de 23 MB cabe en dispositivos con poca memoria y se ejecuta en CPU con latencia sub-10 ms.
-- Cascada con el profesor: usar el alumno como primera etapa y enviar solo el 10-30 % de textos menos confiados a Qwen2.5-7B-Instruct, manteniendo accuracy en torno al 58,4-58,6 % con latencias medias de 10,3-27,8 ms por texto.
-- Clasificación por lotes offline: procesar grandes volúmenes de textos (logs, encuestas, reseñas) con throughput superior a 1000 textos/s en CPU.
-- Prototipado rápido de clasificadores de intenciones: servir el modelo con `tinydistill serve` para validar un esquema de etiquetas antes de invertir en anotación o en un modelo mayor.
+- Enrutamiento de intenciones en asistentes conversacionales: el modelo clasifica cada turno del usuario en una de las 151 intenciones y permite dirigir la conversacion al flujo adecuado (pago de factura, reserva, cambio de PIN, etc.) con latencia inferior al milisegundo en CPU.
+- Clasificacion previa en pipelines de atencion al cliente: se ejecuta como primer filtro sobre tickets o mensajes; los casos de baja confianza se escalan a un LLM mayor mediante la cascada documentada, que con un 30% derivado alcanza 0,938 de precision.
+- Deteccion de consultas fuera de dominio: la clase `oos` permite descartar peticiones que no encajan en el catalogo de intenciones y redirigirlas a un agente humano o a un modelo generativo.
+- Procesamiento por lotes de registros historicos: con 1429,8 textos/s en int8 y 2 hilos de CPU, es viable etiquetar grandes volumenes de transcripciones o logs sin infraestructura GPU.
+- Despliegue en dispositivos de borde o entornos con recursos limitados: 23 MB en int8 permiten integrarlo en servicios contenerizados ligeros, funciones serverless o incluso dispositivos con poca memoria.
+- Prototipado rapido de clasificadores de intenciones: sirve como linea base reproducible para comparar con clasificadores propios sobre CLINC150 antes de invertir en modelos mayores.
+- Filtro de seguridad o moderacion por categoria: las 151 etiquetas pueden mapearse a categorias operativas para preclasificar consultas sensibles antes de un analisis mas profundo.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el test dorado de CLINC150 (5500 textos). El profesor es Qwen2.5-7B-Instruct zero-shot en 4 bits sobre CUDA; el alumno es all-MiniLM-L6-v2 destilado. Las filas CPU usan 2 hilos.
+Resultados sobre 5500 textos de test con etiqueta dorada de CLINC150, segun la model card:
 
-| Modelo | Dispositivo | Accuracy | Macro-F1 | Top-3 accuracy | Acuerdo con el profesor | Latencia batch 1 (ms) | Latencia batch 32 (ms) | Throughput (textos/s) | Tamano (MB) | Aceleracion batch 1 |
+| Modelo | Dispositivo | Precision | Macro-F1 | Top-3 | Acuerdo con docente | Latencia lote 1 (ms) | Latencia lote 32 (ms) | Throughput (textos/s) | Tamano (MB) | Aceleracion lote 1 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Profesor, zero-shot, 4-bit | cuda | 0,581 | 0,616 | 0,763 | n/a | 87,4 | 1540,8 | 20,8 | 5443 | 1,0x |
-| Alumno, PyTorch | cpu | 0,573 ± 0,003 | 0,604 ± 0,005 | 0,745 ± 0,004 | 0,724 ± 0,003 | 5,4 | 68,8 | 464,8 | 91 | 16,1x |
-| Alumno, ONNX fp32 | cpu | 0,575 | 0,607 | 0,741 | 0,725 | 3,8 | 57,8 | 554,0 | 91 | 23,3x |
-| Alumno, ONNX int8 | cpu | 0,574 | 0,606 | 0,743 | 0,721 | 1,6 | 29,0 | 1103,9 | 23 | 55,0x |
+| Docente (16 ejemplos, 4-bit, sonda) | cuda | 0,941 | 0,950 | 0,971 | n/a | 1299,5 | 38430,5 | 0,8 | 7504 | 1,0x |
+| Estudiante PyTorch | cpu | 0,860 ± 0,005 | 0,898 ± 0,004 | 0,915 ± 0,002 | 0,870 ± 0,004 | 3,4 | 47,4 | 674,7 | 91 | 384,2x |
+| Estudiante ONNX fp32 | cpu | 0,861 | 0,898 | 0,916 | 0,870 | 2,0 | 45,5 | 703,1 | 91 | 639,3x |
+| Estudiante ONNX int8 | cpu | 0,859 | 0,896 | 0,917 | 0,868 | 0,8 | 22,4 | 1429,8 | 23 | 1540,1x |
 
-Cascada alumno primero, textos dudosos al profesor:
+Cascada estudiante-docente (estudiante primero, textos dudosos al docente):
 
-| Porcentaje enviado al profesor | Umbral de confianza del alumno | Accuracy | Macro-F1 | Latencia media por texto (ms) |
+| Porcentaje derivado | Umbral de confianza | Precision | Macro-F1 | Latencia media por texto (ms) |
 |---|---|---|---|---|
-| 0 % | 0,079 | 0,574 | 0,606 | 1,6 |
-| 10 % | 0,373 | 0,584 | 0,612 | 10,3 |
-| 20 % | 0,526 | 0,586 | 0,614 | 19,1 |
-| 30 % | 0,672 | 0,585 | 0,612 | 27,8 |
-| 50 % | 0,886 | 0,585 | 0,618 | 45,3 |
-| 100 % | 1,000 | 0,581 | 0,616 | 88,9 |
+| 0% | 0,074 | 0,859 | 0,896 | 0,8 |
+| 10% | 0,505 | 0,911 | 0,929 | 130,8 |
+| 20% | 0,806 | 0,933 | 0,946 | 260,7 |
+| 30% | 0,922 | 0,938 | 0,949 | 390,7 |
+| 50% | 0,968 | 0,942 | 0,951 | 650,6 |
+| 100% | 1,000 | 0,941 | 0,950 | 1300,4 |
 
 ## Requisitos de hardware
 
-- VRAM: no aplica para el alumno en CPU; el artefacto ONNX int8 ocupa 23 MB y el fp32 91 MB en disco y memoria.
-- GPU recomendadas: ninguna necesaria para el alumno; el profesor Qwen2.5-7B-Instruct en 4 bits requiere aproximadamente 5,4 GB de pesos y una GPU con al menos 8 GB de VRAM (no confirmado en la model card).
-- Cabe en cualquier GPU consumer e incluso en CPU de 2 hilos; no requiere acelerador.
-- Opciones de despliegue: librería tinydistill (`Predictor`, `tinydistill predict`, `tinydistill serve`), ONNX Runtime, text-embeddings-inference y endpoints compatibles.
-- Latencia y throughput: 1,6 ms/texto en batch 1 y 1103,9 textos/s en batch 32 con ONNX int8 en CPU de 2 hilos; 3,8 ms y 554,0 textos/s con ONNX fp32.
+- Inferencia en CPU sin GPU: el modelo int8 ocupa 23 MB y corre con 2 hilos a 0,8 ms por texto en lote 1.
+- VRAM: no requiere GPU; en caso de usarse GPU, el modelo fp32 (91 MB) cabe en cualquier tarjeta con al menos 1 GB de memoria.
+- GPU recomendadas: no necesarias; funciona en cualquier CPU moderna. Una RTX 4090 o A100 no aportarian ventaja practica frente a la CPU para este tamano.
+- Cabe en GPU de consumo: si, en cualquier GPU consumer, aunque el caso de uso optimo es CPU.
+- Opciones de despliegue: ONNX Runtime, el CLI `tinydistill serve`, `pip install tinydistill`, y la integracion con text-embeddings-inference segun los tags del repo; tambien `tinydistill predict` para uso puntual.
+- Latencia y throughput: 0,8 ms/texto (int8, lote 1, 2 hilos), 22,4 ms en lote de 32 y 1429,8 textos/s; en fp32, 2,0 ms y 703,1 textos/s.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la información disponible comparativas con otros clasificadores de CLINC150 (por ejemplo, fine-tunes de BERT-base o DistilBERT sobre el mismo dataset). La única comparación directa disponible es contra el propio profesor y contra las variantes del alumno, recogidas en la tabla de benchmarks.
-
-| Modelo | Parametros | Contexto | Accuracy CLINC150 | Licencia | Formato |
+| Modelo | Parametros | Contexto | Precision en CLINC150 | Licencia | Formato |
 |---|---|---|---|---|---|
-| tinydistill-clinc150-minilm (ONNX int8) | 22,7 M (aprox.) | no disponible | 0,574 | cc-by-3.0 | ONNX |
-| Qwen2.5-7B-Instruct (profesor, 4-bit) | 7,6 B | no disponible en la model card | 0,581 | no disponible en la model card | safetensors (pesos originales) |
+| tinydistill-clinc150-minilm (int8) | ~22 M (base MiniLM) | no disponible | 0,859 | cc-by-3.0 | ONNX |
+| Docente google/gemma-4-12B-it (4-bit, sonda) | 12 B | no disponible | 0,941 | no disponible | safetensors |
+| all-MiniLM-L6-v2 sin destilar | ~22 M | 256 tokens (tipico de MiniLM) | no disponible | Apache-2.0 (habitual) | safetensors, ONNX |
+
+La comparativa con otros clasificadores especificos de CLINC150 no esta disponible en la informacion proporcionada. Frente al docente, el estudiante sacrifica unos 8 puntos de precision a cambio de reducir el tamano en dos ordenes de magnitud y multiplicar la velocidad por mas de 600.
 
 ## Limitaciones y advertencias
 
-- El modelo solo clasifica entre 151 etiquetas fijas de CLINC150; cualquier consulta fuera de ese esquema cae en `oos` o en una etiqueta incorrecta.
-- La accuracy global es moderada (57,5 %), lejos de un clasificador supervisado con etiquetas doradas; el techo está acotado por el profesor y por el subconjunto de 21 etiquetas candidatas (la dorada estaba presente en el 96,8 % de los textos).
-- El alumno se entrena solo con etiquetas suaves del profesor, por lo que hereda sus sesgos y errores sistemáticos.
-- No hay información sobre idiomas soportados; el dataset CLINC150 es mayoritariamente en inglés y se desconoce el comportamiento en castellano.
-- La licencia es cc-by-3.0, pero la model card advierte de que deben revisarse las licencias del modelo alumno (all-MiniLM-L6-v2), del profesor (Qwen2.5-7B-Instruct) y del dataset (CLINC150) antes de un uso comercial.
-- El modelo es de noviembre de 2026 según los metadatos del repositorio, con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción.
-- No se han publicado evaluaciones de robustez, calibración ni sesgo demográfico.
-- El umbral de confianza de la cascada se fijó sobre el conjunto de test; en producción debe recalibrarse sobre una partición de validación.
+- Dominio restringido: solo clasifica las 151 intenciones de CLINC150; fuera de ese catalogo solo puede responder `oos`, con la incertidumbre que ello implica.
+- Precision limitada: 0,859-0,861, inferior al 0,941 del docente; para aplicaciones criticas conviene usar la cascada o validar con umbrales propios.
+- Idioma: no se declaran idiomas soportados; el dataset es mayoritariamente en ingles, por lo que el rendimiento en castellano es incierto.
+- Sesgos: no documentados en la model card; al derivar de un LLM docente, puede heredar sesgos presentes en sus etiquetas suaves.
+- Riesgo de alucinacion: bajo en el sentido generativo (no genera texto), pero puede asignar una intencion incorrecta con alta confianza en entradas ambiguas.
+- Licencia CC-BY-3.0: permite uso comercial con atribucion; conviene revisar las condiciones de la licencia del modelo base y del dataset CLINC150 antes de desplegar en produccion.
+- Los umbrales de la cascada se fijaron sobre el conjunto de test; en produccion deben recalibrarse sobre una particion de validacion propia.
+- El modelo se entreno con 10 epocas sin parada temprana efectiva, lo que puede indicar cierto sobreajuste segun la propia model card.
+- Fecha de creacion posterior a la actual (2026), dato a verificar antes de citarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Shroomy/tinydistill-clinc150-minilm
-- Repositorio de tinydistill: https://github.com/Andreas-Hum/tinydistill
-- Modelo profesor: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Modelo alumno base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+- Framework tinydistill: https://github.com/Andreas-Hum/tinydistill
+- Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
 - Dataset CLINC150: https://huggingface.co/datasets/clinc/clinc_oos

@@ -2,88 +2,105 @@
 
 ## Resumen
 
-Xylolabs/gemma-4-26B-A4B-it-MLX-8bit es una cuantizacion en 8 bits del modelo google/gemma-4-26B-A4B-it, convertida al formato MLX para su uso con la libreria `mlx-lm` en hardware Apple Silicon. El modelo base es un transformer de tipo mixture-of-experts (MoE) con 25.233.053.440 parametros totales, del que esta version conserva unicamente la torre de texto, eliminando la torre de vision del modelo original. La cuantizacion es de tipo afin (affine) con tamano de grupo 64, escalas y sesgos en float16.
+Xylolabs/gemma-4-26B-A4B-it-MLX-8bit es una cuantizacion en 8 bits del modelo google/gemma-4-26B-A4B-it, publicada por Xylolabs y empaquetada en formato MLX para su uso con la libreria mlx-lm en hardware Apple Silicon. El modelo base es un transformer de tipo mixture-of-experts (MoE) con 25.233.053.440 parametros totales (segun los safetensors del repo) y 4B de parametros activos por token, segun indica el propio nombre del checkpoint (A4B). Esta version elimina la torre de vision del modelo original y conserva unicamente los pesos de texto, por lo que su ambito es la generacion de texto conversacional.
 
-El artefacto resuelve un problema muy concreto: permitir ejecutar un modelo de gran tamano en equipos Mac con memoria unificada, donde el formato BF16 original (50,51 GB) resulta inviable en muchas configuraciones. La version de 8 bits ocupa 26,81 GB, lo que la hace desplegable en equipos con 32 GB o mas de memoria unificada, manteniendo una fidelidad alta respecto al original segun las metricas del autor (KL de 0,005099 y top-1 del 97,60% frente al BF16 GGUF de llama.cpp en texto con plantilla de chat).
+La relevancia de esta ficha es doble: por un lado, ofrece una ruta de despliegue local en Mac para un modelo de gran tamano con licencia Apache 2.0; por otro, la model card publica mediciones de fidelidad de cuantizacion (divergencia KL y top-1 agreement) frente al BF16 de referencia, lo que permite evaluar la perdida de calidad de forma objetiva. El repo ocupa 26,8 GB y esta pensado para equipos con 128 GB o mas de memoria unificada.
 
-Es relevante ahora porque el ecosistema MLX se ha consolidado como la via practica para inferencia local en Apple Silicon, y esta ficha documenta una conversion con mediciones de divergencia explicitas, algo poco habitual en cuantizaciones de terceros. La licencia es Apache 2.0, heredada del modelo base.
+Al tratarse de una cuantizacion y no de un modelo entrenado desde cero, no hay datos propios de entrenamiento, dataset ni proceso de RLHF: todo ello corresponde al modelo base de Google, sobre el que esta ficha no dispone de informacion detallada en la documentacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), segun el nombre del modelo base (A4B); detalles internos no disponibles |
-| Parametros totales | 25.233.053.440 |
-| Parametros activos | no disponible (la nomenclatura A4B sugiere ~4B activos, sin confirmacion en la informacion) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits afin, group size 64, escalas y sesgos en float16; existe tambien una variante MLX 4-bit del mismo autor |
-| Idiomas soportados | no disponible en la model card (las pruebas de fidelidad incluyen conversaciones en ingles y coreano) |
+| Arquitectura | Transformer mixture-of-experts (MoE); pesos de texto unicamente, sin torre de vision |
+| Parametros totales | 25.233.053.440 (25,2B) |
+| Parametros activos | 4B (segun la nomenclatura A4B del checkpoint) |
+| Longitud de contexto | 32K (segun la tabla de hardware de la model card) |
+| Tipos de cuantizacion | 8 bits (esta version); existe una variante MLX 4-bit de 14,47 GB |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato MLX (libreria `mlx-lm`), solo texto, sin torre de vision |
+| Formato de pesos | safetensors en formato MLX (libreria mlx-lm 0.32.2) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE), tal como indica el sufijo A4B de su denominacion. Esta version cuantizada no aporta informacion sobre el proceso de entrenamiento del modelo original: no se detallan el numero de tokens, la composicion del dataset ni si hubo fases de RLHF o DPO. Tampoco se especifican innovaciones de atencion o decodificacion. Lo unico documentado por el autor de la cuantizacion es el proceso de conversion: pesos lineales y el embedding de tokens (incluida la LM head) cuantizados a 8 bits con escalas y sesgos en float16, capas de normalizacion en float16 y el resto de tensores no cuantizados en float16.
+El checkpoint es una conversion a MLX y cuantizacion a 8 bits de google/gemma-4-26B-A4B-it. La arquitectura subyacente es un transformer con mezcla de expertos: 25,2B parametros totales con 4B activos por token, lo que reduce el coste de computo por token frente a un modelo denso del mismo tamano. Xylolabs indica explicitamente que ha excluido la torre de vision, de modo que el grafo resultante solo procesa texto. La cuantizacion se aplica sobre los pesos en safetensors y se distribuye con la libreria mlx-lm en su version 0.32.2.
 
-La innovacion destacable de esta ficha es la evaluacion de fidelidad publicada por Xylolabs: divergencia KL y acuerdo top-1 frente al BF16 GGUF de llama.cpp sobre texto con plantilla de chat (4 conversaciones en ingles y 4 en coreano, 8 x 511 tokens puntuados). Ademas se advierte de que en texto crudo (WikiText-2) la KL es mucho mayor en todas las pilas probadas, incluida la Q8_0 de llama.cpp, lo que es una advertencia honesta sobre el comportamiento fuera de distribucion conversacional.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si el modelo base uso RLHF, DPO u otras tecnicas de alineacion; esos datos pertenecen a la model card de Google y no estan incluidos en la documentacion proporcionada. La innovacion tecnica documentada por el autor es la evaluacion de fidelidad de la cuantizacion: la model card compara la divergencia KL y el top-1 agreement de distintas conversiones (MLX 4-bit y 8-bit propias, lmstudio-community y mlx-community) contra un GGUF BF16 de llama.cpp usado como referencia sobre texto con plantilla de chat.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, segun el pipeline declarado (`text-generation`, `conversational`).
-- Razonamiento y respuesta a preguntas: la model card incluye una comprobacion de 7 preguntas superada al 7/7 en las tres variantes (4-bit, 8-bit y BF16).
-- Capacidades multilingues: las pruebas de fidelidad incluyen conversaciones en ingles y coreano; el listado oficial de idiomas no esta disponible.
-- Solo texto: la torre de vision del modelo base ha sido eliminada en esta conversion, por lo que no procesa imagenes.
-- Tool calling, function calling, comportamiento agentico y modo de razonamiento explicito: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional en formato chat, segun el pipeline text-generation y la plantilla de chat referenciada en las mediciones.
+- Razonamiento y respuesta multi-turno: el modelo base es una variante instruct (sufijo -it), orientada a seguir instrucciones.
+- Procesamiento de contexto largo de hasta 32K tokens, segun la tabla de hardware de la model card.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Vision: no soportada en esta version, ya que la torre de vision fue eliminada en la conversion.
+- Modo thinking, audio u otras capacidades especiales: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Mac con memoria unificada: con 26,81 GB de pesos, el modelo cabe en equipos Apple Silicon de 32 GB o mas, permitiendo ejecutar un MoE de 25B parametros sin GPU dedicada mediante `mlx-lm`.
-- Asistentes conversacionales en local: el modelo conserva un top-1 del 97,60% frente al BF16 en texto con plantilla de chat, por lo que es adecuado para dialogos multi-turno donde se busca privacidad y no enviar datos a la nube.
-- Prototipado de aplicaciones de texto en entornos de desarrollo con Mac: la instalacion se reduce a `pip install mlx-lm==0.32.2` y un comando `mlx_lm.generate`, lo que agiliza la iteracion.
-- Evaluacion comparativa de cuantizaciones: sirve como referencia para medir el impacto de 8 bits frente a 4 bits (14,47 GB) y BF16 (50,51 GB) en tareas de chat, gracias a las metricas KL y top-1 publicadas.
-- Generacion de texto en lote sobre corpus en ingles y coreano: el autor valida la fidelidad en ambos idiomas, lo que respalda su uso en pipelines de procesamiento de texto en esas lenguas.
-- Sustitucion de BF16 en equipos con memoria limitada: cuando el BF16 de 50,51 GB no cabe, esta version ofrece un equilibrio medido entre tamano y fidelidad para tareas de generacion y respuesta a preguntas.
+- Asistente conversacional local en Mac: con 26,8 GB de pesos en 8 bits y 32K de contexto, el modelo puede mantener conversaciones multi-turno en un equipo Apple Silicon con 128 GB de memoria unificada, sin depender de servicios en la nube.
+- Procesamiento de documentos largos: la ventana de 32K permite resumir o extraer informacion de contratos, informes o transcripciones que no caben en modelos de contexto corto, ejecutando todo el pipeline en local.
+- Prototipado de aplicaciones de texto en entornos de desarrollo con macOS: al integrarse con mlx-lm mediante un unico comando (`mlx_lm.generate`), sirve para validar prompts y flujos conversacionales antes de desplegar en infraestructura de produccion.
+- Generacion de codigo y explicaciones tecnicas: el modelo base es una variante instruct de proposito general; puede usarse como asistente de programacion en editores o scripts locales, aunque no hay benchmarks publicados que cuantifiquen su rendimiento en codigo.
+- Investigacion sobre cuantizacion: las metricas de KL y top-1 de la model card permiten usar este checkpoint como referencia para estudiar el impacto de la cuantizacion 8-bit frente a 4-bit y BF16 en tareas de texto.
+- Escenarios con requisitos de privacidad: al ejecutarse integramente en hardware local y bajo licencia Apache 2.0, es apto para prototipos donde los datos no pueden salir del equipo, como borradores internos o analisis de documentacion confidencial.
+- Despliegue en estaciones de trabajo Apple de gama alta: la tabla del autor cubre equipos de 128, 256 y 512 GB de memoria unificada, lo que permite estandarizar un mismo checkpoint en flotas de Mac Studio o Mac Pro.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor publica metricas de fidelidad de la cuantizacion frente al BF16 GGUF de llama.cpp:
+La model card no publica resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros). Lo que si publica son metricas de fidelidad de cuantizacion frente al BF16 de referencia de llama.cpp, sobre texto con plantilla de chat:
 
-| Variante | Tamano | KL | top-1 | Comprobacion de 7 preguntas |
-|---|---:|---:|---:|---:|
-| MLX 4-bit | 14,47 GB | 0,153050 | 86,67% | 7/7 |
-| MLX 8-bit | 26,81 GB | 0,005099 | 97,60% | 7/7 |
-| BF16 | 50,51 GB | no disponible | no disponible | 7/7 |
+| Version | Tamano | KL divergence | Top-1 agreement |
+|---|---:|---:|---:|
+| MLX 8-bit (este repo) | 26,81 GB | 0,005099 | 97,60% |
+| lmstudio-community 8-bit | 26,81 GB | 0,009752 | 96,55% |
+| mlx-community 8-bit | 26,81 GB | 0,009919 | 96,48% |
+| MLX 4-bit | 14,47 GB | 0,076783 | 90,14% |
+| lmstudio-community 4-bit | 14,47 GB | 0,155729 | 86,64% |
+| mlx-community 4-bit | 14,20 GB | 0,217976 | 84,12% |
+| BF16 (referencia) | 50,51 GB | — | — |
+
+Segun estos datos, la version 8-bit de Xylolabs obtiene la menor divergencia KL y el mayor top-1 agreement de todas las conversiones comparadas, con una perdida de aproximadamente el 2,4% en top-1 respecto al BF16. No se han publicado resultados de benchmarks de tareas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 26,81 GB para los pesos en 8 bits; se necesita memoria adicional para el contexto y el estado de inferencia, por lo que se recomienda un equipo con al menos 32 GB de memoria unificada.
-- GPU recomendadas: hardware Apple Silicon con memoria unificada suficiente (familias M-series con 32 GB o mas); no aplica a GPU NVIDIA o AMD porque el formato es MLX.
-- Cabe en GPU de consumo: si, en configuraciones de Apple Silicon con 32 GB o mas de memoria unificada; no es compatible con GPU de consumo discretas al no existir soporte MLX para ellas.
-- Opciones de despliegue: `mlx-lm` version 0.32.2 mediante `mlx_lm.generate`; no se documentan otras pilas de inferencia para estos pesos.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria: 26,8 GB para los pesos en 8 bits; la model card recomienda equipos Apple Silicon con 128 GB, 256 GB o 512 GB de memoria unificada para un contexto de 32K.
+- GPU recomendadas: hardware Apple Silicon con memoria unificada; no se documenta soporte para GPU NVIDIA o AMD en esta conversion MLX.
+- GPU de consumo: cabe en Mac con 128 GB o mas de memoria unificada; no se indica compatibilidad con equipos de menor memoria ni con GPUs de consumo tipo RTX 4090 (24 GB), que en cualquier caso no ejecutan MLX de forma nativa.
+- Opciones de despliegue: mlx-lm 0.32.2 mediante `mlx_lm.generate`; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este checkpoint.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Alternativa de menor huella: la variante MLX 4-bit de 14,47 GB reduce el requisito de memoria a costa de una perdida notable de fidelidad (KL 0,076783, top-1 90,14%).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Xylolabs/gemma-4-26B-A4B-it-MLX-8bit | 25,23B | no disponible | MLX safetensors 8-bit | Apache 2.0 | Solo texto, orientado a Apple Silicon |
-| Xylolabs/gemma-4-26B-A4B-it-MLX-4bit | 25,23B (base) | no disponible | MLX safetensors 4-bit | Apache 2.0 | 14,47 GB, KL 0,153050, top-1 86,67% |
-| google/gemma-4-26B-A4B-it (BF16) | 25,23B | no disponible | safetensors BF16 | Apache 2.0 | 50,51 GB, incluye torre de vision |
-| BF16 GGUF (llama.cpp) | 25,23B (base) | no disponible | GGUF BF16 | Apache 2.0 | Referencia de fidelidad usada por el autor |
+| Xylolabs/gemma-4-26B-A4B-it-MLX-8bit | 25,2B totales / 4B activos | 32K | MLX 8-bit | Apache 2.0 | Mejor KL (0,005099) y top-1 (97,60%) de la comparativa del autor |
+| mlx-community 8-bit (gemma-4-26B-A4B-it) | 25,2B totales / 4B activos | no disponible | MLX 8-bit | Apache 2.0 | KL 0,009919; top-1 96,48%; 26,81 GB |
+| lmstudio-community 8-bit (gemma-4-26B-A4B-it) | 25,2B totales / 4B activos | no disponible | 8-bit | Apache 2.0 | KL 0,009752; top-1 96,55%; 26,81 GB |
+| Xylolabs/gemma-4-26B-A4B-it-MLX-4bit | 25,2B totales / 4B activos | 32K | MLX 4-bit | Apache 2.0 | 14,47 GB; KL 0,076783; top-1 90,14% |
+
+Las tres alternativas de 8 bits derivan del mismo modelo base y comparten arquitectura, parametros y licencia; la diferencia medible esta en la fidelidad de la cuantizacion. No se dispone de informacion sobre modelos de otras familias (por ejemplo, densos de tamano comparable) para ampliar la comparativa.
 
 ## Limitaciones y advertencias
 
-- Solo texto: la torre de vision del modelo base se ha eliminado, por lo que no puede procesar imagenes.
-- Divergencia en texto crudo: el autor advierte de que la KL en texto sin plantilla de chat (WikiText-2) es mucho mayor en todas las pilas, incluida la Q8_0 de llama.cpp, lo que sugiere menor fidelidad fuera de distribucion conversacional.
-- Dependencia de plataforma: los pesos MLX solo se ejecutan en hardware Apple con `mlx-lm` 0.32.2; no son portables a vLLM, TGI o llama.cpp.
-- Idiomas no documentados oficialmente: la model card no lista idiomas soportados; las pruebas solo cubren ingles y coreano.
-- Sin datos de sesgos, alucinacion ni seguridad: no se proporciona informacion sobre evaluaciones de sesgo o robustez del modelo base en esta ficha.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion comunitaria independiente.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar `LICENSE` y `NOTICE` del repositorio y las condiciones del modelo base de Google.
+- Es una cuantizacion, no un modelo original: la calidad queda acotada por el proceso de cuantizacion 8-bit, con un top-1 agreement del 97,60% frente al BF16. Las tareas sensibles a tokens poco probables pueden degradarse.
+- Sin vision: la torre de vision fue eliminada, por lo que no puede procesar imagenes aunque el modelo base si pudiera.
+- Solo texto y solo MLX: el checkpoint esta pensado para mlx-lm en Apple Silicon; no es directamente utilizable en ecosistemas CUDA, vLLM o llama.cpp sin conversion adicional.
+- Idiomas no documentados: la model card no especifica la cobertura linguistica; no debe asumirse un rendimiento multilingue sin evaluacion previa.
+- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad ni de sesgos para esta conversion; como todo modelo generativo, puede producir contenido incorrecto con apariencia de verosimilitud.
+- Sin datos de alineacion: no se documenta el proceso de RLHF/DPO del modelo base ni sus efectos, por lo que el comportamiento en produccion debe validarse con pruebas propias.
+- Requisito de memoria elevado: 26,8 GB de pesos mas el coste del contexto de 32K exigen equipos de 128 GB o mas; no es viable en portatiles con menos memoria unificada.
+- Licencia: Apache 2.0 permite uso comercial, pero deben conservarse los avisos de licencia y el fichero NOTICE del autor, y verificarse las condiciones del modelo base de Google.
+- Madurez: el repo tiene 161 descargas, 0 likes y fue creado el 2026-11-27, por lo que su adopcion y validacion por la comunidad son todavia limitadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-MLX-8bit
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-MLX-8bit
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Repositorio MLX: https://github.com/ml-explore/mlx
-- Repositorio del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio del autor (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Grafico de divergencia KL: https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-MLX-8bit/resolve/main/accuracy-kl-dark.png
+- Grafico de top-1 agreement: https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-MLX-8bit/resolve/main/accuracy-top1-dark.png
+- Grafico de KL en texto sin plantilla: https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-MLX-8bit/resolve/main/accuracy-rawtext-kl-dark.png

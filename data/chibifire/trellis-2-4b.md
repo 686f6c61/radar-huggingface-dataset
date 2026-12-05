@@ -2,88 +2,90 @@
 
 ## Resumen
 
-TRELLIS.2-4B es un modelo generativo de 3D de 4.000 millones de parámetros desarrollado por Microsoft. Su objetivo es convertir una imagen única en un activo tridimensional de alta fidelidad, incluyendo malla y materiales PBR (physical-based rendering). El modelo resuelve el problema de la generacion de geometrias complejas, como superficies abiertas o estructuras no manifold, que los metodos basados en campos de iso-superficie (SDF, Flexicubes) no gestionan bien.
+TRELLIS.2-4B es un modelo de generación 3D a partir de una sola imagen (image-to-3D) que produce mallas texturizadas con materiales PBR (physically based rendering). Lo desarrolla Microsoft Research y este repositorio concreto es un espejo (mirror) publicado por el usuario chibifire bajo licencia MIT, con el mismo contenido que el modelo original alojado en microsoft/TRELLIS.2-4B. El modelo resuelve el problema de reconstruir activos 3D con topología arbitraria y materiales realistas a partir de una única fotografía o render, evitando los pipelines tradicionales de multi-vista y reconstrucción.
 
-Arquitectonicamente combina un transformer de flow matching con un VAE 3D disperso basado en una representacion denominada O-Voxel. Esta estructura codifica tanto geometria como apariencia de forma compacta, con un downsampling espacial de 16x. Puede generar activos con resoluciones de voxel desde 512³ hasta 1536³, lo que lo hace relevante para aplicaciones que requieren detalle y materiales translucidos. Se distribuye bajo licencia MIT y esta disponible en Hugging Face.
+Técnicamente es un transformer de flow matching combinado con un VAE 3D de vóxeles dispersos. Utiliza la representación O-Voxel, que permite generar geometría con topología no restringida (no limitada a una esfera o a un grid uniforme) y asignar materiales PBR de forma conjunta. El repositorio contiene los checkpoints del modelo de estructura dispersa, los modelos de flujo imagen-a-forma y forma-a-textura, además de los codificadores y decodificadores de forma y textura.
+
+Es relevante porque el pipeline image-to-3D con materiales PBR listos para motores de render es todavía un cuello de botella en producción de contenido 3D, y TRELLIS.2 propone una arquitectura nativa de latentes estructurados que simplifica ese flujo. El tamaño del repositorio (16,2 GB) y la etiqueta "4B" indican un modelo de escala media que requiere GPU dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Flow-matching transformer con VAE 3D disperso basado en O-Voxel |
-| Parametros totales | 4.000 millones |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (modelo de generacion 3D, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (la entrada es una imagen, no texto) |
+| Arquitectura | Transformer de flow matching con VAE 3D de vóxeles dispersos y representación O-Voxel |
+| Parametros totales | 4B (según el nombre del modelo; desglose por componente no disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de imagen a 3D, no de texto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (etiqueta de idioma del repositorio) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | No disponible en la información proporcionada (repo de 16,2 GB con checkpoints y configs) |
 
 ## Arquitectura y entrenamiento
 
-El modelo utiliza un transformer de flow matching de 4.000 millones de parametros acoplado a un VAE 3D disperso. La representacion central es el O-Voxel, una estructura de voxels dispersos "field-free" que codifica geometria y apariencia de forma nativa. A diferencia de los campos de iso-superficie, el O-Voxel permite representar topologias arbitrarias, incluyendo superficies abiertas, geometria no manifold y estructuras completamente cerradas, sin conversion con perdidas.
+TRELLIS.2-4B se basa en un transformer de flow matching que opera sobre latentes 3D estructurados. El pipeline se descompone en varias etapas: un modelo de flujo de estructura dispersa que predice la ocupación del espacio, un modelo de flujo imagen-a-forma que genera la geometría, y un modelo de flujo forma-a-textura que produce los materiales PBR. La representación O-Voxel permite manejar topología arbitraria sin las restricciones de las representaciones basadas en mallas canónicas o campos de distancia firmados.
 
-El VAE 3D aplica un downsampling espacial de 16x: un activo de 1024³ se codifica en aproximadamente 9.600 tokens latentes con una degradacion perceptual minima. El modelo se entrena para generar texturas condicionadas por la forma de la malla y la imagen de referencia. No se han publicado detalles sobre la composicion del dataset de entrenamiento ni sobre el numero de tokens de entrenamiento. Segun la documentacion, el modelo es un modelo base pre-entrenado que no ha sido alineado con preferencias humanas mediante RLHF ni ajustado para esteticas especificas.
+El repositorio incluye los codificadores y decodificadores de forma y textura, es decir, el VAE 3D completo. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO (poco habituales en modelos generativos 3D). La innovación destacable es la combinación de latentes estructurados nativos y compactos con materiales PBR en una sola pasada, según el título del paper asociado.
 
 ## Capacidades
 
-- Generacion de activos 3D completos a partir de una imagen unica, incluyendo malla y materiales PBR.
-- Soporte de topologias complejas: superficies abiertas, geometria no manifold y estructuras cerradas.
-- Representacion de materiales con opacidad, permitiendo superficies translucidas.
-- Generacion de texturas condicionadas por la forma de una malla de entrada y una imagen de referencia.
-- Resolucion de salida configurable desde 512³ hasta 1536³ de resolucion de voxel.
-- Conversion bidireccional instantanea entre mallas y O-Voxels, sin optimizacion.
-- Inferencia rapida: en una NVIDIA H100, genera un activo de 512³ en aproximadamente 3 segundos, 1024³ en 17 segundos y 1536³ en 60 segundos.
-- Exportacion a formatos estandar como GLB con texturas.
+- Generación de mallas 3D texturizadas con materiales PBR a partir de una única imagen de entrada.
+- Generación de geometría con topología arbitraria gracias a la representación O-Voxel.
+- Texturización de una malla de entrada (pipeline shape-to-texture).
+- Predicción de estructura dispersa (ocupación del espacio 3D) como etapa intermedia.
+- Exportación a GLB para su uso en motores de render y herramientas de creación 3D.
+- Capacidades multilingües: no aplica como modelo de lenguaje; el repositorio está etiquetado en inglés.
+- Tool calling / function calling: no disponible (no es un modelo de lenguaje).
+- Soporte de agentes: no disponible.
+- Modo thinking, visión o audio: no disponible; la entrada es una imagen y la salida es un activo 3D.
 
 ## Casos de uso
 
-- Generacion de assets 3D para videojuegos: a partir de una imagen conceptual, el modelo produce una malla con materiales PBR lista para integrarse en motores como Unity o Unreal. Su soporte de topologias complejas evita problemas con geometria abierta, como ropa o cortinas.
-- Prototipado rapido en diseño industrial: los diseñadores pueden convertir bocetos o renders en modelos 3D explorables en minutos, acelerando la iteracion sobre formas y materiales.
-- Visualizacion arquitectonica: genera modelos de elementos arquitectonicos o mobiliario a partir de fotografias, incluyendo materiales translucidos como vidrio, para su uso en presentaciones o recorridos virtuales.
-- E-commerce de productos fisicos: permite crear modelos 3D de productos a partir de fotos de referencia, facilitando la visualizacion interactiva en tiendas online sin necesidad de escaneo manual.
-- Investigacion en vision por computador y robotica: sirve como fuente de datos sinteticos con materiales realistas y topologia variada para entrenar sistemas de percepcion 3D o simulacion.
-- Efectos visuales y animacion: los artistas pueden generar geometria inicial a partir de concept art y refinarla posteriormente, reduciendo el tiempo de modelado manual en producciones cinematograficas.
-- Generacion de contenido para realidad virtual y aumentada: produce activos 3D optimizados con texturas PBR que pueden desplegarse en entornos inmersivos.
+- Prototipado rápido de assets 3D para videojuegos: a partir de un concepto 2D o una foto de referencia, el modelo genera una malla texturizada con materiales PBR que puede importarse como GLB en Unity o Unreal para iterar sobre el diseño.
+- Comercio electrónico y visualización de producto: convertir una fotografía de producto en un modelo 3D navegable para configuradores web, aprovechando la generación de materiales PBR para una apariencia realista bajo iluminación dinámica.
+- Creación de contenido para realidad aumentada: generar modelos 3D ligeros a partir de imágenes de catálogo para experiencias AR en móvil, con exportación GLB compatible con visores WebXR.
+- Reconstrucción de patrimonio o escaneo simplificado: usar una sola fotografía de un objeto para obtener una aproximación 3D texturizada, útil como base para retopología manual posterior.
+- Texturización de mallas existentes: dado un modelo 3D sin materiales, emplear el pipeline shape-to-texture para generar mapas PBR coherentes con una imagen de referencia.
+- Generación de datasets sintéticos 3D: producir assets variados con topología arbitraria para entrenar otros modelos de visión 3D o para aumentar datasets de detección y segmentación en 3D.
+- Previsualización en pipelines de impresión 3D: generar una malla aproximada desde una foto para evaluar volumetría antes de un modelado definitivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar de NLP (MMLU, HumanEval, GSM8K) porque el modelo no es de texto. La informacion disponible incluye tiempos de inferencia medidos en una NVIDIA H100:
-
-| Resolucion de voxel | Tiempo de inferencia (H100) |
-|---|---|
-| 512³ | ~3 segundos |
-| 1024³ | ~17 segundos |
-| 1536³ | ~60 segundos |
-
-No se dispone de datos comparativos con otros modelos de image-to-3D en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM minima: 24 GB de memoria de GPU. El modelo ha sido verificado en NVIDIA A100 y H100.
-- GPU recomendadas: NVIDIA A100 o H100. No se menciona soporte para GPUs de consumo como RTX 4090.
-- Sistema operativo: solo Linux. Se requiere CUDA Toolkit, version recomendada 12.4.
-- Software: Python 3.8 o superior, Conda recomendado para gestionar dependencias.
-- Despliegue: el modelo se ejecuta mediante el pipeline de Python de la libreria `trellis2`, no se mencionan integraciones con vLLM, llama.cpp ni Ollama.
-- Latencia: los tiempos de inferencia en H100 varian entre 3 y 60 segundos segun la resolucion de salida.
+- VRAM estimada para inferencia: no disponible de forma explícita; con un repo de 16,2 GB y un modelo de 4B parámetros, se requiere una GPU con al menos 16-24 GB de VRAM para cargar los checkpoints en precisión completa, y más si se ejecutan simultáneamente los modelos de estructura, forma y textura.
+- GPU recomendadas: A100 (40/80 GB) o H100 para el pipeline completo sin compromisos; RTX 4090 (24 GB) como opción consumer de gama alta.
+- Cabe en GPU consumer: probablemente en RTX 4090 y GPUs con 24 GB o más; en GPUs de 8-12 GB no es viable sin cuantización, y no se documentan opciones de cuantización.
+- Opciones de despliegue: la librería trellis2 con el pipeline Trellis2ImageTo3DPipeline y llamada a .cuda(); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo image-to-3D).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos comparativos con otros modelos de generacion de 3D de tamano similar o misma tarea.
+| Modelo | Parámetros | Entrada | Salida | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TRELLIS.2-4B | 4B | Imagen | Malla con PBR | MIT | Hugging Face (microsoft y mirror chibifire) |
+| Alternativas de image-to-3D | No disponible | Imagen | Malla | No disponible | No disponible |
+
+No se dispone en la información proporcionada de datos verificables sobre modelos comparables de la misma categoría (por ejemplo, variantes de TRELLIS 1, TripoSR, InstantMesh u otros), por lo que no se incluyen cifras de comparación que no puedan contrastarse.
 
 ## Limitaciones y advertencias
 
-- La malla generada puede contener pequenos agujeros o discontinuidades topologicas menores. Para aplicaciones que requieran geometria estanca, como impresion 3D, se deben aplicar algoritmos de post-procesado de relleno de agujeros.
-- El modelo es un modelo base sin alineacion con preferencias humanas. No ha sido ajustado mediante RLHF ni entrenado para esteticas especificas, por lo que la calidad estilistica de los resultados puede variar y requerir experimentacion con las entradas.
-- La salida refleja la distribucion de los datos de entrenamiento, por lo que puede presentar sesgos hacia ciertos tipos de objetos o estilos visuales.
-- Requiere una GPU con al menos 24 GB de memoria, lo que limita su uso en hardware de consumo o entornos con recursos reducidos.
-- Solo se ha probado en Linux, lo que puede dificultar su integracion en entornos Windows o macOS.
-- No se han publicado pesos cuantizados, por lo que el despliegue en dispositivos con memoria limitada no es viable con la informacion disponible.
+- Es un espejo no oficial: el repositorio pertenece al usuario chibifire, no a Microsoft; para producción conviene referenciar el repositorio upstream microsoft/TRELLIS.2-4B.
+- Solo se documenta soporte de inglés en las etiquetas del repositorio; no hay información sobre el comportamiento con prompts o referencias en otros idiomas.
+- Riesgo de geometría inconsistente o materiales incorrectos en imágenes de entrada ambiguas, oclusiones o iluminación extrema; no se documentan métricas de fidelidad.
+- No hay información sobre sesgos del dataset de entrenamiento ni sobre la diversidad de categorías de objetos cubiertas.
+- La licencia MIT permite uso comercial, pero se recomienda verificar los términos del modelo upstream y de los datasets subyacentes, que no se detallan.
+- Requiere la librería trellis2 y un entorno CUDA; no se documentan alternativas de ejecución en CPU.
+- El tamaño del repositorio (16,2 GB) implica requisitos de almacenamiento y tiempos de descarga considerables.
+- No se documentan procesos de alineación con preferencias humanas (RLHF/DPO) ni garantías de calidad en topologías complejas.
 
 ## Enlaces
 
-- Hugging Face (modelo del autor): [https://huggingface.co/chibifire/TRELLIS.2-4B](https://huggingface.co/chibifire/TRELLIS.2-4B)
-- Hugging Face (modelo oficial de Microsoft): [https://huggingface.co/microsoft/TRELLIS.2-4B](https://huggingface.co/microsoft/TRELLIS.2-4B)
-- Paper: [https://arxiv.org/abs/2512.14692](https://arxiv.org/abs/2512.14692)
-- Repositorio: [https://github.com/microsoft/TRELLIS.2](https://github.com/microsoft/TRELLIS.2)
-- Pagina del proyecto: [https://microsoft.github.io/TRELLIS.2](https://microsoft.github.io/TRELLIS.2)
+- Repositorio del espejo: https://huggingface.co/chibifire/TRELLIS.2-4B
+- Modelo upstream: https://huggingface.co/microsoft/TRELLIS.2-4B
+- Paper: https://arxiv.org/abs/2512.14692
+- Código upstream: https://github.com/microsoft/TRELLIS.2
+- Página del proyecto: https://microsoft.github.io/TRELLIS.2
+- Licencia MIT: https://opensource.org/license/mit

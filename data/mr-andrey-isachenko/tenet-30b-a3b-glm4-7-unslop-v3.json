@@ -5,7 +5,7 @@
   "author": "mr-andrey-isachenko",
   "url": "https://huggingface.co/mr-andrey-isachenko/Tenet-30B-A3B-GLM4.7-Unslop-v3",
   "created_at": "2026-11-26T02:03:45.000Z",
-  "updated_at": "2026-12-03T21:05:21.000Z",
+  "updated_at": "2026-12-04T19:10:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -47,7 +47,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 2625,
+  "downloads_30d": 3026,
   "trending_score": 0,
   "parameters": 31221488576,
   "parameters_human": "31.22B",

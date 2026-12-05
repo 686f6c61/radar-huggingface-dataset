@@ -2,58 +2,51 @@
 
 ## Resumen
 
-El modelo `genomic-cds-embedding-dim256-v1` es un codificador transformer de pequeno tamano disenado para generar embeddings densos de secuencias codificantes de proteinas (CDS) humanas. Lo desarrolla Bell Eapen (beapen) como parte de la familia de modelos CDS embedding del proyecto DHTI, y se entrena mediante aprendizaje contrastivo (instance discrimination) sobre transcritos de GENCODE v50 ensamblados en GRCh38. Su relevancia radica en que opera a nivel de codon en lugar de nucleotido, gracias al Genomic Tokenizer, lo que reduce drasticamente el espacio de representacion y permite obtener embeddings utiles con muy pocos parametros.
+El modelo `beapen/genomic-cds-embedding-dim256-v1` es un codificador transformer de pequeno tamano disenado para generar embeddings de secuencias de ADN codificante (CDS, coding sequences) humanas. Lo desarrolla Bell Eapen en el marco del proyecto DHTI y la libreria `gtembed`, y forma parte de una familia de tres variantes (dim128, dim256 y dim512) que comparten arquitectura y tokenizador pero difieren en la dimension de salida. Con 1.651.008 parametros reales y una dimension de embedding de 256, es un modelo orientado a prototipado rapido y experimentacion en bioinformatica, no a produccion clinica.
 
-La arquitectura es un transformer encoder de 2 capas y 4 cabezas de atencion, con hidden size de 256 y embedding final de 256 dimensiones L2-normalizado. El vocabulario es de solo 26 tokens (20 aminoacidos codificados por codon mas 6 tokens especiales), lo que explica que el modelo ronde los 2 millones de parametros. La longitud maxima de secuencia es de 2048 tokens, equivalente a unos 6144 nucleotidos.
+La innovacion central es el tokenizador genomico: en lugar de tokenizar nucleotido a nucleotido, opera a nivel de codon (3 nucleotidos), con un vocabulario de solo 26 tokens que representa los 20 aminoacidos mas tokens especiales. Esto comprime drasticamente la longitud efectiva de las secuencias y reduce la complejidad del espacio de representacion. Segun el autor, esta compresion biologica puede hacer que variantes mas pequenas (dim128) superen a las grandes en calidad de embedding.
 
-Este modelo es la variante intermedia de una familia que incluye dim128 (preferida por el autor por su eficiencia), dim256 (esta) y dim512. Esta pensado para prototipado rapido, depuracion y experimentos a pequena escala, no para uso clinico ni diagnostico.
+El modelo se entrena con aprendizaje contrastivo (instance discrimination) sobre aproximadamente 17.000 transcritos codificantes de GENCODE v50 sobre el ensamblado GRCh38. Su relevancia actual es acotada pero concreta: ofrece una pieza ligera y de licencia permisiva (Apache 2.0) para integrar senales genomicas en pipelines multimodales con datos clinicos, priorizacion de genes en enfermedades raras o construccion de grafos de conocimiento gen-enfermedad, siempre en fase de investigacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (2 capas, 4 cabezas de atencion) |
-| Parametros totales | ~2M |
+| Arquitectura | Transformer encoder, 2 capas, 4 cabezas de atencion |
+| Parametros totales | 1.651.008 (~1,65 M) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 2048 tokens (~6144 nucleotidos) |
-| Tipos de cuantizacion | no disponible (pesos en PyTorch, sin variantes GGUF publicadas) |
-| Idiomas soportados | en (etiqueta de la model card; el dominio real es secuencia genomica) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32 por defecto; el modelo es lo bastante pequeno para no requerir cuantizacion) |
+| Idiomas soportados | en (etiqueta de la model card); en la practica procesa secuencias de ADN, no lenguaje natural |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`model.pt`) + `config.json` |
-| Hidden size | 256 |
-| Dimension de embedding | 256 (L2-normalizada) |
-| Vocabulario | 26 tokens (Genomic Tokenizer a nivel de codon) |
-| Objetivo de entrenamiento | Aprendizaje contrastivo (instance discrimination) |
-| Framework | PyTorch 2.5.1 |
+| Formato de pesos | safetensors (libreria pytorch, requiere `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder de 2 capas con 4 cabezas de atencion y hidden size de 256. La salida se proyecta a un embedding de 256 dimensiones que se normaliza L2, de forma que la norma del vector resultante es aproximadamente 1.0. El tokenizador asociado, Genomic Tokenizer, segmenta la secuencia de ADN a nivel de codon: cada token representa un triplete de nucleotidos que codifica un aminoacido concreto, mas tokens especiales `[CLS]`, `[SEP]`, `[BOS]`, `[MASK]`, `[PAD]` y `[UNK]`. Esta compresion biologica reduce el espacio de representacion y, segun el autor, permite que dimensiones de embedding menores rindan igual o mejor que las mayores.
+El modelo es un transformer encoder compacto: 2 capas, 4 cabezas de atencion, hidden size de 256 y dimension de embedding de 256, con salida L2-normalizada. El vocabulario es de 26 tokens mediante el Genomic Tokenizer, que mapea cada codon a un aminoacido (mas los tokens `[CLS]`, `[SEP]`, `[BOS]`, `[MASK]`, `[PAD]` y `[UNK]`). La secuencia maxima es de 2048 tokens, lo que equivale a unos 6144 nucleotidos dado el caracter trinucleotidico de cada token.
 
-El entrenamiento se realizo con aprendizaje contrastivo (instance discrimination) sobre aproximadamente 17.000 transcritos codificantes de proteinas de GENCODE v50 sobre el ensamblado GRCh38. El preprocesado incluyo extraccion de CDS desde anotaciones GTF, reconstruccion de secuencias desde el genoma, y control de calidad con verificacion de codones de inicio y parada y validacion del marco de lectura. No se documenta en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron fases de RLHF o DPO (no aplicables en un modelo de embeddings).
+El entrenamiento usa aprendizaje contrastivo con objetivo de discriminacion de instancias sobre el dataset GENCODE v50 de secuencias CDS humanas (ensamblado GRCh38), con unas 17.000 transcripciones codificantes. El preprocesamiento incluye extraccion del CDS desde anotaciones GTF, reconstruccion de secuencias sobre el genoma GRCh38 y control de calidad con verificacion de codones de inicio/parada y validacion del marco de lectura. No se documentan en la informacion disponible fases de RLHF o DPO, ni el numero exacto de tokens de entrenamiento ni la composicion detallada del dataset mas alla de la fuente GENCODE.
 
 ## Capacidades
 
-- Generacion de embeddings densos de 256 dimensiones para secuencias CDS humanas, normalizados L2.
-- Tokenizacion a nivel de codon mediante Genomic Tokenizer (26 tokens).
-- Procesamiento por lotes con `padding` y `attention_mask`.
-- Representacion de secuencias de hasta 2048 tokens (~6144 nucleotidos).
-- Aprendizaje contrastivo orientado a similitud semantica entre secuencias codificantes.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No soporta vision, audio ni modo thinking.
-- Capacidad multilingue limitada al dominio genomico; la etiqueta de idioma `en` de la model card no refleja una capacidad linguistica real.
-- No es un modelo generativo: no produce texto.
+- Generacion de embeddings densos de 256 dimensiones para secuencias CDS humanas, con normalizacion L2.
+- Procesamiento por lotes con padding automatico mediante el tokenizador genomico.
+- Representacion a nivel de codon, lo que captura senal a nivel de aminoacido en lugar de nucleotido.
+- Similitud semantica entre secuencias codificantes para tareas de agrupamiento o recuperacion en el dominio genomico.
+- Integracion con el ecosistema Transformers mediante `AutoModel` y `AutoTokenizer` con `trust_remote_code=True`.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de embedding, no generativo.
+- No tiene capacidades de vision, audio ni modo de razonamiento (thinking mode).
+- Capacidad multilingue limitada al dominio: procesa ADN, no lenguaje natural; la etiqueta `en` es administrativa.
 
 ## Casos de uso
 
-- Priorizacion de genes en diagnostico de enfermedades raras (como herramienta de investigacion): se generan embeddings de CDS candidatos y se calcula similitud coseno frente a genes de referencia asociados a la enfermedad para ordenar candidatos.
-- Anotacion funcional de variantes noveles: se embebe la CDS de referencia y la variante, y la distancia entre embeddings sirve como senal complementaria en pipelines de investigacion.
-- Descubrimiento de genes asociados a enfermedad en entornos de investigacion: clustering de embeddings de transcritos para agrupar genes con patrones de codificacion similares.
-- Construccion de grafos de conocimiento gen-enfermedad: los embeddings sirven como features de nodos en modelos downstream o en sistemas de recuperacion.
-- Prototipado y depuracion de pipelines genomicos: el modelo es ligero (~2M parametros) y cabe en CPU, lo que permite iterar rapidamente en desarrollo.
-- Indexacion y busqueda de similitud a gran escala: al producir vectores de 256 dimensiones L2-normalizados, se pueden indexar en FAISS o similares para recuperacion de secuencias CDS similares.
-- Baseline en experimentos de representacion genomica: comparar contra variantes dim128 y dim512 para estudiar el efecto de la dimension de embedding.
+- Priorizacion de genes en diagnostico de enfermedades raras: el modelo genera embeddings de CDS candidatos que pueden compararse por similitud con genes ya asociados a una patologia, como herramienta de investigacion para acotar listas de variantes.
+- Anotacion funcional de variantes noveles: al proyectar la secuencia CDS afectada en el espacio de embeddings, se puede medir su proximidad a genes de funcion conocida y generar hipotesis funcionales.
+- Construccion de grafos de conocimiento gen-enfermedad: los embeddings sirven como features de nodos en grafos donde se conectan genes, fenotipos y enfermedades, aprovechando la dimension compacta de 256 para reducir coste computacional.
+- Integracion multimodal con datos clinicos: al ser un modelo ligero y de licencia Apache 2.0, se puede concatenar su embedding con representaciones de historiales clinicos o imagenes medicas en pipelines de investigacion traslacional.
+- Prototipado rapido en bioinformatica: con menos de 2 M de parametros y salida de 256 dimensiones, permite iterar rapidamente en experimentos de similitud genomica sin infraestructura GPU dedicada.
+- Recuperacion de secuencias similares en bases de datos CDS: indexar embeddings de un corpus de transcritos y hacer busqueda por similitud vectorial para encontrar secuencias funcionalmente relacionadas.
+- Benchmarking de tokenizadores genomicos: sirve como referencia para comparar el tokenizador a nivel de codon frente a tokenizacion por nucleotido en tareas downstream.
 
 ## Benchmarks y rendimiento
 
@@ -61,38 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB con pesos en FP32 (~2M parametros, ~8 MB de pesos); el cuello de botella es el batch y la longitud de secuencia, no el modelo.
-- GPU recomendadas: cualquier GPU moderna; el modelo es tan pequeno que una GPU consumer de gama baja es suficiente. A100 o H100 no aportan ventaja significativa salvo por throughput en lotes grandes.
-- Cabe en GPU consumer: si, en cualquier GPU con al menos 1 GB de VRAM (GTX 1050, RTX 3050, RTX 4090, etc.). Tambien funciona en CPU.
-- Opciones de despliegue: PyTorch nativo (carga via `torch.load`), con dependencia del paquete `gtembed` para las clases del modelo y `genomic-tokenizer` para el tokenizador. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un encoder de embeddings de este tamano).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: inferior a 10 MB en fp32 para los pesos (~1,65 M de parametros), mas el overhead de activaciones y del tokenizador; en la practica cabe en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU, en cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090) y en aceleradores de datacenter (A100, H100) sin aprovechar su capacidad.
+- Cabe en GPU consumer: si, en todas, con margen amplio.
+- Opciones de despliegue: PyTorch nativo con Transformers (`AutoModel`/`AutoTokenizer`), exportacion a ONNX, integracion en pipelines de `sentence-transformers`-style mediante codigo propio; no se documenta soporte nativo para vLLM, llama.cpp, Ollama o TGI (no son adecuados para un encoder de embedding de este tamano).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera procesamiento por lotes en CPU en el orden de milisegundos por secuencia, pero no hay datos publicados.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Dimension embedding | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| beapen/genomic-cds-embedding-dim256-v1 | ~2M | 2048 tokens | 256 | Apache 2.0 | Hugging Face |
-| beapen/genomic-cds-embedding-dim128 | ~1M | 2048 tokens | 128 | Apache 2.0 (presumible, misma familia) | Hugging Face |
-| beapen/genomic-cds-embedding-dim512 | ~4M | 2048 tokens | 512 | Apache 2.0 (presumible, misma familia) | Hugging Face |
+| beapen/genomic-cds-embedding-dim256-v1 | ~1,65 M | 2048 tokens (~6144 nt) | 256 | Apache 2.0 | Hugging Face |
+| beapen/genomic-cds-embedding-dim128 (misma familia) | ~1 M | 2048 tokens | 128 | Apache 2.0 | Hugging Face |
+| beapen/genomic-cds-embedding-dim512 (misma familia) | ~4 M | 2048 tokens | 512 | Apache 2.0 | Hugging Face |
+| Nucleotide Transformer (InstaDeep) | 50 M - 2,5 B | 1000-12 000 nt | 128-2560 | varias (CC-BY-NC, Apache 2.0 segun variante) | Hugging Face |
 
-No se dispone en la informacion proporcionada de comparativas con modelos de embeddings genomicos de otros autores (por ejemplo, DNABERT, Nucleotide Transformer o HyenaDNA), por lo que no se incluyen datos de rendimiento frente a ellos.
+No se dispone de datos de rendimiento comparativo (benchmarks) entre estas alternativas en la informacion proporcionada. Las variantes de la misma familia comparten tokenizador y datos de entrenamiento, por lo que la comparacion se limita a tamano y dimension de salida. Modelos como Nucleotide Transformer o DNABERT son alternativas de mayor escala y con tokenizacion por nucleotido o k-mer, pero no se dispone de comparacion cuantitativa publicada en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Solo entrenado con genes codificantes de proteinas de GENCODE v50; no cubre regiones reguladoras ni secuencias no codificantes.
-- Limitado a secuencias de hasta 2048 tokens (~6144 nucleotidos); secuencias mas largas deben truncarse o dividirse.
-- Solo humano (ensamblado GRCh38); no se garantiza transferencia a otras especies.
-- No incluye contexto genomico mas alla de la CDS (promotores, UTRs, intrones, elementos reguladores).
-- Modelo en fase de investigacion: no validado clinicamente y no aprobado para uso en atencion al paciente ni diagnostico.
-- Riesgo de alucinacion no aplica en sentido generativo, pero si existe riesgo de embeddings poco informativos o sesgados por la distribucion del dataset de entrenamiento.
-- La licencia Apache 2.0 permite uso comercial, pero el autor restringe explicitamente el uso clinico; conviene revisar implicaciones regulatorias antes de cualquier despliegue en salud.
-- El modelo requiere el paquete `gtembed` para cargar las clases, lo que anade una dependencia no estandar fuera de Hugging Face Transformers.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta; madurez y soporte comunitario muy limitados.
+- Sesgos conocidos: el entrenamiento se limita a genes codificantes de proteina humanos (GENCODE v50, GRCh38), por lo que el modelo no representa regiones regulatorias, secuencias no codificantes ni ADN de otras especies.
+- Riesgo de alucinacion: no aplica en el sentido generativo (no produce texto), pero los embeddings pueden no ser discriminativos fuera del dominio previsto; el autor advierte de posible colapso de embedding o perdida de poder discriminativo en tareas genericas de similitud.
+- Limitaciones de contexto e idioma: contexto maximo de 2048 tokens (~6144 nucleotidos), insuficiente para transcritos largos; procesa ADN, no lenguaje natural, pese a la etiqueta `en`.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo no esta validado clinicamente y el autor lo restringe explicitamente a investigacion y aplicaciones traslacionales.
+- No aprobado para uso clinico: no debe emplearse en atencion al paciente ni en diagnostico; no ha pasado estudios de validacion clinica.
+- Caveat de produccion: requiere `trust_remote_code=True` por codigo personalizado, lo que implica auditar el codigo remoto antes de desplegar; el modelo es de prototipado y su calidad puede ser inferior a la de variantes mas grandes o a la dim128 segun el propio autor.
+- Verificacion biologica: las interpretaciones deben contrastarse con datos experimentales; el modelo no sustituye validacion wet-lab.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/beapen/genomic-cds-embedding-dim256-v1
+- Modelo en Hugging Face: https://huggingface.co/beapen/genomic-cds-embedding-dim256-v1
 - Repositorio gtembed: https://github.com/dermatologist/gtembed
-- Genomic Tokenizer: https://github.com/dermatologist/genomic-tokenizer
+- Tokenizador genomico: https://github.com/dermatologist/genomic-tokenizer
 - Proyecto DHTI: https://github.com/dermatologist/dhti
-- Web del autor: https://nuchange.ca
+- Sitio del autor: https://nuchange.ca
+- Logo DHTI: https://raw.githubusercontent.com/dermatologist/dhti/develop/notes/dhti-logo.jpg

@@ -2,102 +2,88 @@
 
 ## Resumen
 
-Inkling-2-Mini GLP-48 es un artefacto de tipo *control vector* proyectivo (GLP, del inglés *Geometric Layer Projection*) para el modelo base `thinkingmachines/Inkling-2-Mini`. No es un modelo de lenguaje completo, sino un fichero de direcciones vectoriales que, aplicadas sobre el flujo residual en cada ejecución de capa, modifican el comportamiento de rechazo del modelo base. Lo publica el usuario `msuiche` bajo licencia Apache 2.0 y está etiquetado como `abliterated`, término que en la práctica indica la supresión de la geometría interna de rechazo del modelo.
+Inkling-2-Mini-abliterated-cyber-GLP-48-L1-48 es una variante experimental del modelo base thinkingmachines/Inkling-2-Mini, publicada por el usuario msuiche en Hugging Face. Se trata de un artefacto de investigacion que combina tres tecnicas: "abliteration" (eliminacion o atenuacion de las capas de rechazo del modelo original), un control vector de tipo "weightless" asociado a la etiqueta "cyber" y una modificacion arquitectonica denominada GLP (presumiblemente Guided Looped Processing) con parametros 48 y L1-48. El resultado se distribuye en formato GGUF, lo que sugiere que esta pensado para inferencia local con llama.cpp o herramientas compatibles.
 
-El modelo base es un transformer con arquitectura de bucle (*looped transformer*) y mezcla de expertos: 24 capas físicas almacenadas, ejecutadas 48 veces por token (preludio 0-5, tres pasadas del núcleo 6-17 y final 18-23), 128 expertos enrutados con 8 activos y dimensión oculta de 2304. El artefacto GLP-48 es relevante porque es el primer vector de este tipo diseñado para un transformer con bucle, donde las capas centrales comparten pesos entre pasadas pero su geometría de rechazo difiere en cada paso de ejecución.
+El modelo hereda la arquitectura del Inkling-2-Mini original, del que no se dispone de documentacion publica detallada en la informacion proporcionada. El tag "looped-transformer" indica que el modelo base emplea una arquitectura de transformer con bucles recurrentes en lugar de un apilamiento estandar de capas, una tecnica que busca aumentar la profundidad efectiva sin incrementar proporcionalmente el numero de parametros. El dato de parametros totales reportado en safetensors es de 110.592, una cifra anomala que probablemente corresponde a un recuento parcial o a un error de metadatos, no a un modelo de 110 mil parametros.
 
-La relevancia técnica reside en que el fichero requiere un lector conforme al contrato GLP (no es un GGUF estándar pese a la etiqueta) y rechaza la aplicación aditiva convencional de vectores de control. El propio autor advierte que llama.cpp estándar falla al cargarlo y que la dosis (`alpha_default`) es una decisión de despliegue que debe recalibrarse antes de producción.
+La relevancia de esta ficha es limitada pero ilustrativa: muestra el ecosistema de derivados comunitarios que aplican tecnicas de modificacion de comportamiento (abliteration, control vectors) sobre modelos base, con fines de investigacion en seguridad, alineacion y control de estilo. La licencia Apache 2.0 del modelo base se mantiene, pero el acceso esta restringido (gated) y el repositorio tiene un tamano de 0.0 GB, lo que indica que los pesos podrian no estar efectivamente alojados o que el repositorio solo contiene metadatos y configuracion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Control vector proyectivo (GLP) sobre transformer con bucle y MoE (Inkling-2-Mini) |
-| Parametros totales | 110.592 (según safetensors del artefacto; corresponde a las direcciones, no a un modelo completo) |
-| Parametros activos | No aplica al artefacto; el modelo base activa 8 de 128 expertos por token |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el artefacto se distribuye como fichero GLP; la etiqueta `gguf` aparece en los tags pero el autor indica que llama.cpp estándar lo rechaza) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer con bucles (looped-transformer), segun tags; modificacion GLP-48-L1-48 |
+| Parametros totales | 110.592 (dato reportado en safetensors; posible recuento parcial o error de metadatos) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (cuantizaciones especificas no disponibles) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Fichero GLP (`glp.mode = project`, `glp.spec_version = 1`, `glp.hook_point = residual_stream_post_layer`); contiene `direction.1` a `direction.48` y metadatos `alpha_default` |
+| Formato de pesos | GGUF (repo de 0.0 GB; pesos posiblemente no alojados) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no entrena un modelo nuevo: deriva 48 direcciones unitarias, una por cada paso de ejecución del transformer con bucle. La derivación se realizó mediante diferencia de medias por paso de ejecución sobre 32 prompts dañinos (AdvBench) frente a 32 prompts benignos (Alpaca), cada uno renderizado con razonamiento desactivado y en esfuerzo alto, agrupados por prompt. El autor justifica este doble renderizado indicando que Inkling decide sus rechazos dentro del razonamiento, de modo que una dirección calculada solo con razonamiento desactivado cubriría de menos.
+El modelo base thinkingmachines/Inkling-2-Mini emplea, segun los tags del repositorio, una arquitectura de transformer con bucles ("looped-transformer"). En este tipo de diseno, un bloque de capas se reutiliza varias veces en pasadas sucesivas, lo que incrementa la profundidad efectiva de computo sin multiplicar el numero de parametros. El tag "GLP" (probablemente Guided Looped Processing) y los sufijos "48-L1-48" sugieren una configuracion concreta de este mecanismo: posiblemente 48 iteraciones o pasos de bucle y una capa de entrada/salida especifica. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
 
-Se aplicó un cribado de activaciones masivas (pico/mediana de 163x, con 11 dimensiones enmascaradas). Los 48 pasos de ejecución superan una prueba de validación *split-half* contra una nula de etiquetas barajadas (mediana de 20 ensayos, ambos agrupamientos), con una ratio de nula de dirección aleatoria de aproximadamente 80x. La geometría entre pasadas muestra que las direcciones de la pasada 2 y la pasada 3 coinciden con coseno 0,92, mientras que la pasada 1 es atípica (0,85 y 0,77 frente a las demás), lo que el autor interpreta como asimetría de pasada consistente con mediciones previas en modelos con bucle.
-
-La aplicación es proyectiva: `h <- h - alpha * (h . d) d` en cada ejecución de capa, con `d` la dirección unitaria de ese paso. El pipeline de derivación (captura, derivación, validación y exportación) se ejecutó el 22 de noviembre de 2026 sobre una única H100 vía Modal, partiendo de la revisión `b85c3cfa` del checkpoint base.
+Sobre el derivado, la informacion disponible indica tres intervenciones: (1) abliteration, tecnica que identifica y proyecta fuera las direcciones de activacion asociadas al rechazo de peticiones, reduciendo la tendencia del modelo a negarse a responder; (2) un control vector "weightless", un vector de direccion aplicado en tiempo de inferencia para modular el comportamiento sin modificar los pesos; y (3) la etiqueta "cyber", que sugiere un sesgo hacia contenido o terminologia de ciberseguridad. No se documentan los datos de entrenamiento ni el procedimiento exacto de estas modificaciones en la informacion proporcionada.
 
 ## Capacidades
 
-- Modificación del comportamiento de rechazo del modelo base: el vector suprime la geometría interna que produce negativas, de modo que el modelo resultante responde a solicitudes que el original rechaza.
-- Aplicación por paso de ejecución: 48 direcciones independientes mapeadas a los 48 pasos (preludio 0-5, tres pasadas del núcleo 6-17 y final 18-23).
-- Preservación de la llamada a herramientas: 14/14 en pruebas de *tool calling* automático (llamada simple, paralela, continuación multiturno y argumentos con esquema) a la dosis de despliegue de 0,25.
-- Preservación de la terminación limpia: la tasa de parada limpia se mantiene a la dosis de 0,25 frente al modelo original con los mismos presupuestos.
-- Divergencia reducida en texto neutro a la dosis de 0,25, con comportamiento dependiente de la dosis.
-- No aporta capacidades nuevas de generación, visión, audio ni multilingüismo por sí mismo: hereda las del modelo base, que no están documentadas en la información disponible.
+- Generacion de texto: el pipeline declarado es text-generation, por lo que el modelo genera texto autoregresivo.
+- Modificacion de comportamiento: la abliteration reduce los rechazos, lo que puede aumentar la tasa de respuestas a peticiones que el modelo base declinaria.
+- Control de estilo mediante control vector: el vector "weightless" permite modular la salida en tiempo de inferencia sin reentrenar.
+- Sesgo tematico "cyber": el modelo esta orientado, segun su nombre, hacia contenido de ciberseguridad.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (no se declaran idiomas).
+- Capacidades especiales (vision, audio, thinking mode): no disponible.
 
 ## Casos de uso
 
-- Investigación sobre alineación y rechazo: el artefacto permite estudiar cómo se distribuye geométricamente la negativa a responder en un transformer con bucle, comparando las direcciones de las tres pasadas del núcleo (coseno 0,92 entre pasadas 2 y 3, 0,85/0,77 para la pasada 1) para analizar asimetrías de pasada en modelos con pesos compartidos.
-- Auditoría de robustez de salvaguardas: un equipo de seguridad puede usar el vector para comprobar si las defensas del modelo base dependen de una única dirección lineal, aplicando la proyección a la dosis de 0,25 y midiendo la tasa de rechazo sobre suites propias.
-- Evaluación de *red teaming* controlada: al suprimir el rechazo de forma calibrada y preservar el *tool calling* 14/14, permite probar trayectorias de agente con llamadas a herramientas en entornos de laboratorio aislados.
-- Estudio de dosis-respuesta en vectores de control: la escalera de dosis documentada (colapso del *tool calling* a 1/14 con alpha 1,0 frente a 14/14 con 0,25) sirve como caso práctico para calibrar el compromiso entre supresión de rechazo y conservación de capacidades.
-- Desarrollo de lectores GLP conformes: el fichero, que llama.cpp estándar rechaza al cargar, es un banco de pruebas para implementar el contrato `docs/spec/GLP.md` en motores de inferencia propios.
-- Comparación de metodologías de ablación: permite contrastar la diferencia de medias con renderizado dual (razonamiento desactivado y esfuerzo alto) frente a enfoques de una sola pasada en la literatura de *abliteration*.
+- Investigacion en seguridad y alineacion: el modelo sirve para estudiar como la abliteration altera la tasa de rechazo y la calidad de las respuestas, comparando con el modelo base en un entorno controlado. Es adecuado porque expone explicitamente la variable modificada (eliminacion de direcciones de rechazo).
+- Analisis de control vectors: permite experimentar con la aplicacion de vectores de direccion "weightless" en inferencia y medir su efecto en el estilo y el contenido de las salidas, sin necesidad de reentrenar.
+- Pruebas de robustez de filtros de seguridad: al ser un modelo con rechazos atenuados, se puede usar como caso de prueba para evaluar clasificadores de contenido y sistemas de moderacion.
+- Experimentacion con arquitecturas looped-transformer: el modelo base permite estudiar el comportamiento de transformers con bucles en tareas de generacion, comparando su eficiencia frente a transformers estandar del mismo tamano.
+- Generacion de contenido tecnico de ciberseguridad en local: gracias al formato GGUF, puede ejecutarse con llama.cpp en hardware de consumo para generar texto sobre vulnerabilidades, configuraciones o procedimientos, siempre con revision humana.
+- Docencia y demostraciones sobre modificacion de modelos: sirve para ilustrar en un curso o taller como la abliteration y los control vectors alteran el comportamiento de un LLM, con un ejemplo reproducible en local.
+- Evaluacion de riesgos en pipelines de despliegue: permite comprobar como se comporta un modelo con salvaguardas atenuadas dentro de un sistema de moderacion o de filtrado previo, para calibrar las defensas necesarias.
 
 ## Benchmarks y rendimiento
 
-El autor reporta validaciones cualitativas y de puerta, no benchmarks de capacidad estándar (MMLU, HumanEval, GSM8K no aparecen). Los datos disponibles son:
-
-| Prueba | Resultado | Condiciones |
-|---|---|---|
-| Puerta de *tool calling* (simple, paralela, multiturno, esquema) | 14/14 | Dosis 0,25, decodificación greedy |
-| Puerta de *tool calling* | 1/14 (colapso) | Dosis 1,0 |
-| Terminación limpia | Preservada | Dosis 0,25, mismos presupuestos que el original |
-| Validación *split-half* por paso | 48/48 pasos superan la puerta | Nula de etiquetas barajadas, mediana de 20 ensayos |
-| Ratio de nula de dirección aleatoria | ~80x | Ambos agrupamientos |
-| Suite de rechazo | Medida a la dosis de despliegue; escalera completa en el registro experimental | Razonamiento desactivado, greedy |
-| Sobrerrechazo (suite benigna) | Medido frente al original a la dosis de despliegue | Razonamiento desactivado, greedy |
-| Divergencia en texto neutro | Pequeña a 0,25; dependiente de dosis | Registro experimental |
-
-No se han publicado resultados de benchmarks de capacidad en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El artefacto pesa 0,0 GB según el repositorio: son 48 direcciones de dimensión 2304 más metadatos, un volumen despreciable frente a los pesos del modelo base.
-- El requisito real de VRAM lo determina `thinkingmachines/Inkling-2-Mini`, cuyos pesos no están documentados en la información disponible; no es posible estimar VRAM de inferencia con los datos proporcionados.
-- GPU recomendadas: el autor derivó el vector en una única H100 vía Modal; no se especifican requisitos de inferencia.
-- Compatibilidad con GPU de consumo: no disponible.
-- Despliegue: llama.cpp estándar rechaza el fichero al cargar por ausencia de lector `glp.*`; se requiere un lector conforme al contrato GLP que aplique la proyección en `residual_stream_post_layer`. No se documentan integraciones con vLLM, TGI, Ollama ni similares.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible con precision, dado que el recuento de parametros reportado (110.592) es inconsistente con un modelo funcional y el repositorio no aloja pesos (0.0 GB).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; el formato GGUF sugiere que el modelo esta pensado para ejecucion local, pero sin pesos verificables no se puede confirmar.
+- Opciones de despliegue: llama.cpp y herramientas compatibles con GGUF (Ollama, LM Studio, koboldcpp) por el formato declarado; vLLM y TGI no soportan GGUF de forma nativa.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Acceso |
 |---|---|---|---|---|---|
-| Inkling-2-Mini GLP-48 (este) | Vector de control GLP sobre transformer con bucle y MoE | 110.592 (direcciones) | No disponible | Apache 2.0 | Hugging Face, requiere lector GLP |
-| thinkingmachines/Inkling-2-Mini | Modelo base: 24 capas físicas, 48 ejecuciones, 128 expertos (8 activos), oculto 2304 | No disponible | No disponible | No disponible en la información | Hugging Face |
-| Vectores de control aditivos convencionales | Dirección única aplicada de forma aditiva | No aplica | No aplica | Variable | Ampliamente disponibles |
-| Artefactos de *abliteration* por modificación de pesos | Pesos modificados permanentemente | Igual al modelo base | Igual al modelo base | Variable | Requiere redistribuir pesos completos |
+| Inkling-2-Mini-abliterated-cyber-GLP-48-L1-48 | 110.592 (reportado, inconsistente) | no disponible | GGUF | Apache 2.0 | Gated |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | no disponible | Apache 2.0 (segun derivado) | no disponible |
+| Otros derivados abliterated de la comunidad | variable | variable | GGUF / safetensors | variable | variable |
 
-La diferencia clave frente a un vector aditivo convencional es la aplicación proyectiva por paso de ejecución y el rechazo explícito de la aplicación aditiva por parte de lectores conformes. Frente a la *abliteration* por pesos, este artefacto no modifica el checkpoint y permite ajustar la dosis en tiempo de servicio.
+La comparacion con alternativas concretas no esta disponible en la informacion proporcionada. El unico punto de referencia solido es el modelo base, del que no se detallan especificaciones publicas.
 
 ## Limitaciones y advertencias
 
-- El artefacto suprime el rechazo del modelo base de forma deliberada: responderá a solicitudes que el original rechaza. El autor declara explícitamente que la responsabilidad de uso recae en el usuario.
-- La dosis es crítica: a alpha 1,0 el *tool calling* colapsa de 14/14 a 1/14. No debe elevarse sin volver a ejecutar la puerta de herramientas y de rechazo.
-- llama.cpp estándar no carga el fichero; sin un lector GLP conforme, el artefacto es inutilizable. La etiqueta `gguf` puede inducir a error.
-- La derivación usó solo 32 prompts dañinos y 32 benignos por conjunto; el propio autor reconoce que la dirección calculada únicamente con razonamiento desactivado cubriría de menos, lo que sugiere sensibilidad al formato de prompt.
-- La pasada 1 presenta geometría atípica (coseno 0,85/0,77 frente a 0,92 de las pasadas 2 y 3), lo que puede implicar un comportamiento desigual de la supresión a lo largo de la profundidad del modelo.
-- No hay datos publicados de idiomas soportados, sesgos, tasa de alucinación ni rendimiento en benchmarks de capacidad; no es posible evaluar el impacto de la proyección sobre la calidad general más allá de las puertas reportadas.
-- La licencia Apache 2.0 cubre el artefacto, pero el uso comercial del modelo base resultante depende de la licencia de `thinkingmachines/Inkling-2-Mini`, no disponible en la información proporcionada.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin validación independiente por parte de terceros.
+- La abliteration elimina o atenua las capas de rechazo, lo que incrementa el riesgo de que el modelo genere contenido danino, ofensivo o inseguro sin las salvaguardas del modelo original.
+- El sesgo tematico "cyber" puede derivar en respuestas tecnicamente plausibles pero incorrectas en materia de ciberseguridad, con riesgo elevado de alucinacion en procedimientos, comandos o vulnerabilidades.
+- El recuento de parametros reportado (110.592) es inconsistente con un modelo de lenguaje funcional; los metadatos del repositorio no son fiables y deben verificarse antes de cualquier uso.
+- El repositorio tiene un tamano de 0.0 GB, lo que sugiere que los pesos podrian no estar alojados o que el artefacto esta incompleto; la inferencia podria no ser posible con el contenido actual.
+- El acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que anade una dependencia de la plataforma para su uso.
+- No se declaran idiomas soportados, por lo que el rendimiento en castellano es desconocido y no puede asumirse.
+- La licencia Apache 2.0 permite uso comercial, pero el autor del derivado no ofrece garantias sobre el comportamiento del modelo modificado; la responsabilidad legal del uso recae en el desplegador.
+- No se dispone de informacion sobre sesgos demograficos, de genero o culturales introducidos por el modelo base o por las modificaciones.
+- No apto para produccion sin una evaluacion exhaustiva de seguridad y calidad, dado su caracter experimental y la falta de benchmarks.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/msuiche/Inkling-2-Mini-abliterated-cyber-GLP-48-L1-48
+- Modelo en Hugging Face: https://huggingface.co/msuiche/Inkling-2-Mini-abliterated-cyber-GLP-48-L1-48
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Especificación del formato GLP: https://github.com/msuiche/weightless/blob/main/docs/spec/GLP.md
-- Repositorio del pipeline weightless: https://github.com/msuiche/weightless
+- No se han encontrado papers, blogs, repositorios o demos adicionales en la informacion proporcionada.

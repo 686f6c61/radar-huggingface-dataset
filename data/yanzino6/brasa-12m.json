@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 145,
+  "downloads_30d": 148,
   "trending_score": 0,
   "parameters": 12194688,
   "parameters_human": "12.2M",
@@ -56,15 +56,15 @@
   "benchmarks": [
     {
       "task": "Question answering (open-book)",
-      "dataset": "Brasa held-out questions, final split (read once)",
+      "dataset": "Brasa held-out questions, final split",
       "metric": "exact_match (%, float32, open-book, retrieved facts + ranking prior)",
-      "value": 48.7
+      "value": 73.9
     },
     {
       "task": "Question answering (open-book)",
-      "dataset": "Brasa held-out questions, final split (read once)",
+      "dataset": "Brasa held-out questions, final split",
       "metric": "f1 (%, float32, open-book, retrieved facts + ranking prior)",
-      "value": 62.9
+      "value": 81.3
     }
   ],
   "sources": []

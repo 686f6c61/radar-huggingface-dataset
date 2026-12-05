@@ -2,103 +2,99 @@
 
 ## Resumen
 
-`BeardedMonster/gemma-3-1b-science-sft` es un ajuste fino supervisado (SFT) del modelo `BeardedMonster/gemma-3-1b-translate-best`, construido sobre la arquitectura Gemma-3-1B-it de Google. Lo desarrolla el usuario BeardedMonster en el marco del proyecto SabiYarn / gemma_mt, orientado a la traduccion automatica del ingles a lenguas africanas en el dominio cientifico. El modelo tiene aproximadamente 1.000 millones de parametros (999.885.952 exactos segun los pesos en safetensors) y se distribuye en formato safetensors bajo licencia Gemma.
+gemma-3-1b-science-sft es un modelo de traduccion automatica ingles a lenguas africanas, desarrollado por BeardedMonster (Aletheia AI) como parte de una linea de trabajo sobre Gemma 3. Se trata de la etapa de ajuste supervisado (SFT) especializada en contenido cientifico, construida sobre el modelo general gemma-3-1b-translate-best mediante fine-tuning en el corpus AfriScience-MT (frases y articulos completos en amharico, hausa, luganda, sotho septentrional, yoruba y zulu) y una posterior interpolacion de pesos (theta = 0,5 x modelo inicial + 0,5 x modelo ajustado). El resultado es un modelo de aproximadamente 1.000 millones de parametros con 125 etiquetas de idioma de un solo token.
 
-El problema que aborda es la escasez de sistemas de traduccion de calidad para contenido cientifico en lenguas africanas de bajos recursos. Para ello se ha entrenado sobre ventanas y articulos completos del corpus AfriScience-MT en seis idiomas (amharico, hausa, luganda, sotho septentrional, yoruba y zulu), partiendo de un modelo con RL general de traduccion y aplicando una interpolacion de pesos con factor alpha 0.5 entre el modelo de partida y el ajustado en ciencia.
+El modelo resuelve un problema concreto: la traduccion de contenido cientifico hacia lenguas africanas de bajos recursos, un dominio donde los modelos multilingues generales rinden peor que en traduccion general. La model card reporta una mejora de chrF en el split de desarrollo de AfriScience-MT (53,52 frente a 51,07 del modelo general) y en articulos completos (52,96 frente a 49,21), con un 89 % de articulos completados.
 
-Es relevante ahora porque constituye la base del modelo posterior `gemma-3-1b-science-translate-best` (que anade una etapa de RL cientifico) y porque documenta de forma transparente el proceso de interpolacion de pesos y SFT para un caso de uso muy especifico: traduccion unidireccional ingles a 125 variantes linguisticas africanas. Su publico natural son investigadores que quieran reproducir o ablacionar la etapa de RL cientifico, no usuarios finales de traduccion.
+Es relevante ahora porque demuestra que un modelo de 1B parametros, mediante SFT dirigido e interpolacion de pesos, puede superar a su base general en un dominio especializado y en un conjunto amplio de lenguas de bajos recursos. No obstante, el autor lo presenta explicitamente como punto de partida para fine-tuning posterior, no como modelo de produccion: para traduccion recomienda la variante con etapa de RL.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma-3-1B-it, `gemma3_text`) |
-| Parametros totales | 999.885.952 (~1,0B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el ejemplo de vLLM usa `max_model_len=4096`) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, fp32 segun la model card; inferencia recomendada en bfloat16) |
-| Idiomas soportados | Ingles como origen; 125 etiquetas de lenguas africanas como destino (yoruba, hausa, igbo, pcm, swahili, zulu, amharico, etc.) |
-| Licencia | Gemma (terminos de Google: https://ai.google.dev/gemma/terms) |
+| Arquitectura | Gemma 3 (transformer decoder-only, gemma3_text) |
+| Parametros totales | 999.885.952 (segun safetensors) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible (la model card usa max_model_len=4096 en vLLM) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; sin GGUF publicado en la informacion) |
+| Idiomas soportados | Ingles como origen; 125 etiquetas de idioma africano como destino (yoruba, hausa, igbo, swahili, zulu, amharico, etc.) |
+| Licencia | other: uso comercial libre con atribucion obligatoria ("Translation models by Aletheia AI") y sujeta a los Terminos de Uso de Gemma 3 |
 | Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `gemma-3-1b-translate-best`, un Gemma-3-1B-it de aproximadamente 1.000 millones de parametros en fp32 ya entrenado con RL general para traduccion. Sobre esa base se realiza un ajuste fino supervisado (SFT) con ventanas y articulos completos del corpus AfriScience-MT en seis idiomas (amh, hau, lug, nso, yor, zul). Posteriormente se aplica una interpolacion de pesos con el modelo de partida: theta = 0,5 x modelo_inicial + 0,5 x modelo_ajustado en ciencia. Esta tecnica de weight interpolation es la innovacion metodologica destacable de la ficha.
+El modelo parte de la arquitectura Gemma 3 de Google (transformer decoder-only) en su variante de texto de 1B parametros. El entrenamiento se realizo en dos fases sobre el modelo base BeardedMonster/gemma-3-1b-translate-best: primero un fine-tuning supervisado sobre ventanas y articulos completos de AfriScience-MT en seis lenguas (amharico, hausa, luganda, sotho septentrional, yoruba y zulu), y despues una interpolacion de pesos con el modelo de partida, promediando al 50 % (theta = 0,5). Esta interpolacion actua como regularizador frente al olvido catastrofico del dominio general.
 
-El entrenamiento es exclusivamente ingles a lengua africana (en2african). La model card menciona 125 etiquetas linguisticas, de las cuales 20 carecen de datos generales de SFT y tres tienen un pequeno refuerzo cientifico adicional. No se detallan en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas de DPO o RLHF en esta fase concreta (el RL cientifico se aplica en el modelo posterior `gemma-3-1b-science-translate-best`). El prompt de entrenamiento es de un unico turno de usuario con el formato `Translate the text to {Language name}:  {English text}` (dos espacios tras los dos puntos), y el modelo responde con una etiqueta de idioma de tres letras como token unico seguida de la traduccion y `<end_of_turn>` (id 106).
+El modelo incorpora 125 etiquetas de idioma de un solo token en el vocabulario (por ejemplo, la etiqueta de tres letras para yoruba), de las cuales 20 no tienen datos de SFT general y tres cuentan con un pequeno refuerzo cientifico. La tarea esta restringida a ingles a lengua africana, con un formato de prompt fijo ("Translate the text to {nombre del idioma}:  {texto}", con dos espacios tras los dos puntos) y decodificacion greedy. No se dispone de informacion sobre el numero total de tokens de entrenamiento, la composicion exacta del dataset ni el uso de RLHF o DPO en esta etapa.
 
 ## Capacidades
 
-- Traduccion unidireccional de ingles a 125 lenguas africanas, con enfasis en contenido cientifico.
-- Traduccion de frases sueltas, parrafos cortos y articulos cientificos completos (con limitaciones de finalizacion en algunos idiomas).
-- Generacion de una etiqueta de idioma de salida (`<yor>`, `<hau>`, etc.) como marcador de formato.
-- Decodificacion greedy recomendada (`do_sample=False` / `temperature=0`).
-- Soporte de inferencia por lotes en vLLM (una peticion por idioma en un mismo batch).
-- No dispone de tool calling, function calling, modo thinking, vision ni audio segun la informacion disponible.
-- Capacidad multilingue limitada al par ingles -> lenguas africanas; no se documenta traduccion inversa ni entre lenguas africanas.
-- Capacidad de razonamiento general y codigo: no evaluada ni documentada en la informacion disponible.
+- Traduccion de texto cientifico de ingles a 125 lenguas africanas, con enfasis en las seis lenguas de AfriScience-MT (amharico, hausa, luganda, sotho septentrional, yoruba y zulu).
+- Traduccion de frases sueltas y parrafos cortos con un unico turno de usuario.
+- Traduccion de articulos cientificos completos (con una tasa de finalizacion del 89 % en el split de desarrollo; el 11 % restante no cierra la etiqueta de fin de turno).
+- Seleccion de idioma destino mediante el nombre del idioma en el prompt, con respuesta marcada por una etiqueta de tres letras de un solo token.
+- Generacion determinista con decodificacion greedy, adecuada para pipelines de traduccion reproducibles.
+- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido segun la informacion disponible.
+- Capacidad multilingue limitada a la direccion ingles a lengua africana; no se documenta traduccion entre lenguas africanas ni desde lenguas africanas al ingles.
 
 ## Casos de uso
 
-- Traduccion de articulos cientificos completos a lenguas africanas: el modelo se entreno sobre articulos completos de AfriScience-MT y finaliza el 89% de los papers en dev, por lo que sirve para localizar literatura cientifica a yoruba, hausa, zulu, amharico, luganda o sotho septentrional, troceando el documento en frases o parrafos.
-- Traduccion de resumenes y abstracts academicos: con prompts de una frase o parrafo corto y `max_new_tokens=256`, encaja en flujos de publicacion bilinguee de revistas y repositorios.
-- Generacion de material divulgativo cientifico multilingue: permite producir versiones en swahili, hausa o yoruba de notas de prensa cientificas y comunicados de universidades.
-- Investigacion y ablaciones metodologicas: es la eleccion correcta para reproducir o ablacionar la etapa de RL cientifico del modelo posterior, ya que su rol declarado es "science / SFT / research baseline".
-- Evaluacion comparativa de tecnicas de interpolacion de pesos: el factor alpha 0.5 documentado permite estudiar el efecto de la interpolacion frente al ajuste puro en tareas de traduccion de bajos recursos.
-- Procesamiento por lotes en produccion con vLLM: la API de inferencia permite enviar varias lenguas en un mismo batch con `SamplingParams(temperature=0, max_tokens=256, frequency_penalty=0.1)`, util para pipelines de traduccion masiva de contenido cientifico.
-- Prototipado de sistemas de traduccion para ONG y organismos de salud publica que necesiten material sanitario o cientifico en lenguas africanas de bajos recursos, siempre con revision humana.
+- Traduccion de resumenes y abstracts cientificos: el modelo se entreno sobre ventanas de AfriScience-MT y puede traducir abstracts de articulos a yoruba, hausa o zulu con chrF en torno a 53 en frases, adecuado para divulgacion cientifica en medios locales.
+- Localizacion de material educativo y sanitario: traduccion de guias, folletos y notas tecnicas del ingles a lenguas africanas de bajos recursos, donde los modelos multilingues generales tienen poca cobertura.
+- Preprocesado para pipelines de publicacion cientifica multilingue: integrado con vLLM en modo batch, permite traducir lotes de frases a varios idiomas en una sola llamada, como muestra el ejemplo de cinco lenguas por batch de la model card.
+- Punto de partida para fine-tuning de dominio: el autor lo recomienda explicitamente como modelo inicial para ajustes posteriores en nuevas lenguas o dominios cientificos, gracias a su tamano de 1B y a la interpolacion con el modelo general.
+- Traduccion de documentacion tecnica de proyectos open source: frases y parrafos cortos de READMEs y guias pueden traducirse con decodificacion greedy y max_new_tokens=256, con bajo coste de inferencia por el tamano del modelo.
+- Generacion de corpus paralelos para entrenamiento: al ser determinista y ligero, puede usarse para producir traducciones de referencia que luego se filtren o revisen humanamente en la construccion de datasets para lenguas con pocos recursos.
+- Investigacion en traduccion de bajos recursos: sirve como linea base reproducible (SFT + interpolacion de pesos) para comparar con la variante RL y con modelos multilingues mayores en AfriScience-MT.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el split **dev** de AfriScience-MT y un pequeno conjunto general de dev. No se midieron FLORES+ devtest, NTREX, MAFAND ni el test de AfriScience-MT para este modelo.
+Resultados reportados por el autor en el split de desarrollo (chrF para AfriScience-MT y chrF++ para el conjunto general):
 
-| Metrica | Modelo inicial | gemma-3-1b-science-sft |
+| Benchmark | Este modelo (SFT) | Modelo general (base) |
 |---|---|---|
-| AfriScience-MT sentence chrF macro (6 idiomas) | 51,07 | 53,52 |
-| AfriScience-MT whole-paper chrF | 49,21 | 52,96 |
-| Whole-paper: porcentaje de papers finalizados | no disponible | 89% |
-| General dev chrF++ macro (18 idiomas x 40 frases) | 43,90 | 43,76 |
+| AfriScience-MT frases, chrF medio en 6 lenguas | 53,52 | 51,07 |
+| AfriScience-MT articulos completos, chrF | 52,96 | 49,21 |
+| Articulos completos finalizados | 89 % | no disponible |
+| Conjunto general dev (18 lenguas x 40 frases), chrF++ | 43,76 | 43,90 |
 
-Notas: en el modelo posterior con RL cientifico, la finalizacion de papers completos sube al 96%. En este modelo SFT, la finalizacion por idioma en papers completos es de 0,68 en amharico y 0,88 en luganda. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
+El autor indica que no se ejecutaron FLORES+ devtest, NTREX, MAFAND ni el test de AfriScience-MT para este modelo. Tampoco se publican resultados de MMLU, HumanEval o GSM8K, que quedan fuera del alcance del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con ~1,0B parametros, en bfloat16 requiere aproximadamente 2 GB de pesos mas overhead de activaciones y cache KV; en fp32, alrededor de 4 GB. El repo ocupa 4,1 GB.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM es suficiente; una RTX 4090, A100 o H100 ofrecen margen amplio para lotes grandes y mayor throughput.
-- Cabe en GPU de consumo: si, en tarjetas tipo RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070, RTX 4080 y RTX 4090. Tambien en GPUs con 8 GB con cuantizacion, aunque no se documentan pesos GGUF oficiales.
-- Opciones de despliegue: transformers (>= 4.56, probado con 4.57.6), vLLM (probado con 0.32.0) con `dtype="bfloat16"` y `max_model_len=4096`. No se documentan integraciones con llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 2 GB para los pesos (1B parametros) mas overhead de activaciones y cache KV; en la practica, entre 3 y 4 GB con contexto de 4096 tokens.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM; una RTX 3060, RTX 4060 o superior es suficiente. Para servir en produccion con vLLM, se recomienda una A10, L4 o A100 para mayor throughput en batch.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (RTX 3060 en adelante) e incluso en algunas integradas con suficiente memoria compartida.
+- Opciones de despliegue: transformers (>= 4.56, con dtype=torch.bfloat16), vLLM (dtype="bfloat16", max_model_len=4096) y text-generation-inference, segun las etiquetas del repositorio. No se documenta soporte GGUF ni llama.cpp en la informacion disponible.
+- Latencia y throughput: no disponibles de forma explicita; por el tamano del modelo se espera baja latencia por frase, y el modo batch de vLLM permite procesar varias lenguas por llamada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Estado |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gemma-3-1b-science-sft (este) | ~1,0B | no disponible | Traduccion en->lenguas africanas, ciencia, SFT + interpolacion | Gemma | Publico, 22 descargas |
-| BeardedMonster/gemma-3-1b-science-translate-best | ~1,0B (heredado) | no disponible | Mismo linaje + etapa de RL cientifico; 96% de papers finalizados en dev | Gemma | Publico (modelo recomendado por el autor para traduccion) |
-| BeardedMonster/gemma-3-1b-translate-best | ~1,0B (heredado) | no disponible | Traduccion general en->lenguas africanas con RL | Gemma | Publico (modelo de partida) |
-| Gemma-3-1B-it (Google) | ~1,0B | no disponible en esta ficha | Modelo base generalista | Gemma | Publico |
+| gemma-3-1b-science-sft | 1B | no disponible | Traduccion EN a lenguas africanas, dominio cientifico, SFT + interpolacion | Uso comercial con atribucion, sujeta a terminos Gemma | Hugging Face |
+| gemma-3-1b-science-translate-best | 1B | no disponible | Misma linea, anade etapa de RL; recomendado para traduccion | Uso comercial con atribucion, sujeta a terminos Gemma | Hugging Face |
+| gemma-3-1b-translate-best | 1B | no disponible | Modelo general de traduccion EN a lenguas africanas, base de este modelo | Uso comercial con atribucion, sujeta a terminos Gemma | Hugging Face |
+| Modelos multilingues generales de mayor tamano (p. ej. familia NLLB o similares) | no disponible | no disponible | Traduccion multilingue general | variable | no disponible |
 
-La comparativa se limita al linaje del propio proyecto porque no se dispone de datos de benchmarks de alternativas externas en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con modelos de otras familias en la informacion proporcionada; la unica comparacion cuantitativa disponible es con el modelo general de la misma linea.
 
 ## Limitaciones y advertencias
 
-- El autor recomienda explicitamente usar `BeardedMonster/gemma-3-1b-science-translate-best` para traduccion real; este modelo SFT solo es adecuado para ablaciones de la etapa de RL cientifico.
-- Traduccion unidireccional: solo ingles a lengua africana; no se documenta la direccion inversa ni entre lenguas africanas.
-- En papers completos, el 11% no finaliza en dev, con especial incidencia en amharico (0,68) y luganda (0,88); conviene verificar la presencia de `<end_of_turn>`.
-- Riesgo de bucles de repeticion en entradas largas; el autor sugiere `frequency_penalty=0.1` como proteccion opcional en vLLM.
-- Requiere usar el nombre de la lengua en el prompt ("Yoruba"), nunca el codigo ISO; el prompt debe respetar el formato exacto con dos espacios tras los dos puntos.
-- La etiqueta de idioma de salida (`<yor>`, etc.) es un token de vocabulario normal, no especial, por lo que `skip_special_tokens=True` no la elimina; hay que retirarla manualmente.
-- Evaluacion limitada: solo se midio en dev de AfriScience-MT y un pequeno dev general; no hay resultados en FLORES+ devtest, NTREX, MAFAND ni test de AfriScience-MT.
-- Licencia Gemma: el uso comercial esta sujeto a los terminos de Google (https://ai.google.dev/gemma/terms), que incluyen restricciones de uso aceptable.
-- No se documentan sesgos especificos, pero al ser un ajuste sobre un modelo base generalista y un corpus cientifico limitado, la calidad puede degradarse en dominios fuera de ciencia y en lenguas con pocos datos (20 de las 125 etiquetas no tienen datos generales de SFT).
-- Riesgo de alucinacion en traduccion de terminos cientificos especializados no vistos durante el entrenamiento; se recomienda revision humana en contextos medicos o legales.
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso; no debe asumirse su disponibilidad.
+- Solo traduce de ingles a lenguas africanas; no soporta la direccion inversa ni traduccion entre lenguas africanas.
+- El 11 % de los articulos completos no finalizan en el split de desarrollo (amharico 0,68 y luganda 0,88 de tasa de finalizacion), por lo que es necesario comprobar la ausencia de la etiqueta de fin de turno en produccion.
+- Recomendado por el propio autor como punto de partida para fine-tuning, no como modelo de traduccion final; para uso directo recomienda la variante con RL.
+- Evaluacion limitada al split de desarrollo de AfriScience-MT y a un conjunto general pequeno; no se ejecutaron FLORES+ devtest, NTREX, MAFAND ni el test de AfriScience-MT.
+- Riesgo de alucinacion y de deriva en textos largos: la model card aconseja dividir documentos largos en frases para obtener mejores resultados.
+- El formato de prompt es estricto (dos espacios tras los dos puntos, nombre del idioma en lugar del codigo ISO); desviarse del formato puede degradar la calidad.
+- Licencia con atribucion obligatoria ("Translation models by Aletheia AI") y sujeta a los Terminos de Uso y Politica de Uso Prohibido de Gemma 3; es necesario revisar ambas antes de uso comercial.
+- No se documentan sesgos especificos ni evaluaciones de seguridad; al ser un derivado de Gemma 3, hereda los sesgos y limitaciones del modelo base.
+- Cobertura desigual entre las 125 lenguas: 20 etiquetas no tienen datos de SFT general y solo tres cuentan con un pequeno refuerzo cientifico, por lo que la calidad en esas lenguas es incierta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BeardedMonster/gemma-3-1b-science-sft
-- Modelo recomendado para traduccion (etapa RL cientifico): https://huggingface.co/BeardedMonster/gemma-3-1b-science-translate-best
-- Modelo de partida (RL general de traduccion): https://huggingface.co/BeardedMonster/gemma-3-1b-translate-best
-- Terminos de licencia Gemma: https://ai.google.dev/gemma/terms
-- Paper, blog, repositorio o demo del proyecto SabiYarn / gemma_mt: no disponibles en la informacion proporcionada.
-- Resultados de benchmarks en FLORES+, NTREX, MAFAND o test de AfriScience-MT: no disponibles en la informacion proporcionada.
+- Variante con etapa de RL (recomendada para traduccion): https://huggingface.co/BeardedMonster/gemma-3-1b-science-translate-best
+- Modelo base general: https://huggingface.co/BeardedMonster/gemma-3-1b-translate-best
+- Terminos de Uso de Gemma: https://ai.google.dev/gemma/terms
+- Politica de Uso Prohibido de Gemma: https://ai.google.dev/gemma/prohibited_use_policy

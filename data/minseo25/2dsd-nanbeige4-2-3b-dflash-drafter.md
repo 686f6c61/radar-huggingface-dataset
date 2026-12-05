@@ -2,87 +2,110 @@
 
 ## Resumen
 
-El 2DSD DFlash drafter para Nanbeige4.2-3B es un modelo auxiliar ("drafter") de decodificacion especulativa disenado especificamente para acelerar la inferencia del modelo objetivo Nanbeige/Nanbeige4.2-3B, un modelo con arquitectura de capas en bucle ("looped language model"). Lo desarrolla el equipo de SqueezeAILab (Minseo Kim y colaboradores), en el contexto del paper *2DSD: Two-Dimensional Speculative Decoding for Looped Language Models*.
+2DSD DFlash drafter para Nanbeige4.2-3B es un modelo borrador (drafter) disenado especificamente para decodificacion especulativa sobre el modelo objetivo Nanbeige4.2-3B. Lo desarrolla Minseo Kim y colaboradores en el marco del proyecto 2DSD (Two-Dimensional Speculative Decoding for Looped Language Models), vinculado a SqueezeAILab (UC Berkeley) y publicado con codigo y paper abiertos. Su proposito no es generar texto de forma autonoma, sino acelerar la inferencia del modelo objetivo prediciendo bloques de tokens que el modelo grande verifica despues.
 
-A diferencia de un drafter convencional, este modelo es sensible a la profundidad del bucle: un unico drafter sirve para todas las profundidades r = 1, ..., R (con R = 2 en este caso), combinando caracteristicas del modelo objetivo en distintos puntos del bucle. Esto permite aplicar decodificacion especulativa sobre modelos con computacion recurrente sin sacrificar la distribucion de salida del modelo objetivo.
+La particularidad tecnica es que Nanbeige4.2-3B es un modelo con capas en bucle (looped transformer), de modo que el drafter debe operar condicionado por la profundidad del bucle. Este borrador resuelve ese problema con una unica red de 5 capas Transformer de anchura 3072, reutilizando los embeddings y la LM head congelados del modelo objetivo. Con 1.273 millones de parametros y un block size de 16, ofrece aceleraciones de hasta 2,63x en tareas de razonamiento y codigo sobre decodificacion autorregresiva en H100 NVL.
 
-El modelo tiene 1.273.271.552 parametros (aproximadamente 1,27 mil millones), lo que lo hace notablemente mas pequeno que el modelo objetivo de 3B. Se distribuye en formato safetensors con licencia Apache 2.0 y un repositorio de 2,5 GB. Es relevante para desarrolladores que despliegan Nanbeige4.2-3B y necesitan reducir la latencia de decodificacion manteniendo exactitud en la salida.
+Es relevante porque demuestra que la decodificacion especulativa puede aplicarse a arquitecturas con pesos compartidos entre iteraciones (looped models), un caso que los drafters convencionales no cubren. El repositorio pesa 2,5 GB y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (drafter de decodificacion especulativa DFlash, condicionado por profundidad de bucle); 5 capas Transformer con ancho oculto 3072 |
-| Parametros totales | 1.273.271.552 |
+| Arquitectura | Transformer drafter de 5 capas, anchura oculta 3072, condicionado por profundidad de bucle (depth-conditioned DFlash) |
+| Parametros totales | 1.273.271.552 (1,27 B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repo en safetensors sin cuantizaciones publicadas) |
+| Longitud de contexto | no disponible (hereda la del modelo objetivo; no especificada en la informacion) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin variantes GGUF/AWQ/GPTQ) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Modelo base / objetivo | Nanbeige/Nanbeige4.2-3B |
+| Block size (k) | 16 |
+| Profundidades de bucle soportadas (R) | 2 (r = 1, 2) |
+| Capas del objetivo usadas como contexto | 5 (indices 0-based 1, 6, 10, 14, 19 de 22) |
+| Tamano del repo | 2,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El drafter es un transformer compacto de 5 capas con el ancho oculto del modelo objetivo (3072) y un tamano de bloque especulativo k = 16. Utiliza los embeddings congelados y la LM head del modelo objetivo Nanbeige4.2-3B, mientras que el "mask embedding" se entrena de forma independiente. La innovacion clave es el condicionamiento por profundidad: las entradas de contexto del bucle se toman de cinco capas del modelo objetivo por cada iteracion del bucle (indices de capa 1, 6, 10, 14 y 19 de un total de 22). Al generar borradores en el bucle r, el contexto combina caracteristicas del bucle R de los tokens ya confirmados con caracteristicas del bucle r de los tokens en vuelo.
+El drafter es una red Transformer de 5 capas con la misma anchura oculta que el modelo objetivo (3072). La innovacion central es el condicionamiento por profundidad: un unico borrador sirve para todos los niveles de bucle del modelo objetivo (r = 1, ..., R con R = 2). Para ello, al generar propuestas en el bucle r, el modelo combina caracteristicas del bucle R (el ultimo, ya comprometido) de los tokens confirmados con caracteristicas del bucle r de los tokens en vuelo. Las caracteristicas se extraen de cinco capas concretas del objetivo (indices 1, 6, 10, 14 y 19 de 22), lo que proporciona al borrador informacion intermedia del modelo grande sin necesidad de ejecutarlo completo.
 
-El entrenamiento se realizo sobre rollouts de 13.000 prompts durante seis epocas, con tamano de bloque 16 y profundidades de entrenamiento r en {1, 2} muestreadas de forma uniforme. La verificacion se efectua con el ultimo bucle, de modo que 2DSD preserva las salidas greedy y la distribucion de muestreo del modelo objetivo. La decodificacion es greedy por defecto, con opcion de muestreo mediante `--temperature 0.6 --top-p 0.95`.
+El modelo reutiliza los embeddings y la LM head congelados del objetivo; solo el mask embedding es aprendido. El entrenamiento se realizo sobre rollouts de 13.000 prompts durante seis epocas, con block size 16 y profundidades r en {1, 2} muestreadas uniformemente. La verificacion se hace con el ultimo bucle, de modo que 2DSD preserva las salidas greedy y la distribucion de muestreo del modelo objetivo. La decodificacion es greedy por defecto, con opcion de muestreo mediante temperatura 0,6 y top-p 0,95.
 
 ## Capacidades
 
-- Aceleracion de decodificacion especulativa del modelo Nanbeige4.2-3B mediante borradores de bloque de 16 tokens.
-- Generacion de borradores condicionada por profundidad de bucle, compatible con arquitecturas de capas en bucle (R = 2).
-- Preservacion de la distribucion de salida del modelo objetivo: la verificacion con el ultimo bucle mantiene las salidas greedy y el muestreo.
-- Soporte de decodificacion greedy y de muestreo (temperatura y top-p configurables).
-- Reutilizacion de embeddings y LM head del modelo objetivo, con mask embedding aprendido.
-- No dispone de capacidades propias de generacion autonoma: es un componente auxiliar del pipeline de decodificacion.
-- Soporte de tool calling, agentes, vision o audio: no disponible (no se documenta ninguna de estas capacidades).
+- Prediccion especulativa de bloques de 16 tokens para el modelo Nanbeige4.2-3B.
+- Aceleracion de decodificacion sobre tareas de razonamiento matematico (GSM8K, MATH-500, AIME24/25, OlympiadBench).
+- Aceleracion sobre generacion de codigo (HumanEval+, MBPP+).
+- Aceleracion sobre preguntas de conocimiento cientifico (GPQA-Diamond).
+- Preservacion exacta de la distribucion del modelo objetivo (verificacion con el ultimo bucle).
+- Soporte de decodificacion greedy y de muestreo (temperatura, top-p).
+- No es un modelo generativo autonomo: no tiene capacidades propias de dialogo, tool calling, vision ni agentes.
+- Capacidades multilingues: no disponible (dependen enteramente del modelo objetivo).
 
 ## Casos de uso
 
-- Aceleracion de inferencia en produccion de Nanbeige4.2-3B: el drafter genera bloques de 16 tokens candidatos que el modelo objetivo verifica, reduciendo el numero de pasos de decodificacion y por tanto la latencia en servicios de generacion de texto.
-- Servicios de chat de baja latencia: al mantener la distribucion de muestreo del objetivo, puede integrarse en endpoints conversacionales donde la latencia por token es critica, sin alterar la calidad de las respuestas.
-- Despliegue en infraestructura con GPU limitadas: con 1,27 mil millones de parametros y 2,5 GB de pesos, el drafter anade una sobrecarga de memoria pequena frente al modelo objetivo de 3B, lo que permite acelerar en hardware moderado.
-- Investigacion sobre decodificacion especulativa en modelos con bucles: sirve como referencia reproducible para estudiar el condicionamiento por profundidad en arquitecturas recurrentes, usando el codigo de SqueezeAILab/2DSD.
-- Evaluacion comparativa de tecnicas de speculative decoding: permite medir el impacto de DFlash frente a drafters convencionales sobre un mismo modelo objetivo, con configuracion documentada (`--model nanbeige4.2-3b --target original`).
-- Generacion determinista en pipelines de evaluacion: la decodificacion greedy por defecto y la preservacion de salidas greedy facilitan la reproducibilidad en benchmarks y tests automatizados.
-- Prototipado rapido con scripts de generacion: el repositorio 2DSD incluye `scripts/generate.py`, lo que permite validar el drafter con prompts de ejemplo sin montar un servidor de inferencia completo.
+- Servicio de inferencia de Nanbeige4.2-3B con baja latencia: integrar el drafter en el pipeline 2DSD para reducir el tiempo por token en produccion, obteniendo hasta 2,34x de media en throughput segun la tabla del autor.
+- Razonamiento matematico en lote: procesar grandes volumenes de problemas GSM8K o MATH-500 con un speedup de 2,36x y 2,63x respectivamente, manteniendo las mismas respuestas greedy que el modelo base.
+- Generacion de codigo en asistentes IDE: acelerar la completacion y sintesis de funciones con un speedup de 2,61x en HumanEval+ y 2,27x en MBPP+, sin alterar la calidad del codigo generado.
+- Evaluacion de benchmarks a gran escala: reducir el coste computacional de suites como AIME24/25 u OlympiadBench al ejecutar el modelo objetivo con verificacion especulativa.
+- Despliegue en GPU de gama alta con concurrencia 1: escenarios interactivos donde la latencia por token es critica y se dispone de una H100 NVL o equivalente.
+- Investigacion en decodificacion especulativa: servir como referencia reproducible para estudiar drafters condicionados por profundidad en arquitecturas con bucles.
+- Prototipado de asistentes de razonamiento cientifico: usar GPQA-Diamond (1,88x) como caso de uso para preguntas de nivel experto donde la precision del objetivo debe mantenerse intacta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Throughput de decodificacion en tokens de salida por segundo (speedup frente a autorregresivo), con respuestas repetitivas filtradas. Concurrencia 1, decodificacion greedy, R = 2, H100 NVL.
+
+| Tarea | Autorregresivo | 2DSD | Speedup |
+|---|---:|---:|---:|
+| GSM8K | 157,8 | 372,5 | 2,36x |
+| MATH-500 | 156,0 | 410,5 | 2,63x |
+| HumanEval+ | 159,1 | 415,0 | 2,61x |
+| MBPP+ | 159,3 | 361,5 | 2,27x |
+| AIME24/25 | 146,8 | 358,2 | 2,44x |
+| GPQA-Diamond | 148,6 | 278,9 | 1,88x |
+| OlympiadBench | 145,5 | 334,0 | 2,30x |
+| Media | 153,3 | 361,5 | 2,34x |
+
+El autor indica que el baseline autorregresivo es el modelo base en vLLM y que 2DSD usa r1 = 1. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval en precision, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; los pesos ocupan 2,5 GB en safetensors (aproximadamente 2,5 GB en FP16 para 1,27 mil millones de parametros), a lo que se suma la memoria del modelo objetivo Nanbeige4.2-3B y las estructuras KV por bucle.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; por tamano de pesos, el drafter por si solo cabria en GPUs de consumo, pero requiere el modelo objetivo y el codigo 2DSD.
-- Opciones de despliegue: repositorio SqueezeAILab/2DSD mediante `scripts/generate.py`; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo ocupa 2,5 GB en safetensors, por lo que el drafter requiere al menos esa cantidad adicional a la del modelo objetivo Nanbeige4.2-3B.
+- GPU de referencia en las mediciones del autor: H100 NVL, con concurrencia 1 y decodificacion greedy.
+- GPU recomendadas: H100 NVL (medido); A100 o GPUs con VRAM suficiente para alojar simultaneamente el modelo objetivo y el drafter.
+- Cabe en GPU de consumo: no confirmado; depende del modelo objetivo completo mas el drafter, por lo que en tarjetas de 24 GB (RTX 4090) requeriria cuantizacion del objetivo, no disponible en la informacion.
+- Opciones de despliegue: repositorio oficial SqueezeAILab/2DSD mediante `scripts/generate.py`; el baseline autorregresivo se midio en vLLM. No se documenta soporte en llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: 153,3 tok/s autorregresivo frente a 361,5 tok/s con 2DSD de media en H100 NVL (2,34x).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| 2DSD DFlash drafter (Nanbeige4.2-3B) | 1.273.271.552 | no disponible | Drafter especulativo condicionado por bucle | Apache 2.0 | Hugging Face (8 descargas) |
-| Nanbeige/Nanbeige4.2-3B (objetivo) | no disponible en la informacion | no disponible | Modelo generativo objetivo con capas en bucle | Apache 2.0 | Hugging Face |
-| Drafters especulativos convencionales | no disponible | no disponible | Borradores sin condicionamiento por profundidad | no disponible | no disponible |
+| 2DSD DFlash drafter (este) | 1,27 B | no disponible | Drafter especulativo para Nanbeige4.2-3B | Apache 2.0 | Hugging Face |
+| Nanbeige4.2-3B | ~3 B (nominal) | no disponible | Modelo objetivo generativo | Apache 2.0 | Hugging Face |
+| Drafters EAGLE / Medusa convencionales | variable | no disponible | Decodificacion especulativa en transformers sin bucles | variable | Hugging Face / repos |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+No se dispone de datos de rendimiento comparables de otros drafters sobre el mismo objetivo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo auxiliar: no funciona de forma autonoma como modelo generativo; requiere el modelo objetivo Nanbeige4.2-3B y el codigo de 2DSD.
-- Solo es compatible con el modelo objetivo para el que fue entrenado (Nanbeige4.2-3B con KV por bucle); no es un drafter generico.
-- Entrenado unicamente con profundidades r en {1, 2}; su comportamiento fuera de ese rango no esta documentado.
-- Al preservar la distribucion del objetivo, hereda sus sesgos, riesgos de alucinacion y limitaciones de idioma y contexto, que no se detallan en la informacion disponible.
-- No se documentan idiomas soportados ni longitud de contexto; no disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo incorpora una copia de la LM head del objetivo y deriva de Nanbeige4.2-3B, por lo que deben respetarse las condiciones de la licencia del modelo base.
-- El rendimiento real de aceleracion depende del hardware, del backend de verificacion y de la implementacion del bucle; no se publican cifras de speedup.
-- Repositorio con muy baja adopcion (8 descargas, 0 likes) en el momento de la consulta; madurez y soporte comunitario limitados.
+- No es un modelo autonomo: solo funciona acoplado a Nanbeige4.2-3B y al codigo de 2DSD; no puede usarse como generador independiente.
+- Dependencia estricta del objetivo: reutiliza embeddings y LM head congelados del modelo base, por lo que cualquier cambio de version del objetivo invalida el drafter.
+- Solo soporta profundidades de bucle R = 2 y block size 16 segun el entrenamiento documentado.
+- Las mediciones de throughput son con concurrencia 1 en H100 NVL; el rendimiento en otros entornos o con batching no esta documentado.
+- GPQA-Diamond muestra la menor aceleracion (1,88x), lo que sugiere menor eficacia en tareas de conocimiento experto.
+- Riesgo de alucinacion: el drafter no introduce errores propios porque el objetivo verifica, pero si el pipeline de verificacion se implementa mal podrian filtrarse predicciones no validadas.
+- Sesgos conocidos: no disponibles; heredaria los del modelo objetivo.
+- Idiomas soportados: no disponibles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el drafter incluye una copia de la LM head del objetivo, sujeta tambien a la licencia Apache 2.0 de Nanbeige4.2-3B.
+- Madurez: 131 descargas y 1 like en el momento de la consulta; proyecto de investigacion reciente (2026), sin ecosistema de despliegue amplio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/minseo25/2dsd-nanbeige4.2-3b-dflash-drafter
-- Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.2-3B
+- Modelo objetivo: https://huggingface.co/Nanbeige/Nanbeige4.2-3B
 - Paper 2DSD: https://github.com/SqueezeAILab/2DSD/blob/main/paper/2DSD.pdf
-- Codigo 2DSD: https://github.com/SqueezeAILab/2DSD
+- Codigo: https://github.com/SqueezeAILab/2DSD
+- Repositorio del proyecto: https://github.com/SqueezeAILab/2DSD

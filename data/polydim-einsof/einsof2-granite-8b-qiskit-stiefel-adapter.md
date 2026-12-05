@@ -2,92 +2,88 @@
 
 ## Resumen
 
-El repositorio `Polydim-Einsof/einsof2-granite-8b-qiskit-stiefel-adapter` contiene un adaptador LoRA entrenado mediante SFT sobre el modelo base `Qiskit/granite-3.3-8b-qiskit`, una variante de IBM Granite 3.3 de 8.000 millones de parametros especializada en computacion cuantica y Qiskit. El adaptador, publicado por el usuario Polydim-Einsof, se distribuye en formato PEFT con pesos safetensors y ocupa aproximadamente 0,2 GB, lo que corresponde al conjunto de matrices de bajo rango inyectadas en el modelo base.
+El adaptador `einsof2-granite-8b-qiskit-stiefel-adapter` es un LoRA PEFT entrenado con QLoRA sobre el modelo base `Qiskit/granite-3.3-8b-qiskit`, una variante del modelo Granite 3.3 de 8.000 millones de parámetros ajustada por el equipo de Qiskit para tareas de computación cuántica. Lo publica el usuario Polydim-Einsof bajo licencia Apache 2.0 y su interés técnico principal reside en el método de entrenamiento: retracción polar de Stiefel de orden 4 en FP64 y almacenamiento de todos los tensores del adaptador en `torch.float32`, con el objetivo declarado de eliminar el suelo de redondeo del `bfloat16`.
 
-El nombre del repositorio sugiere un ajuste orientado a tecnicas de algebra lineal relacionadas con la variedad de Stiefel, un objeto matematico habitual en optimizacion sobre variedades y en formulaciones de compuertas cuanticas, aunque la model card no documenta explicitamente el dataset de entrenamiento ni el objetivo concreto del ajuste. Se trata de un artefacto de investigacion sin descargas ni interacciones registradas en el momento de la consulta, y su model card mantiene la plantilla generica de Hugging Face sin completar.
+El adaptador tiene rango 16 y alpha 32, con 560 tensores entrenables de los cuales 280 son factores de proyección `lora_B`. El autor reporta un defecto máximo de isometría de Stiefel de 6,44e-08 en FP32 y un defecto de proyección polar de Horner de 6,66e-16 en FP64, métricas que apuntan a mantener la ortogonalidad de los factores LoRA durante el entrenamiento. El repositorio incluye además un paquete Python (`qlora_2027_core/`) con módulos de retracción riemanniana, proyector de impedancia de Procrustes, hook de activación CAG y un trainer compatible con GPUs de arquitectura Turing sm_75.
 
-Su relevancia es limitada fuera del contexto del autor: no hay datos publicados sobre rendimiento, composicion del dataset ni hiperparametros, y la licencia no esta declarada. Para evaluar su utilidad es necesario cargar el adaptador junto con el modelo base y realizar una evaluacion propia.
+La model card introduce elementos no convencionales, como un supuesto "Protocolo Helena de Troya" para el intercambio de tensores encapsulados en imágenes PNG o Base64 y una "puerta de verdad CAG" con el token especial `<|cag_truth|>` (token_id 151667). Estos componentes no forman parte del modelo base Granite ni de la librería PEFT estándar, por lo que deben tratarse con cautela: la información pública disponible no permite verificar su funcionamiento ni su relevancia práctica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (base: Qiskit/granite-3.3-8b-qiskit) |
-| Parametros totales | no disponible (adaptador de 0,2 GB; el modelo base tiene 8.000 millones) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only `Qiskit/granite-3.3-8b-qiskit` |
+| Parametros totales | 8.000 millones (modelo base); adaptador: rango 16, 560 tensores entrenables |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base; no declarada en el adaptador) |
-| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; cuantizacion aplicable al modelo base) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Granite 3.3) |
+| Tipos de cuantizacion | Adaptador almacenado en `torch.float32`; entrenamiento QLoRA; el modelo base admite las cuantizaciones habituales de Granite (no especificadas) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Version de PEFT | 0.21.3 |
-| Tamano del repositorio | 0,2 GB |
-| Tipo de entrenamiento | SFT (supervised fine-tuning) |
-| Modelo base | Qiskit/granite-3.3-8b-qiskit |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PEFT), libreria `peft` |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, no un modelo completo. La arquitectura subyacente es la del modelo base `Qiskit/granite-3.3-8b-qiskit`, que pertenece a la familia IBM Granite 3.3 de transformers decoder-only con 8.000 millones de parametros. El adaptador inyecta matrices de bajo rango en las capas del modelo base y se entrena manteniendo congelados los pesos originales, lo que explica su tamano reducido de 0,2 GB.
+El adaptador se construye sobre un transformer decoder-only de la familia Granite, en su variante de 8.000 millones de parámetros publicada por Qiskit. La contribución del adaptador es exclusivamente de ajuste fino: LoRA con rango 16 y alpha 32, entrenado con QLoRA y almacenado íntegramente en `torch.float32` para evitar la pérdida de precisión asociada al `bfloat16`. El autor describe el uso de una retracción polar de Stiefel de orden 4 implementada en FP64, con un defecto de proyección de Horner de 6,66e-16, y una deriva de energía de adaptación de Frobenius inferior al 0,01 %, preservando la norma `s = ||B||_F / sqrt(r)`.
 
-Segun las etiquetas del repositorio, el entrenamiento se realizo mediante SFT con las librerias Transformers y TRL, y el resultado se empaqueta con PEFT 0.21.3. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, el rango del adaptador, el valor de alpha, la tasa de aprendizaje ni si se aplicaron tecnicas adicionales como DPO o RLHF. Tampoco se documentan innovaciones tecnicas propias; el interes del ajuste parece residir en la especializacion tematica (Qiskit y, por el nombre, algebra de Stiefel) mas que en cambios arquitectonicos.
+El repositorio incluye el paquete `qlora_2027_core/`, con módulos para la retracción riemanniana y el decaimiento de pesos riemanniano (denominado "Theorem 32"), un proyector de impedancia de Procrustes con empalme de capa L-2, un hook de activación CAG que preserva la plantilla de chat nativa y aplica un procesador de logits con `-inf`, y un trainer compatible con GPUs Turing sm_75. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional, heredada del modelo base Granite 3.3 de 8B.
-- Especializacion presumible en computacion cuantica y Qiskit, dado el modelo base y el nombre del adaptador.
-- Posible orientacion a razonamiento matematico sobre variedades de Stiefel, segun el nombre del repositorio; no confirmado en la model card.
-- Soporte de tool calling y function calling: no disponible en la informacion del adaptador (depende del modelo base).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generación de texto y conversación multi-turno, heredadas del modelo base Granite 3.3 de 8B.
+- Razonamiento y código: el modelo base Qiskit/granite-3.3-8b-qiskit está orientado a tareas de computación cuántica, aunque la información disponible no detalla capacidades específicas del adaptador.
+- Soporte de tool calling y function calling: no confirmado en la información disponible para este adaptador.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas en la información disponible.
+- Capacidades multilingües: no disponibles.
+- Token especial `<|cag_truth|>` (token_id 151667) para una supuesta "puerta de verdad de mundo cerrado" de 1 token, según la model card.
+- Soporte declarado para intercambio de tensores encapsulados en PNG o Base64 ("Helena Carrier Support"), sin verificación independiente disponible.
 
 ## Casos de uso
 
-- Experimentacion en computacion cuantica asistida: cargar el adaptador sobre `Qiskit/granite-3.3-8b-qiskit` para generar y explicar circuitos Qiskit en entornos de investigacion, aprovechando la especializacion tematica del ajuste.
-- Investigacion en optimizacion sobre la variedad de Stiefel: usar el adaptador como punto de partida para tareas de generacion o explicacion de formulaciones matematicas relacionadas, siempre con validacion manual de las salidas.
-- Reproduccion de experimentos de SFT: el repositorio sirve como referencia para estudiar la configuracion de PEFT 0.21.3 y TRL aplicada a un modelo Granite de 8B.
-- Evaluacion comparativa de adaptadores: medir la diferencia de comportamiento entre el modelo base y el adaptador en tareas de dominio cuantico mediante un conjunto de evaluacion propio.
-- Prototipado interno de asistentes tecnicos: integrar el adaptador en un pipeline de Transformers para generar borradores de documentacion tecnica sobre Qiskit, con revision humana obligatoria.
-- Docencia y formacion: emplear el adaptador como ejemplo practico de fine-tuning LoRA sobre un modelo de 8B en cursos de IA aplicada, dado su reducido tamano de descarga.
+- Investigación en métodos de ajuste fino con restricciones geométricas: el adaptador sirve como referencia reproducible para estudiar retracciones de Stiefel y su efecto en la ortogonalidad de los factores LoRA, gracias a las métricas de defecto reportadas.
+- Experimentación con precisión FP32 en adaptadores LoRA: útil para equipos que quieran evaluar si el almacenamiento en `float32` del adaptador mejora la estabilidad numérica frente a `bfloat16` en tareas sensibles.
+- Fine-tuning sobre dominios técnicos especializados: al partir de un modelo base ajustado por Qiskit, puede emplearse como punto de partida para tareas de asistencia en computación cuántica, siempre que se valide el comportamiento real del adaptador.
+- Reproducción de pipelines QLoRA en hardware Turing: el trainer incluido declara compatibilidad con sm_75, lo que permite experimentar en GPUs como la RTX 2080 Ti o la T4 sin migrar a arquitecturas más recientes.
+- Estudio de técnicas de proyección de Procrustes para empalme de capas: el módulo `procrustes_splice.py` puede reutilizarse en experimentos de alineación de representaciones entre capas.
+- Docencia y formación en geometría riemanniana aplicada al aprendizaje profundo: los módulos de retracción polar y decaimiento riemanniano sirven como material didáctico con métricas numéricas concretas.
+- Evaluación crítica de model cards: el repositorio es un caso de estudio sobre afirmaciones técnicas no verificadas y sobre cómo separar componentes estándar (PEFT LoRA) de añadidos no convencionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion completada ni metricas de ningun tipo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador requiere cargar el modelo base completo. En precision bf16, un modelo de 8B necesita aproximadamente 16 GB de VRAM; en cuantizacion de 8 bits, alrededor de 8-9 GB; en 4 bits, alrededor de 5-6 GB. El adaptador anade un consumo marginal (0,2 GB en disco).
-- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para inferencia en bf16 sin cuantizar; RTX 4090 (24 GB) suficiente para bf16; RTX 3090 o RTX 4080 para cuantizacion de 8 bits.
-- GPU de consumo: cabe en RTX 4090, RTX 3090 y, con cuantizacion de 4 bits, en GPUs con 8 GB de VRAM.
-- Opciones de despliegue: Transformers con PEFT para cargar el adaptador; vLLM y TGI admiten adaptadores LoRA en el servidor; llama.cpp y Ollama requieren fusionar previamente el adaptador con el modelo base y convertir a GGUF.
+- VRAM estimada para inferencia del modelo base en FP16: aproximadamente 16 GB; en cuantización 8-bit, en torno a 9-10 GB; en 4-bit, alrededor de 5-6 GB (estimaciones habituales para un modelo de 8B, no confirmadas por el autor).
+- El adaptador en sí ocupa unos 0,5 GB en el repositorio, almacenado en `torch.float32`.
+- GPUs recomendadas: A100, H100 o L40S para inferencia en FP16 con contexto largo; RTX 4090 (24 GB) suficiente para FP16 en configuraciones moderadas.
+- Cabe en GPU de consumo: sí, en RTX 3090, RTX 4090 o RTX 4080 con cuantización 4-bit u 8-bit; el trainer incluido declara compatibilidad con Turing sm_75 (RTX 2080 Ti, T4).
+- Opciones de despliegue: `transformers` + `peft` (flujo documentado en la model card), y potencialmente vLLM, TGI o llama.cpp si se fusionan los pesos del adaptador con el modelo base (no documentado por el autor).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| einsof2-granite-8b-qiskit-stiefel-adapter | Adaptador LoRA sobre 8B | no disponible | Adaptador PEFT | no disponible | Hugging Face, 0 descargas |
-| Qiskit/granite-3.3-8b-qiskit (modelo base) | 8B | no disponible en esta ficha | Modelo completo | no disponible en esta ficha | Hugging Face |
-| IBM Granite 3.3 8B (modelo general) | 8B | no disponible en esta ficha | Modelo completo | no disponible en esta ficha | Hugging Face |
-
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas.
+| einsof2-granite-8b-qiskit-stiefel-adapter | 8B (base) + LoRA r16 | no disponible | Apache 2.0 | safetensors (PEFT) | Adaptador con retracción de Stiefel en FP32 |
+| Qiskit/granite-3.3-8b-qiskit | 8B | no disponible | Apache 2.0 (heredada de Granite) | safetensors | Modelo base sin adaptador |
+| Adaptadores LoRA estándar sobre Granite 3.3 8B | 8B (base) + LoRA | no disponible | Apache 2.0 | safetensors (PEFT) | Entrenamiento QLoRA convencional sin proyección de Stiefel |
+| IBM Granite 3.3 8B (original) | 8B | 128K (según documentación de IBM, no confirmado aquí) | Apache 2.0 | safetensors, GGUF | Modelo generalista de IBM |
 
 ## Limitaciones y advertencias
 
-- La model card esta sin completar: no hay informacion sobre dataset, hiperparametros, evaluacion ni uso previsto.
-- La licencia no esta declarada, lo que impide determinar si el uso comercial esta permitido; es imprescindible verificar la licencia del modelo base y del adaptador antes de cualquier despliegue en produccion.
-- Al ser un adaptador de investigacion sin validacion publicada, el riesgo de alucinacion y de errores en contenido tecnico (circuitos, formulas) es alto y requiere revision experta.
-- No hay datos sobre sesgos; los sesgos heredados del modelo base no estan documentados en este repositorio.
-- El repositorio no registra descargas ni interacciones, por lo que no existe evidencia de uso comunitario ni de mantenimiento.
-- El nombre sugiere un dominio muy especifico (Stiefel, Qiskit); fuera de ese dominio el adaptador puede degradar el comportamiento respecto al modelo base.
-- No se declaran idiomas soportados; el comportamiento en castellano no esta verificado.
-- La fecha de creacion del repositorio (2026) y la ausencia de documentacion aconsejan tratarlo como artefacto experimental, no como componente listo para produccion.
+- La model card incluye componentes no convencionales ("Protocolo Helena de Troya", "CAG Truth Gate", "PMTP Trojan Horse") cuya funcionalidad no está verificada de forma independiente y que no forman parte de PEFT ni del modelo base.
+- El uso del token `<|cag_truth|>` (token_id 151667) requiere que el tokenizador del modelo base lo reconozca; no se confirma en la información disponible que exista en el vocabulario original de Granite.
+- No se especifican idiomas soportados, composición del dataset de entrenamiento ni número de tokens, lo que impide evaluar sesgos y cobertura lingüística.
+- Riesgo de alucinación inherente al modelo base Granite 3.3 de 8B; el adaptador no documenta mitigaciones específicas.
+- Las afirmaciones sobre fidelidad isométrica (`||W^T W - I||_F <= 1.7e-16`) y sobre el sello criptográfico BLAKE2s indexado en PostgreSQL 16 no son reproducibles con la información pública disponible.
+- La licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluación de calidad del adaptador desaconseja su uso en producción sin validación previa.
+- El repositorio tiene 147 descargas y 0 likes en el momento de la consulta, lo que indica una adopción muy limitada y escasa validación por parte de la comunidad.
+- El adaptador está almacenado en `float32`, lo que duplica el espacio frente a `bfloat16` y puede afectar al rendimiento en inferencia si no se convierte.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/Polydim-Einsof/einsof2-granite-8b-qiskit-stiefel-adapter
+- Hugging Face: https://huggingface.co/Polydim-Einsof/einsof2-granite-8b-qiskit-stiefel-adapter
 - Modelo base: https://huggingface.co/Qiskit/granite-3.3-8b-qiskit
-- Paper de referencia sobre impacto computacional citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ML: https://mlco2.github.io/impact
-- Documentacion de PEFT: https://huggingface.co/docs/peft
-- Documentacion de TRL: https://huggingface.co/docs/trl
+- Librería PEFT: https://github.com/huggingface/peft
+- Documentación de Granite de IBM: no disponible en la información proporcionada
+- Paper o blog del autor: no disponible en la información proporcionada

@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "dronefreak/OpenSTL-mmnist_simvp_s_gsta_one_ep2000",
+  "slug": "dronefreak-openstl-mmnist_simvp_s_gsta_one_ep2000",
+  "author": "dronefreak",
+  "url": "https://huggingface.co/dronefreak/OpenSTL-mmnist_simvp_s_gsta_one_ep2000",
+  "created_at": "2026-12-05T04:55:56.000Z",
+  "updated_at": "2026-12-05T04:55:59.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "other",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "gSTA",
+    "video-prediction",
+    "spatiotemporal-forecasting",
+    "openstl",
+    "gsta",
+    "moving-mnist",
+    "other",
+    "arxiv:2306.11249",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 46786561,
+  "parameters_human": "46.8M",
+  "storage_bytes": 374695635,
+  "storage_human": "375 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "OpenSTL",
+      "url": "http://go/v1/AV7IIEIJZSuiaxOayAETRVEXUTKj9W1QL5mgUjtMgAuO-zbQ_bhSEIc66YnQ_1yM-tLfwlgm4kUO4AAreyuahhqCo71fYN-O6O9isFeNy1T91XljdYjzehH5btemPQPmHUhiQem3KSBnB_fx5Ni_sKoPQ9T39KtCTwaTS6Vu4gs0f6AJQKJJIwiblb3mW7zNSZcdjI_A-qH8BOtHGvUr1Aj0_jh-3JJAz7HiEwo",
+      "snippet": "An example of single GPU (non-distributed) training with SimVP+gSTA on Moving MNIST dataset. bash tools/prepare_data/download_mmnist.sh python tools/train.py -d mmnist --lr 1e-3 -c…"
+    }
+  ]
+}

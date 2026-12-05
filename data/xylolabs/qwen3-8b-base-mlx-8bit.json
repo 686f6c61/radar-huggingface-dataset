@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Qwen3-8B-Base-MLX-8bit",
   "created_at": "2026-12-01T17:50:53.000Z",
-  "updated_at": "2026-12-01T17:51:29.000Z",
+  "updated_at": "2026-12-05T04:58:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

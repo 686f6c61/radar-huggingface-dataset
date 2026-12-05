@@ -2,110 +2,114 @@
 
 ## Resumen
 
-`splade-distilbert-base-uncased-gooaq-matryoshka-baseline` es un codificador disperso (sparse encoder) de recuperación de información entrenado por tomaarsen sobre DistilBERT base uncased. Implementa el paradigma SPLADE, que proyecta las representaciones contextuales del transformer sobre el vocabulario del tokenizador para producir vectores dispersos de alta dimensionalidad (30.522 dimensiones, una por token del vocabulario de WordPiece). A diferencia de los embeddings densos, estos vectores son interpretables y permiten indexación invertida eficiente.
+splade-distilbert-base-uncased-gooaq-matryoshka-baseline es un modelo de recuperación de información dispersa (sparse retrieval) desarrollado por Tom Aarsen, construido sobre DistilBERT base uncased. Implementa la arquitectura SPLADE, que combina un encoder transformer con una capa de expansión de términos que produce representaciones dispersas de alta dimensionalidad, aptas para recuperación léxica-semántica eficiente mediante índices invertidos. El modelo se ha afinado sobre el dataset gooaq-hard-negatives (99.000 muestras) y está pensado como línea base dentro de una familia de variantes Matryoshka, que permite truncar la dimensionalidad de los embeddings para ajustar el coste computacional.
 
-El modelo se ha afinado sobre el conjunto de datos `sentence-transformers/gooaq` (99.000 pares pregunta-respuesta en inglés) y lleva el sufijo "matryoshka", lo que indica que sus representaciones pueden truncarse a distintas dimensiones manteniendo calidad de recuperación decreciente. La etiqueta "baseline" sugiere que sirve como referencia comparativa dentro de una familia de variantes del mismo autor.
+El modelo no es un generador de texto: su función es la extracción de características (feature-extraction) para producir embeddings dispersos de consultas y documentos. Con 66.985.530 parámetros y un tamaño de repositorio de 0,3 GB, está diseñado para despliegues de búsqueda donde el ahorro en almacenamiento y latencia es crítico. Su licencia Apache 2.0 y su compatibilidad con text-embeddings-inference y endpoints lo hacen adecuado para integrarse en sistemas de recuperación en producción.
 
-Es relevante porque combina la eficiencia de un transformer pequeño (66,9 millones de parámetros, 0,3 GB en disco) con la esparsidad extrema de SPLADE: solo ~128 dimensiones activas por consulta y ~258 por documento, con una ratio de esparsidad superior al 99 %. Esto lo hace adecuado para motores de búsqueda léxica-semántica híbrida en entornos con recursos limitados.
+La relevancia actual radica en la creciente demanda de soluciones de búsqueda que combinen la interpretabilidad y eficiencia de los índices invertidos tradicionales con la calidad semántica de los modelos neuronales. SPLADE ofrece ese equilibrio, y esta variante concreta añade la flexibilidad de Matryoshka para operar con dimensiones reducidas según las restricciones del entorno.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DistilBERT) con cabeza SPLADE para proyección al vocabulario |
-| Parámetros totales | 66.985.530 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | SPLADE sobre DistilBERT (transformer encoder de 6 capas) |
+| Parametros totales | 66.985.530 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible (DistilBERT base: 512 tokens) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `distilbert/distilbert-base-uncased`, un transformer encoder de 6 capas y 66 millones de parámetros, destilado de BERT base. Sobre la salida del encoder se aplica una cabeza SPLADE que proyecta cada token contextualizado al espacio del vocabulario y aplica una activación tipo ReLU seguida de max-pooling, produciendo un vector disperso de dimensión igual al vocabulario (30.522). Las dimensiones activas corresponden a pesos de términos, lo que permite interpretar qué palabras contribuyen a la representación.
+El modelo parte de distilbert/distilbert-base-uncased y aplica la arquitectura SPLADE, que transforma las representaciones densas del encoder en vectores dispersos mediante una capa de expansión de términos con activación ReLU y regularización FLOPS. Esto produce embeddings donde solo una fracción de las dimensiones del vocabulario están activas, permitiendo usar índices invertidos para la recuperación. La variante Matryoshka implica que el modelo está entrenado para que las dimensiones puedan truncarse de forma anidada, de modo que se puede reducir el tamaño del vector manteniendo un rendimiento razonable.
 
-El entrenamiento se realizó sobre `sentence-transformers/gooaq` (99.000 pares), combinando tres funciones de pérdida declaradas en las etiquetas: `SpladeLoss`, `SparseMultipleNegativesRankingLoss` y `FlopsLoss`. La inclusión de `FlopsLoss` penaliza el número de dimensiones activas para controlar el coste computacional de la recuperación, y el prefijo "matryoshka" indica entrenamiento con truncamiento anidado de dimensiones. No se especifican en la información disponible el número total de tokens de entrenamiento ni si hubo fases de RLHF o DPO (no aplicables típicamente a encoders de recuperación).
+El entrenamiento se realizó sobre el dataset tomaarsen/gooaq-hard-negatives (99.000 muestras) con una combinación de pérdidas: CachedSpladeLoss, SparseMultipleNegativesRankingLoss y FlopsLoss. Estas pérdidas combinan el aprendizaje contrastivo con negativos duros, la regularización de la dispersión y el control del coste computacional (FLOPS), lo que da como resultado una representación dispersa con una ratio de esparsidad muy alta (0,9965 en consultas y 0,9738 en corpus, según los datos declarados). El entrenamiento se generó con la librería sentence-transformers, como indica la etiqueta generated_from_trainer.
 
 ## Capacidades
 
-- Generación de representaciones dispersas para recuperación de información (sparse retrieval) en inglés.
-- Codificación de consultas y documentos en vectores dispersos de 30.522 dimensiones con ~128 y ~258 dimensiones activas respectivamente.
-- Representaciones matryoshka: truncables a dimensiones menores manteniendo capacidad de recuperación.
-- Búsqueda léxico-semántica interpretable mediante pesos de términos del vocabulario.
-- Compatible con `sentence-transformers` y con Text Embeddings Inference (TEI) según las etiquetas del repositorio.
-- No soporta tool calling, agentes, visión, audio ni generación de texto: es exclusivamente un encoder de recuperación.
-- Capacidad multilingüe: no disponible (solo inglés).
+- Generación de embeddings dispersos para recuperación de información (sparse retrieval).
+- Expansión de términos: la capa SPLADE activa términos relacionados semánticamente, mejorando el recall frente a coincidencia léxica exacta.
+- Representaciones Matryoshka: permite truncar la dimensionalidad de los embeddings para adaptarse a restricciones de almacenamiento o latencia.
+- Alta esparsidad: las consultas activan de media ~106 dimensiones y los documentos ~801, lo que facilita el uso de índices invertidos.
+- Soporte para text-embeddings-inference y endpoints compatibles.
+- Capacidad de búsqueda semántica en inglés.
+- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Motor de búsqueda documental en inglés: indexar un corpus con representaciones dispersas y recuperar mediante índices invertidos, aprovechando la esparsidad >99 % para reducir coste de almacenamiento y latencia frente a embeddings densos.
-- Búsqueda híbrida léxico-semántica: combinar los pesos de términos de SPLADE con BM25 en un pipeline de recuperación, ya que las dimensiones activas son interpretables y alineables con términos del vocabulario.
-- Recuperación en entornos con recursos limitados: el modelo ocupa 0,3 GB y 66,9 M de parámetros, por lo que puede desplegarse en CPU o GPUs de gama baja para servir consultas con baja latencia.
-- Filtrado previo (first-stage retrieval) en sistemas RAG: usar el modelo como recuperador inicial sobre un corpus grande antes de un re-ranker cross-encoder, gracias a su bajo coste por consulta (~26 FLOPs medios declarados).
-- Búsqueda en preguntas frecuentes y soporte: indexar pares pregunta-respuesta de un corpus tipo GooAQ y recuperar la respuesta más relevante para consultas de usuarios en inglés.
-- Experimentación académica en recuperación dispersa: servir como baseline reproducible (sufijo "baseline") para comparar variantes SPLADE con y sin matryoshka sobre los mismos datos.
-- Despliegue en pipelines de Text Embeddings Inference: las etiquetas indican compatibilidad con TEI, lo que permite servir el modelo como endpoint de embeddings en producción.
+- Búsqueda documental en inglés: el modelo genera representaciones dispersas de consultas y documentos que se indexan en un motor de búsqueda invertido (por ejemplo, Lucene, Elasticsearch o PISA), permitiendo recuperación semántica con latencia baja y almacenamiento reducido.
+- Recuperación en pipelines RAG: se puede usar como recuperador inicial (retriever) en sistemas de generación aumentada por recuperación, donde los documentos se indexan una vez y las consultas se codifican en tiempo real; su alta esparsidad reduce el coste de comparación.
+- Búsqueda en catálogos de productos: para consultas cortas y descriptivas en comercio electrónico, la expansión de términos ayuda a capturar sinónimos y variantes léxicas que un motor BM25 no detectaría.
+- Filtrado y deduplicación de grandes corpus: los embeddings dispersos permiten calcular similitudes de forma eficiente y agrupar documentos similares en tareas de curación de datos.
+- Recuperación de preguntas frecuentes (FAQ): dado un conjunto de preguntas y respuestas, el modelo puede emparejar consultas de usuarios con entradas del FAQ, incluso cuando la formulación difiere.
+- Búsqueda académica o técnica: para localizar artículos o fragmentos relevantes en repositorios en inglés, aprovechando la capacidad de expansión semántica sobre terminología especializada.
+- Indexación de bajo coste en entornos con recursos limitados: gracias a la esparsidad y a la posibilidad de truncar dimensiones (Matryoshka), se puede desplegar en infraestructura modesta sin renunciar a calidad de recuperación.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) sobre los conjuntos NanoMSMARCO y NanoNFCorpus:
+Resultados declarados por el autor en la model card (no verificados):
 
-| Métrica | NanoMSMARCO | NanoNFCorpus |
+| Dataset | Métrica | Valor |
 |---|---|---|
-| Dot Accuracy@1 | 0,26 | 0,32 |
-| Dot Accuracy@3 | 0,48 | 0,44 |
-| Dot Accuracy@5 | 0,56 | 0,50 |
-| Dot Accuracy@10 | 0,72 | 0,62 |
-| Dot Precision@1 | 0,26 | 0,32 |
-| Dot Precision@10 | 0,072 | 0,212 |
-| Dot Recall@10 | 0,72 | 0,0636 |
-| Dot NDCG@10 | 0,4746 | 0,2328 |
-| Dot MRR@10 | 0,3986 | 0,3970 |
-| Dot MAP@100 | 0,4128 | 0,0829 |
-| Query active dims | 127,98 | 127,98 |
-| Query sparsity ratio | 0,9958 | 0,9958 |
-| Corpus active dims | 257,59 | 257,59 |
-| Corpus sparsity ratio | 0,9916 | 0,9916 |
-| Avg FLOPs | 26,04 | 26,04 |
+| NanoMSMARCO | Dot Accuracy@1 | 0,32 |
+| NanoMSMARCO | Dot Accuracy@3 | 0,56 |
+| NanoMSMARCO | Dot Accuracy@5 | 0,70 |
+| NanoMSMARCO | Dot Accuracy@10 | 0,74 |
+| NanoMSMARCO | Dot NDCG@10 | 0,5281 |
+| NanoMSMARCO | Dot MRR@10 | 0,4597 |
+| NanoMSMARCO | Dot MAP@100 | 0,4744 |
+| NanoMSMARCO | Query active dims | 106,36 |
+| NanoMSMARCO | Query sparsity ratio | 0,9965 |
+| NanoMSMARCO | Corpus active dims | 800,66 |
+| NanoMSMARCO | Corpus sparsity ratio | 0,9738 |
+| NanoMSMARCO | Avg FLOPS | 40,36 |
+| NanoNFCorpus | Dot Accuracy@1 | 0,38 |
+| NanoNFCorpus | Dot Accuracy@3 | 0,44 |
+| NanoNFCorpus | Dot Accuracy@5 | 0,52 |
+| NanoNFCorpus | Dot Accuracy@10 | 0,62 |
+| NanoNFCorpus | Dot NDCG@10 | 0,20 |
+
+No se han publicado en la información disponible resultados comparativos adicionales (MMLU, HumanEval, GSM8K u otros), ya que el modelo no es generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (66,9 M de parámetros, ~268 MB de pesos); en fp16 ~134 MB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en RTX 3060, RTX 4090, A100, H100 sin problemas de memoria.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: `sentence-transformers`, Text Embeddings Inference (TEI) según etiquetas, y exportación a otros runtimes no especificados.
-- Latencia y throughput: no disponibles en la información proporcionada; el coste declarado es de ~26 FLOPs medios por operación de similitud, lo que indica recuperación muy económica.
+- VRAM estimada para inferencia: el modelo tiene ~67 M de parámetros y pesa ~0,3 GB en safetensors; en FP32 requiere aproximadamente 0,27 GB de pesos, y en FP16 ~0,13 GB. Con overhead de activaciones, cabe holgadamente en cualquier GPU consumer con 4 GB o más.
+- GPU recomendadas: cualquier GPU moderna es suficiente; para alto throughput se recomiendan A100, H100 o L4. Para desarrollo y pruebas, una RTX 3060, RTX 4090 o incluso CPU son viables.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2-4 GB de VRAM (GTX 1650, RTX 3050, etc.).
+- Opciones de despliegue: sentence-transformers (nativo), text-embeddings-inference (soportado según tags), ONNX Runtime, y motores de búsqueda dispersa como PISA o Lucene para la indexación.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; dado el tamaño reducido del modelo y la alta esparsidad, se espera una latencia de milisegundos por consulta en GPU y decenas de milisegundos en CPU, pero no se han publicado cifras oficiales.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| splade-distilbert-base-uncased-gooaq-matryoshka-baseline | 66,9 M | no disponible | Sparse (SPLADE) | Apache 2.0 | Hugging Face |
-| Alternativas SPLADE de la misma familia (variantes del autor) | no disponible | no disponible | Sparse (SPLADE) | no disponible | no disponible |
-| Encoders densos tipo DistilBERT bi-encoder | ~66 M | 512 tokens | Denso | variable | Hugging Face |
+| splade-distilbert-base-uncased-gooaq-matryoshka-baseline | 67 M | no disponible (512 tokens base) | Sparse (SPLADE) | Apache 2.0 | Hugging Face |
+| splade-v3 (naver) | no disponible | 512 tokens | Sparse (SPLADE) | Apache 2.0 | Hugging Face |
+| BGE-M3 (BAAI) | ~568 M | 8192 tokens | Denso + sparse + multi-vector | MIT | Hugging Face |
+| ELSER (Elastic) | no disponible | 512 tokens | Sparse | Propietaria | Elasticsearch |
 
-No se dispone en la información proporcionada de resultados de benchmarks de modelos alternativos para establecer una comparación numérica fiable.
+La comparativa se limita a alternativas de la misma categoría (recuperación dispersa o híbrida). No se dispone de datos de rendimiento comparativos en la información proporcionada para establecer diferencias cuantitativas con estos modelos.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: el tokenizador y el entrenamiento están limitados a `distilbert-base-uncased`, por lo que el rendimiento en otros idiomas no está garantizado.
-- Los resultados de benchmarks son declarados por el autor y no están verificados (`verified: false`); deben tomarse con cautela.
-- Es un modelo de recuperación, no generativo: no produce texto, no soporta razonamiento multi-paso ni tool calling.
-- La esparsidad extrema (>99 %) implica que la representación pierde información semántica fina; puede degradarse en consultas ambiguas o vocabulario fuera del dominio de GooAQ.
-- El entrenamiento sobre GooAQ (preguntas y respuestas) puede introducir sesgo hacia ese formato y no generalizar óptimamente a otros dominios (legal, médico, técnico).
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base DistilBERT mantiene su propia licencia Apache 2.0, compatible.
-- El sufijo "baseline" indica que es una referencia; variantes posteriores del mismo autor pueden superarlo.
-- No se especifican límites de longitud de entrada efectivos ni comportamiento con documentos largos más allá del máximo de DistilBERT (512 tokens).
+- Solo soporta inglés; no se ha entrenado ni evaluado en otros idiomas.
+- No es un modelo generativo: no puede producir texto, razonar ni mantener conversaciones.
+- Riesgo de alucinación no aplica en el sentido generativo, pero la expansión de términos puede introducir falsos positivos en la recuperación si los términos expandidos no son relevantes.
+- La esparsidad extrema (ratio > 0,97 en corpus) puede degradar el recall en consultas muy específicas o con vocabulario fuera del dominio de entrenamiento.
+- El entrenamiento se realizó sobre gooaq-hard-negatives, un dataset de preguntas y respuestas; el rendimiento en otros dominios (legal, médico, técnico) puede ser inferior.
+- Aunque la licencia es Apache 2.0, se recomienda verificar las licencias de los datasets subyacentes si se usa en producción comercial.
+- Los resultados de benchmarks son declarados por el autor y no están verificados (verified: false); deben tomarse con cautela.
+- El modelo está etiquetado como "baseline", lo que sugiere que existen variantes Matryoshka más optimizadas dentro de la misma familia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tomaarsen/splade-distilbert-base-uncased-gooaq-matryoshka-baseline
+- Dataset de entrenamiento: https://huggingface.co/datasets/tomaarsen/gooaq-hard-negatives
 - Modelo base: https://huggingface.co/distilbert/distilbert-base-uncased
-- Dataset de entrenamiento: https://huggingface.co/datasets/sentence-transformers/gooaq
-- Paper SPLADE (arXiv:2205.04733): https://arxiv.org/abs/2205.04733
+- Paper SPLADE (arXiv:2101.06983): https://arxiv.org/abs/2101.06983
+- Paper Matryoshka Representation Learning (arXiv:2205.04733): https://arxiv.org/abs/2205.04733
 - Paper Sentence-BERT (arXiv:1908.10084): https://arxiv.org/abs/1908.10084
-- Paper SimCSE / contrastive (arXiv:2004.05665): https://arxiv.org/abs/2004.05665
+- Paper SimCSE (arXiv:2004.05665): https://arxiv.org/abs/2004.05665
 - Paper DistilBERT (arXiv:1807.03748): https://arxiv.org/abs/1807.03748
-- Librería sentence-transformers: https://www.sbert.net/
-- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference

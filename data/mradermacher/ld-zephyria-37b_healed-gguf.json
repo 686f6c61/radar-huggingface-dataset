@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/LD-Zephyria-37b_HEALED-GGUF",
+  "slug": "mradermacher-ld-zephyria-37b_healed-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/LD-Zephyria-37b_HEALED-GGUF",
+  "created_at": "2025-03-29T10:33:16.000Z",
+  "updated_at": "2026-12-05T07:08:05.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "dataset:TheSkullery/Aether-Lite-PurHyDe",
+    "base_model:athirdpath/LD-Zephyria-37b_HEALED",
+    "base_model:quantized:athirdpath/LD-Zephyria-37b_HEALED",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 155,
+  "trending_score": 0,
+  "parameters": 37460502528,
+  "parameters_human": "37.46B",
+  "storage_bytes": 254548611008,
+  "storage_human": "254.5 GB",
+  "context_length": 131072,
+  "base_model": "athirdpath/LD-Zephyria-37b_HEALED",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

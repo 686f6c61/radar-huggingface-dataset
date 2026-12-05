@@ -2,85 +2,80 @@
 
 ## Resumen
 
-Parakeet TDT 0.6B v3 es un modelo de reconocimiento automático del habla (ASR) desarrollado originalmente por NVIDIA, basado en la arquitectura FastConformer con decodificación TDT (Token-and-Duration Transducer). Este repositorio concreto, publicado por el usuario kusema, no es un modelo nuevo ni un ajuste fino: es un espejo (mirror) sin modificaciones de la conversión a GGUF y cuantización Q8_0 realizada por el proyecto transcribe.cpp a partir del modelo original de NVIDIA. El único archivo alojado pesa 739.508.576 bytes (unos 0,74 GB) y su SHA-256 está fijado en la model card para que la aplicación Kusema pueda verificar la integridad tras cada descarga.
+Parakeet TDT 0.6B v3 es un modelo de reconocimiento automático del habla (ASR) desarrollado originalmente por NVIDIA. Emplea una arquitectura híbrida basada en FastConformer (encoder) combinada con un decodificador Token-and-Duration Transducer (TDT), que predice de forma conjunta tokens de texto y duraciones de emisión, lo que acelera la decodificación frente a un transducer convencional. Con 627 millones de parámetros, está diseñado para transcripción de alta precisión en inglés con un coste computacional contenido.
 
-El modelo cuenta con 627.052.166 parámetros totales (aproximadamente 0,6 mil millones, de ahí el sufijo "0.6b") y está pensado para transcripción de voz en local, con un equilibrio entre precisión y requisitos de cómputo moderados. Su relevancia actual radica en que permite ejecutar ASR de calidad en hardware de consumo y en aplicaciones de escritorio, algo especialmente útil para dictado por voz, subtitulado y pipelines de transcripción sin dependencia de servicios en la nube.
+El repositorio que nos ocupa, `kusema/parakeet-tdt-0.6b-v3-gguf`, no es el modelo original: es un espejo de un único archivo GGUF cuantizado a Q8_0, alojado por los autores de Kusema (una aplicación de dictado para Windows) para garantizar que el SHA-256 del archivo coincida con lo que la app verifica tras la descarga. La conversión a GGUF y la cuantización las realizó el proyecto transcribe.cpp, y este repo no introduce cambios adicionales.
 
-La licencia es CC-BY-4.0, lo que permite uso comercial con atribución. La información disponible sobre idiomas soportados, contexto y detalles de entrenamiento no está incluida en este repositorio, por lo que se remite al modelo original de NVIDIA para esos datos.
+Es relevante ahora porque permite ejecutar un modelo ASR de calidad de producción en entornos locales y ligeros mediante el runtime transcribe.cpp, sin depender de infraestructura GPU en la nube. La licencia CC-BY-4.0 facilita su uso comercial con atribución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer con decodificador TDT (Token-and-Duration Transducer), según el modelo base de NVIDIA |
+| Arquitectura | FastConformer (encoder) + Token-and-Duration Transducer (TDT) |
 | Parametros totales | 627.052.166 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (único archivo publicado en este repo) |
-| Idiomas soportados | no disponible en este repositorio |
+| Tipos de cuantizacion | Q8_0 (unico archivo publicado) |
+| Idiomas soportados | no disponible en la informacion proporcionada |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | GGUF (`parakeet-tdt-0.6b-v3-Q8_0.gguf`) |
+| Formato de pesos | GGUF (archivo `parakeet-tdt-0.6b-v3-Q8_0.gguf`, 739.508.576 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Parakeet TDT 0.6B v3 de NVIDIA, que emplea la arquitectura FastConformer (una variante eficiente del Conformer con atención por bloques) combinada con un decodificador de tipo Transducer TDT. El decodificador TDT predice conjuntamente tokens y duraciones, lo que reduce el número de pasos de decodificación y mejora la eficiencia frente a transducers tradicionales. El modelo tiene 627.052.166 parámetros.
+El modelo se apoya en un encoder FastConformer, una variante de Conformer optimizada para reducir el coste de atención en secuencias de audio largas, y en un decodificador TDT. El decodificador TDT emite simultáneamente un token de texto y una predicción de duración, lo que permite avanzar varios fotogramas por paso y acelerar la inferencia frente a los transducers clásicos (RNN-T). Esta combinación es la base de la familia Parakeet de NVIDIA para ASR.
 
-Este repositorio no aporta información sobre el corpus de entrenamiento, el número de tokens de audio procesados, la composición del dataset ni si hubo etapas de ajuste con RLHF o DPO; esos detalles deben consultarse en la model card del modelo original de NVIDIA. La única transformación documentada es la conversión a GGUF y la cuantización Q8_0 realizada por el proyecto transcribe.cpp (revisión `85ac09ea12fc4b1112fa76810059364bc6adc9de` de handy-computer/parakeet-tdt-0.6b-v3-gguf), sin cambios adicionales por parte de kusema.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o ajuste fino supervisado. Tampoco se documentan innovaciones adicionales más allá de la propia arquitectura TDT. El archivo GGUF es una conversión directa del modelo original de NVIDIA realizada por transcribe.cpp; no se ha reentrenado ni modificado el modelo, solo cuantizado a Q8_0.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR): transcripción de audio a texto, tarea principal del modelo.
-- Decodificación TDT: generación conjunta de tokens y duraciones, orientada a transcripción eficiente.
-- Ejecución local mediante transcribe.cpp: pensado para integrarse en aplicaciones de escritorio.
-- Verificación de integridad: el SHA-256 del archivo está publicado para comprobación tras la descarga.
-- Soporte multilingüe: no disponible en la información de este repositorio (consultar el modelo original).
-- Tool calling, agentes, visión, audio generativo o modo thinking: no disponible / no aplica a un modelo ASR.
+- Reconocimiento automático del habla (transcripción de audio a texto).
+- Decodificación TDT con predicción conjunta de tokens y duraciones, orientada a baja latencia.
+- Ejecución local mediante el runtime transcribe.cpp sobre pesos GGUF.
+- Integración en aplicaciones de dictado (caso de uso principal declarado por Kusema).
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Tool calling / function calling: no disponible (no aplica a un modelo ASR).
+- Soporte de agentes o razonamiento multi-paso: no disponible (no aplica).
+- Modo thinking, visión o audio como entrada más allá del propio audio ASR: no disponible.
 
 ## Casos de uso
 
-- Dictado por voz en Windows: la aplicación Kusema utiliza este archivo GGUF para transcribir voz a texto en local, verificando el SHA-256 tras la descarga; el tamaño de 0,74 GB facilita su distribución e instalación en equipos de escritorio.
-- Subtitulado automático de vídeo: el modelo puede transcribir pistas de audio y generar subtítulos en pipelines de posproducción, ejecutándose en local sin enviar audio a servicios externos.
-- Transcripción de reuniones y notas de voz: integrado en herramientas de escritorio, permite convertir grabaciones en texto para actas o resúmenes posteriores, con la ventaja de privacidad al no salir el audio del equipo.
-- Accesibilidad: conversión de voz a texto para personas con dificultades motoras o auditivas, desplegable en hardware de consumo gracias al reducido tamaño del modelo.
-- Procesamiento por lotes de archivos de audio: uso del runtime transcribe.cpp para transcribir carpetas completas de grabaciones en servidores modestos o estaciones de trabajo.
-- Prototipado de aplicaciones ASR: servir como base cuantizada para desarrolladores que quieran evaluar la calidad de Parakeet TDT 0.6B v3 antes de adoptar el modelo original en FP32/BF16.
-- Integración en aplicaciones de escritorio de terceros: cualquier app que use transcribe.cpp puede consumir este GGUF como dependencia empaquetada, con verificación de integridad incluida.
+- Dictado por voz en escritorio: Kusema lo emplea como motor de transcripción en una app de Windows; el archivo GGUF se descarga y verifica por SHA-256, lo que garantiza integridad en la distribución.
+- Transcripción local sin nube: al ejecutarse con transcribe.cpp sobre GGUF, permite transcribir audio en máquinas sin GPU dedicada, preservando la privacidad del contenido.
+- Subtitulado y actas de reuniones: un modelo ASR de 0,6 B parámetros puede generar transcripciones de audio de forma continua con coste de cómputo moderado.
+- Procesamiento por lotes de archivos de audio: la cuantización Q8_0 reduce el peso a ~0,74 GB, lo que facilita procesar grandes volúmenes en servidores modestos.
+- Integración en pipelines de accesibilidad: transcripción en tiempo real para aplicaciones de subtitulado o asistencia a personas con discapacidad auditiva.
+- Prototipado de aplicaciones de voz: al ser un espejo con hash fijo, sirve como dependencia reproducible en pruebas automatizadas de software de dictado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de este repositorio remite explícitamente a la página del modelo original de NVIDIA para benchmarks, limitaciones y usos previstos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q8_0 ocupa 739.508.576 bytes (unos 0,74 GB); la VRAM necesaria será algo superior por los buffers de activaciones y el contexto de audio, aunque no se dispone de cifras oficiales en la información proporcionada.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, es plausible su ejecución en GPU de consumo, pero no se confirma en la documentación.
-- ¿Cabe en GPU de consumo? El tamaño del archivo sugiere que sí en la mayoría de GPU modernas, pero no hay confirmación oficial en este repositorio.
-- Opciones de despliegue: transcribe.cpp (runtime oficial de este GGUF); no se documentan otras opciones (vLLM, llama.cpp, Ollama, TGI) para este formato.
-- Latencia y throughput: no disponible.
+- VRAM/RAM estimada: el archivo Q8_0 ocupa ~0,74 GB; la inferencia cabe holgadamente en memoria de sistemas con 2 GB o más de RAM/VRAM.
+- GPU recomendadas: no se especifican en la información; por tamaño, cualquier GPU consumer reciente (por ejemplo, RTX 3060 en adelante) es suficiente, aunque también puede ejecutarse en CPU.
+- Cabe en GPU consumer: sí, con amplio margen, dado el tamaño del modelo cuantizado.
+- Opciones de despliegue: transcribe.cpp (runtime oficial del archivo); otros runtimes compatibles con GGUF no se documentan en la información proporcionada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| kusema/parakeet-tdt-0.6b-v3-gguf (este repo) | 627.052.166 | no disponible | GGUF Q8_0 | CC-BY-4.0 | Hugging Face, espejo de un único archivo |
-| nvidia/parakeet-tdt-0.6b-v3 (original) | 0,6 B (aprox.) | no disponible | safetensors (formato original) | CC-BY-4.0 | Hugging Face, modelo oficial de NVIDIA |
-| handy-computer/parakeet-tdt-0.6b-v3-gguf | 0,6 B (aprox.) | no disponible | GGUF (posiblemente varias cuantizaciones) | CC-BY-4.0 | Hugging Face, origen de la conversión |
-
-No se dispone de datos de rendimiento comparado con otros modelos ASR en la información proporcionada.
+No disponible: la información proporcionada no incluye datos de benchmarks ni comparativas con otros modelos ASR, por lo que no es posible establecer una comparación rigurosa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Es un espejo sin modificaciones: no aporta mejoras ni correcciones respecto al GGUF de handy-computer ni al modelo original de NVIDIA.
-- Solo se publica una cuantización (Q8_0); no hay variantes más ligeras (Q4, Q5) en este repositorio.
-- La información sobre idiomas, contexto y benchmarks no está incluida aquí; debe consultarse el modelo original.
-- Riesgo de alucinación y errores de transcripción inherente a los modelos ASR, especialmente con audio ruidoso o acentos no representados en el entrenamiento; no se documentan sesgos específicos.
-- Uso comercial permitido bajo CC-BY-4.0, pero exige atribución a NVIDIA y al proyecto transcribe.cpp según corresponda.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un espejo de conveniencia para una aplicación concreta, no un artefacto con comunidad propia.
-- La verificación SHA-256 es responsabilidad del consumidor; si el archivo se corrompe o se modifica, la aplicación Kusema lo rechazará.
+- Es un espejo, no el modelo original: los autores de Kusema no entrenaron ni son afiliados a NVIDIA; para usos distintos de la app Kusema se recomienda acudir al modelo original.
+- Solo se publica una cuantización (Q8_0); no hay variantes de menor precisión ni pesos en otros formatos en este repo.
+- Idiomas soportados no documentados en la información disponible; no asumir multilingüismo.
+- Riesgo de alucinación y errores de transcripción inherente a todo modelo ASR, especialmente con audio ruidoso o acentos no representados en el entrenamiento.
+- Sesgos: no documentados en la información proporcionada.
+- Licencia CC-BY-4.0: permite uso comercial con atribución; es necesario conservar la atribución a NVIDIA y respetar los términos de la licencia.
+- El archivo está pensado para verificación por SHA-256; cualquier alteración del binario rompería la comprobación de Kusema.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/kusema/parakeet-tdt-0.6b-v3-gguf
+- Repositorio del espejo: https://huggingface.co/kusema/parakeet-tdt-0.6b-v3-gguf
 - Modelo original de NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
 - Conversión GGUF de origen: https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf
 - Runtime transcribe.cpp: https://github.com/handy-computer/transcribe.cpp

@@ -2,78 +2,103 @@
 
 ## Resumen
 
-IF-decision-27b es un modelo publicado en Hugging Face por el usuario peng12345 bajo licencia Apache 2.0. Por el nombre se deduce que está orientado a tareas de decisión (posiblemente clasificación o enrutamiento de instrucciones, "IF" podría referirse a *instruction following*), y el sufijo 27b sugiere un tamaño de aproximadamente 27.000 millones de parámetros. Sin embargo, la model card publicada no contiene ninguna descripción técnica, y los metadatos de Hugging Face no incluyen pipeline, idiomas ni documentación adicional.
+IF-decision-27b es un modelo de decisión estructurada de 27.356.728.560 parámetros (27,36 B) publicado por el usuario peng12345 en Hugging Face. Se construye mediante un ajuste LoRA sobre una base verificada de Qwen/Qwen3.8-27B (revisión `37561816e66b5b9153b1b64c10968c18c1e6f4a0`), entrenado durante una época sobre aproximadamente 1,7 millones de ejemplos de decisión recopilados, reconstruidos y generados, usando 8 GPU A800. El artefacto publicado contiene los pesos ya fusionados (merged weights).
 
-El repositorio se creó y actualizó el 17 de noviembre de 2026, no registra descargas ni likes, y no incluye información sobre arquitectura, datos de entrenamiento, tokenizador o resultados de evaluación. Se trata, por tanto, de un artefacto sin documentar más allá de su licencia y su nombre.
+Su propósito no es la generación de chat conversacional al uso, sino la selección entre opciones: el modelo recibe una pregunta con un conjunto de alternativas (de 2 a 26 en una sola pasada) y devuelve una distribución de probabilidad normalizada sobre cada clave de opción original. Las probabilidades se leen directamente de los logits correspondientes a las letras A-Z, a las que se mapean de forma reversible las claves originales.
 
-Esta ficha se limita a reflejar los datos verificables disponibles en la información proporcionada. Cualquier dato técnico no confirmado se marca explícitamente como "no disponible" para no inducir a error a quien evalúe el modelo.
+Es relevante porque aborda una tarea concreta —la decisión estructurada evaluada por el benchmark Decision Index— con un protocolo de inferencia propio (`/v1/systemone`) y una estrategia de múltiples pasadas para conjuntos de opciones grandes. El autor publica resultados de la suite pública Text Public 0.3 (Public Index 70,92; Raw Index 77,51; cobertura 100%), junto con una revisión inmutable, el código de inferencia exacto y un test de reproducción.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | 27B (inferido del nombre, no confirmado en la model card) |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer basado en Qwen3.8-27B, con capas de atención completa cada cuarta capa (índices 3, 7, ..., 63); atención bidireccional de prompt solo en esas capas |
+| Parámetros totales | 27.356.728.560 (27,36 B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantización | no disponible (la inferencia documentada usa bfloat16) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (librería transformers); repo de 54,7 GB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura híbrida o cualquier otra variante.
+El modelo parte de Qwen/Qwen3.8-27B y conserva su estructura transformer, pero introduce una modificación clave en el patrón de atención: las capas de atención completa aparecen cada cuatro capas (posiciones 3, 7, ..., 63 en indexación desde cero), y la atención bidireccional de prompt se aplica únicamente a esas capas, no a todas. Esto implica que la generación causal de chat ordinaria no es equivalente a la ruta de decisión: el modelo está pensado para ejecutarse a través del endpoint personalizado `/v1/systemone`, que activa el plugin de prompt bidireccional necesario.
 
-Tampoco hay datos sobre el corpus de entrenamiento (número de tokens, composición del dataset, idiomas), sobre si se aplicaron técnicas de alineación como RLHF, DPO o instrucción supervisada, ni sobre innovaciones técnicas específicas (atención lineal, decodificación especulativa, modos de razonamiento, etc.). Toda esta información debe considerarse no disponible.
+El entrenamiento consistió en un ajuste LoRA de una época sobre aproximadamente 1,7 millones de ejemplos de decisión (recopilados, reconstruidos y generados) para post-entrenamiento en decisión estructurada, ejecutado en 8 GPU A800. Los pesos publicados son los fusionados. La estrategia de inferencia para conjuntos grandes (más de 26 opciones) es multipasada: cada opción se puntúa en grupos de tamaño casi igual de como máximo 25, avanzan las 3 mejores de cada grupo (hasta 26 en total) y una pasada final asigna 0,999 de masa de probabilidad a los finalistas, mientras los no finalistas comparten 0,001 en proporción a su probabilidad de primera ronda. Todas las claves originales se restauran en la distribución final. El diseño de la cabeza de decisión y la estrategia multipasada se inspiran en las ideas de StartLux-Decision.
 
 ## Capacidades
 
-- No se documentan capacidades específicas en la model card.
-- Se desconoce si soporta generación de texto, razonamiento, código, matemáticas o visión.
-- No hay información sobre soporte de tool calling o function calling.
-- No hay información sobre uso en agentes o razonamiento multi-paso.
-- No hay información sobre capacidades multilingües.
-- No hay información sobre modos especiales (thinking mode, audio, visión, etc.).
-- El nombre del modelo sugiere un enfoque en toma de decisiones o seguimiento de instrucciones, pero esto no está confirmado por ninguna fuente.
+- Decisión estructurada entre opciones: una pasada admite de 2 a 26 alternativas; conjuntos mayores usan la estrategia de grupos descrita.
+- Salida de distribución de probabilidad normalizada y finita sobre cada clave de opción original, con preservación reversible de claves.
+- Lectura de probabilidades desde los logits de las letras A-Z (mapeo reversible de las claves originales).
+- Integración con el motor HTTP de Decision Index sin modificaciones (`POST /v1/systemone`).
+- Soporte de peticiones de opción única y de tipo "noul" (según el test de protocolo incluido).
+- Capacidad multimodal declarada por el pipeline `image-text-to-text` (entrada imagen-texto), si bien la model card no detalla su uso en la ruta de decisión.
+- No se documentan tool calling, function calling, agentes multi-paso ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Evaluación experimental en investigación: el modelo puede descargarse para inspeccionar sus pesos y comportamiento, dado que la licencia Apache 2.0 permite uso libre, pero sin documentación previa el investigador debe caracterizar el modelo por sí mismo.
-- Pruebas de integración en pipelines de decisión: si el nombre refleja su propósito, podría emplearse en sistemas de enrutamiento o clasificación de instrucciones, aunque esto requiere validación empírica previa.
-- Fine-tuning sobre dominios específicos: al ser Apache 2.0, es posible adaptarlo con datos propios, siempre que se confirme primero que los pesos son utilizables y que el modelo base responde de forma razonable.
-- Comparación de arquitecturas en entornos académicos: útil como punto de referencia adicional en estudios sobre modelos de ~27B parámetros, una vez verificada su calidad.
-- Despliegue en entornos controlados de prueba: sin datos de benchmarks ni de contexto, solo debería desplegarse en entornos de staging para caracterizar latencia, calidad y estabilidad antes de cualquier uso real.
-- Auditoría de seguridad y sesgos: dado que no hay documentación sobre alineación ni datos de entrenamiento, un caso de uso razonable es la evaluación de riesgos (sesgos, alucinaciones, toxicidad) antes de considerar su uso en producción.
+- Evaluación de benchmarks de decisión: ejecutar la suite Decision Index apuntando el motor HTTP sin modificar al endpoint `/v1/systemone`, obteniendo probabilidades por opción y métricas de cobertura e índice público.
+- Selección entre alternativas en pipelines de clasificación controlada: dado un conjunto cerrado de opciones (hasta 26), obtener una distribución de probabilidad en lugar de una etiqueta única, útil para umbrales y análisis de incertidumbre.
+- Investigación sobre post-entrenamiento para decisión: servir como referencia reproducible (revisión inmutable, código de inferencia y test de reproducción) para estudiar ajustes LoRA orientados a tareas de elección.
+- Sistemas de enrutamiento o desambiguación: elegir entre un número acotado de rutas o interpretaciones con probabilidades normalizadas y claves originales restauradas.
+- Conjuntos de opciones grandes: aplicar la estrategia de grupos para preguntas con decenas de alternativas, manteniendo masa de probabilidad controlada (0,999 para finalistas, 0,001 repartido).
+- Verificación de protocolo e integración: usar el test `reproduce_request.py` para validar el despliegue (salud del servicio, petición de 29 opciones, normalización y preservación de claves) antes de conectar sistemas aguas abajo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados publicados por el autor en la suite pública Text Public 0.3 (no son resultados de la suite privada Full):
+
+| Métrica | Valor |
+|---|---|
+| Filas intentadas con estado `ok` | 140.620 |
+| Peticiones puntuables | 140.178 |
+| `complete` | true |
+| Public Index | 70,92 |
+| Raw Index | 77,51 |
+| Cobertura | 100% |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; como referencia orientativa para un modelo denso de ~27B parámetros, en FP16 requeriría aproximadamente 54 GB de VRAM, en cuantización de 8 bits unos 27 GB y en 4 bits unos 14-16 GB, aunque estas cifras son estimaciones genéricas y no están confirmadas para este modelo.
-- GPU recomendadas: no disponible; por tamaño, un modelo de 27B en FP16 encajaría en A100 80 GB o H100, y en cuantización 4 bits podría caber en RTX 4090 (24 GB) o RTX 3090.
-- Compatibilidad con GPU de consumo: no confirmada; probablemente viable solo con cuantización agresiva, a falta de datos oficiales.
-- Opciones de despliegue: no disponible; se desconoce si los pesos están en safetensors, GGUF u otro formato, lo que condiciona el uso de vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM: al menos 80 GB en una única GPU NVIDIA para la inferencia documentada en bfloat16.
+- GPU recomendadas: A100 80 GB, H100 80 GB u otras con 80 GB o más; el entrenamiento se realizó en 8 GPU A800.
+- GPU de consumo: no cabe en GPU de consumo según los requisitos declarados (80 GB mínimo).
+- Entorno: Linux, Python 3.12, Git y Hugging Face CLI; entorno CUDA compatible con vLLM 0.31.0.
+- Despliegue: paquete de inferencia incluido en el repo (`inference[vllm]`), script `serve_if_decision.sh` que activa el plugin de prompt bidireccional, desactiva prefix caching y chunked prefill, y expone SystemOne en el puerto local 18080 (vLLM en 18081). No se documenta soporte para llama.cpp u Ollama.
+- Disco: aproximadamente 60 GB libres para la descarga.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría, y el propio modelo carece de datos técnicos que permitan una comparación rigurosa.
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| IF-decision-27b | 27,36 B | no disponible | Decisión estructurada (2-26 opciones por pasada) | apache-2.0 | Hugging Face, revisión inmutable |
+| Qwen/Qwen3.8-27B (base) | 27 B (aprox.) | no disponible | Generación de texto multimodal | no disponible en la información | Hugging Face |
+| Alternativas de decisión estructurada | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento comparables de otros modelos de decisión estructurada en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card no describe arquitectura, entrenamiento, datos ni evaluación, lo que impide valorar su calidad y adecuación.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento ni el proceso de alineación, no es posible evaluar sesgos de género, raza, idioma o dominio.
-- Riesgo de alucinación no evaluado: no hay información sobre técnicas de mitigación ni resultados de evaluaciones de veracidad.
-- Idiomas y contexto desconocidos: no se puede garantizar soporte multilingüe ni una ventana de contexto concreta.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo, al no existir garantías ni documentación técnica.
-- Repositorio sin tracción: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de que haya sido validado por la comunidad.
-- Fecha de creación futura respecto a la información habitual de referencia: conviene verificar la integridad y procedencia del repositorio antes de descargar los pesos.
-- No apto para producción sin caracterización previa: cualquier despliegue real requiere evaluaciones propias de calidad, latencia, seguridad y cumplimiento.
+- La generación causal de chat ordinaria no es equivalente a la ruta de decisión; usar el modelo fuera de `/v1/systemone` produce resultados no válidos para la tarea prevista.
+- Requiere el plugin de prompt bidireccional y desactivar prefix caching y chunked prefill; configuraciones distintas pueden alterar los resultados.
+- Una pasada solo cubre de 2 a 26 opciones; por encima se aplica la estrategia de grupos, con asignación fija de masa (0,999 a finalistas, 0,001 a no finalistas) que puede infravalorar opciones descartadas en primera ronda.
+- Los resultados publicados corresponden a la suite pública Text Public 0.3, no a la suite privada Full; no deben interpretarse como una puntuación completa.
+- El modelo está orientado a decisión estructurada; no se documentan capacidades de tool calling, agentes ni razonamiento multi-paso.
+- Idiomas soportados no disponibles; no se garantiza un comportamiento multilingüe.
+- Riesgo de sesgo y alucinación no evaluado en la información disponible; los datos de entrenamiento son recopilados, reconstruidos y generados, con licencias de origen aplicables.
+- Licencia apache-2.0 para el artefacto, pero las licencias de los datos de origen siguen siendo controlantes; revisar `LICENSE` y `NOTICE` del paquete de inferencia para la atribución a StartLux-Decision.
+- El modelo tiene 132 descargas y 0 likes en el momento de la consulta; se recomienda fijar la revisión inmutable `eea6f72d588183d53fdf6cd312cf356e72e7f9eb` para reproducibilidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/peng12345/IF-decision-27b
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/peng12345/IF-decision-27b
+- Revisión inmutable probada: https://huggingface.co/peng12345/IF-decision-27b/tree/eea6f72d588183d53fdf6cd312cf356e72e7f9eb
+- Resultados públicos (dataset): https://huggingface.co/datasets/peng12345/decision-index-results/tree/81cb8444d7480f47b4ec7e6a9f71b9e1da419d3c/runs/IF-decision-27b-v1-text-public-0.3-28ef925de8
+- Código de inferencia exacto: https://github.com/wuyu112/IF-decision-inference/tree/e5598568c8aace2c59088a29c5a8318743820ccf
+- Test de reproducción: https://github.com/wuyu112/IF-decision-inference/blob/e5598568c8aace2c59088a29c5a8318743820ccf/tests/reproduce_request.py
+- Inspiración del diseño (StartLux-Decision): https://github.com/StartLuxLabs/StartLux-Decision
+- Modelo base referenciado: https://huggingface.co/Qwen/Qwen3.8-27B

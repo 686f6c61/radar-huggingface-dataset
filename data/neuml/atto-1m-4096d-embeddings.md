@@ -2,59 +2,59 @@
 
 ## Resumen
 
-Atto-1m-4096d-embeddings es un modelo de embeddings de frases desarrollado por NeuML, parte de la familia Atto de modelos contextuales compactos disenados para representacion linguistica con eficiencia de parametros. Este modelo concreto parte del checkpoint base NeuML/atto-1m-4096d y se ha afinado con la libreria sentence-transformers para tareas de similitud semantica y extraccion de caracteristicas. Con aproximadamente 1,59 millones de parametros y una dimension de embedding de 4096, se posiciona como una alternativa ultraligera a modelos densos clasicos como all-MiniLM-L6-v2 (23M parametros, 384 dimensiones).
+Atto 1m 4096d embeddings es un modelo de representación de frases (sentence embeddings) desarrollado por NeuML, perteneciente a la familia Atto de modelos contextuales compactos diseñados para el aprendizaje de representaciones lingüísticas con eficiencia de parámetros. Se trata de un fine-tuning con sentence-transformers del modelo base NeuML/atto-1m-4096d, orientado a tareas de similitud semántica, búsqueda semántica y recuperación aumentada por generación (RAG).
 
-El modelo resuelve el problema de generar representaciones vectoriales de alta dimension con un coste computacional y de almacenamiento minimo, lo que resulta relevante para sistemas de busqueda semantica, recuperacion aumentada por generacion (RAG) y construccion de bases de datos de embeddings a gran escala. Su vocabulario reducido de 4096 tokens y su arquitectura compacta lo hacen especialmente atractivo para despliegues en entornos con recursos limitados o para indexar corpus muy grandes donde el coste por vector importa.
+El modelo resuelve el problema de generar embeddings de alta dimensionalidad (4096 dimensiones) con un coste computacional y de almacenamiento muy reducido: apenas 1,59 millones de parámetros totales. Esto lo hace especialmente atractivo para entornos con recursos limitados, despliegues en CPU o escenarios donde se necesita indexar grandes volúmenes de documentos sin incurrir en los costes de modelos densos de cientos de millones de parámetros.
 
-La relevancia actual del modelo radica en la tendencia hacia embeddings eficientes: aunque su rendimiento en BEIR es inferior al de modelos mas grandes, su relacion tamano-rendimiento permite construir indices densos con una huella de memoria muy reducida, lo que facilita su integracion en pipelines de recuperacion de informacion en produccion.
+Su relevancia radica en la relación entre rendimiento y tamaño: con un vocabulario de 4K tokens y 4096 dimensiones de salida, alcanza puntuaciones medias de ndcg@10 de 0,4561 en el subconjunto de BEIR evaluado, superando a alternativas de tamaño similar y acercándose a modelos mucho más grandes. La licencia Apache 2.0 facilita su adopción comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | AttoModel (transformer contextual compacto) con pooling maximo |
-| Parametros totales | 1.590.912 (aprox. 1,59M) |
+| Arquitectura | AttoModel (transformer contextual compacto) con capa de pooling max |
+| Parametros totales | 1.590.912 (aproximadamente 1,59 M) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, fp16 durante entrenamiento) |
+| Idiomas soportados | en (inglés) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Dimension de embedding | 4096 |
-| Vocabulario | 4096 tokens |
-| Pooling | max pooling |
-| Prefijos de prompt | `query: ` / `document: ` |
+| Dimension de embeddings | 4096 |
+| Vocabulario | 4K tokens |
+| Pooling | max, con include_prompt=True |
+| Prompts | query: / document: |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de tipo transformer contextual denominada AttoModel, con un codificador que produce `last_hidden_state` a partir de las representaciones de tokens, seguido de una capa de pooling de tipo maximo que genera un vector de 4096 dimensiones. La configuracion completa se expone como un `SentenceTransformer` con dos modulos: el transformer de extraccion de caracteristicas y el pooling. El vocabulario es de 4096 tokens, lo que reduce drasticamente el tamano de la matriz de embeddings respecto a modelos con vocabularios de 30K o 50K tokens.
+El modelo sigue una arquitectura SentenceTransformer compuesta por dos módulos: un transformer de extracción de características (AttoModel) que produce el last_hidden_state, y una capa de pooling de tipo max que proyecta a un vector de 4096 dimensiones. El vocabulario es de 4K tokens, deliberadamente reducido para minimizar el tamaño del modelo y el coste de tokenización. La arquitectura Atto está pensada para el aprendizaje de representaciones con eficiencia de parámetros, priorizando la dimensionalidad de salida sobre el número de parámetros internos.
 
-El entrenamiento se realizo con sentence-transformers usando los siguientes hiperparametros: batch size de 128 por dispositivo, 25 epocas, learning rate de 0,003, 1000 pasos de warmup, weight decay de 0,01, precision fp16 y 20 workers de carga de datos. Se emplearon prefijos de prompt diferenciados para consultas (`query: `) y documentos (`document: `), practica habitual en modelos de recuperacion densa para separar los espacios de representacion. No se detalla en la informacion disponible la composicion exacta del dataset de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO, aunque por la naturaleza del modelo (embeddings) cabe esperar entrenamiento contrastivo supervisado, si bien este extremo no se confirma en la documentacion proporcionada.
+El entrenamiento se realizó con sentence-transformers durante 25 épocas, con un batch size de 128 por dispositivo, learning rate de 0,003, weight decay de 0,01, 1000 pasos de warmup y precisión fp16. Se emplearon prompts diferenciados para consultas (`query: `) y documentos (`document: `), lo que permite optimizar la asimetría entre la representación de la consulta y la del documento en tareas de recuperación. No se dispone de información sobre la composición exacta del dataset de entrenamiento ni sobre el número de tokens utilizados.
 
 ## Capacidades
 
-- Generacion de embeddings de frases para similitud semantica y recuperacion de informacion.
-- Extraccion de caracteristicas contextuales a nivel de token y de secuencia.
-- Busqueda semantica densa mediante integracion con txtai y sentence-transformers.
-- Soporte como fuente de conocimiento para pipelines de RAG.
-- Representaciones de alta dimension (4096) con un numero muy reducido de parametros.
-- Soporte de prefijos de prompt para distinguir consultas y documentos.
-- Capacidades multilingues: limitadas al ingles (unico idioma declarado).
-- No soporta tool calling, agentes ni modos de razonamiento explicito (no es un modelo generativo).
+- Generación de embeddings de frases para similitud semántica y búsqueda semántica.
+- Extracción de características (feature-extraction) a partir de texto en inglés.
+- Recuperación de información densa (dense retrieval) para pipelines de RAG.
+- Indexación de documentos en bases de datos vectoriales mediante txtai.
+- Integración con sentence-transformers para codificación por lotes.
+- Soporte de prompts asimétricos query/document para mejorar la recuperación.
+- No soporta tool calling, agentes, visión, audio ni generación de texto.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Busqueda semantica en corpus grandes: el modelo genera vectores de 4096 dimensiones con solo 1,59M de parametros, lo que permite indexar millones de documentos con un coste de almacenamiento y computo muy bajo en comparacion con modelos densos de mayor tamano.
-- Recuperacion aumentada por generacion (RAG): se puede usar como recuperador ligero en pipelines donde el modelo generador es el componente costoso y se necesita minimizar la latencia y memoria del paso de retrieval.
-- Deduplicacion y clustering de documentos: la similitud coseno entre embeddings permite agrupar documentos semanticamente cercanos en tareas de curaduria de datos o eliminacion de duplicados.
-- Clasificacion de texto por similitud: comparando la representacion de un texto con prototipos de cada clase, sin necesidad de entrenar un clasificador dedicado.
-- Despliegue en entornos con recursos limitados: al ocupar menos de 2M de parametros, cabe en CPU y en dispositivos de borde, lo que facilita la inferencia en tiempo real sin GPU.
-- Filtrado previo en sistemas de recomendacion o motores de busqueda: primera etapa de recuperacion de candidatos antes de un re-ranking con un modelo mas costoso.
-- Indexacion masiva en bases vectoriales: la dimension de 4096 ofrece alta capacidad expresiva, aunque conviene valorar el coste de almacenamiento frente a dimensiones menores (384 o 768) en funcion del presupuesto.
+- Búsqueda semántica en corpus documentales: el modelo permite indexar documentos y ejecutar consultas en lenguaje natural, devolviendo los pasajes más relevantes gracias a sus embeddings de 4096 dimensiones y su pooling max, con un coste de almacenamiento muy bajo por vector.
+- Recuperación aumentada por generación (RAG): se puede usar como recuperador en pipelines RAG, alimentando a un LLM generador con los documentos más relevantes recuperados por similitud semántica, gracias a su integración nativa con txtai.
+- Deduplicación y clustering de textos: los embeddings permiten agrupar documentos o frases similares mediante distancia coseno, útil para limpieza de datasets o organización de contenidos.
+- Sistemas de recomendación de contenido: al codificar ítems y perfiles de usuario en el mismo espacio vectorial, se pueden generar recomendaciones por similitud semántica con un modelo de apenas 1,59 M de parámetros.
+- Clasificación de textos por similitud: comparar la representación de un texto con representaciones de referencia de cada categoría permite clasificar sin entrenar un clasificador dedicado.
+- Despliegue en entornos con recursos limitados: al caber en CPU y ocupar menos de 1 GB en disco, es adecuado para edge computing, funciones serverless o contenedores ligeros donde modelos de 100 M o más parámetros no son viables.
+- Moderación de contenido o filtrado por similitud: comparar mensajes entrantes con un conjunto de ejemplos de referencia para detectar contenido similar a patrones conocidos.
 
 ## Benchmarks y rendimiento
 
-Resultados de una submuestra de BEIR (ndcg@10) reportados por el autor:
+Resultados de ndcg@10 en el subconjunto de BEIR (ArguAna, NFCorpus, SciFact) según la model card:
 
 | Modelo | Parametros | Dimensiones | Vocab | ArguAna | NFCorpus | SciFact | Media |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -74,43 +74,48 @@ Resultados de una submuestra de BEIR (ndcg@10) reportados por el autor:
 | atto-28m-8192d | 28M | 8192 | 30K | 0,5111 | 0,3461 | 0,6843 | 0,5138 |
 | DenseOn | 110M | 768 | 50K | 0,5408 | 0,3915 | 0,7591 | 0,5638 |
 
+El modelo evaluado obtiene una media de 0,4561, superando a atto-1m-2048d (0,4453) y a los modelos bert-hash, pero por debajo de all-MiniLM-L6-v2 (0,4802) y de las variantes atto de mayor tamaño con vocabulario de 30K.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 100 MB en fp16 para los pesos del modelo (1,59M parametros), mas el overhead de activaciones y tokenizador.
-- GPU recomendadas: cualquier GPU moderna sirve; el modelo no requiere GPU dedicada. Funciona correctamente en CPU.
-- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en dispositivos de borde y entornos sin acelerador.
-- Opciones de despliegue: sentence-transformers, txtai, transformers con `trust_remote_code=True`. No se documenta soporte nativo para vLLM, llama.cpp u Ollama (no es un modelo generativo).
-- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo se espera un throughput alto en CPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB incluso en fp32; en fp16 alrededor de 3,2 MB solo para pesos (1,59 M de parámetros), más overhead de activaciones y tokenizador.
+- GPU recomendadas: cualquier GPU moderna sirve; no requiere GPU dedicada. Funciona correctamente en CPU.
+- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en dispositivos de bajos recursos.
+- Opciones de despliegue: sentence-transformers, txtai, Hugging Face Transformers con trust_remote_code=True (requiere código personalizado por la arquitectura AttoModel), y potencialmente ONNX si se exporta.
+- Latencia y throughput: no se han publicado datos específicos; dado el tamaño, se espera un throughput muy alto y latencia de milisegundos en CPU para lotes pequeños.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dimensiones | Contexto | BEIR (media) | Licencia | Disponibilidad |
+| Modelo | Parametros | Dimensiones | Contexto | Media BEIR (ndcg@10) | Licencia | Disponibilidad |
 |---|---:|---:|---|---:|---|---|
-| atto-1m-4096d | 1,59M | 4096 | no disponible | 0,4561 | apache-2.0 | Hugging Face |
-| all-MiniLM-L6-v2 | 23M | 384 | 256 tokens (estandar) | 0,4802 | apache-2.0 | Hugging Face |
-| atto-28m-8192d | 28M | 8192 | no disponible | 0,5138 | apache-2.0 | Hugging Face |
+| **atto-1m-4096d** | 1,59M | 4096 | no disponible | 0,4561 | Apache 2.0 | Hugging Face |
+| atto-2m-8192d | 2M | 8192 | no disponible | 0,4707 | Apache 2.0 | Hugging Face |
+| all-MiniLM-L6-v2 | 23M | 384 | 256 tokens (aprox.) | 0,4802 | Apache 2.0 | Hugging Face |
+| atto-28m-8192d | 28M | 8192 | no disponible | 0,5138 | Apache 2.0 | Hugging Face |
 | DenseOn | 110M | 768 | no disponible | 0,5638 | no disponible | Hugging Face |
 
-El modelo ofrece un rendimiento en BEIR ligeramente inferior a all-MiniLM-L6-v2 (0,4561 frente a 0,4802) con un numero de parametros unas 14 veces menor, lo que lo hace competitivo en escenarios donde el coste computacional o de memoria es el factor limitante. Frente a atto-28m-8192d, este ultimo obtiene mejor puntuacion (0,5138) a costa de mas parametros y mayor dimension.
+El modelo destaca por ofrecer un rendimiento competitivo con un tamaño dos órdenes de magnitud menor que all-MiniLM-L6-v2, aunque este último sigue siendo superior en la media de BEIR. Frente a atto-2m-8192d, el modelo evaluado es ligeramente inferior en rendimiento pero más compacto. DenseOn, con 110 M de parámetros, supera claramente a todos los Atto en las métricas reportadas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan analisis de sesgo en la informacion disponible; al entrenarse presumiblemente con datos en ingles, puede heredar sesgos de ese corpus.
-- Riesgo de alucinacion: no aplica directamente al no ser un modelo generativo, pero los embeddings pueden producir similitudes espurias en dominios fuera de distribucion.
-- Limitaciones de contexto: la longitud maxima de contexto no se especifica en la documentacion; conviene validarla antes de usarlo con textos largos.
-- Limitaciones de idioma: solo se declara soporte para ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- Restricciones de licencia: licencia apache-2.0, permisiva para uso comercial, pero se recomienda revisar los terminos del modelo base y de los datos de entrenamiento (no detallados).
-- Caveat para produccion: requiere `trust_remote_code=True` debido a la arquitectura personalizada AttoModel, lo que implica ejecutar codigo del autor; auditar antes de desplegar en entornos sensibles.
-- El rendimiento en BEIR es modesto en terminos absolutos; para tareas de alta precision puede ser necesario un re-ranking con un modelo mayor.
-- El numero de descargas es 0 y el modelo es muy reciente (creado en noviembre de 2026), por lo que la validacion comunitaria es practicamente inexistente.
+- Solo soporta inglés; no está entrenado para otros idiomas, por lo que su uso en castellano u otras lenguas producirá representaciones de baja calidad.
+- Vocabulario muy reducido (4K tokens), lo que puede degradar la tokenización de términos poco frecuentes, nombres propios, jerga técnica o palabras fuera del vocabulario.
+- Riesgo de alucinación no aplica directamente al ser un modelo de embeddings, pero sí puede producir similitudes engañosas en dominios alejados de los datos de entrenamiento.
+- No se dispone de información sobre la composición del dataset de entrenamiento, lo que dificulta evaluar sesgos potenciales.
+- La longitud máxima de contexto no está documentada; se desconoce si trunca secuencias largas.
+- Requiere `trust_remote_code=True` para cargarse, ya que la arquitectura AttoModel es código personalizado; esto implica ejecutar código del autor del modelo.
+- El rendimiento en BEIR es inferior al de modelos más grandes como DenseOn o all-MiniLM-L6-v2, por lo que en aplicaciones de alta exigencia puede no ser suficiente.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, conviene verificar las dependencias de código personalizado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NeuML/atto-1m-4096d-embeddings
 - Modelo base: https://huggingface.co/NeuML/atto-1m-4096d
-- Articulo de presentacion de Atto: https://hf.co/blog/neuml/introducing-atto
+- Artículo "Introducing Atto": https://hf.co/blog/neuml/introducing-atto
 - Repositorio txtai: https://github.com/neuml/txtai
 - Script de benchmarks de txtai: https://github.com/neuml/txtai/blob/master/examples/benchmarks.py
-- Sentence-Transformers: https://www.SBERT.net
-- Modelo comparable all-MiniLM-L6-v2: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
-- Modelo comparable DenseOn: https://huggingface.co/lightonai/denseon
+- all-MiniLM-L6-v2: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+- DenseOn: https://huggingface.co/lightonai/denseon
+- Variante atto-1m-2048d: https://hf.co/neuml/atto-1m-2048d-embeddings
+- Variante atto-2m-8192d: https://hf.co/neuml/atto-2m-8192d-embeddings
+- Variante atto-28m-8192d: https://hf.co/neuml/atto-28m-8192d-embeddings

@@ -2,101 +2,97 @@
 
 ## Resumen
 
-mavis-ai/Gemma4-26B-MoE-Q5T es un derivado cuantizado del modelo multimodal Gemma 4 26B A4B de Google, publicado por mavis-ai. No es un fine-tune: se trata de una cuantización sin datos (data-free) del checkpoint oficial, sin entrenamiento de ningún tipo ni conjunto de calibración. El objetivo declarado es ejecutarlo localmente en Apple Silicon dentro de R.E.V.I.S., un sistema operativo cognitivo para IA multiagente en Mac.
+mavis-ai/Gemma4-26B-MoE-Q5T es una cuantización de tipo Q5T del modelo multimodal Gemma 4 26B A4B desarrollado por Google, publicada por el usuario mavis-ai para su uso en R.E.V.I.S., un sistema operativo cognitivo local para Mac orientado a IA multiagente. Se trata de un derivado cuantizado sin datos de calibración (data-free) del checkpoint oficial, sin ningún tipo de fine-tuning, redistribuido bajo licencia Apache 2.0.
 
-El modelo parte de una arquitectura MoE multimodal de 30 capas, tamaño oculto 2816, 128 expertos enrutados con 8 activos y una longitud de contexto de 262.144 tokens. La innovación principal es el formato Q5T: los expertos enrutados se almacenan como tensores codificados con trellis de 5 bits (K5) y el resto de pesos lineales en afín de 8 bits (N8), mientras que routers, normas, escalares y torre de visión se conservan en BF16. El paquete incluye además los drafters de decodificación especulativa MTP y DFlash.
+El modelo base es un transformer de mezcla de expertos (MoE) multimodal con 30 capas, tamaño oculto de 2816, 128 expertos enrutados con 8 activos y una longitud de contexto de 262144 tokens. Acepta texto, imágenes y vídeo como entrada. El repositorio contiene 10.794.915.406 parámetros en safetensors y ocupa 20,5 GB.
 
-La relevancia es doble. Por un lado, explora un esquema de cuantización poco habitual (trellis frente a afín convencional) sobre un MoE multimodal de contexto muy largo. Por otro, arrastra una limitación crítica: los expertos requieren kernels de decodificación trellis propios del motor de R.E.V.I.S., por lo que el modelo no funciona en mlx-lm, mlx-vlm, transformers ni vLLM, y la versión actual del motor todavía rechaza este build Q5T.
+La particularidad de esta build es que los expertos enrutados se almacenan como tensores con codificación trellis (formatos `.trellis`, `.suh`, `.svh`), lo que requiere un decodificador específico. Por ello no funciona en `mlx-lm`, `mlx-vlm`, `transformers` ni vLLM: solo se ejecuta en R.E.V.I.S. v1.3.4 o superior, cuyo motor de inferencia incorpora los kernels necesarios. Incluye además drafters de decodificación especulativa (MTP y DFlash) empaquetados junto al modelo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal sobre transformer; 30 capas, tamaño oculto 2816, 128 expertos enrutados con 8 activos, torre de visión y proyección multimodal |
-| Parametros totales | 10.794.915.406 (recuento reportado por los safetensors del repositorio); el modelo base se denomina 26B A4B |
-| Parametros activos | 4B (según la nomenclatura A4B del modelo base) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Q5T (expertos enrutados K5 trellis + denso N8 afín de 8 bits, grupo 64); routers, normas, escalares y visión en BF16; caché KV en 8 bits. La familia incluye también Q4T (K4/N6) y Q3T (K3/N6) |
+| Arquitectura | Transformer MoE multimodal (Gemma 4), 30 capas, hidden size 2816, 128 expertos enrutados con 8 activos |
+| Parámetros totales | 10.794.915.406 (safetensors); modelo base 26B A4B |
+| Parámetros activos | 4B (según denominación A4B del modelo base) |
+| Longitud de contexto | 262144 tokens |
+| Tipos de cuantización | Q5T: expertos enrutados K5 (trellis 5 bits) + denso N8 (8-bit affine, group size 64); routers y torre de visión en BF16; KV cache 8-bit en runtime |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (con enlace a la licencia de Gemma 4 de Google en la model card) |
-| Formato de pesos | safetensors (expertos en trellis-coded, resto afín); biblioteca declarada: trellis |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (core + 6 shards de expertos con codificación trellis); drafters en safetensors Q8 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Gemma 4 26B A4B, un MoE multimodal de 30 capas con tamaño oculto 2816, 128 expertos enrutados de los que se activan 8 por token, y una ventana de contexto de 262.144 tokens. Incluye torre de visión y proyección multimodal, lo que habilita la tarea image-text-to-text. Sobre este checkpoint se aplica una cuantización fija y sin datos: una anchura por clase de módulo, elegida por regla escrita y no por evaluación. No hubo calibración, Hessian rounding, matrices de importancia ni entrenamiento consciente de cuantización.
+El modelo base es un transformer de mezcla de expertos con 30 capas y 128 expertos enrutados de los que se activan 8 por token, con un tamaño oculto de 2816. La arquitectura es multimodal: incorpora una torre de visión y una proyección multimodal que se mantienen en BF16 en esta cuantización, y acepta texto, imágenes y vídeo como entrada.
 
-El formato Q5T combina dos esquemas. Los expertos enrutados se almacenan como códigos trellis en baldosas de 16x16 (5 bits por peso, libro de códigos MCG), con una rotación de Hadamard de 128 puntos y vectores de signo por canal (`suh`, `svh`); la anchura de experto 704 no es múltiplo de 128, por lo que se almacena con relleno hasta 768. El resto de pesos lineales (proyecciones de atención, MLP denso y embeddings de tokens, con la LM head atada a ellos) se cuantizan en afín de 8 bits con grupo 64 mediante `mx.quantize` con redondeo al más cercano. Los routers (`router.proj`, `router.scale`, `router.per_expert_scale`), las normas, los escalares de capa y la torre de visión con su proyección permanecen en BF16, porque la selección top-k de expertos es una decisión discontinua y no se cuantiza.
+Esta build no aplica entrenamiento de ningún tipo: es una cuantización data-free del checkpoint oficial `google/gemma-4-26B-A4B-it` (revisión `462a98a12e28e2cbcfccaf78fe41e3e50235e6ae`). La receta Q5T es fija y no depende de datos de evaluación: los expertos enrutados se codifican como trellis de 16x16 tiles con 5 bits por peso, codebook MCG, rotación Hadamard de 128 puntos y vectores de signo por canal; el resto de capas lineales (proyecciones de atención, MLP denso y embeddings, con LM head atado) se cuantizan a 8 bits affine con group size 64 mediante `mx.quantize`. Los routers, normas, escalares de capa y la torre de visión se conservan en BF16 porque la selección top-k de expertos es una decisión discontinua que no admite cuantización. No se empleó conjunto de calibración, redondeo Hessian, matriz de importancia ni quantización-aware training.
 
-El paquete se distribuye troceado: un fichero `model-core` de 3,70 GB con denso, atención, embeddings, routers y visión, y seis ficheros `model-experts` de 2,61 GB cada uno. Se incluyen tres drafters en 8 bits: el drafter MTP `Draft-Q8` (0,45 GB) con su `ProposalHead` (0,12 GB) y el drafter por bloques `DFlash-Q8` (0,50 GB), 1,11 GB en total, para decodificación especulativa.
+La build incluye drafters de decodificación especulativa: un drafter MTP `Draft-Q8` con su `ProposalHead` y un drafter de bloques `DFlash-Q8`, que suman 1,11 GB en total. El tokenizador es el publicado por Google más 70 piezas de etiquetas HTML (ids 168-237) procedentes del tokenizador SentencePiece de referencia, añadidas como tokens especiales desactivados.
 
 ## Capacidades
 
-- Generación de texto conversacional, según la etiqueta `conversational` del repositorio.
-- Comprensión de imagen y texto (pipeline `image-text-to-text`), apoyada en la torre de visión y la proyección multimodal, ambas conservadas en BF16.
-- Manejo de contexto largo: hasta 262.144 tokens, adecuado para documentos extensos o historiales de conversación amplios.
-- Enrutamiento MoE disperso: 128 expertos con 8 activos por token.
-- Decodificación especulativa integrada mediante dos drafters empaquetados (MTP con `ProposalHead` y DFlash por bloques).
-- Ejecución orientada a agentes: el modelo está pensado para funcionar dentro de R.E.V.I.S., descrito como sistema cognitivo multiagente local.
-- Soporte de tool calling / function calling: no disponible (no documentado en la información proporcionada).
-- Idiomas soportados: no disponible.
+- Generación de texto y razonamiento multimodal: acepta texto, imágenes y vídeo como entrada (pipeline image-text-to-text).
+- Procesamiento de imágenes y vídeo mediante torre de visión en BF16 y proyección multimodal.
+- Conversación multi-turno con contexto de hasta 262144 tokens.
+- Decodificación especulativa integrada mediante drafters MTP y DFlash, orientada a reducir latencia en Apple silicon.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: el modelo está diseñado para R.E.V.I.S., un sistema multiagente, aunque la model card no detalla capacidades específicas de agentes.
+- Capacidades multilingües: no disponible.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente multimodal local en Mac: el modelo puede procesar imágenes y texto sin salir del equipo, lo que encaja en escenarios con requisitos de privacidad donde no se admite enviar datos a la nube. Requiere el motor de R.E.V.I.S. por los kernels trellis.
-- Análisis de documentos largos: con 262.144 tokens de contexto se pueden ingerir manuales técnicos, expedientes o transcripciones extensas en una sola pasada, sin trocear y recomponer el contexto.
-- Comprensión de documentos escaneados: la torre de visión en BF16 permite interpretar capturas, diagramas o páginas escaneadas junto a instrucciones en texto.
-- Núcleo de razonamiento en un sistema multiagente: dentro de R.E.V.I.S. puede actuar como modelo principal mientras otros agentes delegan subtareas, aprovechando el contexto largo para mantener el estado compartido.
-- Aceleración por decodificación especulativa: los drafters MTP y DFlash-Q8 incluidos permiten proponer tokens y validarlos con el modelo grande, reduciendo el coste por token en inferencia local.
-- Investigación en cuantización: el formato K5 trellis con rotación de Hadamard y vectores de signo es un caso de estudio frente a la cuantización afín convencional, útil para comparar fidelidad de pesos en MoE.
-- Prototipado de aplicaciones visión-lenguaje en Apple Silicon: sirve para validar flujos image-text-to-text antes de migrar a despliegues en GPU, siempre que se asuma la dependencia del motor propietario.
-- Evaluación comparativa de builds Q3T/Q4T/Q5T: al compartir base y receta, permiten medir el compromiso entre tamaño y fidelidad de la distribución de salida.
+- Agentes locales en Mac: el modelo se ejecuta íntegramente en local dentro de R.E.V.I.S. v1.3.4 o superior, lo que permite construir flujos multiagente sin enviar datos a la nube, aprovechando la cuantización Q5T para ajustarse a la memoria unificada de Apple silicon.
+- Análisis de documentos con imágenes: gracias a la torre de visión y a los 262144 tokens de contexto, puede procesar capturas, diagramas o páginas escaneadas junto con texto largo en una sola pasada.
+- Asistentes conversacionales de contexto largo: la ventana de 262144 tokens permite mantener conversaciones multi-turno con historiales extensos o documentos de referencia completos sin truncar.
+- Procesamiento de vídeo para descripción y resumen: la entrada de vídeo del modelo base permite generar descripciones o extraer información de clips dentro de pipelines locales.
+- Inferencia de baja latencia en Apple silicon: los drafters MTP y DFlash empaquetados permiten decodificación especulativa, adecuada para aplicaciones interactivas donde la latencia percibida es crítica.
+- Investigación en cuantización trellis: el formato Q5T con expertos codificados en trellis y decodificador propio sirve como caso de estudio para evaluar técnicas de compresión data-free en modelos MoE multimodales.
+- Despliegue de un asistente multimodal privado: al no requerir conexión externa y distribuirse bajo Apache 2.0, encaja en entornos con requisitos de privacidad donde no se permite el envío de imágenes o texto a servicios de terceros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado los valores numéricos de los benchmarks en la información disponible. La model card describe la metodología de un experimento de distancia de distribución: divergencia KL de la distribución siguiente-token de cada build frente al modelo en BF16, medida en modo teacher-forced sobre 48 documentos y 18.040 posiciones puntuadas (WikiText-2, documentos técnicos y respuestas del propio modelo), con vocabulario completo y caché KV emulada en 8 bits. También se menciona la tasa de top-1 como proporción de posiciones en las que el token más probable del build coincide con el del modelo completo, pero el texto proporcionado se interrumpe antes de incluir las cifras.
+La model card indica que se publicarán comparativas con cuantización affine ordinaria tras una remedición, pero la información disponible está truncada y no incluye cifras concretas. Los números que se lleguen a publicar corresponden a arneses de investigación en GPU que decodifican los códigos de peso de esta familia, no al motor de R.E.V.I.S.
 
-Se indica además que las comparaciones con cuantización afín convencional se añadirán tras una remedición con builds estándar, y que no se reportan datos de velocidad. No se deben asumir cifras concretas de MMLU, HumanEval, GSM8K ni similares: no aparecen en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Tamaño de pesos: 19,36 GB en decimal (18,0 GiB), más 1,11 GB de drafters, según la model card. El repositorio ocupa 20,5 GB.
-- Caché KV en tiempo de ejecución: 8 bits, lo que reduce el coste de memoria del contexto largo, aunque con 262.144 tokens de ventana el consumo sigue siendo considerable.
-- Plataforma objetivo: Apple Silicon con memoria unificada. Los tags incluyen `apple-silicon` y el modelo está empaquetado para R.E.V.I.S.; no se documentan requisitos para GPU NVIDIA o AMD.
-- Memoria recomendada: no disponible de forma explícita. Por el tamaño de pesos, un Mac con 24 GB o 32 GB de memoria unificada sería el mínimo razonable para cargar pesos y drafters con margen para la caché KV.
-- GPU compatibles: no disponible. El modelo no ejecuta actualmente en mlx-lm, mlx-vlm, transformers ni vLLM, por lo que no hay una ruta soportada en A100, H100 o RTX 4090.
-- Opciones de despliegue: únicamente el motor de inferencia de R.E.V.I.S., que aporta los kernels de decodificación trellis. La versión actual del motor carga los builds Q4T y Q3T y rechaza este Q5T en tiempo de carga.
-- Latencia y throughput: no disponibles. La model card indica explícitamente que no se reporta velocidad.
+- VRAM/memoria estimada: los pesos ocupan 19,36 GB decimales (18,0 GiB); los drafters añaden 1,11 GB. Con KV cache de 8 bits en runtime, el consumo total supera los 20 GB, por lo que se requiere memoria unificada de al menos 24 GB y preferiblemente 32 GB o más para contextos largos.
+- GPU recomendadas: el modelo está diseñado para Apple silicon (memoria unificada); no se documenta soporte para A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: no se especifica; el formato trellis solo se decodifica en el motor de R.E.V.I.S., por lo que las GPU consumer convencionales no son una vía soportada.
+- Opciones de despliegue: exclusivamente R.E.V.I.S. v1.3.4 o superior. No es compatible con vLLM, llama.cpp, Ollama, TGI, `transformers`, `mlx-lm` ni `mlx-vlm`.
+- Latencia y throughput: no disponibles. La presencia de drafters de decodificación especulativa sugiere un enfoque en reducir latencia, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / contexto | Cuantizacion | Licencia | Ejecucion |
-|---|---|---|---|---|
-| Gemma4-26B-MoE-Q5T (este) | Base 26B A4B / 262.144 tokens | K5 expertos + N8 denso, routers y visión BF16 | apache-2.0 | Solo motor R.E.V.I.S.; aún no soportado por la versión actual |
-| Gemma4-26B-MoE-Q4T | Base 26B A4B / 262.144 tokens | K4 expertos + N6 denso | apache-2.0 (misma familia) | Motor R.E.V.I.S. desde v1.3.0 |
-| Gemma4-26B-MoE-Q3T | Base 26B A4B / 262.144 tokens | K3 expertos + N6 denso | apache-2.0 (misma familia) | Motor R.E.V.I.S. |
-| google/gemma-4-26B-A4B-it (base) | 26B A4B / 262.144 tokens | BF16 | Licencia Gemma 4 de Google | Ecosistema estándar según el autor del modelo base |
+| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| mavis-ai/Gemma4-26B-MoE-Q5T | 10,79B en safetensors (base 26B A4B) | 262144 | Texto, imagen, vídeo | Apache 2.0 | Solo R.E.V.I.S. v1.3.4+ |
+| google/gemma-4-26B-A4B-it (base) | 26B A4B | 262144 | Texto, imagen, vídeo | Apache 2.0 (licencia Gemma 4) | `transformers`, ecosistema estándar |
+| Formatos Q4T / Q3T de la misma familia | Según formato | 262144 | Texto, imagen, vídeo | Apache 2.0 | Solo R.E.V.I.S. v1.3.4+ |
 
-No se dispone de comparaciones con otras familias de modelos de tamaño o tarea similares en la información proporcionada.
+La comparativa con alternativas de otros fabricantes no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad rota con el ecosistema estándar: los expertos en formato trellis requieren un cálculo de decodificación específico y el modelo no funciona en mlx-lm, mlx-vlm, transformers ni vLLM.
-- El propio motor R.E.V.I.S. todavía no soporta este build: carga Q4T y Q3T, pero rechaza el Q5T en tiempo de carga. A fecha de la model card, el modelo no es ejecutable con la herramienta para la que fue creado.
-- Cuantización sin calibración: no se usó conjunto de calibración, Hessian rounding, matriz de importancia ni entrenamiento consciente de cuantización, lo que puede degradar la fidelidad en dominios alejados del uso previsto.
-- Riesgo de alucinación: inherente a un modelo generativo multimodal; la cuantización puede agravarlo en tareas sensibles a la precisión, aunque no hay mediciones publicadas al respecto en la información disponible.
-- Idiomas soportados: no disponibles. No se puede garantizar un rendimiento multilingüe concreto.
-- Licencia: la model card declara apache-2.0 y a la vez enlaza la licencia de Gemma 4 de Google. Conviene verificar las condiciones reales de uso comercial antes de desplegar, dado que los derechos del modelo subyacente permanecen en sus autores originales.
-- Validación escasa: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay señal de uso en producción.
-- Formato dependiente de un motor propietario: el decodificador trellis y sus kernels forman parte del motor de R.E.V.I.S., lo que crea dependencia de un proveedor concreto.
-- Relleno de tensores: la anchura de experto 704 se almacena rellenada a 768, un detalle a tener en cuenta al auditar el tamaño real de los pesos.
-- Cifras de benchmark ausentes: no hay resultados numéricos publicados en la información disponible, así que no se puede comparar la pérdida de calidad frente a BF16 ni frente a cuantización afín.
+- Compatibilidad restringida: los expertos en trellis requieren kernels específicos; el modelo no funciona en `mlx-lm`, `mlx-vlm`, `transformers` ni vLLM, lo que limita su portabilidad y lo ata al motor de R.E.V.I.S.
+- Dependencia de un runtime propietario: el motor de inferencia que decodifica el formato trellis forma parte de R.E.V.I.S., un producto de mavis-ai, lo que condiciona el mantenimiento y la reproducibilidad a largo plazo.
+- Verificación de forward incompleta: el manifiesto del conversor registra `runtime_forward_verified: false`; la conversión verificó los pesos efectivos, no una pasada forward completa en el motor.
+- Cuantización data-free: al no usar calibración, la degradación respecto a BF16 no está caracterizada en la información disponible, y las comparativas con cuantización affine están pendientes de remedición.
+- Riesgo de alucinación: no cuantificado en la información disponible, pero aplicable a cualquier modelo generativo multimodal; conviene validar salidas en producción.
+- Sesgos: no documentados en la información proporcionada.
+- Idiomas: no se especifica la cobertura lingüística; no asumir soporte multilingüe sin verificación.
+- Licencia: se redistribuye bajo Apache 2.0, pero el modelo base remite a la licencia de Gemma 4 de Google (`license_link`); conviene revisar los términos del modelo original para uso comercial.
+- Tokenizador modificado: se añadieron 70 piezas de etiquetas HTML al tokenizador publicado, lo que altera la tokenización respecto al original para esos fragmentos.
+- Advertencia de titularidad: mavis-ai declara no tener derechos sobre el modelo; todos los derechos del modelo subyacente pertenecen a sus autores originales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mavis-ai/Gemma4-26B-MoE-Q5T
+- Hugging Face: https://huggingface.co/mavis-ai/Gemma4-26B-MoE-Q5T
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Sitio oficial de R.E.V.I.S.: https://mavis-ai.co.jp/revis/
-- Actualizaciones en X: https://x.com/mavis_ai_jp
-- Licencia enlazada en la model card: https://ai.google.dev/gemma/docs/gemma_4_license
-- Referencias arXiv citadas en los tags: arxiv:2602.06036 y arxiv:2607.02770 (sin contexto adicional en la información disponible)
-- Los resultados de búsqueda web obtenidos no contienen enlaces relevantes sobre este modelo: apuntan a empresas de ferretería, material fotovoltaico y neumáticos, y a un personaje de ficción, por lo que se descartan.
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Web oficial de R.E.V.I.S.: https://mavis-ai.co.jp/revis/
+- X de mavis-ai: https://x.com/mavis_ai_jp
+- Paper referenciado (arXiv:2602.06036): no disponible como enlace directo en la información proporcionada
+- Paper referenciado (arXiv:2607.02770): no disponible como enlace directo en la información proporcionada

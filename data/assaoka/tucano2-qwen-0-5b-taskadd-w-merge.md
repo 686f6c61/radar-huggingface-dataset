@@ -2,90 +2,111 @@
 
 ## Resumen
 
-Tucano2-qwen-0.5B-TaskAdd-W-Merge es un modelo de lenguaje de 490.799.104 parámetros (aproximadamente 0,5 mil millones) obtenido mediante la fusión de varios modelos derivados de la familia Tucano2, que a su vez parte de Qwen. Lo desarrolla el usuario Assaoka y se publica en Hugging Face bajo la librería transformers. El modelo no ha sido entrenado desde cero: es el resultado de aplicar la técnica de fusión TIES (Trim, Elect Sign & Merge) sobre un modelo base Tucano2-qwen-0.5B-Instruct y cinco modelos especializados en tareas concretas.
+Tucano2-qwen-0.5B-TaskAdd-W-Merge es un modelo de lenguaje pequeno (SLM) de aproximadamente 490 millones de parametros, desarrollado por Assaoka como parte de un estudio academico presentado en ENIAC 2026. Se trata de un checkpoint resultante de la fusion por TIES-Merging de cinco modelos especializados, todos ellos derivados de la familia Tucano2 basada en Qwen3, y esta orientado especificamente a tareas de analisis de sentimiento y clasificacion de emociones en portugues de Brasil.
 
-El objetivo declarado por el autor, a partir de los nombres de los modelos fusionados, es combinar capacidades de clasificación y análisis de texto: emociones (GoEmotions, BRIGHTER), análisis de sentimiento financiero (FinBERT), clasificación de frases (Phrasebank) y una tarea adicional denominada ReLiSA. La fusión busca agregar estas habilidades de "task-adding" sobre el modelo instructivo base sin reentrenar, un enfoque habitual para consolidar especialistas en un único checkpoint.
+El modelo no es un modelo generativo de proposito general, sino un artefacto de investigacion que demuestra como la fusion de modelos (model merging) puede consolidar multiples tareas especializadas en un unico conjunto de pesos sin necesidad de reentrenamiento conjunto. Resuelve el problema de mantener cinco clasificadores de sentimiento y emociones en produccion mediante un solo modelo multi-tarea, reduciendo costes de despliegue e inferencia.
 
-Es relevante ahora porque ilustra una práctica extendida en el ecosistema open source: construir modelos pequeños y especializados mediante mergekit en lugar de entrenar, lo que reduce costes y permite reutilizar especialistas existentes. No obstante, la información publicada es muy escasa: no hay datos de benchmarks, licencia explícita ni lista de idiomas, y el número de descargas y likes es cero, lo que indica que se trata de un experimento reciente y sin validación comunitaria.
+Su relevancia actual radica en que forma parte del estudio "United Experts: Efficient Multi-Task Sentiment Analysis in Portuguese via Model Merging", que explora tecnicas de fusion con pesos balanceados e iterativos. La arquitectura subyacente es un transformer decoder-only de la familia Qwen3, con un tamano de contexto no especificado en la informacion disponible, y licencia Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3, según tag `qwen3`) |
-| Parámetros totales | 490.799.104 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only (familia Qwen3) |
+| Parametros totales | 490.799.104 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en float16 según configuración del merge) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Portugues (PT-BR) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una fusión, no un entrenamiento. La arquitectura subyacente es un transformer de la familia Qwen3 con unos 0,5 mil millones de parámetros, heredada del modelo base Tucano2-qwen-0.5B-Instruct. La fusión se realizó con mergekit usando el método TIES, que recorta los parámetros menos relevantes de cada modelo fuente, resuelve los conflictos de signo entre ellos y combina los pesos de forma normalizada. La configuración usa `normalize: true` e `int8_mask: true`, con dtype float16.
+El modelo es el resultado de un proceso de fusion TIES-Merging aplicado sobre cinco checkpoints especializados: Tucano2-qwen-0.5B-GoEmotions, Tucano2-qwen-0.5B-TaskAdd-Brighter, Tucano2-qwen-0.5B-TaskAdd-W-ReLiSA, Tucano2-qwen-0.5B-TaskAdd-W-Phrasebank y Tucano2-qwen-0.5B-TaskAdd-W-FinBERT. La fusion se realizo en el paso 6 del pipeline "Balanced-Weight Iterative Task-Addition", con una ponderacion de 0.50 para el checkpoint FinBERT y 0.125 para cada uno de los cuatro anteriores, con una densidad de 0.50 en el algoritmo TIES.
 
-Los cinco modelos fusionados son Tucano2-qwen-0.5b-GoEmotions, Tucano2-qwen-0.5b-GoEmotions-BRIGHTER, Tucano2-qwen-0.5b-Merge2-ReLiSA, Tucano2-qwen-0.5b-Merge3-Phrasebank y Tucano2-qwen-0.5b-Merge4-FinBERT. Cuatro de ellos reciben un peso de 0,1 y densidad 0,5; el modelo derivado de FinBERT recibe un peso de 0,6 y densidad 0,5. No se dispone de información sobre los datos de entrenamiento originales, el número de tokens, ni si hubo RLHF o DPO en las etapas previas. Tampoco se documenta ninguna innovación técnica adicional más allá del propio proceso de fusión.
+Los datos de entrenamiento subyacentes provienen de cinco conjuntos en portugues: ReLi-SA (resenas de libros), BRIGHTER ptbr (6 emociones multi-etiqueta), Sentiments-FinBERT-PT-BR (noticias financieras), Financial Phrasebank PT-BR (Kaggle) y GoEmotions PT-BR (28 emociones, con un 50% de split aleatorio de entrenamiento). No se especifica el numero total de tokens de entrenamiento ni si hubo fases de RLHF o DPO. La innovacion tecnica principal es el propio metodo de fusion iterativa con pesos balanceados, que permite anadir tareas progresivamente sin degradar las anteriores.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada del modelo base instructivo Qwen3.
-- Clasificación y detección de emociones, por la incorporación de los especialistas GoEmotions y BRIGHTER.
-- Análisis de sentimiento en el dominio financiero, por la fusión con el derivado de FinBERT (con peso dominante de 0,6).
-- Clasificación de frases y tareas relacionadas, por el especialista Phrasebank.
-- Capacidad adicional de la tarea ReLiSA, según la nomenclatura del autor; su naturaleza concreta no está documentada.
-- Soporte de tool calling y function calling: no disponible en la información publicada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información publicada.
-- Capacidades multilingües: no disponible; no se declara lista de idiomas.
-- Modo thinking, visión o audio: no disponible.
+- Clasificacion de sentimiento en portugues de Brasil (positivo, negativo, neutro) en dominios como resenas de libros, noticias financieras y frases financieras.
+- Clasificacion de emociones multi-etiqueta: 6 categorias en BRIGHTER y 28 categorias en GoEmotions PT-BR.
+- Generacion de texto basica heredada del modelo base Qwen3, aunque el ajuste esta orientado a clasificacion.
+- Inferencia con decodificacion guiada (guided decoding) mediante vLLM y Pydantic, segun la metodologia de evaluacion del autor.
+- Capacidad multi-tarea: un unico modelo cubre cinco tareas de clasificacion que originalmente requerian cinco checkpoints separados.
+- Soporte de tool calling / function calling: no disponible.
+- Capacidades de agente y razonamiento multi-paso: no disponibles.
+- Capacidades multilingues: limitadas al portugues (PT-BR) segun la model card.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Análisis de sentimiento en reseñas financieras: el peso dominante del especialista derivado de FinBERT permite clasificar opiniones de usuarios sobre productos financieros o noticias de mercado, aprovechando la fusión para tareas de polarity detection en textos económicos.
-- Moderación de comunidades y detección de emociones: la incorporación de GoEmotions y BRIGHTER permite etiquetar comentarios según categorías emocionales, útil en foros o redes sociales para priorizar revisiones humanas.
-- Clasificación de frases en pipelines de NLP: el especialista Phrasebank aporta capacidad para tareas de clasificación textual genérica, que puede integrarse en flujos de etiquetado automático de documentos.
-- Prototipado rápido de asistentes conversacionales: al partir de un modelo instructivo de 0,5B, cabe en hardware modesto y sirve para validar interfaces de chat antes de migrar a modelos mayores.
-- Experimentación académica con técnicas de fusión: el modelo es un caso de estudio reproducible de TIES con mergekit, útil para investigar cómo interactúan especialistas de distintas tareas al fusionarse.
-- Despliegue en entornos con recursos limitados: con 490 millones de parámetros y pesos en float16, puede ejecutarse en GPU de consumo para tareas de inferencia de baja latencia en local.
-- Filtrado previo en pipelines de datos: puede usarse como clasificador ligero para descartar o etiquetar grandes volúmenes de texto antes de pasarlos a un modelo mayor.
+- Moderacion de comunidades en portugues: el modelo puede clasificar emociones en comentarios de usuarios (alegria, tristeza, ira, etc.) gracias a su entrenamiento en GoEmotions PT-BR, lo que permite priorizar revisiones humanas en funcion de la intensidad emocional detectada.
+- Analisis de sentimiento de resenas de productos o libros: entrenado especificamente en ReLi-SA, puede procesar resenas en portugues para extraer polaridad y alimentar dashboards de reputacion online.
+- Monitorizacion de sentimiento financiero: su ajuste sobre Sentiments-FinBERT-PT-BR y Financial Phrasebank PT-BR lo hace adecuado para procesar noticias economicas en portugues y generar senales de sentimiento de mercado.
+- Enrutamiento de tickets de soporte: clasificando la emocion del mensaje entrante, el modelo permite derivar casos de frustracion o enfado a agentes especializados, con un coste de inferencia muy bajo por su tamano reducido.
+- Investigacion academica en fusion de modelos: sirve como punto de partida reproducible para experimentos de model merging en tareas de NLP en portugues, dado que el pipeline completo esta documentado en el paper ENIAC 2026.
+- Preprocesamiento en pipelines de NLP: puede actuar como clasificador ligero en etapas previas a un LLM mayor, etiquetando grandes volumenes de texto en portugues con requisitos minimos de hardware.
+- Despliegue en entornos con recursos limitados: al tener menos de 500 millones de parametros, es viable en CPU o GPUs de gama baja para clasificacion por lotes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados declarados por el autor (no verificados de forma independiente), evaluados con decodificacion guiada via vLLM y Pydantic:
+
+| Tarea | Dataset | Metrica | Valor |
+|---|---|---|---|
+| Analisis de sentimiento | ReLi-SA | Macro F1 | 48.26 |
+| Clasificacion de emociones | BRIGHTER (ptbr) | Macro F1 | 42.55 |
+| Analisis de sentimiento | Sentiments-FinBERT-PT-BR | Macro F1 | 86.07 |
+| Analisis de sentimiento | Financial Phrasebank PT-BR | Macro F1 | 80.87 |
+| Clasificacion de emociones | GoEmotions PT-BR | Macro F1 | 24.94 |
+
+No se han publicado en la informacion disponible resultados comparativos con el baseline zero-shot ni con el baseline Joint multi-task SFT, aunque la model card menciona que existen en la tabla completa del paper.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en float16, los 490,8 millones de parámetros ocupan aproximadamente 1 GB de pesos; con overhead de activaciones y caché KV, se estima un uso de entre 1,5 y 3 GB según longitud de contexto y batch.
-- En cuantización de 8 bits, el peso se reduce a unos 0,5 GB; en 4 bits, a unos 0,25 GB, aunque no se han publicado versiones cuantizadas oficiales.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para float16; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son sobradamente suficientes.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna de consumo con 4 GB o más de VRAM.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`) y endpoints compatibles; también es compatible con llama.cpp u Ollama si se generan pesos GGUF, aunque no se publican en el repositorio.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en FP16: aproximadamente 1 GB para los 490 millones de parametros.
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 0.5 GB; en 4 bits, en torno a 0.3 GB (estimaciones teoricas, no confirmadas por el autor).
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente, incluidas RTX 3060, RTX 4060, RTX 4090; tambien cabe en GPUs de datacenter como A100 o H100 sin aprovechar su capacidad.
+- Cabe holgadamente en GPU consumer e incluso en CPU para inferencia por lotes.
+- Opciones de despliegue: transformers (libreria declarada), vLLM (usado por el autor para la evaluacion con decodificacion guiada), text-generation-inference (tag presente). Compatible con endpoints de Hugging Face.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Tucano2-qwen-0.5B-TaskAdd-W-Merge | 490,8 M | no disponible | no disponible | Hugging Face (0 descargas) |
-| Qwen2.5-0.5B-Instruct | ~0,5 B | 32 768 tokens (según documentación pública de Qwen) | Apache 2.0 (según documentación pública de Qwen) | Hugging Face, ampliamente usado |
-| Tucano2-qwen-0.5B-Instruct (modelo base) | ~0,5 B | no disponible | no disponible | Hugging Face |
-| SmolLM2-360M-Instruct | ~360 M | 8 192 tokens (según documentación pública) | Apache 2.0 (según documentación pública) | Hugging Face |
+| Modelo | Parametros | Contexto | Tareas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Tucano2-qwen-0.5B-TaskAdd-W-Merge | 490,8 M | no disponible | 5 tareas de clasificacion PT-BR | Apache 2.0 | Hugging Face |
+| Polygl0t/Tucano2-qwen-0.5B-Instruct | no disponible | no disponible | Generacion zero-shot (baseline del estudio) | no disponible | Hugging Face |
+| Baseline Joint multi-task SFT | no disponible | no disponible | 5 tareas de clasificacion PT-BR | no disponible | Referenciado en el paper |
 
-La comparación con Qwen2.5-0.5B-Instruct y SmolLM2-360M-Instruct se ofrece como referencia de categoría por tamaño; los datos de contexto y licencia de esos modelos provienen de su documentación pública y no de la información proporcionada para este modelo. No se dispone de datos de rendimiento comparativo para el modelo evaluado.
+La comparativa cuantitativa con estos baselines no esta disponible en la informacion proporcionada; la model card remite al paper ENIAC 2026 para la tabla completa.
 
 ## Limitaciones y advertencias
 
-- No se declara licencia, lo que impide determinar si el uso comercial está permitido; conviene contactar con el autor antes de usarlo en producción.
-- No se documentan los idiomas soportados; el nombre "Tucano" sugiere un enfoque en portugués, pero no está confirmado.
-- Al ser una fusión de especialistas de clasificación sobre un modelo instructivo, es probable que el rendimiento en generación abierta se degrade respecto al modelo base; no hay evaluación que lo confirme.
-- Riesgo de alucinación inherente a los modelos de 0,5B, agravado por la falta de benchmarks y de validación comunitaria (0 descargas, 0 likes).
-- La fusión con pesos desiguales (0,6 para el derivado de FinBERT) puede sesgar el comportamiento hacia tareas financieras en detrimento de otras capacidades.
-- No hay información sobre sesgos conocidos ni sobre la composición de los datos de entrenamiento originales.
-- La fecha de creación indicada (2026-11-26) es posterior a la fecha actual, lo que puede indicar un error en los metadatos del repositorio.
-- No se publican pesos cuantizados ni versiones GGUF, lo que limita el despliegue en entornos sin GPU.
+- Modelo especializado en clasificacion de sentimiento y emociones en portugues de Brasil; su uso como generador de texto de proposito general no esta validado.
+- El rendimiento en GoEmotions PT-BR es bajo (Macro F1 de 24,94), lo que sugiere dificultades con la clasificacion de 28 emociones.
+- El rendimiento en ReLi-SA (48,26) y BRIGHTER (42,55) indica margen de mejora considerable en esas tareas.
+- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente.
+- Riesgo de alucinacion inherente a los modelos generativos, aunque el uso previsto es clasificacion con decodificacion guiada, lo que mitiga parcialmente este riesgo.
+- Sesgos desconocidos: no se documenta analisis de sesgos en la informacion disponible.
+- Limitacion idiomatica: entrenado exclusivamente en portugues; no se garantiza un comportamiento correcto en castellano u otros idiomas.
+- Aunque la licencia es Apache 2.0, conviene revisar las condiciones de los datasets de origen (especialmente GoEmotions y Financial Phrasebank) para uso comercial en produccion.
+- Es un artefacto de investigacion academica; no hay garantias de soporte ni mantenimiento mas alla del compromiso de hosting permanente declarado por el autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Assaoka/Tucano2-qwen-0.5B-TaskAdd-W-Merge
-- mergekit (herramienta de fusión): https://github.com/cg123/mergekit
-- Paper del método TIES: https://arxiv.org/abs/2306.01708
+- Paper ENIAC 2026 (SBC OpenLib): https://sol.sbc.org.br/index.php/eniac/article/view/47030
+- DOI del paper: https://doi.org/10.5753/eniac.2026.31064
+- Coleccion de Hugging Face del estudio: https://huggingface.co/collections/Assaoka/united-experts-merging-slms-for-multi-task-sentiment-analys-6a2007d3f6756e7f369c899f
+- Modelo base GoEmotions: https://huggingface.co/Assaoka/Tucano2-qwen-0.5B-GoEmotions
+- Modelo base Brighter: https://huggingface.co/Assaoka/Tucano2-qwen-0.5B-TaskAdd-Brighter
+- Modelo base ReLiSA: https://huggingface.co/Assaoka/Tucano2-qwen-0.5B-TaskAdd-W-ReLiSA
+- Modelo base Phrasebank: https://huggingface.co/Assaoka/Tucano2-qwen-0.5B-TaskAdd-W-Phrasebank
+- Modelo base FinBERT: https://huggingface.co/Assaoka/Tucano2-qwen-0.5B-TaskAdd-W-FinBERT
+- Dataset ReLi-SA: https://github.com/ruanchaves/reli
+- Dataset BRIGHTER: https://huggingface.co/datasets/brighter-dataset/BRIGHTER-emotion-categories
+- Dataset Sentiments-FinBERT-PT-BR: https://huggingface.co/datasets/lucas-leme/Sentiments-FinBERT-PT-BR
+- Dataset GoEmotions PT-BR: https://huggingface.co/datasets/antoniomenezes/go_emotions_ptbr
+- Dataset Financial Phrasebank PT-BR: https://www.kaggle.com/datasets/mateuspicanco/financial-phrase-bank-portuguese-translation

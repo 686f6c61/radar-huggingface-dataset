@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 126,
+  "downloads_30d": 129,
   "trending_score": 0,
   "parameters": 51685006,
   "parameters_human": "51.7M",
@@ -41,16 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "kiteml/trossen-bin-picking-sim-baseline - Hugging Face",
-      "url": "https://huggingface.co/datasets/kiteml/trossen-bin-picking-sim-baseline",
-      "snippet": "The reference look, lit to match the recordings. One of seven datasets that replay the same recordings under different conditions; see trossen-bin-picking-sim-datasets for all of them, a preview and the limits. Each episode replays one recording from Trossen Robotics' public bin_picking dataset on a ..."
-    },
-    {
-      "title": "Kite — The evaluation layer for physical AI",
-      "url": "https://kiteml.com/",
-      "snippet": "The evaluation layer for physical AI Run thousands of simulated tests on a robot policy across different environments, at once."
-    }
-  ]
+  "sources": []
 }

@@ -2,56 +2,56 @@
 
 ## Resumen
 
-Molmo2-4B-tb es un modelo vision-lenguaje desarrollado por Ai2 (Allen Institute for AI) que actúa como el componente de alto nivel del proyecto ToyBlocks, un sistema robotico de apilamiento de bloques. Se trata de un fine-tuning de Molmo2-4B que, dada una imagen de la camara frontal del robot y un objetivo de apilamiento en texto, genera un plan corto, identifica el siguiente paso y senala mediante coordenadas el bloque o posicion sobre el que actuar. Un modelo de bajo nivel, como un planificador de movimiento o una politica aprendida (ManiFlow), ejecuta despues la accion concreta.
+Molmo2-4B-tb es un modelo vision-lenguaje de aproximadamente 4.500 millones de parametros desarrollado por el Allen Institute for AI (Ai2) como el componente de alto nivel del proyecto ToyBlocks, un sistema robotico de apilamiento de bloques. El modelo parte de Molmo2-4B y se ha afinado para recibir un objetivo de apilamiento en texto y una imagen de la camara frontal del robot, y decidir el siguiente paso: declarar el progreso del objetivo, nombrar la accion y senalar con un punto la pieza o zona sobre la que actuar. Un modelo de bajo nivel, como un planificador de movimiento o una politica aprendida, ejecuta despues la accion concreta.
 
-El modelo combina un encoder visual SigLIP 2 so400m/14 con un lenguaje Qwen3-4B denso, sumando aproximadamente 4,5 mil millones de parametros. Funciona a unos 6 Hz en bucle cerrado, lo que lo hace adecuado para control robotico en tiempo casi real. Su salida estructurada (plan, accion y punto objetivo) esta disenada para integrarse directamente en pipelines de roboticas.
+La relevancia de este modelo radica en su enfoque jerarquico: separa la planificacion simbolica de alto nivel (que bloque mover y a donde) del control motor de bajo nivel, lo que permite reutilizar un VLM generalista como cerebro de planificacion en tareas de manipulacion. El modelo opera a unos 6 Hz, acepta una imagen de 640x360 y un objetivo textual, y emite un plan corto seguido de la accion y su objetivo como punto en coordenadas normalizadas 0-1000.
 
-La relevancia de este modelo radica en su enfoque especializado: en lugar de un VLM generico, ofrece una interfaz concreta y medible para tareas de manipulacion, con evaluaciones en simulacion y en robot real. Esta publicado bajo licencia Apache 2.0, aunque su modelo base incorpora datos de terceros con restricciones academicas y no comerciales.
+Se distribuye bajo licencia Apache 2.0, esta pensado para investigacion y educacion en robotica, y su entrenamiento combina 6.000 pasos sobre episodios simulados de apilamiento de tres bloques con un 25% de datos de senalizacion de imagenes para conservar la capacidad general de pointing de Molmo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje (ViT SigLIP 2 + LLM Qwen3-4B denso) |
-| Parametros totales | Aproximadamente 4,5 mil millones |
+| Arquitectura | Vision-lenguaje: encoder SigLIP 2 so400m/14 (ViT de 27 capas, 1152 de ancho) + conector MLP + LLM Qwen3-4B denso |
+| Parametros totales | ~4,5 mil millones |
 | Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en float32 en formato nativo) |
+| Tipos de cuantizacion | No disponible (pesos en float32 en formato nativo; inferencia en bfloat16) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | model.pt (float32, formato nativo Molmo2, no Transformers) y config.yaml |
+| Formato de pesos | `model.pt` (formato nativo de Molmo2, no Transformers) y `config.yaml` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura vision-lenguaje compuesta por tres bloques. El encoder visual es un SigLIP 2 so400m/14 a 378 px, un ViT de 27 capas y 1152 de ancho. Las caracteristicas se extraen de dos capas del ViT (la tercera y la novena desde el final), se agrupan mediante pooling de atencion 2x2 con query media y se proyectan con un MLP al modelo de lenguaje. El LLM es Qwen3-4B denso: 36 capas, ancho 2560, 32 cabezas de query con 8 cabezas key/value (grouped-query attention, dimension de cabeza 128), RoPE, RMSNorm con QK-norm y MLP SwiGLU.
+El modelo sigue una arquitectura vision-lenguaje estandar de tres componentes. El encoder visual es SigLIP 2 so400m/14 a 378 px, un ViT de 27 capas y 1152 de ancho. El conector extrae caracteristicas de dos capas del ViT (la tercera y la novena contando desde el final), las agrupa con pooling de atencion 2x2 (query media) y las proyecta mediante un MLP al espacio del modelo de lenguaje. El LLM es Qwen3-4B denso, con 36 capas, ancho 2560 y 32 cabezas de query con 8 cabezas key/value (GQA). El objetivo de entrenamiento es prediccion del siguiente token sobre el plan, la accion y el punto objetivo.
 
-El entrenamiento se realizo durante 6000 pasos con batch size 256 sobre episodios simulados de apilamiento de tres bloques de ToyBlocks. Se mezclo un 25% de datos de pointing de imagenes (PixMo-Points, PixMo-Count, CoSyn-Point) para preservar la capacidad general de senalizacion de Molmo. El objetivo es la prediccion del siguiente token del plan, la accion y el punto objetivo. El entrenamiento se ejecuto en un nodo con 8 GPU NVIDIA H100 de 80 GB.
+El ajuste fino se realizo durante 6.000 pasos con tamano de lote 256 sobre episodios simulados de apilamiento de tres bloques del entorno ToyBlocks. Para evitar el olvido catastrofico de la capacidad de pointing general, se mezclo un 25% de datos de senalizacion de imagenes procedentes de PixMo-Points, PixMo-Count y CoSyn-Point. Las acciones soportadas son pick, place (sobre un bloque o la mesa), flip (izquierda, derecha, adelante, atras), rotate (horario, antihorario) y done. El modelo predice puntos en coordenadas 0-1000 relativas al ancho y alto de la imagen, situados 5 px por debajo del centro del bloque en un fotograma de 640x360, de modo que apunta al centro de la cara frontal visible.
 
 ## Capacidades
 
-- Generacion de planes de apilamiento a partir de una imagen de camara frontal y un objetivo en texto.
-- Senalizacion (pointing) de bloques y posiciones objetivo mediante coordenadas normalizadas (0-1000 sobre ancho y alto de imagen).
-- Prediccion de acciones discretas: pick, place (sobre bloque o mesa), flip (izquierda, derecha, adelante, atras), rotate (horario, antihorario) y done.
-- Razonamiento multi-paso sobre el estado del apilamiento (progreso del objetivo y siguiente paso).
-- Capacidad general de pointing conservada mediante el mezclado de datos de PixMo-Points, PixMo-Count y CoSyn-Point.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes: no disponible como tal; el modelo actua como componente de alto nivel en un bucle cerrado con un modelo de bajo nivel.
-- Capacidades multilingues: solo ingles.
-- Capacidades especiales: salida estructurada de plan + accion + punto; funcionamiento a aproximadamente 6 Hz en bucle cerrado.
+- Planificacion de alto nivel para apilamiento de bloques: interpreta un objetivo de torre y decide el siguiente paso.
+- Declaracion de progreso del objetivo en lenguaje natural (por ejemplo, "A not on 4, 4 on B").
+- Senalizacion (pointing) de la pieza o zona objetivo mediante coordenadas normalizadas 0-1000.
+- Prediccion de acciones discretas de manipulacion: pick, place, flip, rotate y done.
+- Razonamiento multimodal sobre una unica imagen de camara frontal mas texto.
+- Conservacion de la capacidad general de pointing de Molmo gracias al mezclado de datos (25%).
+- Entrada opcional del paso anterior para planificacion condicionada a la historia reciente.
+- No dispone de tool calling ni de soporte de agentes multi-paso generico; su "agencia" se limita al bucle cerrado de apilamiento.
+- Capacidades multilingues limitadas al ingles.
 
 ## Casos de uso
 
-- Apilamiento robotico de bloques en simulacion: el modelo lee el objetivo (por ejemplo, "stack A 4 B"), observa la imagen y genera el siguiente paso con su punto objetivo; un planificador de movimiento o ManiFlow ejecuta la accion. Adecuado por su salida estructurada y su tasa de 6 Hz.
-- Investigacion en robotica de manipulacion: permite estudiar la division entre planificacion de alto nivel y control de bajo nivel, con metricas de exito publicadas en conjuntos Easy, Medium y Hard.
-- Evaluacion de politicas de bajo nivel: al mantener fijo el modelo de alto nivel, se puede comparar el rendimiento de distintos planificadores de movimiento o politicas aprendidas (ManiFlow) en el mismo entorno.
-- Fine-tuning sobre datos propios: el modelo puede reentrenarse con nuevos episodios de apilamiento o con otras tareas de manipulacion, segun el repositorio ToyBlocks.
-- Prototipado de sistemas de robotica educativa: su licencia Apache 2.0 y su tamano moderado (aproximadamente 20 GB en bfloat16) facilitan su uso en laboratorios y cursos.
-- Integracion en pipelines de investigacion con simuladores: el modelo puede combinarse con simuladores de robotica para generar trayectorias de apilamiento y medir optimalidad ademas del exito.
-- Demostraciones en robot real: con ManiFlow como modelo de bajo nivel, alcanza un 60% de exito en 10 ensayos reales, lo que lo hace util para validacion temprana en hardware.
+- Investigacion en robotica de manipulacion: el modelo actua como cerebro de planificacion en un bucle cerrado con un planificador de movimiento o una politica aprendida, como se demuestra con ManiFlow en robot real.
+- Apilamiento de bloques en simulacion: integrado en el entorno ToyBlocks para evaluar estrategias de planificacion jerarquica con conjuntos de test Easy, Medium y Hard.
+- Generacion de datos de entrenamiento para politicas de bajo nivel: las decisiones y puntos del modelo pueden etiquetar trayectorias que alimenten el entrenamiento de politicas como ManiFlow.
+- Estudio de separacion alto/bajo nivel: permite comparar el rendimiento de un mismo planificador VLM frente a distintos ejecutores (planificador de movimiento frente a politica aprendida).
+- Prototipado de tareas de reorientacion y busqueda de piezas: los conjuntos Medium y Hard incluyen reorientar bloques y buscarlos, lo que sirve para validar percepcion y planificacion en escenarios no triviales.
+- Base para ajuste fino en dominios propios: al estar bajo Apache 2.0 y con codigo disponible, se puede reentrenar sobre nuevos objetivos de apilamiento o variantes del entorno.
+- Demostracion educativa de VLM aplicados a robotica: el formato de prompt simple y los pesos publicos facilitan su uso en cursos y talleres.
 
 ## Benchmarks y rendimiento
 
-Tasa de exito en bucle cerrado (%) en simulacion ToyBlocks, con Molmo2-4B-tb como modelo de alto nivel y planificador de movimiento o ManiFlow como modelo de bajo nivel. Cada conjunto de evaluacion tiene exactamente 200 episodios. *Seen*: bloques vistos en entrenamiento en nuevas configuraciones; *Unseen*: bloques no vistos.
+Tasa de exito en bucle cerrado (%) en simulacion ToyBlocks, con Molmo2-4B-tb como modelo de alto nivel y un planificador de movimiento o la politica ManiFlow como modelo de bajo nivel. Cada conjunto de evaluacion tiene exactamente 200 episodios. *Seen*: bloques vistos en entrenamiento en configuraciones nuevas. *Unseen*: bloques reservados.
 
 | Nivel | Planificador de movimiento, seen | Planificador de movimiento, unseen | ManiFlow, seen | ManiFlow, unseen |
 |---|---|---|---|---|
@@ -59,42 +59,44 @@ Tasa de exito en bucle cerrado (%) en simulacion ToyBlocks, con Molmo2-4B-tb com
 | Medium | 53,5 | 36,5 | 35,5 | 12,5 |
 | Hard | 31,5 | 14,5 | 17,0 | 10,0 |
 
-En robot real, con ManiFlow como modelo de bajo nivel, el exito es del 60% en 10 ensayos. La metrica principal es el exito de la tarea; el informe tecnico tambien mide optimalidad (eficiencia en la completacion).
+En robot real, con ManiFlow como modelo de bajo nivel, el exito es del 60% en 10 ensayos. La metrica principal es el exito de la tarea; el informe tecnico tambien mide la optimalidad (eficiencia de ejecucion).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 20 GB en bfloat16.
-- GPU recomendadas: NVIDIA H100 de 80 GB (usada en entrenamiento con 8 unidades); para inferencia, cualquier GPU con al menos 20 GB de memoria en bfloat16, como A100 de 40/80 GB o H100.
-- Cabe en GPU consumer: si, en tarjetas con 24 GB o mas (por ejemplo, RTX 3090 o RTX 4090) en bfloat16, siempre que se ajuste el uso de memoria.
-- Opciones de despliegue: el modelo usa el formato nativo Molmo2 (model.pt) y no es directamente compatible con Transformers; la inferencia se realiza con el codigo del repositorio ToyBlocks. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: el modelo funciona a aproximadamente 6 Hz en bucle cerrado, segun la model card.
+- VRAM estimada: unos 20 GB de memoria de GPU en bfloat16, segun la model card.
+- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB) para inferencia en bfloat16.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) y potencialmente en RTX 3090 (24 GB); en tarjetas de 16 GB requeriria cuantizacion, no documentada oficialmente.
+- Opciones de despliegue: el modelo usa pesos en formato nativo (`model.pt`) y no Transformers, por lo que no es directamente compatible con vLLM, TGI, llama.cpp u Ollama; la inferencia se realiza con el codigo del repositorio ToyBlocks (transformers, torch>=2.3.1, torchvision, omegaconf, tokenizers, sentencepiece, einops, huggingface_hub, cached_path, accelerate).
+- Latencia y throughput: el modelo opera a unos 6 Hz en el bucle de control, segun la model card.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Molmo2-4B-tb | ~4,5B | No disponible | VLM especializado en apilamiento robotico | Apache 2.0 | Hugging Face |
-| Molmo2-4B | ~4,5B (no confirmado) | No disponible | VLM generico base | No disponible en la informacion | Hugging Face |
-| ManiFlow-tb | No disponible | No disponible | Politica de bajo nivel para ToyBlocks | No disponible en la informacion | Hugging Face |
+| Molmo2-4B-tb | ~4,5B | No disponible | VLM de planificacion robotica (apilamiento) | Apache 2.0 | Hugging Face |
+| Molmo2-4B (base) | ~4,5B | No disponible | VLM generalista con pointing | Apache 2.0 | Hugging Face |
+| ManiFlow-tb | No disponible | No disponible | Politica de bajo nivel aprendida para ToyBlocks | No disponible | Hugging Face |
 
-No se dispone de datos comparativos de rendimiento con otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos frente a otros VLM de planificacion robotica en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ambito muy restringido: el modelo esta disenado exclusivamente para mover bloques sobre una mesa; cualquier otro uso queda fuera de su alcance.
-- Solo ingles: el objetivo y las interacciones deben formularse en ingles.
-- Dependencia de un modelo de bajo nivel: su rendimiento en tareas reales depende del planificador de movimiento o politica (ManiFlow) que ejecute las acciones.
-- Caida de rendimiento en escenarios dificiles: la tasa de exito baja notablemente en niveles Medium y Hard, especialmente con bloques no vistos (14,5% en Hard con planificador de movimiento, 10,0% con ManiFlow).
-- El modelo base Molmo2-4B se entreno con conjuntos de datos de terceros sujetos a uso academico y no comercial; es necesario revisar esos terminos antes de un uso comercial, aunque la licencia del fine-tuning sea Apache 2.0.
-- Riesgo de alucinacion: no se documenta explicitamente, pero al ser un VLM puede generar puntos o acciones inconsistentes con la imagen.
-- Formato de pesos no estandar: al no ser compatible con Transformers, requiere el codigo del repositorio ToyBlocks, lo que limita su integracion en ecosistemas habituales.
-- Uso previsto segun las directrices de uso responsable de Ai2.
+- Ambito muy restringido: el modelo solo esta disenado para mover bloques sobre una mesa; cualquier otro uso queda fuera del alcance previsto.
+- Solo ingles: el objetivo y las salidas estan en ingles.
+- Entrenado en simulacion: aunque se demuestra en robot real, el rendimiento real (60% en 10 ensayos) es inferior al de simulacion y la generalizacion a entornos reales diversos no esta garantizada.
+- Dependencia del modelo de bajo nivel: el exito final depende en gran medida del ejecutor (planificador de movimiento frente a ManiFlow), con diferencias de hasta 40 puntos en el nivel Easy.
+- Caida acusada en escenarios dificiles: la tasa de exito en Hard con bloques no vistos baja al 14,5% con planificador de movimiento y al 10,0% con ManiFlow.
+- Riesgo de alucinacion en la descripcion del progreso y en los puntos senalados, especialmente con bloques no vistos.
+- Licencia Apache 2.0, pero el modelo base Molmo2-4B se entrena con datasets de terceros sujetos a uso academico y no comercial; conviene revisar dichos terminos antes de un uso comercial.
+- Pesos en formato nativo no Transformers: no es desplegable directamente con los servidores de inferencia habituales (vLLM, TGI, llama.cpp, Ollama).
+- Sin soporte documentado de cuantizacion ni de tool calling generico.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/allenai/Molmo2-4B-tb
 - Modelo base Molmo2-4B: https://huggingface.co/allenai/Molmo2-4B
-- Modelo de bajo nivel ManiFlow-tb: https://huggingface.co/allenai/maniflow-tb
 - Blog de ToyBlocks: https://allenai.org/blog/toyblocks
 - Codigo de ToyBlocks: https://github.com/allenai/toyblocks
+- Datos de ToyBlocks: https://huggingface.co/datasets/allenai/toyblocks-data
+- Politica de bajo nivel ManiFlow-tb: https://huggingface.co/allenai/maniflow-tb
 - Directrices de uso responsable de Ai2: https://allenai.org/responsible-use

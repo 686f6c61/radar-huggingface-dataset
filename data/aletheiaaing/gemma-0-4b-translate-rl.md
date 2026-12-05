@@ -2,100 +2,94 @@
 
 ## Resumen
 
-El modelo `AletheiaAING/gemma-0.4B-translate-rl` es un repositorio de archivo privado que contiene una cadena completa de checkpoints de un estudio de traduccion automatica de ingles a lenguas africanas. Desarrollado por AletheiaAING sobre el modelo base `google/gemma-3-270m-it`, el checkpoint principal (385.144.448 parametros, 39 capas) implementa una tarea de traduccion unidireccional ingles → 125 lenguas africanas mediante etiquetas de un solo token por idioma. La arquitectura subyacente es un transformer decoder-only de la familia Gemma 3, ajustado con SFT y refinado con RL (GRPO) en varias etapas encadenadas.
+gemma-0.4B-translate-rl es un repositorio de archivo publicado por AletheiaAING que contiene los checkpoints intermedios y alternativos de su traductor automatico de ingles a lenguas africanas, construido sobre google/gemma-3-270m-it. El modelo final vive en repositorios separados (BeardedMonster/gemma-3-385m-translate-best y su variante cientifica), y este repositorio conserva el historial completo de entrenamiento para permitir la reproducibilidad de los experimentos. La rama main apunta al modelo general final, mientras que el resto de ramas (sft, latest, stage-a, stage-b1, science-*, long-rl, experiments-*, growth-*) documentan fases de SFT, RL con GRPO y ablaciones.
 
-El interes tecnico del repositorio reside en su estructura de ramas: cada branch corresponde a un checkpoint concreto del pipeline de entrenamiento (`growth-a0` → `sft` → `stage-a-*` → `stage-b1-*` → `main`), lo que permite reproducir las tablas del paper asociado. El autor publica los pesos utilizables en repositorios separados (`BeardedMonster/gemma-3-385m-translate-best` y `BeardedMonster/gemma-3-385m-science-translate-best`); este repositorio se declara explicitamente como archivo de procedencia y no como modelo de uso general.
+El modelo parte de la arquitectura Gemma 3 text (transformer decoder-only) con 385.144.448 parametros reales segun safetensors, tras un crecimiento desde los 270M del modelo base. Su especialidad es la traduccion unidireccional de ingles a 124 lenguas africanas, cubriendo 125 etiquetas de idioma (incluido el propio ingles). Cada checkpoint es una rama independiente del repositorio y se carga igual que el modelo final.
 
-La relevancia actual viene de su enfoque en lenguas de bajos recursos: 54 lenguas evaluadas en FLORES+ con un chrF++ macro de 31,66 y mejoras medibles tras RL (+7,96 chrF++ sobre el SFT en la etapa A). El modelo es pequeno (385M), lo que lo hace desplegable en hardware modesto, y la licencia Gemma impone restricciones de uso comercial que conviene revisar antes de adoptarlo.
+La relevancia actual reside en su enfoque para lenguas de bajos recursos: incorpora etiquetas de idioma de un solo token en formato de identificador ISO, entrenamiento supervisado sobre datos paralelos y un refinamiento con RL (GRPO) usando una recompensa de estimacion de calidad sin referencia. El modelo final general alcanza chrF++ 31,66 en FLORES+ devtest (54 lenguas, decodificacion greedy) y 0,628 en AfriCOMET retenido, cifras que sirven de referencia para evaluar los checkpoints archivados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma3ForCausalLM, familia Gemma 3) |
+| Arquitectura | Transformer decoder-only (gemma3_text) |
 | Parametros totales | 385.144.448 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, bfloat16 en inferencia) |
-| Idiomas soportados | Ingles (origen) y 125 lenguas africanas de destino (yor, hau, ibo, pcm, efi, twi, ewe, fon, wol, swh, kin, som, orm, amh, tir, lug, lin, zul, xho, afr, sna, nya, sot, tsn, mlg, ibb, urh, bem, tum, run, ven, tso, nso, ssw, nbl, nde, sag, tiv, umb, kmb, mos, kik, luo, kam, bin, dag, oke, shi, dyu, bam, kbp, bbj, kon, kea, fat, knc, gaa, kab, nus, swc, lua, kqn, lun, iso, loz, wal, ach, tsc, vmw, kua, seh, nyn, her, yao, sid, ndc, men, kri, luy, ish, dua, bas, wes, tzm, ful, guw, lue, tll, zne, lub, crs, mfe, rnd, nyk, kwn, ndo, dje, ada, arz, sop, mgr, koo, cjk, cop, dop, bum, nba, nyu, dik, cce, chw, ttj, lam, nup, taq, alz, toi, ber, zgh, aar, bci, ary, aeb, teo, adh) |
-| Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | safetensors (transformers) |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16 en el ejemplo de carga) |
+| Idiomas soportados | 125 etiquetas: en y 124 lenguas africanas (yor, hau, ibo, pcm, swh, amh, zul, afr, som, wol, bam, ful, etc.) |
+| Licencia | other (uso comercial libre con atribucion obligatoria a Aletheia AI y sujeta a los Terminos de uso de Gemma 3) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un `Gemma3ForCausalLM` de 39 capas con 385.144.448 parametros, derivado de `google/gemma-3-270m-it` mediante un proceso de crecimiento (`growth-a0` → modelo de 385M) seguido de SFT y varias etapas de RL. La tarea se formula como traduccion unidireccional ingles → lengua africana: el prompt indica el idioma destino (`Translate the text to Yoruba:  Good morning, how are you?`, con dos espacios tras los dos puntos) y la respuesta se compone de un token de etiqueta de idioma (125 etiquetas de un solo token) seguido de la traduccion y `<end_of_turn>`. No se almacenan estados del optimizador.
+El modelo se basa en google/gemma-3-270m-it, un transformer decoder-only de la familia Gemma 3 en su variante solo texto. El autor lo hizo crecer hasta 385M parametros e incorporo 125 etiquetas de idioma de un solo token con formato `<iso>`, lo que permite condicionar la generacion por lengua de destino sin coste adicional apreciable en la longitud del prompt. La traduccion es estrictamente unidireccional: de ingles a lenguas africanas.
 
-La cadena de entrenamiento documentada es: `sft` → RL etapa A (`stage-a-*`, que concentra el 94% de la ganancia de RL) → RL etapa B1 (`stage-b1-*`, ventanas mas largas y dominio de referencia) → etapa mixta (`main`, mejor checkpoint en el paso 50 de 60). A partir de ahi se ramifican una linea de ciencias (`science-sft` → `science-rl*` → `long-rl*` para documentos largos), un experimento de grupo debil (`stage-g-weak-latest`, resultado negativo) y ablaciones (`experiments-*`). El refinamiento usa GRPO (optimizacion de politica proximal con recompensas de grupo), con metrica de validacion chrF++ macro por lengua sobre un subconjunto de desarrollo de FLORES+.
+El entrenamiento consta de tres etapas. Primero, un ajuste supervisado (SFT) sobre datos paralelos y de instrucciones ingles-lenguas africanas. Despues, un refinamiento con RL mediante GRPO que emplea una recompensa de estimacion de calidad sin referencia (reference-free), ejecutado en varias fases (stage-a, stage-b1). Finalmente, la variante cientifica anade un paso de ajuste sobre el corpus AfriScience-MT. El repositorio documenta ademas ablaciones (experiments-e04-*), ejecuciones con semillas distintas, un experimento de RL sobre documentos largos (long-rl, considerado poco fiable) y modelos base mas pequenos de la serie growth-*. El prompt recomendado es un unico turno de usuario con dos espacios tras los dos puntos, usando el nombre del idioma y nunca el codigo ISO; el modelo responde con una etiqueta de idioma seguida de la traduccion.
 
 ## Capacidades
 
-- Traduccion automatica unidireccional de ingles a 125 lenguas africanas, con etiqueta de idioma explicita en la salida.
-- Generacion de texto condicionada a instrucciones de traduccion con formato de prompt fijo.
-- Soporte de multiples lenguas de bajos recursos en un unico modelo pequeno (385M), incluyendo lenguas con muy poca cobertura en modelos generales (fon, kbp, bam, dyu, ewe, twi, etc.).
-- Capacidad de documento largo en la rama `long-rl*` del estudio (traduccion de documentos extensos), segun la descripcion de la cadena de entrenamiento.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas a la direccion ingles → africano; no se documenta traduccion inversa ni entre lenguas africanas.
-- Capacidad especial: modo de ciencias en la rama `science-rl-final` (traduccion de contenido cientifico), publicada como modelo separado.
+- Traduccion automatica de ingles a 124 lenguas africanas, con etiquetado por nombre de idioma.
+- Condicionamiento por etiqueta de idioma de un solo token (`<iso>`), lo que simplifica el enrutado multilingue.
+- Generacion de texto autoregresiva estandar (hereda la capacidad del modelo base Gemma 3 270M IT).
+- Variante cientifica especializada en terminologia cientifica via AfriScience-MT.
+- Soporte de tool calling / function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado; el modelo esta disenado para traduccion.
+- Capacidades multilingues: 125 etiquetas, aunque solo en la direccion ingles a lengua africana.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles en esta variante solo texto.
 
 ## Casos de uso
 
-- Traduccion de contenido educativo al ingles → lenguas africanas: el modelo traduce frases y parrafos con el prompt de idioma destino, adecuado para materiales escolares en lenguas como yoruba, hausa o swahili gracias a su tamano reducido y despliegue en GPU consumer.
-- Localizacion de interfaces y mensajes cortos: con 385M parametros y salida de un token de etiqueta mas traduccion, se puede integrar en pipelines de localizacion para cadenas de UI en lenguas de bajos recursos donde los modelos grandes no cubren.
-- Traduccion de documentos largos: la rama `long-rl*` del estudio se entreno especificamente para documentos extensos, util para informes y guias que deben verterse a lenguas africanas.
-- Investigacion en traduccion de bajos recursos: el repositorio de archivo permite reproducir las tablas del paper y comparar etapas SFT frente a RL, util para estudiar el efecto de GRPO en lenguas con pocos datos.
-- Traduccion de contenido cientifico: la variante `science-rl-final` (publicada en repositorio separado) esta orientada a material cientifico, apropiada para articulos divulgativos o resumenes tecnicos.
-- Prototipado y evaluacion de chrF++: al ser un modelo pequeno con checkpoints por etapa, sirve para medir ganancias incrementales de RL y validar pipelines de evaluacion en FLORES+, NTREX y MAFAND antes de escalar a modelos mayores.
-- Despliegue en entornos con recursos limitados: al caber en una sola GPU consumer, puede ejecutarse en servidores modestos o en local para traduccion por lotes de ingles a lenguas africanas.
+- Traduccion de documentacion tecnica a lenguas africanas de amplia difusion (swahili, yoruba, hausa, amharico, zulu): el modelo permite generar versiones localizadas de manuales y guias con un unico prompt por segmento, usando el nombre del idioma como condicionante.
+- Localizacion de interfaces y contenido web: al tratarse de un modelo de 385M parametros, puede desplegarse en servidores modestos para traducir cadenas de UI y textos de marketing de forma masiva y con bajo coste por token.
+- Atencion al cliente en lenguas locales: integrado en un pipeline de traduccion previa o posterior a un LLM mayor, permite atender consultas en lenguas como el pcm (nigero-criollo) o el twi sin depender de APIs comerciales que no las cubren.
+- Investigacion en linguistica computacional de bajos recursos: las ramas de ablacion (sft, stage-a, stage-b1, experiments-*) permiten reproducir y comparar el efecto del RL frente al SFT puro sobre las mismas lenguas.
+- Traduccion de contenido cientifico y educativo: la variante science-rl-final esta pensada para material divulgativo y articulos, apoyandose en el ajuste sobre AfriScience-MT.
+- Generacion de corpus paralelos sinteticos: el modelo puede producir pares ingles-lengua africana para aumentar datos de entrenamiento de otros sistemas, con la cautela de validar la calidad por lengua.
+- Prototipado rapido en entornos con GPU de consumo: su tamano permite iterar localmente antes de pasar a los modelos finales en produccion.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (chrF++ macro por lengua, greedy, 768 tokens nuevos, vLLM bf16):
-
-| Benchmark | Resultado | Cobertura |
+| Benchmark | Resultado | Condiciones |
 |---|---|---|
-| FLORES+ (`main`) | 31,66 chrF++ | 54 lenguas |
-| NTREX (`main`) | 37,17 | 24 lenguas |
-| MAFAND (`main`) | 40,78 | 15 lenguas |
-| Conjunto de 93 celdas (`main`) | 34,55 | 93 celdas |
-| AfriCOMET retenido (`main`) | 0,6284 | 76 celdas |
-| FLORES+ (`stage-a-final`) | 30,81 chrF++ (+7,96 sobre SFT) | 54 lenguas |
-| NTREX (`stage-a-final`) | +7,43 sobre SFT | 24 lenguas |
-| MAFAND (`stage-a-final`) | +5,04 sobre SFT | 15 lenguas |
-| FLORES+ (`stage-b1-b256`) | 31,35 chrF++ (+0,54 sobre etapa A) | 54 lenguas |
-| chrF++ de desarrollo (`main`) | 40,9033 | subconjunto de desarrollo |
+| chrF++ FLORES+ devtest | 31,66 | 54 lenguas, decodificacion greedy (modelo general final) |
+| AfriCOMET retenido | 0,628 | modelo general final |
+
+No se han publicado en la informacion disponible resultados desglosados por lengua ni comparaciones con otros sistemas para los checkpoints archivados en este repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,8 GB en bfloat16 (385M parametros) para los pesos; con cache KV y overhead de runtime, cabe holgadamente en 2-4 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son validas, aunque las GPU de datacenter quedan sobredimensionadas para este tamano.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna y en muchas integradas con suficiente memoria compartida.
-- Opciones de despliegue: transformers (con `AutoModelForCausalLM` y `revision` de rama), vLLM en bf16 (usado por el autor para las evaluaciones), text-generation-inference (el repositorio declara compatibilidad con endpoints). No se documenta soporte GGUF/llama.cpp ni Ollama.
-- Latencia y throughput: no disponible. El autor solo reporta la configuracion de evaluacion (greedy, 768 tokens nuevos, vLLM bf16), sin cifras de latencia o tokens por segundo.
+- VRAM estimada para inferencia en bfloat16: en torno a 0,8 GB solo para pesos (385M parametros x 2 bytes), mas overhead de activaciones y cache KV; en la practica cabe holgadamente en cualquier GPU con 4 GB o mas.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; para lotes grandes en produccion, A100 o H100 aportan mayor throughput.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU dedicadas actuales e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: transformers (ejemplo oficial con `dtype=torch.bfloat16`), vLLM (soportado segun la model card del modelo final), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`). llama.cpp u Ollama no estan documentados para este repositorio.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `AletheiaAING/gemma-0.4B-translate-rl` (este) | 385M | no disponible | FLORES+ 31,66 chrF++ (54 lenguas) | gemma | repositorio privado de archivo |
-| `BeardedMonster/gemma-3-385m-translate-best` | 385M | no disponible | mismo checkpoint `main` (FLORES+ 31,66) | gemma | publico |
-| `BeardedMonster/gemma-3-385m-science-translate-best` | 385M | no disponible | rama `science-rl-final` (resultados por lengua en su card) | gemma | publico |
-| `google/gemma-3-270m-it` (base) | 270M | no disponible | no disponible para traduccion ingles → africano | gemma | publico |
+| gemma-0.4B-translate-rl (este) | 385M | no disponible | Traduccion EN a 124 lenguas africanas, con RL | other (atribucion + terminos Gemma) | Hugging Face, ramas multiples |
+| google/gemma-3-270m-it | 270M | no disponible | LLM generalista multilingue | Gemma Terms of Use | Hugging Face |
+| BeardedMonster/gemma-3-385m-translate-best | 385M | no disponible | Version final del traductor general | other (atribucion + terminos Gemma) | Hugging Face |
+| BeardedMonster/gemma-3-385m-science-translate-best | 385M | no disponible | Version final especializada en ciencia | other (atribucion + terminos Gemma) | Hugging Face |
+
+No se dispone de datos de benchmarks comparativos con otros traductores de lenguas africanas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio es un archivo privado: requiere autenticacion (`huggingface-cli login` o token) para cargar cualquier rama; no esta pensado como modelo de produccion.
-- La tarea es estrictamente unidireccional (ingles → lengua africana) y depende de un formato de prompt fijo (nombre del idioma, dos espacios tras los dos puntos); desviarse del formato degrada la salida.
-- Riesgo de alucinacion en lenguas de muy bajos recursos, donde los datos de entrenamiento son escasos; el propio autor reporta un resultado negativo en el experimento de grupo debil (ganancia de +0,03 chrF++ en ocho lenguas de Africa Occidental).
-- Las ramas `growth-*` no son traductores en el mismo sentido (son etapas tempranas de SFT con distinto numero de capas); no deben usarse como modelo final.
-- La licencia Gemma impone restricciones de uso comercial y obligaciones de atribucion; conviene revisar los terminos antes de cualquier despliegue productivo.
-- No se documentan sesgos especificos, limites de contexto ni comportamiento fuera de la tarea de traduccion; el modelo no soporta tool calling, agentes ni vision.
-- El tamano del repositorio (35,6 GB) refleja el conjunto de ramas, no el peso de un unico checkpoint.
+- El repositorio es un archivo de checkpoints intermedios: para uso normal deben emplearse los modelos finales, ya que las ramas archivadas no representan el mejor estado del entrenamiento.
+- La traduccion es unidireccional (ingles a lenguas africanas); no se documenta soporte para la direccion inversa ni entre lenguas africanas.
+- La rama long-rl se describe como poco fiable para documentos completos; la traduccion de textos largos no esta resuelta.
+- La rama stage-g-weak-latest no aporto mejoras y no se recomienda.
+- Riesgo de alucinacion y de traducciones inexactas en lenguas con pocos datos paralelos; el propio autor califica varias ramas como experimentales.
+- Licencia: uso comercial permitido con atribucion obligatoria a "Translation models by Aletheia AI" y citacion del paper asociado; ademas aplican los Terminos de uso y la Politica de uso prohibido de Gemma 3.
+- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse sobre corpus paralelos, puede heredar sesgos de dominio y de registro de esas fuentes.
+- Limitaciones de contexto e idioma: la longitud de contexto no se especifica; el prompt exige usar el nombre del idioma y dos espacios tras los dos puntos, y el modelo devuelve una etiqueta de idioma que debe eliminarse en postproceso.
 
 ## Enlaces
 
-- Repositorio de archivo: https://huggingface.co/AletheiaAING/gemma-0.4B-translate-rl
-- Modelo general publicado: https://huggingface.co/BeardedMonster/gemma-3-385m-translate-best
-- Modelo de ciencias publicado: https://huggingface.co/BeardedMonster/gemma-3-385m-science-translate-best
+- Repositorio Hugging Face: https://huggingface.co/AletheiaAING/gemma-0.4B-translate-rl
+- Modelo general final: https://huggingface.co/BeardedMonster/gemma-3-385m-translate-best
+- Modelo cientifico final: https://huggingface.co/BeardedMonster/gemma-3-385m-science-translate-best
 - Modelo base: https://huggingface.co/google/gemma-3-270m-it
-- Licencia Gemma: https://ai.google.dev/gemma/terms

@@ -5,7 +5,7 @@
   "author": "trymirai",
   "url": "https://huggingface.co/trymirai/Qwen3.8-27B-L",
   "created_at": "2026-08-18T20:55:13.000Z",
-  "updated_at": "2026-12-03T15:26:24.000Z",
+  "updated_at": "2026-12-05T01:24:56.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 890,
+  "downloads_30d": 999,
   "trending_score": 0,
   "parameters": 27793674240,
   "parameters_human": "27.79B",

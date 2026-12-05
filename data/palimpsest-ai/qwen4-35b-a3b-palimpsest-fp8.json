@@ -5,7 +5,7 @@
   "author": "palimpsest-ai",
   "url": "https://huggingface.co/palimpsest-ai/Qwen4-35B-A3B-palimpsest-FP8",
   "created_at": "2026-12-04T16:39:49.000Z",
-  "updated_at": "2026-12-04T16:41:23.000Z",
+  "updated_at": "2026-12-04T20:29:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 3,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",

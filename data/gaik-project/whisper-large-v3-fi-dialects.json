@@ -56,18 +56,6 @@
   "benchmarks": [
     {
       "task": null,
-      "dataset": "SKN dialect test (10 held-out municipalities)",
-      "metric": null,
-      "value": 21.1
-    },
-    {
-      "task": null,
-      "dataset": "SKN dialect test (10 held-out municipalities)",
-      "metric": null,
-      "value": 8.6
-    },
-    {
-      "task": null,
       "dataset": "FLEURS Finnish",
       "metric": null,
       "value": 7.6
@@ -76,34 +64,8 @@
       "task": null,
       "dataset": "VoxPopuli Finnish",
       "metric": null,
-      "value": 10.8
+      "value": 11.1
     }
   ],
-  "sources": [
-    {
-      "title": "Arrow Films UK - Cult, Classic & Horror Movies",
-      "url": "https://www.arrowfilms.com/",
-      "snippet": "Arrow Video Channel Watch the best cult movies from across the globe - pick from a wide variety of Horror, Comedy, Westerns, Sci …"
-    },
-    {
-      "title": "Powerful, Practical IT Solutions | Arrow ECS",
-      "url": "https://www.arrow.com/globalecs/uk/",
-      "snippet": "Apr 14, 2026 · As the leading AI and hybrid cloud aggregator, we deliver a tailored approach to support your business needs. Take …"
-    },
-    {
-      "title": "Arrow Electronics: Connect with Electronic Components | Arrow.com",
-      "url": "https://www.arrow.com/",
-      "snippet": "Arrow provides technology solutions, electronic components, and engineering services to help businesses source, build, and launch …"
-    },
-    {
-      "title": "Arrows-UK",
-      "url": "https://arrows-uk.com/",
-      "snippet": "DEDICATED TECHNICAL SUPPORT Not sure which machine is right for you? Our UK-based technical team can help you choose …"
-    },
-    {
-      "title": "British Cinema | Arrow Films UK",
-      "url": "https://www.arrowfilms.com/c/shop-by-region/uk/",
-      "snippet": "Explore British cinema in stunning 4K and Blu-ray with our curated collection of acclaimed films. From timeless classics to bold …"
-    }
-  ]
+  "sources": []
 }

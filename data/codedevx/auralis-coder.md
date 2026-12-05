@@ -2,117 +2,101 @@
 
 ## Resumen
 
-Auralis-Coder es un modelo de lenguaje causal de aproximadamente 1.500 millones de parametros publicado por el usuario CodeDevX en Hugging Face. Se trata de un ajuste (fine-tune) del modelo base Qwen/Qwen2.5-1.5B, orientado especificamente a contenido de programacion e inteligencia artificial, y no a conversacion de proposito general. La model card lo presenta como un modelo tecnico especializado cuyo dominio principal abarca desarrollo de software, algoritmos, estructuras de datos, machine learning y temas afines.
+Auralis-Coder es un modelo de lenguaje causal de aproximadamente 1.500 millones de parámetros desarrollado por CodeDevX, especializado en programación e inteligencia artificial. Se construye como un ajuste fino (fine-tune) del modelo base Qwen/Qwen2.5-1.5B, reutilizando la familia de tokenizadores Qwen2.5 y su vocabulario de 151.936 tokens. Su propósito declarado es cubrir tareas técnicas como generación y comprensión de código, depuración, conceptos de ciencia de la computación, aprendizaje automático y procesamiento de lenguaje natural, en lugar de actuar como un asistente conversacional de propósito general.
 
-La arquitectura subyacente es la de Qwen2.5: un transformer decoder-only con atencion de consultas agrupadas (GQA), 28 capas, representacion oculta de 1.536 dimensiones, 12 cabezas de atencion y 4 cabezas clave-valor, con un vocabulario de 151.936 tokens y tokenizador de la familia Qwen2.5. La model card declara una longitud de contexto maxima de 131.072 tokens, aunque la longitud de secuencia usada en entrenamiento es de 4.096 tokens. El modelo se distribuye con licencia MIT y solo declara soporte para ingles.
+El modelo mantiene la ventana de contexto máxima de 131.072 tokens heredada de la arquitectura Qwen2.5, aunque el entrenamiento se realizó con secuencias de 4.096 tokens. Su corpus de entrenamiento actual consta de 235.219 registros en formato JSONL, con unos 130,5 millones de caracteres y una estimación de 32,6 millones de tokens, muy por debajo del objetivo declarado de 15.000 millones de tokens. Esta discrepancia entre el objetivo y el corpus efectivamente procesado es relevante para interpretar sus capacidades reales.
 
-Su relevancia actual es limitada y debe evaluarse con cautela: el repositorio acumulaba 0 descargas y 0 likes en el momento de la consulta, no se publican resultados de benchmarks y el corpus de entrenamiento declarado (235.219 registros, unos 32,6 millones de tokens estimados) queda muy lejos del objetivo de 15.000 millones de tokens que menciona la propia model card. Es, por tanto, un experimento de ajuste de dominio sobre una base solida, no un modelo validado para produccion.
+La relevancia del modelo reside en su licencia MIT, que permite uso comercial sin restricciones adicionales, y en su tamaño contenido, que lo hace desplegable en hardware de consumo. Sin embargo, el bajo número de descargas (124) y la ausencia de benchmarks publicados aconsejan tratarlo como un experimento de ajuste fino más que como una alternativa consolidada a modelos de código establecidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only causal tipo Qwen2 (atencion GQA, RoPE, SwiGLU, RMSNorm) |
-| Parametros totales | 1.543.714.304 (≈1,5B, dato real de safetensors) |
-| Parametros activos | No aplica (modelo denso, no es MoE) |
-| Longitud de contexto | 131.072 tokens declarados en la model card; 4.096 tokens de longitud de secuencia de entrenamiento |
-| Tipos de cuantizacion | No se publican cuantizaciones oficiales (sin GGUF, AWQ ni GPTQ en el repositorio); al distribuirse en safetensors es convertible con herramientas estandar |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer causal (decoder-only), derivada de Qwen2.5 |
+| Parametros totales | 1.543.714.304 (dato real de safetensors) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 131.072 tokens (entrenamiento con 4.096 tokens) |
+| Tipos de cuantizacion | no disponible en la model card; compatible con cuantizacion estandar de transformers (GGUF/AWQ no confirmados) |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
 | Dimension oculta | 1.536 |
-| Numero de capas | 28 |
-| Cabezas de atencion / cabezas KV | 12 / 4 |
-| Vocabulario | 151.936 tokens (tokenizador Qwen2.5) |
-| Modelo base | Qwen/Qwen2.5-1.5B (fine-tune) |
+| Capas | 28 |
+| Cabeceras de atencion | 12 (4 cabeceras KV, GQA) |
+| Vocabulario | 151.936 tokens |
+| Tokenizador | familia Qwen2.5 |
+| Modelo base | Qwen/Qwen2.5-1.5B |
 | Tamano del repositorio | 6,2 GB |
-| Fecha de publicacion | 2026-09-11 (creacion), 2026-09-11 (ultima actualizacion) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a Qwen2.5-1.5B sin modificaciones estructurales declaradas: transformer decoder-only con normalizacion RMSNorm, activacion SwiGLU, embeddings rotatorios (RoPE) y atencion de consultas agrupadas con 4 cabezas clave-valor frente a 12 cabezas de atencion, lo que reduce el coste de la cache KV. El pipeline de entrenamiento descrito en la model card es un ajuste de todos los parametros (full-parameter training) sobre shards de tokens empaquetados, tras un proceso de recoleccion, filtrado de contenido, deduplicacion y tokenizacion con el tokenizador Qwen2.5. No se documenta ningun uso de RLHF, DPO ni ajuste por instrucciones, ni tampoco decodificacion especulativa u otras optimizaciones de inferencia.
+Auralis-Coder es un transformer causal autoregresivo con 28 capas, dimensión oculta de 1.536 y 12 cabeceras de atención con 4 cabeceras clave-valor (atención con query grouping, GQA), lo que reduce el coste de memoria del KV cache durante la inferencia. Hereda la arquitectura y el tokenizador de Qwen2.5-1.5B y se entrena mediante ajuste fino de todos los parámetros (full-parameter training) sobre shards de tokens empaquetados.
 
-El dato mas relevante es la escala de datos: el corpus actual consta de 235.219 registros, 130.472.211 caracteres y unos 32,6 millones de tokens estimados (calculados a razon de cuatro caracteres por token), frente a un objetivo declarado de 15.000 millones de tokens. Esto supone que el ajuste efectivo es, como minimo, dos ordenes de magnitud inferior al plan anunciado, lo que limita de forma severa la cantidad de conocimiento tecnico nuevo que el modelo puede haber incorporado respecto a su base. La model card indica que el modelo responde con un mensaje de rechazo cuando la consulta queda fuera de su dominio (programacion, informatica, IA y areas relacionadas).
+El pipeline de datos descrito incluye recolección, filtrado de contenido, deduplicación, tokenización con el tokenizador Qwen y empaquetado en shards. El corpus actual contiene 235.219 registros, 130.472.211 caracteres y una estimación de 32,6 millones de tokens, frente a un objetivo declarado de 15.000 millones de tokens distribuidos entre programación, material educativo y texto general de alta calidad. No se menciona el uso de RLHF, DPO ni ninguna técnica de alineación posterior al entrenamiento supervisado. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, con controles de muestreo (temperature, top-p, top-k), penalizacion de repeticion y restricciones de n-gramas.
-- Generacion y autocompletado de codigo, con especial enfasis declarado en Python, C/C++, Java, JavaScript, TypeScript, Rust, Go y SQL.
-- Explicacion de codigo y de conceptos de ingenieria de software, algoritmos, estructuras de datos, bases de datos y APIs.
-- Asistencia en depuracion y comprension de fragmentos de codigo.
-- Contenido teorico sobre inteligencia artificial: redes neuronales, transformers, LLM, tokenizacion, entrenamiento e inferencia, PyTorch y TensorFlow.
-- Respuesta restringida al dominio tecnico: ante consultas de ocio, cocina, deportes o viajes, el modelo declara que es un modelo de programacion e IA en lugar de responder.
-- Integracion con recuperacion de informacion en vivo cuando la aplicacion de inferencia lo configura; la informacion recuperada se pasa como contexto adicional y no se almacena en los pesos.
-- No se documenta soporte de tool calling o function calling, ni modo de razonamiento explicito (thinking), ni capacidades de vision o audio.
-- No se documenta una plantilla de chat ni un ajuste por instrucciones, pese a la etiqueta "conversational" del repositorio; el comportamiento conversacional no esta descrito tecnicamente.
+- Generación de texto técnico en inglés orientado a programación e inteligencia artificial.
+- Generación, completado y comprensión de código en lenguajes como Python, C/C++, Java, JavaScript, TypeScript, Rust, Go y SQL, según la model card.
+- Asistencia en depuración y explicación de conceptos de ingeniería de software, algoritmos y estructuras de datos.
+- Explicación de conceptos de aprendizaje automático, redes neuronales, transformers, tokenización, entrenamiento e inferencia.
+- Respuesta a preguntas sobre PyTorch, TensorFlow y herramientas del ecosistema de ciencia de datos.
+- Control de generación mediante temperatura, top-p, top-k, penalización de repetición y restricciones de n-gramas.
+- Integración con recuperación de información en vivo, proporcionada como contexto adicional por la aplicación de inferencia.
+- Rechazo explícito de consultas fuera de dominio: ante peticiones sobre cocina, deportes, viajes u ocio, el modelo indica que es un modelo centrado en programación e IA.
+- No se documenta soporte de tool calling, function calling, razonamiento multi-paso con agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Autocompletado de codigo en el editor: al ser un modelo de 1,5B con licencia MIT, puede desplegarse localmente en un portatil con GPU de gama media y ofrecer sugerencias de linea o bloque en entornos con requisitos estrictos de privacidad del codigo.
-- Explicacion de codigo heredado: el modelo puede resumir que hace una funcion o un modulo y describir su flujo de control, util para incorporar desarrolladores a bases de codigo desconocidas.
-- Asistencia a la depuracion: dado un fragmento de codigo y un mensaje de error, el modelo puede proponer causas probables y correcciones, como paso previo a la revision humana.
-- Generacion de pruebas unitarias: produccion de esqueletos de tests para funciones existentes, que el equipo completa despues; el coste de un fallo queda acotado porque el resultado no se ejecuta en produccion sin revision.
-- Generacion de consultas SQL y esquemas: traduccion de preguntas en lenguaje natural a consultas sobre un esquema dado, en herramientas internas de analitica.
-- Tutorizacion tecnica: respuestas sobre algoritmos, complejidad computacional, estructuras de datos y fundamentos de machine learning para materiales de formacion o entornos educativos.
-- Prototipado y experimentacion en hardware de consumo: al ocupar aproximadamente 3,1 GB en fp16 y menos de 1 GB en cuantizacion de 4 bits, sirve como banco de pruebas para pipelines de ajuste fino, tokenizacion y despliegue antes de escalar a modelos mayores.
-- Clasificacion o etiquetado de contenido tecnico en un pipeline interno, siempre que se valide antes la calidad de salida, dado que no esta ajustado especificamente para tareas de clasificacion.
+- Autocompletado de código en editores: el modelo puede sugerir continuaciones de funciones y bloques en Python, TypeScript o Go, aprovechando su especialización en programación y su contexto de 131.072 tokens para mantener el fichero completo como referencia.
+- Explicación de fragmentos de código heredado: dado un módulo desconocido, el modelo genera una descripción de su lógica, dependencias y posibles puntos de fallo, útil en tareas de mantenimiento y onboarding de equipos.
+- Asistencia en depuración: el modelo analiza mensajes de error y trazas junto con el código relevante para proponer causas probables y correcciones, siempre con revisión humana dada la tendencia a la alucinación de APIs inexistentes.
+- Generación de documentación técnica: a partir de firmas de funciones y comentarios, produce docstrings y guías de uso en inglés para proyectos open source.
+- Tutoría de conceptos de IA y ciencia de la computación: responde preguntas sobre transformers, tokenización o entrenamiento de modelos, adecuado para material formativo en inglés.
+- Prototipado rápido en entornos con recursos limitados: su tamaño de 1,5B permite ejecutarlo en una GPU de consumo para generar scripts y pruebas unitarias en local, sin depender de servicios en la nube.
+- Filtrado y clasificación de contenido técnico: puede determinar si un texto pertenece al dominio de programación o IA y rechazar el resto, comportamiento documentado en la model card.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye ninguna cifra de MMLU, HumanEval, GSM8K, MBPP ni de evaluaciones equivalentes, y tampoco se han encontrado resultados en la busqueda web realizada. Las areas de evaluacion que el propio autor sugiere son las siguientes, pero sin valores asociados:
-
-| Area de evaluacion | Resultado publicado |
-|---|---|
-| Conocimiento de programacion | No disponible |
-| Generacion de codigo (tipo HumanEval, MBPP) | No disponible |
-| Completado de codigo | No disponible |
-| Comprension de codigo | No disponible |
-| Depuracion | No disponible |
-| Razonamiento algoritmico | No disponible |
-| Conocimiento de informatica e IA | No disponible |
-| Seguimiento de instrucciones tecnicas | No disponible |
-| Calidad de generacion y repeticion | No disponible |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para los pesos: aproximadamente 3,1 GB en fp16/bf16 (2 bytes por parametro sobre 1.543.714.304 parametros), unos 6,2 GB en fp32 y alrededor de 1,6 GB en int8.
-- Cuantizacion de 4 bits: en torno a 1 GB de pesos, mas overhead de runtime.
-- Cache KV: con 28 capas y 4 cabezas KV de dimension 128, cada token consume unos 57 KB en fp16. Esto supone aproximadamente 1,75 GB para 32.768 tokens y unos 7 GB para los 131.072 tokens de contexto maximo declarado, un coste que domina el total en contextos largos.
-- GPU consumer: cabe sin problema en tarjetas de 8 GB o mas (RTX 3060 Ti, 4060, 3070, 4060 Ti, 4070) en fp16, y en tarjetas de 6 GB con cuantizacion de 4 bits. Para aprovechar el contexto de 131.072 tokens en fp16 hacen falta aproximadamente 10 GB de VRAM agregada, por lo que conviene una GPU de 12 GB o mas (RTX 3060 12 GB, 4070 Ti, 4080, 4090), o bien cuantizacion para reducir la parte de pesos.
-- GPU de datacenter: A100, H100, L40S o similares no son necesarias para un modelo de este tamano; se usarian solo para lotes muy grandes o para ajuste fino.
-- Opciones de despliegue: transformers (formato nativo del repositorio), text-generation-inference (el repositorio incluye la etiqueta correspondiente), vLLM (compatible con la familia Qwen2), HF Inference Endpoints (etiqueta endpoints_compatible), y llama.cpp u Ollama previa conversion a GGUF, que no se distribuye en el repositorio.
-- Latencia y throughput: no disponibles. El autor no publica mediciones y el repositorio no incluye informes de rendimiento.
-- Ajuste fino: el entrenamiento completo sobre 1,5B de parametros en bf16 requiere del orden de 18-24 GB de VRAM con optimizador y activaciones (por encima del peso del modelo), o menos con LoRA/QLoRA sobre una GPU de 12-24 GB.
+- VRAM estimada en FP16/BF16: aproximadamente 3,1 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, entre 4 y 6 GB para contextos moderados.
+- VRAM estimada en cuantización de 8 bits: alrededor de 1,6 GB para pesos.
+- VRAM estimada en cuantización de 4 bits: alrededor de 0,9 GB para pesos, con 2 a 4 GB totales según longitud de contexto.
+- GPU recomendadas: A100 o H100 para despliegue de alta concurrencia con contexto largo; RTX 4090, RTX 3090 o RTX 4080 para inferencia individual.
+- Cabe en GPU de consumo: sí, en tarjetas con 6 GB o más en FP16 y en tarjetas con 4 GB en cuantización de 4 bits, como RTX 3060, RTX 4060 o superiores.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; llama.cpp, Ollama o vLLM no están confirmados en la model card, aunque la arquitectura Qwen2 es compatible con dichos runners.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento publicado |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| CodeDevX/auralis-coder | 1,54B | 131.072 tokens declarados (4.096 en entrenamiento) | MIT | Hugging Face, safetensors | No disponible |
-| Qwen/Qwen2.5-1.5B (base) | 1,54B | 32.768 nativos, ampliable a 131.072 con YaRN | Apache 2.0 | Hugging Face, safetensors | Publicado por el autor del modelo base |
-| Qwen/Qwen2.5-Coder-1.5B | 1,54B | 32.768 nativos | Apache 2.0 | Hugging Face, safetensors, GGUF | Publicado por el autor del modelo base |
-| meta-llama/Llama-3.2-1B | 1,24B | 128.000 tokens | Licencia comunitaria Llama 3.2 | Hugging Face, gated | Publicado por el autor del modelo base |
-| HuggingFaceTB/SmolLM2-1.7B | 1,71B | 8.192 tokens | Apache 2.0 | Hugging Face, safetensors | Publicado por el autor del modelo base |
+| Auralis-Coder | 1,54B | 131.072 | MIT | Programación e IA (fine-tune de Qwen2.5-1.5B) | Hugging Face, 124 descargas |
+| Qwen2.5-1.5B | 1,54B | 131.072 | Apache 2.0 | Propósito general | Hugging Face, ampliamente adoptado |
+| Qwen2.5-Coder-1.5B | 1,54B | 32.768 | Apache 2.0 | Código | Hugging Face, con benchmarks publicados |
+| DeepSeek-Coder-1.3B | 1,3B | 16.384 | DeepSeek License | Código | Hugging Face |
 
-La comparacion relevante es doble. Frente a su propio modelo base, Auralis-Coder cambia la licencia de Apache 2.0 a MIT y anade una especializacion de dominio, pero no aporta datos que demuestren mejora en tareas de programacion. Frente a Qwen2.5-Coder-1.5B, que es un modelo entrenado especificamente para codigo por el propio equipo de Qwen con un corpus de gran escala, no hay ninguna evidencia publicada de que Auralis-Coder sea competitivo. Las cifras de rendimiento del modelo analizado no estan disponibles.
+Frente a Qwen2.5-1.5B, Auralis-Coder comparte arquitectura y contexto pero restringe su dominio y carece de benchmarks publicados. Frente a Qwen2.5-Coder-1.5B, el modelo de Alibaba ofrece contexto menor pero evaluación pública y una licencia permisiva equivalente en la práctica. La ventaja diferencial de Auralis-Coder es la licencia MIT, que elimina las cláusulas de atribución de Apache 2.0, aunque su corpus de entrenamiento efectivo es muy reducido en comparación.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluacion: no hay benchmarks, ni comparaciones, ni ejemplos de salida medidos. Cualquier uso en produccion exige una evaluacion propia previa.
-- Corpus de entrenamiento muy reducido: unos 32,6 millones de tokens estimados frente a un objetivo declarado de 15.000 millones. El ajuste efectivo es minimo y puede aportar poco mas que el modelo base, con riesgo de sobreajuste a las fuentes concretas del corpus.
-- Modelo unicamente en ingles. No hay soporte declarado de castellano ni de otros idiomas, por lo que su uso en entornos hispanohablantes degradara la calidad.
-- No hay evidencia de ajuste por instrucciones ni de plantilla de chat documentada, lo que puede provocar respuestas mal formateadas o continuaciones del prompt en lugar de respuestas directas.
-- Riesgo de alucinacion en APIs, funciones de libreria y detalles de sintaxis, especialmente en lenguajes con ecosistemas grandes y cambiantes; el modelo no verifica compilacion ni ejecucion.
-- El rechazo de consultas fuera de dominio es un comportamiento descrito en la model card, no una garantia verificada: un modelo de 1,5B puede ignorarlo y responder igualmente.
-- Sesgos: no se documenta ninguna evaluacion de sesgo, toxicidad o seguridad. El corpus es de origen no especificado, lo que impide auditar su composicion.
-- Contexto largo: los 131.072 tokens son la ventana configurada, no una capacidad demostrada de recuperacion en contextos largos. La longitud de entrenamiento fue de 4.096 tokens, por lo que el rendimiento mas alla de esa longitud no esta garantizado sin tecnicas de extrapolacion tipo YaRN correctamente configuradas.
-- Licencia MIT: es permisiva y permite uso comercial, modificacion y redistribucion, siempre manteniendo el aviso de copyright. Conviene comprobar que el modelo base Qwen2.5-1.5B (Apache 2.0) y sus condiciones se cumplen en la redistribucion.
-- Estado de validacion nulo: 0 descargas y 0 likes en el momento de la consulta, sin historial de uso ni de incidencias.
-- El repositorio ocupa 6,2 GB cuando los pesos en fp16 de 1,5B deberian rondar los 3,1 GB, lo que sugiere la presencia de ficheros adicionales (por ejemplo pesos en fp32, estados de optimizador o copias). Conviene inspeccionar el contenido antes de descargarlo.
+- Corpus de entrenamiento muy limitado: unos 32,6 millones de tokens efectivos frente al objetivo declarado de 15.000 millones, lo que sugiere un entrenamiento incompleto o en curso.
+- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de rendimiento en HumanEval, MBPP, MMLU ni otras pruebas estándar.
+- Riesgo elevado de alucinación en código: al ser un fine-tune con datos escasos, puede generar APIs, funciones de librería o sintaxis inexistentes; requiere validación con tests automatizados.
+- Solo soporta inglés: no se documenta entrenamiento ni evaluación en castellano u otros idiomas, por lo que su uso en producción multilingüe no está respaldado.
+- Contexto efectivo incierto: aunque la configuración admite 131.072 tokens, el entrenamiento se realizó con 4.096, por lo que el rendimiento más allá de esa longitud no está garantizado.
+- Comportamiento de rechazo fuera de dominio: el modelo puede negarse a responder consultas legítimas que caigan fuera de su definición estricta de programación e IA, lo que limita su uso como asistente general.
+- Sin alineación documentada: no se menciona RLHF, DPO ni filtros de seguridad, por lo que puede reproducir sesgos presentes en los datos de entrenamiento y carece de mecanismos de moderación.
+- Licencia MIT: permite uso comercial sin restricciones, pero el usuario asume toda la responsabilidad sobre las salidas y su exactitud.
+- Madurez baja: 124 descargas, cero likes y actualización reciente; no hay comunidad ni soporte que valide su comportamiento en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/CodeDevX/auralis-coder
+- Dataset de entrenamiento: https://huggingface.co/datasets/CodeDevX/auralis-coder-dataset
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B
-- Informe tecnico de la familia Qwen2.5: https://arxiv.org/abs/2412.15115
-- No se han encontrado enlaces adicionales relevantes en la busqueda web: los resultados devueltos corresponden a paginas de Microsoft Excel y no guardan relacion con el modelo.
+- Repositorio de Qwen2.5: https://github.com/QwenLM/Qwen2.5
+- Paper de Qwen2.5: https://arxiv.org/abs/2412.15115

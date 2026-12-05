@@ -2,80 +2,83 @@
 
 ## Resumen
 
-Sega-Image-7.2-Apex-Godmode es un repositorio publicado en Hugging Face por el usuario the123manaic bajo el identificador `the123manaic/Sega-Image-7.2-Apex-Godmode`. La model card lo presenta como un lanzamiento de pesos abiertos de "Segacopter Technology", generación 7.2, con pipeline declarado `text-to-image` y arquitectura denominada `SegaDiTRaymarcher`. La licencia indicada es Apache 2.0 y la librería asociada es transformers con pesos en formato safetensors.
+Sega-Image-7.2-Apex-Godmode es un modelo publicado en Hugging Face por el usuario the123manaic bajo el identificador `the123manaic/Sega-Image-7.2-Apex-Godmode`, etiquetado como `text-to-image` y asociado a la supuesta "Segacopter Technology" en su generación 7.2. La model card declara una arquitectura denominada `SegaDiTRaymarcher` con 48B parámetros y una serie de métricas internas (390 tokens/s, "Epistemic IQ" del 99,999%, verificación Tree-of-Thought con 32 pasadas y 1024 ramas especulativas) que no vienen acompañadas de ninguna evaluación reproducible ni de documentación técnica verificable.
 
-La información verificable es muy limitada y presenta discrepancias importantes. El recuento real de parámetros en los ficheros safetensors es de 1.792 parámetros, un valor incompatible con las cifras que la model card atribuye al modelo (48B, velocidad de 390 tokens/s, "Epistemic IQ" del 99,999%). No se dispone de idiomas soportados, datos de entrenamiento, benchmarks ni documentación técnica adicional. El repositorio registra 0 descargas y 0 likes en el momento de la consulta.
+El dato objetivo disponible es el recuento de parámetros de los ficheros safetensors del repositorio: 1792 parámetros totales. Esta cifra es incompatible con la cifra de 48B declarada en la model card y sugiere que el repositorio no contiene un modelo funcional del tamaño anunciado, sino un conjunto de pesos de juguete o un artefacto de prueba. El modelo acumula 125 descargas y 0 likes en el momento de la consulta, con creación el 15 de noviembre de 2026 y última actualización el 28 de noviembre de 2026.
 
-Por tanto, esta ficha debe leerse como una descripción del artefacto publicado y de las afirmaciones de su autor, no como una validación de capacidades. Cualquier evaluación de uso en producción requiere inspección directa de los pesos y validación empírica independiente.
+La relevancia práctica de esta ficha es, por tanto, principalmente documental y de advertencia: sirve para que desarrolladores e investigadores identifiquen rápidamente que el repositorio no cumple los estándares mínimos de verificabilidad (discrepancia de parámetros, ausencia de benchmarks, código de ejemplo incoherente con la tarea declarada) y lo descarten para uso en producción. No se dispone de información verificable sobre arquitectura real, datos de entrenamiento ni capacidades.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `SegaDiTRaymarcher` (según model card); no verificable |
-| Parametros totales | 1.792 (recuento real en safetensors); la model card declara 48B, dato no contrastable |
+| Arquitectura | `SegaDiTRaymarcher` (según model card, no verificable); discrepancia con el recuento real de safetensors |
+| Parametros totales | 1792 (recuento real en safetensors); la model card declara 48B, dato no verificado ni coherente con los ficheros |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
+| Pipeline declarado | text-to-image |
+| Libreria | transformers |
+| Descargas / likes | 125 / 0 |
+| Fecha de creacion | 2026-11-15 |
+| Ultima actualizacion | 2026-11-28 |
 
 ## Arquitectura y entrenamiento
 
-La model card describe una arquitectura llamada `SegaDiTRaymarcher`, etiquetada como "DiT-Raymarcher" de 48B de parámetros, junto con mecanismos de "Tree-of-Thought Verification" (32 pasadas y 1.024 ramas especulativas) y una supuesta eficiencia de tokens del 99,7%. No se aporta ninguna especificación formal: ni diagrama de bloques, ni descripción de capas, ni tipo de atención, ni configuración de difusión o transformer.
+La model card describe la arquitectura como `SegaDiTRaymarcher`, un supuesto transformer de difusión (DiT) con "raymarching", pero no aporta detalles sobre el mecanismo de atención, la profundidad de la red, el esquema de difusión, el tokenizador de texto asociado ni la resolución de imagen soportada. Tampoco se especifica el número de tokens de entrenamiento, la composición del dataset, la existencia de fases de RLHF, DPO o cualquier otro proceso de alineamiento.
 
-No hay información sobre el corpus de entrenamiento, número de tokens, composición del dataset, procesos de alineación (RLHF, DPO) ni metodología de evaluación. El recuento real de parámetros en los ficheros safetensors (1.792) contradice frontalmente la cifra de 48B declarada, lo que impide tratar las métricas de la model card como datos técnicos fiables. Los tags incluyen términos como `tree-of-thought`, `nano-banana` y `sega_tot_moe`, pero ninguno va acompañado de documentación que explique su implementación.
+Las métricas declaradas en la model card ("Tree-of-Thought Verification: 32 Passes / 1024 Speculative Branches", "Token Efficiency: 99.7%", "Epistemic IQ: 99.999%") no corresponden a métricas estándar de la literatura y no van acompañadas de definición, metodología de medición ni scripts de evaluación. El código de ejemplo usa `AutoModelForCausalLM` y `AutoTokenizer`, clases propias de modelos de lenguaje causal, lo que contradice el pipeline `text-to-image` declarado y refuerza la impresión de que la model card es una plantilla no adaptada al contenido real del repositorio.
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto: el pipeline declarado es `text-to-image`, aunque no se aportan ejemplos, resoluciones ni muestras.
-- Etiquetas declaradas de razonamiento tipo tree-of-thought y de arquitectura MoE (`sega_tot_moe`), sin documentación que las respalde.
-- Compatibilidad declarada con endpoints (`endpoints_compatible` en los tags), sin especificar el proveedor ni el contrato de API.
-- Carga mediante `transformers` con `AutoModelForCausalLM` y `AutoTokenizer`, según el snippet de la model card; esta clase es propia de modelos de lenguaje causal, no de modelos de difusión para imagen, lo que genera ambigüedad sobre el tipo real de artefacto.
-- Soporte de tool calling, agentes, multilingüismo, visión o audio: no disponible.
+- Generación de texto autoregresiva: el código de ejemplo apunta a `AutoModelForCausalLM`, aunque el pipeline declarado es `text-to-image`; la capacidad real no es verificable.
+- Generación de imágenes texto-a-imagen: declarada en el pipeline tag, sin ejemplos, demos ni imágenes de muestra en el repositorio.
+- Razonamiento multi-paso: la model card menciona "Tree-of-Thought" y ramas especulativas, sin evidencia reproducible.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes: no disponible.
+- Capacidades multilingües: no disponible (idiomas no declarados).
+- Modo thinking explícito: no disponible.
 
 ## Casos de uso
 
-- Exploración e investigación de artefactos publicados en Hugging Face: inspeccionar la estructura real de los safetensors para determinar qué contiene el repositorio antes de cualquier uso.
-- Pruebas de carga con `transformers`: validar si el snippet de la model card funciona y qué clase de modelo devuelve realmente.
-- Docencia sobre verificación de model cards: usar el caso como ejemplo de discrepancias entre métricas declaradas y metadatos reales del repositorio.
-- Prototipado de pipelines de text-to-image a pequeña escala: solo si la inspección de pesos confirma que el artefacto implementa difusión; de lo contrario, no aplica.
-- Integración en entornos de prueba con endpoints compatibles: validar el tag `endpoints_compatible` en un entorno controlado y sin tráfico de producción.
-- Auditoría de licencias: el repositorio declara Apache 2.0, lo que permite revisar su aplicabilidad a flujos internos de I+D una vez confirmado el contenido real.
+- Auditoría de repositorios de Hugging Face: usar esta ficha como referencia de los indicadores de alarma (discrepancia entre parámetros declarados y reales, métricas no estándar, código de ejemplo incoherente) para filtrar modelos antes de integrarlos en pipelines.
+- Docencia sobre evaluación de modelos: emplear el caso como ejemplo práctico de por qué no debe confiarse en una model card sin verificar el recuento de parámetros en safetensors ni ejecutar una prueba mínima de inferencia.
+- Pruebas de carga de `transformers`: el repositorio puede servir para validar rutas de carga de safetensors de tamaño reducido en entornos de CI, dado que sus 1792 parámetros cargan en cualquier CPU.
+- Investigación sobre contaminación de hubs: analizar la proliferación de repositorios con nombres y métricas llamativas pero sin sustancia técnica como fenómeno de la plataforma.
+- No se recomienda su uso en generación de imágenes, generación de texto, agentes ni atención al cliente, ya que no hay evidencia de que el modelo funcione para ninguna de esas tareas.
+- No se recomienda su uso en producción de ningún tipo: la licencia Apache-2.0 permite el uso comercial, pero la ausencia de capacidades verificadas hace inviable cualquier despliegue real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Las cifras de la model card (390 tokens/s, eficiencia del 99,7%, "Epistemic IQ" del 99,999%) no son métricas estándar ni verificables y no se incluyen como resultados de evaluación.
+No se han publicado resultados de benchmarks en la información disponible. Las cifras que aparecen en la model card (390 tokens/s, 99,7% de eficiencia de tokens, 99,999% de "Epistemic IQ") no son métricas estándar ni verificables, por lo que no se incluyen como resultados de rendimiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Con 1.792 parámetros en safetensors, el artefacto es de tamaño despreciable en memoria, pero no hay confirmación de que esos pesos constituyan un modelo funcional.
-- GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: probablemente sí por tamaño de fichero, pero la funcionalidad no está verificada.
-- Opciones de despliegue: carga vía `transformers` según la model card; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible; la cifra de 390 tokens/s de la model card no es contrastable.
+- VRAM estimada para inferencia: inferior a 1 GB según el recuento real de 1792 parámetros en safetensors (los pesos en fp32 ocuparían del orden de 7 KB, más el overhead del runtime).
+- GPU recomendadas: ninguna en particular; el tamaño real de los pesos permite ejecución en CPU sin problema.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer e incluso en CPU, siempre que el repositorio cargue correctamente.
+- Opciones de despliegue: `transformers` con safetensors es la vía indicada por el autor; no hay evidencia de soporte en vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles de forma verificable; la cifra de 390 tokens/s de la model card no está respaldada por ninguna medición pública.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Sega-Image-7.2-Apex-Godmode | 1.792 reales (48B declarados) | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información suficiente para identificar modelos comparables de la misma categoría con datos verificables.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma familia ("Segacopter Technology") ni alternativas text-to-image con las que establecer una comparación rigurosa de parámetros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- Discrepancia crítica entre los parámetros declarados (48B) y los reales en safetensors (1.792); no es posible tratar el modelo como un sistema de 48B.
-- Ausencia total de documentación sobre entrenamiento, datos, evaluación y arquitectura interna.
-- Métricas no estándar ("Epistemic IQ", "Token Efficiency") sin definición ni metodología.
-- El snippet de la model card usa `AutoModelForCausalLM`, clase de modelos de lenguaje, mientras el pipeline declarado es `text-to-image`; ambigüedad sobre la naturaleza del artefacto.
-- Sin descargas ni likes: no hay evidencia de uso comunitario ni validación externa.
-- Riesgo elevado de alucinación y de comportamiento indefinido en producción al no existir evaluación publicada.
-- Aunque la licencia es Apache 2.0, la falta de trazabilidad de los pesos impide garantizar el cumplimiento de derechos de terceros en un uso comercial.
-- No se recomienda su uso en entornos productivos sin auditoría previa del contenido del repositorio.
+- Discrepancia crítica entre los 48B parámetros declarados en la model card y los 1792 parámetros reales de los ficheros safetensors; el repositorio no contiene un modelo del tamaño anunciado.
+- Métricas no estándar y no verificables ("Epistemic IQ", "Token Efficiency", "Tree-of-Thought Verification") sin metodología ni scripts de evaluación.
+- Código de ejemplo incoherente con el pipeline declarado: usa clases de modelo causal para una tarea text-to-image.
+- Ausencia total de imágenes de muestra, demos, papers o documentación técnica complementaria.
+- Riesgo alto de alucinación y de comportamiento indefinido si se intenta usar en producción.
+- Idiomas soportados no declarados.
+- Licencia Apache-2.0: permite uso comercial, pero la falta de capacidades verificadas hace que esa permisividad sea irrelevante en la práctica.
+- Posible caso de repositorio señuelo o de prueba; se recomienda no integrarlo en pipelines ni confiar en su model card.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/the123manaic/Sega-Image-7.2-Apex-Godmode
+- Repositorio en Hugging Face: https://huggingface.co/the123manaic/Sega-Image-7.2-Apex-Godmode
+- No se han encontrado en la búsqueda web papers, blogs, repositorios de código ni demos adicionales asociados a este modelo.

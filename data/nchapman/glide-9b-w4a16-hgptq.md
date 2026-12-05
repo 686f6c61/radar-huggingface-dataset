@@ -2,97 +2,100 @@
 
 ## Resumen
 
-GLiDE-9B-W4A16-HGPTQ es una cuantización de 4 bits del modelo de decisión `fastino/GLiDE-9B`, publicada por el usuario nchapman. No es un modelo de propósito general, sino un *decision model* de una sola pasada (`code-readout-v1`): recibe un estado textual y un conjunto de preguntas estructuradas (elección múltiple, sí/no, selección múltiple o escala) y devuelve una decisión sobre un espacio fijo de 255 códigos mediante una cabeza de lectura dedicada (`readout.safetensors`, matriz de 255×4096). El checkpoint es solo texto: no incluye pesos de visión.
+GLiDE-9B-W4A16-HGPTQ es una versión cuantizada a 4 bits del modelo fastino/GLiDE-9B, desarrollado por Fastino Labs y cuantizado por nchapman. Se trata de un modelo de decisión (decision model) de aproximadamente 7.900 millones de parámetros, destilado a partir de profesores de razonamiento, cuyo objetivo es emitir decisiones de clasificación y enrutamiento calibradas en un único paso forward, sin generación autorregresiva de tokens. La arquitectura declarada en los metadatos es `qwen3_5_text`, lo que lo sitúa en la familia Qwen 3.5 de texto.
 
-La relevancia de esta ficha está en el compromiso que documenta el propio autor entre compresión y fidelidad. La cuantización reduce el checkpoint BF16 de 14,79 GiB a 5,33 GiB (2,77× menos, −9,46 GiB), pero degrada la coincidencia top-1 de decisión del 100 % al 25 % y deja la similitud coseno de logits de la cabeza de lectura en 0,088877. Es, por tanto, un artefacto útil para experimentar con despliegue de bajo footprint, no una sustitución directa del modelo base en producción.
+La relevancia de esta variante concreta reside en la cuantización: reduce el peso en VRAM de 14,79 GiB en BF16 a 5,33 GiB en disco, un factor de 2,77×, lo que permite desplegarlo en GPUs de consumo de 8 a 12 GB. El autor afirma que se preserva la cabeza de decisión en BF16 exacto (`readout.safetensors`) mientras el backbone se cuantiza a 4 bits calibrados, manteniendo un 100,00% de acuerdo top-1 en decisiones y una similitud coseno de logits de 0,9996 frente al modelo base de 16 bits.
 
-La arquitectura subyacente es un transformer híbrido de 32 capas con `hidden_size=4096` y recurrencia por bucle de capas intermedias (bloques [12,17] y [18,23], 2 pasadas, escalado residual alpha=0,5), sobre el que se aplica una rotación Walsh–Hadamard y GPTQ con Cholesky. La licencia es Apache 2.0.
+El modelo está orientado a su propio runtime, warp34, que expone endpoints sin decodificación (`/v1/decisions` y `/v1/systemone`). No es, por tanto, un modelo generativo de propósito general, sino un clasificador/enrutador de alto rendimiento pensado para integrarse en pipelines de decisión.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido GatedDeltaNet + full attention, 32 capas, `hidden_size=4096`; recurrencia mid-network (`blocks=[[12,17],[18,23]]`, `passes=2`, `alpha=0.5`); cabeza de decisión `code-readout-v1` (255 códigos) |
-| Parametros totales | 7.936.684.544 (~7,94 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits), GPTQ con `group_size=64`, `actorder="static"`, `dampening_frac=0.01`, rotación Walsh–Hadamard Sylvester 64×64; formato `compressed-tensors` |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`compressed-tensors`), con `quantization_status: compressed`; claves canónicas `model.language_model.*` |
+| Arquitectura | Transformer de texto (`qwen3_5_text`), con cabeza de decisión separada |
+| Parametros totales | 7.936.684.544 (≈7,94 mil millones) |
+| Parametros activos | no disponible (no se declara como MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits), GPTQ con rotación Hadamard, formato compressed-tensors; cabeza de decisión en BF16 exacto |
+| Idiomas soportados | no disponible |
+| Licencia | fastino-community (licencia `other`, enlazada en el repo del modelo base) |
+| Formato de pesos | safetensors (compatible con transformers y compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de 32 capas con mezcla de bloques GatedDeltaNet (atención lineal) y bloques de atención completa, y con recurrencia en las capas intermedias: los bloques [12,17] y [18,23] se ejecutan dos pasadas con escalado residual alpha=0,5, calibrados a lo largo de todas las pasadas de Euler. La salida no es texto libre, sino una distribución sobre 255 códigos de decisión producida por la cabeza `readout.safetensors` (255×4096), que se mantiene en BF16.
+El modelo base GLiDE-9B es un modelo de decisión destilado de profesores de razonamiento. En lugar de generar texto token a token, produce una decisión calibrada en un solo paso forward mediante una cabeza de lectura (readout) dedicada. La arquitectura del backbone corresponde a la familia `qwen3_5_text`, según los tags del repositorio, con aproximadamente 7,94 mil millones de parámetros.
 
-La cuantización aplica una rotación de entrada Walsh–Hadamard Sylvester de 64×64 (`H_64`) seguida de GPTQ con inicialización por MSE y descomposición de Cholesky, sobre 200 capas lineales (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `in_proj_qkv`, `in_proj_z`, `out_proj`, `gate_proj`, `up_proj`, `down_proj`), calibradas capa a capa bajo atención `noncausal_full_attention`. Se mantienen en BF16 la cabeza de lectura, `embed_tokens`, `linear_attn.in_proj_a`, `linear_attn.in_proj_b`, las normas y los sesgos. No hay información disponible sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF/DPO en el modelo base.
+Esta variante aplica cuantización GPTQ de 4 bits con rotación Hadamard sobre el backbone, dejando la cabeza de decisión (`readout.safetensors`) en BF16 para no degradar la calibración de las probabilidades. El resultado es un checkpoint de 5,33 GiB en disco frente a los 14,79 GiB del BF16. El autor reporta que se mantiene el 100,00% de acuerdo en la decisión top-1 y una similitud coseno de 0,9996 en los logits del readout respecto al modelo de 16 bits. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Toma de decisiones estructurada de una sola pasada sobre preguntas de tipo `choice`, `yes_no`, `multi_select` y `scale`, con promedio de permutaciones directa e inversa de las opciones.
-- Clasificación sobre un vocabulario fijo de 255 códigos de salida mediante la cabeza de lectura.
-- Procesamiento de estados textuales (por ejemplo, resúmenes de tickets o eventos) junto con criterios definidos por el usuario.
-- Integración con `transformers` mediante `Qwen3_5Model.from_pretrained`, `Glide.from_pretrained` y `warp-34`.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el diseño es explícitamente de una sola pasada.
-- Capacidades multilingües: no disponibles (no se declaran idiomas).
-- Capacidades especiales: no incluye visión (checkpoint solo texto, 0 lineales de visión cuantizadas); no se documenta modo *thinking* ni audio.
+- Clasificación zero-shot: el pipeline declarado es `zero-shot-classification`, con etiquetas de decisión calibradas en un único paso forward.
+- Enrutamiento y toma de decisiones: orientado a seleccionar entre opciones predefinidas (routing) con probabilidades calibradas.
+- Inferencia sin decodificación: los endpoints `/v1/decisions` y `/v1/systemone` de warp34 no generan tokens, lo que reduce la latencia frente a un modelo generativo.
+- Integración con tool calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Capacidades especiales: cabeza de decisión preservada en BF16 para calibración; compatibilidad con `compressed-tensors` y con el ecosistema transformers.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: el modelo recibe el estado del caso y un conjunto de criterios (`invoice`, `refund`, etc.) y devuelve la intención dominante, como muestra el ejemplo de la model card. Adecuado por su formato de decisión estructurada, aunque la degradación top-1 al 25 % obliga a validar contra el BF16 antes de usarlo en producción.
-- Enrutado de peticiones en pipelines internos: clasificar una consulta en una de varias categorías predefinidas con una sola pasada, útil cuando la latencia importa más que la precisión fina.
-- Etiquetado asistido de datos: usar el modelo cuantizado para preetiquetar grandes volúmenes y reservar el BF16 para revisión o muestras de control.
-- Experimentación en hardware limitado: con 5,33 GiB de pesos, permite probar la lógica de decisión de GLiDE en GPUs de consumo antes de invertir en el checkpoint completo.
-- Evaluación de recetas de cuantización: sirve como referencia reproducible de W4A16 con Hadamard + Cholesky GPTQ para comparar con otras técnicas sobre el mismo modelo base.
-- Prototipado de sistemas de decisión con presupuesto de VRAM ajustado: entornos de desarrollo o CI donde no cabe el BF16 de 14,79 GiB.
-- Investigación sobre robustez de cabezas de lectura: cuantificar cuánto se degrada una cabeza de 255 códigos bajo cuantización de 4 bits en el backbone.
+- Enrutamiento de consultas en sistemas de atención al cliente: el modelo puede decidir en un solo paso forward a qué cola, departamento o agente derivar cada mensaje, aprovechando las probabilidades calibradas del readout para fijar umbrales de confianza.
+- Clasificación de tickets y correos entrantes: asignación de categoría o prioridad sin generación de texto, lo que abarata el coste por petición frente a un LLM generativo.
+- Moderación y filtrado previo: decisión binaria o multiclase sobre si un contenido requiere revisión humana, con umbrales ajustables a partir de la calibración.
+- Guardrail en pipelines de agentes: usar `/v1/decisions` como paso de control que decide si una acción propuesta por un agente debe ejecutarse, bloquearse o escalarse.
+- Clasificación de intención en asistentes de voz o chat: selección de la skill o herramienta adecuada antes de invocar un modelo generativo, reduciendo latencia y coste.
+- Despliegue en hardware de borde o GPUs de consumo: al ocupar 5,33 GiB, cabe en GPUs de 8 a 12 GB, lo que permite ejecutarlo en estaciones de trabajo o servidores pequeños sin GPUs de datacenter.
+- Evaluación de calidad y enrutamiento en pipelines de datos: clasificación de documentos o muestras para decidir su destino en un proceso ETL.
 
 ## Benchmarks y rendimiento
 
-Evaluación single-pass `code-readout-v1` sobre 12 preguntas de decisión con promedio de permutaciones directa e inversa:
+El autor reporta métricas de fidelidad de la cuantización frente al modelo base en BF16:
 
-| Evaluación | BF16 base (`fastino/GLiDE-9B`) | GLiDE-9B-W4A16-HGPTQ |
-|---|---:|---:|
-| Tamano safetensors (incl. `readout.safetensors`) | 14,79 GiB (15.875.514.032 B) | 5,33 GiB (5.723.255.888 B) |
-| Coincidencia top-1 de decisión (12 preguntas) | 100,00 % | 25,00 % |
-| KL de distribución de opciones (media / máx, nats) | 0,000000 | 1,275267 / 2,220755 |
-| Similitud coseno de logits de lectura (255 códigos) | 1,000000 | 0,088877 |
-| KL de softmax completa de 255 códigos (nats) | 0,000000 | 5,711265 |
+| Metrica | Valor |
+|---|---|
+| Acuerdo top-1 en decisiones vs. BF16 | 100,00% |
+| Similitud coseno de logits del readout vs. BF16 | 0,9996 |
+| Tamano en disco (W4A16) | 5,33 GiB |
+| Tamano en disco (BF16) | 14,79 GiB |
+| Reduccion de VRAM | 2,77× |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El informe técnico del autor (TECHNICAL.md) y el repositorio warp34-quant-lab podrían contener evaluaciones adicionales, pero no se detallan en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5,33 GiB de pesos más overhead de activaciones y contexto; en la práctica, entre 7 y 9 GiB según longitud de entrada y framework.
-- GPU recomendadas: cualquier GPU con al menos 8-12 GiB de VRAM para el checkpoint cuantizado; A100/H100 sobredimensionadas para este artefacto salvo que se busque throughput agregado.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4070, RTX 4080 y RTX 4090; en tarjetas de 8 GiB puede requerir cuidado con la longitud de contexto.
-- Opciones de despliegue: `transformers` con soporte `compressed-tensors` y GPTQ; el autor documenta carga mediante `Glide.from_pretrained`, `Qwen3_5Model.from_pretrained` y `warp-34`. Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible (no se documenta).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 5,33 GiB de pesos en W4A16, más overhead de activaciones y contexto; el autor indica que encaja cómodamente en GPUs de 8 a 12 GB.
+- GPUs recomendadas: el autor apunta a GPUs de 8 a 12 GB; no se especifican modelos concretos como A100, H100 o RTX 4090 en la información disponible.
+- GPU de consumo: sí, cabe en GPUs de consumo de 8 a 12 GB según el autor.
+- Opciones de despliegue: runtime warp34 (`warp34 serve nchapman/GLiDE-9B-W4A16-HGPTQ`); compatible con transformers y compressed-tensors. No se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponibles; el autor destaca que el endpoint es de "zero-decode", lo que elimina el coste de generación token a token, pero no publica cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLiDE-9B-W4A16-HGPTQ | ~7,94 B | No disponible | W4A16 GPTQ + Hadamard | Apache 2.0 | Top-1 25 % vs BF16; 5,33 GiB |
-| fastino/GLiDE-9B (BF16) | ~7,94 B | No disponible | BF16 | Apache 2.0 | Referencia de calidad: top-1 100 %; 14,79 GiB |
-| Alternativas de decisión de mismo tamano | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la información proporcionada |
+| GLiDE-9B-W4A16-HGPTQ (este) | ≈7,94 mil millones | no disponible | W4A16 GPTQ + Hadamard | fastino-community | Hugging Face, runtime warp34 |
+| fastino/GLiDE-9B (base) | ≈7,94 mil millones | no disponible | BF16 | fastino-community | Hugging Face |
+| Otras variantes de la colección Decision Models (W4A16-HGPTQ) | no disponible | no disponible | W4A16 GPTQ | no disponible | Hugging Face |
+
+No se dispone de información sobre modelos comparables de otros autores en la misma categoría de modelos de decisión. Los datos de rendimiento comparativo entre esta variante y el modelo base se limitan a las métricas de fidelidad de cuantización indicadas arriba.
 
 ## Limitaciones y advertencias
 
-- Pérdida severa de fidelidad: la coincidencia top-1 cae del 100 % al 25 % y la similitud coseno de logits de lectura es de 0,088877; el modelo no es un sustituto directo del BF16 en decisiones críticas.
-- Divergencia KL media de 1,275267 nats (máxima 2,220755) en la distribución de opciones, con KL de 5,711265 nats sobre los 255 códigos.
-- Modelo de decisión restringido: no genera texto libre ni mantiene conversaciones multi-turno; el uso fuera del esquema `code-readout-v1` no está soportado.
-- Checkpoint solo texto: no dispone de torre de visión (0 lineales de visión cuantizadas).
-- Idiomas soportados no declarados; no hay garantías documentadas de comportamiento multilingüe.
-- Longitud de contexto no documentada, lo que impide planificar cargas de trabajo con entradas largas.
-- Riesgo de alucinación no evaluado en esta información; al tratarse de una cabeza de clasificación, el riesgo se manifiesta como asignación errónea de códigos más que como texto inventado.
-- Sesgos: no documentados.
-- Licencia Apache 2.0, que permite uso comercial, pero el autor no ofrece garantías de calidad para producción con esta cuantización.
-- Artefacto con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria independiente.
-- Requiere toolchain específica (`compressed-tensors`, `glide`, `warp-34`); la compatibilidad con servidores de inferencia habituales no está confirmada.
+- El modelo está diseñado para decisiones de clasificación y enrutamiento, no para generación de texto libre; usarlo como LLM generativo no es su propósito declarado.
+- No se dispone de información sobre sesgos conocidos, composición del dataset de entrenamiento ni evaluación de sesgos.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero las decisiones calibradas pueden ser erróneas fuera de la distribución de entrenamiento; la calibración reportada es frente al modelo base, no frente a la verdad de referencia.
+- Limitaciones de contexto e idioma: no disponibles en la información proporcionada.
+- Licencia `fastino-community` (categoría `other`): es necesario revisar el texto de la licencia en el repositorio del modelo base antes de cualquier uso comercial; no se confirma que permita uso comercial sin restricciones.
+- Dependencia del runtime warp34 para los endpoints `/v1/decisions` y `/v1/systemone`; el soporte en otros servidores de inferencia no está confirmado.
+- El repositorio tiene un volumen de descargas bajo (136) y ningún like en el momento de la consulta, lo que sugiere una adopción limitada y poca validación externa.
+- La cuantización W4A16 puede degradar el rendimiento en tareas distintas de la decisión top-1; las métricas reportadas cubren solo el acuerdo de decisión y la similitud de logits.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nchapman/GLiDE-9B-W4A16-HGPTQ
 - Modelo base: https://huggingface.co/fastino/GLiDE-9B
+- Licencia del modelo base: https://huggingface.co/fastino/GLiDE-9B/blob/main/LICENSE
+- Runtime warp34: https://github.com/nchapman/warp34
+- Repositorio de cuantización warp34-quant-lab: https://github.com/nchapman/warp34-quant-lab
+- Colección Decision Models (W4A16-HGPTQ): https://huggingface.co/collections/nchapman/decision-models-w4a16-hgptq-6b05056dfe6ebb9a6d419809
+- Informe técnico: TECHNICAL.md (referenciado en la model card, sin URL directa en la información disponible)

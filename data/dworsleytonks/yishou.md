@@ -2,95 +2,84 @@
 
 ## Resumen
 
-Yishou es un clasificador de gestos numéricos de una sola mano basado en un perceptrón multicapa (MLP) de tamaño muy reducido (17.163 parámetros en total), publicado por el usuario dworsleytonks en Hugging Face. El modelo no procesa imágenes directamente: recibe como entrada los 21 puntos de referencia (landmarks) de la mano que genera MediaPipe, lo que da un vector de 63 características (x, y, z por landmark) previamente normalizado en posición, escala, rotación en el plano y lateralidad de la mano. Su salida es una de 11 clases: los números del 1 al 10 en la gestualidad china de una mano y una clase "none" para cualquier otra forma de mano.
+yishou es un perceptrón multicapa (MLP) de muy pequeño tamaño (17.293 parámetros) desarrollado por el usuario dworsleytonks que reconoce los gestos numéricos chinos realizados con una sola mano, del 1 al 10, a partir de los 21 puntos de referencia (landmarks) que produce MediaPipe sobre la mano detectada. El modelo no procesa imágenes directamente: consume un vector de 63 características (las coordenadas x, y, z de cada landmark, normalizadas por posición, escala, rotación en el plano y lateralidad de la mano) y devuelve una de 13 clases.
 
-El problema que resuelve es acotado pero práctico: convertir la detección geométrica de MediaPipe en una etiqueta semántica de gesto numérico con un coste computacional mínimo. Al operar sobre landmarks y no sobre píxeles, el modelo es independiente de la resolución de la cámara y puede ejecutarse en tiempo real incluso en dispositivos de gama baja, siempre que MediaPipe funcione en el mismo entorno.
+El modelo resuelve un problema acotado de clasificación de gestos con fines demostrativos e interactivos, y resulta relevante por su extrema ligereza y su enfoque de pipeline desacoplado: la parte pesada de visión (detección de mano y extracción de landmarks) recae en MediaPipe, mientras que yishou solo aprende la frontera de decisión entre formas de mano. Esto permite ejecutarlo en tiempo real incluso en hardware muy modesto.
 
-Es relevante ahora por su naturaleza de componente ligero dentro de pipelines de interacción gestual (control por gestos, interfaces sin contacto, demos educativas) y porque su licencia MIT permite integrarlo sin fricción en productos comerciales. No obstante, su validación es muy limitada: los datos provienen de una sola persona, una sola webcam y un conjunto de 7.052 frames de entrenamiento y 4.051 de validación, con una precisión del 96,4% en ese dominio concreto.
+La información disponible es escasa: se trata de un modelo pequeño orientado a una demo web (yishou.sparkup.dev) y a un repositorio de código, sin model card extensa ni resultados de benchmarks más allá de la precisión de validación reportada por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Perceptrón multicapa (MLP) sobre landmarks de mano |
-| Parametros totales | 17.163 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje; entrada fija de 63 características) |
-| Tipos de cuantizacion | No disponible (pesos safetensors en precisión original) |
-| Idiomas soportados | No disponible (no procesa texto) |
+| Arquitectura | MLP (perceptrón multicapa) sobre landmarks de MediaPipe |
+| Parametros totales | 17.293 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada de 63 features fijas) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (clasificación de gestos, no texto) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería pytorch) |
+| Formato de pesos | safetensors (librería pytorch, pytorch_model_hub_mixin) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un MLP de pequeña escala cuya entrada es un vector de 63 dimensiones correspondiente a las coordenadas (x, y, z) de los 21 landmarks de la mano detectados por MediaPipe. Antes de la inferencia, las coordenadas se normalizan para eliminar la posición absoluta, la escala, la rotación en el plano y la lateralidad (mano izquierda o derecha), de modo que el clasificador sea invariante a esos factores. La salida es una capa de 11 clases: los números 1 a 10 de la gestualidad china de una mano y la clase "none".
+yishou es un MLP que toma como entrada 63 valores (21 landmarks × 3 coordenadas) previamente normalizados para eliminar la dependencia de posición, escala, rotación en el plano y mano izquierda/derecha. La salida es una capa de 13 clases: los números del 1 al 10, la clase "none" (cualquier forma de mano que no sea un número) y dos clases adicionales ("rock" y "ok"). No se dispone de detalles sobre el número de capas, neuronas por capa ni función de activación en la información proporcionada.
 
-El entrenamiento se realizó con 7.052 frames y se evaluó sobre 4.051 frames de validación. Según la model card, los frames de validación provienen de grabaciones reservadas íntegramente, de modo que no son duplicados cercanos de los de entrenamiento. No se documentan en la información disponible detalles sobre la composición exacta del dataset, el número de épocas, la función de pérdida, el optimizador ni si hubo aumento de datos. Tampoco se indica si se aplicó algún tipo de regularización o calibración de probabilidades.
-
-No se describen innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.) más allá del propio enfoque de clasificar sobre landmarks normalizados en lugar de sobre imágenes, que es la decisión de diseño central del modelo.
+El entrenamiento se realizó sobre 10.491 fotogramas de entrenamiento y se evaluó sobre 4.770 fotogramas de validación, con la particularidad de que los fotogramas de validación provienen de grabaciones completas reservadas (held out), lo que evita duplicados cercanos entre train y validación. Todos los datos fueron grabados por una única persona con una única webcam, lo que limita la generalización. No se menciona uso de RLHF, DPO ni innovaciones técnicas adicionales; la innovación principal es el desacoplamiento del pipeline (MediaPipe + clasificador ligero).
 
 ## Capacidades
 
-- Clasificación de gestos numéricos chinos de una mano, del 1 al 10, a partir de 21 landmarks de MediaPipe.
+- Clasificación de gestos numéricos chinos con una mano (1 a 10) a partir de landmarks.
 - Detección de la clase "none" para formas de mano que no corresponden a ningún número.
-- Invariancia a posición, escala, rotación en el plano y lateralidad de la mano gracias a la normalización de entrada.
-- Entrada fija de 63 características; no acepta imágenes ni texto.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No tiene capacidades multilingües (no procesa lenguaje).
-- No dispone de modo thinking, visión, audio ni otras capacidades especiales.
-- Inferencia de coste muy bajo: 17.163 parámetros permiten ejecución en CPU en tiempo real.
+- Dos clases adicionales ("rock" y "ok") como funcionalidades extra.
+- Entrada basada en landmarks normalizados, lo que aporta invariancia a posición, escala, rotación en el plano y lateralidad.
+- Inferencia en tiempo real apta para demos web interactivas.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión directa ni capacidades multilingües de texto.
 
 ## Casos de uso
 
-- Control por gestos en interfaces sin contacto: el modelo se integra tras MediaPipe para traducir la forma de la mano en un número del 1 al 10, útil en entornos donde no se quiere tocar pantallas (quirófanos, cocinas industriales, kioscos).
-- Demos educativas de visión por computador: sirve como ejemplo mínimo de pipeline MediaPipe + clasificador para enseñar normalización de landmarks y clasificación ligera en cursos de machine learning.
-- Prototipado rápido de interacción gestual: al tener licencia MIT y pesos safetensors, se puede incorporar en un prototipo de juego o aplicación de accesibilidad en pocas horas.
-- Automatización de pruebas de UI gestual: permite generar etiquetas sintéticas a partir de grabaciones de landmarks para validar el comportamiento de una interfaz basada en gestos.
-- Sistemas de accesibilidad: personas con movilidad reducida pueden usar gestos numéricos para introducir dígitos en un formulario o seleccionar opciones, siempre que el dominio de cámara y mano sea similar al de entrenamiento.
-- Filtro previo en pipelines más complejos: la clase "none" permite descartar frames sin gesto numérico antes de pasar a un modelo más costoso, reduciendo el cómputo aguas abajo.
+- Demo interactiva de reconocimiento de gestos numéricos: el modelo clasifica en tiempo real los gestos capturados por webcam, como en la demo oficial yishou.sparkup.dev, gracias a su tamaño mínimo y baja latencia.
+- Interfaces de entrada sin contacto: control de aplicaciones o presentaciones mediante gestos numéricos, usando MediaPipe para los landmarks y yishou para la clasificación.
+- Aplicaciones educativas de aprendizaje de números en chino: el modelo puede validar si el gesto del usuario corresponde al número esperado.
+- Prototipado rápido de sistemas de interacción gestual: su licencia MIT y su reducido tamaño permiten integrarlo en prototipos sin coste de cómputo relevante.
+- Juegos o experiencias lúdicas con gestos: las clases "rock" y "ok" permiten dinámicas simples de juego.
+- Filtro o trigger en pipelines de visión: usar la clasificación de gestos como señal de activación para otras acciones en un sistema mayor.
+- Evaluación de pipelines de landmarks: sirve como banco de pruebas para comparar extractores de landmarks o estrategias de normalización.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| Precisión de validación | 96,4% |
-| Frames de entrenamiento | 7.052 |
-| Frames de validación | 4.051 |
-| Protocolo de validación | Grabaciones reservadas íntegramente (no duplicados cercanos) |
+| Precisión de validación | 97,7% |
+| Fotogramas de validación | 4.770 |
+| Fotogramas de entrenamiento | 10.491 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no es un modelo de lenguaje. Tampoco se documentan métricas por clase, matriz de confusión, latencia ni throughput.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible; estos benchmarks no aplican a un clasificador de gestos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 MB para los pesos (17.163 parámetros en safetensors); el cuello de botella real es MediaPipe, no el clasificador.
-- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU moderna (RTX 4090, A100, H100) es sobredimensionada para este modelo.
-- Cabe en cualquier GPU de consumo e incluso en dispositivos embebidos (Raspberry Pi, móviles) siempre que MediaPipe esté disponible en la plataforma.
-- Opciones de despliegue: PyTorch nativo con `pytorch_model_hub_mixin`; el repositorio del autor ofrece el comando `yishou demo --model dworsleytonks/yishou`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo, se espera que la latencia dominante provenga de la detección de landmarks de MediaPipe.
+- VRAM estimada para inferencia: prácticamente despreciable; el modelo tiene 17.293 parámetros y el repo ocupa 0,0 GB.
+- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU sin problema.
+- Cabe en cualquier GPU consumer e incluso en dispositivos de bajos recursos; el cuello de botella real es MediaPipe para la extracción de landmarks.
+- Opciones de despliegue: PyTorch con pytorch_model_hub_mixin; el repositorio de código ofrece el comando `yishou demo --model dworsleytonks/yishou`. No se documentan opciones como vLLM, llama.cpp u Ollama (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles de forma numérica; por el tamaño del modelo se espera latencia mínima, dominada por la captura y el procesamiento de landmarks.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Entrada | Clases | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| yishou (dworsleytonks) | MLP sobre landmarks | 17.163 | 63 características (21 landmarks xyz) | 11 (1-10 + none) | MIT | Hugging Face |
-| Clasificadores MediaPipe Gesture Recognizer | Red preentrenada de Google | No disponible | Landmarks / imagen | Gestos predefinidos (no numéricos chinos) | Apache 2.0 (MediaPipe) | MediaPipe |
-| Clasificadores CNN de gestos | CNN sobre imagen | No disponible | Píxeles | Variable | Variable | Repositorios varios |
-
-No se dispone de datos de rendimiento comparables publicados para alternativas específicas de gestos numéricos chinos en la información proporcionada. La comparación con MediaPipe Gesture Recognizer es cualitativa: este último cubre un conjunto de gestos distinto y no está especializado en la numeración china de una mano.
+No disponible. La información proporcionada no incluye modelos comparables de clasificación de gestos a partir de landmarks de MediaPipe. Como referencia cualitativa, el modelo se sitúa en la categoría de clasificadores ligeros sobre features extraídas, frente a enfoques de extremo a extremo que procesan la imagen directamente con redes convolucionales o transformers de visión, para los que no se dispone de datos comparativos en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Sesgo de dominio severo: todos los datos fueron grabados por una sola persona con una sola webcam; se espera una precisión notablemente inferior con otras manos, cámaras e iluminaciones, tal como advierte el propio autor.
-- Riesgo de sobreajuste al estilo de grabación: aunque la validación usa grabaciones reservadas, la variabilidad de sujeto y sensor es prácticamente nula.
-- Riesgo de alucinación de clase: al no documentarse calibración de probabilidades ni umbral de rechazo, la clase "none" puede confundirse con números en gestos ambiguos.
-- Limitación de idioma/cultura: los gestos están definidos para la numeración china de una mano; no son transferibles a otras convenciones gestuales sin reentrenamiento.
-- Restricciones de licencia: la licencia MIT permite uso comercial, pero no se documentan garantías ni responsabilidades del autor; conviene revisar el repositorio de código para condiciones adicionales.
-- Caveat para producción: no se documentan métricas por clase, latencia, ni pruebas con MediaPipe en distintas versiones; la integración debe validarse con el pipeline concreto de landmarks usado.
-- Dependencia externa: requiere MediaPipe para generar los landmarks; errores o cambios de versión en MediaPipe afectan directamente a la precisión del clasificador.
+- Los datos fueron grabados por una única persona con una única webcam; se espera una precisión menor en otras manos, cámaras e iluminaciones, tal como advierte el propio autor.
+- La precisión del 97,7% corresponde a validación con grabaciones reservadas, pero no garantiza generalización a otros usuarios.
+- Depende completamente de la calidad de los landmarks de MediaPipe; errores en la extracción degradan la clasificación.
+- No procesa imágenes directamente ni texto; su alcance se limita a la clasificación de 13 clases de gestos.
+- Riesgo de confusión entre gestos similares (por ejemplo, variantes de 10 o gestos con dedos cruzados), no cuantificado en la información disponible.
+- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones de MediaPipe, que es una dependencia separada del pipeline.
+- No se documentan sesgos demográficos ni de otro tipo; la ausencia de diversidad en los datos de entrenamiento es en sí misma un riesgo de sesgo hacia la mano y cámara del autor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/dworsleytonks/yishou
-- Repositorio de código: https://github.com/sparkup/yishou
-- MediaPipe (dependencia para landmarks): https://mediapipe.dev
+- Demo en vivo: https://yishou.sparkup.dev/
+- Código: https://github.com/sparkup/yishou

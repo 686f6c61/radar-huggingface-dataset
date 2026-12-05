@@ -2,95 +2,97 @@
 
 ## Resumen
 
-openamer-max-pro-adapter es un adaptador LoRA publicado por el usuario openamer-max sobre el modelo base mistralai/Mistral-Small-24B-Instruct-2501. Se trata, por tanto, de un conjunto de pesos PEFT que no constituye un modelo autónomo: requiere cargar el modelo base de Mistral AI (24 000 millones de parámetros) y aplicar el adaptador encima para obtener el comportamiento ajustado. El repositorio ocupa 0,8 GB, un tamaño coherente con un adaptador de rango bajo y no con un modelo completo.
+OpenAmer-Max-pro es un adaptador LoRA (PEFT) desarrollado por Amer Sacirovic bajo el perfil openamer-max, concebido para el escalon "pro" (24B) de la familia OpenAmer-Max. Se entrena sobre el modelo base mistralai/Mistral-Small-24B-Instruct-2501 y no es directamente ejecutable: debe fusionarse con la base mediante `merge_and_unload()` y, para su despliegue, convertirse a GGUF (f16 y posterior cuantizacion con `llama-quantize`). El repositorio ocupa 0,8 GB y contiene unicamente los pesos del adaptador en safetensors.
 
-La relevancia de esta ficha es limitada y conviene ser explícito: la model card es la plantilla por defecto de Hugging Face sin rellenar, con todos los campos marcados como "[More Information Needed]". No hay información sobre el conjunto de datos de entrenamiento, hiperparámetros, licencia, idiomas ni evaluación. El modelo registra 0 descargas y 0 likes en el momento de la consulta, y fue creado el 12 de noviembre de 2026.
+El objetivo declarado es alimentar el asistente local-first OpenAmer para Windows, un paquete que integra 126 herramientas, interfaz de escritorio, entrada por voz y control del navegador, y que funciona sin cloud ni API key usando Ollama con este modelo. El adaptador esta orientado a los idiomas aleman (de) y bosnio (bs), aunque el modelo base aporta cobertura multilingue adicional.
 
-A efectos prácticos, cualquier evaluación de capacidades debe remitirse al modelo base Mistral-Small-24B-Instruct-2501, ya que el adaptador no documenta ninguna modificación medible del comportamiento. Esta ficha recoge lo que se puede verificar del repositorio y marca explícitamente como no disponible todo lo que el autor no ha publicado.
+La relevancia actual del proyecto reside en su enfoque de despliegue totalmente local sobre hardware de consumo: la version ya convertida se publica como Q4_K_M de 13,4 GB en el repositorio openamer-max-pro. La licencia es Apache-2.0, heredada del modelo base, lo que permite uso comercial sin restricciones adicionales por parte del autor del adaptador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only denso (modelo base Mistral-Small-24B-Instruct-2501) |
-| Parametros totales | No disponible para el adaptador; el modelo base tiene 24 000 millones |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en el adaptador; el modelo base soporta 32 768 tokens según su model card oficial |
-| Tipos de cuantizacion | No disponible; el adaptador se distribuye en safetensors y se puede fusionar con el base para cuantizar despues (GGUF, AWQ, GPTQ) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Version de PEFT declarada | 0.21.2 |
-| Tamano del repositorio | 0,8 GB |
+| Arquitectura | LoRA (PEFT) sobre transformer Mistral-Small-24B-Instruct-2501 |
+| Parametros totales | no disponible (adaptador de 0,8 GB; la base Mistral-Small-24B tiene 24B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base) |
+| Tipos de cuantizacion | GGUF Q4_K_M publicado (13,4 GB); f16 para la conversion intermedia |
+| Idiomas soportados | aleman (de), bosnio (bs); el proyecto declara 185 idiomas para la familia, no verificado para este adaptador |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT); GGUF en el repositorio del modelo fusionado |
+| Rango LoRA | 32 |
+| Alpha LoRA | 64 |
+| Modulos objetivo | up_proj, q_proj, down_proj, gate_proj, k_proj, o_proj, v_proj |
 | Modelo base | mistralai/Mistral-Small-24B-Instruct-2501 |
-| Pipeline | text-generation |
+| Tamano del repositorio | 0,8 GB |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA (Low-Rank Adaptation) en formato PEFT, la técnica descrita en Hu et al. (arXiv:1910.09700). LoRA congela los pesos del modelo base e introduce matrices de baja dimensionalidad en determinadas capas, de modo que solo se entrenan y distribuyen esos parámetros adicionales. El repositorio declara la etiqueta `base_model:adapter:mistralai/Mistral-Small-24B-Instruct-2501`, lo que confirma la dependencia del modelo de Mistral AI.
+El adaptador emplea Low-Rank Adaptation con rango 32 y alpha 64, aplicada sobre las proyecciones de atencion y de la MLP (q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj) del transformer Mistral-Small-24B-Instruct-2501. Al cubrir tanto atencion como capas feed-forward, el ajuste afecta a un espectro amplio de representaciones internas, no solo a la atencion, lo que es coherente con un objetivo de especializacion en dominio (asistente de escritorio con herramientas) mas que de simple estilo.
 
-No hay información publicada sobre el rango del adaptador, las capas objetivo, el dataset de ajuste, el número de tokens de entrenamiento, la composición de los datos ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card no incluye hiperparámetros de entrenamiento ni detalles del procedimiento. El tamaño de 0,8 GB es compatible con un adaptador de rango moderado sobre un modelo de 24B, pero no permite inferir la configuración exacta.
-
-Tampoco se documenta ninguna innovación técnica propia. Cualquier característica arquitectónica relevante (atención con ventana deslizante, GQA, tokenizador, etc.) proviene del modelo base y debe consultarse en su model card oficial, no en este repositorio.
+No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La unica metrica de evaluacion publicada es un conjunto congelado de 45 casos de preguntas de producto, con 43/45 aciertos (95,6 %), disponible como dataset openamer-max-benchmark y con scripts en el repositorio GitHub openamer-max/models. No hay detalle sobre la innovacion tecnica del adaptador mas alla de la configuracion LoRA descrita.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada del modelo base Mistral-Small-24B-Instruct-2501.
-- Razonamiento y matemáticas: capacidad atribuible al modelo base; no hay evaluación específica del adaptador.
-- Generación de código: capacidad atribuible al modelo base; sin datos de evaluación del adaptador.
-- Tool calling y function calling: el modelo base Mistral Small Instruct soporta llamadas a herramientas; no se confirma que el adaptador preserve o modifique esta capacidad.
-- Soporte multilingüe: no disponible para el adaptador; el modelo base cubre varios idiomas, pero no se especifica cuáles en este repositorio.
-- Modo thinking, visión o audio: no disponible; el modelo base es exclusivamente de texto.
-- Comportamiento diferencial del adaptador: no documentado. No hay evidencia publicada de qué mejora o modifica respecto al base.
+- Generacion de texto conversacional en aleman y bosnio, orientada a un asistente de escritorio.
+- Integracion con un ecosistema de 126 herramientas declarado por el proyecto OpenAmer (function calling a nivel de aplicacion, no verificado en el adaptador).
+- Uso como motor local de un asistente con control de navegador y entrada por voz, mediante la aplicacion OpenAmer para Windows.
+- Capacidades multilingues heredadas del modelo base Mistral-Small-24B-Instruct-2501 (no verificadas especificamente para el adaptador).
+- Razonamiento y codigo: presumiblemente heredados de la base, sin datos especificos publicados para el adaptador.
+- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluación de adaptadores LoRA en investigación: cargar el adaptador sobre Mistral-Small-24B-Instruct-2501 con PEFT para comparar su salida frente al base en tareas concretas. Adecuado por su formato estándar PEFT y su tamaño reducido.
-- Experimentación con ajuste fino ligero: usar el repositorio como referencia de estructura y configuración de un adaptador sobre un modelo de 24B, dado que incluye la versión de PEFT empleada.
-- Pruebas de reproducibilidad: verificar si el adaptador reproduce el comportamiento del base o introduce cambios, mediante evaluaciones A/B controladas con el mismo prompt y parámetros de decodificación.
-- Integración en pipelines de transformers: el adaptador se puede cargar con `PeftModel.from_pretrained` sobre el base y desplegar con las mismas herramientas que el modelo original (vLLM tras fusión, TGI, etc.).
-- Docencia y formación: ilustrar el flujo completo de publicación y carga de un adaptador LoRA, incluida la fusión de pesos y la cuantización posterior.
-- Prototipado interno con licencia por verificar: solo si el equipo confirma la licencia del adaptador y del modelo base antes de cualquier uso en producción.
+- Asistente de escritorio local en aleman: el adaptador, fusionado con Mistral-Small-24B y cuantizado a Q4_K_M, alimenta la aplicacion OpenAmer con 126 herramientas sin conexion a cloud, lo que encaja en entornos con requisitos de privacidad o sin acceso a API externas.
+- Atencion al cliente en bosnio: el ajuste especifico en bs permite conversaciones multi-turno en ese idioma sobre el modelo base; util para empresas con clientela en Bosnia y Herzegovina que quieran desplegar on-premise.
+- Preguntas sobre catalogo de productos: el benchmark publicado (45 casos de preguntas de producto, 95,6 % de aciertos) sugiere uso en asistentes de preventa o soporte de producto donde el dominio este acotado.
+- Despliegue en hardware de consumo: la version Q4_K_M de 13,4 GB permite ejecucion en GPUs de 16 GB o superiores, habilitando prototipos locales sin infraestructura dedicada.
+- Base para fine-tuning adicional: al ser un adaptador LoRA sobre una base Apache-2.0, sirve como punto de partida para especializaciones posteriores en otros dominios o idiomas manteniendo el coste de entrenamiento bajo.
+- Integracion en pipelines de agentes con Ollama: el modelo convertido a GGUF puede servirse con Ollama y combinarse con herramientas externas, lo que facilita prototipos de agentes multi-paso en local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| Preguntas de producto, conjunto congelado de 45 casos | 43/45 (95,6 %) | Dataset publico openamer-max-benchmark; scripts en GitHub openamer-max/models |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador por sí solo no es inferible: requiere cargar Mistral-Small-24B-Instruct-2501 completo (aproximadamente 48 GB en bf16/fp16).
-- VRAM estimada para el modelo base en bf16: en torno a 48-50 GB solo para pesos, más overhead de activaciones y KV cache.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 26-28 GB; en 4 bits: aproximadamente 14-16 GB (estimaciones para el base, no verificadas para este adaptador).
-- GPU recomendadas para bf16: A100 80 GB, H100 80 GB, o dos GPU de 48 GB con tensor parallelism.
-- GPU consumer: posible en RTX 4090 (24 GB) solo con cuantización de 4 bits del modelo base fusionado; en RTX 3090/4090 con 24 GB el margen es ajustado para contextos largos.
-- Opciones de despliegue: transformers + PEFT para cargar el adaptador; tras fusionar pesos, vLLM, TGI o llama.cpp (prevía conversión a GGUF). Ollama requeriría un GGUF fusionado y cuantizado.
-- Latencia y throughput: no disponibles para el adaptador; dependen enteramente del modelo base y del hardware.
+- VRAM estimada para inferencia: la version Q4_K_M ocupa 13,4 GB en disco, por lo que se recomienda al menos 16 GB de VRAM para cargar el modelo completo en GPU.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 4080 (16 GB, al limite), A100 40/80 GB, H100 para despliegues con concurrencia.
+- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas (RTX 4080, 4090, 4060 Ti de 16 GB) usando Q4_K_M; con cuantizaciones menores no documentadas podria reducirse el requisito.
+- Opciones de despliegue: Ollama (mencionado explicitamente por el autor), llama.cpp y `llama-quantize` para la conversion; vLLM y TGI no estan documentados para este adaptador.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| openamer-max-pro-adapter | Adaptador LoRA sobre 24B | No disponible (base: 32 768) | safetensors PEFT | No disponible | 0 descargas, 0 likes |
-| mistralai/Mistral-Small-24B-Instruct-2501 | 24B densos | 32 768 | safetensors | Apache 2.0 (según model card oficial) | Modelo base oficial, ampliamente desplegado |
-| Adaptadores LoRA comunitarios sobre Mistral Small | Variable | Heredado del base | safetensors PEFT | Variable según autor | Depende del repositorio |
-| Mistral-Small-24B-Base-2501 | 24B densos | 32 768 | safetensors | Apache 2.0 | Modelo base sin instrucciones |
+| OpenAmer-Max-pro (adaptador) | LoRA sobre 24B | no disponible | Apache-2.0 | Hugging Face; GGUF Q4_K_M publicado | Especializado en de/bs, asistente local |
+| mistralai/Mistral-Small-24B-Instruct-2501 | 24B | no disponible en la informacion | Apache-2.0 | Hugging Face | Modelo base sin especializacion |
+| Alternativas de 24B con adaptadores LoRA comunitarios | 24B | variable | variable | Hugging Face | No se dispone de comparativa concreta en la informacion proporcionada |
 
-La comparación relevante es contra el propio modelo base: el adaptador no publica métricas que justifiquen su uso frente a Mistral-Small-24B-Instruct-2501 sin ajustar. Cualquier alternativa de la misma categoría (adaptadores LoRA sobre el mismo base) carece aquí de datos comparables de rendimiento.
+No se dispone de datos suficientes para comparar rendimiento con alternativas de la misma categoria mas alla del modelo base.
 
 ## Limitaciones y advertencias
 
-- Model card sin rellenar: no hay información sobre datos de entrenamiento, sesgos, evaluación ni uso previsto. No se puede evaluar el riesgo de alucinación específico del adaptador.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido. El modelo base es Apache 2.0 según su model card oficial, pero el adaptador no declara licencia propia.
-- Sin trazas de uso: 0 descargas y 0 likes implican ausencia de validación comunitaria; no hay informes independientes de calidad.
-- Dependencia estricta del modelo base: no funciona de forma autónoma y cualquier cambio en el base o en la versión de PEFT puede alterar el comportamiento.
-- Idiomas no declarados: no se puede garantizar un rendimiento multilingüe concreto más allá del que ofrezca el base.
-- Riesgo de sobreajuste desconocido: sin datos de entrenamiento ni evaluación, no se puede descartar que el adaptador degrade capacidades del base (olvido catastrófico parcial).
-- Advertencia de producción: no recomendado para despliegues productivos sin una evaluación propia previa y sin aclaración de licencia por parte del autor.
+- El adaptador no es directamente ejecutable: requiere fusion con la base y conversion a GGUF para su despliegue, lo que anade pasos y posibles errores de configuracion.
+- El unico benchmark publicado es un conjunto de 45 casos de preguntas de producto; su tamano es reducido y no cubre razonamiento general, codigo ni matematicas.
+- No se documentan sesgos conocidos, riesgo de alucinacion ni evaluaciones de robustez; al ser un ajuste de dominio, el riesgo de sobreajuste al estilo del dataset de entrenamiento es plausible.
+- La cobertura linguistica declarada (aleman y bosnio) es limitada; el rendimiento en otros idiomas depende del modelo base y no esta verificado para el adaptador.
+- La licencia Apache-2.0 permite uso comercial, pero el autor del adaptador no ofrece garantias ni soporte; el proyecto se financia mediante donaciones y patrocinio.
+- El ecosistema OpenAmer (aplicacion Windows, 126 herramientas) es un componente separado del adaptador; su calidad y seguridad no se evaluan en esta ficha.
+- La fecha de creacion del repositorio (2026-11-12) y la del instalador (v261127) son posteriores a la fecha de esta ficha; verificar su vigencia antes de desplegar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/openamer-max/openamer-max-pro-adapter
+- Repositorio del adaptador: https://huggingface.co/openamer-max/openamer-max-pro-adapter
+- Modelo fusionado en GGUF Q4_K_M: https://huggingface.co/openamer-max/openamer-max-pro
+- Dataset de benchmark: https://huggingface.co/datasets/openamer-max/openamer-max-benchmark
+- Scripts de evaluacion: https://github.com/openamer-max/models
+- Instalador de OpenAmer para Windows: https://github.com/openamer/openamer/releases/download/v261127/OpenAmer-Setup-261127-win-x64.exe
 - Modelo base: https://huggingface.co/mistralai/Mistral-Small-24B-Instruct-2501
-- Paper de LoRA (referenciado en los tags): https://arxiv.org/abs/1910.09700
-- Documentación de PEFT: https://huggingface.co/docs/peft
-- Calculadora de impacto ambiental citada en la model card: https://mlco2.github.io/impact
+- Pagina de donaciones (PayPal): https://www.paypal.com/qrcodes/p2pqrc/BVZD4HRJ9G6YG
+- Grupo de soporte en Facebook: https://www.facebook.com/groups/1862788325147358/

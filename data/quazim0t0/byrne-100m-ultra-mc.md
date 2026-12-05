@@ -2,81 +2,109 @@
 
 ## Resumen
 
-Byrne-100M-Ultra-MC es un modelo de lenguaje pequeño (113,9 millones de parámetros) desarrollado por Quazim0t0 (Dean Byrne), un investigador independiente especializado en modelos compactos. Se trata de un transformer con bucle (looped transformer) basado en la arquitectura SpikeWhale v2 / Byrne, que incorpora una rama paralela de caché de memoria (Memory Cache) adaptada del artículo *Memory Caching: RNNs with Growing Memory* de Google Research (arXiv:2602.24281). El modelo se entrenó desde cero en tres etapas: preentrenamiento sobre una mezcla de web, código y matemáticas (Dolma-blend), ajuste fino supervisado (SFT) sobre UltraChat y optimización por preferencias (DPO). Su relevancia radica en demostrar técnicas avanzadas —atención latente multi-cabeza (MLA), atención de profundidad, hiperconexiones, memoria engrama y caché de memoria segmentada— en un paquete de tamaño reducido, con una ventana de contexto de 1024 tokens en las versiones base y DPO, y 4096 en la versión SFT. Está pensado para generación de texto fluida en inglés y conversación simple, no como base de conocimiento ni para tareas complejas de razonamiento.
+Byrne-100M-Ultra-MC es un modelo de lenguaje de 113,9 millones de parámetros desarrollado por Quazim0t0, entrenado desde cero sobre una mezcla de texto web, código y matemáticas. Se enmarca en la familia SpikeWhale v2 / Byrne y su rasgo diferencial es una arquitectura de transformer con bucles (looped transformer) que incorpora una rama paralela de Memory Cache (MC), un mecanismo que complementa la atención para retener información de contexto lejano.
+
+El modelo se distribuye con tres etapas de entrenamiento en el mismo repositorio: preentrenamiento, SFT y DPO. Está pensado como un modelo pequeño de generación de texto en inglés, con formato de chat sencillo, y el autor lo describe explícitamente como un modelo sin base de conocimiento, flojo en código y en razonamiento de múltiples pasos. Su interés técnico reside en la experimentación con memoria externa a la atención y en la publicación de auditorías de código y mediciones de recall a larga distancia.
+
+La relevancia actual del modelo es principalmente de investigación: documenta con detalle el efecto de Memory Cache sobre el recall de pasajes repetidos a distancias de hasta 760 tokens y publica los resultados de auditoría de máscaras causales. No obstante, el propio autor advierte de que las correcciones de septiembre de 2026 son solo de código y no mejoran el seguimiento de instrucciones ni la recuperación de información.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucle (looped decoder, SpikeWhale v2 / Byrne) con Memory Cache paralela |
-| Parametros totales | 113.916.322 (113,9M) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 1024 (base/DPO), 4096 (SFT) |
-| Tipos de cuantizacion | No disponible (el tag `gguf` sugiere disponibilidad, pero no se detallan) |
-| Idiomas soportados | Inglés |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors y checkpoints `.pt` |
+| Arquitectura | Transformer con bucles (looped transformer, SpikeWhale v2 / Byrne) con rama paralela de Memory Cache y atención MLA |
+| Parametros totales | 113.916.322 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1.024 tokens en el checkpoint base; 2.048 tokens en la variante On-Fly-Jev-v2 |
+| Tipos de cuantizacion | no disponible (el repositorio incluye safetensors y GGUF, sin detallar los tipos) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, GGUF; checkpoints en PyTorch (.pt) para base, SFT y DPO |
+| Tamano del repositorio | 3,9 GB |
+| Libreria | PyTorch |
+| Pipeline | text-generation |
+| Descargas / likes | 166 / 8 |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un decoder con bucle: la misma pila de 16 capas se ejecuta tres veces con pesos compartidos, logrando una profundidad efectiva de 48 capas con el coste paramétrico de 16. Cada pasada del bucle tiene una embedding de paso con inicialización a cero. La atención es multi-cabeza latente (MLA): las consultas se proyectan a un rango latente de 128, la salida también a 128, y solo 16 dimensiones de cada cabeza de 64 reciben RoPE. Se usan 2 cabezas KV (GQA) con normalización RMS por cabeza en Q y K antes de RoPE, y una pérdida z de 1e-4 en la cabeza de salida. La atención exclusiva (XSA) está activada, aplicando una corrección de ortogonalidad que extrae el auto-eco de la salida de atención. Además, hay atención de profundidad (cross-layer) que mezcla el valor actual con valores de capas anteriores (con paso 4) mediante un softmax sobre el eje de profundidad, con un parámetro de puerta por capa inicializado a cero. Se incorporan hiperconexiones (dos flujos residuales con enrutamiento aprendido), una memoria engrama basada en tabla hash de n-gramas (dimensión 32, 2 cabezas, tabla de 4096 entradas, máximo n-grama 3), un bloque de refinamiento HRM (una capa interna de dimensión 128 con supervisión profunda) y una cabeza de modelado multi-token (MTP) con peso de pérdida 0,3, que en inferencia se usa como borrador especulativo. La caché de memoria (Memory Cache) se adapta del artículo de Google Research: divide la secuencia en segmentos de 256 tokens, acumula un resumen fijo por segmento usando el mapa de Katharopoulos φ(x) = elu(x) + 1, y cada token lee los resúmenes de todos los segmentos anteriores más su propio segmento de forma causal. Esto permite acceso a contexto largo con coste lineal. El entrenamiento se realizó en tres fases: preentrenamiento sobre una mezcla Dolma (paso 62k), SFT sobre UltraChat (paso 7,1k) y DPO sobre el modelo SFT (paso 3,2k). El tokenizador es propio, a nivel de bytes UTF-8 con coincidencia codiciosa contra un vocabulario de 16.512 tokens.
+El modelo es un transformer con bucles de aproximadamente 114 millones de parámetros, identificado por el autor como SpikeWhale v2 / Byrne. La innovación principal es la Memory Cache, una rama paralela a la atención que mantiene y actualiza resúmenes de segmentos de 256 tokens, de modo que la atención se encarga del texto reciente y la MC del contexto más antiguo. La atención emplea MLA (multi-head latent attention). El entrenamiento se realizó desde cero sobre una mezcla de web, código y matemáticas, seguido de una fase de SFT y otra de DPO; los tres checkpoints están en el repositorio.
+
+La model card documenta una auditoría de código de septiembre de 2026 que corrigió varios fallos de ejecución sin reentrenar los pesos: la MC conserva su memoria al decodificar varios tokens a la vez, los tokens enmascarados se excluyen de las actualizaciones de memoria, las máscaras de padding binarias ya no permiten ver tokens futuros y los objetivos supervisados vacíos dejan de producir NaN en la entropía cruzada. En la medición de recall de octubre de 2026, con contexto de 1.024 tokens y 8 muestras por distancia, la MC mejora la predicción de un pasaje de 128 tokens de wikitext-103 repetido tras D tokens de otro texto: la ganancia crece de +0,068 nats a D=64 hasta +0,194 nats a D=760, y además reduce la entropía cruzada de texto ordinario en 0,099 nats (aproximadamente un 4 %). Ampliar las compuertas de la MC por 1,25 o 1,5 no aporta nada a larga distancia y empeora ligeramente la entropía cruzada.
 
 ## Capacidades
 
-- Generación de texto fluida en inglés, con formato de chat simple.
-- Seguimiento de instrucciones básicas tras el ajuste SFT y DPO.
-- Completado de texto y continuación de secuencias (versión base).
-- Razonamiento multi-paso limitado; el autor indica que es débil en esta área.
-- Generación de código básica, aunque con rendimiento bajo según el autor.
-- Soporte de decodificación especulativa mediante la cabeza MTP, que actúa como borrador en inferencia.
-- Acceso a contexto largo mediante la caché de memoria segmentada, que permite manejar secuencias más largas que la ventana de atención estándar.
-- No se menciona soporte de tool calling ni capacidades multimodales.
+- Generación de texto en inglés con fluidez, orientada a conversación y formato de chat sencillo.
+- Formato de chat con tokens de rol atómicos (`<|im_start|><|user|>`, `<|im_end|>`, `<|im_start|><|assistant|>`), aunque los helpers de chat distribuidos usan nombres de rol literales `user` y `assistant`, una discrepancia que el autor señala como independiente de los cambios en la MC.
+- Memoria de contexto largo mediante Memory Cache: retención de pasajes repetidos a distancias de hasta 760 tokens dentro de una ventana de 1.024 tokens.
+- Razonamiento de múltiples pasos: limitado; el autor documenta fallos en aritmética encadenada (un problema de autobuses que llega a 29 pasajeros en lugar de 44).
+- Código y matemáticas: capacidades débiles según la propia model card.
+- Tool calling / function calling: no disponible.
+- Capacidades multimodales (visión, audio): no disponibles.
+- Modo thinking explícito: no disponible.
 
 ## Casos de uso
 
-- Chatbots ligeros para atención al cliente: el modelo puede mantener conversaciones multi-turno sencillas en inglés gracias a su formato de chat y su ventana de contexto de 1024 tokens (4096 en la versión SFT). Es adecuado para entornos con recursos limitados donde se necesita una respuesta rápida y natural.
-- Generación de texto creativo: por su fluidez en inglés, puede usarse para redactar correos, resúmenes cortos o contenido de blogs, siempre que no se requiera precisión factual.
-- Completado de código en entornos de desarrollo con poca memoria: aunque su rendimiento en código es débil, puede servir para autocompletar fragmentos simples o generar plantillas.
-- Prototipado de aplicaciones de IA: al ser un modelo pequeño y con licencia Apache-2.0, es ideal para experimentar con técnicas de looped transformer, MLA o Memory Cache en proyectos de investigación o pruebas de concepto.
-- Educación y demostraciones: su arquitectura inusual (bucle, memoria engrama, caché segmentada) lo convierte en un objeto de estudio para estudiantes e investigadores que quieran analizar estas técnicas en un modelo manejable.
-- Inferencia en dispositivos edge: con solo 113,9M de parámetros, puede ejecutarse en CPUs o GPUs de gama baja, permitiendo aplicaciones de generación de texto en tiempo real en entornos sin aceleración dedicada.
+- Investigación sobre memoria en transformers: la MC y sus mediciones de recall a distintas distancias permiten estudiar cómo complementar la atención con resúmenes de segmentos antiguos, reproduciendo los resultados con `recall_mc_byrne.py` sobre `checkpoints/base_62k.pt`.
+- Experimentación con arquitecturas looped: el modelo sirve como banco de pruebas a pequeña escala (114 M de parámetros) para comparar transformers con bucles frente a transformers convencionales en tareas de modelado de lenguaje.
+- Generación de texto conversacional en inglés: con SFT y DPO incluidos, puede emplearse para prototipos de chat simple donde no se requiera conocimiento factual ni razonamiento complejo.
+- Evaluación de técnicas de alineación: los checkpoints base, SFT y DPO del mismo repositorio permiten comparar el efecto de cada etapa sobre las respuestas con las mismas semillas y ajustes de muestreo.
+- Reproducción de auditorías de máscaras: los scripts `audit_mc_adaptation.py` y `audit_architecture_paths.py` permiten verificar el comportamiento de máscaras causales y de padding en un modelo con memoria segmentada.
+- Docencia y divulgación: su tamaño reducido y su licencia Apache 2.0 lo hacen adecuado para explicar el funcionamiento interno de un transformer con memoria y para ejecutarlo en hardware modesto.
+- Pruebas de regresión de inferencia: la comparación entre decodificación con caché y recálculo completo en el checkpoint DPO (cuatro tokens) sirve para validar implementaciones de decodificación incremental.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una sección de evaluación, pero su contenido no se incluye en el texto proporcionado. Por tanto, no se dispone de datos numéricos de MMLU, HumanEval, GSM8K u otras pruebas estándar.
+La model card no publica resultados de MMLU, HumanEval, GSM8K ni benchmarks estándar comparables. Los únicos datos numéricos disponibles son las mediciones internas de recall de Memory Cache y de entropía cruzada:
+
+| Metrica | Valor |
+|---|---|
+| Recall MC activada, D=64 | 1,869 nats |
+| Recall MC activada, D=256 | 1,787 nats |
+| Recall MC activada, D=512 | 1,669 nats |
+| Recall MC activada, D=760 | 1,408 nats |
+| Recall MC desactivada, D=64 | 1,801 nats |
+| Recall MC desactivada, D=760 | 1,214 nats |
+| Ganancia de MC a D=760 | +0,194 nats (+16 %) |
+| Entropía cruzada de texto con MC | 2,192 nats |
+| Entropía cruzada de texto sin MC | 2,292 nats |
+| Recall en On-Fly-Jev-v2 sin MC (1.400-1.760 tokens) | 0,002-0,004 |
+| Recall en On-Fly-Jev-v2 con MC (1.400-1.760 tokens) | 0,057-0,059 |
+
+No se han publicado resultados de benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 113,9M de parámetros, en FP32 ocupa aproximadamente 455 MB, en FP16 unos 228 MB y en int8 unos 114 MB. Cabe holgadamente en cualquier GPU consumer moderna (por ejemplo, RTX 3060 con 12 GB o incluso GPUs integradas con 4 GB).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una RTX 4090 o A100 no son necesarias, pero acelerarían la inferencia.
-- Opciones de despliegue: al ser un modelo PyTorch, puede servirse con vLLM, TGI o llama.cpp (si se generan pesos GGUF). También es compatible con Ollama si se convierte a GGUF. El tag `endpoints_compatible` sugiere que puede desplegarse en plataformas de inferencia gestionada.
-- Latencia y throughput: no se proporcionan datos concretos, pero por su tamaño, la latencia por token debería ser de pocos milisegundos en GPU y decenas de milisegundos en CPU.
+- VRAM estimada para inferencia: con 113,9 M de parámetros, en fp16 ocupa aproximadamente 0,23 GB de pesos y en cuantización de 8 bits alrededor de 0,11 GB; el repositorio completo pesa 3,9 GB por incluir varios checkpoints.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o superior permite ejecutarlo con holgura. No requiere A100 ni H100.
+- Cabe en GPU consumer y también en CPU para inferencia en lotes pequeños.
+- Opciones de despliegue: PyTorch nativo con los scripts del repositorio (`model_v2.py`), llama.cpp u Ollama a través de los pesos GGUF incluidos, y servidores compatibles con endpoints según la etiqueta `endpoints_compatible`.
+- Latencia y throughput: no disponibles. Solo se conoce un microbenchmark de la rama MC que pasó de 2,20 ms a 0,64 ms en una prueba de 16 tokens con prefijo corto, que el autor aclara que no equivale a una aceleración de 3,4x del modelo completo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Byrne-100M-Ultra-MC | 113,9M | 1024/4096 | Apache-2.0 | Arquitectura looped con Memory Cache, MLA, MTP |
-| GPT-2 small | 124M | 1024 | MIT | Transformer clásico, sin técnicas avanzadas |
-| DistilGPT-2 | 82M | 1024 | MIT | Versión destilada de GPT-2, más simple |
-| SmolLM2-135M | 135M | 2048 | Apache-2.0 | Modelo moderno de Hugging Face, entrenado con datos diversos |
+| Byrne-100M-Ultra-MC | 113,9 M | 1.024 | Apache 2.0 | Transformer con bucles y Memory Cache; solo inglés; sin benchmarks estándar publicados |
+| Modelos de ~100-150 M tipo GPT-2 small / distilgpt2 | ~117-124 M | 1.024 | MIT / Apache 2.0 | Transformers convencionales sin memoria segmentada; ampliamente evaluados en benchmarks estándar |
+| Modelos pequeños tipo Qwen2.5-0.5B | 494 M | 32.768 | Apache 2.0 | Multilingües, con tool calling y benchmarks publicados; requieren más recursos |
 
-La comparación es cualitativa, ya que no se dispone de benchmarks del Byrne-100M-Ultra-MC. Frente a GPT-2 y DistilGPT-2, ofrece una arquitectura más sofisticada (bucle, memoria caché) y un entrenamiento en tres fases, pero su rendimiento en tareas estándar es desconocido. SmolLM2-135M tiene un contexto mayor y está más orientado a tareas de instrucción, pero carece de las innovaciones arquitectónicas del Byrne.
+La comparación cuantitativa con alternativas no está disponible en la información proporcionada, ya que el autor no publica resultados en benchmarks comunes que permitan situar el modelo frente a otros de su categoría.
 
 ## Limitaciones y advertencias
 
-- El autor indica explícitamente que el modelo no es una base de conocimiento y que es débil en código y razonamiento multi-paso. No debe usarse para tareas que requieran precisión factual o lógica compleja.
-- Riesgo de alucinación: como todo modelo de lenguaje, puede generar información falsa o inventada, especialmente en temas especializados.
-- Limitaciones de idioma: solo soporta inglés; no se ha entrenado para otros idiomas.
-- Contexto limitado: la versión base y DPO tienen 1024 tokens de contexto, lo que restringe conversaciones largas o documentos extensos. La versión SFT llega a 4096, pero sigue siendo corta para aplicaciones de contexto largo.
-- Sesgos: al entrenarse sobre datos web, puede heredar sesgos sociales y culturales presentes en esos datos.
-- Licencia: Apache-2.0 permite uso comercial, pero se recomienda revisar los términos completos.
-- El tokenizador es propio y no es un archivo estándar de Hugging Face `tokenizers`; aunque el wrapper permite usar `AutoTokenizer`, puede haber incompatibilidades con herramientas que esperen un tokenizador convencional.
-- La arquitectura con bucle y Memory Cache puede no ser compatible con todos los motores de inferencia; se requiere un motor que soporte estas características (el propio del autor o adaptaciones).
+- El autor describe el modelo como pequeño, sin base de conocimiento, flojo en código y en razonamiento de múltiples pasos; no debe usarse como fuente de datos factuales.
+- Riesgo elevado de alucinación y de cálculos inconsistentes: en las pruebas de generación con 512 tokens, el problema de los autobuses llega a 29 pasajeros en lugar de 44 y continúa con cálculos incoherentes.
+- El autor no reclama que las correcciones de septiembre de 2026 hayan mejorado el seguimiento de instrucciones ni la recuperación de información.
+- El scorer automático de generaciones solo comprueba unas pocas palabras clave y puede dar por válidas respuestas incorrectas; el autor recomienda tratar el texto guardado como evidencia, no los recuentos de aciertos.
+- Contexto limitado a 1.024 tokens en el checkpoint base, lo que restringe casos de uso con documentos largos.
+- Solo soporta inglés.
+- Discrepancia entre la plantilla de chat usada en las pruebas (tokens de rol atómicos) y los helpers de chat distribuidos (nombres de rol literales), que puede afectar a la reproducibilidad.
+- La licencia Apache 2.0 permite uso comercial, pero las limitaciones de calidad y la falta de benchmarks estándar desaconsejan su uso en producción sin evaluación previa.
+- Los datos de rendimiento publicados son mediciones internas del autor, no comparables con benchmarks de la comunidad.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Quazim0t0/Byrne-100M-Ultra-MC)
-- [Chat Preview (Hugging Face Space)](https://huggingface.co/spaces/Quazim0t0/Byrne-100M-UltraX-MC-Chat)
-- [Paper de Memory Caching (arXiv:2602.24281)](https://arxiv.org/abs/2602.24281)
-- [Perfil del autor en Hugging Face](https://huggingface.co/Quazim0t0)
+- Modelo en Hugging Face: https://huggingface.co/Quazim0t0/Byrne-100M-Ultra-MC
+- Demo de chat: https://huggingface.co/spaces/Quazim0t0/Byrne-100M-UltraX-MC-Chat
+- Paper citado (arXiv:2511.20849): https://arxiv.org/abs/2511.20849
+- Paper citado (arXiv:2602.24281): https://arxiv.org/abs/2602.24281

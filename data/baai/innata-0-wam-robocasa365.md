@@ -2,77 +2,91 @@
 
 ## Resumen
 
-Innata-0-WAM-RoboCasa365 es un modelo de accion mundial (world action model, WAM) desarrollado por BAAI (Beijing Academy of Artificial Intelligence) para el entorno de manipulacion robotica RoboCasa365. Se distribuye como un checkpoint de investigacion: concretamente, los pesos EMA del paso 29000 de una politica "command-only" entrenada con acciones Control12. El modelo tiene 16.182.057.152 parametros (aproximadamente 16,2 mil millones) y un repositorio de 32,4 GB en formato safetensors.
+Innata-0-WAM-RoboCasa365 es un checkpoint de un modelo de mundo-acción (world action model, WAM) orientado a manipulación robótica guiada por instrucciones, desarrollado por el equipo Innata de BAAI (Beijing Academy of Artificial Intelligence). El modelo resuelve el problema de traducir una observación multimodal (tres cámaras y un estado de robot de 16 dimensiones) más una instrucción de tarea en lenguaje natural en una secuencia de acciones motrices ejecutables, concretamente 16 acciones de 12 valores cada una a 20 Hz en el formato del controlador de RoboCasa365.
 
-La arquitectura se describe como "three-tower" (tres torres), un diseno que en la practica separa el procesamiento en modulos diferenciados —tipicamente percepcion, razonamiento/planificacion y generacion de acciones—, aunque la model card no detalla la composicion interna ni el tipo de cada torre. El tag `cosmos3_omni` sugiere una relacion con la familia Cosmos de NVIDIA, orientada a modelos fundacionales para robotica y mundo fisico, si bien esta vinculacion no se confirma explicitamente en la informacion disponible.
+La arquitectura es un modelo de tres torres (three-tower) con aproximadamente 16.180 millones de parámetros, distribuidos en siete shards de safetensors y con un tamaño de repositorio de 32,4 GB. Utiliza la etiqueta de arquitectura `cosmos3_omni` y depende de un VAE de Wan2.2 (descargado por separado) para la parte generativa visual del world model. El checkpoint publicado contiene pesos promediados por media móvil exponencial (EMA).
 
-El modelo no esta pensado para uso general ni para despliegue en produccion: es un artefacto de investigacion para evaluar politicas de control robotico en tareas de RoboCasa365. Su relevancia radica en que ejemplifica la tendencia hacia modelos de accion de gran escala que unifican percepcion y control en un unico transformer, pero su utilidad practica queda restringida al ecosistema de inferencia publicado por BAAI.
+Su relevancia actual radica en que combina modelado de mundo (predicción de la evolución visual del entorno) con generación de acciones, un enfoque que busca mejorar la generalización de políticas robóticas frente a los enfoques puramente reactivos. Es un checkpoint de investigación, no un producto listo para producción, y su evaluación en bucle cerrado sobre RoboCasa365 todavía no se ha completado según la propia model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Three-tower world action model (detalle interno no disponible) |
-| Parametros totales | 16.182.057.152 (~16,2 B) |
+| Arquitectura | Three-tower world action model (WAM), etiqueta `cosmos3_omni`, con VAE externo de Wan2.2 |
+| Parametros totales | 16.182.057.152 (aprox. 16,18B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (entrada: 3 cámaras + estado de robot de 16 dims + instrucción de tarea; salida: 16 acciones) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (custom_code) |
+| Licencia | Apache 2.0 (pesos del checkpoint) |
+| Formato de pesos | safetensors (7 shards), repo de 32,4 GB |
 
 ## Arquitectura y entrenamiento
 
-La model card solo indica que se trata de un "three-tower world action model" para RoboCasa365. No se especifica si cada torre es un transformer denso, un MoE o un modulo híbrido, ni como se combinan sus representaciones. El tag `cosmos3_omni` y el requisito de `custom_code` implican que la carga del modelo depende de codigo propietario del repositorio y no de una arquitectura estandar de `transformers`.
+El modelo se describe como un "three-tower world action model" para manipulación robótica. La información disponible no detalla la composición interna de cada torre ni el número de capas o dimensiones ocultas. La etiqueta de arquitectura `cosmos3_omni` sugiere una base derivada de la familia Cosmos de modelos de mundo, y el pipeline requiere explícitamente el VAE de Wan2.2-TI2V-5B (`Wan2.2_VAE.pth`), lo que indica que una de las torres opera sobre representaciones latentes visuales generadas por dicho VAE. El checkpoint contiene pesos EMA, práctica habitual para estabilizar la inferencia en modelos entrenados con objetivos generativos.
 
-El checkpoint corresponde al paso 29000 con pesos EMA de una politica "command-only" con acciones Control12. Esto implica que el modelo fue entrenado para mapear instrucciones de comando a secuencias de 12 dimensiones de accion de control, sin entrada visual explicita en la variante "command-only" (o al menos sin que la model card lo detalle). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. El nombre del checkpoint indica que está especializado en el entorno RoboCasa365, por lo que el entrenamiento se habría realizado sobre datos de esa distribución de tareas. La model card remite al informe técnico arXiv:2611.30254 para los detalles completos de entrenamiento y a la guía de evaluación del repositorio de inferencia para los ajustes de muestreo dependientes de la tarea.
 
 ## Capacidades
 
-- Generacion de acciones de control robotico de 12 dimensiones (Control12) a partir de comandos.
-- Politica "command-only": no se documenta entrada multimodal (vision, audio) en esta variante.
-- Integracion con el framework de inferencia de BAAI (`innata-framework-inference`) para evaluacion en RoboCasa365.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso generico.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (thinking mode, vision, audio): no disponibles en la informacion proporcionada.
+- Generación de acciones robóticas: predice 16 acciones de 12 valores en el formato de entrada del controlador de RoboCasa, a una frecuencia de 20 Hz.
+- Seguimiento de instrucciones: acepta una instrucción de tarea completa en lenguaje natural junto con la observación.
+- Fusión multimodal de observaciones: integra tres cámaras simultáneas y un vector de estado del robot de 16 dimensiones.
+- Modelado de mundo: la componente WAM predice la evolución del entorno, lo que permite razonar sobre consecuencias de las acciones.
+- Manipulación robótica en simulación: diseñado y validado (parcialmente) para el benchmark RoboCasa365.
+- Inferencia determinista verificada: una petición representativa reprodujo las acciones nativas y normalizadas de la implementación original elemento a elemento en la misma máquina.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo de razonamiento explícito (etiquetas think).
 
 ## Casos de uso
 
-- Evaluacion de politicas de control en RoboCasa365: el modelo se usa con el repositorio de inferencia de BAAI para reproducir los resultados del paso 29000 en tareas de manipulacion del benchmark, sirviendo como linea base para comparar nuevas politicas.
-- Investigacion en world action models: permite estudiar como un modelo de 16,2 B parametros con arquitectura de tres torres mapea comandos a acciones de 12 dimensiones, y analizar el efecto de los pesos EMA frente a los pesos no promediados.
-- Reproducibilidad de experimentos: al publicarse un checkpoint concreto (paso 29000, EMA, command-only), otros grupos pueden verificar resultados y comparar variantes de entrenamiento sobre la misma base.
-- Desarrollo de pipelines de simulacion robotica: el modelo puede integrarse en entornos simulados compatibles con RoboCasa365 para generar trayectorias de accion y medir tasas de exito.
-- Estudio de escalado en control robotico: con 16,2 B parametros, sirve para analizar si el escalado de parametros mejora la precision de las acciones en tareas de manipulacion frente a politicas mas pequenas.
-- Base para fine-tuning en dominios especificos: el checkpoint puede servir como inicializacion para adaptar la politica a otros conjuntos de tareas de manipulacion, siempre que se respete la licencia (no disponible) y el formato `custom_code`.
+- Investigación en políticas de manipulación: usar el checkpoint como línea base para comparar nuevas políticas en RoboCasa365, aprovechando que reproduce las acciones de la implementación original de forma verificable.
+- Evaluación de world models en robótica: emplear la torre de predicción visual junto con el VAE de Wan2.2 para estudiar cómo la modelización del entorno afecta a la calidad de las acciones generadas.
+- Generación de datos sintéticos de trayectorias: ejecutar el modelo en el simulador para producir secuencias de acciones etiquetadas que alimenten otros entrenamientos.
+- Estudio de seguimiento de instrucciones en entornos domésticos simulados: analizar la fidelidad con la que el modelo traduce instrucciones de tarea a secuencias motrices concretas.
+- Reproducción de resultados académicos: el repositorio de inferencia incluye una guía de evaluación y un smoke test sintético que permiten replicar el contrato de entrada/salida del artículo.
+- Integración en pipelines de investigación con GPU NVIDIA: el stack (Python 3.13, uv, CUDA 13) está pensado para despliegue en servidores con GPU compatibles, no para robótica real en producción.
+- Benchmarking de infraestructura de inferencia: medir latencia y throughput de un modelo de 16B con dependencia de VAE externo en distintas GPUs.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que la evaluación completa en bucle cerrado sobre RoboCasa365 de esta ruta de release no se ha completado, y que la comparación del artículo utiliza un checkpoint y ajustes de muestreo distintos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 16,2 B parametros en safetensors (32,4 GB en el repo), la inferencia en precision completa requiere aproximadamente 32-65 GB de VRAM segun el tipo de dato (fp32/fp16/bf16). En cuantizacion de 8 bits se estima en torno a 16-20 GB; en 4 bits, en torno a 9-12 GB, aunque no se documentan cuantizaciones oficiales.
-- GPU recomendadas: A100 80 GB o H100 para precision completa; A100 40 GB o RTX 6000 Ada para fp16/bf16 con margen ajustado.
-- Cabe en GPU de consumo: potencialmente en RTX 4090 (24 GB) solo con cuantizacion agresiva (8 bits o inferior), no documentada oficialmente.
-- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI; el unico camino soportado es el framework de inferencia de BAAI con `custom_code`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explícita. Con 16,18B parámetros en safetensors (32,4 GB en FP16/BF16), la inferencia en precisión nativa requiere del orden de 32 GB solo para pesos, más el VAE de Wan2.2 y los buffers de activación; se recomienda al menos una GPU de 48-80 GB.
+- GPU recomendadas: la model card exige una GPU NVIDIA compatible con CUDA 13; por tamaño, encajan A100 80 GB, H100 y GPUs profesionales de gama alta con suficiente memoria.
+- GPU de consumo: no cabe en GPUs de consumo de 24 GB en precisión nativa; no se documentan cuantizaciones que lo permitan.
+- Despliegue: el camino oficial es el repositorio `innata-framework-inference` con Python 3.13, `uv` y el grupo de dependencias `cu130`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La salida se especifica a 20 Hz (16 acciones por paso), pero no se publican cifras de tiempo de inferencia por paso.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de benchmarks ni especificaciones de modelos comparables de la misma categoria (world action models para RoboCasa365) en la informacion disponible.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Innata-0-WAM-RoboCasa365 | 16,18B | no disponible | Manipulación robótica en RoboCasa365 | Apache 2.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone en la información proporcionada de modelos comparables de la misma categoría (world action models para RoboCasa365) con datos verificables de parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion: no es un modelo de proposito general; su uso esta restringido a evaluacion en RoboCasa365 y tareas relacionadas.
-- Licencia no disponible: no se puede confirmar el uso comercial; debe consultarse el repositorio antes de cualquier despliegue productivo.
-- Dependencia de `custom_code`: la carga requiere codigo propietario, lo que complica la integracion con herramientas estandar.
-- Variante "command-only": no se documenta entrada visual; si la tarea requiere percepcion, esta variante puede no ser adecuada.
-- Riesgo de alucinacion y sesgos: no evaluado ni documentado en la model card.
-- Idiomas y contexto: no disponibles, lo que impide garantizar comportamiento multilingue o ventanas largas.
-- Checkpoint unico (paso 29000 EMA): no se ofrece informacion sobre estabilidad del entrenamiento ni sobre el rendimiento en pasos anteriores o posteriores.
-- Sin descargas ni likes: modelo recien publicado, sin validacion comunitaria.
+- Checkpoint de investigación: la model card lo describe explícitamente como tal; no está pensado para despliegue en robots reales sin validación adicional.
+- Evaluación incompleta: la evaluación en bucle cerrado sobre RoboCasa365 de esta ruta de release no se ha completado.
+- Dependencia de la tarea y el simulador: los resultados dependen del preprocesamiento, los ajustes de muestreo, el hardware y la distribución de tareas; las políticas deben evaluarse contra su simulador y convenciones de acción correspondientes.
+- Dependencia externa: requiere el VAE de Wan2.2, que se descarga por separado y tiene sus propios términos de licencia.
+- Licencias adicionales: el código de inferencia, el dataset, el evaluador, el tokenizador y el VAE pueden tener términos distintos de la licencia Apache 2.0 de los pesos.
+- Idiomas: no se documenta soporte multilingüe; la instrucción de tarea se procesa en el idioma para el que fue entrenado, sin datos disponibles.
+- Sesgos y alucinación: no se documentan sesgos conocidos ni tasas de alucinación; en un modelo de acciones, el riesgo equivalente es la generación de trayectorias inválidas o no seguras fuera de la distribución de entrenamiento.
+- Sin datos de cuantización: no se ofrecen versiones GGUF ni cuantizadas, lo que limita su uso en hardware modesto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BAAI/Innata-0-WAM-RoboCasa365
-- Repositorio de inferencia: https://github.com/baai-eai/innata-framework-inference#release-checkpoint-inference
+- Página del proyecto: https://baai-eai.github.io/innata-0/
+- Informe técnico (arXiv): https://arxiv.org/abs/2611.30254
+- Código de inferencia: https://github.com/baai-eai/innata-framework-inference
+- Guía de smoke test: https://github.com/baai-eai/innata-framework-inference/blob/main/docs/release-smoke.md
+- Guía de evaluación: https://github.com/baai-eai/innata-framework-inference/blob/main/docs/release-evaluation.md
+- Guía de WorldArena: https://github.com/baai-eai/innata-framework-inference/blob/main/docs/acwm-worldarena.md
+- Licencia: https://huggingface.co/BAAI/Innata-0-WAM-RoboCasa365/blob/main/LICENSE
+- VAE de Wan2.2: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B

@@ -2,95 +2,93 @@
 
 ## Resumen
 
-Rainbow-AI-12B-Unified es un ajuste fino supervisado (SFT) del modelo Gemma-2-12B-IT, desarrollado por el usuario RainbowLord y publicado en Hugging Face bajo licencia Apache 2.0. El modelo parte de la versión cuantizada en 4 bits de Unsloth (`unsloth/gemma-2-12b-it-bnb-4bit`) y se ha fusionado en pesos de 16 bits en formato safetensors, con 11.959.730.224 parámetros totales y un repositorio de 24 GB. Su propósito declarado es actuar como motor backend de la plataforma Rainbow-AI, cubriendo generación de código, analítica estructurada, tareas creativas y un modo de persona denominado Nova.
+Rainbow-AI-12B-Unified es un modelo de lenguaje de aproximadamente 12.000 millones de parametros publicado por el usuario RainbowLord en Hugging Face. Se trata de un ajuste fino supervisado (SFT) sobre `unsloth/gemma-2-12b-it-bnb-4bit`, es decir, una version del Gemma 2 12B instruct de Google optimizada y cuantizada a 4 bits por Unsloth, sobre la que el autor ha aplicado un entrenamiento adicional muy corto (60 pasos) para adaptarla a un asistente multidisciplinar con una persona conversacional propia llamada Nova.
 
-La información publicada por el autor es escasa y en varios puntos contradictoria: la model card menciona una "arquitectura base Gemma-4" mientras que el campo `base_model` y los tags apuntan a Gemma-2, y no se detalla la composición del dataset de entrenamiento más allá de la etiqueta `custom-multi-domain`. El entrenamiento declarado es de solo 60 pasos de SFT, lo que sugiere un ajuste ligero de estilo y comportamiento más que una especialización profunda en dominios nuevos.
+El modelo se distribuye como safetensors fusionados en 16 bits (unos 24 GB de repositorio) y se presenta como motor backend para la plataforma Rainbow-AI, cubriendo generacion de codigo, analitica estructurada y tareas creativas. La model card mezcla referencias a "Gemma-4" y a "Gemma-2-12B-IT", una inconsistencia que conviene tener en cuenta al evaluar el modelo.
 
-Por su tamaño (12B) y su contexto heredado de Gemma-2, el modelo es relevante para quienes buscan un asistente conversacional de gama media con licencia permisiva y capacidad de ejecutarse en una única GPU de 24 GB en cuantización de 4 bits. No obstante, la ausencia de benchmarks, de evaluación de idiomas y de documentación detallada del dataset limita seriamente su uso en producción sin una validación propia previa.
+Por su tamano y su origen (un SFT ligero sobre un modelo base conocido), resulta relevante como ejemplo de adaptacion rapida de Gemma 2 a un caso de uso concreto con recursos limitados, mas que como un modelo de proposito general con rendimiento validado. La informacion publica es escasa y no incluye benchmarks ni detalles del dataset.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma-2), ajustado con SFT vía Unsloth/TRL |
-| Parámetros totales | 11.959.730.224 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (heredada de Gemma-2-12B-IT, no confirmada por el autor) |
-| Tipos de cuantización | pesos publicados en 16 bits (safetensors fusionados); cuantizaciones GGUF/AWQ no publicadas por el autor |
+| Arquitectura | Transformer decoder-only (heredada de Gemma 2 12B) |
+| Parametros totales | 11.959.730.224 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible (el modelo base Gemma 2 12B soporta 8.192 tokens; no confirmado para este ajuste) |
+| Tipos de cuantizacion | pesos publicados en 16 bits (safetensors fusionados); el base de partida era bnb-4bit; no se publican GGUF ni otras variantes |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (16-bit merged) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de la familia Gemma-2, con 12B parámetros, inicializado desde la variante instruction-tuned cuantizada en 4 bits de Unsloth (`unsloth/gemma-2-12b-it-bnb-4bit`) y posteriormente fusionado a 16 bits. El ajuste se realizó mediante Supervised Fine-Tuning (SFT) con las librerías Unsloth y TRL, sobre un dataset propietario etiquetado como `custom-multi-domain`, cuyo contenido, tamaño y composición no se detallan. El autor declara un total de 60 pasos de entrenamiento, un volumen muy reducido que apunta a un ajuste de comportamiento y tono más que a una re-especialización sustancial del modelo base.
+La arquitectura subyacente es la de Gemma 2 12B, un transformer decoder-only denso con atencion por ventanas alternada y atencion global, normalizacion RMSNorm y activacion GeGLU, tal como la define Google. El autor no documenta modificaciones estructurales; el modelo resultante es un merge en 16 bits de un ajuste fino realizado sobre la version cuantizada a 4 bits de Unsloth.
 
-No se documenta el uso de RLHF, DPO ni preferencias humanas, ni se especifican hiperparámetros, tasa de aprendizaje, tamaño de lote o composición lingüística del corpus. Tampoco hay evidencia de innovaciones técnicas propias (atención lineal, decodificación especulativa, mezcla de expertos) más allá de las que ya incorpora Gemma-2 en su arquitectura original. La referencia a una "arquitectura Gemma-4" en la model card no está respaldada por el campo `base_model` ni por los tags del repositorio, por lo que debe tratarse como un error de documentación.
+El entrenamiento consistio en un SFT de 60 pasos con la libreria TRL sobre un dataset propio denominado `custom-multi-domain`, del que no se especifican tamano, composicion ni numero de tokens. No se menciona RLHF, DPO ni ninguna fase de alineacion adicional. La model card cita simultaneamente "Gemma-4" y "Gemma-2-12B-IT" como base, lo que introduce ambiguedad sobre el linaje exacto; el campo `base_model` del repositorio apunta a `unsloth/gemma-2-12b-it-bnb-4bit`. No se documentan innovaciones tecnicas propias (decodificacion especulativa, atencion lineal ni similares).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada del modelo base Gemma-2-12B-IT.
-- Generación y depuración de código, según el uso previsto declarado por el autor.
-- Analítica estructurada y tareas de razonamiento sobre datos, mencionadas como dominio objetivo.
-- Tareas creativas, incluidas interacciones "kid-friendly" según la model card.
-- Modo de persona "Nova", un estilo conversacional específico introducido mediante el ajuste SFT.
-- Tool calling / function calling: no confirmado explícitamente por el autor; el modelo base Gemma-2-IT no lo soporta de forma nativa estandarizada.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Capacidades multilingües: no documentadas; los idiomas soportados figuran como no disponibles.
-- Visión, audio o modo "thinking": no disponibles; el término "visual analytics" en la model card no implica capacidad multimodal.
+- Generacion de texto conversacional multi-turno, heredada del modelo instruct base.
+- Generacion y depuracion de codigo, segun la model card.
+- Tareas creativas orientadas a un publico infantil ("kid-friendly creative interactions").
+- "Analitica visual" y analitica estructurada, segun la model card; no se especifica si hay vision real o solo generacion de texto sobre datos.
+- Modo persona "Nova", un estilo conversacional especializado entrenado en el SFT.
+- Soporte de tool calling: no disponible (no documentado).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Capacidades multilingues: no disponible.
+- Modo thinking, vision o audio nativos: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional de backend para la plataforma Rainbow-AI: el modelo está diseñado explícitamente como motor de una plataforma con múltiples intenciones de usuario, gestionando conversaciones multi-turno con el estilo de la persona Nova.
-- Generación de código en entornos de desarrollo internos: el autor lo orienta a generación y depuración de código, por lo que puede integrarse en asistentes de IDE o revisiones automáticas siempre que se valide su calidad real frente al Gemma-2 base.
-- Analítica de datos estructurados: para resumir, explicar o transformar tablas y resultados en lenguaje natural en paneles internos, dado el dominio de "structured analytics" declarado.
-- Contenido creativo y educativo para audiencias jóvenes: la model card menciona interacciones "kid-friendly", adecuadas para cuentos, actividades o respuestas simplificadas, con revisión humana obligatoria por los riesgos de sesgo y alucinación.
-- Prototipado rápido de asistentes con licencia permisiva: al ser Apache 2.0 y 12B, permite desplegar un chatbot en una sola GPU de 24 GB en 4 bits sin restricciones comerciales de licencia.
-- Experimentación académica sobre SFT ligero: con solo 60 pasos de ajuste, sirve como caso de estudio de cuánto cambia el comportamiento de un modelo con un SFT mínimo, útil para investigar olvido catastrófico y deriva de estilo.
-- Base para ajustes posteriores en dominios verticales: al estar en safetensors de 16 bits y licencia Apache 2.0, puede re-entrenarse con LoRA o QLoRA para sectores concretos (legal, sanitario, atención al cliente) sin ataduras de licencia.
+- Asistente conversacional de backend para la plataforma Rainbow-AI: el modelo esta disenado explicitamente como motor de intenciones diversas, de modo que puede encadenar respuestas de codigo, analitica y creatividad en una misma sesion.
+- Generacion y depuracion de codigo en herramientas internas: la model card lo orienta a code generation y debugging; su tamano de 12B permite desplegarlo en una sola GPU para prototipado rapido.
+- Creacion de contenido creativo para publico infantil: el ajuste incluye interacciones "kid-friendly", adecuadas para productos de entretenimiento o educacion con supervision humana.
+- Prototipado de personas conversacionales: el modo Nova sirve como base para experimentar con estilos de asistente antes de invertir en un entrenamiento mayor.
+- Analitica estructurada sobre texto: puede resumir y reorganizar informes o datos tabulares en lenguaje natural, aunque sin garantias de exactitud numerica.
+- Experimentacion academica con SFT ligero: al ser un ajuste de 60 pasos sobre Gemma 2, es util para estudiar el efecto de adaptaciones minimas sobre un modelo base conocido.
+- Chatbot de soporte interno con contexto moderado: si se confirma la ventana de 8.192 tokens del base, puede gestionar conversaciones multi-turno de extension media en entornos controlados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en FP16/BF16: aproximadamente 24 GB solo para pesos, más overhead de activaciones y KV cache; requiere GPU de 40-80 GB para contexto largo.
-- VRAM estimada en cuantización de 8 bits: en torno a 12-13 GB de pesos, viable en RTX 4090 (24 GB) con contexto moderado.
-- VRAM estimada en cuantización de 4 bits (GGUF/AWQ, no publicadas por el autor pero generables): aproximadamente 7-8 GB de pesos, cabe en RTX 3090, RTX 4090, RTX 4080 y GPUs de 12 GB con contexto reducido.
-- GPU recomendadas para producción: A100 40/80 GB, H100 80 GB o L40S para FP16; RTX 4090 o A6000 para 8 bits; consumer de 12-24 GB para 4 bits.
-- Opciones de despliegue: transformers (código de ejemplo incluido en la model card), vLLM y TGI para FP16/BF16, llama.cpp y Ollama si se generan GGUF propios, dado que el autor no publica cuantizaciones.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia en 16 bits: aproximadamente 24 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda 32 GB o mas.
+- En cuantizacion 4 bits (no publicada, pero derivable del base): en torno a 7-8 GB de pesos, con margen para contexto.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para 16 bits; RTX 4090 (24 GB) queda justa en 16 bits y holgada si se recuantiza a 4 u 8 bits.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 con cuantizacion 8 o 4 bits; en 16 bits requiere al menos 32 GB.
+- Opciones de despliegue: transformers (como indica la model card), vLLM y TGI para serving; llama.cpp u Ollama solo si se generan pesos GGUF propios, ya que el repositorio no los incluye.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Rainbow-AI-12B-Unified | 11,96B | no disponible | Apache 2.0 | safetensors 16-bit | SFT de 60 pasos sobre Gemma-2-12B-IT; sin benchmarks |
-| Gemma-2-12B-IT (Google) | 12B | 8.192 tokens (según documentación oficial de Gemma-2) | Gemma Terms of Use | safetensors, GGUF | Modelo base original; sí publica benchmarks y evaluación multilingüe |
-| Mistral-Nemo-12B-Instruct | 12B | 128.000 tokens | Apache 2.0 | safetensors, GGUF | Alternativa de tamaño similar con contexto mucho mayor y licencia permisiva |
-| Qwen2.5-14B-Instruct | 14B | 32.768 tokens (ampliable) | Apache 2.0 | safetensors, GGUF, AWQ | Mayor contexto y benchmarks publicados; ligeramente más grande |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Rainbow-AI-12B-Unified | 11,96B | no disponible | Apache 2.0 | Hugging Face, safetensors 16 bits |
+| google/gemma-2-12b-it | 12B | 8.192 tokens | Gemma Terms of Use | Hugging Face, muy extendido |
+| Mistral-Nemo-Instruct-2407 | 12B | 128.000 tokens | Apache 2.0 | Hugging Face, amplio ecosistema |
+| Qwen2.5-14B-Instruct | 14,7B | 32.768 tokens | Apache 2.0 | Hugging Face, amplio ecosistema |
 
-La comparación se basa en datos públicos de los modelos alternativos; para Rainbow-AI-12B-Unified no hay métricas verificables, por lo que la comparación de rendimiento no puede establecerse.
+Frente a estos modelos, Rainbow-AI-12B-Unified ofrece un contexto no documentado y probablemente inferior, carece de benchmarks publicados y su comunidad es practicamente inexistente (125 descargas, 1 like a fecha de la informacion), mientras que los alternativos cuentan con evaluaciones extensas y soporte de herramientas de inferencia consolidado.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de que el ajuste mejore al Gemma-2-12B-IT base; podría incluso degradarlo en algunas tareas.
-- Entrenamiento de solo 60 pasos de SFT: riesgo alto de sobreajuste al estilo del dataset `custom-multi-domain` y de olvido catastrófico de capacidades del modelo base.
-- Dataset de entrenamiento no documentado: se desconoce su composición, licencia de los datos y posibles sesgos incorporados.
-- Idiomas soportados no declarados: no se puede asumir un rendimiento multilingüe fiable, a pesar de que Gemma-2 sí está entrenado en múltiples idiomas.
-- Contradicción documental: la model card menciona "Gemma-4" mientras que el campo `base_model` indica Gemma-2; esto sugiere falta de revisión y reduce la confianza en la documentación.
-- Riesgo de alucinación inherente a los modelos de 12B sin RLHF ni verificación factual; especialmente crítico en el modo "kid-friendly" si se usa sin supervisión.
-- Licencia Apache 2.0 declarada, pero al derivar de Gemma-2 conviene verificar la compatibilidad con los términos de uso originales de Google antes de un despliegue comercial.
-- Repositorio con 131 descargas y 1 like: ecosistema mínimo, sin comunidad que reporte fallos, sin issues resueltas ni cuantizaciones mantenidas por terceros.
-- No hay confirmación de soporte de tool calling ni de integración con frameworks de agentes, lo que limita su uso en pipelines automatizados complejos.
-- El contexto máximo no está confirmado por el autor; no debe asumirse el de Gemma-2 sin verificación empírica.
+- No hay benchmarks publicados: el rendimiento real es desconocido y no puede asumirse equivalente al de Gemma 2 12B IT.
+- El SFT de solo 60 pasos sugiere una adaptacion superficial; es probable que el modelo herede casi todo el comportamiento del base, con riesgo de olvido catastrofico limitado pero tambien de mejora marginal.
+- La model card es internamente inconsistente (menciona "Gemma-4" y "Gemma-2-12B-IT" a la vez) y no detalla el dataset, los idiomas ni el contexto, lo que dificulta la evaluacion.
+- Riesgo de alucinacion propio de un modelo de 12B sin alineacion adicional verificada; no se documenta RLHF ni DPO.
+- Sesgos conocidos: no documentados, pero heredables de los datos de preentrenamiento de Gemma 2.
+- La licencia declarada es Apache 2.0, pero al derivar de Gemma 2 conviene verificar la compatibilidad con los terminos de uso de Gemma antes de un despliegue comercial.
+- El repositorio no incluye pesos GGUF ni cuantizaciones listas para consumo; habria que generarlas.
+- La persona "Nova" y el enfoque "kid-friendly" no cuentan con evaluacion de seguridad publicada, algo critico si se usa con menores.
+- El pipeline no esta declarado en Hugging Face, lo que puede complicar la carga automatica en algunas herramientas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RainbowLord/Rainbow-AI-12B-Unified
-- Ficha en Featherless AI: https://featherless.ai/models/RainbowLord/Rainbow-AI-12B-Unified
+- Modelo en Hugging Face: https://huggingface.co/RainbowLord/Rainbow-AI-12B-Unified
 - Modelo base en Hugging Face: https://huggingface.co/unsloth/gemma-2-12b-it-bnb-4bit
-- Modelo original de Google: https://huggingface.co/google/gemma-2-12b-it
+- Gemma 2 12B IT de Google: https://huggingface.co/google/gemma-2-12b-it
 - Unsloth: https://github.com/unslothai/unsloth
 - TRL (Transformer Reinforcement Learning): https://github.com/huggingface/trl

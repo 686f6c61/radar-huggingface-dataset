@@ -2,106 +2,109 @@
 
 ## Resumen
 
-TranscribePsy-250M-EU-sub-coreml es la variante Core ML del modelo de reconocimiento automático del habla TranscribePsy-250M-EU-sub, desarrollado por qvac (tether-ai-research). Está diseñada específicamente para ejecutarse en la Apple Neural Engine (ANE) de los dispositivos Apple, con todas las matrices de pesos cuantizadas en 6 bits mediante paletización (lookup-table), mientras que los tensores pequeños (sesgos y parámetros de normalización) permanecen en Float16. El modelo base es un sistema ASR compacto de 254M parámetros, destilado de Parakeet-TDT-0.6B-v3, que cubre las ocho lenguas europeas seleccionadas por Multilingual LibriSpeech (MLS): neerlandés, inglés, francés, alemán, italiano, polaco, portugués y español.
+TranscribePsy-250M-EU-sub-coreml es la compilación en formato Core ML del modelo de reconocimiento automático del habla TranscribePsy-250M-EU-sub, desarrollado por qvac. Está diseñado específicamente para ejecutarse en la Apple Neural Engine (ANE) de los dispositivos con chip de Apple, lo que permite transcripción de voz totalmente en el dispositivo (on-device) sin conexión a la nube. El modelo base cubre ocho idiomas europeos: neerlandés, inglés, francés, alemán, italiano, polaco, portugués y español.
 
-El problema que resuelve es la transcripción de voz multilingüe de alta precisión en dispositivos de borde (edge), sin necesidad de conexión a la nube ni de GPUs dedicadas. Su relevancia actual radica en que demuestra que un modelo ASR de calidad competitiva puede ejecutarse íntegramente en el Neural Engine de un iPhone, con un tamaño de 212,4 MB y un consumo de memoria pico de 333,4 MiB, superando en velocidad a alternativas como desert-ant-labs/voz en las pruebas publicadas por el autor.
+La build emplea cuantización por paletas de 6 bits (lookup-table quantization) en todas las matrices de pesos, incluyendo la proyección de salida conjunta del decodificador, mientras que los tensores pequeños como sesgos y parámetros de normalización permanecen en Float16. El resultado es un paquete de 212,4 MB que combina un encoder y un decodificador en formato `.mlmodelc` junto con un GGUF auxiliar que contiene el vocabulario, el banco de filtros mel y los pesos del decodificador.
 
-La arquitectura subyacente es de tipo encoder-decoder (Parakeet-TDT), y esta variante Core ML procesa el audio en ventanas de tamaño fijo, ya que la ANE requiere formas de entrada fijas. El repositorio incluye tres artefactos: el GGUF con vocabulario, banco de filtros mel y pesos del decoder (17,3 MB), el encoder en formato `.mlmodelc` (187,4 MB) y el decoder en formato `.mlmodelc` (7,6 MB). El modelo se distribuye bajo licencia Apache 2.0.
+El modelo es relevante porque demuestra que un sistema ASR multilingüe de calidad puede ejecutarse en hardware de consumo Apple con latencias muy bajas: transcribe 40 minutos de audio en 32,8 segundos en un iPhone 17 Pro Max, superando a alternativas como desert-ant-labs/voz en todas las métricas medidas. Está pensado para aplicaciones de transcripción en tiempo real, asistentes de voz y procesamiento de audio privado en el borde.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder (Parakeet-TDT), variante Core ML para Apple Neural Engine |
-| Parámetros totales | 14.634.134 (según safetensors del repo); el modelo base se describe como 254M parámetros |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (procesa audio en ventanas de tamaño fijo; duración exacta no especificada) |
-| Tipos de cuantización | 6-bit palettized (lookup-table) en matrices de pesos; Float16 en sesgos y parámetros de normalización |
+| Arquitectura | Encoder-decoder (Parakeet engine), compilado a Core ML para Apple Neural Engine |
+| Parámetros totales | 14.634.134 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | Paletizada de 6 bits (lookup-table) en matrices de pesos; Float16 en sesgos y normalización |
 | Idiomas soportados | nl, en, fr, de, it, pl, pt, es (8 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Core ML (`.mlmodelc`) para encoder y decoder; GGUF para vocabulario, mel filterbank y pesos del decoder |
+| Formato de pesos | Core ML (.mlmodelc para encoder y decodificador) + GGUF auxiliar (17,3 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base TranscribePsy-250M-EU-sub es un sistema ASR de tipo encoder-decoder basado en la arquitectura Parakeet-TDT, destilado del modelo Parakeet-TDT-0.6B-v3. Está entrenado para cubrir las ocho lenguas de Multilingual LibriSpeech, concentrando el presupuesto de parámetros en menos idiomas para maximizar la precisión en los mismos. La model card del modelo base remite a dicha ficha para los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO), que no se especifican en la información disponible para esta variante.
+El modelo sigue una arquitectura encoder-decoder, ejecutada mediante el motor Parakeet de `qvac-fabric-speech.cpp`, que ejecuta tanto el encoder como un decodificador por lotes en la Neural Engine. La build Core ML procesa el audio en ventanas de tamaño fijo, ya que la ANE requiere formas de entrada fijas; cada utterance corta se rellena hasta una ventana completa, lo que penaliza ligeramente los clips cortos pero mantiene un throughput sostenido en grabaciones largas.
 
-La innovación técnica principal de esta variante Core ML es la cuantización por paletización de 6 bits de todas las matrices de pesos, incluida la proyección de salida conjunta del decoder, manteniendo solo tensores pequeños en Float16. Además, el motor `parakeet.cpp` (en la versión parcheada de qvac-fabric-speech.cpp) incorpora un decoder Core ML por lotes (batched) que permite que tanto el encoder como el decoder se ejecuten en el Neural Engine. El modelo procesa el audio en ventanas de tamaño fijo con padding para utterances cortas, lo que aprovecha mejor el rendimiento sostenido en grabaciones largas. Los parches están siendo enviados upstream como pull request.
+Los detalles de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada. El modelo base TranscribePsy-250M-EU-sub deriva de la familia TranscribePsy-250M-EU, que emplea un diseño de adaptadores enrutados por idioma denominado CAFE, descrito en el paper arXiv:2610.19134. La variante `-sub` se restringe a los ocho idiomas de Multilingual LibriSpeech para minimizar el error. Esta build Core ML no reentrena el modelo, sino que cuantiza y compila los pesos del modelo base para su ejecución en la ANE.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) multilingüe en ocho lenguas europeas: neerlandés, inglés, francés, alemán, italiano, polaco, portugués y español.
-- Transcripción de audio a texto con un único conjunto de pesos para todos los idiomas, sin necesidad de seleccionar idioma.
-- Ejecución íntegra en el Apple Neural Engine (encoder y decoder), sin intervención de CPU para el cómputo principal.
-- Procesamiento por lotes (batched) del decoder para mejorar el throughput en grabaciones largas.
-- Entrada de audio en formato WAV, 16 kHz mono.
-- Cuantización agresiva (6-bit palettized) que reduce el tamaño a 212,4 MB manteniendo la precisión.
-- No se especifican capacidades de tool calling, agentes, visión, audio más allá de ASR, ni modo de razonamiento (thinking mode).
+- Reconocimiento automático del habla (ASR) multilingüe en ocho idiomas europeos.
+- Transcripción on-device en la Apple Neural Engine, sin necesidad de conexión a la nube.
+- Procesamiento por lotes de audio mediante ventanas de tamaño fijo.
+- Ejecución de encoder y decodificador en la ANE a través del motor Parakeet.
+- Cuantización paletizada de 6 bits que reduce el tamaño del modelo a 212,4 MB.
+- Integración con el motor `qvac-fabric-speech.cpp` para despliegue en dispositivos Apple.
+- No se ha documentado soporte de tool calling, agentes, visión ni audio más allá de la transcripción.
 
 ## Casos de uso
 
-- Transcripción de reuniones y notas de voz en dispositivos Apple: el modelo puede transcribir grabaciones de 10 minutos en 1,65 segundos (sin contar el arranque en frío) en un iPhone 17 Pro Max, lo que lo hace adecuado para apps de notas que transcriben localmente sin enviar audio a la nube.
-- Subtitulado automático en tiempo real de contenido multimedia: con una latencia media de 207,3 ms por utterance en el conjunto de 160 utterances, puede alimentar pipelines de generación de subtítulos para vídeo o pódcast en ocho idiomas europeos.
-- Asistentes de voz on-device para aplicaciones de accesibilidad: al ejecutarse en el Neural Engine con 333,4 MiB de memoria pico, puede integrarse en apps de dictado o lectura de texto para usuarios con discapacidad visual o motriz, sin depender de conectividad.
-- Transcripción de llamadas de atención al cliente en el dispositivo: el soporte de ocho idiomas europeos y el procesamiento por lotes permiten transcribir conversaciones multi-turno localmente, cumpliendo requisitos de privacidad y RGPD al no enviar audio a servidores externos.
-- Digitalización de archivos de audio históricos o entrevistas: el modelo puede procesar grabaciones largas de forma eficiente (40 minutos de audio en 32,8 segundos en el conjunto de prueba), lo que facilita la transcripción masiva de archivos de audio en proyectos de investigación.
-- Integración en apps de transcripción para periodistas y estudiantes: el tamaño compacto (212,4 MB) y la licencia Apache 2.0 permiten empaquetar el modelo dentro de una app iOS/macOS sin costes de licencia, ofreciendo transcripción multilingüe offline.
-- Preprocesamiento de audio para pipelines de NLP: la salida de texto transcrito puede alimentar modelos de resumen o búsqueda semántica en aplicaciones de análisis de contenido, aprovechando la velocidad de transcripción en el dispositivo.
+- Transcripción de reuniones en dispositivos Apple: el modelo procesa grabaciones largas con throughput sostenido (1,65 s para 10 minutos de audio en un iPhone 17 Pro Max), lo que lo hace adecuado para actas automáticas sin enviar audio a servidores externos.
+- Asistentes de voz privados: al ejecutarse íntegramente en la ANE, permite dictado y comandos de voz sin conexión, cumpliendo requisitos de privacidad y RGPD al no salir el audio del dispositivo.
+- Subtitulado en tiempo real de contenido multimedia: la latencia media de 207,3 ms por utterance facilita la generación de subtítulos casi instantáneos en aplicaciones de vídeo o streaming local.
+- Aplicaciones de accesibilidad: transcripción de conversaciones para personas con discapacidad auditiva en un iPhone o iPad, con bajo consumo energético al usar la Neural Engine.
+- Procesamiento de audio en el borde para investigación de campo: grabaciones multilingües en entornos sin conectividad, con soporte para ocho idiomas europeos y un paquete de solo 212,4 MB.
+- Integración en pipelines de transcripción por lotes: el motor `qvac-fabric-speech.cpp` permite procesar colecciones de audio en dispositivos Apple, con un cold start de 12,4 s y memoria pico de 333,4 MiB.
+- Aplicaciones de notas de voz multilingües: el enrutamiento por idioma del diseño CAFE del modelo base permite transcribir contenido en neerlandés, inglés, francés, alemán, italiano, polaco, portugués y español dentro de la misma aplicación.
 
 ## Benchmarks y rendimiento
 
-Los datos de rendimiento publicados en la model card comparan TranscribePsy-250M-EU-sub-coreml con desert-ant-labs/voz en un iPhone 17 Pro Max con Core ML. No se han publicado resultados de benchmarks de precisión (WER, MMLU, etc.) en la información disponible para esta variante; la model card remite al modelo base para los datos de precisión.
+Datos medidos en iPhone 17 Pro Max con Core ML sobre el mismo conjunto de audio. Menor es mejor.
 
 | Métrica | TranscribePsy-250M-EU-sub-coreml | desert-ant-labs/voz |
 |---|---|---|
-| Transcripción de 40 min (160 utterances, sin arranque en frío) | 32,8 s | 39,9 s |
-| Arranque en frío | 12,4 s | 18,6 s |
+| Transcripción de 40 min (160 utterances, sin cold start) | 32,8 s | 39,9 s |
+| Cold start (conjunto de 160 utterances) | 12,4 s | 18,6 s |
 | Latencia media por utterance | 207,3 ms | 253,4 ms |
-| Tamaño del modelo | 212,4 MB | 488,8 MB |
-| Transcripción de audio de 10 min (sin arranque en frío) | 1,65 s | 2,34 s |
-| Arranque en frío (10 min) | 12,7 s | 18,4 s |
+| Transcripción de audio de 10 min (sin cold start) | 1,65 s | 2,34 s |
+| Cold start (audio de 10 min) | 12,7 s | 18,4 s |
 | Memoria pico | 333,4 MiB | 570 MiB |
+| Tamaño del modelo | 212,4 MB | 488,8 MB |
 
-Nota: el arranque en frío incluye la compilación única del modelo Core ML que Apple realiza la primera vez que se carga en un dispositivo; se paga una sola vez, no en cada lanzamiento.
+El modelo base TranscribePsy-250M-EU-sub figura en la Open ASR Leaderboard (versión 26-10-2026) en la frontera de Pareto de tamaño y WER en la pista multilingüe, con WER promediado sobre seis idiomas (alemán, francés, italiano, español, portugués y neerlandés). Los valores numéricos de WER no están disponibles en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido tradicional; el modelo se ejecuta en el Neural Engine de Apple con una memoria pico de 333,4 MiB en la prueba de 10 minutos.
-- GPU recomendadas: Apple Neural Engine (ANE) presente en chips Apple Silicon (serie A y M). La prueba publicada se realizó en un iPhone 17 Pro Max.
-- ¿Cabe en GPU de consumo? No aplica para GPU NVIDIA/AMD; está diseñado exclusivamente para el ecosistema Apple (ANE). Para CPU, existe la variante GGUF del modelo base.
-- Opciones de despliegue: motor `parakeet.cpp` parcheado de qvac-fabric-speech.cpp, compilado con `-DPARAKEET_COREML=ON`. No es compatible con el motor upstream `parakeet.cpp` sin parchear. Se invoca desde Objective-C++ (`.mm`) mediante la API `parakeet::Engine`.
-- Latencia y throughput: 207,3 ms de latencia media por utterance; 1,65 s para 10 minutos de audio; 32,8 s para 40 minutos de audio (160 utterances). Arranque en frío de 12,4-12,7 s (incluye compilación Core ML).
+- Hardware objetivo: Apple Neural Engine de dispositivos Apple (iPhone 17 Pro Max medido en los benchmarks).
+- Memoria pico medida: 333,4 MiB en la prueba de 10 minutos.
+- Tamaño total del paquete: 212,4 MB (encoder 187,4 MB, decodificador 7,6 MB, GGUF 17,3 MB).
+- No está pensado para GPU convencionales ni CPU: para uso en CPU existe la build GGUF del modelo base.
+- Despliegue mediante el motor Parakeet de `qvac-fabric-speech.cpp`, que ejecuta encoder y decodificador en la ANE.
+- Cold start de 12,4-12,7 s, que incluye la compilación única del modelo Core ML por parte de Apple.
+- Latencia media por utterance: 207,3 ms; throughput sostenido de 40 minutos de audio en 32,8 s.
+- No se dispone de datos de VRAM para GPU ni de soporte en vLLM, llama.cpp u Ollama.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idiomas | Formato | Tamaño | Licencia | Uso recomendado |
+| Modelo | Idiomas | Formato | Tamaño | Licencia | Uso |
 |---|---|---|---|---|---|
-| TranscribePsy-250M-EU | 25 | PyTorch | No disponible | Apache 2.0 | Cobertura amplia de lenguas europeas |
-| TranscribePsy-250M-EU-sub | 8 | PyTorch | No disponible | Apache 2.0 | Ocho lenguas MLS con el menor error |
-| TranscribePsy-250M-EU-sub-gguf | 8 | GGUF (Q8_0) | No disponible | Apache 2.0 | Despliegue on-device con motor qvac-fabric-speech.cpp |
-| **TranscribePsy-250M-EU-sub-coreml** (este) | 8 | Core ML | 212,4 MB | Apache 2.0 | Despliegue en Apple Neural Engine |
-| desert-ant-labs/voz | No disponible | No disponible | 488,8 MB | No disponible | Alternativa comparada en benchmarks de velocidad |
+| TranscribePsy-250M-EU-sub-coreml | 8 | Core ML | 212,4 MB | Apache 2.0 | Apple Neural Engine |
+| desert-ant-labs/voz | no disponible | no disponible | 488,8 MB | no disponible | Apple Neural Engine |
+| TranscribePsy-250M-EU-sub | 8 | PyTorch | no disponible | Apache 2.0 | CPU/GPU con PyTorch |
+| TranscribePsy-250M-EU-sub-gguf | 8 | GGUF (Q8_0) | no disponible | Apache 2.0 | On-device vía qvac-fabric-speech.cpp |
+| TranscribePsy-250M-EU | 25 | PyTorch | no disponible | Apache 2.0 | Cobertura europea amplia |
 
-No se dispone de datos de benchmarks de precisión para comparar con alternativas en la información proporcionada.
+Frente a desert-ant-labs/voz, la build Core ML es un 56,6 % más pequeña, un 18 % más rápida en el conjunto de 160 utterances y usa un 41,5 % menos de memoria pico en la prueba de 10 minutos. Frente a la build GGUF del mismo modelo base, la versión Core ML está optimizada para la ANE y procesa audio en ventanas de tamaño fijo, mientras que la GGUF está pensada para CPU.
 
 ## Limitaciones y advertencias
 
-- El modelo está diseñado exclusivamente para el Apple Neural Engine; no funciona en GPU NVIDIA/AMD ni en CPU sin la variante GGUF correspondiente.
-- El GGUF incluido en este repositorio no contiene los pesos del encoder y no puede cargarse con el motor upstream `parakeet.cpp`; requiere el motor parcheado con `-DPARAKEET_COREML=ON`.
-- La ANE requiere formas de entrada fijas, por lo que el modelo procesa el audio en ventanas de tamaño fijo y rellena (padding) cada utterance corta hasta una ventana completa; esto puede penalizar la eficiencia en clips muy cortos.
-- El arranque en frío incluye la compilación Core ML (12,4-12,7 s), que se paga una sola vez por dispositivo pero puede afectar a la primera ejecución.
-- Cobertura limitada a ocho lenguas europeas (nl, en, fr, de, it, pl, pt, es); no cubre otras lenguas.
-- No se han publicado datos de sesgos, riesgo de alucinación o precisión (WER) en la información disponible para esta variante; se remite al modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y atribución correspondiente.
-- El modelo base tiene 254M parámetros según su model card, mientras que el dato de safetensors del repo indica 14.634.134 parámetros; esta discrepancia no está explicada en la información disponible.
+- El modelo solo cubre ocho idiomas (los de Multilingual LibriSpeech); para cobertura de 25 idiomas europeos existe TranscribePsy-250M-EU.
+- La ANE requiere formas de entrada fijas, por lo que los clips cortos se rellenan hasta una ventana completa, lo que reduce la eficiencia en utterances breves.
+- El cold start de 12,4-12,7 s incluye la compilación única del modelo Core ML; en la primera ejecución la latencia es notablemente mayor.
+- El GGUF incluido no es un modelo de CPU: contiene vocabulario, banco de filtros mel y pesos del decodificador, no el encoder.
+- No se han documentado sesgos específicos, riesgos de alucinación ni limitaciones de contexto en la información proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar los términos del modelo base y de las dependencias del motor.
+- El rendimiento medido corresponde a un iPhone 17 Pro Max; en dispositivos con ANE de generaciones anteriores el throughput y la latencia pueden diferir.
+- No se dispone de datos de WER numéricos para esta build en la información proporcionada.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/qvac/TranscribePsy-250M-EU-sub-coreml
+- Modelo en Hugging Face: https://huggingface.co/qvac/TranscribePsy-250M-EU-sub-coreml
 - Modelo base: https://huggingface.co/qvac/TranscribePsy-250M-EU-sub
-- Variante GGUF: https://huggingface.co/qvac/TranscribePsy-250M-EU-sub-gguf
-- Variante PyTorch (25 idiomas): https://huggingface.co/qvac/TranscribePsy-250M-EU
-- Repositorio del motor parcheado: https://github.com/tether-ai-research/qvac-transcribePsy
-- Motor qvac-fabric-speech.cpp (parakeet): https://github.com/tetherto/qvac-fabric-speech.cpp/tree/master/engines/parakeet
-- Repositorio GitHub del proyecto: https://github.com/tether-ai-research/qvac-transcribepsy
-- Modelo de comparación: https://huggingface.co/desert-ant-labs/voz
-- Paper referenciado (arXiv): arxiv:2610.19134 (no se dispone de URL directa en la información proporcionada)
+- Build GGUF: https://huggingface.co/qvac/TranscribePsy-250M-EU-sub-gguf
+- Modelo TranscribePsy-250M-EU (25 idiomas): https://huggingface.co/qvac/TranscribePsy-250M-EU
+- Motor qvac-fabric-speech.cpp: https://github.com/tetherto/qvac-fabric-speech.cpp
+- Motor Parakeet: https://github.com/tetherto/qvac-fabric-speech.cpp/tree/master/engines/parakeet
+- Paper CAFE (arXiv:2610.19134): https://arxiv.org/abs/2610.19134
+- Open ASR Leaderboard: https://huggingface.co/spaces/hf-audio/open_asr_leaderboard
+- Modelo comparado desert-ant-labs/voz: https://huggingface.co/desert-ant-labs/voz

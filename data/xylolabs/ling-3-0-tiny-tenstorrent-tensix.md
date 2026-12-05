@@ -2,93 +2,94 @@
 
 ## Resumen
 
-Ling-3.0-tiny-Tenstorrent-Tensix es una versión cuantizada del modelo inclusionAI/Ling-3.0-tiny, preparada por Xylolabs para su ejecución eficiente sobre aceleradores NPU de Tenstorrent (arquitecturas Wormhole y Blackhole). El modelo conserva la arquitectura original "bailing_hybrid" del modelo base, pero sustituye los pesos de las capas KDA, MLA, MLP densa, expertos y LM head por tensores en formato block-floating-point bfloat4_b (BFP4), manteniendo el resto en bf16/float32. El resultado es un paquete de aproximadamente 4,79 GB frente a los 15,79 GB del modelo en BF16.
+Ling-3.0-tiny-Tenstorrent-Tensix es una cuantizacion del modelo base inclusionAI/Ling-3.0-tiny, publicada por Xylolabs y optimizada especificamente para las NPU Tensix de Tenstorrent (arquitecturas Wormhole y Blackhole). No se trata de un modelo nuevo, sino de una conversion de pesos a formatos de bloque de coma flotante (block floating point, BFP4) compatibles con el stack tt-metal/ttnn/tt-forge, manteniendo el codigo de modelado original del modelo base.
 
-La relevancia de esta ficha radica en que demuestra un flujo de cuantización orientado a hardware específico (tt-metal, ttnn, tt-forge) en lugar de a GPU convencionales, con una metodología de evaluación basada en divergencia KL frente al modelo BF16. El autor reporta una KL media de 0,0903 sobre 16.276 posiciones de texto en inglés y coreano, frente a 0,0670 de la referencia Q4_K_M de llama.cpp, lo que sitúa la calidad de la cuantización BFP4 ligeramente por debajo de Q4_K_M pero dentro del límite declarado de 1,5 veces esa referencia.
+El modelo base Ling-3.0-tiny emplea una arquitectura hibrida denominada "bailing_hybrid" en las etiquetas del repositorio, que combina mecanismos de atencion lineal (KDA, presumiblemente Kernelized/Linear Decoupled Attention) con atencion multi-cabeza latente (MLA, Multi-head Latent Attention), ademas de capas MLP densas y capas de expertos. La cuantizacion reduce el peso del repositorio de 15,79 GB en BF16 a 4,794 GB empaquetados en BFP4, con una divergencia media de KL de 0,0903 frente a BF16, ligeramente por encima de la referencia Q4_K_M de llama.cpp (0,0670).
 
-El modelo se distribuye con licencia MIT, emplea safetensors como formato de pesos y está pensado para text-generation. No se dispone de información sobre el número exacto de parámetros, longitud de contexto o idiomas soportados en la documentación proporcionada, por lo que esos datos se marcan como no disponibles.
+Su relevancia radica en que permite ejecutar un modelo hibrido con atencion lineal sobre aceleradores Tenstorrent, un hardware alternativo a las GPU convencionales, y en que documenta un procedimiento de empaquetado especifico (permutacion par/impar en las proyecciones q_b_proj y kv_a_proj_with_mqa de determinadas capas) necesario para la correcta ejecucion en Tensix.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | bailing_hybrid (arquitectura híbrida del modelo base inclusionAI/Ling-3.0-tiny; componentes KDA y MLA) |
+| Arquitectura | Hibrida (bailing_hybrid): atencion lineal KDA + atencion latente MLA, MLP densa y expertos |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BFP4 (bfloat4_b) en KDA, MLA, MLP densa, expertos y LM head; resto en bf16/float32. Referencia comparativa Q4_K_M (llama.cpp) |
-| Idiomas soportados | no disponible (la evaluación KL cubre inglés y coreano) |
+| Tipos de cuantizacion | BFP4 (bfloat4_b) para KDA, MLA, MLP densa, expertos y LM head; resto en bf16/float32 |
+| Idiomas soportados | no disponible (la evaluacion KL cubre ingles y coreano) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (carpeta `bfp4/`) |
+| Formato de pesos | safetensors (carpeta bfp4/), con metadatos quant4.json e indice de pesos |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base inclusionAI/Ling-3.0-tiny, etiquetada como "bailing_hybrid". Según la model card, incorpora componentes KDA (atención lineal) y MLA (Multi-head Latent Attention), además de un MLP con expertos, lo que sugiere una estructura tipo mixture-of-experts combinada con mecanismos de atención lineal. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
+El modelo base Ling-3.0-tiny, segun las etiquetas del repositorio, sigue una arquitectura hibrida "bailing_hybrid" que integra atencion lineal KDA con atencion multi-cabeza latente (MLA), combinando capas MLP densas y capas de expertos. Esta cuantizacion no aporta informacion sobre el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO), por lo que esos datos no estan disponibles en la informacion proporcionada.
 
-La innovación principal de esta variante no está en el entrenamiento, sino en la cuantización para hardware Tensix. Xylolabs aplica un esquema de block-floating-point (BFP4) mediante su herramienta tensix-bfp-gptq, empaquetando matrices para su uso con ttnn y tt-metal. La model card documenta un procedimiento de empaquetado específico que incluye excepciones para `q_b_proj` y `kv_a_proj_with_mqa` en las capas 3, 7, 11, 15, 19 y 23, con reordenación par/impar de las filas del sufijo rotatorio, lo que exige que la implementación respete ese orden de empaquetado para mantener la corrección numérica. El flujo de validación incluye scripts `pack_tensix.py` y `verify_grid.py`.
+La innovacion tecnica de esta publicacion es la conversion a BFP4 (block floating point de 4 bits) mediante la herramienta tensix-bfp-gptq de Xylolabs, con un esquema de empaquetado especifico para Tensix. Las capas 3, 7, 11, 15, 19 y 23 requieren un tratamiento especial: en q_b_proj se conservan las primeras 128 filas de cada cabeza y se reordenan las ultimas 64 filas en indices pares seguidos de impares; en kv_a_proj_with_mqa se conservan las primeras 512 filas y se aplica la misma permutacion par/impar a las ultimas 64. El repositorio incluye scripts pack_tensix.py y verify_grid.py para empaquetar y verificar la conversion en dispositivo.
 
 ## Capacidades
 
-- Generación de texto autoregresiva mediante `AutoModelForCausalLM` con `trust_remote_code=True`.
-- Soporte del chat template original del modelo base (formato de mensajes role/content).
-- Inferencia sobre NPU Tenstorrent Tensix (Wormhole, Blackhole) mediante ttnn, con conversión directa de tensores a `ttnn.bfloat4_b`.
-- Inferencia alternativa en GPU/CPU usando el código original del modelo base con Transformers 4.57.1 y flash-linear-attention 0.4.2.
-- Capacidades específicas del modelo base (razonamiento, código, matemáticas, tool calling, multilingüismo) no documentadas en esta variante; se remiten al modelo inclusionAI/Ling-3.0-tiny.
-- No se documentan capacidades de visión, audio ni modo "thinking" en la información disponible.
+- Generacion de texto autoregresiva en el pipeline text-generation.
+- Razonamiento y comprension de lenguaje natural heredados del modelo base Ling-3.0-tiny.
+- Ejecucion sobre NPU Tenstorrent Tensix (Wormhole, Blackhole) mediante ttnn con dtype bfloat4_b.
+- Compatibilidad con el codigo de modelado original del modelo base (requiere trust_remote_code=True).
+- Soporte de plantilla de chat (chat template) para conversaciones con roles.
+- Capacidades multilingues: no documentadas de forma explicita; la evaluacion KL incluye texto en ingles y coreano.
+- Tool calling, function calling, agentes y modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en aceleradores Tenstorrent: el paquete está diseñado para cargarse directamente en NPU Wormhole o Blackhole mediante ttnn, lo que permite ejecutar generación de texto en hardware no-GPU con un peso de 4,79 GB.
-- Evaluación de cuantización BFP4: sirve como referencia para medir la pérdida de calidad (KL media 0,0903) frente a BF16 y Q4_K_M en tareas de texto en inglés y coreano.
-- Prototipado en entornos con restricciones de memoria: al reducir el peso empaquetado a menos de un tercio del BF16, permite cargar el modelo en dispositivos con DRAM limitada.
-- Investigación en atención lineal e híbrida: al conservar los componentes KDA y MLA del base, es útil para estudiar el comportamiento de estas arquitecturas bajo cuantización agresiva.
-- Integración en pipelines de inferencia con Transformers: el ejemplo de la model card permite usar el modelo en GPU con `device_map="auto"` y `torch_dtype="bfloat16"`, útil para pruebas de humo antes de portar a Tensix.
-- Benchmarking de herramientas de cuantización: el repositorio tensix-bfp-gptq y los scripts de empaquetado y verificación permiten reproducir y comparar el flujo frente a otras técnicas como GPTQ o Q4_K_M.
-- Generación de texto en inglés y coreano: la evaluación KL cubre WikiText-2 y Wikipedia en coreano, por lo que el modelo es adecuado para tareas de generación en esos idiomas, aunque no se documenta el resto.
+- Despliegue en hardware Tenstorrent: ejecutar generacion de texto en aceleradores Wormhole o Blackhole sin GPU, aprovechando el formato BFP4 para reducir el consumo de memoria DRAM a aproximadamente 4,8 GB empaquetados frente a 15,8 GB en BF16.
+- Investigacion en cuantizacion de bajo bit: servir como referencia reproducible para estudiar el impacto de BFP4 en modelos hibridos con atencion lineal, comparando la divergencia KL (0,0903) con la de Q4_K_M (0,0670).
+- Prototipado de pipelines de inferencia en tt-metal: validar la integracion de ttnn, tt-forge y el empaquetado de matrices en un modelo real con capas MLA y KDA.
+- Evaluacion comparativa de hardware alternativo: medir latencia y throughput de un modelo de ~15,8 GB BF16 sobre Tensix frente a soluciones en GPU, para decisiones de infraestructura.
+- Generacion de texto en entornos con restricciones de memoria: el tamano reducido del formato BFP4 permite alojar el modelo en dispositivos con DRAM limitada.
+- Base para ajuste fino o destilacion sobre hardware Tenstorrent: partir de pesos cuantizados para experimentar con tecnicas de recuperacion de precision (QAT) especificas de BFP4.
 
 ## Benchmarks y rendimiento
 
-| Metrica | BFP4 (este modelo) | BF16 (base) | Q4_K_M (llama.cpp) |
+| Metrica | BFP4 (Tensix) | BF16 (base) | Q4_K_M (llama.cpp) |
 |---|---|---|---|
 | Tamano empaquetado (GB) | 4,794 | 15,79 | 4,824 |
-| KL media vs BF16 | 0,0903 | 0 | 0,0670 |
-| Cobertura de evaluacion | 16.276 posiciones (WikiText-2 test + Wikipedia coreano, plantilla chat y texto plano) | - | - |
+| KL media frente a BF16 | 0,0903 | 0 | 0,0670 |
+| Cobertura de evaluacion KL | 16.276 posiciones (WikiText-2 test y Wikipedia en coreano, texto plano y plantilla de chat) | - | - |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: aproximadamente 4,8 GB para los pesos empaquetados en BFP4; el modelo BF16 de referencia ocupa 15,79 GB.
-- GPU recomendadas: no especificadas; la model card menciona ejecución en GPU con `device_map="auto"` y `torch_dtype="bfloat16"`, pero no detalla modelos concretos (A100, H100, RTX 4090, etc.).
-- NPU objetivo: Tenstorrent Wormhole y Blackhole (Tensix), con ttnn y tt-metal.
-- ¿Cabe en GPU de consumo? No confirmado; el peso de 4,8 GB sugiere que podría caber en GPUs con 8 GB o más, pero no se documenta.
-- Opciones de despliegue: Transformers 4.57.1 con flash-linear-attention 0.4.2 y `trust_remote_code=True`; ttnn/tt-metal para Tensix; scripts `pack_tensix.py` y `verify_grid.py` para empaquetado y validación.
+- VRAM/DRAM estimada: aproximadamente 4,8 GB para los pesos BFP4 empaquetados; en BF16 el modelo base ocupa 15,79 GB.
+- Hardware objetivo: NPU Tenstorrent Tensix (Wormhole y Blackhole) mediante ttnn y tt-metal.
+- GPU convencionales: la ejecucion en CUDA requiere el codigo original con dependencias CUDA y flash-linear-attention 0.4.2, y Transformers 4.57.1; no se especifican requisitos de VRAM para ese camino.
+- Cabe en GPU de consumo: no confirmado en la informacion proporcionada; por tamano (4,8 GB), seria plausible en GPUs con al menos 8 GB, pero no esta documentado.
+- Opciones de despliegue: ttnn/tt-metal en Tensix; Transformers con trust_remote_code=True en CUDA; llama.cpp solo como referencia de comparacion (Q4_K_M), no como formato de este repositorio.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| Ling-3.0-tiny-Tenstorrent-Tensix (este) | no disponible | no disponible | BFP4 (bfloat4_b) | MIT | Hugging Face |
-| inclusionAI/Ling-3.0-tiny (BF16) | no disponible | no disponible | BF16 | MIT (según model card) | Hugging Face |
-| Ling-3.0-tiny Q4_K_M (llama.cpp) | no disponible | no disponible | Q4_K_M | MIT | Referencia en la model card |
+| Ling-3.0-tiny-Tenstorrent-Tensix (esta ficha) | no disponible | no disponible | BFP4 safetensors | MIT | Tenstorrent Tensix |
+| inclusionAI/Ling-3.0-tiny (BF16) | no disponible | no disponible | safetensors BF16 | MIT | GPU/CPU |
+| Ling-3.0-tiny Q4_K_M (llama.cpp) | no disponible | no disponible | GGUF Q4_K_M | MIT | CPU/GPU |
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+La comparativa se limita al mismo modelo base en distintos formatos, ya que no se dispone de datos de modelos alternativos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización BFP4 introduce una divergencia KL media de 0,0903 frente a BF16, superior a la de Q4_K_M (0,0670), lo que implica una pérdida de fidelidad mayor que la referencia de llama.cpp.
-- El empaquetado requiere respetar el orden par/impar de las filas del sufijo rotatorio en `q_b_proj` y `kv_a_proj_with_mqa` de las capas 3, 7, 11, 15, 19 y 23; una implementación incorrecta produce resultados numéricamente erróneos.
-- Dependencia de versiones concretas: Transformers 4.57.1 y flash-linear-attention 0.4.2, además de las dependencias CUDA/FLA del código original.
-- La licencia MIT se hereda del modelo base, pero el archivo de modelado original conserva cabecera Apache-2.0 y el `configuration` original no tiene cabecera de licencia; conviene revisar `LICENSE`, `NOTICE` y `LICENSE-CODE` antes de uso comercial.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas específicas; la evaluación KL solo cubre inglés y coreano.
-- No se dispone de información sobre parámetros totales, contexto máximo ni idiomas soportados, lo que dificulta evaluar su idoneidad para producción.
-- El modelo está orientado a hardware Tensix; su uso en GPU requiere el código original y no se garantiza el rendimiento del empaquetado BFP4 fuera de ttnn.
+- Perdida de precision: la divergencia KL media de 0,0903 frente a BF16 es un 35 % superior a la de Q4_K_M (0,0670), lo que puede traducirse en mayor degradacion en tareas sensibles a la precision.
+- Dependencia de hardware: los pesos estan empaquetados para Tensix; su uso en GPU requiere el codigo original y no aprovecha el formato BFP4.
+- Requisitos de software estrictos: Transformers 4.57.1 y flash-linear-attention 0.4.2, ademas de trust_remote_code=True, lo que implica ejecutar codigo remoto.
+- Empaquetado fragil: el reordenamiento par/impar de q_b_proj y kv_a_proj_with_mqa en las capas 3, 7, 11, 15, 19 y 23 debe respetarse exactamente; una implementacion incorrecta produce resultados erroneos.
+- Idiomas: no se documentan los idiomas soportados; la evaluacion KL solo cubre ingles y coreano.
+- Sesgos y alucinaciones: no se documentan en la informacion disponible; al ser una cuantizacion del modelo base, hereda los del modelo original.
+- Licencia: MIT para los pesos, con el codigo de modelado original bajo Apache-2.0 segun el aviso del repositorio; conviene revisar LICENSE, LICENSE-CODE y NOTICE antes de uso comercial.
+- Sin benchmarks de tareas publicados: no hay datos de MMLU, HumanEval ni GSM8K para esta version cuantizada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Ling-3.0-tiny-Tenstorrent-Tensix
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Ling-3.0-tiny-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.0-tiny
-- Repositorio de código: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Documentación de Tenstorrent: https://docs.tenstorrent.com
-- Assets de Xylolabs: https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup.svg
+- Revision del modelo base citada: https://huggingface.co/inclusionAI/Ling-3.0-tiny/tree/9a98e35fe1c9ee255f78dd64771c7ae15a799481
+- Codigo de cuantizacion tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Documentacion de Tenstorrent: https://docs.tenstorrent.com

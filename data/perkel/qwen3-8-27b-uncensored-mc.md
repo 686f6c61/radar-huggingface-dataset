@@ -2,140 +2,129 @@
 
 ## Resumen
 
-Qwen3.8-27B-Uncensored-MC es una conversion de pesos del modelo abliterado Qwen3.8-27B-Uncensored de OrcaRouter (a su vez una version sin alineamiento de seguridad de Qwen/Qwen3.8-27B) a los formatos MX propietarios del motor MegaCapibara. El autor es perkel, y el objetivo declarado es ejecutar un modelo denso de 27B con vision en una unica NVIDIA RTX 5090 (Windows 11) mediante cuantizacion mixta MXFP4/MXFP6. Se publica en cinco tamanos (Tiny, Small, Medium, Large y XXL) que van de 12,70 GiB a 23,58 GiB de VRAM, con divergencia KL y acuerdo top-1 documentados frente a los pesos BF16 originales.
+Qwen3.8-27B-Uncensored-MC es una conversión cuantizada del modelo Qwen3.8-27B-Uncensored de OrcaRouter, un build "abliterated" en BF16 del Qwen3.8-27B original de Qwen. El autor de la conversión es perkel, creador del motor de inferencia MegaCapybara, y el resultado son cinco variantes de pesos en formatos MX (MXFP4 y MXFP6) diseñadas específicamente para ejecutarse en una única NVIDIA RTX 5090 con arquitectura Blackwell. El modelo conserva la arquitectura, el tokenizador y la plantilla de chat del original, pero se ha eliminado el comportamiento de rechazo mediante la técnica de abliteration descrita en Arditi et al. 2024.
 
-La relevancia tecnica esta en dos frentes. Por un lado, la cuantizacion MXFP4/MXFP6 por bloques con asignacion selectiva de precision (por ejemplo, la cabeza, las salidas de mezclador de ciertas capas o las ultimas 8 MLPs en MXFP6) permite comprimir un modelo de 27B con una perdida medida de top-1 entre el 92,7% y el 98,2% segun tamano. Por otro, incorpora decodificacion especulativa con un drafter DFlash2 y una cabeza MTP propia del modelo abliterado, ademas de una torre de vision intacta en FP8 o BF16.
+La relevancia de esta ficha es doble. Por un lado, documenta un caso de cuantización agresiva con formatos de bloque MX (microscaling) que permiten meter un modelo de 27B parámetros en 12,7 GiB de VRAM con una pérdida de top-1 de solo 7,3 puntos respecto al BF16. Por otro, ilustra el ecosistema de modelos "uncensored" y las advertencias de seguridad que conllevan. El repositorio ocupa 317,7 GB porque incluye las cinco variantes más los archivos auxiliares (drafter especulativo, torre de visión y capa MTP).
 
-El modelo es nativo imagen-texto, soporta contexto de 262.144 tokens, control flexible de modo thinking y tool calling. Su uso comercial esta permitido bajo Apache 2.0, pero el propio autor advierte que el comportamiento de rechazo fue eliminado mediante abliteracion y que el motor MegaCapibara aun no ha sido publicado, por lo que las cinco variantes no son ejecutables con herramientas estandar en el momento de redactar esta ficha.
+El modelo es multimodal (image-text-to-text), soporta decodificación especulativa mediante DFlash2 y MTP, y está pensado para investigación, red-teaming y estudios de interpretabilidad más que para despliegue en producción sin capas de moderación adicionales. La licencia es Apache 2.0, lo que permite uso comercial, pero el autor advierte explícitamente de la ausencia de guardarraíles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: atencion Gated DeltaNet (lineal) combinada con atencion completa; 64 capas; torre de vision y cabeza MTP de decodificacion especulativa |
-| Parametros totales | 27B (modelo denso) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | MXFP4; MXFP6; mezclas MXFP4+MXFP6; MXFP6 con entradas MLP de capas 24-39 a ~16 bits (dos terminos FP8); FP8 y BF16 para la torre de vision |
-| Idiomas soportados | Ingles (en) y chino (zh) |
+| Arquitectura | Transformer con atención y capas DeltaNet (mezcla híbrida, según referencias a proyecciones de salida de atención y DeltaNet), más torre de visión y cabeza MTP |
+| Parámetros totales | 27B (según el nombre del modelo; no se detalla el desglose exacto) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | MXFP4 y MXFP6 (formatos de bloque microscaling), con componentes en ~16 bits (dos términos FP8) en la variante XXL; torre de visión en FP8 o BF16 |
+| Idiomas soportados | inglés (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.megacapibara` (formato propietario del motor MegaCapibara; no safetensors ni GGUF) |
-| Tamano del repositorio | 108,0 GB |
-| Vocabulario | 248.320 tokens |
-| Modelo base | orcarouter/Qwen3.8-27B-Uncensored (BF16 abliterado) |
-| Fecha de publicacion | 1 de octubre de 2026 |
+| Formato de pesos | `.mcapy` (formato propio de MegaCapybara), no safetensors ni GGUF |
+
+Variantes de peso disponibles:
+
+| Variante | Formatos | Tamaño en disco | VRAM | KL | Top-1 |
+|---|---|---|---|---|---|
+| Tiny | todo MXFP4 | 16,6 GB | 12,70 GiB | 0,0662 | 92,7% |
+| Small | MXFP4; MXFP6 en cabeza, salidas de mixer de 24 capas y MLPs de las últimas 8 capas | 17,6 GB | 13,67 GiB | 0,0574 | 93,7% |
+| Medium | MXFP4; MXFP6 en cabeza, todas las salidas de mixer, mitad de entradas de mixer y salidas de MLP | 19,5 GB | 15,39 GiB | 0,0261 | 95,6% |
+| Large | todo MXFP6 | 22,9 GB | 18,66 GiB | 0,0074 | 97,9% |
+| XXL | MXFP6; cabeza y entradas de MLP de capas 24-39 a ~16 bits | 28,2 GB | 23,58 GiB | 0,0057 | 98,2% |
+
+Archivos auxiliares compartidos:
+
+| Archivo | Función | Tamaño |
+|---|---|---|
+| `qwen3.8-27b-dflash2.mcapy` | Drafter especulativo DFlash2 (por defecto) | 1,3 GB |
+| `qwen3.8-27b-uncensored-mtp.mcapy` | Capa MTP propia del modelo abliterado (drafter más lento) | 0,28 GB |
+| `qwen3.8-27b-vision-fp8.mcapy` | Torre de visión en FP8 | 0,57 GB |
+| `qwen3.8-27b-vision-bf16.mcapy` | Torre de visión en BF16 original | 1,0 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3.8-27B, un transformer denso de 27B parametros con atencion hibrida: capas de atencion lineal Gated DeltaNet alternadas con capas de atencion completa, 64 capas y un vocabulario de 248.320 tokens. Incorpora una torre de vision que lo convierte en un modelo nativo imagen-texto (pipeline `image-text-to-text`), una cabeza MTP (multi-token prediction) para decodificacion especulativa y control flexible del modo thinking. Los nombres de tensores, el tokenizer y la plantilla de chat son los originales de Qwen.
+La arquitectura subyacente es la de Qwen3.8-27B, que según la model card combina mecanismos de atención con capas DeltaNet (se mencionan "attention and DeltaNet output projections" entre las matrices modificadas). Incluye además una cabeza MTP (multi-token prediction) y una torre de visión, lo que la convierte en un modelo multimodal. El proceso de abliteration de OrcaRouter estimó una única dirección de rechazo en la capa 38 y la ortogonalizó respecto a las 131 matrices que escriben en el stream residual: proyecciones de salida de atención y DeltaNet, proyecciones down del MLP, el embedding y la cabeza MTP. La torre de visión quedó intacta.
 
-La intervencion de OrcaRouter sigue el trabajo de Arditi et al. 2024 (*Refusal in Language Models Is Mediated by a Single Direction*). Se estimo una unica direccion de rechazo en la capa 38 y se ortogonalizo fuera de las 131 matrices que escriben en el flujo residual: proyecciones de salida de atencion y de DeltaNet, proyecciones down de las MLP, el embedding y la cabeza MTP. La torre de vision no fue modificada. Segun la model card, en texto de prueba la perplejidad a precision completa coincide con el original dentro del 0,5% en razonamiento, matematicas, codigo y wiki, y difiere unicamente en chat (donde residen los rechazos) y en texto de tool calls. No se documenta el numero de tokens de entrenamiento ni la composicion del dataset, que corresponden al modelo Qwen original y no se detallan en la informacion disponible.
+La conversión de perkel no reentrena nada: toma los pesos BF16 abliterated y los recuantiza a formatos MX con distintas asignaciones de precisión por componente. Los formatos MXFP4 y MXFP6 son formatos de bloque con escalas compartidas (microscaling), lo que permite ratios de compresión altos manteniendo la fidelidad en las partes sensibles del modelo. La variante XXL usa dos términos FP8 para aproximar ~16 bits en la cabeza y en las entradas de MLP de las capas 24-39, presumiblemente las más sensibles. No se especifica el volumen de tokens de entrenamiento original ni la composición del dataset, ni si hubo RLHF o DPO; esa información corresponde al modelo Qwen base y no se reproduce en la información disponible.
 
-Sobre esa base, perkel aplica cuantizacion MX por bloques con asignacion de precision no uniforme. La variante Large usa MXFP6 en todos los tensores (KL 0,0074 / top-1 97,9%) y la XXL eleva a ~16 bits la cabeza y las entradas MLP de las capas 24-39 mediante dos terminos FP8 (KL 0,0057 / top-1 98,2%). Las variantes inferiores degradan de forma medible: Tiny, con MXFP4 en todo, cae a top-1 92,7% y KL 0,0662. La medicon se hace con matematica FP32, activaciones de 16 bits y cache KV sin cuantizar.
+La innovación técnica destacable es el uso de decodificación especulativa con DFlash2 (entrenado sobre el modelo original y reutilizado tal cual) y con la capa MTP propia. El autor subraya que el drafting nunca altera las respuestas porque el modelo verifica cada token propuesto.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con modo thinking configurable (activado o desactivado).
-- Razonamiento matematico y generacion de codigo, con KL bajo en estas categorias en todos los tamanos.
-- Comprension de imagenes: entrada imagen-texto mediante torre de vision en FP8 (casi exacta) o BF16.
-- Tool calling y function calling, integrable en agentes; el autor advierte que el texto de tool calls es uno de los dominios donde la abliteracion altera la salida respecto al original.
-- Contexto largo de hasta 262.144 tokens, adecuado para documentos extensos o sesiones prolongadas.
-- Decodificacion especulativa: soporta el drafter DFlash2 (1,3 GB) y la cabeza MTP propia (0,28 GB).
-- Multilinguee limitado a ingles y chino.
-- Ausencia de rechazos: responde a peticiones que el Qwen3.8-27B original rechazaria, incluidas las daninas, sin guardrails integrados.
+- Generación de texto y razonamiento multi-paso, con trazas de razonamiento presentes en el corpus de evaluación (reasoning traces).
+- Matemáticas y código: el texto de test incluye matemáticas y código, y la model card menciona uso como agente de programación.
+- Visión: pipeline image-text-to-text con torre de visión en FP8 o BF16; la abliteration no tocó la torre.
+- Tool calling / function calling: se menciona que las salidas difieren del original en texto de tool-call, lo que implica soporte de llamadas a herramientas.
+- Soporte de agentes: el autor cita hasta 2.000 tokens/s para "un equipo" de agentes y compatibilidad con las APIs de OpenAI y Anthropic (Claude Code funciona sobre el motor).
+- Decodificación especulativa con DFlash2 y MTP para acelerar la inferencia.
+- Capacidades multilingües limitadas a inglés y chino.
+- Sin modo "thinking" documentado explícitamente, aunque el corpus de evaluación incluye trazas de razonamiento.
 
 ## Casos de uso
 
-- Investigacion de interpretabilidad y mecanismos de rechazo: permite reproducir y auditar el experimento de Arditi et al. sobre una direccion unica en la capa 38, comparando activaciones y salidas entre el modelo abliterado y el original.
-- Red-teaming y evaluacion de seguridad: sirve como sujeto de prueba para medir la eficacia de clasificadores de contenido, moderadores y filtros, dado que carece de rechazos incorporados.
-- Experimentos de cuantizacion: las cinco variantes ofrecen una curva controlada de KL y top-1 (92,7% a 98,2%) frente al BF16, util para estudiar el impacto de MXFP4 frente a MXFP6 por tipo de texto (razonamiento, matematicas, codigo, chat, wiki).
-- Inferencia local en una RTX 5090: la variante Tiny cabe en 12,70 GiB y la XXL en 23,58 GiB, ambas dentro de los 32 GB de la GPU, lo que permite ejecutar un modelo de 27B con vision en hardware de consumo.
-- Analisis de documentos largos con imagenes: con 262.144 tokens de contexto y torre de vision puede procesar informes extensos, planos o capturas junto al texto asociado en una sola pasada.
-- Generacion de codigo asistida en local: el modo thinking desactivable y el drafter DFlash2 (hasta 493 tokens/s en codigo con una conversacion en la variante Tiny) lo hacen apto para autocompletado y refactorizacion en estaciones de trabajo sin conexion.
-- Agentes multi-paso con tool calling: el soporte de function calling y la cabeza MTP permiten construir pipelines de agente donde el modelo encadena llamadas a herramientas con verificacion de cada token especulado.
-- Estudios comparativos de ablacion: la relacion entre perplejidad conservada (dentro del 0,5% en razonamiento, matematicas, codigo y wiki) y comportamiento alterado en chat permite aislar el efecto de la direccion de rechazo del efecto de la cuantizacion.
+- Red-teaming y estudios de rechazo: el modelo sigue peticiones que el Qwen3.8-27B original rechazaría, lo que lo hace útil para auditar comportamientos de rechazo, medir direcciones de negativa y validar técnicas de alineación en entornos controlados.
+- Investigación de interpretabilidad: al estar la dirección de rechazo ortogonalizada en 131 matrices conocidas, sirve para estudiar cómo se propaga la información por el stream residual y comparar activaciones con el modelo original.
+- Agente de programación local: con hasta 500 tokens/s para un agente y soporte de las APIs de OpenAI y Anthropic, puede integrarse en Claude Code o pipelines de CI/CD sobre una única RTX 5090, sin depender de la nube.
+- Evaluación de cuantización MX: las cinco variantes con KL y top-1 medidos permiten estudiar el compromiso entre VRAM y fidelidad en formatos de bloque, con datos de referencia frente al BF16.
+- Procesamiento multimodal en local: la torre de visión en FP8 (0,57 GB) permite tareas image-text-to-text en hardware de consumo, útil para prototipos de análisis de documentos o capturas.
+- Experimentos de decodificación especulativa: comparar DFlash2 frente a la capa MTP propia en términos de velocidad y tasa de aceptación sobre el mismo modelo base.
+- Despliegue de investigación con contexto de chat multi-turno: aunque no se documenta la ventana de contexto, el modelo conserva la plantilla de chat de Qwen y puede usarse para estudiar conversaciones multi-turno en inglés y chino.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card proporciona metricas internas de fidelidad frente a los pesos BF16 del propio modelo abliterado, calculadas sobre 81.880 tokens de prueba (trazas de razonamiento, matematicas, codigo, chat y wiki) con activaciones de 16 bits y cache KV sin cuantizar.
+Los únicos datos publicados son métricas de fidelidad de la cuantización frente a los pesos BF16 del propio modelo uncensored, calculadas con matemáticas FP32 sobre 81.880 tokens reservados de razonamiento, matemáticas, código, chat y wiki, con activaciones de 16 bits y caché KV sin cuantizar.
 
-| Variante | Formatos de pesos | En disco | En VRAM | KL | Top-1 |
-|---|---|---|---|---|---|
-| Tiny | MXFP4 en todo | 16,6 GB | 12,70 GiB | 0,0662 | 92,7% |
-| Small | MXFP4; MXFP6 en cabeza, salidas de mezclador de 24 capas y MLP de las ultimas 8 capas | 17,6 GB | 13,67 GiB | 0,0574 | 93,7% |
-| Medium | MXFP4; MXFP6 en cabeza, todas las salidas de mezclador, mitad de entradas de mezclador y salidas MLP | 19,5 GB | 15,39 GiB | 0,0261 | 95,6% |
-| Large | MXFP6 en todo | 22,9 GB | 18,66 GiB | 0,0074 | 97,9% |
-| XXL | MXFP6; cabeza y entradas MLP de capas 24-39 a ~16 bits (dos terminos FP8) | 28,2 GB | 23,58 GiB | 0,0057 | 98,2% |
+| Variante | KL | Top-1 |
+|---|---|---|
+| Tiny | 0,0662 | 92,7% |
+| Small | 0,0574 | 93,7% |
+| Medium | 0,0261 | 95,6% |
+| Large | 0,0074 | 97,9% |
+| XXL | 0,0057 | 98,2% |
 
-Desglose de KL por tipo de texto:
+El autor indica que, frente a su conversión del modelo original, el top-1 es el mismo en todos los tamaños con una diferencia de hasta 0,4 puntos. También afirma que las salidas en precisión completa coinciden con el original dentro del 0,5% en perplejidad en razonamiento, matemáticas, código y wiki, y difieren en chat y en texto de tool-call. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
-| Variante | Razonamiento | Matematicas | Codigo | Chat | Wiki |
-|---|---|---|---|---|---|
-| Tiny | 0,0138 | 0,0156 | 0,0508 | 0,2094 | 0,0414 |
-| Small | 0,0107 | 0,0139 | 0,0450 | 0,1899 | 0,0277 |
-| Medium | 0,0059 | 0,0080 | 0,0282 | 0,0689 | 0,0196 |
-| Large | 0,0009 | 0,0015 | 0,0092 | 0,0227 | 0,0028 |
-| XXL | 0,0007 | 0,0014 | 0,0081 | 0,0162 | 0,0022 |
-
-Velocidad medida en una RTX 5090 (greedy, thinking desactivado, respuestas de hasta 2.000 tokens, activaciones FP8, DFlash2):
-
-| Variante | Codigo, 1 conversacion | Prosa, 1 conversacion | Codigo, 8 simultaneas (total) | Lectura de prompt de 8K tokens |
-|---|---|---|---|---|
-| Tiny | 493 tok/s | 250 tok/s | 1.856 tok/s | 7.854 tok/s |
-| Small | 488 tok/s | 236 tok/s | 1.828 tok/s | 7.697 tok/s |
-| Medium | 445 tok/s | 219 tok/s | 1.669 tok/s | 7.365 tok/s |
-
-Los datos de velocidad para las variantes Large y XXL no estan disponibles en la informacion proporcionada.
+En cuanto a velocidad, la model card cita hasta 500 tokens/s para un agente de programación y hasta 2.000 tokens/s para un equipo de agentes en una RTX 5090, sin desglose por variante.
 
 ## Requisitos de hardware
 
-- VRAM de inferencia: 12,70 GiB (Tiny), 13,67 GiB (Small), 15,39 GiB (Medium), 18,66 GiB (Large) y 23,58 GiB (XXL), sin contar la cache KV, el embedding ni la capa MTP.
-- Soporte auxiliar: drafter DFlash2 de 1,3 GB en disco o cabeza MTP de 0,28 GB; torre de vision de 0,57 GB (FP8) o 1,0 GB (BF16).
-- GPU objetivo: una NVIDIA RTX 5090 (Blackwell), 32 GB de VRAM. El autor indica que el formato esta disenado para esta GPU concreta y no menciona otras.
-- Modelo BF16 de referencia: aproximadamente 55 GB de VRAM, por encima de cualquier GPU de consumo actual.
-- Sistema operativo: Windows 11 segun la model card.
-- Despliegue: exclusivamente mediante el motor MegaCapibara, cuyo repositorio no ha sido publicado. No se contemplan vLLM, llama.cpp, Ollama ni TGI con estos ficheros. Las alternativas de la comunidad (GGUF de Unsloth, Q4_K_M de JonathanColetti, MLX de orcarouter, FP8 de xixiameng) usan el modelo abliterado de OrcaRouter, no esta conversion.
-- Throughput: entre 219 y 493 tokens/s en una conversacion unica segun variante y dominio, hasta 1.856 tokens/s agregados con 8 conversaciones simultaneas, y entre 7.365 y 7.854 tokens/s de prefill con un prompt de 8K.
-- Latencia: no se publican mediciones de latencia por token (TTFT) en la informacion disponible.
+- VRAM estimada: entre 12,70 GiB (Tiny) y 23,58 GiB (XXL), sin contar el drafter (1,3 GB o 0,28 GB) ni la torre de visión (0,57 GB en FP8 o 1,0 GB en BF16).
+- GPU objetivo: NVIDIA RTX 5090 (Blackwell), única GPU para la que el autor ha optimizado el motor y los formatos MX.
+- Cabe en GPU de consumo: sí, en RTX 5090; las variantes Tiny, Small y Medium dejan margen para el resto de componentes dentro de los 32 GB de la tarjeta.
+- Opciones de despliegue: MegaCapybara (Windows 11 y Linux), con lanzador propio y servidor compatible con las APIs de OpenAI y Anthropic en `http://127.0.0.1:8080/v1`. No se menciona soporte en vLLM, llama.cpp, Ollama ni TGI; el formato `.mcapy` es propietario.
+- Latencia y throughput: hasta 500 tokens/s con un agente y hasta 2.000 tokens/s con un equipo de agentes, según el autor, sin datos de latencia por token ni de tasa de aceptación del drafter.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Rendimiento medido | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| perkel/Qwen3.8-27B-Uncensored-MC | 27B denso | 262.144 | `.megacapibara` (MXFP4/MXFP6, 12,70-23,58 GiB) | Top-1 92,7-98,2% frente a su BF16; 219-493 tok/s en RTX 5090 | Apache 2.0 | Repo publicado; motor aun no disponible |
-| orcarouter/Qwen3.8-27B-Uncensored | 27B denso | 262.144 | BF16 (~55 GB VRAM) | No disponible | Apache 2.0 (heredada) | Disponible en Hugging Face |
-| GGUFs de Unsloth sobre Qwen3.8-27B original | 27B denso | 262.144 | GGUF (varios tamanos) | Top-1 publicado por el autor, sobre su propio texto | Apache 2.0 | Disponible en Hugging Face |
-| JonathanColetti/Qwen3.8-27B-Uncensored | 27B denso | 262.144 | GGUF, recomendado Q4_K_M | No disponible | Apache 2.0 (heredada) | Disponible en Hugging Face, apto para GPU de 24 GB |
-| orcarouter (build MLX 4-bit) | 27B denso | 262.144 | MLX 4-bit | No disponible | Apache 2.0 (heredada) | Disponible; orientado a Mac de 32 GB |
-| xixiameng/Qwen3.8-27B-Uncensored-FP8-bucket | 27B denso | 262.144 | Block-FP8 offline | No disponible | Apache 2.0 (heredada) | Disponible como bucket |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-Uncensored-MC (este) | 27B | no disponible | MXFP4/MXFP6 en `.mcapy` | Apache 2.0 | Hugging Face, motor MegaCapybara |
+| orcarouter/Qwen3.8-27B-Uncensored | 27B | no disponible | BF16 | Apache 2.0 | Hugging Face |
+| perkel/Qwen3.8-27B-MC | 27B | no disponible | MXFP4/MXFP6 en `.mcapy` | Apache 2.0 | Hugging Face, motor MegaCapybara |
+| GGUFs de Unsloth del Qwen3.8-27B original | 27B | no disponible | GGUF (varias) | Apache 2.0 | Hugging Face |
 
-La comparacion directa de rendimiento entre estas builds no es posible porque cada una publica metricas sobre textos y metodologias distintas. La unica cifra interna comparable que aporta esta model card es el top-1 frente al BF16 del propio modelo abliterado (92,7-98,2%), sin que se indiquen resultados de tareas estandar para las alternativas.
+La comparación se limita a la familia Qwen3.8-27B porque la información disponible no incluye modelos de otros fabricantes. La diferencia clave entre este modelo y el de OrcaRouter es el formato y la cuantización; frente a los GGUFs de Unsloth, el autor señala que sus puntos de top-1 están calculados sobre el modelo original y su propio texto, por lo que solo sirven para ilustrar el coste de cada tamaño, no para comparar modelos. No se dispone de datos de rendimiento en benchmarks estándar para ninguno de ellos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La alineacion de seguridad esta practicamente eliminada: el modelo responde a peticiones que Qwen3.8-27B rechazaria, incluidas las daninas, y no incorpora guardrails. El propio autor desaconseja servirlo a terceros sin capas de moderacion propias.
-- Riesgo de uso indebido: la licencia Apache 2.0 no impone restricciones de uso, por lo que la responsabilidad legal y etica recae integramente en quien despliega el modelo.
-- Motor no disponible: los ficheros `.megacapibara` no son ejecutables con vLLM, llama.cpp, Ollama, TGI ni transformers. Hasta que se publique MegaCapibara, el modelo es inutilizable en la practica y su reproducibilidad no puede verificarse de forma independiente.
-- Dependencia de hardware especifico: el formato esta optimizado para una unica RTX 5090 en Windows 11; no se documenta compatibilidad con otras GPU, otros sistemas operativos ni despliegues multi-GPU.
-- Idiomas limitados a ingles y chino, sin soporte declarado de castellano ni de otras lenguas.
-- Divergencia en tool calls: la propia model card senala que la abliteracion altera el texto de las llamadas a herramientas respecto al original, lo que puede afectar a agentes que dependan de ese formato.
-- Degradacion medible en las variantes pequenas: la Tiny presenta un KL de 0,2094 en chat y 0,0508 en codigo, con top-1 del 92,7%, lo que puede ser insuficiente para tareas que requieran fidelidad alta.
-- Alucinacion: no se aportan datos especificos sobre tasas de alucinacion; al tratarse de una cuantizacion de un modelo abliterado, el comportamiento en dominios donde el rechazo actuaba como senal de incertidumbre puede ser menos predecible.
-- Sesgos: no se documenta ninguna evaluacion de sesgos en la informacion disponible.
-- Datos de entrenamiento no disponibles: no se especifican tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO; estas fases corresponden al Qwen3.8-27B original y no se detallan.
-- Metricas limitadas: la validacion se restringe a KL y top-1 frente al BF16 propio, sin benchmarks estandar ni evaluaciones de seguridad independientes.
+- Alineación de seguridad prácticamente eliminada: el modelo sigue peticiones dañinas que el original rechazaría y no tiene guardarraíles integrados. No debe servirse a terceros sin capas propias de moderación.
+- Riesgo de alucinación: no se documenta ninguna evaluación específica; la métrica de top-1 mide fidelidad de cuantización, no veracidad.
+- Idiomas limitados a inglés y chino; no se garantiza calidad en castellano ni en otras lenguas.
+- Longitud de contexto no documentada, lo que impide planificar despliegues con ventanas largas sin verificación empírica.
+- Formato propietario `.mcapy`: no es compatible con safetensors, GGUF ni con motores estándar como vLLM, llama.cpp u Ollama; el despliegue queda atado a MegaCapybara y a la RTX 5090.
+- La cuantización introduce degradación medible: incluso la variante XXL tiene un KL de 0,0057 y un top-1 del 98,2%, y la Tiny baja al 92,7%.
+- El drafter DFlash2 se entrenó sobre el modelo original, no sobre el abliterado; el autor afirma que no altera las respuestas, pero puede afectar a la velocidad.
+- Las diferencias frente al original se concentran en chat y en texto de tool-call, justo donde vive el comportamiento de rechazo, lo que puede afectar a la fiabilidad de las llamadas a herramientas.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad legal y ética del uso recae en el usuario; el autor lo advierte explícitamente.
+- El repositorio ocupa 317,7 GB, lo que exige espacio de almacenamiento considerable aunque solo se descargue una variante.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/perkel/Qwen3.8-27B-Uncensored-MC
-- Conversion equivalente sin abliterar: https://huggingface.co/perkel/Qwen3.8-27B-MC
-- Modelo base abliterado: https://huggingface.co/orcarouter/Qwen3.8-27B-Uncensored
-- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen3.8-27B
+- Modelo base abliterated: https://huggingface.co/orcarouter/Qwen3.8-27B-Uncensored
+- Modelo Qwen original: https://huggingface.co/Qwen/Qwen3.8-27B
+- Conversión equivalente del modelo original: https://huggingface.co/perkel/Qwen3.8-27B-MC
+- Motor MegaCapybara: https://github.com/perkel666/MegaCapybara
+- Releases de MegaCapybara: https://github.com/perkel666/MegaCapybara/releases/latest
+- Guía de uso de MegaCapybara: https://github.com/perkel666/MegaCapybara/blob/main/docs/USAGE.md
 - Drafter DFlash2: https://huggingface.co/incoai/Qwen3.8-27B-DFlash2
-- Build GGUF de Unsloth del modelo original: no disponible como enlace directo en la busqueda
-- Guia de ejecucion local (atomic.chat): https://atomic.chat/blog/guides/how-to-run-qwen-3-8-27b-uncensored-locally
-- Repositorio de la comunidad (Wassimyounes01): https://github.com/Wassimyounes01/qwen38-uncensored
-- Build GGUF de la comunidad: https://huggingface.co/junafinity/Qwen-3.8-27B-Uncensored
-- Build FP8 de la comunidad: https://huggingface.co/buckets/xixiameng/Qwen3.8-27B-Uncensored-FP8-bucket
-- Referencia de despliegue en featherless.ai: https://featherless.ai/models/JonathanColetti/Qwen3.8-27B-Uncensored
-- Referencia metodologica de abliteracion: Arditi et al. 2024, *Refusal in Language Models Is Mediated by a Single Direction* (sin enlace directo en la informacion disponible)
+- Paper de referencia sobre abliteration: Arditi et al. 2024, *Refusal in Language Models Is Mediated by a Single Direction* (no se proporciona URL en la información disponible)

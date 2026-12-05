@@ -2,102 +2,100 @@
 
 ## Resumen
 
-ShopMaster-4B es un modelo de lenguaje multimodal de 4.659.865.088 parámetros (4,66 mil millones) desarrollado por HOWILLMAKEIT como un ajuste fino del modelo base Qwen/Qwen3.5-4B. Está especializado en tareas de agente de compras multietapa en chino, es decir, la ejecución de flujos de búsqueda de producto, comparación, selección y compra dentro de un simulador de comercio electrónico mediante llamadas a herramientas (tool calling). El modelo se distribuye con pesos BF16 completos del "shell" multimodal, con la LoRA ya fusionada, lo que permite su uso directo sin pasos adicionales de combinación.
+ShopMaster-4B es un modelo de lenguaje de 4.660 millones de parametros especializado en tareas de agente de compras multi-paso en chino. Lo desarrolla el usuario HOWILLMAKEIT a partir del modelo base Qwen/Qwen3.5-4B, sobre el que se aplica un post-entrenamiento en dos fases: primero un ajuste supervisado (SFT) sobre trayectorias exitosas de un agente profesor (DeepSeek-V4.1-Flash-1017) y despues un entrenamiento por refuerzo de 100 pasos combinando GiGPO (ventaja anclada por paso) y DAPO (actualizacion estable con filtrado dinamico de grupos). El objetivo declarado es superar a modelos mucho mayores en la tarea concreta de compra multi-paso dentro de un simulador de e-commerce, reduciendo pasos y tokens generados.
 
-La relevancia del modelo reside en su estrategia de entrenamiento: parte de un modelo base pequeño y aplica primero un SFT "action-only" sobre 388 trayectorias verificadas sin error (extraídas de DeepSeek-V4.1-Flash-1017), y después 100 pasos de aprendizaje por refuerzo con GiGPO + DAPO sobre veRL v1. Según la model card, este proceso permite que un modelo de 4B supere al profesor DeepSeek-V4.1-Flash-1017 en la tarea específica de compras multietapa, con un 65,75 % de éxito estricto frente al 48,31 % del profesor, usando además menos tokens y menos pasos por pregunta.
+El modelo conserva la estructura multimodal del Qwen3.5-4B original (torre de vision intacta, sin fine-tuning) y se distribuye como pesos BF16 completos ya fusionados con el LoRA, listos para usar con transformers o SGLang. La ventana de contexto de entrenamiento y evaluacion es de 32K tokens. Su relevancia actual reside en demostrar que un modelo de 4B, con un presupuesto de entrenamiento declarado de 300 yuanes, puede superar en una tarea acotada a un modelo profesor de gama alta, con una mejora de +17,34 puntos porcentuales en tasa de exito estricta sobre el conjunto de evaluacion congelado.
 
-El modelo está pensado para entornos de agente con contexto largo (hasta 32K tokens en evaluación, 24K durante el RL) y soporta tool calling con el parser `qwen3_coder`. La licencia es Apache-2.0, heredada del modelo base, y los idiomas declarados son chino (zh) e inglés (en).
+La ficha se basa exclusivamente en la model card y los metadatos publicados en Hugging Face; no se dispone de informacion adicional sobre el dataset de entrenamiento completo ni de resultados en benchmarks generales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia Qwen3.5), con torre de visión preservada sin ajuste; LoRA rank-16 aplicada solo en 248 capas lineales del backbone de lenguaje y fusionada en FP32 a BF16 |
-| Parámetros totales | 4.659.865.088 (4,66 B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32K en evaluación (32.768); 24K durante el entrenamiento RL |
-| Tipos de cuantización | no disponible (el repo distribuye pesos BF16; no se documentan cuantizaciones oficiales) |
-| Idiomas soportados | zh, en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (BF16, estructura idéntica a Qwen/Qwen3.5-4B, con `generation_config.json` que fija `eos_token_id: [248044, 248046]`) |
+| Arquitectura | Transformer multimodal (Qwen3.5), vision tower + backbone de lenguaje; post-entrenamiento con LoRA rank-16 en 248 capas lineales del backbone |
+| Parametros totales | 4.659.865.088 (4,66B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens (entrenamiento y evaluacion a 24K/32K) |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16; el autor menciona ejecucion en GPU de 16 GB con SGLang a 32K, lo que implica cuantizacion en despliegue) |
+| Idiomas soportados | chino (zh) e ingles (en) |
+| Licencia | Apache-2.0 (heredada del modelo base Qwen/Qwen3.5-4B) |
+| Formato de pesos | safetensors (BF16, shards multimodales nativos de Qwen3.5) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer multimodal con torre de visión y backbone de lenguaje. El ajuste se realizó en dos fases. La primera, un SFT "action-only": se recopilaron 1.015 trayectorias exitosas de DeepSeek-V4.1-Flash-1017, verificadas mediante replay por turnos en el entorno con cero errores, y se muestrearon 388 por estratificación de longitud; se desactivó la cadena de pensamiento y se supervisó únicamente el segmento de acción `<tool_call>` durante 2 épocas. Esto da lugar al modelo intermedio ShopMaster-4B-SFT.
+El modelo parte de Qwen/Qwen3.5-4B, un transformer multimodal con torre de vision y backbone de lenguaje. El post-entrenamiento se divide en dos etapas. La primera es un SFT solo de acciones (Action-Only SFT): de 1.015 trayectorias exitosas recolectadas de DeepSeek-V4.1-Flash-1017 y verificadas con reproduccion por turnos sin error en el entorno, se muestrean estratificadamente 388 por longitud; se desactiva la cadena de pensamiento y se supervisa unicamente el segmento de accion `<tool_call>` durante 2 epocas.
 
-La segunda fase consistió en 100 pasos de RL con GiGPO + DAPO sobre veRL v1, con contexto de 24K. Se introdujo una ventaja de anclaje por paso sin descuento basada en el estado público de página del entorno (GiGPO) y actualizaciones estabilizadas estilo DAPO (`token-mean`, `clip_ratio_high=0.28`, filtrado dinámico de grupos completos). Solo se actualizaron 248 capas lineales del backbone de lenguaje mediante LoRA de rango 16, que después se fusionó a FP32 y se volcó a los shards BF16 nativos multimodales. La torre de visión se mantuvo intacta y la estructura de directorios replica exactamente la del modelo base.
+La segunda etapa aplica 100 pasos de RL con GiGPO + DAPO sobre veRL v1, con contexto de 24K. GiGPO introduce ventajas ancladas a nivel de paso sin descuento, basadas en el estado publico de las paginas del entorno; DAPO aporta actualizaciones estables con `token-mean`, `clip_ratio_high=0.28` y filtrado dinamico de grupos completos. Solo se actualizan LoRA de rango 16 en 248 capas lineales del backbone de lenguaje, que despues se fusionan en FP32 y se convierten a BF16 en los shards nativos. La torre de vision se mantiene sin cambios y el `generation_config.json` se completa con `eos_token_id: [248044, 248046]`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento orientado a tareas de agente.
-- Llamada a herramientas (tool calling) con formato compatible con el parser `qwen3_coder` de SGLang.
-- Razonamiento multietapa y ejecución de planes de compra (búsqueda, filtrado, comparación, selección, compra) en un entorno simulado.
-- Capacidad multimodal de entrada (image-text-to-text) por herencia del modelo base, aunque la torre de visión no se ha ajustado para esta tarea.
-- Multilingüe limitado a chino e inglés según la model card.
-- Modo de pensamiento controlable: la model card recomienda `enable_thinking=False` para uso en producción, ya que el SFT se entrenó sin cadena de pensamiento.
-- Reducción de bucles repetitivos y de llamadas inválidas a herramientas respecto al modelo base (según métricas de la model card: `repeat_loop` 6,9 % y `invalid_tool` 0,8 %).
+- Generacion de texto conversacional en chino e ingles, orientada a dialogos de compra multi-turno.
+- Llamada a herramientas (tool calling) con el parser `qwen3_coder`, formato de acciones `<tool_call>`.
+- Razonamiento multi-paso y planificacion de secuencias de acciones dentro de un entorno simulado (busqueda, filtrado, comparacion, compra).
+- Capacidad multimodal heredada del modelo base (entrada image-text-to-text), aunque la torre de vision no se ha fine-tuneado para la tarea de compras.
+- Modo de pensamiento (etiquetas think) heredado de Qwen3.5; el autor recomienda desactivarlo (`enable_thinking=False`) para esta tarea.
+- Reduccion de pasos y tokens por episodio (6,7 pasos y 226 tokens de media en la evaluacion publicada).
 
 ## Casos de uso
 
-- Agente de compras en comercio electrónico: el modelo ejecuta flujos multietapa de búsqueda y selección de producto invocando herramientas del catálogo, con una tasa de éxito estricta del 65,75 % en el conjunto Holdout-915 y un consumo medio de 226 tokens por pregunta, lo que lo hace adecuado para entornos con coste por token sensible.
-- Automatización de atención al cliente con catálogo: puede gestionar conversaciones multi-turno con contexto de hasta 32K tokens, manteniendo el estado de la conversación y llamando a herramientas de consulta de stock o precios.
-- Integración en pipelines de agentes con SGLang: el despliegue con `--tool-call-parser qwen3_coder` y `--context-length 32768` permite servirlo como backend de un orquestador de agentes en producción.
-- Asistente de comparación de productos: dado un conjunto de restricciones (precio máximo, color, categoría), el modelo planifica consultas sucesivas al catálogo y sintetiza una recomendación, reduciendo llamadas inválidas a herramientas.
-- Evaluación y benchmarking de agentes de compra: sirve como referencia reproducible sobre el conjunto `eval_holdout_915.jsonl` con el protocolo `paper_strict`, útil para comparar nuevas políticas de RL.
-- Investigación en RL para agentes: el código y la configuración de GiGPO + DAPO sobre veRL v1 permiten reutilizar el pipeline para otras tareas de agente con recompensas por paso.
-- Prototipado en hardware de consumo: la model card indica que puede ejecutarse con 32K de contexto en una GPU de consumo de 16 GB mediante SGLang.
+- Agente de compras en e-commerce chino: el modelo gestiona la secuencia completa de busqueda, filtrado por atributos (precio, color, categoria) y confirmacion de compra dentro de un simulador o API de tienda, con 65,75% de exito estricto en el conjunto de evaluacion.
+- Atencion al cliente con tool calling: puede integrarse en un backend que exponga herramientas de consulta de catalogo y stock; su baja tasa de `invalid_tool` (0,8%) reduce errores de formato en produccion.
+- Automatizacion de tareas de comparacion de productos: con 32K de contexto puede mantener el historial de multiples candidatos y sus atributos a lo largo de la conversacion.
+- Evaluacion de entornos de agentes: sirve como baseline fuerte para investigar RL aplicado a agentes (GiGPO/DAPO) en dominios de comercio, dado que el autor publica el conjunto de evaluacion y la metodologia.
+- Prototipado en GPU de consumo: al ejecutarse en 16 GB de VRAM con SGLang a 32K, permite desplegar un agente de compras en una RTX 4090 o similar para pruebas internas.
+- Generacion de trayectorias sinteticas: puede usarse para producir datos de entrenamiento de agentes de compra en chino, dado su formato de acciones estructurado y su bajo coste de inferencia.
 
 ## Benchmarks y rendimiento
 
-Resultados en el conjunto Holdout-915 congelado (`paper_strict`, cuatro factores multiplicados, `T=0.0`, contexto 32K), según la model card:
+Resultados publicados en la model card sobre el conjunto congelado `eval_holdout_915.jsonl` (criterio `paper_strict`, temperatura 0,0, contexto 32K):
 
-| Modelo | Éxito estricto | Puntuación media | Tasa de compra | Precisión de pedido | `repeat_loop` | `invalid_tool` | Pasos/pregunta | Tokens/pregunta |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Qwen3.5-4B (base, sin thinking) | 35,10 % | 0,382 | 74,83 % | 46,90 % | 19 (2,1 %) | 182 (19,9 %) | 4,5 | 311 |
-| DeepSeek-V4.1-Flash-1017 (zero-shot) | 48,31 % | 0,509 | 64,92 % | 74,41 % | 34 (3,7 %) | 242 (26,4 %) | 9,5 | 1.367 |
-| ShopMaster-4B-SFT (ep2) | 58,34 % | 0,607 | 84,75 % | 68,84 % | 124 (13,6 %) | 10 (1,1 %) | 8,2 | 267 |
-| Vanilla GRPO (paso 100) | 58,54 % | 0,609 | 86,66 % | 67,56 % | 107 (11,7 %) | 10 (1,1 %) | 7,3 | 240 |
-| **ShopMaster-4B (GiGPO + DAPO)** | **65,75 %** | **0,675** | **91,11 %** | 72,17 % | 63 (6,9 %) | **7 (0,8 %)** | 6,7 | **226** |
+| Modelo | Validas | Exito estricto | Puntuacion media | Tasa de compra | Precision de pedido | `repeat_loop` | `invalid_tool` | Pasos/episodio | Tokens/episodio |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Qwen/Qwen3.5-4B (Instruct, sin thinking) | 906/915 | 35,10% | 0,382 | 74,83% | 46,90% | 19 (2,1%) | 182 (19,9%) | 4,5 | 311 |
+| DeepSeek-V4.1-Flash-1017 (zero-shot) | 915/915 | 48,31% | 0,509 | 64,92% | 74,41% | 34 (3,7%) | 242 (26,4%) | 9,5 | 1.367 |
+| ShopMaster-4B-SFT (ep2) | 905/915 | 58,34% | 0,607 | 84,75% | 68,84% | 124 (13,6%) | 10 (1,1%) | 8,2 | 267 |
+| Vanilla GRPO (paso 100) | 907/915 | 58,54% | 0,609 | 86,66% | 67,56% | 107 (11,7%) | 10 (1,1%) | 7,3 | 240 |
+| ShopMaster-4B (GiGPO + DAPO) | 911/915 | 65,75% | 0,675 | 91,11% | 72,17% | 63 (6,9%) | 7 (0,8%) | 6,7 | 226 |
 
-Prueba de McNemar pareada exacta bilateral reportada en la model card: +7,41 pp frente al SFT (`p = 7,28e-8`), +7,17 pp frente a Vanilla GRPO (`p = 4,10e-8`) y +17,34 pp frente al profesor (`p = 3,89e-20`).
+Prueba de McNemar pareada: +7,41 pp frente a SFT (p = 7,28e-8), +7,17 pp frente a GRPO vainilla (p = 4,10e-8) y +17,34 pp frente al profesor (p = 3,89e-20). No se han publicado resultados en benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 9,3 GB solo para pesos, más overhead de activaciones y KV cache; con contexto de 32K el consumo crece de forma significativa.
-- La model card indica que una GPU de consumo de 16 GB puede ejecutar el modelo con contexto de 32K mediante SGLang.
-- GPU recomendadas: no se especifican modelos concretos en la información disponible; por tamaño, encaja en GPUs de 16 GB o más (por ejemplo, RTX 4090, A100, H100) para despliegues con contexto largo.
-- Opciones de despliegue documentadas: SGLang (`python -m sglang.launch_server` con `--tool-call-parser qwen3_coder`) y Transformers con `AutoModelForImageTextToText`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La model card solo reporta tokens generados por pregunta (226 de media) y pasos por pregunta (6,7).
+- VRAM estimada: los pesos BF16 ocupan aproximadamente 9,3 GB; con cache KV para 32K de contexto se requiere cuantizacion o despliegue eficiente para mantenerse en 16 GB.
+- GPU recomendadas: el autor indica que 16 GB de VRAM de consumo bastan para servir a 32K con SGLang; para mayor throughput, A100 40/80 GB o H100.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB o mas (RTX 4090, RTX 4080 Super, A4000) con SGLang y contexto de 32K.
+- Despliegue: SGLang (`python -m sglang.launch_server` con `--tool-call-parser qwen3_coder`), transformers (`AutoModelForImageTextToText`), y presumiblemente vLLM y llama.cpp/Ollama si existe soporte para Qwen3.5 (no confirmado en la informacion disponible).
+- Latencia y throughput: no disponibles de forma explicita; el bajo numero de tokens por episodio (226) sugiere inferencia ligera en comparacion con el profesor (1.367 tokens).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Éxito estricto (Holdout-915) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Exito estricto (holdout) | Licencia | Disponibilidad |
 |---|---:|---:|---:|---|---|
-| ShopMaster-4B | 4,66 B | 32K | 65,75 % | Apache-2.0 | Hugging Face, GitHub, demo web |
-| Qwen3.5-4B (base) | 4 B (aprox., según nombre) | no disponible | 35,10 % | Apache-2.0 (heredada) | Hugging Face |
-| DeepSeek-V4.1-Flash-1017 (profesor) | no disponible | no disponible | 48,31 % | no disponible | no disponible |
-| Vanilla GRPO (paso 100) | 4,66 B | 24K (entrenamiento) | 58,54 % | no disponible | no disponible |
+| ShopMaster-4B | 4,66B | 32K | 65,75% | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3.5-4B (base) | ~4B | 32K (segun base) | 35,10% | Apache-2.0 | Hugging Face |
+| DeepSeek-V4.1-Flash-1017 (profesor) | no disponible | no disponible | 48,31% | no disponible | no disponible |
+| Vanilla GRPO (mismo base) | 4,66B | 24K entrenamiento | 58,54% | Apache-2.0 | no publicado como modelo |
 
-La comparación se limita a los modelos evaluados en la model card; no se dispone de datos de benchmarks de propósito general (MMLU, HumanEval, GSM8K) para contrastar con alternativas de la misma categoría.
+La comparacion se limita a la tarea de compras del simulador; no hay datos comparativos en benchmarks generales.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en una única tarea (agente de compras multietapa en chino) y su rendimiento fuera de ese dominio no está documentado.
-- Los benchmarks reportados se limitan al conjunto Holdout-915 del simulador ShopSimulator; no hay evidencia de generalización a catálogos o entornos reales.
-- La tasa de bucles repetitivos (`repeat_loop`) es del 6,9 %, superior a la del modelo base (2,1 %), lo que puede implicar conversaciones que se estancan en producción.
-- La tasa de compra (91,11 %) es alta; en un entorno real esto puede traducirse en acciones de compra no deseadas si el agente no se supervisa.
-- Los idiomas soportados son solo chino e inglés; no se garantiza calidad en castellano ni en otros idiomas.
-- Riesgo de alucinación en la descripción de productos y en la interpretación de restricciones del usuario no documentado explícitamente.
-- La torre de visión no se ha ajustado; las capacidades multimodales no están validadas para esta tarea.
-- La licencia Apache-2.0 permite uso comercial, pero se hereda del modelo base Qwen/Qwen3.5-4B y conviene verificar sus términos adicionales.
-- El modelo se publicó el 25 de noviembre de 2026 y cuenta con 9 descargas y 0 likes en Hugging Face, por lo que la validación por parte de la comunidad es aún muy limitada.
+- El modelo esta especializado en compras multi-paso en chino; su rendimiento fuera de ese dominio no esta documentado y probablemente sea inferior al del base.
+- Idiomas: solo chino e ingles declarados; no se garantiza calidad en castellano.
+- Riesgo de alucinacion en atributos de productos y precios si el entorno no valida las respuestas; el autor recomienda desactivar el modo thinking para esta tarea.
+- Tasa de `repeat_loop` del 6,9% (63 episodios de 911), superior a la del SFT y a la del profesor; puede requerir limites de pasos en produccion.
+- Precision de pedido (72,17%) inferior a la del profesor (74,41%), aunque compensada por mayor tasa de exito global.
+- La torre de vision no se ha fine-tuneado; el uso multimodal en tareas de compra no esta validado.
+- El conjunto de evaluacion es propio y acotado (915 preguntas); los resultados no son directamente comparables con benchmarks publicos estandar.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del entorno ShopSimulator (ACL 2026) para uso en produccion.
+- Presupuesto de entrenamiento declarado muy bajo (300 yuanes); la reproducibilidad exacta depende de la version de veRL v1 y del entorno.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/HOWILLMAKEIT/ShopMaster-4B
-- Repositorio GitHub: https://github.com/HOWILLMAKEIT/ShopMaster-4B
-- Página del proyecto: https://howillmakeit.github.io/ShopMaster-4B/
-- Modelo SFT intermedio: https://huggingface.co/HOWILLMAKEIT/ShopMaster-4B-SFT
+- Hugging Face: https://huggingface.co/HOWILLMAKEIT/ShopMaster-4B
+- Modelo SFT companion: https://huggingface.co/HOWILLMAKEIT/ShopMaster-4B-SFT
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Dataset ShopSimulator (ACL 2026): https://huggingface.co/datasets/wpei/ShopSimulator
+- Repositorio GitHub: https://github.com/HOWILLMAKEIT/ShopMaster-4B
+- Pagina del proyecto: https://howillmakeit.github.io/ShopMaster-4B/
+- Dataset ShopSimulator: https://huggingface.co/datasets/wpei/ShopSimulator
 - Framework veRL: https://github.com/volcengine/verl

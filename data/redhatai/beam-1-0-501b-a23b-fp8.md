@@ -2,99 +2,96 @@
 
 ## Resumen
 
-Beam 1.0 501B A23B es un modelo de lenguaje de gran escala desarrollado por Reflection, publicado bajo licencia Apache 2.0. Se trata de un transformer con arquitectura de mezcla de expertos (MoE) dispersa que combina 501.300 millones de parametros totales con solo 23.400 millones activos por token, lo que permite un equilibrio entre capacidad y coste de inferencia. El checkpoint aqui descrito es la version cuantizada en FP8 del modelo ajustado por instrucciones; el lanzamiento incluye tambien variantes en BF16 y NVFP4.
+Beam-1.0-501B-A23B-FP8 es la versión cuantizada en FP8 del modelo Beam-1.0-501B-A23B desarrollado por Reflection, un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) dispersa con 501.300 millones de parámetros totales y 23.400 millones de parámetros activos por token. Está diseñado específicamente para cargas de trabajo agénticas: uso de herramientas de forma sostenida, ingeniería de software y razonamiento matemático y científico, con un énfasis explícito en la eficiencia de tokens de razonamiento (alrededor de 3 veces menos tokens que modelos abiertos comparables para calidad de solución similar).
 
-El modelo esta disenado especificamente para tres areas: razonamiento eficiente en tokens, ingenieria de software (resolucion de issues reales de GitHub, entornos CLI y DevOps, generacion de codigo multi-lenguaje) y uso agentico de herramientas con integracion via MCP y navegacion. Destaca su ventana de contexto de 1 millon de tokens y una estrategia de razonamiento que, segun el autor, alcanza calidad comparable a modelos lideres con aproximadamente tres veces menos tokens de razonamiento en inferencia.
+El modelo soporta una ventana de contexto de 1 millón de tokens, emplea atención GQA con compuerta (gated GQA) combinada con sliding window attention, y distribuye sus 52 capas en 3 densas más 49 MoE con 256 expertos. El vocabulario es de 152.000 tokens y la plantilla de chat es una variante del formato Harmony. Está entrenado predominantemente en inglés y se publica bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
-Su relevancia actual radica en la combinacion de un contexto extremadamente largo con una huella de parametros activos moderada (23B), lo que lo hace candidato para despliegues agenticos de largo horizonte donde el coste por token y la latencia importan. El conocimiento del modelo alcanza hasta el 30 de junio de 2026 y esta desarrollado predominantemente para ingles.
+Esta ficha concreta corresponde al checkpoint FP8 publicado por RedHatAI sobre el modelo base de Reflection, distribuido en formato safetensors y compatible con el ecosistema compressed-tensors. La relevancia actual radica en que ofrece capacidades de agente de horizonte largo y razonamiento de nivel posgrado en un paquete cuantizado desplegable, con un conocimiento que se extiende hasta el 30 de junio de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE dispersa (52 capas: 3 densas + 49 MoE), atencion Gated GQA + Sliding Window Attention |
+| Arquitectura | Mixture-of-Experts (MoE) dispersa; 52 capas (3 densas + 49 MoE); atención gated GQA + sliding window attention |
 | Parametros totales | 501.267.612.352 (501,3B) |
-| Parametros activos | 23.4B |
-| Longitud de contexto | 1.000.000 tokens (1M) |
-| Tipos de cuantizacion | FP8 (este checkpoint); el release incluye BF16 y NVFP4 |
-| Idiomas soportados | Ingles (predominante) |
+| Parametros activos | 23,4B |
+| Longitud de contexto | 1.000.000 tokens |
+| Tipos de cuantizacion | FP8 (este checkpoint); el release incluye también BF16 y NVFP4 |
+| Idiomas soportados | Inglés (predominante) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (compressed-tensors) |
-| Expertos por capa | 256 |
-| Tamano de vocabulario | 152k tokens |
+| Expertos | 256 |
+| Tamano de vocabulario | 152.000 tokens |
 | Modalidades | Texto |
 | Plantilla de chat | Formato Harmony modificado |
-| Knowledge cutoff | 30 de junio de 2026 |
+| Fecha de corte de conocimiento | 30 de junio de 2026 |
 | Tamano del repositorio | 503,3 GB |
 
 ## Arquitectura y entrenamiento
 
-Beam emplea una arquitectura de mezcla de expertos dispersa con 52 capas en total: 3 capas densas iniciales seguidas de 49 capas MoE, cada una con 256 expertos. La atencion combina Gated Grouped-Query Attention (GQA) con Sliding Window Attention, una eleccion coherente con la ventana de contexto de 1M tokens, ya que la atencion de ventana deslizante reduce el coste computacional y de memoria en secuencias muy largas. El vocabulario es de 152.000 tokens y la plantilla de chat sigue un formato Harmony modificado.
+Beam emplea una arquitectura transformer con mezcla de expertos dispersa: 52 capas en total, de las cuales 3 son densas y 49 son capas MoE con 256 expertos. Solo se activan 23,4B parámetros por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano total. La atención combina gated GQA con sliding window attention, decisión coherente con la ventana de 1M tokens: la ventana deslizante limita el coste de atención a contextos muy largos mientras el mecanismo con compuerta regula el flujo de información. El vocabulario de 152k tokens y la plantilla Harmony modificada facilitan la integración con harnesses agénticos y tool calling.
 
-El modelo esta ajustado por instrucciones y orientado a razonamiento, codigo y uso de herramientas. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas especificas de RLHF o DPO; esa informacion se remite a un informe tecnico aun no publicado. La innovacion mas destacada que declara el autor es la eficiencia en tokens de razonamiento: el modelo alcanza calidad de solucion comparable a modelos abiertos lideres empleando aproximadamente un tercio de los tokens de inferencia dedicados a razonamiento.
+La model card no detalla el número exacto de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. Sí se indica que el modelo es instruction-tuned y que el checkpoint FP8 deriva del modelo base BF16. La innovación destacada por el autor es la eficiencia de tokens de razonamiento: según Reflection, Beam alcanza calidad de solución comparable a modelos abiertos líderes con aproximadamente 3 veces menos tokens de inferencia en modo razonamiento, lo que se traduce en menor latencia y coste por consulta en despliegues de producción. No se ha publicado el informe técnico (marcado como "coming" en la model card).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en ingles.
-- Razonamiento cientifico y matematico de nivel graduado, incluyendo demostracion de teoremas y matematicas aplicadas.
-- Ingenieria de software: resolucion de issues reales de GitHub, operacion en entornos CLI y DevOps, integracion con arneses de codificacion agentica y generacion de codigo en varios lenguajes.
-- Uso agentico de herramientas: completado de tareas de largo horizonte, integracion de herramientas basadas en MCP y navegacion web.
-- Ejecucion de flujos de trabajo multi-paso a partir de instrucciones en lenguaje natural.
-- Razonamiento eficiente en tokens, con menor consumo de tokens de inferencia para una calidad de solucion comparable.
-- Capacidad de auto-correccion y planificacion durante la ejecucion agentica, segun declara el autor.
-- Soporte de contexto extremadamente largo (1M tokens) para conversaciones y documentos extensos.
-- No se declaran capacidades de vision ni de audio: el modelo es exclusivamente de texto.
+- Razonamiento token-eficiente: alcanza calidad comparable a modelos abiertos líderes con aproximadamente 3 veces menos tokens de razonamiento en inferencia.
+- Ingeniería de software: resuelve issues reales de GitHub, opera en entornos CLI y DevOps, y se integra con harnesses de codificación agéntica; generación de código en múltiples lenguajes.
+- Uso de herramientas agéntico: finalización de tareas de horizonte largo, integración de herramientas basada en MCP y navegación web.
+- Razonamiento matemático y científico: resolución de problemas de nivel posgrado, demostración de teoremas y matemática aplicada.
+- Ejecución de flujos de varios pasos a partir de instrucciones en lenguaje natural.
+- Transferencia del razonamiento a depuración, planificación y autocorrección durante la ejecución agéntica.
+- Capacidades multilingües limitadas: desarrollo predominantemente en inglés.
+- No se mencionan capacidades de visión, audio ni otras modalidades distintas del texto.
 
 ## Casos de uso
 
-- Resolucion automatizada de issues de GitHub: el modelo puede recibir el contexto de un repositorio (hasta 1M tokens) junto con el issue y generar un parche; su entrenamiento especifico en esta tarea y su contexto largo lo hacen adecuado para integrarse en pipelines de CI que propongan pull requests.
-- Agente de codificacion en CLI: al operar en entornos de terminal y DevOps, puede encadenar comandos, inspeccionar ficheros y corregir errores en bucles multi-paso, lo que encaja en herramientas de desarrollo asistido por agentes.
-- Orquestacion de herramientas via MCP: su soporte de integracion de herramientas basadas en MCP permite construir asistentes que consulten APIs, bases de datos o servicios internos siguiendo instrucciones en lenguaje natural.
-- Razonamiento cientifico y matematico asistido: util para resolver problemas de nivel graduado, verificar demostraciones o apoyar tareas de investigacion aplicada donde se requiere cadena de razonamiento y auto-correccion.
-- Analisis de documentacion extensa: con 1M tokens de contexto puede procesar manuales tecnicos, expedientes o bases de codigo completas en una sola pasada, reduciendo la necesidad de fragmentacion y recuperacion.
-- Navegacion web agentica: puede ejecutar tareas de browsing multi-paso, como recopilar informacion de varias fuentes y sintetizarla, dentro de flujos de automatizacion.
-- Asistencia en DevOps y depuracion: su capacidad de razonamiento transferida a depuracion y planificacion permite diagnosticar fallos en pipelines y proponer correcciones paso a paso.
+- Resolución automática de issues en repositorios: el modelo puede recibir un issue de GitHub junto con el contexto del repositorio (hasta 1M tokens) y proponer un parche, ejecutar pruebas y autocorregirse, integrándose en un harness de codificación agéntica.
+- Agente de DevOps en CLI: ejecuta tareas de varios pasos en terminales y pipelines, como diagnosticar fallos de despliegue, inspeccionar logs y aplicar correcciones, aprovechando su soporte de tool calling y su razonamiento de planificación.
+- Automatización de flujos con MCP: conecta herramientas externas mediante el protocolo MCP y encadena llamadas en tareas de horizonte largo, útil para orquestar procesos de negocio con múltiples sistemas.
+- Asistencia en investigación científica: resuelve problemas de matemática aplicada y ciencia de nivel posgrado, y demuestra teoremas, con un modo de razonamiento que reduce el consumo de tokens frente a alternativas.
+- Agente de navegación web: realiza búsquedas, extrae información y sintetiza resultados en flujos multi-paso, adecuado para tareas de recopilación y verificación de datos.
+- Análisis de bases de código extensas: la ventana de 1M tokens permite cargar repositorios medianos o documentación técnica completa en una sola pasada para revisiones, refactorizaciones o auditorías.
+- Depuración y autocorrección en producción: el modelo transfiere su razonamiento a la identificación de causas raíz y a la corrección iterativa de errores en pipelines de CI/CD.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numericos en la informacion disponible. La model card menciona de forma cualitativa que el modelo alcanza calidad de solucion comparable a modelos abiertos lideres con aproximadamente 3 veces menos tokens de razonamiento, pero no incluye tablas con metricas como MMLU, HumanEval o GSM8K, y remite a un informe tecnico aun no publicado.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona la etiqueta `eval-results` pero no incluye tablas numéricas de MMLU, HumanEval, GSM8K ni métricas comparables en el contenido proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint FP8 ocupa aproximadamente 503 GB en disco; en memoria, los pesos FP8 requieren del orden de 500 GB, a lo que hay que sumar cache KV para el contexto, especialmente critico con ventanas de hasta 1M tokens.
-- Para el checkpoint BF16, la huella de pesos se duplica aproximadamente (en torno a 1 TB), por lo que requiere nodos multi-GPU de alta memoria.
-- GPU recomendadas: despliegue multi-GPU con H100 (80 GB) o A100 (80 GB); un nodo de 8xH100 (640 GB) es un punto de partida realista para FP8. El checkpoint NVFP4 reduce la huella y puede habilitar configuraciones con menos GPUs, aunque no se dispone de cifras oficiales.
-- No cabe en GPUs de consumo (RTX 4090, 24 GB) ni en configuraciones de una sola GPU convencional; requeriria offloading masivo a CPU/RAM, con latencia muy elevada.
-- Opciones de despliegue: el formato compressed-tensors y FP8 sugieren compatibilidad con stacks de inferencia de alto rendimiento como vLLM o TGI; no se confirman en la informacion disponible soporte en llama.cpp u Ollama para este checkpoint.
-- Latencia y throughput estimados: no disponibles. Los 23,4B parametros activos por token reducen el coste computacional frente a un modelo denso de 501B, pero el contexto de 1M tokens y la necesidad de multi-GPU condicionan fuertemente el rendimiento real.
+- VRAM estimada para inferencia: el checkpoint FP8 ocupa aproximadamente 503 GB en disco; en memoria, los pesos FP8 requieren del orden de 500 GB, a los que se suman la caché KV y el overhead del runtime. Con cuantización NVFP4 (incluida en el release) el requisito baja sustancialmente, aunque el valor exacto no está disponible.
+- GPU recomendadas: despliegue multi-GPU obligatorio; se necesitan varios aceleradores de 80 GB (A100, H100) o superiores. Un solo H100 de 80 GB no es suficiente para los pesos FP8.
+- GPU de consumo: no cabe en GPUs consumer (RTX 4090 de 24 GB, etc.) en FP8; sería necesaria una cuantización más agresiva no publicada en esta información.
+- Opciones de despliegue: el formato compressed-tensors y el ecosistema RedHatAI sugieren compatibilidad con vLLM y TGI; no se confirman otros runtimes en la información disponible.
+- Latencia y throughput: no disponibles. La eficiencia de tokens de razonamiento (aproximadamente 3 veces menos) reduce el coste por consulta en modo razonamiento, pero no se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. A modo de referencia estructural, se puede contrastar con otros MoE abiertos de gran escala, pero sin cifras de rendimiento verificadas:
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada para establecer una comparación cuantitativa fiable. A continuación se indica únicamente lo conocido de este modelo frente a la categoría general de MoE abiertos de gran escala:
 
 | Modelo | Parametros totales | Parametros activos | Contexto | Licencia |
 |---|---|---|---|---|
-| Beam 1.0 501B A23B (FP8) | 501,3B | 23,4B | 1M | Apache 2.0 |
+| Beam-1.0-501B-A23B-FP8 | 501,3B | 23,4B | 1M | Apache 2.0 |
 | Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo esta desarrollado predominantemente para ingles; el rendimiento en castellano u otros idiomas no esta garantizado ni documentado.
-- Riesgo de alucinacion: como todo modelo generativo, puede producir contenido plausible pero incorrecto, especialmente en razonamiento cientifico o codigo; se recomienda verificacion humana en produccion.
-- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad en la informacion disponible.
-- Contexto largo: aunque soporta 1M tokens, el coste de cache KV y la degradacion potencial en recuperacion de informacion en posiciones lejanas deben validarse en el caso de uso concreto.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los terminos exactos del fichero LICENSE del repositorio y las condiciones de los datos de entrenamiento, no detalladas.
-- Despliegue: el tamano del checkpoint (503 GB) y la necesidad de multi-GPU implican una infraestructura considerable; no es apto para entornos de recursos limitados.
-- Documentacion incompleta: no hay informe tecnico publicado ni detalles de dataset, RLHF/DPO o evaluaciones de seguridad, lo que limita la evaluacion rigurosa antes de adoptarlo en produccion.
-- Fecha de conocimiento: el cutoff es el 30 de junio de 2026; informacion posterior no esta cubierta.
+- Idiomas: entrenado predominantemente en inglés; el rendimiento en castellano u otros idiomas no está garantizado y probablemente sea inferior.
+- Alucinación: como todo modelo generativo, puede producir información incorrecta, especialmente en razonamiento de varios pasos y uso de herramientas; requiere verificación en producción.
+- Sesgos: no se documentan evaluaciones de sesgo en la información disponible; deben realizarse auditorías propias antes de desplegar en dominios sensibles.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar los términos del modelo base y de los componentes de terceros incluidos en el checkpoint cuantizado.
+- Requisitos de infraestructura: el tamano FP8 (aproximadamente 500 GB) exige despliegue multi-GPU, lo que limita su uso a entornos con capacidad de cómputo elevada.
+- Contexto largo: aunque soporta 1M tokens, el rendimiento efectivo en contextos extremos no está validado con benchmarks publicados; la sliding window attention puede degradar la recuperación de información muy distante.
+- Informe técnico pendiente: sin el technical report no es posible verificar la composición del dataset, las fases de alineación ni las evaluaciones internas.
+- Fecha de corte: el conocimiento se limita al 30 de junio de 2026; hechos posteriores no están cubiertos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RedHatAI/Beam-1.0-501B-A23B-FP8
-- Hugging Face (organizacion Reflection): https://huggingface.co/reflection
-- GitHub: https://github.com/reflection-oss
+- Modelo en Hugging Face: https://huggingface.co/RedHatAI/Beam-1.0-501B-A23B-FP8
+- Modelo base: https://huggingface.co/reflection/Beam-1.0-501B-A23B
+- Organización Reflection en Hugging Face: https://huggingface.co/reflection
+- GitHub de Reflection: https://github.com/reflection-oss
 - Blog de lanzamiento: https://reflection.ai/blog
-- Documentacion para desarrolladores: https://developers.reflection.ai/introduction
-- Sitio del autor: https://reflection.ai/
+- Documentación para desarrolladores: https://developers.reflection.ai/introduction
 - Licencia: https://huggingface.co/reflection/Beam-1.0-501B-A23B/blob/main/LICENSE
-- Informe tecnico: no disponible (anunciado como "coming")

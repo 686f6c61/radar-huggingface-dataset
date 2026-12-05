@@ -2,96 +2,95 @@
 
 ## Resumen
 
-Hy4-flash-AWQ-g32 es una versión cuantizada en 4 bits del modelo Tencent Hy4-flash, publicada por el usuario leoncca bajo el identificador `leoncca/Hy4-flash-AWQ-g32`. Se trata de un checkpoint derivado que aplica cuantización AWQ (Activation-aware Weight Quantization) con precisión mixta W4A16 y tamaño de grupo 32 sobre el modelo base de Tencent, con el objetivo de reducir el espacio en disco y los requisitos de memoria para servir el modelo en hardware más modesto. El repositorio ocupa 167,24 GB distribuidos en 50 shards de safetensors y declara 220.251.201.958 parámetros totales según los metadatos de safetensors.
+Hy4-flash-AWQ-g32 es una cuantizacion AWQ de 4 bits del modelo Tencent Hy4-flash, publicada por el usuario leoncca bajo el identificador `leoncca/Hy4-flash-AWQ-g32`. El modelo base es un transformer de gran escala desarrollado por el equipo Tencent Hy, con 220.251.201.958 parametros totales segun los pesos en safetensors, orientado a generacion de texto, conversacion, razonamiento y tool calling. Esta version cuantizada existe para hacer viable el despliegue del modelo en hardware con menos memoria, en concreto GPUs NVIDIA V100, mediante el runtime ReVolta desarrollado por el mismo autor.
 
-El modelo base pertenece a la familia Hy4 de Tencent y está etiquetado internamente como `hy_v4_flash`, lo que sugiere una arquitectura con componentes tipo mixture-of-experts (MoE). La model card menciona explícitamente 41 capas de expertos enrutados y cuatro tablas Engram, aunque no se detalla la arquitectura completa ni el número de parámetros activos por token. La cuantización afecta a las capas de expertos enrutados, mientras que las tablas Engram se codifican en E4M3 con escalas BF16 por fila.
+La relevancia de esta ficha radica en que se trata de una cuantizacion temprana y de validacion, no de una version final de alta fidelidad. El autor indica explicitamente que la publico para comprobar que ReVolta podia cargar y servir Hy4-flash en V100, y que si produce una cuantizacion de mayor calidad la publicara en el mismo repositorio. El checkpoint ocupa 167,24 GB repartidos en 50 shards de safetensors, con expertos enrutados cuantizados a W4A16 con grupo de 32 y tablas Engram en E4M3.
 
-La relevancia de esta ficha radica en que es una de las pocas alternativas públicas para ejecutar Hy4-flash con menos de 4 bits por peso en GPUs sin soporte nativo para el formato original, validada sobre el runtime ReVolta en cuatro NVIDIA V100 con paralelismo tensorial. No obstante, la información pública es escasa: no se detallan idiomas soportados, benchmarks del modelo base ni composición del dataset de entrenamiento.
+La licencia es la Tencent Hy License, Version 1.0, distinta de las licencias open source habituales, por lo que cualquier uso comercial debe revisarse contra el texto de la licencia. No se dispone de informacion sobre idiomas soportados ni de resultados de benchmarks estandar en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas de expertos enrutados (41 capas) y tablas Engram; detalles completos no disponibles |
-| Parametros totales | 220.251.201.958 (220,25 mil millones) |
+| Arquitectura | Transformer con expertos enrutados (MoE) y tablas Engram; 41 capas con expertos enrutados segun la model card |
+| Parametros totales | 220.251.201.958 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | AWQ W4A16 con group size 32, zero points enteros y escalas FP16; tablas Engram en E4M3 con escalas BF16 por fila |
+| Tipos de cuantizacion | AWQ W4A16, grupo de 32, zero points enteros asimetricos, escalas FP16; tablas Engram en E4M3 con escalas BF16 por fila |
 | Idiomas soportados | no disponible |
-| Licencia | Tencent Hy License, Version 1.0 (`tencent-hy-license`) |
+| Licencia | Tencent Hy License, Version 1.0 (license_name: tencent-hy-license) |
 | Formato de pesos | safetensors (50 shards, 167,24 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Tencent Hy4-flash emplea una arquitectura de transformer con 41 capas de expertos enrutados, lo que indica un diseño de mezcla de expertos (MoE) con enrutamiento por token. Adicionalmente incorpora cuatro tablas Engram, un componente que en la literatura reciente se asocia a mecanismos de memoria o recuperación de conocimiento estructurado, aunque la model card no especifica su función exacta ni cómo se integran en el forward pass. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF, DPO u otras técnicas de alineación.
+El modelo base Hy4-flash es un transformer con mezcla de expertos (MoE), ya que la model card de la cuantizacion menciona "expertos enrutados" en 41 capas y cuatro tablas Engram. No se dispone de informacion detallada sobre el numero de parametros activos por token, la composicion del dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal en la informacion disponible.
 
-La innovación principal de este checkpoint es la cuantización AWQ con realimentación de error GPTQ amortiguada, ajustada usando activaciones BF16 capturadas del modelo original. Las capas de expertos enrutados usan W4A16 asimétrico con grupo 32, mientras que las tablas Engram usan códigos E4M3 con escalas BF16 por fila. El autor reporta validación sobre el runtime ReVolta con paralelismo tensorial en cuatro V100, comparando la divergencia KL respecto al modelo BF16 en 8.675 posiciones de 28 registros de texto retenidos: KL media de 0,1222 nats para AWQ G32 en ReVolta frente a 0,1204 en la referencia eager, con una concordancia top-1 del 92,31% y 92,41% respectivamente. En un prompt diagnóstico de 3.025 tokens la concordancia top-1 cae al 63,60% en ReVolta y 64,40% en eager.
+La cuantizacion se realizo con AWQ sobre los expertos enrutados: proyecciones gate y up con escalas por canal seleccionadas a partir de activaciones capturadas en 100.513 posiciones de token con teacher forcing sobre el modelo en BF16, seguidas de compensacion de error GPTQ amortiguada durante la cuantizacion de pesos. Las cuatro tablas Engram se cuantizaron a E4M3 con escalas BF16 por fila. El autor valido el checkpoint con el runtime ReVolta sobre cuatro NVIDIA V100 con paralelismo tensorial, y comprobo servicio de texto para razonamiento, respuestas directas, tool calls y reutilizacion de prefijo.
 
 ## Capacidades
 
-- Generación de texto conversacional y respuestas directas, según las pruebas de serving reportadas por el autor.
-- Razonamiento multi-paso: la model card menciona comprobaciones de "reasoning" en el runtime ReVolta.
-- Tool calling / function calling: validado en las pruebas de serving del checkpoint cuantizado.
-- Reutilización de prefijo (prefix reuse) para acelerar generación con contextos compartidos.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
-- Visión, audio u otras modalidades: no disponibles en la información proporcionada.
+- Generacion de texto y conversacion multi-turno, segun el pipeline declarado `text-generation` y la validacion del autor.
+- Razonamiento y respuestas directas: el autor verifico ambos modos en el runtime ReVolta.
+- Tool calling / function calling: validado explicitamente en las pruebas de servicio del autor.
+- Reutilizacion de prefijo (prefix reuse), util para prompts largos y conversaciones con contexto compartido.
+- Capacidades multilingues: no disponible.
+- Vision, audio o modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Serving conversacional en infraestructura V100: el checkpoint está validado en cuatro NVIDIA V100 con paralelismo tensorial mediante ReVolta, lo que permite desplegar un modelo de 220 mil millones de parámetros en hardware Ampere/Volta sin GPUs de última generación.
-- Asistentes con tool calling en producción: al haberse validado las llamadas a herramientas en el runtime ReVolta, puede integrarse en pipelines de agentes que necesiten invocar APIs externas y encadenar pasos.
-- Generación con reutilización de prefijo: útil en escenarios donde muchos usuarios comparten un system prompt largo, ya que el runtime soporta prefix reuse y reduce el coste de prefill.
-- Investigación sobre cuantización extrema: el checkpoint incluye métricas de divergencia KL y concordancia top-1 frente a BF16, lo que lo convierte en un caso de estudio para evaluar AWQ W4A16 en arquitecturas MoE con tablas Engram.
-- Despliegue en entornos con restricciones de memoria: los 167,24 GB en disco y el formato W4A16 permiten servir el modelo en nodos con menos VRAM que la versión BF16 equivalente.
-- Evaluación comparativa de runtimes: al ofrecerse métricas tanto en ReVolta como en la referencia eager, sirve para comparar implementaciones de kernels AWQ GEMM en GPUs antiguas.
-- Fine-tuning o adaptación posterior: al ser safetensors estándar, puede cargarse en frameworks que soporten el formato para tareas de ajuste supervisado, siempre que respeten la licencia Tencent Hy.
+- Servicio de chat en produccion sobre GPUs V100: la cuantizacion W4A16 reduce el peso de los expertos enrutados y permite cargar el modelo en cuatro V100 con paralelismo tensorial, un escenario que el autor valido con ReVolta para conversacion y respuestas directas.
+- Asistentes con tool calling: al estar validado el function calling, el modelo puede integrarse en agentes que consulten APIs, bases de datos o servicios internos y encadenen llamadas a herramientas dentro de un flujo multi-paso.
+- Razonamiento asistido en entornos con presupuesto de memoria ajustado: el checkpoint cuantizado permite desplegar un modelo de 220.000 millones de parametros totales en infraestructura de generacion anterior (V100) en lugar de requerir GPUs de ultima generacion.
+- Reutilizacion de prefijo en aplicaciones con system prompt largo: el soporte de prefix reuse reduce el coste de recomputar el contexto comun en cada peticion, adecuado para asistentes con instrucciones extensas o RAG con contexto fijo.
+- Evaluacion y prototipado de pipelines de cuantizacion: el repositorio incluye metricas de KL y acuerdo top-1 frente a BF16, lo que lo convierte en una referencia util para comparar runtimes y metodos de cuantizacion en modelos MoE grandes.
+- Despliegue interno de bajo coste: para equipos que ya disponen de V100 y quieren probar un modelo de gran escala sin adquirir hardware nuevo, esta cuantizacion ofrece un punto de partida operativo con licencia Tencent Hy.
 
 ## Benchmarks y rendimiento
 
-| Checkpoint y runtime | KL media (nats) | KL mediana (nats) | KL p95 (nats) | Concordancia top-1 |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card si incluye una validacion de fidelidad de la cuantizacion frente al modelo BF16, medida como KL de vocabulario completo y acuerdo top-1 sobre 8.675 posiciones con teacher forcing de 28 registros de texto reservados:
+
+| Checkpoint y runtime | KL media (nats) | KL mediana (nats) | KL p95 (nats) | Acuerdo top-1 |
 |---|---:|---:|---:|---:|
 | RTN G32 en ReVolta | 0,1571 | 0,0069 | 0,5160 | 90,37% |
 | AWQ G32 en ReVolta | 0,1222 | 0,0041 | 0,3097 | 92,31% |
 | AWQ G32 en referencia eager | 0,1204 | 0,0042 | 0,3418 | 92,41% |
 
-Las métricas se calcularon sobre 8.675 posiciones teacher-forced de 28 registros de texto retenidos, comparando el vocabulario completo frente al modelo BF16. En un prompt diagnóstico separado de 3.025 tokens, la concordancia top-1 fue del 64,40% en eager AWQ y del 63,60% en ReVolta AWQ. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+En un prompt de diagnostico separado de 3.025 tokens, el acuerdo top-1 con BF16 fue del 64,40% para AWQ eager y del 63,60% para AWQ en ReVolta. El autor senala que la tabla de retencion cubre los 28 registros de texto mas cortos. No se proporcionan datos de latencia ni throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de W4A16 con 220,25 mil millones de parámetros, el peso cuantizado ronda los 110-120 GB, más overhead de activaciones, KV cache y escalas. Se requiere un nodo multi-GPU.
-- GPUs recomendadas: el autor valida cuatro NVIDIA V100 con paralelismo tensorial mediante ReVolta. Por tamaño, también sería necesario un conjunto de A100 80GB, H100 80GB o similar.
-- ¿Cabe en GPU consumer? No de forma completa. Una RTX 4090 con 24 GB no puede alojar el modelo entero; solo sería viable con offloading a CPU/RAM o con particionado extremo, no soportado oficialmente.
-- Opciones de despliegue: ReVolta es el runtime probado por el autor. No se confirma soporte en vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles. El autor no publica cifras de tokens por segundo ni latencia por petición.
+- VRAM estimada para inferencia: el repositorio pesa 167,24 GB en safetensors, por lo que se necesita al menos esa cantidad de memoria agregada; con cuatro V100 de 32 GB se cubre el checkpoint, tal como valido el autor.
+- GPUs recomendadas: NVIDIA V100 (configuracion validada por el autor con cuatro unidades y paralelismo tensorial). Para otros modelos de GPU no hay datos publicados.
+- GPU de consumo: no hay confirmacion de que quepa en GPUs consumer; 167 GB superan la memoria de cualquier GPU consumer individual, por lo que requeriria multiples unidades o descarga parcial a CPU.
+- Opciones de despliegue: runtime ReVolta (probado por el autor); no se documenta soporte para vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hy4-flash-AWQ-g32 (este) | 220,25 mil millones | no disponible | AWQ W4A16 G32 | Tencent Hy License 1.0 | Hugging Face, safetensors |
-| tencent/Hy4-flash (base) | no disponible en la información | no disponible | BF16 original | Tencent Hy License 1.0 | Hugging Face |
-| Alternativas de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| leoncca/Hy4-flash-AWQ-g32 | 220.251.201.958 | no disponible | AWQ W4A16 G32 | Tencent Hy License 1.0 | Hugging Face, 146 descargas |
+| tencent/Hy4-flash (base BF16) | no disponible en esta ficha | no disponible | BF16 | Tencent Hy License 1.0 | Hugging Face |
+| Alternativas de misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre modelos comparables de la misma categoría (MoE de ~220 mil millones con cuantización AWQ) en la documentación proporcionada, por lo que la comparativa queda limitada al modelo base.
+No se dispone de informacion sobre otros modelos comparables de la misma categoria o tamano en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La información pública es muy escasa: no se detallan idiomas, contexto, dataset, benchmarks estándar ni parámetros activos, lo que dificulta evaluar su idoneidad para producción.
-- La cuantización introduce degradación medible: la concordancia top-1 frente a BF16 es del 92,31% en texto retenido, pero cae al 63,60% en un prompt diagnóstico largo de 3.025 tokens, lo que sugiere pérdida de fidelidad en contextos extensos.
-- Riesgo de alucinación: no se han publicado evaluaciones de factualidad ni de sesgos; un modelo de 220 mil millones sin datos de alineación documentados puede alucinar en dominios especializados.
-- Restricciones de licencia: la Tencent Hy License 1.0 puede imponer condiciones al uso comercial; es necesario revisar el archivo LICENSE del repositorio antes de desplegar en producción.
-- El runtime validado es ReVolta, un proyecto del propio autor; no hay confirmación de soporte en vLLM, TGI, llama.cpp u Ollama, lo que limita las opciones de integración.
-- El checkpoint tiene 0 descargas y 0 likes en el momento de la ficha, por lo que no cuenta con validación comunitaria independiente.
-- El tamaño de 167,24 GB en disco y la necesidad de múltiples GPUs lo hacen inviable para entornos con recursos limitados.
-- No se especifican los idiomas soportados, por lo que el rendimiento en castellano es desconocido.
+- Cuantizacion de validacion temprana: el autor la describe como una release inicial para comprobar carga y servicio en V100, y advierte de que una version de mayor fidelidad se publicara mas adelante; no debe tratarse como la cuantizacion definitiva.
+- Perdida de fidelidad medible: el acuerdo top-1 frente a BF16 es del 92,31% en texto reservado y cae al 63,60% en un prompt de diagnostico largo de 3.025 tokens, lo que indica degradacion en contextos largos o prompts complejos.
+- Licencia restrictiva: la Tencent Hy License, Version 1.0, no es una licencia open source estandar; es obligatorio revisar sus terminos antes de cualquier uso comercial o redistribucion.
+- Idiomas, contexto y sesgos: no hay informacion publicada sobre idiomas soportados, longitud de contexto, sesgos conocidos ni tasas de alucinacion.
+- Dependencia de runtime: la validacion se hizo exclusivamente con ReVolta; no hay evidencia de funcionamiento correcto en otros motores de inferencia.
+- Soporte limitado: 146 descargas y 0 likes en el momento de la consulta, sin comunidad de usuarios que reporte incidencias.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje de gran escala; no hay evaluaciones publicadas que lo cuantifiquen para este checkpoint.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/leoncca/Hy4-flash-AWQ-g32
 - Modelo base: https://huggingface.co/tencent/Hy4-flash
-- Revisión base referenciada: https://huggingface.co/tencent/Hy4-flash/tree/d88c9dfd96ba4f2e6b92adba0b8e8f1c8696f959
+- Revision base concreta: https://huggingface.co/tencent/Hy4-flash/tree/d88c9dfd96ba4f2e6b92adba0b8e8f1c8696f959
 - Runtime ReVolta: https://github.com/Leonccaa/ReVolta
-- Licencia Tencent Hy: https://huggingface.co/leoncca/Hy4-flash-AWQ-g32/blob/main/LICENSE
-- NOTICE con archivos modificados: https://huggingface.co/leoncca/Hy4-flash-AWQ-g32/blob/main/NOTICE
-- SHA256SUMS de integridad: https://huggingface.co/leoncca/Hy4-flash-AWQ-g32/blob/main/SHA256SUMS
+- Licencia: LICENSE (incluida en el repositorio)
+- Aviso de cambios: NOTICE (incluido en el repositorio)
+- Integridad de payload: SHA256SUMS (incluido en el repositorio)

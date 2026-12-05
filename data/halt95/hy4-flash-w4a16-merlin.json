@@ -5,7 +5,7 @@
   "author": "halt95",
   "url": "https://huggingface.co/halt95/Hy4-flash-W4A16-Merlin",
   "created_at": "2026-11-21T11:26:20.000Z",
-  "updated_at": "2026-11-29T17:15:43.000Z",
+  "updated_at": "2026-12-04T20:16:44.000Z",
   "license": "tencent-hy-license",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -41,7 +41,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 529,
+  "downloads_30d": 557,
   "trending_score": 0,
   "parameters": 89558262182,
   "parameters_human": "89.56B",

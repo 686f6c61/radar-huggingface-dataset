@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 135,
+  "downloads_30d": 141,
   "trending_score": 0,
   "parameters": 558874657,
   "parameters_human": "558.9M",
@@ -44,16 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Douchy, ex-refuge d’Alain Delon dans le Loiret : tourisme, restaurants ...",
-      "url": "https://www.gala.fr/lifestyle/douchy-ex-refuge-d-alain-delon-dans-le-loiret-tourisme-restaurants-immobilier-escapade-dans-un-village-faconne-par-les-siecles-20260215",
-      "snippet": "Feb 15, 2026 · À une centaine de kilomètres de Paris, en région Centre-Val de Loire, Douchy (devenue Douchy-Montcorbon en …"
-    },
-    {
-      "title": "METEO DOUCHY par Météo-France - Prévisions Météo gratuites …",
-      "url": "https://meteofrance.com/previsions-meteo-france/douchy/45220",
-      "snippet": "Oct 28, 2026 · Un épisode méditerranéen est un épisode de très fortes précipitations sur une durée courte (1h à 24h en général) …"
-    }
-  ]
+  "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "timmyboy26",
   "url": "https://huggingface.co/timmyboy26/aion-1.0-instruct-2.3b-q4_0-gguf",
   "created_at": "2026-11-22T02:32:36.000Z",
-  "updated_at": "2026-11-22T05:08:46.000Z",
+  "updated_at": "2026-12-04T13:19:20.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -23,7 +23,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 358,
+  "downloads_30d": 487,
   "trending_score": 0,
   "parameters": 2288831488,
   "parameters_human": "2.29B",

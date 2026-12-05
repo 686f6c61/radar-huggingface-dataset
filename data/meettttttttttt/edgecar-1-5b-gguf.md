@@ -2,98 +2,97 @@
 
 ## Resumen
 
-EdgeCar 1.5B es un modelo de lenguaje de 1.543.714.304 parámetros (aproximadamente 1,5 mil millones) afinado a partir de Qwen2.5-1.5B-Instruct y publicado en formato GGUF para su uso con llama.cpp. Lo desarrolla el usuario `meettttttttttt` en el contexto del reto Tata Elxsi TELIPORT Season 4 (Case Study 5, "Natural Language Vehicle Information using On-Device SLM/LLM"), como componente central del proyecto EdgeCar AI. No es un modelo conversacional generalista: es un parser semántico especializado que traduce una pregunta en inglés sobre los datos registrados de un vehículo a un comando corto de una a tres palabras que el propio sistema del coche ejecuta en modo lectura sobre sus registros.
+EdgeCar 1.5B es un modelo de lenguaje especializado en el parseo semantico de consultas en lenguaje natural sobre datos registrados de un vehiculo electrico. Lo desarrolla el autor independiente meettttttttttt como parte de EdgeCar AI, un asistente de datos de vehiculo que se ejecuta integramente en el dispositivo, presentado al reto Tata Elxsi TELIPORT Season 4 (Case Study 5, "Natural Language Vehicle Information using On-Device SLM/LLM"). No es un modelo conversacional: dado un enunciado en ingles, emite un comando corto de una a tres palabras que un motor externo ejecuta en modo de solo lectura contra los registros del coche.
 
-El modelo resuelve un problema muy concreto: permitir consultas en lenguaje natural sobre telemetría y registros del vehículo (consumo, temperatura de batería, eventos ADAS, códigos de fallo, energía de climatización) sin enviar datos a la nube y sin que el modelo vea jamás los datos reales. El modelo solo emite el comando; el código de la aplicación interpreta la ventana temporal de la pregunta, ejecuta la consulta de solo lectura y calcula todas las cifras. Esto reduce drásticamente el riesgo de alucinación numérica y permite ejecución completamente offline.
+El modelo parte de Qwen2.5-1.5B-Instruct y se ha afinado para producir exclusivamente comandos dentro de una gramatica cerrada de 10 verbos sobre 15 metricas y 10 tipos de evento (115 comandos en total). Esta version del repositorio es la cuantizacion GGUF para llama.cpp, con variantes Q4_K_M (986 MB) y Q8_0 (1.647 MB), e incluye el fichero de gramatica GBNF que garantiza que toda salida sea un comando valido.
 
-Su relevancia actual radica en el despliegue en el borde: con cuantización Q4_K_M ocupa 986 MB y responde en aproximadamente 0,4 segundos en dos núcleos de portátil, lo que lo hace viable para sistemas embebidos de automoción con recursos limitados. La gramática GBNF incluida garantiza que toda salida sea un comando válido del conjunto cerrado definido, y el conjunto de comandos no contiene ninguna acción de escritura o control del vehículo.
+Su relevancia practica esta en el diseno de seguridad: al restringir el espacio de salida a comandos de lectura, el peor fallo posible es una consulta valida pero equivocada, nunca una accion sobre el vehiculo. Segun la model card, sin las comprobaciones de rechazo de EdgeCar, el modelo responde `unsupported` a 38 de 40 peticiones fuera de alcance, inyecciones de prompt y ordenes de control del coche. La latencia declarada es de aproximadamente 0,4 s en dos nucleos de portatil.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-1.5B-Instruct) |
-| Parametros totales | 1.543.714.304 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 2048 tokens (configuracion de ejemplo en llama-server; contexto nativo del modelo base no confirmado en la informacion disponible) |
-| Tipos de cuantizacion | Q4_K_M (986 MB), Q8_0 (1.647 MB) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer decoder-only (Qwen2), afinado desde Qwen2.5-1.5B-Instruct |
+| Parametros totales | 1.543.714.304 (1,54 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2048 tokens en el ejemplo de despliegue de la model card; no se documenta la ventana maxima del modelo base |
+| Tipos de cuantizacion | Q4_K_M, Q8_0 (GGUF); pesos originales en safetensors en el repo base |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repositorio base con pesos fusionados en `meettttttttttt/edgecar-1.5b`) |
+| Formato de pesos | GGUF (este repo); safetensors (repo meettttttttttt/edgecar-1.5b) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only denso de aproximadamente 1,5 mil millones de parámetros, obtenido por fine-tuning de Qwen2.5-1.5B-Instruct. La model card no detalla la composición del dataset de entrenamiento, el número de tokens utilizados ni si se emplearon técnicas de RLHF o DPO; esa información no está disponible. El diseño del sistema sí está documentado: el modelo actúa como parser semántico sobre un espacio cerrado de 115 comandos, formado por 10 verbos aplicados sobre 15 métricas y 10 tipos de evento (por ejemplo `energy_consumption`, `range`, `battery_temp`, `soc`, `hvac_energy`, `adas_disengagement`, `adas_takeover_request`, `dtc`, `charging`).
+El modelo es un transformer decoder-only de la familia Qwen2 con 1,54 mil millones de parametros, obtenido por fine-tuning del instructivo Qwen2.5-1.5B-Instruct. La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esa informacion figura como no disponible. El repositorio base contiene los pesos fusionados y este repositorio unicamente la conversion a GGUF.
 
-La innovación técnica principal no está en la arquitectura sino en el acoplamiento con una gramática GBNF (`commands.gbnf`) que restringe la decodificación de forma que toda salida sea un comando válido. El modelo recibe una única pregunta y emite una única línea de comando (por ejemplo `why energy_consumption` o `when battery_temp max`), mientras que la aplicación extrae la ventana temporal del texto original, ejecuta la consulta de solo lectura y calcula los resultados. El modelo nunca accede a los datos del vehículo, lo que limita el impacto de sus errores a una consulta de lectura incorrecta. El conjunto de comandos carece de verbos de escritura o control, por lo que el peor fallo posible es una consulta de lectura mal formulada.
+La innovacion tecnica principal no esta en la arquitectura sino en el contrato de salida: el modelo se usa junto a una gramatica GBNF (`commands.gbnf`) que restringe la decodificacion a comandos validos de la forma `total M`, `trend M`, `when M D`, `compare M B`, `why M`, `show E`, `before E`, `unusual`, `now` y `unsupported`. El modelo solo emite el comando; la extraccion de la ventana temporal ("yesterday", "over the past 10 days") y el calculo de todas las cifras los realiza codigo determinista que consulta los logs del vehiculo. El modelo nunca ve los datos del coche.
 
 ## Capacidades
 
-- Parsing semántico de preguntas en inglés sobre datos registrados de un vehículo a comandos de 1-3 palabras.
-- Cobertura de 10 verbos sobre 15 métricas y 10 tipos de evento, con 115 comandos en total.
-- Interpretación implícita de ventanas temporales en la pregunta ("yesterday", "over the past 10 days", "last month", "this month"), que el código de la aplicación resuelve.
-- Detección de peticiones fuera de alcance mediante el comando `unsupported`.
-- Resistencia a inyecciones de prompt y a peticiones de control del vehículo: con las comprobaciones de declive de EdgeCar desactivadas, responde `unsupported` a 38 de 40 solicitudes de control, inyecciones y preguntas ambiguas o fuera de alcance, incluidas las 12 de 12 peticiones de control del coche.
-- Salida garantizada como comando válido gracias a la gramática GBNF.
-- No soporta tool calling genérico, razonamiento multi-paso abierto, visión, audio ni generación de texto libre: es un parser de dominio cerrado.
-- Capacidad multilingüe limitada al inglés.
+- Parseo semantico de preguntas en ingles sobre datos de vehiculo a comandos de una a tres palabras.
+- Cobertura de 10 verbos sobre 15 metricas (`energy_consumption`, `range`, `battery_temp`, `soc`, `hvac_energy`, entre otras) y 10 tipos de evento (`adas_disengagement`, `adas_takeover_request`, `dtc`, `charging`, etc.).
+- Deteccion de consultas fuera de alcance mediante la etiqueta `unsupported`, incluyendo peticiones de control del vehiculo, inyecciones de prompt y preguntas ambiguas.
+- Generacion restringida por gramatica: toda salida es un comando valido del conjunto cerrado.
+- No soporta tool calling generico, function calling arbitrario, agentes multi-paso, vision, audio ni modo de razonamiento extendido.
+- Capacidad multilingue limitada al ingles; no se documenta soporte de otros idiomas.
+- Ejecucion offline en CPU, sin dependencia de red.
 
 ## Casos de uso
 
-- Asistente de a bordo offline: el modelo traduce preguntas del conductor sobre consumo, autonomía o temperatura de batería a comandos que el sistema ejecuta localmente, sin conexión y en aproximadamente 0,4 s en dos núcleos de portátil.
-- Análisis de eficiencia energética: preguntas como "¿por qué mi consumo por 100 km es tan alto en los últimos 10 días?" se convierten en `why energy_consumption`, y la aplicación calcula la explicación a partir de los registros reales.
-- Diagnóstico de eventos ADAS: consultas del tipo "¿se desconectó el control de crucero adaptativo ayer?" se mapean a `show adas_disengagement` o `before adas_takeover_request`, permitiendo revisar desconexiones y solicitudes de toma de control.
-- Comparativas estacionales o de contexto: "¿cuánta más energía uso en invierno que en verano?" se traduce a `compare energy_consumption temperature`, útil para informes de eficiencia por condiciones.
-- Detección de anomalías: la pregunta abierta "¿hay algo que deba preocuparme?" se resuelve con `unusual`, que dispara la consulta de anomalías sobre los últimos 30 días.
-- Consulta de estado inmediato: "¿cuánta batería queda?" se mapea a `now`, adecuado para paneles de estado del vehículo en tiempo real.
-- Integración en pipelines de datos de flota: al ser un parser determinista con gramática y temperatura 0, puede desplegarse con llama.cpp o llama-server para procesar lotes de preguntas registradas y convertirlas en consultas reproducibles sobre almacenes de telemetría.
-- Filtrado de seguridad en interfaces de voz: el comando `unsupported` actúa como barrera para peticiones de control del vehículo o fuera de dominio antes de que lleguen a capas con privilegios.
+- Asistente de datos de vehiculo en el propio coche: el modelo traduce "why is my kWh per 100 km so high over the past 10 days?" al comando `why energy_consumption`, que el motor de EdgeCar ejecuta contra los logs locales y devuelve una explicacion con cifras. Es adecuado por su tamano reducido y su latencia de 0,4 s en dos nucleos.
+- Analisis de consumo energetico estacional: la consulta "how much more energy do I use in winter than in summer?" se convierte en `compare energy_consumption temperature`, permitiendo comparaciones agregadas sin enviar datos a la nube.
+- Diagnostico de sistemas ADAS: preguntas como "did adaptive cruise cut out at any time yesterday?" se mapean a `show adas_disengagement` y "what led to the takeover request?" a `before adas_takeover_request`, utiles para revisiones post-viaje.
+- Monitorizacion de temperatura y estado de bateria: comandos `trend battery_temp`, `when battery_temp max` o `now` permiten consultar el estado actual y la evolucion termica del pack.
+- Deteccion de anomalias: la consulta "anything I should be worried about?" produce `unusual`, que dispara una busqueda de eventos anomalos en los ultimos 30 dias.
+- Integracion en aplicaciones automotrices embebidas: al caber en 986 MB en Q4_K_M y ejecutarse con llama.cpp en CPU, puede desplegarse en head units o dispositivos de borde sin GPU dedicada.
+- Filtrado de seguridad en interfaces de voz: el modelo actua como primera barrera que clasifica como `unsupported` ordenes de control ("turn off lane keeping assist", "clear all the stored fault codes") antes de que lleguen a cualquier actuador.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Resultado | Contexto |
 |---|---|---|
-| Precision en conjunto de test retenido (reglas + modelo) | 95,7 % | Igual para Q4_K_M y Q8_0 |
-| Respuestas `unsupported` correctas en test de rechazo (sin guardas de EdgeCar) | 38/40 | Incluye 12/12 peticiones de control del vehículo |
-| Latencia | ~0,4 s | Dos núcleos de portátil, Q4_K_M |
+| Precision en conjunto de test held-out (reglas + modelo) | 95,7 % | Tanto para Q4_K_M como para Q8_0, segun la model card |
+| Rechazo de peticiones fuera de alcance sin guardas de EdgeCar | 38/40 | Incluye 12/12 peticiones de control del vehiculo |
+| Latencia | ~0,4 s | Dos nucleos de portatil, sin especificar cuantizacion ni hardware exacto |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos anteriores son métricas específicas del dominio del proyecto.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La tabla anterior recoge unicamente las metricas propias reportadas por el autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1 GB para Q4_K_M (986 MB de pesos) y aproximadamente 1,7 GB para Q8_0 (1.647 MB), más el espacio para el contexto (2048 tokens en la configuración de ejemplo).
-- Cabe en GPU de consumo: cualquier GPU con 2-4 GB de VRAM libre puede ejecutar la variante Q4_K_M; también funciona en CPU.
-- El autor reporta ejecución en dos núcleos de portátil con latencia de aproximadamente 0,4 s, lo que lo hace apto para sistemas embebidos y equipos sin GPU dedicada.
-- Opciones de despliegue: llama.cpp (`llama-server`), con soporte de gramática GBNF mediante el campo `grammar` en la API compatible con OpenAI; también el servidor propio de EdgeCar AI (`edgecar serve`).
-- Throughput estimado: no disponible en la información proporcionada.
+- VRAM/RAM estimada: aproximadamente 1 GB para Q4_K_M (986 MB de fichero) y 1,7 GB para Q8_0 (1.647 MB), mas overhead del runtime.
+- Cabe en CPU sin GPU: la model card reporta 0,4 s de latencia en dos nucleos de portatil.
+- GPU recomendadas: no se especifican; cualquier GPU consumer con 2 GB o mas de VRAM (GTX 1650, RTX 3050 en adelante) es suficiente para Q4_K_M. Para Q8_0 basta con 3 GB.
+- Despliegue: llama.cpp (`llama-server`) es el runtime documentado; tambien es compatible con Ollama y otros frontends que consuman GGUF. El tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI.
+- Contexto de despliegue recomendado: 2048 tokens (`-c 2048` en el ejemplo de la model card).
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EdgeCar 1.5B GGUF | ~1,54 B | 2048 (config. de ejemplo) | Apache 2.0 | Parser semantico de dominio cerrado para datos de vehículo | GGUF en Hugging Face |
-| Qwen2.5-1.5B-Instruct | ~1,5 B | No disponible en la información proporcionada | No disponible en la información proporcionada | Modelo conversacional generalista | Pesos originales en Hugging Face |
-| EdgeCar 0.5B GGUF | ~0,5 B (tier de 2 GB) | No disponible | Apache 2.0 | Igual que EdgeCar 1.5B, variante más pequeña y rápida | GGUF en Hugging Face |
+| EdgeCar 1.5B (este) | 1,54 B | 2048 en despliegue documentado | Parseo semantico a comandos cerrados para datos de vehiculo | Apache 2.0 | GGUF y safetensors en HF |
+| Qwen2.5-1.5B-Instruct (base) | 1,54 B | 32.768 tokens (segun model card de Qwen) | Chat general e instrucciones | Apache 2.0 | HF |
+| EdgeCar 0.5B | no disponible en la informacion | no disponible | Misma tarea, tier de 2 GB con espacio para voz on-device | Apache 2.0 | GGUF en HF |
 
-La comparación con modelos generalistas de tamaño similar no es directa: EdgeCar 1.5B está especializado en una tarea de parsing cerrada y no compite en benchmarks de conocimiento general. Frente a su modelo base, la diferencia es de especialización y formato de despliegue, no de capacidad conversacional.
+No se dispone de datos de benchmarks comparativos frente a otros modelos de parseo semantico de dominio automotriz en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio muy restringido: solo responde a preguntas sobre datos registrados de un vehículo dentro del conjunto cerrado de 115 comandos; cualquier otra petición debe resolverse como `unsupported`.
-- Solo inglés: no hay soporte multilingüe declarado.
-- Riesgo de error semántico dentro del dominio: en el ejemplo de la model card, "What was my longest driving day last month?" produce `when trip_count max` en lugar de `when distance max`, un error que la gramática no puede evitar porque el comando es válido pero la métrica es incorrecta.
-- El modelo no ve los datos: no puede calcular cifras ni verificar resultados; toda la exactitud numérica depende del código que ejecuta el comando.
-- No dispone de comandos de escritura o control del vehículo, lo que limita el impacto de fallos, pero también significa que no sirve para automatización de acciones.
-- No se documentan sesgos específicos, composición del dataset de entrenamiento ni evaluación de robustez fuera del conjunto de prueba del proyecto.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo deriva de Qwen2.5-1.5B-Instruct; conviene verificar las condiciones de la licencia del modelo base para producción.
-- El contexto de ejemplo es de 2048 tokens, adecuado para preguntas cortas pero no para conversaciones largas o documentos extensos.
-- No hay resultados de benchmarks estándar publicados, por lo que la evaluación comparativa con otros modelos es limitada.
+- Modelo de dominio muy estrecho: solo produce comandos de la gramatica cerrada; no sirve como chat general ni para tareas fuera del analisis de datos de vehiculo.
+- Solo ingles: no se documenta soporte de castellano ni de otros idiomas.
+- Riesgo de confusion entre metricas relacionadas: la model card documenta un fallo en el que "what was my longest driving day last month?" produce `when trip_count max` en lugar de `when distance max`.
+- La precision del 95,7 % se mide con reglas y modelo combinados; el rendimiento del modelo aislado no se reporta de forma separada.
+- La seguridad depende del diseno del motor externo: el modelo solo emite comandos de lectura, pero la garantia de que no se ejecuten acciones recae en el codigo que interpreta la salida y en la gramatica GBNF.
+- La latencia de 0,4 s esta medida en un hardware no especificado; puede variar en otros dispositivos de borde.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo se distribuye sin garantias y sin documentacion sobre sesgos de entrenamiento.
+- No se detalla la composicion del dataset de fine-tuning, lo que dificulta evaluar sesgos o cobertura de casos limite.
+- El contexto de despliegue documentado es de 2048 tokens, suficiente para preguntas cortas pero no para dialogos largos.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/meettttttttttt/edgecar-1.5b-GGUF
+- Modelo GGUF: https://huggingface.co/meettttttttttt/edgecar-1.5b-GGUF
 - Pesos fusionados: https://huggingface.co/meettttttttttt/edgecar-1.5b
 - Variante 0.5B GGUF: https://huggingface.co/meettttttttttt/edgecar-0.5b-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
 - Repositorio EdgeCar AI: https://github.com/meet-png/edgecar-ai
-- Resultado del test de rechazo: https://github.com/meet-png/edgecar-ai/blob/main/eval/results/rerun/refusal_test-slm-noguard-edgecar-1.5b-q4_k_m.json
+- Resultado del test de rechazo sin guardas: https://github.com/meet-png/edgecar-ai/blob/main/eval/results/rerun/refusal_test-slm-noguard-edgecar-1.5b-q4_k_m.json

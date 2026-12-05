@@ -2,93 +2,112 @@
 
 ## Resumen
 
-`SallySims/indicatorfinder-gho-minilm` es un modelo de embeddings de frases (sentence transformer) afinado a partir de `sentence-transformers/all-MiniLM-L6-v2` por el usuario SallySims. Su proposito es mapear textos cortos a un espacio vectorial denso de 384 dimensiones para tareas de similitud semantica, busqueda semantica y mineria de parafrasis. El dominio de especializacion, a juzgar por los ejemplos del widget y del dataset de entrenamiento, son indicadores de salud global (GHO, Global Health Observatory): nombres de indicadores, descripciones y variantes de redaccion de metricas sanitarias.
+IndicatorFinder (IndFin) es un modelo de embeddings de frases derivado de `sentence-transformers/all-MiniLM-L6-v2` mediante ajuste fino, disenado especificamente para emparejar consultas en lenguaje natural con los nombres de los indicadores del Global Health Observatory (GHO) de la Organizacion Mundial de la Salud. Lo desarrolla SallySims y resuelve un problema acotado pero recurrente en investigacion en salud publica: encontrar, entre las 2856 entradas del catalogo GHO, el indicador correcto a partir de una descripcion informal del fenomeno que se quiere medir.
 
-El modelo es una adaptacion de MiniLM, una arquitectura BERT de 6 capas y 22,7 millones de parametros, con una ventana maxima de 256 tokens. No es un modelo generativo: no produce texto, solo representaciones vectoriales. Su relevancia practica reside en que permite construir sistemas de recuperacion y desambiguacion de indicadores sanitarios (por ejemplo, emparejar "Zoonosis in Africa" con el indicador "Zoonosis") sin depender de coincidencia exacta de cadenas.
+Tecnicamente es un transformer BERT de tipo encoder con 22,7 millones de parametros, orientado exclusivamente a similitud semantica (pipeline `sentence-similarity`). No genera texto ni predice datos de salud: solo produce vectores para busqueda por similitud sobre metadatos. Su relevancia es la de un componente de recuperacion especializado y ligero, integrable en un RAG o en un buscador interno con recursos minimos.
 
-El repositorio es de muy reciente creacion (noviembre de 2026) y no registra descargas ni likes en el momento de redactar esta ficha. La model card no declara licencia, idiomas ni resultados de evaluacion, lo que limita su adopcion en produccion sin una validacion propia.
+El modelo se publica con licencia CC BY-NC-SA 3.0, lo que restringe el uso comercial, y esta disponible unicamente en ingles. Su interes practico reside en que mejora la recuperacion top-1 del modelo base en un conjunto sintetico de evaluacion, aunque la evidencia sobre consultas humanas reales es todavia limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (BertModel) + Pooling (mean) + Normalize; sentence transformer |
+| Arquitectura | Transformer encoder BERT (MiniLM, 6 capas) |
 | Parametros totales | 22.713.216 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 256 tokens (maxima secuencia) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; compatible con cuantizacion via herramientas externas) |
-| Idiomas soportados | no disponible (la model card no lo declara; el dataset de ejemplo esta en ingles) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (libreria sentence-transformers) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada de all-MiniLM-L6-v2, no declarada en la model card) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles unicamente |
+| Licencia | cc-by-nc-sa-3.0 |
+| Formato de pesos | safetensors |
+| Dimension de embeddings | no disponible en la informacion proporcionada |
+| Tamano del repositorio | 0.2 GB |
+| Modelo base | sentence-transformers/all-MiniLM-L6-v2 |
+| Libreria | sentence-transformers |
+| Compatibilidad | text-embeddings-inference, endpoints compatibles |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el patron clasico de Sentence Transformers: un codificador BERT (`BertModel`) que extrae `last_hidden_state`, seguido de un pooling por media (`pooling_mode: mean`, `include_prompt: True`) que colapsa la secuencia a un unico vector de 384 dimensiones, y una capa de normalizacion L2. La similitud se calcula por producto escalar de vectores normalizados, equivalente a similitud coseno. El modelo base es MiniLM-L6-v2, con 6 capas, atencion multi-cabeza estandar y 22,7 M de parametros.
+El modelo parte de `all-MiniLM-L6-v2`, un encoder BERT MiniLM de 6 capas y 22,7 millones de parametros optimizado para generar embeddings de frases. El ajuste fino emplea la funcion de perdida `MultipleNegativesRankingLoss` durante 2 epocas con una tasa de aprendizaje de 2e-05. Los negativos duros se minaron con el propio modelo base aplicando un tope de similitud de 0.85, de modo que los ejemplos negativos fueran dificiles pero no practicamente identicos al positivo.
 
-El afinado se realizo sobre un dataset no nombrado de 15.414 muestras con columnas `anchor` y `positive`, usando la funcion de perdida `MultipleNegativesRankingLoss` (contrastiva con negativos en el lote). Las muestras son pares de frases cortas (media de ~13,6 tokens en el ancla y ~13,8 en el positivo, maximo de 31-34 tokens) del dominio de indicadores de salud. No se documenta el numero total de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF/DPO (no aplicables en un modelo de embeddings). Tampoco se especifica el numero de epocas, el tamano de lote ni la tasa de aprendizaje.
+El conjunto de entrenamiento consta de 79.361 pares unicos (consulta, nombre de indicador) que cubren 2428 indicadores. Las consultas son parafrasis generadas por `Qwen/Qwen2.5-3B-Instruct` en tres estilos distintos, mas el nombre del indicador limpio. Se reservaron 428 indicadores por completo para evaluacion. Una innovacion destacable es que los pesos publicados no son los del ajuste fino puro, sino una mezcla lineal de los pesos del modelo base y los del modelo ajustado con alpha = 0.5; el valor de alpha se selecciono sobre un conjunto de validacion sintetico y sobre la mitad de desarrollo de las consultas escritas a mano. Esta interpolacion de pesos actua como regularizacion y evita el deterioro del rendimiento general del encoder.
 
 ## Capacidades
 
-- Generacion de embeddings de frases: produce vectores densos de 384 dimensiones normalizados.
-- Similitud semantica textual: calculo de similitud coseno entre pares de frases.
-- Busqueda semantica: recuperacion de indicadores o descripciones por cercania vectorial.
-- Mineria de parafrasis: deteccion de reformulaciones de un mismo indicador.
-- Clustering y clasificacion de textos cortos a partir de sus embeddings.
-- Extraccion de caracteristicas (`feature-extraction`) para pipelines downstream.
-- Compatible con `text-embeddings-inference` y `endpoints_compatible` (segun tags del repositorio).
-- No soporta tool calling, agentes, razonamiento multi-paso, vision ni audio: es un modelo puramente de representacion.
-- Capacidades multilingues: no declaradas; el unico idioma evidenciado en los ejemplos es el ingles.
+- Generacion de embeddings de frases para busqueda por similitud semantica.
+- Recuperacion de indicadores del catalogo GHO a partir de consultas en lenguaje natural.
+- Emparejamiento consulta-metadato especializado en terminologia de salud publica.
+- Interpolacion de pesos que conserva parte de las capacidades generales del modelo base.
+- Integracion en pipelines de recuperacion (retrieval) y en arquitecturas RAG.
+- Compatibilidad con text-embeddings-inference y endpoints estandar de sentence-transformers.
+- No soporta generacion de texto, tool calling, razonamiento multi-paso, vision ni audio.
+- No es multilingue: solo procesa ingles.
 
 ## Casos de uso
 
-- Desambiguacion de indicadores sanitarios: dado un texto libre como "Zoonosis in Africa", el modelo lo proyecta al mismo espacio que los nombres canonicos de indicadores y permite seleccionar el mas cercano por similitud coseno. Es adecuado porque el afinado se hizo precisamente sobre pares ancla-positivo de ese dominio.
-- Busqueda semantica en catalogos de metadatos: indexar los nombres y descripciones de un catalogo de indicadores GHO y recuperar los relevantes ante consultas en lenguaje natural, superando la busqueda por substring.
-- Deduplicacion de indicadores: agrupar por clustering entradas con redacciones distintas pero significado equivalente (por ejemplo, "Diabetes treatment coverage, age-standardized statistics" frente a "Diabetes treatment coverage, age-standardized").
-- Normalizacion de etiquetas en pipelines ETL: mapear etiquetas heterogeneas de fuentes externas al identificador canonico del catalogo antes de cargarlas en un almacen de datos.
-- Enrutamiento de consultas en un asistente de datos: clasificar la pregunta del usuario hacia el indicador correcto antes de lanzar una consulta a la API de datos, usando el embedding como senal de recuperacion.
-- Reranking ligero en sistemas RAG: recalcular la similitud entre la consulta y los candidatos recuperados por un retriever de primera etapa, con coste computacional minimo gracias a los 22,7 M de parametros.
-- Filtrado de calidad de anotaciones: detectar pares ancla-positivo mal emparejados en tareas de anotacion comparando la similitud esperada con la observada.
+- Buscador interno del catalogo GHO: un investigador escribe "adult smoking rates" y el modelo devuelve los indicadores candidatos ordenados por similitud, sustituyendo la busqueda por coincidencia exacta de cadenas sobre 2856 entradas.
+- Asistente de descubrimiento de datos en portales de salud publica: se indexan los nombres de indicadores como vectores y se ofrece una caja de busqueda semantica que tolera parafrasis y sinonimos.
+- Componente de recuperacion en un RAG sobre metadatos de la OMS: el modelo actua como retriever de primer nivel y un LLM posterior redacta la respuesta con el indicador seleccionado.
+- Normalizacion de referencias en articulos y hojas de calculo: dado un texto libre que menciona una metrica, el modelo propone el identificador GHO correspondiente para trazabilidad.
+- Enriquecimiento de pipelines de datos epidemiologicos: mapear columnas de datasets heterogeneos a indicadores oficiales antes de la consolidacion.
+- Herramienta de curacion para documentalistas: revision asistida de listados de indicadores, con el modelo sugiriendo equivalencias para validacion humana.
+- Prototipado rapido en entornos con pocos recursos: al ocupar 0.2 GB y 22,7 millones de parametros, se puede desplegar en CPU o en una GPU consumer para demos y pruebas internas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de evaluacion (ni MTEB, ni STS, ni ninguna otra), y el repositorio no registra descargas ni validaciones de la comunidad.
+Recuperacion sobre las 2856 entradas del catalogo GHO. Cuanto mas alto, mejor.
+
+| Conjunto | Modelo | R@1 | R@5 | R@10 |
+|---|---|---|---|---|
+| Test sintetico reservado | base (all-MiniLM-L6-v2) | 0.3023 | 0.5654 | 0.6561 |
+| Test sintetico reservado | ajuste fino (alpha=1) | 0.3495 | 0.6332 | 0.7346 |
+| Test sintetico reservado | IndicatorFinder (alpha=0.5) | 0.3612 | 0.6435 | 0.7495 |
+
+La ganancia en R@1 es de +0.058 con intervalo de confianza al 95% de [+0.040, +0.076] (bootstrap emparejado por indicadores).
+
+| Conjunto | Modelo | hit@1 | hit@3 | hit@5 |
+|---|---|---|---|---|
+| Mitad de test escrita a mano (34 consultas) | base (all-MiniLM-L6-v2) | 0.853 | 0.941 | 0.971 |
+| Mitad de test escrita a mano | ajuste fino (alpha=1) | 0.824 | 0.971 | 0.971 |
+| Mitad de test escrita a mano | IndicatorFinder (alpha=0.5) | 0.882 | 1.000 | 1.000 |
+
+La diferencia en hit@1 frente al base es de +0.029 con intervalo de confianza al 95% de [-0.059, +0.118]; al incluir el cero, no se puede establecer una mejora en top-1 sobre consultas humanas con este conjunto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (22,7 M de parametros, ~91 MB de pesos); en fp16 ~45 MB. El cuello de botella es el tamano de lote y la longitud de secuencia, no el modelo.
-- GPU recomendadas: cualquier GPU moderna sirve; una RTX 3060, RTX 4090, T4, L4, A10G o A100 pueden ejecutarlo con lotes grandes sin problema.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU con throughput aceptable para volumenes moderados.
-- Opciones de despliegue: `sentence-transformers` (nativo), `text-embeddings-inference` (tag del repositorio), Hugging Face Inference Endpoints (`endpoints_compatible`), y exportacion a ONNX u otras runtimes via `optimum`. No se documenta soporte nativo de llama.cpp/Ollama (no aplica a un encoder de este tipo).
-- Latencia y throughput: no disponibles en la informacion proporcionada. Por el tamano del modelo, se espera un throughput alto en GPU (miles de frases por segundo con lotes grandes), pero no hay cifras publicadas que lo confirmen.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa (22,7 millones de parametros, repositorio de 0,2 GB); en la practica cabe holgadamente en cualquier GPU.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU con latencia aceptable para busquedas individuales. Cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) es mas que suficiente para servir lotes.
+- Cabe en GPU consumer: si, en practicamente todas, incluidos portatiles con grafica integrada.
+- Opciones de despliegue: sentence-transformers, text-embeddings-inference (declarado compatible), endpoints de Hugging Face, integracion en bases vectoriales (FAISS, Qdrant, pgvector) para la busqueda por similitud.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por el tamano del modelo, se espera un coste de codificacion muy bajo por consulta, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimension de salida | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SallySims/indicatorfinder-gho-minilm | 22,7 M | 256 tokens | 384 | no disponible | Hugging Face |
-| sentence-transformers/all-MiniLM-L6-v2 (base) | 22,7 M | 256 tokens | 384 | Apache-2.0 (segun el modelo base original) | Hugging Face, ampliamente usado |
-| sentence-transformers/all-MiniLM-L12-v2 | ~33 M | 256 tokens | 384 | Apache-2.0 | Hugging Face |
-| sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 | ~118 M | 128 tokens | 384 | Apache-2.0 | Hugging Face |
+| IndicatorFinder (IndFin) | 22,7 M | no disponible | Embeddings especializados en indicadores GHO | CC BY-NC-SA 3.0 | Hugging Face |
+| sentence-transformers/all-MiniLM-L6-v2 | 22,7 M | no disponible | Embeddings generales | Apache 2.0 | Hugging Face |
+| Modelos de embeddings multilingues de sentence-transformers | no disponible | no disponible | Embeddings generales multilingues | variable segun modelo | Hugging Face |
 
-La comparativa se limita a la familia MiniLM porque no se dispone de datos de rendimiento del modelo afinado. Frente al modelo base, la diferencia es el dominio: el afinado esta especializado en indicadores de salud global, mientras que el base es generico. Frente a variantes multilingues, este modelo no declara soporte de idiomas, por lo que no es sustituible directamente en escenarios no ingleses sin validacion.
+Frente al modelo base, IndicatorFinder mejora la recuperacion en el dominio GHO a costa de una licencia mas restrictiva (no comercial) y de un alcance muy acotado. Frente a embeddings multilingues genericos, ofrece mejor precision en su dominio pero carece de cobertura en otros idiomas y de capacidades fuera de la busqueda de indicadores. No se dispone de datos de benchmark comparativos con otros modelos especializados en salud publica.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir uso comercial permitido; es necesario contactar con el autor o verificar la licencia del modelo base antes de desplegarlo en produccion.
-- Idiomas no declarados: los ejemplos y el dataset estan en ingles; el rendimiento en castellano u otros idiomas es desconocido y probablemente degradado.
-- Ventana de contexto de solo 256 tokens: no apta para documentos largos; solo frases o parrafos muy cortos.
-- Sesgos conocidos: no documentados; al derivar de MiniLM, hereda los sesgos del corpus original de entrenamiento del modelo base, no evaluados aqui.
-- Riesgo de alucinacion: no aplica en sentido generativo (no produce texto), pero si puede producir emparejamientos erroneos por similitud espuria en dominios fuera de los indicadores sanitarios.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de mejora frente al modelo base en la tarea objetivo; se recomienda evaluar con un conjunto propio antes de adoptarlo.
-- Repositorio con cero descargas y cero likes: sin validacion de la comunidad; la fecha de creacion (noviembre de 2026) sugiere un modelo muy reciente y sin rodaje.
-- Especializacion estrecha: fuera del dominio de indicadores GHO, su ventaja frente a un modelo de embeddings generico es incierta.
+- Solo ingles: no procesa consultas en castellano ni en otros idiomas.
+- Cubre unicamente nombres de indicadores, sin definiciones ni metadatos adicionales, y sobre una unica instantanea del catalogo GHO, que puede quedar desactualizada.
+- Las consultas de entrenamiento fueron generadas por un modelo pequeno (`Qwen2.5-3B-Instruct`) y pueden no reflejar como buscan realmente los investigadores.
+- El test escrito a mano es muy reducido (34 consultas), redactado con asistencia de IA y no validado de forma independiente; diferencias de una o dos consultas no son significativas.
+- Puede devolver indicadores relacionados pero no equivalentes: por ejemplo, para "adult smoking rates" aparece en el top tres un indicador de metadatos de encuesta sobre tabaco sin humo.
+- Los resultados varian entre ejecuciones de entrenamiento.
+- Licencia CC BY-NC-SA 3.0: prohibe el uso comercial y exige compartir bajo la misma licencia las obras derivadas.
+- No debe usarse para decisiones clinicas; no contiene ni predice datos de salud.
+- Riesgo de alucinacion en el sentido de recuperar indicadores plausibles pero incorrectos; requiere validacion humana en contextos criticos.
+- Antes de reutilizar los nombres de indicadores, conviene comprobar los terminos de uso vigentes de la OMS.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SallySims/indicatorfinder-gho-minilm
+- Modelo en Hugging Face: https://huggingface.co/SallySims/indicatorfinder-gho-minilm
+- Dataset de pares de entrenamiento: https://huggingface.co/datasets/SallySims/indfin-gho-pairs
 - Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
-- Documentacion de Sentence Transformers: https://sbert.net
-- Repositorio de Sentence Transformers en GitHub: https://github.com/huggingface/sentence-transformers
-- Modelos Sentence Transformers en Hugging Face: https://huggingface.co/models?library=sentence-transformers
-- Paper de Sentence-BERT (arXiv:1908.10084): https://arxiv.org/abs/1908.10084
-- Paper de SimCSE / aprendizaje contrastivo de frases (arXiv:1807.03748): https://arxiv.org/abs/1807.03748
+- Modelo generador de consultas: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
+- API OData del Global Health Observatory de la OMS: https://www.who.int/data/gho

@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 127,
+  "downloads_30d": 130,
   "trending_score": 0,
   "parameters": 300176768,
   "parameters_human": "300.2M",
@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "- ZEUS - Studierendenportal der Universität Konstanz",
-      "url": "https://zeus.uni-konstanz.de/hioserver/rds?state=user&type=0",
-      "snippet": "Willkommen bei ZEuS! ZEuS ist das Zentrale Einschreibe- und Studierendenportal der Universität Konstanz."
-    },
-    {
-      "title": "Vorlesungsverzeichnis anzeigen - ZEUS - Studierendenportal der ...",
-      "url": "https://zeus.uni-konstanz.de/hioserver/pages/cm/exa/coursecatalog/showCourseCatalog.xhtml?_flowId=showCourseCatalog-flow&_flowExecutionKey=e1s1",
-      "snippet": "Sie sind hier: Startseite Lehrangebot Vorlesungsverzeichnis anzeigen Vorlesungsverzeichnis anzeigen"
-    },
-    {
-      "title": "Veranstaltungen suchen - ZEUS - Studierendenportal der Universität …",
-      "url": "https://zeus.uni-konstanz.de/hioserver/pages/startFlow.xhtml?_flowId=searchCourseNonStaff-flow&_flowExecutionKey=e1s1",
-      "snippet": "Mehrfachsuche für: Nummer, Semesterunabhängiger Titel, Semesterabhängiger Titel, Dozent*in (verantwortlich), Dozent*in …"
-    },
-    {
-      "title": "ZEuS Portal Uni Konstanz",
-      "url": "https://zeus.uni-konstanz.de/hioserver/pages/cs/sys/portal/dashboardSubMenu.faces",
-      "snippet": "ZEuS Portal Uni Konstanz Impressum"
-    },
-    {
-      "title": "Registrierung - ZEUS - Studierendenportal der Universität Konstanz",
-      "url": "https://zeus.uni-konstanz.de/hioserver/pages/psv/selbstregistrierung/pub/selbstregistrierung.xhtml?_flowId=selfRegistrationRegister-flow&_flowExecutionKey=e1s1",
-      "snippet": "Sind Sie bereits an der Universität Konstanz eingeschrieben? Melden Sie sich direkt mit Ihrem Studierenden-Account an. Unter dem …"
-    }
-  ]
+  "sources": []
 }

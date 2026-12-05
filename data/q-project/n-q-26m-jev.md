@@ -2,123 +2,123 @@
 
 ## Resumen
 
-N-Q-26M-JEV es un modelo de decisión ultracompacto desarrollado por q-project, derivado de su modelo conversacional N-Q-26M-Chat. En lugar de generar texto, el modelo lee un estado (texto arbitrario), una pregunta y una lista de opciones, y devuelve una distribución de probabilidad calibrada sobre esas opciones en una sola pasada hacia delante. Ofrece tres primitivas: `choice` (elección entre opciones), `score` (nivel en una escala ordenada de 2 a 10 niveles) y `noul` (probabilidad de sí/no).
+N-Q-26M-JEV es un modelo de decisión de la familia "Jev" desarrollado por q-project, un proyecto de investigación que toma como base el modelo de lenguaje N-Q-26M-Chat (Gated DeltaNet con atención con compuertas, entrenado en ruso e inglés) y le añade una cabeza lineal de decisión. En lugar de generar texto libre, el modelo lee un estado (cualquier texto), una pregunta y una lista de opciones, y devuelve una distribución de probabilidad sobre las opciones en un único pase hacia delante. Ofrece tres primitivas: `choice` (selección entre opciones con distribución y confianza), `score` (nivel en una escala ordenada de 2 a 10 niveles) y `noul` (probabilidad P(sí) para preguntas de sí/no).
 
-Su relevancia reside en la eficiencia extrema: con unos 29,7M de parámetros neuronales más 16,8M de parámetros n-gram (46,45M totales según safetensors), funciona como clasificador rápido y barato para familias de tareas concretas (relevancia de respuestas, clasificación de temas, toxicidad, sentimiento) en ruso e inglés. La model card es explícita en que se trata de una release de investigación: en tareas vistas durante el entrenamiento está bien calibrado, pero ante tipos de preguntas nuevos rinde cerca del azar, por lo que no debe tratarse como un razonador general.
+El modelo resuelve el problema de clasificación rápida y barata con probabilidades calibradas: al entrenarse con log-loss sobre las opciones (una scoring rule propia), las confianzas que emite se corresponden con la precisión real (errores de calibración esperados entre 0,005 y 0,055 en las tareas vistas). Es relevante para desarrolladores que necesitan un clasificador ligero, desplegable en CPU, que sustituya a llamadas a modelos generativos grandes para tareas de enrutado, moderación o evaluación de respuestas.
 
-La arquitectura combina Gated DeltaNet con atención con gating, heredada del modelo base, más una cabeza de decisión lineal. Se mantiene la cabeza del modelo de lenguaje, de modo que el checkpoint puede seguir generando texto. La licencia es Apache 2.0 y los pesos se distribuyen en safetensors con código personalizado (`trust_remote_code=True`).
+El checkpoint conserva la cabeza de lenguaje original, por lo que puede seguir generando texto, pero su propósito principal es la decisión. Con 46,4 millones de parámetros totales (29,7 M del backbone más 16,8 M correspondientes a un componente de n-gramas), es un modelo de investigación con licencia Apache 2.0, no un producto: rinde bien en las familias de tareas con las que fue entrenado y se acerca al azar en tipos de pregunta nunca vistos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Gated DeltaNet + gated attention (híbrido SSM/attention), con cabeza de decisión lineal (nq4, custom code) |
-| Parametros totales | 46.453.084 (29,7M neuronales + 16,8M n-gram según la model card) |
-| Parametros activos | no disponible (no se declara MoE) |
+| Arquitectura | Gated DeltaNet + atención con compuertas (backbone N-Q-26M-Chat) con cabeza lineal de decisión |
+| Parámetros totales | 46.453.084 (29,7 M backbone + 16,8 M n-gramas) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ruso (ru) e inglés (en) |
+| Tipos de cuantización | no disponible (repo en safetensors, 0,3 GB) |
+| Idiomas soportados | ruso (ru), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 0,3 GB, requiere `trust_remote_code=True`) |
+| Formato de pesos | safetensors |
+| Pipeline | text-classification |
+| Modelo base | q-project/N-Q-26M-Chat |
+| Librería | transformers (requiere trust_remote_code) |
+| Descargas / likes | 143 / 3 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune completo de N-Q-26M-Chat (arquitectura híbrida Gated DeltaNet + gated attention, de estilo SSM lineal combinado con atención) al que se añade una cabeza de decisión lineal. La cabeza lee el estado oculto en el token `<R11>` que cierra cada opción, siguiendo el formato de entrada `<bos><USER>estado<EOT><R12>pregunta<R11>opcion_1<R11>...opcion_K<R11>`. Dado que el backbone es causal, en una sola pasada las opciones posteriores ven las anteriores; por ello el modo por defecto `symmetric=True` puntúa también las opciones en orden inverso y promedia, mientras que `symmetric=False` realiza una pasada estrictamente única.
+El backbone es N-Q-26M-Chat, un transformer con Gated DeltaNet y atención con compuertas, orientado a ruso e inglés. Sobre él se añade una cabeza lineal de decisión que lee el estado oculto en el token `<R11>` que cierra cada opción (`NQ4ForDecision.option_logits`). El diseño de entrada es `<bos><USER>state<EOT><R12>question<R11>option_1<R11>…option_K<R11>`. Todas las preguntas sobre un mismo estado se ejecutan como un único lote, y cada pregunta ve solo el estado y a sí misma. En modo simétrico (por defecto) se puntúan además las opciones en orden inverso y se promedian, porque el backbone es causal y un único pase permite que las opciones posteriores vean las anteriores; con `symmetric=False` se hace un pase estrictamente único.
 
-El entrenamiento consiste en un fine-tune completo con log-loss sobre las opciones, una regla de puntuación propia que es lo que mantiene las probabilidades calibradas. Los datasets empleados cubren preferencias y calidad de respuestas (IlyaGusev/saiga_scored, IlyaGusev/saiga_preferences, HuggingFaceH4/ultrafeedback_binarized), inferencia lingüística (facebook/xnli), sentimiento (MonoHime/ru_sentiment_dataset, stanfordnlp/sst2), toxicidad en ruso (s-nlp/ru_paradetox_toxicity) y clasificación de noticias (fancyzhx/ag_news). No se detallan cifras de tokens totales ni uso de RLHF/DPO en la información disponible.
+El entrenamiento consistió en un fine-tune completo de N-Q-26M-Chat más la nueva cabeza, con log-loss sobre las opciones, una scoring rule propia que es lo que mantiene las probabilidades calibradas. Los datos provienen de ocho conjuntos: IlyaGusev/saiga_scored, IlyaGusev/saiga_preferences, HuggingFaceH4/ultrafeedback_binarized, facebook/xnli, MonoHime/ru_sentiment_dataset, stanfordnlp/sst2, s-nlp/ru_paradetox_toxicity y fancyzhx/ag_news. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación de elección (`choice`): dada una pregunta y K opciones, devuelve la opción elegida, la distribución completa y la confianza, en una pasada.
-- Puntuación ordinal (`score`): asigna un nivel en escalas ordenadas de 2 a 10 niveles (por ejemplo, dificultad fácil/medio/difícil), con distribución de probabilidad.
-- Respuesta binaria (`noul`): devuelve P(sí) para preguntas de sí/no, útil para verificar si una respuesta responde a una pregunta.
-- Procesamiento por lotes: todas las preguntas sobre un mismo estado se ejecutan como un único batch, y cada pregunta solo ve el estado y a sí misma.
-- Salidas calibradas: ECE muy bajo (0,005–0,055) en las tareas de entrenamiento, lo que permite usar las probabilidades directamente como umbral de confianza.
-- Generación de texto: se conserva la cabeza del modelo de lenguaje del checkpoint base, por lo que puede seguir usándose como LM pequeño.
-- Clasificación de texto multilingüe limitada a ruso e inglés (temas, sentimiento, toxicidad, inferencia).
-- No soporta (según la propia model card) razonamiento general, conocimiento del mundo ni tareas zero-shot fuera de sus familias de entrenamiento.
+- Clasificación por elección (`choice`): selecciona una opción entre un conjunto y devuelve la distribución completa y la confianza.
+- Puntuación ordinal (`score`): asigna un nivel en una escala ordenada de 2 a 10 niveles (por ejemplo, dificultad easy/medium/hard o calidad bad/okay/excellent).
+- Decisión binaria (`noul`): devuelve P(sí) para preguntas de sí/no, con etiquetas personalizables.
+- Probabilidades calibradas en las tareas entrenadas (ECE de 0,005 a 0,055).
+- Evaluación de respuestas: detecta si una respuesta contesta a la pregunta (98,2% de precisión) y elige la mejor entre varias (99,0% con 4 opciones).
+- Clasificación de temática de noticias (AG News, 88,8%) y de temática de peticiones (24 temas, 81,1% con 6 ofrecidos).
+- Moderación de toxicidad en ruso (80,0%) y análisis de sentimiento en ruso e inglés (78,1%).
+- Inferencia de relación textual (entailment/neutral/contradiction) en ruso e inglés (64,5%).
+- Comparación de pares de respuestas (68,7%).
+- Conserva la cabeza de lenguaje: puede generar texto, aunque no es su función principal.
+- No soporta tool calling, agentes, visión ni audio según la información disponible.
 
 ## Casos de uso
 
-- Filtrado de calidad en pipelines RAG o de chat: con `noul` se puede verificar en una pasada (P(sí) de 0,988 frente a 0,014 en los ejemplos de la model card) si una respuesta candidata responde realmente a la pregunta del usuario, descartando respuestas irrelevantes antes de mostrarlas.
-- Enrutado de peticiones en sistemas multiagente: la primitiva `choice` permite clasificar la intención de una petición entre hasta 6 temas ofrecidos (81,1% de precisión en 24 temas reales) y dirigirla al agente o modelo adecuado, con un coste computacional mínimo.
-- Estimación de dificultad para orquestadores: con `score` se puede etiquetar una petición como fácil/medio/difícil y decidir si resolverla localmente con un modelo pequeño o escalarla a un modelo mayor (precisión del 69,4%, con cuidado al interpretar).
-- Moderación de contenido en ruso: detección de toxicidad binaria con 80% de precisión y ECE de 0,052, adecuada como primer filtro barato antes de un moderador más pesado.
-- Análisis de sentimiento multilingüe: clasificación en ruso (3 clases) e inglés (2 clases) con 78,1% de precisión, útil para monitorización de reseñas o feedback de usuarios, aunque con fallos documentados en quejas complejas.
-- Clasificación de noticias: 88,8% de precisión en AG News (4 clases), aplicable a categorización automática de titulares o feeds.
-- Selección de la mejor respuesta entre candidatas: identificar cuál de 4 respuestas responde a la pregunta (99,0% de precisión), útil en reranking ligero de candidatos generados por un modelo mayor.
-- Evaluación automática de calidad de respuestas: etiquetado malo/aceptable/excelente (56,6% de precisión, cerca del azar), solo recomendable como señal auxiliar y no como veredicto final.
+- Enrutado de peticiones en un asistente: el modelo clasifica la temática de cada consulta entrante (coding, math, writing, etc.) en un pase y con confianza calibrada, lo que permite dirigirla al pipeline o al modelo especializado adecuado sin coste de generación.
+- Filtro de calidad de respuestas generadas: con la primitiva `noul` se comprueba si una respuesta contesta realmente a la pregunta del usuario (98,2% de precisión), descartando salidas irrelevantes antes de mostrarlas.
+- Selección de mejor respuesta (best-of-N): dado un conjunto de candidatos, el modelo elige el que mejor responde en un solo pase, útil para reordenar salidas de un generador o de un sistema de retrieval.
+- Moderación de toxicidad en ruso: clasificación binaria de toxicidad (80,0%) integrable en pipelines de comentarios o foros, con la ventaja de que las probabilidades permiten fijar umbrales ajustados.
+- Análisis de sentimiento multilingüe ru/en: clasificación en 2-3 clases para monitorización de opiniones o atención al cliente, con la advertencia de que los datos rusos son ruidosos.
+- Etiquetado de dificultad para enrutado de coste: la primitiva `score` asigna dificultad easy/medium/hard a una petición, lo que permite decidir si se resuelve con un modelo pequeño o se deriva a uno mayor.
+- Clasificación de noticias por temática: integrable en agregadores o sistemas de recomendación con 88,8% de precisión en AG News.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en splits de test reservados, en modo simétrico. ECE = expected calibration error (0 = confianza idéntica a precisión).
+Resultados en particiones de test reservadas, modo simétrico. ECE = error de calibración esperado (0 = la confianza coincide con la precisión).
 
 | Tarea | Opciones | Precisión | ECE | Azar / mayoría |
 |---|---|---|---|---|
-| ¿Responde esta réplica a la pregunta? (sí/no) | 2 | 98,2% | 0,010 | 50% |
-| ¿Cuál de 4 réplicas responde a la pregunta? | 4 | 99,0% | 0,005 | 25% |
-| Tema de noticia (AG News) | 4 | 88,8% | 0,017 | 25% |
-| Tema de la petición (24 temas, 6 ofrecidos) | 6 | 81,1% | 0,029 | 17% |
+| ¿Responde la respuesta a la pregunta? (sí/no) | 2 | 98,2% | 0,010 | 50% |
+| ¿Cuál de 4 respuestas contesta? | 4 | 99,0% | 0,005 | 25% |
+| Temática de noticias (AG News) | 4 | 88,8% | 0,017 | 25% |
+| Temática de petición (24 temas, 6 ofrecidos) | 6 | 81,1% | 0,029 | 17% |
 | Toxicidad, ruso (sí/no) | 2 | 80,0% | 0,052 | 50% |
 | Sentimiento (RU 3 clases + EN 2 clases) | 2–3 | 78,1% | 0,033 | ~40% |
-| Dificultad de la petición fácil/medio/difícil | 3 | 69,4% | 0,028 | 63% (siempre "medio") |
+| Dificultad de petición easy/medium/hard | 3 | 69,4% | 0,028 | 63% (siempre "medium") |
 | ¿Cuál de dos respuestas es mejor? | 2 | 68,7% | 0,055 | 50% |
-| Entailment / neutral / contradicción (XNLI RU+EN) | 3 | 64,5% | 0,026 | 33% |
-| Calidad de respuesta malo/aceptable/excelente | 3 | 56,6% | 0,042 | 33% |
+| Entailment/neutral/contradiction (XNLI RU+EN) | 3 | 64,5% | 0,026 | 33% |
+| Calidad de respuesta bad/okay/excellent | 3 | 56,6% | 0,042 | 33% |
 
-Tareas zero-shot nunca vistas en entrenamiento:
+Tipos de tarea nunca vistos en entrenamiento (zero-shot):
 
 | Tarea | Opciones | Precisión | Azar |
 |---|---|---|---|
-| Emociones (EN, dair-ai/emotion) | 6 | 29,9% | 17% (clase mayoritaria 35%) |
+| Emoción (EN, dair-ai/emotion) | 6 | 29,9% | 17% (clase mayoritaria 35%) |
 | ruOpenBookQA (MERA) | 4 | 26,3% | 25% |
 | PARus, causa/efecto (MERA) | 2 | 49,0% | 50% |
 
-No hay comparativas publicadas frente a otros modelos (BERT, DeBERTa, etc.) en la información disponible.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 46,45M de parámetros en fp32 el modelo ocupa del orden de 0,2 GB, y el repo completo pesa 0,3 GB, por lo que funciona con holgura en CPU y en cualquier GPU moderna.
-- GPU recomendadas: ninguna en particular; cualquier GPU de consumo (incluso integradas o GTX 1050) es suficiente. No se requieren A100 ni H100.
-- Consumer GPU: cabe sin problema en cualquier GPU de consumo; también es plenamente viable inferencia en CPU dado el tamaño.
-- Opciones de despliegue: integración directa con `transformers` vía `AutoModel`/`AutoTokenizer` con `trust_remote_code=True` (no se mencionan soporte explícito de vLLM, llama.cpp, Ollama o TGI; el código personalizado y la arquitectura nq4 hacen probable que solo funcione con transformers).
-- Latencia y throughput: no disponibles como cifras publicadas; el diseño de decisión en una sola pasada (o dos con modo simétrico) y el tamaño de 26M apuntan a latencias de milisegundos, pero no hay mediciones oficiales.
+- VRAM estimada para inferencia: el repo pesa 0,3 GB en safetensors; con 46,4 M de parámetros la inferencia en fp32 requiere aproximadamente 0,2 GB de pesos, por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: cualquier GPU moderna sirve; no requiere A100 ni H100. Una RTX 4090 o incluso una GPU integrada es suficiente.
+- Cabe en consumer GPU: sí, en todas (RTX 3060, 4060, 4090, etc.) y en CPU.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (requerido por la arquitectura personalizada). No se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada; por tamaño, la inferencia es de milisegundos en GPU y de decenas de milisegundos en CPU, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| N-Q-26M-JEV (este modelo) | 46,45M (29,7M + 16,8M n-gram) | Decisión/calificación calibrada (choice/score/sí-no) | no disponible | Apache 2.0 | RU+EN, salida probabilística en una pasada |
-| N-Q-26M-Chat (modelo base) | ~26M-class | Generación de texto conversacional | no disponible | no disponible | Mismo backbone, sin cabeza de decisión |
-| BERT-base | 110M | Clasificación de texto general | 512 tokens | Apache 2.0 | Requiere fine-tune por tarea y cabeza específica; sin calibración garantizada |
-| DeBERTa-v3-xsmall | 22M (70M con embeddings) | Clasificación de texto general | 512 tokens | MIT | Tamaño comparable, pero orientado a clasificación estándar, no a decisiones con opciones dinámicas |
+| N-Q-26M-JEV | 46,4 M | no disponible | Decisión (choice/score/sí-no) sobre backbone Gated DeltaNet | Apache 2.0 | Hugging Face |
+| N-Q-26M-Chat (base) | 29,7 M | no disponible | Generación de texto ru/en | Apache 2.0 | Hugging Face |
+| Jev de TypeSafe AI (referencia conceptual) | no disponible | no disponible | Decisión en un pase | no disponible | no disponible |
 
-No hay datos de rendimiento comparativo directo publicados; la comparación es cualitativa por categoría de tamaño y tarea.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que no es posible una comparación cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Falta de generalización: la propia model card advierte de que en tipos de preguntas nuevos el modelo rinde cerca del azar (29,9% en emociones, 26,3% en ruOpenBookQA, 49,0% en PARus). Es un clasificador para las familias de tareas entrenadas, no un razonador general.
-- Riesgo de alucinación: aplicable solo en modo generación (conserva la cabeza LM); como clasificador no genera texto, pero sus probabilidades solo son fiables dentro de las tareas de entrenamiento.
-- Datos de sentimiento ruidosos: fallo documentado en el que una queja claramente negativa ("Доставили не тот размер...") se clasifica como neutral (0,59) frente a negativa (0,36), por el ruido del dataset de sentimiento ruso.
-- Tareas de conocimiento y razonamiento fuera de alcance: OpenBookQA y PARus quedan cerca del azar a este tamaño de modelo.
-- Tarea de dificultad poco fiable: 69,4% de precisión frente a un 63% de la heurística "siempre medio", por lo que aporta poco valor real en ese uso.
-- Sesgos: no documentados explícitamente, pero los datasets de entrenamiento (ultrafeedback, saiga, datasets de toxicidad y sentimiento) pueden arrastrar sus sesgos conocidos hacia contenido en inglés y patrones lingüísticos concretos.
-- Idiomas: limitado a ruso e inglés; no hay soporte declarado para castellano u otras lenguas.
-- Código personalizado: requiere `trust_remote_code=True`, lo que implica ejecutar código del autor del repo; conviene revisarlo antes de usar en producción.
-- Licencia: Apache 2.0, sin restricciones para uso comercial.
-- Es una release de investigación, no un producto, según el propio autor.
+- Modelo de investigación, no un producto: rinde bien en las familias de tareas entrenadas y se acerca al azar en tipos de pregunta nuevos (emoción 29,9% frente a 17% de azar; OpenBookQA 26,3% frente a 25%).
+- No es un razonador general: las preguntas que requieren conocimiento del mundo o razonamiento (OpenBookQA, PARus) quedan fuera de su alcance a este tamaño.
+- Datos de sentimiento en ruso ruidosos: el ejemplo de la model card clasifica una queja clara como neutral (0,59) en lugar de negativa (0,36).
+- Riesgo de alucinación en la cabeza de lenguaje conservada: aunque puede generar texto, no es su función principal y no debe usarse como generador de propósito general.
+- Calibración limitada a las tareas vistas: las probabilidades son fiables en las familias entrenadas, pero no hay garantía fuera de ellas.
+- Idiomas: solo ruso e inglés; no se ha validado en castellano.
+- Licencia Apache 2.0: permite uso comercial, pero el autor advierte explícitamente de que es una release de investigación.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; conviene revisarlo antes de desplegar en producción.
+- Longitud de contexto no documentada: no se puede garantizar el comportamiento con estados largos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/q-project/N-Q-26M-JEV
 - Modelo base: https://huggingface.co/q-project/N-Q-26M-Chat
-- Datasets de entrenamiento:
-  - https://huggingface.co/datasets/IlyaGusev/saiga_scored
-  - https://huggingface.co/datasets/IlyaGusev/saiga_preferences
-  - https://huggingface.co/datasets/HuggingFaceH4/ultrafeedback_binarized
-  - https://huggingface.co/datasets/facebook/xnli
-  - https://huggingface.co/datasets/MonoHime/ru_sentiment_dataset
-  - https://huggingface.co/datasets/stanfordnlp/sst2
-  - https://huggingface.co/datasets/s-nlp/ru_paradetox_toxicity
-  - https://huggingface.co/datasets/fancyzhx/ag_news
-- Paper, repositorio de código y demo: no disponibles en la información proporcionada.
+- Dataset saiga_scored: https://huggingface.co/datasets/IlyaGusev/saiga_scored
+- Dataset saiga_preferences: https://huggingface.co/datasets/IlyaGusev/saiga_preferences
+- Dataset ultrafeedback_binarized: https://huggingface.co/datasets/HuggingFaceH4/ultrafeedback_binarized
+- Dataset XNLI: https://huggingface.co/datasets/facebook/xnli
+- Dataset ru_sentiment_dataset: https://huggingface.co/datasets/MonoHime/ru_sentiment_dataset
+- Dataset SST-2: https://huggingface.co/datasets/stanfordnlp/sst2
+- Dataset ru_paradetox_toxicity: https://huggingface.co/datasets/s-nlp/ru_paradetox_toxicity
+- Dataset AG News: https://huggingface.co/datasets/fancyzhx/ag_news

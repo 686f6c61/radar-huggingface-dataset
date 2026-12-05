@@ -2,100 +2,109 @@
 
 ## Resumen
 
-LFM3-1.7B-Humanizer-Pro es un adaptador PEFT (LoRA de rango 64) publicado por el usuario Tdamre sobre el modelo base LiquidAI/LFM3-1.7B-Base. Su proposito concreto es la reescritura de texto en ingles para reducir la probabilidad de que herramientas de deteccion de contenido generado por IA (GPTZero, Pangram) clasifiquen el resultado como artificial. No es un modelo de proposito general: es un ajuste fino orientado a una tarea de edicion de texto muy especifica, distribuido como adaptador y no como pesos completos.
+LFM3-1.7B-Humanizer-Pro es un adaptador LoRA de edicion de texto construido sobre el modelo base LiquidAI/LFM3-1.7B-Base, publicado por el usuario Tdamre en Hugging Face. Su proposito no es la generacion de texto general, sino reescribir pasajes en ingles para que resulten mas "humanos" segun detectores comerciales de texto generado por IA (GPTZero y Pangram), preservando en la medida de lo posible el contenido factual del original. Es, por tanto, una herramienta de "humanizacion" de texto orientada a evadir la deteccion automatica.
 
-El modelo hereda del LFM3-1.7B-Base de Liquid AI la arquitectura y el conocimiento linguistico, y anade un adaptador entrenado sobre pares de preferencia derivados del corpus HIP (Humanization of AI-generated text). El autor reporta que, sobre un conjunto fijo de 25 pasajes y con un decodificador concreto (dos pasadas de generacion, temperatura 1.0, top-p 0.95, semillas fijas 42 y 43), tanto GPTZero como Pangram mostraron una lectura "100% humana" sin cualificaciones en cinco reescrituras generadas, el mismo numero que el modelo padre.
+El sistema no es un unico adaptador, sino una combinacion de tres adaptadores LFM3 entrenados sobre pares de reescritura del dataset HIP, preferencias de desarrollo y un corpus conversacional filtrado. La generacion de borradores se complementa con un selector local que emplea un juez RoBERTa afinado (base Fakespot) para clasificar y elegir entre candidatos. El autor reporta que 41 de 57 pasajes (71,9%) obtuvieron una lectura "100% humana" sin cualificar por parte de ambos detectores en su benchmark interno.
 
-La relevancia actual es doble: por un lado ilustra el estado de la tecnica en "humanizacion" de texto asistida por modelos abiertos; por otro, es un caso de estudio de las limitaciones de este enfoque, ya que el propio autor documenta perdida de fidelidad factual (44 de 85 detalles predeclarados retenidos frente a 47 del padre) y advierte de que los resultados dependen del dominio y del texto de origen, y que las lecturas de detectores no equivalen a una garantia de autoria humana.
+La relevancia de este modelo es doble: por un lado, ilustra tecnicas de adaptacion PEFT de bajo rango con fusion de adaptadores y seleccion por juez local; por otro, plantea cuestiones eticas y de licencia importantes, ya que su objetivo declarado es alterar la clasificacion de detectores comerciales. La retencion factual medida es limitada (22 de 60 hechos prespecificados), lo que condiciona su uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rango 64) sobre transformer LiquidAI/LFM3-1.7B-Base; PEFT |
-| Parametros totales | 1.700 millones (modelo base); el adaptador es un subconjunto de pesos LoRA, tamano de repo 0,2 GB |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del LFM3-1.7B-Base) |
-| Tipos de cuantizacion | no disponible; el adaptador se distribuye en safetensors y se aplica sobre el base sin cuantizar segun el script incluido |
-| Idiomas soportados | ingles (en) |
-| Licencia | LFM Open License v1.0 (adaptador); codigo del editor Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base LiquidAI/LFM3-1.7B-Base |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer LiquidAI/LFM3-1.7B-Base; rango 64 en el adaptador fusionado |
+| Parametros totales | No disponible (el adaptador LoRA; el modelo base tiene 1.700 millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | LFM Open License v1.0 (pesos LFM3); adaptador del clasificador con atribucion Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); repositorio de 1,2 GB |
+| Tamano de entrada | Pasajes en ingles de 100 a 3.500 palabras (UTF-8) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre LFM3-1.7B-Base, un transformer de 1.700 millones de parametros de Liquid AI (los detalles de atencion, capas y contexto no se detallan en la informacion disponible). El ajuste es un LoRA de rango 64 entrenado en dos fases: el modelo padre se entreno sobre 4.096 pares del corpus HIP (Humanization of AI-generated text), y esta continuacion utilizo 256 pares de preferencia emparejados por fuente, con el paso 64 seleccionado sobre un conjunto de validacion separado de 32 pares.
+El modelo es un adaptador LoRA de rango 64 que fusiona tres componentes: un adaptador de referencia humana (entrenado 240 actualizaciones con 35 referencias humanas verificadas al 100% por ambos servicios y 56 pares de preferencia), un adaptador de "voz" previo y la diferencia entre los adaptadores de retroalimentacion y primario. La fusion aplica coeficientes de 0,70, 0,30 y 0,45 respectivamente, y la compresion a rango 64 retuvo el 99,998% de la norma cuadratica de la actualizacion. Se entrena sobre pares de reescritura del dataset HIP y sobre OpenAssistant/oasst1 filtrado.
 
-La innovacion metodologica destacable no esta en la arquitectura sino en el protocolo de evaluacion y decodificacion: el autor fija dos pasadas de generacion, temperatura 1.0, top-p 0.95 y semillas 42 y 43, y publica observaciones por pasaje (evidence.json) para que los resultados sean reproducibles. El repositorio incluye un script de decodificacion (humanize.py) que descarga el modelo base fijado por commit y aplica el adaptador, de modo que la configuracion medida se puede replicar exactamente. No se menciona RLHF, DPO clasico ni decodificacion especulativa; el entrenamiento se basa en pares de preferencia sobre el corpus HIP.
+El pipeline de inferencia combina generacion de borradores completos y variantes alineadas por frases con un selector local. Este selector puntua los candidatos con un juez RoBERTa de tres salidas (base Fakespot, con LoRA de rango 8 en cuatro capas de atencion y una cabeza de prediccion adicional), entrenado primero con 1.024 pares alineados humano/maquina y luego con etiquetas de desarrollo separadas por fuente. El juez tiene coeficiente 0,7 en la puntuacion final, y un candidato adicional debe superar un margen congelado de 0,035 frente al incumbente seleccionado localmente. Los detectores comerciales se consultan solo despues de la seleccion, nunca durante ella.
 
 ## Capacidades
 
-- Reescritura de texto en ingles de 100 a 3.500 palabras por pasaje, orientada a reducir la senal de deteccion de IA.
-- Generacion de texto condicionada por el adaptador, con dos pasadas de decodificacion en la configuracion medida.
-- Edicion de estilo y reformulacion manteniendo (parcialmente) el contenido factual del original.
-- No soporta tool calling ni function calling de forma declarada.
-- No se documentan capacidades de agente, razonamiento multi-paso, vision ni audio.
-- Capacidad multilingue limitada al ingles.
-- No se declara modo "thinking" ni capacidades especiales adicionales.
+- Edicion y reescritura de texto en ingles para reducir la clasificacion como generado por IA.
+- Generacion de borradores completos y variantes alineadas por frases a partir de un pasaje fuente.
+- Seleccion entre multiples candidatos mediante un juez local afinado.
+- Modelado de registro de la fuente (pronombres, tiempo verbal, modalidad, longitud de frase y puntuacion) para adaptar el estilo.
+- Procesamiento de entradas de entre 100 y 3.500 palabras.
+- Ejecucion verificable mediante script `humanize.py` con semilla configurable.
+- No soporta tool calling, agentes, vision ni audio segun la informacion disponible.
+- No es un modelo multilingue: solo ingles.
 
 ## Casos de uso
 
-- Reescritura de borradores propios para publicacion en blogs o boletines: el modelo reformula un texto de 100 a 3.500 palabras en una sola invocacion, util para autores que quieren variar el estilo de un texto que ellos mismos han generado con asistencia de IA.
-- Normalizacion de estilo en corpus de investigacion: util para experimentos controlados sobre deteccion de texto generado, donde se necesita un reescritor reproducible con semillas y parametros fijados.
-- Pruebas de robustez de detectores: generar reescrituras con el script incluido y medir como responden GPTZero, Pangram u otros servicios, documentando las lecturas por pasaje.
-- Edicion de documentacion tecnica en ingles: reformular parrafos de manuales o notas de version manteniendo terminologia, con revision humana obligatoria de cifras y citas.
-- Preparacion de material de formacion o divulgacion: suavizar el registro de textos generados previamente para que resulten mas naturales en contextos no academicos.
-- Estudio de fidelidad factual en reescritura: el propio autor documenta la tasa de retencion de detalles (44 de 85), lo que convierte al modelo en una referencia para medir la tension entre naturalidad y preservacion de hechos.
+- Reescritura de articulos de blog: el modelo toma un borrador de 500 a 2.000 palabras y devuelve una version con estilo mas variado, util para autores que quieren revisar el tono antes de publicar.
+- Adaptacion de textos academicos divulgativos: se puede reformular un resumen para que suene menos mecanico, aunque la perdida factual medida obliga a revision humana posterior.
+- Preprocesado editorial en pipelines de contenido: integrado en un flujo que genera borradores con un LLM y luego los pasa por este editor para homogeneizar el registro.
+- Investigacion sobre deteccion de texto generado: sirve como caso de estudio de tecnicas adversariales y de evaluacion de detectores como GPTZero y Pangram.
+- Pruebas de robustez de clasificadores: util para medir la tasa de falsos negativos de detectores comerciales frente a reescrituras controladas.
+- Generacion de variantes estilisticas para A/B testing editorial: permite producir varias versiones de un mismo pasaje y comparar metricas de lectura.
+- Docencia y divulgacion sobre sesgos de detectores: ejemplifica como un modelo pequeno (1.700 millones) con adaptadores puede alterar clasificaciones sin reentrenar el modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La evaluacion reportada es especifica de la tarea de humanizacion:
+Datos reportados por el autor en su benchmark interno de 57 pasajes (no son benchmarks academicos estandar):
 
-| Metrica | Resultado reportado |
-|---|---|
-| Pasajes evaluados (conjunto fijo) | 25 |
-| Reescrituras con lectura "100% humana" en GPTZero y Pangram (5 generaciones) | 5 (igual que el modelo padre) |
-| Pasajes nuevos dentro del conjunto (6) con doble aprobado conjunto | 2 (padre: 1) |
-| Detalles factuales retenidos (85 predeclarados, revision de 17 salidas) | 44 (padre: 47) |
-| Configuracion de decodificacion | 2 pasadas, temp. 1.0, top-p 0.95, semillas 42 y 43 |
-| Paso de entrenamiento seleccionado | 64 (sobre validacion de 32 pares) |
+| Metrica | Esta version | Version 27 nov |
+|---|---|---|
+| Pasajes con 100% humano en GPTZero y Pangram | 41/57 (71,9%) | 34/57 |
+| Maximo de GPTZero | 44/57 | No disponible |
+| Maximo de Pangram | 48/57 | No disponible |
+| Benchmark historico | 14/25 | 9/25 |
+| Primera comparacion | 15/16 | 14/16 |
+| Confirmacion reservada | 12/16 | 11/16 |
+| Pasajes prospectivos nuevos | 4/12 | 6/12 |
+| Retencion factual (12 pasajes revisados) | 22/60 | 26/60 |
+| Retencion factual (6 pasajes nuevos) | 11/30 | 13/30 |
+| Semillas repetidas (6 pasajes, 2 semillas) | 6/12 | 4/12 |
 
-Estos datos son lecturas de detectores sobre texto generado por el modelo, no una garantia de autoria humana ni una medida de calidad literaria.
+No se han publicado resultados en benchmarks academicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; como referencia, un transformer de 1.700 millones de parametros en fp16 requiere del orden de 3,5-4 GB solo para pesos, mas overhead de activaciones y KV cache.
-- GPU recomendadas: no especificadas por el autor; por tamano, cabe en GPUs consumer con 8 GB o mas (RTX 3060 Ti, RTX 4060, RTX 4070) en fp16, y en GPUs profesionales (A100, H100) para lotes grandes.
-- Cabe en GPU consumer: si, previsiblemente en modelos con 8 GB o mas, aunque el autor no lo confirma.
-- Opciones de despliegue: el repositorio incluye un script Python (humanize.py) con entorno Python 3.12 y CUDA; no se documenta integracion con vLLM, llama.cpp, Ollama ni TGI, y al ser un adaptador PEFT requiere cargar el base con transformers/PEFT.
-- Latencia y throughput: no disponibles.
+- El adaptador LoRA ocupa 1,2 GB en el repositorio; el modelo base LFM3-1.7B anade aproximadamente 3,4 GB en precision FP16.
+- VRAM estimada para inferencia en FP16: en torno a 5-6 GB contando pesos base y adaptador, mas overhead de activaciones y del juez RoBERTa.
+- Cabe en GPU de consumo como RTX 3060 (12 GB), RTX 4070, RTX 4080 y RTX 4090; tambien en A100 y H100 para mayor throughput.
+- Despliegue: el autor proporciona un script Python (`humanize.py`) que requiere entorno CUDA con Python 3.12; no se documenta soporte nativo para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- El primer arranque descarga el modelo base fijado y las dependencias del clasificador local.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-1.7B-Humanizer-Pro | 1,7 B (base) + LoRA r64 | no disponible | Humanizacion de texto en ingles | LFM Open License v1.0 | Hugging Face (adaptador) |
-| LiquidAI/LFM3-1.7B-Base | 1,7 B | no disponible | Modelo base de proposito general | LFM Open License v1.0 | Hugging Face |
-| Modelo padre (Humanizer sobre LFM3-1.7B) | 1,7 B (base) + LoRA | no disponible | Humanizacion de texto en ingles | no disponible | Referenciado en la model card, sin enlace directo |
+| LFM3-1.7B-Humanizer-Pro | 1.700 M (base) + LoRA r64 | No disponible | Humanizacion de texto con juez local | LFM Open License v1.0 | Hugging Face |
+| LFM3-1.7B-Base | 1.700 M | No disponible | Modelo base generalista | LFM Open License v1.0 | Hugging Face |
+| Humanizadores comerciales (Undetectable AI, etc.) | No disponible | No disponible | Servicio cerrado de reescritura | Propietaria | API de pago |
 
-No se dispone de datos de benchmarks comparables con otros humanizadores (por ejemplo, adaptadores sobre Llama o Mistral) en la informacion proporcionada.
+No se dispone de datos publicos de benchmarks comparables entre este adaptador y otras alternativas de humanizacion de codigo abierto en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Perdida de fidelidad factual: el autor reporta 44 de 85 detalles predeclarados retenidos frente a 47 del padre; hay que verificar cifras, citas y atribuciones de acciones antes de usar cualquier edicion.
-- Los resultados dependen del dominio y del texto de origen; las lecturas de detectores no son estables entre servicios ni entre pasajes.
-- Las lecturas "100% humana" son observaciones de GPTZero y Pangram sobre texto generado por el modelo, no una certificacion de autoria humana; el uso del modelo para eludir controles de integridad academica o editorial puede infringir normas institucionales.
-- Solo ingles; no se documenta soporte multilingue.
-- Licencia LFM Open License v1.0: revisar condiciones antes de uso comercial; el codigo del editor es Apache 2.0 pero el adaptador no.
-- Requiere el modelo base fijado por commit concreto; cambios en el base pueden alterar el comportamiento medido.
-- No se documentan sesgos especificos, pero al heredar el base y entrenarse sobre un corpus limitado (4.096 pares + 256 de preferencia) puede reproducir sesgos de estilo y de dominio del corpus HIP.
-- Riesgo de alucinacion en la reescritura: al reformular, el modelo puede introducir o eliminar matices; se recomienda revision humana en produccion.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validacion independiente de la comunidad.
+- Retencion factual limitada: solo 22 de 60 hechos prespecificados se conservan en 12 pasajes revisados; el propio autor documenta un fallo factual en el ejemplo "choir rewrite", donde la salida se contradice sobre el numero de grabaciones y ensayos.
+- El objetivo declarado es alterar la clasificacion de detectores comerciales; su uso puede contravenir las condiciones de servicio de plataformas que prohiben evadir la deteccion de contenido generado por IA.
+- Solo funciona en ingles; no hay soporte multilingue.
+- La licencia LFM Open License v1.0 puede imponer restricciones al uso comercial; es necesario revisar el texto completo antes de desplegar en produccion.
+- El adaptador del clasificador lleva atribucion Apache 2.0 y requiere conservar los avisos correspondientes.
+- El sistema depende de servicios externos (GPTZero, Pangram) solo para evaluacion, no en inferencia; no obstante, los resultados reportados son mediciones puntuales y pueden no reproducirse con cambios en los detectores.
+- Riesgo de alucinacion y de alteracion de matices (propiedad, temporalidad, incertidumbre) incluso cuando ambos detectores devuelven 100%.
+- No se documentan sesgos especificos, pero al entrenarse sobre HIP y oasst1 en ingles puede heredar sesgos de esos corpus.
+- Requiere revision humana obligatoria en cualquier flujo editorial o academico.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Tdamre/LFM3-1.7B-Humanizer-Pro
-- Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B-Base/tree/7bca5038823c0d0f14efe06439109354a10e014c
-- Dataset de entrenamiento y evaluacion: https://huggingface.co/datasets/YixuanEvenXu/HIP-training-and-evaluation-data/tree/b574d982f6fabda9dec95dcb62dec3723ab685f5
-- Paper HIP: https://arxiv.org/abs/2605.19516
-- Evidencia por pasaje: evidence.json (incluido en el repositorio)
-- Codigo del editor (Apache 2.0): humanize.py, requirements.txt, LICENSE, CODE-LICENSE y NOTICE en el repositorio
+- Modelo en Hugging Face: https://huggingface.co/Tdamre/LFM3-1.7B-Humanizer-Pro
+- Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B-Base
+- Revision de procedencia del modelo de partida: https://huggingface.co/Tdamre/LFM3-1.7B-Humanizer-Pro/tree/2cde52c70bd4e10d48cd66048828facb92560db5
+- Alternativa de 40 pasadas: https://huggingface.co/Tdamre/LFM3-1.7B-Humanizer-Pro/tree/a3809541d212ac7ee56314cbf009536870d59125
+- Clasificador base Fakespot: https://huggingface.co/fakespot-ai/roberta-base-ai-text-detection-v1/tree/f9cdb14d1f8b105f597d80fa7b56f20c6ea0e9db
+- Dataset HIP: https://huggingface.co/datasets/YixuanEvenXu/HIP-training-and-evaluation-data
+- Dataset OpenAssistant oasst1: https://huggingface.co/datasets/OpenAssistant/oasst1

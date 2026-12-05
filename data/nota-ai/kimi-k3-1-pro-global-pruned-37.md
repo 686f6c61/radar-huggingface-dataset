@@ -2,105 +2,100 @@
 
 ## Resumen
 
-Kimi-K3.1-Pro-Global-Pruned-37 es una versión comprimida del modelo multimodal MoE Kimi-K3.1-Pro de Moonshot AI, publicada por Nota AI (nota-ai) en Hugging Face. La intervención consiste en una poda no uniforme de expertos enrutados: se elimina el 37,5 % de los expertos, pasando de 82.432 a 51.520 expertos repartidos entre capas (536–616 por capa, manteniendo los 896 completos en las dos primeras y dos últimas capas MoE; la capa 0 es densa). El objetivo es reducir el checkpoint de 1.454 GiB a 948 GiB para que quepa en 8×NVIDIA B200 con TP8, algo que el checkpoint original MXFP4 no consigue.
+Kimi-K3.1-Pro-Global-Pruned-37 es una versión comprimida del modelo multimodal moonshotai/Kimi-K3.1-Pro, desarrollada por Nota Inc. (nota-ai). La intervención consiste en una poda no uniforme de expertos enrutados: se elimina el 37,5% de los expertos enrutados del backbone MoE, pasando de 82.432 a 51.520 expertos globales, lo que reduce el checkpoint de 1.454 GiB a 948 GiB. El objetivo es hacer viable el despliegue del modelo original en configuraciones de 8 x NVIDIA B200 con tensor parallelism, algo imposible con el checkpoint original en MXFP4.
 
-El modelo conserva la arquitectura MoE y el codificador de visión del original, con 1.758.860.943.936 parámetros totales según los safetensors del repositorio, y soporta un contexto de hasta 1.048.576 tokens con KV cache en FP8 y decodificación especulativa DSpark. Está empaquetado con compressed-tensors en 8 bits y requiere transformers con código personalizado (`trust-remote-code`).
+El modelo conserva la arquitectura multimodal (pipeline image-text-to-text), el contexto de hasta 1.048.576 tokens y el soporte de decodificación especulativa DSpark del modelo base. Está pensado para equipos que necesitan servir un modelo de razonamiento de escala frontera con capacidades de visión y tool calling en hardware B200, aceptando una degradación mínima en benchmarks de conocimiento (por ejemplo, -0,77 puntos en GPQA-Diamond).
 
-Es relevante porque demuestra que la poda estructurada de expertos permite servir un modelo frontera de escala masiva en hardware más asequible (8×B200 en lugar de 8×B300), con una degradación mínima observada en GPQA-Diamond (-0,77 puntos). No obstante, su licencia restrictiva, el gate de acceso y el compromiso de notificación para usos comerciales o de hardware condicionan fuertemente su adopción en producción.
+La relevancia actual radica en que demuestra una vía práctica de compresión selectiva de MoE masivos: en lugar de cuantizar agresivamente, se eliminan expertos redundantes preservando las capas críticas (primeras y últimas MoE conservan los 896 expertos, la capa 0 permanece densa). El resultado es un modelo servible con vLLM sobre 8 B200 con caché KV FP8 de 1.415.974 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text), con codificador de visión; capa 0 densa |
-| Parametros totales | 1.758.860.943.936 (1,76 B) |
+| Arquitectura | Transformer MoE multimodal (image-text-to-text) con poda de expertos, base kimi_k31 |
+| Parametros totales | 1.758.860.943.936 (~1,76 B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (1M) con KV cache FP8 |
-| Tipos de cuantizacion | Checkpoint en 8 bits (compressed-tensors); KV cache FP8; el original era MXFP4 |
-| Idiomas soportados | no disponible (la model card reporta evaluaciones en inglés y coreano) |
-| Licencia | Kimi K3.1-Pro License (`license: other`, `license_name: kimi-k3.1-pro`) |
-| Formato de pesos | safetensors (repo de 1018,4 GB), compatible con transformers y vLLM |
+| Longitud de contexto | 1.048.576 tokens (1M) |
+| Tipos de cuantizacion | 8-bit (tag compressed-tensors); checkpoint servido en FP8 KV cache; base original en MXFP4 |
+| Idiomas soportados | no disponible (evaluado en inglés y coreano) |
+| Licencia | kimi-k3.1-pro (other), con compromiso de notificación a Nota Inc. |
+| Formato de pesos | safetensors (fastsafetensors para carga), compressed-tensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Kimi-K3.1-Pro es un transformer con mezcla de expertos (MoE) y capacidad multimodal (pipeline `image-text-to-text`), con una capa inicial densa y capas MoE posteriores que en el original contienen 896 expertos por capa. Nota AI aplica una poda global no uniforme de expertos enrutados: elimina el 37,5 % de los expertos (82.432 → 51.520), dejando entre 536 y 616 expertos por capa, pero preservando los 896 completos en las dos primeras y las dos últimas capas MoE. Los identificadores de expertos conservados se publican en `pruning_info.json` y el número de expertos por capa en `text_config.num_experts_per_layer` del `config.json`.
+El modelo parte de moonshotai/Kimi-K3.1-Pro, un transformer con mezcla de expertos (MoE) y codificador de visión. Nota Inc. aplica una poda global no uniforme de expertos enrutados: los 82.432 expertos originales se reducen a 51.520, con entre 536 y 616 expertos por capa. Las dos primeras y las dos últimas capas MoE conservan la totalidad de sus 896 expertos, y la capa 0 se mantiene densa, preservando la capacidad de representación en los extremos de la red. Los identificadores de expertos conservados se documentan en `pruning_info.json` y el número por capa en `text_config.num_experts_per_layer` del `config.json`.
 
-No se detallan en la información disponible los datos de entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF/DPO) ni si hubo reentrenamiento posterior a la poda. La innovación técnica principal de esta variante es la propia poda global de expertos combinada con el empaquetado en 8 bits, que reduce el checkpoint en 506 GiB y permite habilitar decodificación especulativa (DSpark, con `Inferact/Kimi-K3.1-Pro-DSpark-preview` y 5 tokens especulativos) junto con el codificador de visión en 8×B200. La model card indica que esta variante no soporta el balanceo de carga de expertos paralelos (EPLB) ni la ruta de decodificación `latency_specialized`.
+No se especifican en la información disponible los datos de entrenamiento originales (número de tokens, composición del dataset, uso de RLHF/DPO). La innovación técnica destacable es la propia metodología de poda selectiva combinada con decodificación especulativa DSpark (modelo borrador Inferact/Kimi-K3.1-Pro-DSpark-preview, 5 tokens especulativos, muestreo probabilístico) y caché KV en FP8, que permiten servir 1M de contexto en 8 x B200. El checkpoint no soporta expert parallel load balancing (EPLB) ni la ruta de decodificación `latency_specialized`.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con modo de razonamiento (`reasoning-parser kimi_k3`) y esfuerzo de razonamiento configurable (máximo en las evaluaciones).
-- Razonamiento matemático y científico de alto nivel: AIME 2026 (96,67) y GPQA-Diamond (93,43).
-- Generación y razonamiento sobre código: LiveCodeBench v6 (92,37).
-- Seguimiento de instrucciones: IFEval (95,22) e IFBench (76,51).
-- Capacidades multimodales de imagen a texto: el codificador de visión se mantiene habilitado en el despliegue recomendado.
-- Soporte de tool calling / function calling nativo en vLLM (`--enable-auto-tool-choice`, `--tool-call-parser kimi_k3`).
-- Capacidades multilingües parcialmente evidenciadas: evaluaciones en coreano (BenchMAX IFEval-ko 94,24, KoBALT 75,43, CLIcK 84,76) además de inglés.
-- Contexto extremo de 1M tokens, adecuado para razonamiento multi-paso sobre documentos y repositorios extensos.
+- Generación de texto y razonamiento multi-paso con modo de razonamiento (reasoning effort configurable hasta máximo).
+- Comprensión de imágenes (pipeline image-text-to-text con codificador de visión habilitado).
+- Generación de código y resolución de problemas matemáticos (evaluado en LiveCodeBench v6 y AIME 2026).
+- Tool calling / function calling nativo (parser `kimi_k3` en vLLM, `--enable-auto-tool-choice`).
+- Soporte de agentes y razonamiento multi-turno gracias al contexto de 1M tokens.
+- Capacidades multilingües: evaluación reportada en inglés y coreano (IFEval, IFBench, BenchMAX IFEval-ko, KoBALT, CLIcK).
+- Decodificación especulativa integrada (DSpark) para acelerar la generación.
+- Etiquetas think para el modo de razonamiento (parser `kimi_k3`).
 
 ## Casos de uso
 
-- Análisis de repositorios y bases de código completas: con 1M tokens de contexto, el modelo puede ingerir un monorepo o un conjunto amplio de archivos y responder preguntas de arquitectura, dependencias o refactorizaciones, apoyándose en LiveCodeBench v6 (92,37) para tareas de código.
-- Agentes de ingeniería de software: el soporte de tool calling y de razonamiento multi-paso permite integrarlo en pipelines de CI/CD como agente que lee fallos de tests, consulta documentación y propone parches, con decodificación especulativa para reducir latencia.
-- Asistencia científica y técnica: con GPQA-Diamond en 93,43, es adecuado para responder preguntas de nivel posgrado en física, química y biología dentro de herramientas de investigación internas.
-- Atención al cliente multilingüe: las evaluaciones en coreano e inglés y el contexto largo permiten gestionar conversaciones multi-turno con historial extenso y documentación de producto adjunta.
-- Procesamiento de documentos con imágenes: al conservar el codificador de visión, puede extraer y razonar sobre información de capturas, diagramas y PDFs escaneados en flujos de digitalización.
-- Evaluación comparativa de modelos comprimidos: útil en investigación para estudiar el impacto de la poda de expertos en tareas de razonamiento, código e instrucciones, dado que se publican los IDs de expertos conservados.
-- Despliegue on-premise de alto rendimiento: organizaciones con 8×B200 pueden servir un modelo de escala frontera con 1M de contexto y KV cache de 1.415.974 tokens, sin necesidad de 8×B300.
+- Razonamiento científico y técnico de alta exigencia: con 93,43 en GPQA-Diamond, es adecuado para asistentes de investigación que responden preguntas de nivel doctorado en física, química y biología, aprovechando el modo de razonamiento máximo.
+- Generación de código en producción: su 92,37 en LiveCodeBench v6 y el soporte de tool calling permiten integrarlo en pipelines de CI/CD como agente que escribe, revisa y ejecuta pruebas mediante llamadas a herramientas.
+- Análisis de documentos extensos con imágenes: el contexto de 1M tokens y el codificador de visión permiten procesar informes, planos o capturas junto con texto largo en una sola pasada.
+- Agentes autónomos multi-paso: la ventana de 1M tokens y el parser de razonamiento `kimi_k3` habilitan bucles de planificación-ejecución con historial completo sin truncamiento.
+- Atención al cliente multilingüe (inglés/coreano): los resultados en BenchMAX IFEval-ko (94,24) y KoBALT (75,43) lo hacen apto para soporte en coreano con seguimiento de instrucciones fiable.
+- Evaluación y benchmarking de modelos frontera: al caber en 8 x B200 mientras el original requiere 8 x B300, sirve como sustituto práctico para laboratorios que quieran reproducir evaluaciones a escala sin acceso a B300.
+- Investigación sobre compresión de MoE: la publicación de `pruning_info.json` y la receta de poda lo convierten en referencia para estudiar el impacto de la poda selectiva de expertos.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Original (model card) | Esta versión (B200 × 8) | Δ |
+| Benchmark | Original (model card) | Este modelo (B200 x 8) | Delta |
 |---|---|---|---|
-| IFEval (inglés) | no disponible | 95,22 | no disponible |
-| IFBench (inglés) | no disponible | 76,51 | no disponible |
+| IFEval (inglés) | no disponible | 95,22 | - |
+| IFBench (inglés) | no disponible | 76,51 | - |
 | GPQA-Diamond (inglés) | 94,20 | 93,43 | -0,77 |
-| AIME 2026 (inglés) | no disponible | 96,67 | no disponible |
-| LiveCodeBench v6 (inglés) | no disponible | 92,37 | no disponible |
-| BenchMAX IFEval-ko (coreano) | no disponible | 94,24 | no disponible |
-| KoBALT (coreano) | no disponible | 75,43 | no disponible |
-| CLIcK (coreano) | no disponible | 84,76 | no disponible |
+| AIME 2026 (inglés) | no disponible | 96,67 | - |
+| LiveCodeBench v6 (inglés) | no disponible | 92,37 | - |
+| BenchMAX IFEval-ko (coreano) | no disponible | 94,24 | - |
+| KoBALT (coreano) | no disponible | 75,43 | - |
+| CLIcK (coreano) | no disponible | 84,76 | - |
 
-Ajustes de evaluación: longitud máxima de generación de 65.536 tokens (incluido razonamiento), esfuerzo de razonamiento máximo, temperatura 1,0 y top-p 0,95. La model card indica que el modelo original no cabe en 8×B200, por lo que no se pudieron reproducir todas las métricas del original en el mismo hardware.
+Configuración de evaluación: longitud máxima de generación de 65.536 tokens (incluido razonamiento), reasoning effort máximo, temperatura 1,0, top-p 0,95. El original no cabe en 8 x B200, por lo que solo se dispone de la puntuación de GPQA-Diamond reportada por el autor del modelo base.
 
 ## Requisitos de hardware
 
-- Checkpoint de 948 GiB en 8 bits; el original MXFP4 de 1.454 GiB no cabe en 8×B200 y requiere 8×B300.
-- Despliegue de referencia: 8×NVIDIA B200 con tensor parallelism 8 (TP8), `--gpu-memory-utilization 0.985`, `--max-model-len 1048576`, KV cache FP8 y decodificación especulativa DSpark.
-- Con esa configuración se obtiene una KV cache de 1.415.974 tokens y se mantiene el codificador de visión habilitado.
-- No cabe en GPU de consumo (RTX 4090, etc.) ni en configuraciones de una sola GPU; el tamaño del checkpoint lo impide.
-- Motor de inferencia: vLLM con la imagen `vllm/vllm-openai:kimi-k31` (vLLM `0.1.dev24216+g266e88c05`) y el parche incluido en `patch/apply_patch.py`; el soporte de Kimi-K3.1-Pro aún no está en una release estable de vLLM.
-- Opciones de carga: `--load-format fastsafetensors`; `VLLM_ENGINE_READY_TIMEOUT_S=3600` para tolerar tiempos de arranque largos.
-- Throughput y latencia: no disponibles de forma numérica; la model card solo confirma que la decodificación especulativa y el contexto de 1M funcionan en B200 × 8.
-- Limitaciones de despliegue: no soporta EPLB ni la ruta de decodificación `latency_specialized`.
+- Checkpoint de 948 GiB, servible en 8 x NVIDIA B200 con tensor parallelism (TP8).
+- El checkpoint original (1.454 GiB en MXFP4) no cabe en 8 x B200; requiere 8 x B300.
+- Caché KV en FP8 con `max-model-len 1.048.576` y `--gpu-memory-utilization 0.985` proporciona 1.415.974 tokens de caché KV.
+- No cabe en GPUs de consumo (RTX 4090, etc.) ni en configuraciones de una sola GPU.
+- Despliegue mediante vLLM: imagen `vllm/vllm-openai:kimi-k31` (vLLM `0.1.dev24216+g266e88c05`) con parche `apply_patch.py` del repositorio.
+- Carga con `--load-format fastsafetensors`; decodificación especulativa con `--speculative-config` apuntando a Inferact/Kimi-K3.1-Pro-DSpark-preview.
+- Latencia y throughput no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Hardware mínimo | Notas |
 |---|---|---|---|---|---|
-| Kimi-K3.1-Pro-Global-Pruned-37 (este) | 1,76 B (1.758.860.943.936) | 1.048.576 | Kimi K3.1-Pro License (other) | Hugging Face con gate de acceso | Poda del 37,5 % de expertos; 948 GiB; sirve en 8×B200 |
-| moonshotai/Kimi-K3.1-Pro (original) | no disponible en la información | no disponible en la información | Kimi K3.1-Pro License | Hugging Face | Checkpoint MXFP4 de 1.454 GiB; requiere 8×B300; GPQA-Diamond 94,20 |
-| Otras alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se han proporcionado datos de modelos comparables |
-
-La única comparación con datos verificables es frente al modelo base: misma licencia y familia, pero el original exige 8×B300 y esta variante cabe en 8×B200 a cambio de una pérdida de 0,77 puntos en GPQA-Diamond.
+| Kimi-K3.1-Pro-Global-Pruned-37 | ~1,76 B (total) | 1M | kimi-k3.1-pro (other) | 8 x B200 (948 GiB) | Poda 37,5% expertos; GPQA 93,43 |
+| moonshotai/Kimi-K3.1-Pro (original) | ~1,76 B (total, sin podar) | 1M | kimi-k3.1-pro | 8 x B300 (1.454 GiB MXFP4) | GPQA 94,20 |
+| Alternativas de misma escala | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la información |
 
 ## Limitaciones y advertencias
 
-- La poda elimina el 37,5 % de los expertos enrutados; aunque GPQA-Diamond solo cae 0,77 puntos, no se han publicado evaluaciones exhaustivas del impacto en otras tareas, idiomas o dominios.
-- No soporta EPLB ni la ruta de decodificación `latency_specialized`, lo que limita el ajuste fino del rendimiento en producción.
-- Requiere parchear manualmente vLLM sobre una imagen de desarrollo (`0.1.dev24216+g266e88c05`); no hay soporte en una release estable, lo que implica riesgo de incompatibilidades y mantenimiento.
-- Licencia `other` (Kimi K3.1-Pro License): es necesario revisar el texto completo en el repositorio del modelo base antes de cualquier uso comercial.
-- El acceso está sujeto a gate y a un "Notification Commitment": organizaciones con ingresos consolidados superiores a 100 M USD que usen el modelo comercialmente, fabricantes de semiconductores, aceleradores de IA, NPU o SoC que lo distribuyan con hardware, y quienes lo ofrezcan como producto de pago, SDK o servicio alojado deben notificar a Nota AI (contact@nota.ai) antes de la actividad.
-- Riesgo de alucinación inherente a los modelos de lenguaje de gran escala; no se documentan evaluaciones específicas de factualidad ni de sesgos.
-- Idiomas soportados no declarados formalmente; las evaluaciones se limitan a inglés y coreano, por lo que el rendimiento en castellano no está verificado.
-- El tamaño del repositorio (1018,4 GB) y del checkpoint (948 GiB) hacen inviable su uso fuera de infraestructuras con múltiples aceleradores de gama alta.
-- No se dispone de información sobre datos de entrenamiento, composición del dataset ni procesos de alineación (RLHF/DPO) del modelo base.
+- La poda del 37,5% de expertos puede degradar capacidades no evaluadas; solo se reporta GPQA-Diamond con una caída de 0,77 puntos, pero el resto de benchmarks no tiene comparación con el original.
+- No soporta expert parallel load balancing (EPLB) ni la ruta de decodificación `latency_specialized`.
+- Licencia `kimi-k3.1-pro` con compromiso de notificación a Nota Inc. (contact@nota.ai) si la empresa supera 100 M USD de ingresos anuales y usa el modelo comercialmente, si fabrica semiconductores/aceleradores, o si ofrece el modelo en producto de pago, SDK o servicio alojado.
+- El acceso está condicionado a un formulario gated con datos de organización, país y uso previsto.
+- Riesgo de alucinación inherente a modelos de razonamiento de gran escala; no se documentan mitigaciones específicas.
+- Idiomas soportados no declarados formalmente; la evaluación se limita a inglés y coreano, sin datos para castellano.
+- Requiere parchear vLLM manualmente (el soporte no está en una release estable), lo que añade riesgo operativo en producción.
+- El modelo base original no cabe en 8 x B200, por lo que no es posible una comparación directa completa en el mismo hardware.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nota-ai/Kimi-K3.1-Pro-Global-Pruned-37
+- Hugging Face: https://huggingface.co/nota-ai/Kimi-K3.1-Pro-Global-Pruned-37
 - Modelo base: https://huggingface.co/moonshotai/Kimi-K3.1-Pro
-- Licencia Kimi K3.1-Pro: https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/main/LICENSE
-- Receta de vLLM para Kimi-K3.1-Pro: https://recipes.vllm.ai/moonshotai/Kimi-K3.1-Pro
-- Modelo draft de decodificación especulativa: https://huggingface.co/Inferact/Kimi-K3.1-Pro-DSpark-preview
-- Contacto de Nota AI para el Notification Commitment: contact@nota.ai
+- Receta vLLM: https://recipes.vllm.ai/moonshotai/Kimi-K3.1-Pro
+- Modelo borrador especulativo: Inferact/Kimi-K3.1-Pro-DSpark-preview
+- Contacto Nota Inc.: contact@nota.ai

@@ -2,96 +2,92 @@
 
 ## Resumen
 
-Qwen3.8-27B_qvb8_1e-3_fp16 es un paquete de pesos comprimidos del modelo Qwen/Qwen3.8-27B, publicado por el investigador independiente addiesam (Dr. Addie Sam) bajo el formato propietario QVB8. No se trata de un modelo nuevo, sino de una compresión con cota de error L∞ certificada: cada peso restaurado difiere del original bf16 en menos de tau = 0.001, y el error maximo por tensor se verifica tras el empaquetado y se registra en `manifest.json` (`max_err`). El paquete ocupa 21,6 GB en disco, con 617 tensores comprimidos a una media de 6,22 bits por peso.
+Qwen3.8-27B_qvb8_1e-3_fp16 es un paquete de pesos comprimidos del modelo Qwen/Qwen3.8-27B, publicado por el investigador independiente addiesam (Dr. Addie Sam) bajo licencia Apache-2.0. No se trata de un modelo nuevo, sino de una versión comprimida del modelo base de Qwen mediante el formato propietario QVB8, que aplica una compresión con cota certificada del error máximo (L∞-bounded) fijada en tau = 0.001. El paquete ocupa 22,2 GB en disco y está pensado exclusivamente para ejecutarse con el motor de inferencia QVB8 (versión 1.2.0 o superior), que decodifica los pesos comprimidos en la GPU dentro de sus propios kernels CUDA.
 
-El modelo subyacente es Qwen3.8-27B, descrito en la model card como una arquitectura hibrida Gated-DeltaNet / attention con entrada de vision. La compresion se realiza sin datos de calibracion: depende unicamente de los pesos, con un ancho de bits por fila asignado a cada matriz. La licencia del paquete hereda la Apache-2.0 del modelo base.
+El modelo base Qwen3.8-27B es un modelo de lenguaje de tipo híbrido Gated-DeltaNet / atención con entrada de visión, según indica la model card. La compresión afecta a 506 tensores con una media de 6,21 bits por peso, mientras que la torre de visión se mantiene sin comprimir en bf16 dentro de `model.safetensors` para preservar exactitud en las características de imagen. El paquete está certificado para fp16 (`restore: fp16` en `manifest.json`), por lo que debe ejecutarse con `--dtype fp16`.
 
-La relevancia practica del paquete es que permite ejecutar un modelo de gran tamano en hardware mas modesto, pero con una restriccion critica: no es cargable en `transformers` ni en otros motores estandar. Requiere el QVB8 Inference Engine (v1.2.0 o superior), que decodifica los pesos comprimidos en la GPU dentro de sus propios kernels CUDA. El ecosistema es, por tanto, cerrado y dependiente de un unico motor mantenido por el mismo autor.
+La relevancia de esta ficha es doble: por un lado, documenta una técnica de compresión que controla el error máximo por peso en lugar de métricas medias como perplejidad, lo que en teoría reduce artefactos puntuales (palabras erróneas, caracteres de otro idioma); por otro, advierte de que el paquete no es cargable en `transformers` ni en otros motores estándar, lo que limita seriamente su adopción. El número de parámetros reportado en safetensors (463.401.712) no coincide con la denominación "27B" del modelo base, un dato que conviene tratar con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida Gated-DeltaNet / attention (modelo base Qwen3.8-27B) |
-| Parametros totales | 4.850.416 (segun safetensors del repo; discrepancia con el nombre "27B" del modelo base, no aclarada en la informacion disponible) |
+| Arquitectura | Híbrida Gated-DeltaNet / atención, con torre de visión (modelo base Qwen3.8-27B) |
+| Parametros totales | 463.401.712 según safetensors del repo; el nombre del modelo base indica 27B (dato no verificado) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | QVB8 con tau = 1e-3; media de 6,22 bits por peso en los 617 tensores comprimidos |
+| Tipos de cuantizacion | QVB8 con cota L∞ tau = 1e-3; 506 tensores comprimidos, media de 6,21 bits por peso; torre de visión en bf16 sin comprimir |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (heredada del modelo base) |
-| Formato de pesos | QVB8 (no compatible con safetensors estandar ni GGUF; requiere QVB8 Inference Engine) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | QVB8 (no cargable en transformers); incluye `model.safetensors` para la torre de visión, más `manifest.json` y `escape_tables.json` |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena ningun modelo: comprime los pesos del Qwen3.8-27B original. La arquitectura del modelo base se describe como hibrida Gated-DeltaNet / attention, con capacidad de entrada de vision. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+El paquete no entrena nada: es una recompresión de los pesos del modelo base Qwen/Qwen3.8-27B, que según la model card emplea una arquitectura híbrida Gated-DeltaNet / atención y acepta entrada de visión. Cada matriz de pesos se empaqueta con un ancho de bits por fila y se verifica después del empaquetado: el error máximo entre el valor restaurado y el peso bf16 original se registra por tensor en `manifest.json` (`max_err`), y ningún tensor supera tau = 0.001. El empaquetado no usa datos de calibración; depende únicamente de los pesos.
 
-La innovacion tecnica del paquete es el esquema de compresion con cota L∞. Cada matriz de pesos se empaqueta con un ancho de bits por fila, y tras el empaquetado se verifica tensor por tensor que el error maximo entre el valor restaurado y el peso bf16 original no supere tau. El error maximo encontrado se almacena en `manifest.json` (`max_err`); para este paquete, el mayor error registrado es 0.001000. La compresion no usa datos de calibracion y depende solo de los pesos. El paquete esta certificado para fp16 (`restore: fp16`), por lo que debe ejecutarse con `--dtype fp16`.
-
-El autor justifica el enfoque L∞ frente a la cuantizacion tradicional: una metrica promedio (perplejidad, benchmark) puede ocultar pesos con error grande, y un error grande en el peso equivocado puede alterar un token concreto. La cota controla el peor caso, no la media. No obstante, la propia model card advierte de que la cota cubre solo los pesos almacenados y no garantiza que las respuestas sean identicas a las del original ni correctas: diferencias de motor, tamano de batch y orden de operaciones en coma flotante producen salidas ligeramente distintas.
+La innovación técnica es la cota L∞: en lugar de optimizar una media (perplejidad o benchmark), se controla el peor caso por peso, con el argumento de que un error grande en un peso concreto puede cambiar un token y producir una palabra errónea o un carácter de otro idioma. El autor reconoce explícitamente que la cota cubre solo los pesos almacenados y no garantiza que las respuestas sean idénticas a las del original ni correctas, ya que distintos motores, tamaños de lote u órdenes de operaciones en coma flotante producen salidas ligeramente distintas. No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni fases de RLHF/DPO del modelo base.
 
 ## Capacidades
 
-- Generacion de texto y conversacion (pipeline `text-generation`, tag `conversational`).
-- Entrada de vision, segun la descripcion del modelo base en la model card.
-- Arquitectura hibrida Gated-DeltaNet / attention, orientada a modelar secuencias largas (sin datos concretos de contexto).
-- Decodificacion especulativa mediante un modelo draft emparejado (DFlash2), con `DRAFT_K=7` en el launcher proporcionado.
-- Capacidades multilingues: no disponible.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Generación de texto y conversación: el pipeline declarado es `text-generation` con etiqueta `conversational`.
+- Entrada de visión: la torre de visión se conserva sin comprimir en bf16, por lo que las características de imagen son exactas según el autor.
+- Razonamiento híbrido: la arquitectura Gated-DeltaNet / atención del modelo base sugiere capacidad de modelado de secuencias largas, aunque no se detallan prestaciones concretas.
+- Decodificación especulativa: el ecosistema QVB8 incluye un modelo draft (DFlash2) de 1,5 GB con tau = 5e-3, usado con `DRAFT_K=7` para acelerar la generación.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible; la model card no enumera idiomas.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue de un modelo de gran tamano en hardware limitado: el paquete de 21,6 GB con cota de error controlada permite servir el modelo en GPUs con menos VRAM que la requerida por los pesos bf16 originales, usando el motor QVB8 y `--dtype fp16`.
-- Investigacion sobre compresion con garantias: util para estudiar el efecto de una cota L∞ estricta (tau = 1e-3) en la calidad de salida frente a cuantizaciones basadas en metricas promedio, comparando con los otros paquetes del mismo autor (qvb8r con tau = 2e-3, 13,6 GB).
-- Servicio de chat conversacional: el pipeline declarado es `text-generation` con tag `conversational`, y el launcher del motor arranca un servidor en el puerto 8080 con `./qvb8 start qwen-27b`, adecuado para prototipos de atencion al cliente o asistentes internos.
-- Aceleracion con decodificacion especulativa: el uso conjunto del paquete objetivo y el draft DFlash2 (1,5 GB, tau = 5e-3) con `DRAFT_K=7` esta pensado para reducir la latencia de generacion en el motor QVB8.
-- Tareas que combinen texto e imagen: si se confirma la entrada de vision del modelo base, el paquete serviria para prototipos de descripcion de imagenes o extraccion de informacion de documentos, siempre dentro del motor QVB8.
-- Reproducibilidad de experimentos de compresion: el registro de `max_err` por tensor en `manifest.json` permite auditar la fidelidad de los pesos restaurados en cada despliegue, util en entornos de investigacion que exigen trazabilidad del error.
+- Despliegue de un modelo de 27B en hardware limitado: el paquete comprimido de 22,2 GB con decodificación en kernels CUDA permite ejecutar el modelo base en GPUs con menos VRAM que la necesaria para los pesos bf16 originales, según el argumento del autor.
+- Investigación en compresión con cota de error: útil para estudiar el efecto de tau en la calidad de salida comparando este paquete (tau = 1e-3) con la variante qvb8r de 14,2 GB (tau = 2e-3) del mismo autor.
+- Evaluación de artefactos puntuales: el diseño L∞ está orientado a reducir errores aislados de token; sirve para experimentos que midan palabras erróneas o caracteres de otro idioma en respuestas conversacionales.
+- Servicio de chat local con el motor QVB8: el flujo `./qvb8 start qwen-27b` levanta un servidor en el puerto 8080 y `./qvb8 chat` abre un cliente, adecuado para prototipos internos.
+- Inferencia acelerada con modelo draft: combinando el paquete objetivo con el draft DFlash2 y `DRAFT_K=7` se puede probar decodificación especulativa en el mismo motor.
+- Procesamiento de imágenes con texto: al conservar la torre de visión en bf16, el paquete mantiene la capacidad multimodal del modelo base para tareas de descripción o pregunta-respuesta sobre imagen, siempre que el motor QVB8 lo soporte.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de compresion: 617 tensores comprimidos, media de 6,22 bits por peso, tamano en disco de 21,6 GB y error maximo de 0.001000 frente a tau = 0.001. No se proporcionan cifras de perplejidad, MMLU, HumanEval ni GSM8K, ni del modelo base ni del paquete comprimido.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta el error máximo de compresión (`max_err` = 0.001000, sin superar tau) y el tamaño en disco (22,2 GB), sin métricas de calidad como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. El paquete ocupa 21,6 GB en disco; el motor decodifica los pesos en la GPU, por lo que se necesita VRAM suficiente para los pesos decodificados en fp16 mas el overhead del motor y la cache KV (sin cifras publicadas).
-- GPU recomendadas: no disponible. El autor menciona que necesita maquinas para probar "otras generaciones de GPU", lo que indica que la cobertura de hardware validada es limitada.
-- Compatibilidad con GPU de consumo: no confirmada. El paquete de 21,6 GB y la decodificacion en fp16 hacen improbable su ajuste en GPUs de 24 GB o menos, pero no hay datos oficiales.
-- Opciones de despliegue: exclusivamente el QVB8 Inference Engine (v1.2.0 o superior), instalado con `./install.sh` desde github.com/addiesam/qvb8. No es compatible con vLLM, llama.cpp, Ollama, TGI ni `transformers`.
-- Latencia y throughput: no disponibles. El uso de decodificacion especulativa con DFlash2 (`DRAFT_K=7`) sugiere que el motor soporta aceleracion, pero no se publican cifras.
+- VRAM estimada para inferencia: no disponible de forma explícita; el paquete ocupa 22,2 GB en disco y se decodifica en la GPU, por lo que se necesita al menos espacio para los pesos restaurados en fp16 más la caché KV.
+- GPU recomendadas: no disponible; el autor menciona que necesita máquinas para probar "otras generaciones de GPU", sin especificar modelos.
+- Cabe en GPU de consumo: no confirmado; por tamaño de pesos, sería ajustado en tarjetas de 24 GB y probablemente inviable en 16 GB o menos.
+- Opciones de despliegue: exclusivamente el motor QVB8 (v1.2.0 o superior) desde github.com/addiesam/qvb8; no es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible; el uso de un modelo draft con `DRAFT_K=7` sugiere que la decodificación especulativa está soportada, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Motor |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B_qvb8_1e-3_fp16 (este paquete) | 4.850.416 segun safetensors; nombre del base "27B" | no disponible | QVB8, 21,6 GB, tau 1e-3 | Apache-2.0 | Solo QVB8 Inference Engine |
-| Qwen3.8-27B_qvb8r_2e-3_fp16 (mismo autor) | mismo modelo base | no disponible | QVB8R, 13,6 GB, tau 2e-3 | Apache-2.0 | Solo QVB8 Inference Engine |
-| Qwen/Qwen3.8-27B (original) | segun autor, "27B" | no disponible | bf16 | Apache-2.0 | `transformers`, vLLM, TGI, etc. |
-| Qwen3.5-9B_qvb8_1e-3_fp16 (mismo autor) | no disponible | no disponible | QVB8, 7,6 GB, tau 1e-3 | Apache-2.0 | Solo QVB8 Inference Engine |
+| Qwen3.8-27B_qvb8_1e-3_fp16 | 463.401.712 (safetensors); nombre base 27B | no disponible | QVB8 (solo motor QVB8) | Apache-2.0 | Hugging Face, 147 descargas |
+| Qwen3.8-27B_qvb8r_2e-3_fp16 (mismo autor) | mismo modelo base | no disponible | QVB8r, tau 2e-3, 14,2 GB | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3.8-27B (modelo base) | 27B (según nombre) | no disponible | bf16, transformers | Apache-2.0 | Hugging Face |
 
-La comparativa con alternativas de otros autores no esta disponible en la informacion proporcionada. La diferencia principal entre los paquetes del mismo autor es el compromiso tamano/error: tau = 1e-3 con 21,6 GB frente a tau = 2e-3 con 13,6 GB.
+No se dispone de datos de rendimiento comparado entre estas variantes; la única diferencia documentada es el tamaño (22,2 GB frente a 14,2 GB) y la cota de error (1e-3 frente a 2e-3).
 
 ## Limitaciones y advertencias
 
-- Dependencia total del motor QVB8: el paquete no carga en `transformers` ni en ningun otro motor estandar. Si el proyecto github.com/addiesam/qvb8 deja de mantenerse, el paquete queda inutilizable.
-- La cota L∞ cubre solo los pesos almacenados: no garantiza que las respuestas sean identicas a las del modelo original ni correctas. Diferencias de motor, batch y orden de operaciones en coma flotante producen salidas distintas incluso con pesos fp16 exactos.
-- Discrepancia de parametros: el nombre del modelo base indica "27B" pero el recuento de safetensors del repo es 4.850.416. La informacion disponible no aclara esta diferencia; conviene verificarla antes de planificar el despliegue.
-- Sin datos de benchmarks, contexto, idiomas ni tool calling: no es posible evaluar la calidad del modelo base ni del paquete comprimido con cifras publicadas.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; se heredan los del modelo base, sobre el que tampoco se aportan datos.
-- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantia alguna ("No warranty is given"); el disclaimer completo esta en el README del motor.
-- Madurez del ecosistema: primera release del paquete (15-11-2026), 49 descargas y 1 like; el propio autor solicita hardware para validar en mas generaciones de GPU, lo que indica cobertura de hardware aun limitada.
-- Descarga completa obligatoria: hay que descargar el repositorio entero (incluido `escape_tables.json` junto a `manifest.json`), no ficheros sueltos.
+- No es cargable en `transformers` ni en otros motores estándar: requiere el motor QVB8 v1.2.0 o superior, lo que ata el despliegue a un proyecto de un solo autor.
+- La cota L∞ cubre solo los pesos almacenados; no garantiza que las respuestas coincidan con las del modelo original ni que sean correctas.
+- Diferencias inevitables por aritmética de coma flotante no asociativa entre motores, tamaños de lote y órdenes de operaciones.
+- Discrepancia entre el recuento de parámetros de safetensors (463 millones) y la denominación "27B" del modelo base; conviene verificar antes de planificar hardware.
+- Idiomas soportados no documentados; riesgo de comportamiento irregular en castellano.
+- Sin datos de benchmarks, sesgos ni evaluación de alucinación; no hay evidencia publicada de calidad en producción.
+- Debe descargarse el repositorio completo (`manifest.json` y `escape_tables.json` incluidos), no archivos sueltos.
+- Licencia Apache-2.0 heredada del modelo base, sin garantía alguna según el autor.
+- Proyecto de un investigador independiente con 147 descargas y 1 like: madurez y soporte limitados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/addiesam/Qwen3.8-27B_qvb8_1e-3_fp16
+- Paquete en Hugging Face: https://huggingface.co/addiesam/Qwen3.8-27B_qvb8_1e-3_fp16
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Motor de inferencia QVB8: https://github.com/addiesam/qvb8
-- Paquete alternativo qvb8r tau 2e-3: https://huggingface.co/addiesam/Qwen3.8-27B_qvb8r_2e-3_fp16
+- Motor QVB8: https://github.com/addiesam/qvb8
+- Variante qvb8r tau 2e-3: https://huggingface.co/addiesam/Qwen3.8-27B_qvb8r_2e-3_fp16
 - Modelo draft DFlash2: https://huggingface.co/addiesam/Qwen3.8-27B-DFlash2_qvb8r_5e-3_fp16
-- Paquete Qwen3.5-9B: https://huggingface.co/addiesam/Qwen3.5-9B_qvb8_1e-3_fp16
-- Modelo draft Qwen3.5-9B: https://huggingface.co/addiesam/Qwen3.5-9B-DFlash_qvb8_1e-3
-- Paper I (contrato e indice Virtual-Band): https://doi.org/10.5281/zenodo.23815007
-- Paper II (compresion de pesos, cache KV y activaciones): https://doi.org/10.5281/zenodo.23816044
+- Artículo I: https://doi.org/10.5281/zenodo.23815007
+- Artículo II: https://doi.org/10.5281/zenodo.23816044
 - Patrocinio del autor: https://github.com/sponsors/addiesam

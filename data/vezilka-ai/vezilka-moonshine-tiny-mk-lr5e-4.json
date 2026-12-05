@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 137,
+  "downloads_30d": 145,
   "trending_score": 0,
   "parameters": 27092736,
   "parameters_human": "27.1M",
@@ -65,13 +65,13 @@
     },
     {
       "task": "Automatic Speech Recognition",
-      "dataset": "Vezilka FINKI Lecture ASR Benchmark (speaker_balanced)",
+      "dataset": "Vezilka FINKI Lecture ASR Benchmark (speaker-balanced)",
       "metric": "WER",
       "value": 10.82
     },
     {
       "task": "Automatic Speech Recognition",
-      "dataset": "Vezilka FINKI Lecture ASR Benchmark (speaker_balanced)",
+      "dataset": "Vezilka FINKI Lecture ASR Benchmark (speaker-balanced)",
       "metric": "CER",
       "value": 4.62
     }

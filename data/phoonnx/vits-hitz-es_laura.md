@@ -2,49 +2,56 @@
 
 ## Resumen
 
-`Phoonnx/vits-hitz-es_laura` es un modelo de síntesis de voz (text-to-speech) en formato ONNX, exportado para su uso con la librería [phoonnx](https://github.com/TigreGotico/phoonnx). Se trata de una voz concreta, identificada como `hitz/es_laura-vits`, extraída del repositorio agregador `Phoonnx/phoonnx-vits`, que reúne múltiples voces Piper/VITS en carpetas independientes. El modelo deriva de la familia Hitz, asociada históricamente a voces en euskera y castellano para Piper.
+`Phoonnx/vits-hitz-es_laura` es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por el centro HiTZ (Universidad del Pais Vasco) y empaquetado por Phoonnx para su uso con la libreria ONNX del mismo nombre. El modelo toma texto en espanol de Espana (es-ES) y lo convierte en audio, empleando una representacion intermedia de fonemas en alfabeto IPA generada por el fonemizador AhoTTS.
 
-El modelo resuelve la necesidad de disponer de una voz TTS ligera y ejecutable en local, sin dependencia de servicios en la nube, adecuada para aplicaciones de lectura asistida, asistentes por voz o doblaje automatizado. Al estar en formato ONNX, puede ejecutarse en CPU con requisitos de hardware muy modestos, lo que lo hace atractivo para despliegues en dispositivos de borde.
+El modelo resuelve la necesidad de disponer de TTS local, ligero y ejecutable en CPU mediante ONNX, integrable en asistentes de voz y sistemas de sintesis sin depender de APIs en la nube. El repositorio ocupa aproximadamente 0,1 GB, lo que lo hace adecuado para despliegues en dispositivos con recursos limitados.
 
-La información pública disponible es muy limitada: el repositorio tiene 0 descargas y 0 likes, fue creado en noviembre de 2026 y apenas contiene una model card mínima que remite al repositorio de origen. No se especifican idiomas soportados, arquitectura detallada ni datos de entrenamiento, por lo que varias especificaciones deben marcarse como no disponibles.
+Su relevancia actual radica en su integracion con el ecosistema OVOS/Mycroft mediante el plugin `ovos-tts-plugin-phoonnx`, lo que permite incorporar voces en espanol a asistentes de codigo abierto con licencia Apache 2.0. La model card no publica detalles sobre el numero de parametros ni la longitud de contexto, ya que no se trata de un modelo generativo de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference with adversarial learning for end-to-end TTS), exportado a ONNX |
+| Arquitectura | VITS (text-to-speech, ONNX) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS, entrada de texto de longitud variable) |
-| Tipos de cuantizacion | no disponible (el repo distribuye pesos ONNX; se desconoce si hay variantes cuantizadas) |
-| Idiomas soportados | no disponible (el identificador `es_laura` sugiere castellano, pero no se confirma en la model card) |
-| Licencia | MIT |
+| Longitud de contexto | no disponible (modelo TTS, no generativo de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | es-ES (espanol de Espana) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
+| Entrada de texto | fonemas ahotts en alfabeto IPA |
+| Tamano del repositorio | ~0,1 GB |
+| Libreria | phoonnx |
+| Pipeline | text-to-speech |
+| Autor original | HiTZ Center |
+| Empaquetado | Phoonnx |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura VITS, un sistema de síntesis de voz end-to-end que combina un codificador de texto, un prior variacional, un decoder basado en flujos normalizadores y un discriminador adversarial multiperiodo durante el entrenamiento. VITS genera waveform directamente a partir de fonemas, sin necesidad de un vocoder separado, lo que reduce la latencia y simplifica el despliegue. El modelo se distribuye ya exportado a ONNX, lo que permite inferencia con ONNX Runtime en CPU o GPU sin depender de PyTorch.
+El modelo emplea la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un sistema de sintesis neuronal extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial para el entrenamiento. Esta arquitectura genera audio de forma directa a partir de fonemas sin necesidad de un vocoder separado.
 
-No se dispone de información sobre el corpus de entrenamiento, el número de horas de audio, el hablante concreto (más allá del identificador `laura`), ni sobre si se aplicaron técnicas de fine-tuning o adaptación. La model card indica que los ficheros conservan las rutas del repositorio de origen `Phoonnx/phoonnx-vits` y que la licencia es la que registra el repositorio fuente, que en este caso se declara como MIT.
+El modelo original es `HiTZ/TTS-es_laura`, desarrollado por el centro HiTZ. Phoonnx se limita a empaquetar los pesos en formato ONNX y a integrar el front-end de texto mediante la libreria `scriptconv`, que normaliza el texto y lo convierte a fonemas IPA mediante el fonemizador `AhoTTSPhonemizer` (modulo `scriptconv_copyleft.phonemizers.eu`). La model card no proporciona informacion sobre el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o ajuste fino especificas.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto (text-to-speech) en formato end-to-end.
-- Generación de waveform directamente desde fonemas, sin vocoder externo.
-- Inferencia mediante ONNX Runtime, con soporte para CPU y potencialmente GPU.
-- Integración con la librería phoonnx a través del voice id `hitz/es_laura-vits`.
-- Ejecución local sin dependencia de servicios en la nube.
-- No se documentan capacidades de clonación de voz, control de estilo, emoción ni multilingüismo.
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
+- Sintesis de voz a partir de texto en espanol de Espana (es-ES).
+- Generacion de audio en formato WAV mediante la API `synthesize_wav`.
+- Normalizacion de texto y conversion a fonemas IPA mediante `scriptconv` y el fonemizador AhoTTS.
+- Ejecucion en CPU mediante ONNX Runtime, sin requerir GPU.
+- Integracion con el ecosistema OVOS/Mycroft a traves de `ovos-tts-plugin-phoonnx`.
+- Uso programatico en Python mediante `TTSModelManager` y la voz `hitz/es_laura-vits`.
+- No soporta tool calling, agentes, vision, audio de entrada ni modos de razonamiento, al ser un modelo TTS puro.
 
 ## Casos de uso
 
-- Lectura asistida de documentos: el modelo puede convertir texto plano en audio para aplicaciones de accesibilidad, dado su bajo coste computacional y su formato ONNX ejecutable en CPU.
-- Asistentes por voz en local: integrado en un pipeline de reconocimiento de voz más LLM, permite respuestas habladas sin enviar datos a la nube, adecuado para entornos con requisitos de privacidad.
-- Doblaje automatizado de contenido corto: para vídeos, pódcast o audiolibros de dominio público, la voz `es_laura` puede generar narración continua siempre que se valide la calidad prosódica.
-- Sistemas de anuncios y notificaciones: en aplicaciones industriales o de domótica, el modelo puede sintetizar mensajes cortos con baja latencia al ejecutarse en dispositivos de borde.
-- Prototipado de interfaces conversacionales: al estar en ONNX y con licencia MIT, es adecuado para pruebas de concepto y demos de asistentes sin coste de API.
-- Investigación en TTS: sirve como baseline Piper/VITS para comparar con modelos más recientes en tareas de naturalidad y latencia, aunque la falta de documentación limita su reproducibilidad.
+- Asistentes de voz locales: el modelo se integra en OVOS/Mycroft mediante el plugin `ovos-tts-plugin-phoonnx`, permitiendo sintetizar respuestas en espanol sin conexion a internet ni APIs externas.
+- Lectura de textos en aplicaciones de accesibilidad: se puede invocar `synthesize_wav` para convertir articulos, notificaciones o documentos en audio para personas con discapacidad visual.
+- Generacion de locuciones para contenido multimedia: produccion de narraciones en espanol para videos, podcasts o audiolibros de forma automatizada y local.
+- Sistemas de atencion al cliente por voz: sintesis de respuestas en espanol en flujos IVR o chatbots telefonicos, ejecutandose en CPU en servidores modestos.
+- Pruebas y prototipado de interfaces conversacionales: al ser un modelo ligero (~0,1 GB) y Apache 2.0, es adecuado para entornos de desarrollo y CI donde se necesita generar audio de prueba rapidamente.
+- Dispositivos embebidos y edge computing: el formato ONNX y su tamano reducido permiten desplegarlo en hardware con recursos limitados, como Raspberry Pi o mini-PC, para aplicaciones de domotica con voz.
+- Investigacion en TTS: sirve como linea base reproducible para comparar fonemizadores, normalizacion de texto o calidad de sintesis en espanol dentro del ecosistema phoonnx.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +59,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; los modelos VITS de Piper suelen ocupar entre 50 y 200 MB en ONNX, por lo que caben en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no se especifican; al ser ONNX, puede ejecutarse en CPU, GPU integrada o GPU dedicada (RTX 3060, RTX 4090, A100) sin requisitos especiales.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos 1 GB de memoria, aunque el dato exacto no está documentado.
-- Opciones de despliegue: ONNX Runtime, phoonnx; no se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI (no aplican a TTS).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no aplica en modo CPU; en GPU, el modelo ONNX (~0,1 GB) requiere menos de 1 GB de memoria, aunque no se especifica el consumo exacto.
+- GPU recomendadas: cualquier GPU compatible con ONNX Runtime; no se requieren modelos de gama alta como A100 o H100 dada la naturaleza del modelo.
+- Cabe en GPU de consumo: si, en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.), aunque el modelo esta disenado para ejecutarse en CPU.
+- Opciones de despliegue: ONNX Runtime mediante `phoonnx`, plugin `ovos-tts-plugin-phoonnx` para OVOS/Mycroft. No se menciona soporte para vLLM, llama.cpp, Ollama o TGI, que no aplican a modelos TTS.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Formato | Licencia | Contexto/idioma | Disponibilidad |
-|---|---|---|---|---|---|
-| Phoonnx/vits-hitz-es_laura | VITS | ONNX | MIT | no disponible | Hugging Face (0 descargas) |
-| Piper voices (rhasspy/piper-voices) | VITS | ONNX | MIT / otras según voz | Multilingüe, voces por idioma | Hugging Face, ampliamente usado |
-| Coqui TTS (XTTS v2) | GPT-based + VITS | PyTorch | Coqui Public Model License (no comercial) | Multilingüe, clonación de voz | Hugging Face, GitHub |
-| Kokoro TTS | StyleTTS2 + ISTFTNet | ONNX / PyTorch | Apache 2.0 | Inglés principalmente | Hugging Face, GitHub |
+| Modelo | Arquitectura | Idioma | Licencia | Formato | Tamano | Notas |
+|---|---|---|---|---|---|---|
+| Phoonnx/vits-hitz-es_laura | VITS | es-ES | Apache 2.0 | ONNX | ~0,1 GB | Empaquetado para phoonnx/OVOS |
+| HiTZ/TTS-es_laura | VITS | es-ES | Apache 2.0 | no disponible | no disponible | Modelo original upstream |
+| Otros modelos VITS de la coleccion Phoonnx | VITS | varios | Apache 2.0 | ONNX | variable | Misma libreria y pipeline |
 
-La comparativa es orientativa: no se dispone de métricas de calidad (MOS) ni de latencia para `vits-hitz-es_laura`, por lo que la comparación se limita a aspectos de formato, licencia y disponibilidad.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada. La comparativa se limita a parametros estructurales y de licencia.
 
 ## Limitaciones y advertencias
 
-- Documentación mínima: la model card no especifica idioma, hablante, corpus ni métricas, lo que dificulta evaluar su idoneidad en producción.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni validación externa de calidad.
-- Riesgo de alucinación en TTS: puede producir pronunciaciones incorrectas, omisiones o artefactos en textos con números, siglas o nombres propios no vistos en entrenamiento.
-- Sesgos de voz: al ser una voz única (`laura`), no representa diversidad de acentos, edades ni géneros; puede no ser adecuada para aplicaciones que requieran variedad de hablantes.
-- Limitaciones de idioma: aunque el identificador sugiere castellano, no se confirma el dialecto ni la cobertura fonética; textos en otros idiomas pueden producir resultados deficientes.
-- Licencia MIT declarada, pero la model card remite a la licencia del repositorio fuente y menciona que algunas voces del agregador tienen `license: other`; conviene verificar la procedencia antes de uso comercial.
-- Sin garantías de soporte ni mantenimiento: el repositorio parece un volcado automático de un agregador, sin documentación adicional ni issues abiertos.
-- Formato ONNX sin información de cuantización: se desconoce si los pesos están en FP32, FP16 o INT8, lo que afecta a las estimaciones de memoria y latencia.
+- Solo soporta espanol de Espana (es-ES); no se garantiza su funcionamiento con otras variantes del espanol ni con otros idiomas.
+- Al ser un modelo TTS, no genera texto, codigo ni razonamiento; cualquier uso fuera de sintesis de voz no es aplicable.
+- La calidad de la sintesis depende del fonemizador AhoTTS y de la normalizacion de `scriptconv`; textos con abreviaturas, numeros o simbolos pueden requerir preprocesado adicional.
+- No se dispone de informacion sobre sesgos de generacion de voz (genero, edad, acento) ni sobre la diversidad de las voces de entrenamiento.
+- Riesgo de artefactos acusticos o pronunciacion incorrecta en palabras fuera del dominio de entrenamiento, frecuente en modelos VITS.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo upstream `HiTZ/TTS-es_laura` y de las dependencias `scriptconv_copyleft` (el sufijo "copyleft" sugiere posibles restricciones adicionales que conviene revisar).
+- No se publican datos sobre el numero de parametros, por lo que no se puede estimar con precision el consumo de recursos en produccion.
+- El repositorio tiene pocas descargas (137) y cero likes, lo que sugiere una validacion comunitaria limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Phoonnx/vits-hitz-es_laura
-- Repositorio de origen: https://huggingface.co/Phoonnx/phoonnx-vits
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Repositorio kasanoma (referenciado en la model card): https://github.com/michsethowusu/kasanoma
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-hitz-es_laura
+- Modelo upstream: https://huggingface.co/HiTZ/TTS-es_laura
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Referencia de arquitectura VITS: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

@@ -2,95 +2,88 @@
 
 ## Resumen
 
-Qwen-Flash-Next-Uncensored-Q4-GGUF es una cuantización en formato GGUF de un modelo de la familia Qwen 3.8 Flash Next, publicada por el usuario iwr-redmond en Hugging Face. Se trata de una derivación no oficial que combina la cuantización dinámica UD-Q4_K_XL generada por Unsloth con el parche "Huihui Uncensored" (una variante abliterated que elimina los mecanismos de rechazo del modelo original). El resultado es un artefacto orientado a inferencia local sin las restricciones de alineación del modelo base.
+Qwen-Flash-Next-Uncensored-Q4-GGUF es una cuantización GGUF del modelo Qwen 3.8 Flash Next, publicada por el usuario iwr-redmond. Se trata de una conversión a formato Q4_K_XL (variante dinámica UD-Q4_K_XL de Unsloth) sobre la que se ha aplicado el parche "Huihui Uncensored", un procedimiento de abliteration que elimina los mecanismos de rechazo del modelo original. El resultado es un modelo conversacional sin las restricciones de alineamiento habituales, empaquetado junto con un modelo draft MTP y un proyector multimodal mmproj, lo que sugiere soporte de decodificación especulativa y de entrada de imágenes.
 
-El repositorio tiene un tamaño de 104,3 GB, un dato llamativo para una cuantización Q4, lo que sugiere que el modelo subyacente es de gran escala (posiblemente en el rango de cientos de miles de millones de parámetros, aunque el dato exacto no está disponible en la información proporcionada). El autor indica explícitamente que la build está "currently untested", es decir, no verificada funcionalmente, lo que constituye una advertencia relevante para cualquier uso en producción.
+El modelo base declara 176.943.899.520 parámetros totales según los pesos en safetensors, lo que lo sitúa en la categoría de modelos de gran tamaño (aproximadamente 177.000 millones de parámetros). El repositorio ocupa 116,4 GB, coherente con una cuantización de 4 bits de un modelo de ese tamaño más los artefactos auxiliares (draft y mmproj). La licencia declarada es qwen-community-1.0, heredada del modelo original de Qwen.
 
-La relevancia de esta ficha es limitada pero concreta: documenta un caso típico de la cadena de derivaciones comunitarias (modelo base → cuantización Unsloth → parche abliterated → reempaquetado GGUF) y sirve para evaluar los riesgos de usar artefactos no oficiales con licencia heredada y sin validación. No dispone de pipeline declarado, ni de idiomas especificados, ni de benchmarks publicados.
+La relevancia de esta ficha radica en que documenta un caso de uso muy específico: un modelo de gran tamaño, sin censura y cuantizado para despliegue local, distribuido con receta de ejecución para el backend Gufo de Lemonade. No obstante, el propio autor indica que la build está "currently untested", por lo que cualquier evaluación de producción debe tratarse como preliminar.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia Qwen 3.8 Flash Next; presumiblemente transformer, sin confirmar) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | no disponible (modelo base Qwen 3.8 Flash Next; no se detalla en la informacion proporcionada) |
+| Parametros totales | 176.943.899.520 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF, variante UD-Q4_K_XL (Q4 dinámica de Unsloth) |
+| Tipos de cuantizacion | Q4_K_XL (UD-Q4_K_XL dinamica de Unsloth); draft MTP en Q8_0; mmproj en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (heredada del modelo base Qwen) |
-| Formato de pesos | GGUF |
-| Tamaño del repositorio | 104,3 GB |
-| Pipeline declarado | no disponible |
-| Descargas / likes | 4 / 0 |
-| Fecha de creación | 2026-11-23 |
-| Última actualización | 2026-11-24 |
+| Licencia | qwen-community-1.0 (etiquetada como "other") |
+| Formato de pesos | GGUF (con artefactos auxiliares: mtp-Qwen3.8-Flash-Next-Q8_0.gguf y mmproj-Qwen3.8-Flash-Next-BF16.gguf) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base en la documentación proporcionada. El nombre sugiere pertenencia a la familia Qwen 3.8 Flash Next, pero no se confirman detalles como tipo de transformer, uso de mezcla de expertos (MoE), atención lineal o mecanismos híbridos. Tampoco hay datos sobre el número de tokens de entrenamiento, composición del dataset ni si se aplicaron fases de RLHF, DPO o similar.
+La información disponible no detalla la arquitectura interna del modelo base Qwen 3.8 Flash Next: no se especifica si es un transformer denso, un mixture-of-experts o una arquitectura híbrida, ni se aportan datos sobre el número de tokens de entrenamiento, la composición del dataset o las fases de alineamiento (RLHF, DPO u otras). Lo que sí puede afirmarse es que el artefacto publicado es una cuantización, no un entrenamiento nuevo: el autor parte de la conversión GGUF de Unsloth (UD-Q4_K_XL, variante dinámica v3.1) y le aplica el parche Huihui Uncensored v2, un procedimiento de abliteration que modifica los pesos para suprimir el comportamiento de rechazo.
 
-Lo que sí se documenta es el proceso de derivación: el autor parte de la cuantización UD-Q4_K_XL publicada por Unsloth (una cuantización dinámica que asigna distintos niveles de precisión por capa para preservar calidad) y le aplica el parche Huihui Uncensored v2, una intervención de tipo abliterated que modifica los pesos para eliminar la dirección de rechazo aprendida durante el alineamiento. El resultado se reempaqueta como GGUF. No se especifica si se realizó validación de perplejidad, evaluación de capacidades o pruebas de regresión tras aplicar el parche.
+Un detalle técnico relevante es la presencia de un checkpoint draft MTP (multi-token prediction) en Q8_0 y de un proyector multimodal mmproj en BF16. El primero habilita decodificación especulativa, una técnica que acelera la generación al usar un modelo pequeño que propone tokens que el modelo grande verifica en paralelo. El segundo indica que el modelo base incorpora capacidad de visión, aunque la información proporcionada no concreta la arquitectura del encoder visual ni el rango de resolución de imagen soportado.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en formato GGUF, ejecutable con runtimes compatibles (llama.cpp, Ollama, LM Studio, entre otros).
-- Razonamiento y conversación multi-turno: capacidades heredadas del modelo base Qwen 3.8 Flash Next, sin verificar en esta build concreta.
-- Generación de código y matemáticas: presumiblemente presente por herencia del modelo base, pero no documentada ni evaluada en esta cuantización.
-- Modo "uncensored": el parche abliterated elimina los rechazos del alineamiento, lo que permite generar contenido que el modelo original declinaría. Esta es la capacidad diferencial declarada, aunque el autor no aporta ejemplos ni pruebas.
-- Soporte de tool calling / function calling: no disponible (no documentado).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingües: no disponible (los idiomas no están declarados en la ficha de Hugging Face).
-- Capacidades especiales (visión, audio, thinking mode): no disponible.
+- Generación de texto conversacional multi-turno, según la etiqueta "conversational" del repositorio.
+- Razonamiento y generación de código: capacidades heredadas del modelo base Qwen 3.8 Flash Next, aunque no se documentan explícitamente en la información disponible.
+- Procesamiento de imágenes: la presencia del proyector mmproj en BF16 sugiere soporte multimodal de entrada visual.
+- Decodificación especulativa mediante el checkpoint draft MTP, orientada a reducir latencia en inferencia local.
+- Comportamiento sin censura: el parche Huihui elimina los rechazos del modelo alineado, lo que permite respuestas sobre contenido que el modelo original declinaría.
+- Tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Cobertura multilingüe: no disponible en la información proporcionada.
+- Modo thinking explícito: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre alineamiento y abliteration: el artefacto permite estudiar empíricamente cómo afecta la eliminación de la dirección de rechazo a las respuestas del modelo en dominios sensibles, comparando con el modelo base sin parchear. Es el uso más coherente con la naturaleza de esta build.
-- Evaluación de cuantizaciones dinámicas Q4: sirve para medir la degradación de calidad de UD-Q4_K_XL frente a pesos en precisión completa en tareas de razonamiento y generación de código, siempre que se disponga de la referencia original.
-- Generación creativa sin filtros: escritura de ficción, guiones o narrativa que aborde temas que el modelo alineado rechazaría; requiere revisión humana por la ausencia de validación de la build.
-- Despliegue local en entornos aislados: al ser GGUF, puede ejecutarse en máquinas sin conexión con llama.cpp u Ollama, útil para pruebas de concepto en laboratorio cerrado.
-- Reproducción de la cadena de derivación: documenta el flujo Unsloth → parche Huihui → reempaquetado, útil para equipos que quieran replicar o auditar el proceso con otros modelos.
-- Análisis de riesgos de la cadena de suministro de modelos: caso de estudio de un artefacto comunitario sin tests, con licencia heredada y sin pipeline declarado, para diseñar políticas internas de admisión de modelos.
+- Investigación sobre alineamiento y abliteration: el modelo permite estudiar empíricamente cómo el parche Huihui afecta a la distribución de respuestas y a las tasas de rechazo, comparando contra el Qwen 3.8 Flash Next original en el mismo hardware.
+- Generación creativa sin filtros: escritura de ficción, guiones o narrativa que aborde temas sensibles sin las interrupciones típicas de los modelos alineados, aprovechando la supresión de rechazos.
+- Procesamiento de documentos con imágenes: gracias al proyector mmproj, puede emplearse para extraer y resumir información de capturas, diagramas o páginas escaneadas en un pipeline local.
+- Despliegue local con aceleración especulativa: el par de checkpoints (modelo principal Q4_K_XL más draft MTP Q8_0) permite montar un servidor de inferencia en Lemonade con el backend Gufo, reduciendo la latencia frente a la decodificación autoregresiva estándar.
+- Análisis de contenido sensible en entornos controlados: moderación, análisis de discurso o investigación en ciencias sociales donde el modelo debe poder citar y discutir material explícito sin evasivas.
+- Evaluación comparativa de cuantizaciones: al ser una build Q4_K_XL de un modelo de ~177.000 millones de parámetros, sirve para medir la degradación de calidad frente a pesos en BF16 en tareas de razonamiento y generación larga.
+- Base para ajuste fino posterior: los pesos GGUF no son directamente entrenables, pero el modelo sirve como referencia de comportamiento para destilar respuestas hacia modelos más pequeños.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor declara explícitamente que la build está "currently untested" y no aporta métricas de perplejidad, MMLU, HumanEval, GSM8K ni comparaciones con el modelo base o con la cuantización de Unsloth sin parchear.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que la build está "currently untested".
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión. El repositorio ocupa 104,3 GB, por lo que la inferencia completa en Q4 requeriría del orden de 100 GB o más de memoria, aunque la distribución exacta por ficheros no está documentada.
-- GPU recomendadas: no disponible. Por el tamaño del artefacto, un despliegue completo exigiría múltiples aceleradores de gama profesional (A100 80 GB, H100 80 GB) o configuraciones multi-GPU; no se confirma.
-- ¿Cabe en GPU de consumo? No es probable con el tamaño indicado; una RTX 4090 (24 GB) no podría alojar el modelo completo sin offloading masivo a RAM del sistema. No hay datos que confirmen particiones o variantes más pequeñas en el repo.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. Para servir en producción con concurrencia, se requeriría un backend con soporte GGUF y suficiente memoria agregada.
-- Latencia y throughput: no disponibles. Sin benchmarks ni especificación de hardware de referencia, no es posible estimar tokens por segundo.
+- VRAM estimada para inferencia: el repositorio completo ocupa 116,4 GB, pero la carga en memoria del modelo principal Q4_K_XL más el draft Q8_0 y el mmproj BF16 requerirá del orden de 100-120 GB de VRAM o memoria unificada, dependiendo de la ventana de contexto configurada.
+- GPU recomendadas: para mantener el modelo completo en VRAM se necesitan aceleradores de 80 GB o más (A100 80GB, H100 80GB) en configuración multi-GPU, o bien sistemas con memoria unificada grande (Apple Silicon de gama alta, Grace Hopper, etc.).
+- GPU de consumo: no cabe en GPUs de consumo de 24 GB (RTX 4090) ni de 32 GB; sería necesario offloading parcial a RAM del sistema, con la consiguiente caída de throughput.
+- Opciones de despliegue: llama.cpp, Ollama y el backend Gufo de Lemonade (receta documentada por el autor con `lemonade pull`). vLLM y TGI no se mencionan en la información disponible para este artefacto GGUF.
+- Latencia y throughput: no disponibles. La decodificación especulativa con el draft MTP debería mejorar el throughput respecto a la generación estándar, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Estado |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| iwr-redmond/Qwen-Flash-Next-Uncensored-Q4-GGUF | no disponible | no disponible | GGUF Q4 | qwen-community-1.0 | Build no testada, 4 descargas |
-| unsloth/Qwen3.8-Flash-Next-GGUF | no disponible | no disponible | GGUF (varias cuantizaciones) | qwen-community-1.0 | Referencia upstream de la cuantización |
-| huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated-v2-GGUF | no disponible | no disponible | GGUF | qwen-community-1.0 | Origen del parche abliterated |
-| Modelo base Qwen3.8-Flash-Next | no disponible | no disponible | safetensors (presumible) | qwen-community-1.0 | Modelo original alineado |
+| Qwen-Flash-Next-Uncensored-Q4-GGUF (este) | 176.943.899.520 | no disponible | Q4_K_XL + draft Q8_0 + mmproj BF16 | qwen-community-1.0 | Build no testeada, con abliteration |
+| Qwen 3.8 Flash Next (original, Unsloth GGUF) | mismo base | no disponible | UD-Q4_K_XL | qwen-community-1.0 | Modelo alineado de referencia, sin parche |
+| Huihui-Qwen3.8-Flash-Next-abliterated-v2-GGUF | mismo base | no disponible | varias | qwen-community-1.0 | Fuente del parche uncensored aplicado aquí |
 
-La comparativa se limita a la cadena de derivación documentada, ya que no se dispone de especificaciones técnicas del modelo base ni de alternativas de la misma categoría con datos verificables. No se han encontrado métricas comparativas publicadas.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Build no verificada: el autor declara "currently untested", sin pruebas de funcionamiento, perplejidad ni regresión tras aplicar el parche. No debe asumirse que el artefacto produce salidas coherentes.
-- Riesgo elevado de alucinación y degradación: la combinación de cuantización agresiva Q4 y modificación de pesos por abliteration puede afectar a la coherencia y a la fidelidad factual; no hay mediciones que lo cuantifiquen.
-- Eliminación de salvaguardas: el parche uncensored suprime los rechazos del alineamiento, lo que incrementa el riesgo de generar contenido dañino, sesgado o ilegal según jurisdicción. Requiere filtros externos si se expone a usuarios.
-- Licencia heredada: se aplica qwen-community-1.0, cuyos términos condicionan el uso comercial y la redistribución. Es imprescindible revisar el enlace de licencia del modelo base antes de cualquier despliegue; el campo "other" en Hugging Face no exime de esas obligaciones.
-- Idiomas no declarados: no se especifica qué lenguas cubre el modelo, lo que impide garantizar calidad en castellano u otros idiomas distintos del inglés.
-- Cadena de suministro opaca: artefacto de un autor con 4 descargas y 0 likes, sin pipeline declarado, sin model card técnica y sin trazabilidad de validación. No es recomendable para producción sin auditoría previa.
-- Tamaño y despliegue: 104,3 GB de repositorio implican requisitos de almacenamiento y memoria considerables; no se documentan variantes ligeras ni cuantizaciones menores.
-- Sesgos: no documentados, pero heredados del modelo base y potencialmente amplificados por la eliminación de rechazos en temas sensibles.
+- Build no verificada: el autor declara explícitamente que la cuantización está "currently untested"; no hay garantía de que la combinación de Q4_K_XL, el parche Huihui y el draft MTP funcione correctamente en todos los backends.
+- La abliteration degrada la alineación de seguridad: el modelo responderá a solicitudes que el original rechazaría, lo que implica riesgos de contenido dañino, legal o éticamente problemático si se despliega sin filtros externos.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad para esta build; la cuantización a 4 bits puede incrementar los errores respecto a los pesos originales.
+- Licencia qwen-community-1.0: es necesario revisar los términos del enlace de licencia del modelo base antes de cualquier uso comercial; la etiqueta "other" en Hugging Face indica que no es una licencia estándar.
+- Idiomas y contexto no documentados: se desconoce la cobertura lingüística real y la longitud máxima de contexto soportada por esta conversión.
+- Sin soporte declarado de tool calling ni de agentes: no hay evidencia en la información disponible de que estas capacidades se conserven tras la cuantización y el parche.
+- Requisitos de hardware elevados: con ~177.000 millones de parámetros, el despliegue práctico exige hardware de gama alta o memoria unificada, lo que limita su uso a entornos de investigación o infraestructura dedicada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/iwr-redmond/Qwen-Flash-Next-Uncensored-Q4-GGUF
-- Cuantización upstream de Unsloth: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
-- Discusión técnica de Unsloth referenciada: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF/discussions/91
-- Parche Huihui Uncensored (README): https://huggingface.co/huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated-v2-GGUF/blob/main/patch-unsloth/README-patch-unsloth.md
-- Modelo abliterated de Huihui: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated-v2-GGUF
-- Licencia Qwen Community 1.0: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
+- Modelo base (licencia): https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
+- Conversión GGUF de Unsloth (discusión v3.1): https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF/discussions/91
+- Parche Huihui Uncensored: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated-v2-GGUF/blob/main/patch-unsloth/README-patch-unsloth.md

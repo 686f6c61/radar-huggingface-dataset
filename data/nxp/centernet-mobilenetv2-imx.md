@@ -2,99 +2,102 @@
 
 ## Resumen
 
-`nxp/centernet-mobilenetv2-imx` es un checkpoint publicado por NXP Semiconductors en Hugging Face. Por el identificador del repositorio, se trata de un detector de objetos basado en la familia CenterNet, con backbone MobileNetV2, y orientado a su despliegue en los procesadores de aplicaciones i.MX de NXP (sufijo "imx"). Es, por tanto, un modelo de vision por computador para deteccion de objetos, no un modelo de lenguaje: no genera texto ni mantiene conversaciones.
+CenterNet MobileNetV2 FPN es un detector de objetos de una etapa y sin anclas (anchor-free) que representa cada objeto mediante el punto central de su caja delimitadora. Este repositorio, publicado por NXP, distribuye la variante 512x512 del modelo original del TensorFlow Model Garden, cuantizada a int8 y compilada específicamente para las plataformas de borde de NXP: i.MX 8M Plus, i.MX 93, i.MX 95 e i.MX 952. El modelo detecta las 80 clases de COCO y está pensado para inferencia en MPUs embebidas con aceleradores NPU integrados.
 
-La relevancia de este tipo de checkpoint es practica: CenterNet formula la deteccion como la prediccion de puntos centrales de los objetos ("objects as points"), lo que elimina la necesidad de anclas y simplifica el postprocesado respecto a detectores ancla-based como SSD o las primeras versiones de YOLO. Combinado con MobileNetV2, un backbone disenado explicitamente para inferencia en dispositivos con recursos limitados, el resultado es un detector pensado para ejecutarse en el borde (automocion, industria, IoT, camaras inteligentes) con latencia baja y huella de memoria reducida.
+La relevancia de esta ficha no reside en el modelo en sí, sino en el trabajo de despliegue: NXP ha realizado cirugía de grafo para eliminar el post-procesamiento del grafo exportado, ha aplicado cuantización post-entrenamiento int8 completa con calibración sobre 100 imágenes de COCO 2017 val, y ha compilado los artefactos con Vela (Ethos-U65) y el SDK eIQ Neutron (i.MX 95/952). El resultado es un conjunto de ficheros `.tflite` listos para ejecutar en hardware concreto, algo poco habitual en los repositorios de modelos de visión.
 
-Ahora bien, la informacion publicada por el autor es minima: la model card se limita a la linea `license: mit`, sin descripcion, sin pipeline declarado, sin idiomas, sin ficheros listados, sin datos de entrenamiento y sin resultados de evaluacion. El repositorio registra 0 descargas y 0 "likes", y fue creado y actualizado el 1 de octubre de 2026 (fecha que figura en los metadatos de Hugging Face). Cualquier dato que no aparezca aqui debe considerarse no confirmado.
+Con 2,36 M de parámetros, 4,72 GFLOPs y un fichero int8 de 2,8 MB, es un modelo extremadamente ligero orientado a visión embebida, no a servidores. No es un modelo de lenguaje ni un modelo generativo: es un detector de objetos puro. Cualquier evaluación debe hacerse en ese contexto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CenterNet (deteccion anchor-free basada en puntos centrales) con backbone MobileNetV2, segun el identificador del repositorio |
-| Parametros totales | no disponible (la model card no los declara; el backbone MobileNetV2 tiene aproximadamente 3,4 M de parametros segun el paper original, a los que se suman las cabezas de deteccion, cuyo tamano no se especifica) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision; la entrada es una imagen). Resolucion de entrada no disponible |
-| Tipos de cuantizacion | no disponible. La model card no indica pesos cuantizados ni versiones INT8/FP16; el despliegue en i.MX suele emplear INT8, pero no hay confirmacion para este checkpoint |
-| Idiomas soportados | no aplica (no es un modelo de lenguaje) |
-| Licencia | MIT (declarada en la model card y en los tags del repositorio) |
-| Formato de pesos | no disponible (no se listan ficheros ni formatos: ni ONNX, ni TFLite, ni safetensors, ni checkpoints de PyTorch) |
+| Arquitectura | CenterNet (one-stage, anchor-free) con backbone MobileNetV2 + FPN |
+| Parametros totales | 2,36 M |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada de imagen 512x512) |
+| Tipos de cuantizacion | int8 completa (pesos y activaciones), entrada int8, salida float32 |
+| Idiomas soportados | no aplica (modelo de visión) |
+| Licencia | MIT (modelo derivado); modelo original Apache-2.0 |
+| Formato de pesos | TFLite / LiteRT (`.tflite`), incluidos artefactos precompilados con Vela y Neutron |
+| Entrada | Imagen RGB (1, 512, 512, 3), int8 |
+| Salida | Cinco tensores float32 (heatmap, box-size, offset y tensores intermedios residuales) |
+| FLOPs | 4,72 G |
+| Tamano del fichero int8 | 2,8 MB |
+| Framework de origen | TensorFlow Model Garden (TF2 Detection Zoo) |
+| Clases detectadas | 80 clases COCO |
 
 ## Arquitectura y entrenamiento
 
-CenterNet, presentada en el paper "Objects as Points" (Zhou, Wang y Krahenbuhl, 2019), aborda la deteccion como un problema de estimacion de puntos clave: la red produce un mapa de calor de centros de objeto, junto con mapas de tamano (anchura y altura) y de desplazamiento subpixel. Al no usar anclas ni requerir supresion de no maximos (NMS) en la mayoria de implementaciones, el pipeline de inferencia es mas simple y con menos hiperparametros que el de detectores ancla-based. Este checkpoint concreto emplea MobileNetV2 como extractor de caracteristicas; MobileNetV2 (Sandler et al., 2018) es una CNN con bloques residuales invertidos y conexiones lineales de cuello de botella, disenada para minimizar operaciones y memoria en inferencia movil.
+CenterNet es un detector de una etapa que formula la detección como estimación de keypoints: predice un mapa de calor (heatmap) con los centros de las cajas, junto con tensores de tamaño de caja y de offset del centro. El backbone MobileNetV2 con FPN mantiene el coste computacional bajo, lo que lo hace adecuado para MPUs embebidas. El modelo original permite sustituir el backbone (por ejemplo, por ResNet) eligiendo otro checkpoint del TF2 Detection Zoo.
 
-No hay informacion en la model card sobre el dataset de entrenamiento, el numero de tokens o imagenes vistas, el esquema de aumentacion de datos, el numero de clases, ni si se aplico destilacion, poda o cuantizacion consciente del entrenamiento. El sufijo "imx" sugiere que el checkpoint esta preparado o exportado para las herramientas de NXP para sus SoC i.MX (familia eIQ), pero el repositorio no incluye ningun artefacto ni instruccion que lo confirme. Tampoco se documenta si el modelo fue entrenado por NXP desde cero o derivado de pesos publicos de CenterNet.
+El entrenamiento original corresponde al TensorFlow Model Garden y no se detalla en la información disponible (número de tokens no aplica; composición del dataset de entrenamiento no especificada, aunque la evaluación y calibración usan COCO 2017). Las modificaciones de NXP son tres: cirugía de grafo mediante el parche `centernet.patch`, que elimina el post-procesamiento interno del grafo exportado para que devuelva tensores crudos; cuantización post-entrenamiento int8 completa calibrada con 100 imágenes aleatorias de COCO 2017 val redimensionadas a 512x512; y compilación para Ethos-U65 (i.MX 93, Vela con `--accelerator-config ethos-u65-256 --optimise Performance`) y conversión para la NPU Neutron (i.MX 95/952, SDK eIQ Neutron 3.1.3, 3.2.1 y 3.2.3). El post-procesamiento (decodificación top-K del heatmap y NMS) se realiza fuera del grafo, en `example.py` y `evaluate.py`.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes: salida de cajas delimitadoras y clase por objeto, en el formato propio de CenterNet (heatmap de centros + tamano + offset).
-- Paradigma anchor-free: no requiere generacion de anclas ni, segun la implementacion, NMS, lo que simplifica el postprocesado.
-- Inferencia en el borde: el backbone MobileNetV2 esta optimizado para latencia y consumo bajos en hardware sin GPU dedicada.
-- Integracion con el ecosistema NXP: por el identificador del repositorio, esta pensado para desplegarse en SoC i.MX, presumiblemente a traves de las herramientas de cuantizacion y compilacion de NXP.
-- No se documenta soporte de: segmentacion de instancias, estimacion de pose, deteccion de puntos clave, OCR, clasificacion de imagenes, tool calling, function calling, agentes, razonamiento multi-paso, capacidades multilingues, modo "thinking", audio ni video de forma explicita.
-- Capacidades adicionales: no disponible.
+- Detección de objetos en imágenes RGB de 512x512 para las 80 clases de COCO.
+- Detección de una etapa sin anclas, con representación por punto central de la caja.
+- Inferencia cuantizada int8 con entrada int8 y salida float32.
+- Ejecución en NPU: Ethos-U65 en i.MX 93 y Neutron NPU en i.MX 95 e i.MX 952; LiteRT en i.MX 8M Plus.
+- Post-procesamiento externo (top-K y NMS) implementado en Python de referencia.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
+- No dispone de modo thinking, visión generativa, audio ni generación de texto.
 
 ## Casos de uso
 
-- Vision industrial en linea de produccion: deteccion de defectos o piezas fuera de posicion en cintas transportadoras, ejecutando el modelo directamente sobre el SoC i.MX que controla la camara, sin enviar imagenes a la nube y con latencia por debajo del ciclo de la maquina.
-- Automocion y ADAS ligero: deteccion de vehiculos, peatones y senales en flujos de camara a bordo. La combinacion CenterNet + MobileNetV2 es adecuada porque mantiene el coste computacional dentro del presupuesto termico y energetico de una unidad electronica de automocion.
-- Analitica de retail: conteo de personas y seguimiento de ocupacion en tiendas mediante camaras IP con procesamiento local, evitando problemas de privacidad y coste de ancho de banda asociados al envio de video a servidores.
-- Robotica movil y AGVs: deteccion de obstaculos y objetos relevantes en el entorno de navegacion. El modelo puede ejecutarse en el propio robot, en CPU o NPU, liberando la GPU para otros modulos de planificacion.
-- Agricultura de precision: deteccion de frutos, malas hierbas o plagas desde camaras montadas en maquinaria o drones, con la ventaja de un detector ligero que permite procesar video en tiempo real en campo y sin conectividad.
-- Ciudades inteligentes y trafico: clasificacion y conteo de tipos de vehiculos en intersecciones, con inferencia en el nodo de camara y agregacion posterior de metricas.
-- Control de accesos y aforo: deteccion de personas en zonas delimitadas, combinada con reglas de negocio, sobre hardware empotrado de bajo coste.
-- Preprocesado para pipelines mayores: uso del detector como primera etapa (region proposal) que alimente un clasificador o un modelo de reconocimiento mas costoso que solo se ejecute sobre los recortes detectados.
+- Detección de objetos en cámaras de vigilancia embebidas: el modelo cabe en 2,8 MB y se ejecuta en la NPU del i.MX 8M Plus o i.MX 93, permitiendo procesar flujos de vídeo en el propio dispositivo sin enviar imágenes a la nube.
+- Automoción y ADAS de bajo coste: detección de peatones, vehículos y señales en tiempo real sobre i.MX 95, donde la NPU Neutron acelera la inferencia int8 y el consumo energético se mantiene bajo.
+- Robótica de almacén: localización de objetos y palés mediante las 80 clases COCO para tareas de manipulación, con latencia determinista al ejecutarse en NPU dedicada.
+- Control de calidad industrial: detección de defectos o piezas en cintas transportadoras usando las clases COCO como proxy o reentrenando el modelo con un dataset propio (el backbone es sustituible).
+- Domótica y wearables: detección de presencia o personas en dispositivos alimentados por batería gracias al reducido coste computacional (4,72 GFLOPs) y al tamaño del fichero.
+- Prototipado rápido en el ecosistema NXP: los artefactos precompilados por BSP permiten validar un pipeline de detección en i.MX 93/95/952 sin pasar por el proceso de compilación con Vela o Neutron SDK.
+- Puerta de entrada a modelos mayores: sirve como baseline ligero para comparar latencia y precisión antes de migrar a detectores más pesados en la misma plataforma.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card de `nxp/centernet-mobilenetv2-imx` no incluye ninguna metrica: ni mAP sobre COCO, ni VOC, ni resultados de latencia o consumo. El paper original de CenterNet publica resultados para los backbones ResNet-18, ResNet-101, DLA-34 y Hourglass-104, pero no para la variante con MobileNetV2, por lo que esos numeros no son extrapolables a este checkpoint. Tampoco hay informacion sobre el conjunto de evaluacion utilizado, el numero de clases del detector ni los umbrales de confianza recomendados.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de precisión (mAP) ni de latencia para este modelo cuantizado; únicamente especifica FLOPs (4,72 G), parámetros (2,36 M) y tamaño del fichero int8 (2,8 MB).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Por el tamano del backbone (del orden de millones de parametros, no de miles de millones), un detector de este tipo ocupa tipicamente unos pocos cientos de megabytes en FP32 y bastante menos en INT8, pero no hay cifras confirmadas para este checkpoint.
-- GPU recomendadas: no aplica como requisito principal. Al estar orientado a i.MX, el destino natural es la NPU o la CPU del propio SoC. Para desarrollo y validacion en estacion de trabajo basta una GPU de gama media o incluso CPU.
-- Compatibilidad con GPU de consumo: si el checkpoint se distribuye en un formato estandar de inferencia, cabe sin dificultad en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.), dado su tamano reducido. No confirmado por el autor.
-- Opciones de despliegue: no confirmadas en el repositorio. Las rutas plausibles segun el ecosistema son las herramientas de NXP para i.MX (eIQ), TensorFlow Lite / LiteRT, ONNX Runtime y OpenCV DNN para CPU. vLLM, TGI, llama.cpp y Ollama no aplican: son herramientas para modelos de lenguaje.
-- Latencia y throughput: no disponible. No se publican mediciones en ninguna plataforma.
+- VRAM estimada para inferencia: no aplica en el sentido de GPU; el modelo está diseñado para MPUs con NPU. El fichero int8 ocupa 2,8 MB y la memoria de trabajo depende del runtime LiteRT y de los tensores intermedios.
+- GPU recomendadas: no aplica; el destino son NPU integradas (Ethos-U65, Neutron) y CPU ARM en i.MX 8M Plus.
+- ¿Cabe en GPU de consumo? Sí, cualquier GPU moderna puede ejecutar el `.tflite` vía LiteRT/TensorFlow, pero no es el caso de uso previsto ni se han publicado cifras de rendimiento en GPU.
+- Opciones de despliegue: LiteRT (antes TensorFlow Lite) en i.MX 8M Plus; LiteRT con artefactos Vela en i.MX 93; LiteRT con artefactos Neutron en i.MX 95 e i.MX 952. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No hay datos suficientes para una comparativa cuantitativa: no se conocen los parametros totales, la resolucion de entrada ni la precision de este checkpoint. La comparacion siguiente es cualitativa, por categoria de detector ligero para el borde.
+| Modelo | Parametros | Entrada | Clases | Licencia | Destino |
+|---|---|---|---|---|---|
+| CenterNet MobileNetV2 FPN (este) | 2,36 M | 512x512 | 80 COCO | MIT (derivado), Apache-2.0 (original) | i.MX 8M Plus, i.MX 93/95/952 |
+| CenterNet ResNet (TF2 Zoo) | no disponible | variable | 80 COCO | Apache-2.0 | Servidor/GPU |
+| SSD MobileNetV2 (TF2 Zoo) | no disponible | variable | 80 COCO | Apache-2.0 | Servidor/GPU/edge |
+| YOLO variantes ligeras | no disponible | variable | 80 COCO | variable | edge/GPU |
 
-| Modelo | Paradigma | Backbone | Licencia | Datos de rendimiento |
-|---|---|---|---|---|
-| centernet-mobilenetv2-imx | Anchor-free, puntos centrales | MobileNetV2 | MIT | no disponible |
-| SSD-MobileNetV2 | Anchor-based, single-shot | MobileNetV2 | depende de la implementacion (a menudo Apache 2.0) | no disponible en esta comparativa |
-| YOLOv8n / YOLO11n (Ultralytics) | Anchor-free, single-stage | CNN propia | AGPL-3.0 o licencia comercial | publicados por Ultralytics, no comparables directamente con este checkpoint |
-| EfficientDet-Lite | Anchor-based con biFPN | EfficientNet-Lite | Apache 2.0 (implementaciones de referencia) | publicados por Google, no comparables directamente |
-
-Diferencias relevantes mas alla de los numeros: CenterNet evita anclas y, en muchas implementaciones, el NMS, lo que reduce el postprocesado; YOLO y EfficientDet cuentan con ecosistemas de entrenamiento y exportacion mucho mas maduros y documentados; SSD-MobileNetV2 comparte backbone con este modelo, por lo que la comparacion de rendimiento dependeria exclusivamente de las cabezas y del entrenamiento. Este checkpoint parte con desventaja clara en trazabilidad: no publica metricas, artefactos ni instrucciones de uso.
+No se dispone de datos de rendimiento comparativo (mAP, latencia) en la información proporcionada para establecer una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay descripcion, pipeline declarado, ficheros, ni guia de uso. Cualquier integracion exige ingenieria inversa o contacto con el autor.
-- Cero datos de evaluacion: sin mAP, sin matriz de confusion, sin curvas precision-recall. No se puede estimar la calidad del detector antes de desplegarlo.
-- Sin informacion sobre el dataset de entrenamiento: se desconoce el dominio, el numero de clases, la distribucion geografica y demografica de las imagenes, y por tanto el tipo y la magnitud de los sesgos. Un detector entrenado con datos no declarados puede fallar de forma sistematica en determinados paises, condiciones de iluminacion, climas o tipos de piel.
-- Riesgo de falsos positivos y falsos negativos no cuantificado: en aplicaciones de seguridad o automocion, la ausencia de metricas es un riesgo directo de produccion.
-- Objetos pequenos: la resolucion de entrada de CenterNet limita la deteccion de objetos pequenos; al no conocerse la resolucion configurada para este checkpoint, no se puede acotar el tamano minimo detectable.
-- Multiplicidad de frameworks: si el checkpoint se distribuye solo para las herramientas de NXP, su uso fuera de ese ecosistema puede requerir conversion, con riesgo de perdida de precision.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion con atribucion y sin garantia. Conviene verificar de forma independiente que los pesos no arrastran obligaciones de terceros (por ejemplo, si derivan de un entrenamiento sobre un dataset con condiciones de uso propias) y revisar los terminos de marca y de las herramientas de NXP, que se licencian por separado del modelo.
-- Sin garantia del fabricante: la licencia MIT excluye responsabilidad; el modelo se publica "tal cual".
-- Fecha de publicacion en los metadatos (1 de octubre de 2026) y ausencia total de actividad en el repositorio sugieren un checkpoint sin mantenimiento ni soporte.
+- El post-procesamiento (top-K y NMS) no está incluido en el grafo; es obligatorio implementarlo externamente siguiendo `example.py`, lo que añade complejidad de integración.
+- La salida incluye cinco tensores, algunos residuales del grafo original tras la cirugía; es necesario consultar los índices exactos en `example.py`.
+- La cuantización int8 se calibró con solo 100 imágenes de COCO 2017 val; la precisión puede degradarse en dominios alejados de COCO.
+- Solo detecta las 80 clases de COCO; no es un modelo generalista ni admite prompts en lenguaje natural.
+- No es un modelo de lenguaje: no tiene capacidades de texto, tool calling ni agentes.
+- Los artefactos precompilados están atados a versiones concretas de BSP y SDK (Vela `lf-6.18.20_2.0.0` / `lf-6.18.37_2.1.0`, Neutron SDK 3.1.3/3.2.1/3.2.3); usar versiones distintas requiere recompilar.
+- Licencia MIT para el derivado, pero el modelo original es Apache-2.0; conviene revisar ambas condiciones para uso comercial.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos y detecciones espurias en escenas con oclusiones o dominios no vistos.
+- No se han publicado métricas de precisión ni latencia; la idoneidad para producción debe validarse empíricamente en el hardware objetivo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nxp/centernet-mobilenetv2-imx
-- NXP Semiconductors (sitio corporativo): https://www.nxp.com/
-- Catalogo de productos de NXP: https://www.nxp.com/products:PCPRODCAT
-- NXP Semiconductors en Wikipedia: https://en.wikipedia.org/wiki/NXP_Semiconductors
-- NXP Semiconductors en Wikipedia (frances): https://fr.wikipedia.org/wiki/NXP_Semiconductors
-
-Referencias de las arquitecturas base (no aparecen en los resultados de busqueda proporcionados; se incluyen por ser el origen tecnico del modelo):
-
-- CenterNet, "Objects as Points": https://arxiv.org/abs/1904.07850
-- MobileNetV2, "Inverted Residuals and Linear Bottlenecks": https://arxiv.org/abs/1801.04381
+- Paper CenterNet: https://arxiv.org/abs/1904.07850
+- TensorFlow Model Garden - TF2 Detection Zoo: https://github.com/tensorflow/models/blob/master/research/object_detection/g3doc/tf2_detection_zoo.md
+- Repositorio TensorFlow Models: https://github.com/tensorflow/models
+- Artefacto i.MX 8M Plus: https://huggingface.co/nxp/centernet-mobilenetv2-imx/blob/main/assets/imx8mplus/centernet.tflite
+- Artefacto i.MX 93 (BSP lf-6.18.20_2.0.0): https://huggingface.co/nxp/centernet-mobilenetv2-imx/blob/main/assets/imx93/lf-6.18.20_2.0.0/centernet_vela.tflite
+- Artefacto i.MX 93 (BSP lf-6.18.37_2.1.0): https://huggingface.co/nxp/centernet-mobilenetv2-imx/blob/main/assets/imx93/lf-6.18.37_2.1.0/centernet_vela.tflite
+- Artefacto i.MX 95 (Neutron SDK 3.1.3): https://huggingface.co/nxp/centernet-mobilenetv2-imx/blob/main/assets/imx95/3.1.3/centernet_converted.tflite
+- Artefacto i.MX 95 (Neutron SDK 3.2.1): https://huggingface.co/nxp/centernet-mobilenetv2-imx/blob/main/assets/imx95/3.2.1/centernet_converted.tflite
+- Artefacto i.MX 95 (Neutron SDK 3.2.3): https://huggingface.co/nxp/centernet-mobilenetv2-imx/blob/main/assets/imx95/3.2.3/centernet_converted.tflite
+- Artefacto i.MX 952 (Neutron SDK 3.1.3): https://huggingface.co/nxp/centernet-mobilenetv2-imx/blob/main/assets/imx952/3.1.3/centernet_converted.tflite

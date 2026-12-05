@@ -2,50 +2,51 @@
 
 ## Resumen
 
-`vits-ar_jo-kareem-low` es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, publicado por el usuario Phoonnx como parte de su colección de voces empaquetadas para su librería ONNX de TTS. El modelo original procede del proyecto Rhasspy, concretamente de la voz `ar_JO/kareem/low` del repositorio `rhasspy/piper-voices`, y Phoonnx lo redistribuye en formato ONNX listo para su uso con su propia librería `phoonnx` y con el ecosistema OVOS.
+vits-ar_jo-kareem-low es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Rhasspy como parte del proyecto Piper y empaquetado por Phoonnx para su libreria de inferencia ONNX. El modelo convierte texto en arabe jordano (ar-JO) a audio, tomando como entrada fonemas generados por espeak-ng en alfabeto IPA. Su relevancia radica en que ofrece sintesis de voz ligera y ejecutable en local para una variante dialectal arabe concreta, algo poco comun en el ecosistema TTS abierto.
 
-Se trata de una voz de calidad "low" (la variante de menor tamaño dentro de la familia Piper) para árabe jordano (`ar-JO`). El modelo resuelve el problema de generar audio de voz inteligible a partir de texto en árabe dialectal jordano en entornos con recursos limitados, ya que su tamaño reducido (repo de 0,1 GB) permite ejecución en CPU sin GPU dedicada. La entrada de texto se procesa mediante fonemización con espeak-ng, usando el alfabeto IPA.
+El modelo se distribuye como pesos ONNX dentro de un repositorio de apenas 0,1 GB, lo que lo hace adecuado para despliegues en dispositivos con recursos limitados, asistentes de voz embebidos y aplicaciones de OVOS (Open Voice OS). No es un modelo de lenguaje generativo: es un sistema TTS condicionado a texto, sin capacidades de razonamiento, codigo ni vision.
 
-La relevancia actual del modelo es acotada pero específica: cubre un hueco poco atendido en TTS open source (árabe jordano) y ofrece una ruta de despliegue sencilla vía ONNX, tanto en Python como en navegador (phoonnx.js) y en asistentes de voz basados en OVOS/Mycroft. No es un modelo de propósito general ni compite con sistemas TTS neuronales de gran escala; es una pieza de infraestructura para pipelines de voz ligeros.
+La ficha se basa unicamente en la informacion publicada en Hugging Face y en la model card del autor; los datos no disponibles se indican explicitamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | VITS (variational inference TTS, extremo a extremo) |
-| Parametros totales | no disponible (variante "low" de Piper) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | no disponible (pesos ONNX; variante "low" implica modelo reducido) |
-| Idiomas soportados | árabe jordano (`ar-JO`) |
+| Longitud de contexto | no aplica (modelo TTS, no autoregresivo de texto) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; variante "low" del checkpoint original) |
+| Idiomas soportados | arabe jordano (ar-JO) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura VITS, un sistema de síntesis de voz extremo a extremo que combina un codificador de texto, un prior variacional y un decodificador generativo (normalmente basado en flujos y un vocoder integrado) para producir audio directamente desde fonemas. En el caso de Piper, la variante "low" corresponde a una configuración de menor tamaño y menor coste computacional, pensada para inferencia en tiempo real en CPU.
+VITS es una arquitectura de sintesis de voz extremo a extremo que combina un codificador de texto, un predictor de duracion, un flujo normalizador y un decodificador generativo basado en HiFi-GAN, entrenado con perdidas adversariales y de reconstruccion. El modelo toma fonemas en alfabeto IPA como entrada, no texto crudo: la conversion de texto a fonemas la realiza espeak-ng a traves de la libreria scriptconv, que normaliza el texto y lo transforma en la secuencia de fonemas esperada por el modelo.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de los datos ni sobre si se aplicaron técnicas de RLHF o ajuste fino. La model card únicamente indica que el modelo procede de Rhasspy y que la entrada de texto se pasa por espeak-ng para obtener fonemas en IPA. La innovación técnica destacable es el empaquetado en ONNX para la librería phoonnx, que permite ejecutar la voz tanto en Python como en navegador mediante phoonnx.js, y su integración como plugin de TTS en OVOS.
+El checkpoint procede de rhasspy/piper-voices/ar/ar_JO/kareem/low, la variante "low" del voice de Piper para arabe jordano, lo que implica un tamano reducido orientado a inferencia rapida en CPU. No se dispone de informacion sobre el numero de horas de audio de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o ajuste fino adicional; estos datos no estan publicados en la informacion disponible. El empaquetado de Phoonnx no modifica los pesos, solo los adapta al formato ONNX y a la API de su libreria.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en árabe jordano (`ar-JO`), con salida en formato WAV.
-- Fonemización de entrada mediante espeak-ng (alfabeto IPA), con normalización de texto a cargo de la librería `scriptconv`.
-- Ejecución en CPU gracias al formato ONNX y a la variante "low" del modelo.
-- Integración en Python mediante `phoonnx.model_manager.TTSModelManager` y en OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
-- Ejecución en navegador mediante phoonnx.js (con entrada espeak o unicode).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni otras capacidades propias de modelos de lenguaje.
-- No soporta visión, audio de entrada ni modo "thinking"; es exclusivamente un modelo TTS.
+- Sintesis de voz a partir de texto en arabe jordano (ar-JO).
+- Entrada basada en fonemas IPA generados por espeak-ng (no acepta texto crudo sin el front-end de fonemizacion).
+- Generacion de audio en formato WAV mediante la API de phoonnx (`synthesize_wav`).
+- Integracion con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecucion en navegador a traves de phoonnx.js (segun la model card).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio de entrada.
+- No es multilingue: esta limitado al arabe jordano.
+- No dispone de modo thinking ni capacidades especiales de razonamiento.
 
 ## Casos de uso
 
-- Asistentes de voz en árabe jordano: integración como módulo TTS en OVOS/Mycroft mediante `ovos-tts-plugin-phoonnx`, seleccionando la voz `piper/ar_JO-kareem-low` en `mycroft.conf`; adecuado por su bajo coste y su ejecución en CPU.
-- Lectura de textos y notificaciones en aplicaciones locales: síntesis de frases cortas a WAV para avisos, menús o mensajes del sistema en árabe jordano, sin necesidad de GPU.
-- Prototipado de interfaces de voz en navegador: uso de phoonnx.js con esta voz para demos de TTS en árabe jordano directamente en el cliente, sin backend de inferencia.
-- Generación de audio para contenidos educativos o de accesibilidad: conversión de material textual en árabe jordano a voz para lectores de pantalla o audiolibros ligeros.
-- Pruebas de pipelines de TTS multilingües: incorporación de una voz árabe jordana a un sistema que ya usa otras voces Piper, gracias al formato común ONNX y a la gestión unificada de voces de phoonnx.
-- Investigación en fonética y dialectología árabe: generación controlada de audio a partir de fonemas IPA para experimentos de percepción o comparación de dialectos.
-- Despliegue en dispositivos de bajos recursos: al tratarse de una variante "low" en ONNX, puede ejecutarse en Raspberry Pi o dispositivos embebidos para aplicaciones de voz offline.
+- Asistentes de voz embebidos: el modelo puede integrarse en OVOS o en sistemas domoticos para leer respuestas en arabe jordano, gracias a su tamano reducido (0,1 GB) y a su inferencia ONNX ligera.
+- Lectura de notificaciones y alertas: aplicaciones moviles o de escritorio pueden sintetizar mensajes cortos en arabe jordano de forma local, sin depender de servicios en la nube.
+- Accesibilidad: conversion de texto a voz para personas con discapacidad visual que necesiten contenido en dialecto jordano, ejecutandose en hardware modesto.
+- Sistemas de navegacion o transporte: anuncios de voz en arabe jordano para rutas, paradas o incidencias, con latencia baja al no requerir red.
+- Prototipado de interfaces conversacionales: desarrolladores que necesiten una voz arabe-jordana para pruebas de UX pueden usar el modelo con `pip install --pre phoonnx` y espeak-ng instalado.
+- Educacion y aprendizaje de idiomas: generacion de audio de pronunciacion para materiales de arabe jordano, aunque con la advertencia de que es una voz "low" y puede presentar artefactos.
+- Kioscos o terminales de atencion: respuestas habladas en arabe jordano en entornos con conectividad limitada, al ejecutarse completamente en local.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +54,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de variante "low" con repo de 0,1 GB, se espera ejecución en CPU sin GPU dedicada.
-- GPU recomendadas: no disponible; no se requiere GPU para el caso de uso previsto.
-- ¿Cabe en consumer GPU? Sí, con margen amplio, aunque el modelo está pensado para CPU; cualquier GPU consumer podría ejecutarlo.
-- Opciones de despliegue: librería `phoonnx` (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y `phoonnx.js` en navegador. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible con precision; al tratarse de un modelo ONNX de 0,1 GB, la huella de memoria es muy reducida y cabe en CPU.
+- GPU recomendadas: no se especifican; el modelo esta disenado para inferencia en CPU y no requiere GPU.
+- Cabe en GPU consumer: si, en cualquier GPU consumer, aunque no es necesario; tambien funciona en CPU.
+- Opciones de despliegue: phoonnx (Python), OVOS mediante `ovos-tts-plugin-phoonnx`, y phoonnx.js en navegador.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; la variante "low" sugiere inferencia rapida, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Tamano | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Tamano |
 |---|---|---|---|---|---|
-| vits-ar_jo-kareem-low (este) | VITS (Piper, variante low) | ar-JO | repo 0,1 GB | MIT | Hugging Face, ONNX |
-| rhasspy/piper-voices ar_JO/kareem/low | VITS (Piper) | ar-JO | no disponible | MIT | Hugging Face (upstream) |
-| Otras voces Piper "low" para árabe | VITS (Piper) | árabe (varios dialectos) | variable | MIT | Hugging Face |
+| vits-ar_jo-kareem-low (este) | VITS | ar-JO | MIT | ONNX | 0,1 GB |
+| Piper ar_JO kareem (upstream) | VITS | ar-JO | MIT | ONNX (Piper) | no disponible |
+| Otros voices Piper para arabe | VITS | arabe (variantes) | MIT | ONNX | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada. La comparación se limita a parámetros estructurales y de licencia.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada; la comparativa se limita a parametros estructurales y licencia.
 
 ## Limitaciones y advertencias
 
-- Es una voz de calidad "low": la fidelidad y naturalidad del audio será inferior a la de variantes de mayor tamaño.
-- Dependencia de espeak-ng para la fonemización; si se usa el port espyak, algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras, tal como advierte la model card.
-- Cobertura limitada a árabe jordano (`ar-JO`); no está pensado para árabe estándar moderno ni otros dialectos.
-- Riesgo de alucinación no aplica en el sentido de modelos de lenguaje, pero sí puede haber errores de pronunciación o prosodia en textos con números, siglas o préstamos.
-- No se documentan sesgos específicos, pero al ser una voz única ("kareem") no ofrece variedad de hablantes.
-- Licencia MIT, lo que permite uso comercial; aun así, conviene verificar la licencia del modelo upstream en `rhasspy/piper-voices` antes de producción.
-- Para producción, hay que tener en cuenta la dependencia externa de espeak-ng y la normalización de texto vía `scriptconv`.
+- Modelo TTS, no un modelo de lenguaje: no genera texto, codigo ni razonamiento; cualquier expectativa en ese sentido es incorrecta.
+- Limitado al arabe jordano (ar-JO); no soporta otros dialectos arabes ni otros idiomas.
+- Requiere espeak-ng instalado para la fonemizacion; sin el, la entrada no se procesa correctamente. La model card advierte que la alternativa espyak puede pronunciar mal algunas palabras por diferencias en los fonemas.
+- La variante "low" prioriza velocidad y tamano sobre calidad de audio; puede presentar artefactos y menor naturalidad que variantes "medium" o "high".
+- Riesgo de alucinacion acustica: como todo TTS, puede generar pronunciaciones incorrectas ante texto no visto o fuera de dominio.
+- Sesgos: no se documentan sesgos especificos, pero al derivar de un dataset de voz concreto puede reflejar caracteristicas del hablante original (voz "kareem").
+- Licencia MIT: permite uso comercial, pero se recomienda conservar la atribucion a Rhasspy y Phoonnx.
+- Para produccion, conviene validar la calidad de audio en el dominio concreto y monitorizar errores de pronunciacion en nombres propios y terminos tecnicos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-ar_jo-kareem-low
-- Upstream (Rhasspy Piper): https://huggingface.co/rhasspy/piper-voices/tree/main/ar/ar_JO/kareem/low
-- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Librería scriptconv: https://github.com/TigreGotico/scriptconv
-- phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Hugging Face: https://huggingface.co/Phoonnx/vits-ar_jo-kareem-low
+- Upstream Piper voices: https://huggingface.co/rhasspy/piper-voices/tree/main/ar/ar_JO/kareem/low
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Repositorio phoonnx.js: https://github.com/TigreGotico/phoonnx.js
 - Demo en navegador: https://tigregotico.pt/demo
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

@@ -1,82 +1,91 @@
 # EliYuan00/Reframe
 
 ## Resumen
-Reframe es un modelo de visión y lenguaje (VLM) obtenido por ajuste fino del modelo base Qwen/Qwen3.5-9B, desarrollado por el usuario EliYuan00 y publicado en Hugging Face bajo licencia Apache 2.0. Está especializado en respuesta a preguntas visuales (visual question answering) y se distribuye en formato safetensors con 9.409.813.744 parámetros totales. El repositorio ocupa 18,8 GB y el modelo declara únicamente el idioma inglés.
 
-El modelo se presenta como un fine-tune sobre una arquitectura Qwen3.5, aunque la model card pública es mínima: solo incluye metadatos YAML (licencia, dataset, idioma, métrica y modelo base) sin texto descriptivo, detalles de entrenamiento ni resultados de evaluación. El dataset asociado es EliYuan00/Reframe-100K, presumiblemente un conjunto de 100.000 ejemplos para tareas de VQA, aunque su composición no está documentada en la información disponible.
+Reframe es un modelo multimodal de tipo image-text-to-text desarrollado por EliYuan00, construido como un ajuste fino (fine-tune) del modelo base Qwen/Qwen3.5-9B. El modelo se presenta en el articulo "Reframe: Observation-Aligned Multi-Teacher On-Policy Distillation for Agentic Visual Reasoning" (arXiv 2611.12886) y se entrena sobre el conjunto de datos Reframe-100K, tambien publicado por el mismo autor. Su proposito es el razonamiento visual agentico: combinar percepcion de imagenes con razonamiento multi-paso orientado a tareas de agente.
 
-Su relevancia es limitada por el momento: cuenta con 0 descargas y 0 likes, y no se han publicado benchmarks ni documentación técnica. Resulta útil como referencia de un fine-tune comunitario sobre Qwen3.5-9B para VQA en inglés, pero no hay evidencia pública de su calidad frente al modelo base ni frente a alternativas consolidadas.
+El modelo cuenta con 9.409.813.744 parametros totales (aproximadamente 9.400 millones), lo que lo situa en la gama de modelos de 9B. Hereda la arquitectura del Qwen3.5-9B, un transformer denso (no se dispone de informacion que indique una arquitectura MoE en la informacion proporcionada). El repositorio ocupa 18,8 GB, lo que sugiere pesos en precision bf16/fp16 en formato safetensors.
+
+La relevancia del modelo reside en su enfoque de destilacion on-policy multi-profesor alineada con observaciones, una tecnica orientada a mejorar el razonamiento visual agentico. La licencia Apache 2.0 facilita su uso comercial, aunque el modelo solo declara soporte para ingles y su adopcion actual es muy limitada (150 descargas y 1 like en el momento de la consulta).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (derivada de Qwen3.5-9B; detalles no disponibles) |
+| Arquitectura | Transformer multimodal (image-text-to-text), basada en Qwen3.5-9B |
 | Parametros totales | 9.409.813.744 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible (no se indica arquitectura MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo es un fine-tune del base Qwen/Qwen3.5-9B, por lo que hereda la arquitectura del transformer de Qwen3.5 en su variante de 9B parámetros, presumiblemente con un codificador visual acoplado para tareas de VQA (la pipeline declarada es visual-question-answering). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o supervisión con preferencias.
 
-El único dato concreto sobre el entrenamiento es la referencia al dataset EliYuan00/Reframe-100K, que por su nombre sugiere 100.000 muestras, pero no se especifica su contenido, procedencia ni proceso de curación. Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento extendido.
+Reframe parte del modelo Qwen3.5-9B, un transformer denso de aproximadamente 9.400 millones de parametros con capacidad multimodal (entrada de imagen y texto). El ajuste fino se realiza sobre el dataset Reframe-100K, publicado por el mismo autor. La innovacion tecnica declarada en el titulo del articulo es la "destilacion on-policy multi-profesor alineada con observaciones" (Observation-Aligned Multi-Teacher On-Policy Distillation), una variante de destilacion en la que varios modelos profesores guian el entrenamiento del estudiante sobre trayectorias generadas por el propio modelo (on-policy) y con un alineamiento explicito respecto a las observaciones visuales.
+
+No se dispone en la informacion proporcionada del numero de tokens de entrenamiento, la composicion detallada del dataset, ni si se aplicaron fases de RLHF o DPO. Tampoco se detallan innovaciones adicionales como decodificacion especulativa o mecanismos de atencion lineal. Para los detalles completos de entrenamiento, inferencia y evaluacion, el autor remite al repositorio de GitHub del proyecto.
 
 ## Capacidades
-- Respuesta a preguntas visuales (VQA): el modelo está etiquetado con la pipeline visual-question-answering, por lo que se espera que procese imágenes y responda preguntas sobre ellas.
-- Generación de texto en inglés: hereda las capacidades lingüísticas del base Qwen3.5-9B, aunque el fine-tune declara únicamente inglés.
-- Comprensión de imágenes: al ser un fine-tune de un VLM, se asume capacidad de describir y razonar sobre contenido visual, si bien no hay documentación que lo confirme.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Capacidades especiales (thinking mode, audio, etc.): no disponible.
+
+- Generacion de texto y razonamiento multimodal a partir de entradas de imagen y texto.
+- Razonamiento visual agentico multi-paso (agentic visual reasoning), segun el enfoque del articulo.
+- Procesamiento de imagenes combinadas con instrucciones textuales (pipeline image-text-to-text).
+- Soporte de conversacion multi-turno (tag conversational).
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Capacidades de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la metadata del modelo.
+- Modo thinking, vision adicional o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-- Asistencia en accesibilidad: describir imágenes a usuarios con discapacidad visual, aprovechando la pipeline de VQA para generar respuestas en inglés sobre el contenido visual.
-- Moderación de contenido visual: clasificar y responder preguntas sobre imágenes subidas por usuarios en plataformas, usando el modelo como filtro de primera línea.
-- Extracción de información de documentos escaneados: responder preguntas sobre facturas, formularios o capturas, siempre que el contexto visual sea claro y en inglés.
-- Soporte en comercio electrónico: generar respuestas automáticas a preguntas de clientes sobre productos a partir de fotografías (por ejemplo, "¿de qué color es esta camiseta?").
-- Análisis de imágenes médicas o técnicas de baja criticidad: como apoyo en la descripción preliminar de imágenes, con revisión humana obligatoria dada la ausencia de benchmarks.
-- Investigación académica en VQA: servir como punto de partida o baseline para experimentos de fine-tuning sobre Qwen3.5-9B, dado su carácter abierto y licencia Apache 2.0.
-- Prototipado rápido de asistentes visuales: integrar el modelo en demos o pruebas de concepto en inglés donde la latencia y la precisión no sean críticas.
+
+- Razonamiento sobre documentos visuales: el modelo puede recibir capturas o imagenes de documentos y razonar en varios pasos sobre su contenido, aprovechando su entrenamiento en razonamiento visual agentico.
+- Automatizacion de tareas de agente con percepcion visual: integrado en un bucle de agente, el modelo puede interpretar el estado visual de una interfaz o entorno y proponer la siguiente accion.
+- Analisis de imagenes en flujos de soporte tecnico: el modelo puede describir y diagnosticar problemas mostrados en capturas de pantalla enviadas por usuarios, en ingles.
+- Investigacion en destilacion y razonamiento multimodal: sirve como referencia reproducible para estudiar destilacion on-policy multi-profesor, dado que el dataset y el codigo estan publicados.
+- Prototipado de asistentes visuales conversacionales: su soporte de conversacion multi-turno permite construir asistentes que mantienen contexto a lo largo de varios turnos con imagenes intercaladas.
+- Evaluacion comparativa de modelos de 9B multimodales: util para investigadores que necesiten un punto de comparacion con licencia Apache 2.0 en tareas de razonamiento visual.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: con 9,4B parámetros en safetensors (16 bits), se requieren aproximadamente 19 GB solo para los pesos, más overhead de activaciones y caché KV; en cuantización de 8 bits bajaría a unos 10 GB y en 4 bits a unos 6 GB, aunque no se distribuyen pesos cuantizados oficialmente.
-- GPU recomendadas: A100 40 GB, H100 80 GB o RTX 4090 24 GB para inferencia en 16 bits; GPUs con 12-16 GB podrían funcionar solo con cuantización no oficial.
-- ¿Cabe en consumer GPU? Sí, en RTX 4090 (24 GB) en 16 bits; en RTX 3090 (24 GB) también; en GPUs de 12 GB requeriría cuantización.
-- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama si se generan pesos GGUF (no disponibles en el repo); Transformers con safetensors es la vía directa.
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada para inferencia en bf16/fp16: aproximadamente 19-20 GB solo para los pesos, mas overhead de activaciones y cache KV; se recomienda al menos 24 GB para inferencia comoda en precision completa.
+- En cuantizacion de 8 bits: en torno a 10-11 GB de VRAM para los pesos.
+- En cuantizacion de 4 bits: en torno a 5-6 GB para los pesos, aunque no se confirma que existan pesos cuantizados publicados.
+- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB) para precision completa; RTX 3090/4090 o GPUs con 12-16 GB para cuantizacion agresiva.
+- Cabe en GPU de consumo (RTX 4090, 3090) en bf16 con margen ajustado, y con holgura si se cuantiza.
+- Opciones de despliegue: transformers (libreria declarada); no se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| EliYuan00/Reframe | 9,4B | no disponible | Apache 2.0 | Hugging Face (0 descargas) | Fine-tune VQA sobre Qwen3.5-9B, sin benchmarks |
-| Qwen/Qwen3.5-9B (base) | 9B | no disponible | Apache 2.0 (según base) | Hugging Face | Modelo base del que deriva Reframe |
-| Alternativas VQA de 7-9B (p. ej. LLaVA, Qwen2-VL-7B) | ~7-9B | variable | variable | Hugging Face | No se dispone de datos comparativos en la información proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Reframe | 9,4B | no disponible | Apache 2.0 | Fine-tune multimodal de Qwen3.5-9B, solo ingles, 150 descargas |
+| Qwen3.5-9B (base) | ~9B | no disponible | no disponible en esta ficha | Modelo base del que deriva Reframe |
+| Alternativas multimodales de ~9B | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
 
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas.
+No se dispone de datos de rendimiento comparativo entre Reframe y otras alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Ausencia total de benchmarks: no hay evidencia pública de que el fine-tune mejore al modelo base en VQA.
-- Model card mínima: no se documentan datos de entrenamiento, hiperparámetros ni proceso de evaluación.
-- Idioma limitado al inglés: no se declara soporte para castellano ni otros idiomas.
-- Riesgo de alucinación: inherente a los VLM, agravado por la falta de evaluación publicada.
-- Sesgos: desconocidos, al no documentarse la composición del dataset Reframe-100K.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario debe asumir la responsabilidad de validar el modelo en su dominio.
-- Sin cuantizaciones oficiales: el despliegue eficiente requiere generarlas por cuenta propia.
-- Popularidad nula (0 descargas, 0 likes): sin comunidad que reporte problemas o mejoras.
-- Advertencia de producción: no se recomienda su uso en entornos críticos sin una evaluación previa exhaustiva.
+
+- El modelo solo declara soporte para ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Riesgo de alucinacion inherente a los modelos generativos, especialmente en descripciones de imagenes ambiguas o de baja calidad.
+- No se han publicado resultados de benchmarks, por lo que el rendimiento real en tareas concretas es desconocido.
+- La longitud de contexto no esta documentada, lo que dificulta planificar casos de uso con entradas largas.
+- Adopcion muy baja (150 descargas, 1 like) y publicacion reciente: escasa validacion por parte de la comunidad.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, conviene verificar las condiciones del modelo base Qwen3.5-9B, que pueden imponer restricciones adicionales.
+- No se confirma soporte de tool calling ni de modos de razonamiento extendido, pese a estar orientado a tareas agenticas.
+- Para produccion, es necesario consultar el repositorio de GitHub del autor para instrucciones de inferencia y evaluacion, ya que la model card es minima.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/EliYuan00/Reframe
-- Dataset asociado: https://huggingface.co/datasets/EliYuan00/Reframe-100K
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Reframe AI (sitio no relacionado con el modelo, solo coincidencia de nombre): https://www.getreframe.ai/
-- GitHub Reframe (proyecto no relacionado, solo coincidencia de nombre): https://github.com/ilya-makarov-dev/Reframe
+
+- Modelo en Hugging Face: https://huggingface.co/EliYuan00/Reframe
+- Dataset Reframe-100K: https://huggingface.co/datasets/EliYuan00/Reframe-100K
+- Articulo (paper): https://huggingface.co/papers/2611.12886
+- Repositorio GitHub: https://github.com/EliYuan30/Reframe
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B

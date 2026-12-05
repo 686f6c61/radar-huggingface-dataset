@@ -2,112 +2,109 @@
 
 ## Resumen
 
-Ripple-65B-Preview-MXFP8-GPTQ es una cuantización de 8 bits del modelo Ripple-65B-Preview de ricursiveAI, publicada por el usuario EspenJD. El objetivo declarado es reducir el peso del modelo de 129,6 GB en BF16 a 67,8 GB, de modo que quepa en una única GPU de 96 GB (RTX PRO 6000) en lugar de requerir dos. Emplea el formato MXFP8 (FP8 E4M3 con una escala de potencia de dos UE8M0 por cada 32 elementos de entrada) combinado con GPTQ secuencial para minimizar el error de salida por capa sobre datos de calibración reales.
+Ripple-65B-Preview-MXFP8-GPTQ es una compilación cuantizada del modelo base ricursiveAI/Ripple-65B-Preview, publicada por el usuario EspenJD en Hugging Face. El modelo original es un transformer denso de aproximadamente 64.800 millones de parámetros (64.782.689.360 según los pesos en safetensors) orientado a generación de texto conversacional y entrenado sobre una mezcla de datasets SFT y de preentrenamiento de NVIDIA Nemotron. Esta versión concreta aplica cuantización MXFP8 (FP8 E4M3 con escalas de potencia de dos por bloque de 32 elementos) combinada con GPTQ secuencial, con el objetivo de reducir el peso de 129,6 GB en BF16 a 67,8 GB, permitiendo su despliegue en una única GPU de 96 GB.
 
-El modelo base cuenta con 64.782.689.360 parámetros (unos 64,8 mil millones) distribuidos en 80 capas de decoder. La model card no detalla la arquitectura interna más allá de la estructura de proyecciones (q, k, v, g, o, gate, up, down) y la presencia de un mecanismo de "value-residual" con pesos `value_res_lambda`, lo que sugiere una variante de atención con residuo de valores, pero no se confirma si es un transformer denso o una arquitectura híbrida.
+La motivación principal es práctica: el modelo original en BF16 requiere dos GPUs RTX PRO 6000 de 96 GB, mientras que esta build cabe en una sola. El autor reporta una divergencia KL media frente al original BF16 de 0,00275 en el split de test, con una concordancia top-1 del 98,76%. No es una cuantización sin pérdida, pero el uso de GPTQ sobre la rejilla fija de MXFP8 reduce a menos de la mitad la divergencia KL del redondeo directo.
 
-La relevancia de esta publicación es fundamentalmente práctica: demuestra un flujo de cuantización FP8 con GPTQ que mantiene una divergencia KL media de 0,00275 frente al BF16 original y un 98,76% de acuerdo en el token top-1, lo que la hace viable para despliegue en producción con una sola GPU de gama alta. No obstante, las pruebas de calidad se limitan a seis benchmarks y el propio autor advierte que los resultados en MMLU-Pro, GPQA Diamond e IFBench son inconcluyentes.
+Es relevante para desarrolladores e investigadores que necesiten ejecutar un modelo de 65B en hardware de una sola GPU sin renunciar a una fidelidad cercana a BF16, aunque con las cautelas propias de una cuantización de 8 bits y de un modelo base del que se dispone de información pública limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de 80 capas (detalles internos no disponibles; proyecciones q, k, v, g, o, gate, up, down y mecanismo value-residual) |
+| Arquitectura | Transformer denso (no se especifica variante concreta en la información disponible) |
 | Parametros totales | 64.782.689.360 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP8 (FP8 E4M3 con escala UE8M0 por bloque de 32 elementos); GPTQ secuencial; pesos en BF16 para embedding, lm_head, normas y `value_res_lambda`; KV cache en BF16 |
-| Idiomas soportados | no disponible (la calibración incluye dominios en japones y coreano) |
+| Tipos de cuantizacion | MXFP8 (FP8 E4M3 con escala UE8M0 por bloque de 32 elementos) + GPTQ; embeddings, lm_head, normas y pesos de value-residual en BF16; KV cache en BF16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (layout NVIDIA ModelOpt: `X.weight` F8_E4M3 [out, in], `X.weight_scale` U8 [out, in/32]) |
+| Formato de pesos | safetensors (layout NVIDIA ModelOpt: `X.weight` F8_E4M3, `X.weight_scale` U8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Ripple-65B-Preview es un transformer de 80 capas con 64,8 mil millones de parámetros. La model card de esta cuantización no proporciona detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Los datasets listados como fuente de calibración y evaluación son muestras de NVIDIA Nemotron: SFT Agentic v2, SFT Competitive Programming v2, SFT Instruction Following Chat v3, SFT Science v2, SFT Multilingual v2 y Pretraining Dataset sample, lo que indica que el modelo base fue entrenado o ajustado con datos orientados a agentes, código, instrucciones, ciencia y multilingüismo.
+El modelo base es un transformer denso de 80 capas con 640 proyecciones en el decodificador (q, k, v, g, o, gate, up, down por capa), según se deduce de la descripción de la cuantización. La model card menciona pesos de value-residual (`value_res_lambda`), lo que sugiere una variante arquitectónica con conexiones residuales sobre el valor, aunque no se detalla la arquitectura completa ni innovaciones como atención lineal o decodificación especulativa. No se dispone de información sobre el número de tokens de entrenamiento ni sobre si hubo RLHF o DPO.
 
-La innovación técnica de esta publicación es el proceso de cuantización. Todas las 640 proyecciones del decoder se cuantizan a FP8 E4M3 con una escala de potencia de dos por cada 32 elementos de entrada, siguiendo el formato OCP MX. Sobre esa rejilla fija se aplica GPTQ secuencial: las activaciones de calibración fluyen capa a capa, de modo que cada capa recibe entradas de las capas ya cuantizadas y los errores se compensan a medida que se acumulan. Para cada capa se recogen matrices de Hessian por entrada compartida (q/k/g, v, o, gate/up, down), y GPTQ cuantiza columnas en orden propagando el error a las columnas aún no cuantizadas, con un damping del 1% y bloques de 128. La escala MXFP8 de cada bloque se fija cuando GPTQ alcanza su primera columna. Se usaron 180 secuencias de calibración (12 por cada uno de 15 dominios, 2.048 tokens cada una) renderizadas con la plantilla de chat propia de Ripple. Se probó y descartó una búsqueda MSE del exponente de escala por bloque, que empeoraba ligeramente el resultado (0,00594 frente a 0,00589 en el split de desarrollo).
+Los datos de entrenamiento del modelo base, según los tags del repositorio, incluyen varios conjuntos de NVIDIA Nemotron: SFT Agentic v2, SFT Competitive Programming v2, SFT Instruction-Following-Chat v3, SFT Science v2, SFT Multilingual v2 y una muestra del dataset de preentrenamiento. La calibración de esta build GPTQ usó 180 secuencias (12 por cada uno de 15 dominios) de 2.048 tokens cada una, renderizadas con la plantilla de chat propia de Ripple. El proceso GPTQ es secuencial por capas, con activaciones de calibración propagadas a través de las capas ya cuantizadas, Hessianos por entrada compartida, damping del 1% y bloques de 128 columnas.
 
 ## Capacidades
 
-- Generación de texto conversacional y de instrucciones, según el pipeline declarado (`text-generation`) y los datasets de ajuste del modelo base.
-- Razonamiento orientado a agentes: la calibración incluye dominios de tool calling, agente de búsqueda y agente interactivo.
-- Programación competitiva y generación de código: dominio presente en los datasets Nemotron SFT Competitive Programming y synthetic code.
-- Text-to-SQL y matemáticas web: dominios incluidos en el conjunto de calibración y evaluación.
-- Respuesta a preguntas de ciencia en formato de opción múltiple (science MCQ).
-- Capacidades multilingües: se incluyen dominios en japonés y coreano en la evaluación, aunque no se especifica la lista completa de idiomas soportados.
-- Seguimiento de instrucciones y conversación multi-turno (dataset SFT Instruction Following Chat v3).
-- No se documentan capacidades de visión, audio, tool calling nativo ni modo de razonamiento explícito (thinking mode) en la información disponible.
+- Generación de texto conversacional y de instrucciones, según el pipeline declarado (text-generation) y los datasets SFT de instrucciones y chat.
+- Razonamiento científico y matemático, a partir de los datasets SFT Science y SFT Math empleados en el entrenamiento del modelo base.
+- Programación competitiva y generación de código, según el dataset SFT Competitive Programming.
+- Capacidades agénticas y de tool calling, según el dataset SFT Agentic y los dominios de calibración (tool calling, search agent, interactive agent).
+- Soporte multilingüe, con dominios de calibración específicos en japonés y coreano y un dataset SFT Multilingual.
+- Generación de SQL a partir de texto (text-to-SQL), incluido como dominio de calibración.
+- No se dispone de información sobre modo thinking, visión o audio.
 
 ## Casos de uso
 
-- Despliegue en una sola GPU de 96 GB: el objetivo principal de esta build es ejecutar un modelo de 64,8B parámetros en una única RTX PRO 6000, reduciendo costes de infraestructura frente a la versión BF16 que requiere dos GPUs.
-- Atención al cliente automatizada: el modelo base está ajustado con datos de instrucciones y conversación, y su tamaño permite gestionar diálogos multi-turno con una latencia razonable en una sola GPU; la longitud de contexto concreta no está disponible.
-- Agentes de búsqueda y automatización: la calibración incluye dominios de search agent e interactive agent, lo que sugiere que el modelo base está preparado para flujos de tool calling y razonamiento multi-paso, aunque esta cuantización no documenta explícitamente el soporte nativo.
-- Generación de código en pipelines de CI/CD: el dominio de programación competitiva y código sintético está representado en los datos de entrenamiento; el modelo puede integrarse en herramientas de revisión o generación de parches, con la advertencia de que no se han ejecutado benchmarks de código sobre esta build.
-- Análisis de documentación técnica y científica: el dominio science MCQ y web QA sugiere utilidad para responder preguntas sobre literatura técnica, con la cautela de que GPQA Diamond resultó inconcluyente en la comparación con BF16.
-- Servicio multilingüe en japonés y coreano: la evaluación incluye estos idiomas, por lo que el modelo puede emplearse en aplicaciones de atención o generación de contenido en esos mercados, aunque no se detalla el resto de idiomas soportados.
-- Prototipado e investigación: al ser una cuantización Apache 2.0 con un KLD bajo y publicada con scripts de verificación, sirve como referencia para estudiar el impacto de MXFP8+GPTQ en modelos de gran tamaño.
+- Asistente conversacional multi-turno: el modelo puede mantener diálogos con instrucciones complejas gracias a su entrenamiento en SFT Instruction-Following-Chat, desplegado en una sola GPU de 96 GB.
+- Generación de código en producción: adecuado para pipelines de generación y revisión de código, dado el entrenamiento en programación competitiva y su soporte de tool calling.
+- Agentes autónomos con búsqueda e interacción: los dominios de calibración de search agent e interactive agent indican capacidad para razonamiento multi-paso y uso de herramientas.
+- Traducción y atención al cliente en japonés y coreano: el modelo base incluye datos multilingües y dominios de calibración en estos idiomas.
+- Generación de consultas SQL: útil en herramientas de análisis de datos donde el usuario describe en lenguaje natural la consulta deseada.
+- Razonamiento científico y resolución de problemas de matemáticas: aplicable en entornos educativos o de asistencia a la investigación, dado el entrenamiento en SFT Science y SFT Math.
+- Despliegue en infraestructura de una sola GPU: al reducir el peso a 67,8 GB, permite servir el modelo en una RTX PRO 6000 de 96 GB, abaratando costes frente a la versión BF16 de dos GPUs.
 
 ## Benchmarks y rendimiento
 
-La model card reporta comparaciones de divergencia KL y acuerdo top-1 frente al BF16 original, no resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) con valores numéricos completos.
+La model card reporta métricas de fidelidad de la cuantización frente al original BF16, no benchmarks de tareas estándar (MMLU, HumanEval, GSM8K). Se presentan a continuación los datos de divergencia KL disponibles.
 
-**Split de test (120 secuencias, 245.640 posiciones):**
+Split de test (120 secuencias, 245.640 posiciones):
 
-| Build | KLD media | IC 95% | Mediana | p99 | Acuerdo top-1 |
+| Build | KLD media | IC 95% | Mediana | p99 | Concordancia top-1 |
 |---|---|---|---|---|---|
-| MXFP8 round-to-nearest (= Flare `--online-mxfp8`) | 0,00614 | [0,00502; 0,00733] | 0,00032 | 0,07358 | 98,19% |
-| MXFP8 GPTQ, primeras 128 secuencias | 0,00266 | [0,00216; 0,00320] | 0,00013 | 0,02728 | 98,82% |
+| MXFP8 redondeo directo | 0,00614 | [0,00502; 0,00733] | 0,00032 | 0,07358 | 98,19% |
+| MXFP8 GPTQ, 128 secuencias | 0,00266 | [0,00216; 0,00320] | 0,00013 | 0,02728 | 98,82% |
 | MXFP8 GPTQ, 180 secuencias (esta build) | 0,00275 | [0,00218; 0,00343] | 0,00012 | 0,02910 | 98,76% |
 
-**Split de desarrollo (60 secuencias):**
+Split de desarrollo (60 secuencias):
 
-| Build | KLD media | IC 95% | Acuerdo top-1 |
+| Build | KLD media | IC 95% | Concordancia top-1 |
 |---|---|---|---|
-| MXFP8 round-to-nearest | 0,00589 | [0,00434; 0,00764] | 98,29% |
-| MXFP8 RTN + búsqueda de escala | 0,00594 | [0,00438; 0,00767] | 98,28% |
-| MXFP8 GPTQ, primeras 128 secuencias | 0,00285 | [0,00201; 0,00382] | 98,84% |
+| MXFP8 redondeo directo | 0,00589 | [0,00434; 0,00764] | 98,29% |
+| MXFP8 redondeo + búsqueda de escala | 0,00594 | [0,00438; 0,00767] | 98,28% |
+| MXFP8 GPTQ, 128 secuencias | 0,00285 | [0,00201; 0,00382] | 98,84% |
 | MXFP8 GPTQ, 180 secuencias | 0,00280 | [0,00188; 0,00404] | 98,89% |
 
-En la comparación cualitativa de seis benchmarks frente al BF16 original, el autor indica que no hay diferencias significativas, pero solo tres se consideran equivalentes; MMLU-Pro, GPQA Diamond e IFBench son inconcluyentes, e IFBench favorece al BF16 por 2,7 puntos. No se ejecutaron benchmarks de código, agentes, seguridad ni contexto largo. Los valores numéricos de esos seis benchmarks no se detallan en la información disponible.
+En seis benchmarks comparados contra el original BF16, el autor indica que ninguna diferencia es significativa, pero solo tres se consideran equivalentes; MMLU-Pro, GPQA Diamond e IFBench son inconclusos, e IFBench se inclina hacia BF16 por 2,7 puntos. No se ejecutaron benchmarks de código, agentes, seguridad ni contexto largo. No se han publicado resultados de benchmarks de tareas estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 67,8 GB de pesos en MXFP8, más overhead de activaciones y KV cache en BF16, lo que encaja en una GPU de 96 GB.
-- GPU recomendadas: NVIDIA RTX PRO 6000 (96 GB) para una sola tarjeta; también cabe en A100 80 GB y H100 80 GB con margen ajustado para KV cache, y en configuraciones multi-GPU.
-- GPU de consumo: no cabe en RTX 4090 (24 GB), RTX 5090 (32 GB) ni en GPUs de 48 GB sin técnicas adicionales de offloading o cuantización más agresiva, que no están documentadas para esta build.
-- Opciones de despliegue: el modelo usa `transformers` con `custom_code` y layout ModelOpt; la model card menciona NVIDIA Flare con `--online-mxfp8` como referencia de kernels. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: 67,8 GB para los pesos cuantizados, más el KV cache en BF16 y las activaciones; se recomienda una GPU de 96 GB para margen operativo.
+- GPU recomendadas: NVIDIA RTX PRO 6000 (96 GB), A100 80 GB (ajustado), H100 80 GB (ajustado), H200 141 GB.
+- No cabe en GPUs de consumo (RTX 4090 de 24 GB, RTX 5090 de 32 GB) sin cuantización adicional o descarga a CPU.
+- Opciones de despliegue: transformers con soporte ModelOpt; el autor menciona NVIDIA Flare para kernels MXFP8. No se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ripple-65B-Preview-MXFP8-GPTQ | 64,8B | no disponible | MXFP8 + GPTQ (safetensors) | Apache 2.0 | Hugging Face, 59 descargas |
-| Ripple-65B-Preview (BF16) | 64,8B | no disponible | BF16 (safetensors) | Apache 2.0 | Hugging Face (modelo base) |
-| MXFP8 round-to-nearest (referencia del autor) | 64,8B | no disponible | MXFP8 (safetensors) | Apache 2.0 | No publicada como repo independiente en la información disponible |
+| Ripple-65B-Preview-MXFP8-GPTQ | 64,8B | no disponible | MXFP8 + GPTQ | Apache 2.0 | Hugging Face |
+| Ripple-65B-Preview (BF16) | 64,8B | no disponible | BF16 | Apache 2.0 | Hugging Face |
+| Alternativas de ~65B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de tareas ni de otros modelos comparables de la misma categoría en la información proporcionada, por lo que no es posible una comparación cuantitativa con alternativas como Llama, Qwen o Mistral.
+No se dispone de información sobre modelos comparables de la misma categoría en los datos proporcionados.
 
 ## Limitaciones y advertencias
 
-- La cuantización no es bit-lossless: ningún formato de 8 bits lo es. La rejilla de escala es fija y GPTQ solo elige los valores de 8 bits para minimizar el error por capa.
-- IFBench muestra una ventaja de 2,7 puntos a favor del BF16 original, lo que sugiere una posible degradación en el seguimiento estricto de instrucciones.
-- MMLU-Pro y GPQA Diamond se consideran inconcluyentes; no se ejecutaron benchmarks de código, agentes, seguridad ni contexto largo, por lo que el rendimiento en esas áreas es desconocido.
-- La model card no documenta sesgos conocidos, riesgo de alucinación ni limitaciones idiomáticas específicas del modelo base.
-- La longitud de contexto no está disponible, lo que impide planificar despliegues que dependan de ventanas largas.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base y de los datasets Nemotron utilizados en calibración.
-- El repositorio tiene solo 59 descargas y 0 likes, y fue creado en noviembre de 2026, por lo que la validación por parte de la comunidad es mínima.
-- El despliegue requiere soporte para el layout ModelOpt y `custom_code` de Transformers; no se garantiza compatibilidad con todos los motores de inferencia.
-- El KV cache permanece en BF16, lo que consume VRAM adicional proporcional a la longitud de contexto y al tamaño de lote.
+- La cuantización no es sin pérdida: la divergencia KL media de 0,00275 y la concordancia top-1 del 98,76% implican que aproximadamente un 1,24% de los tokens predichos difieren del original BF16.
+- MMLU-Pro, GPQA Diamond e IFBench resultan inconclusos en la comparación, e IFBench se inclina hacia BF16 por 2,7 puntos; el rendimiento en estas tareas puede degradarse ligeramente.
+- No se ejecutaron benchmarks de código, agentes, seguridad ni contexto largo, por lo que el comportamiento en esos dominios no está verificado.
+- Riesgo de alucinación inherente a modelos de lenguaje de este tamaño; no se reportan evaluaciones de seguridad o sesgo.
+- Idiomas soportados no documentados formalmente; aunque hay datos multilingües, la cobertura real es incierta.
+- Longitud de contexto no disponible, lo que impide garantizar su uso en tareas de contexto largo.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los datasets de entrenamiento pueden tener condiciones adicionales no detalladas.
+- El repositorio tiene muy pocas descargas (138) y ningún like, lo que sugiere poca validación comunitaria.
+- Requiere hardware de gama alta (96 GB de VRAM) y soporte de kernels MXFP8, lo que limita su portabilidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/EspenJD/Ripple-65B-Preview-MXFP8-GPTQ
+- Modelo en Hugging Face: https://huggingface.co/EspenJD/Ripple-65B-Preview-MXFP8-GPTQ
 - Modelo base: https://huggingface.co/ricursiveAI/Ripple-65B-Preview
 - Método KLD de Local Inference Lab: https://github.com/local-inference-lab/rtx6kpro/tree/master/kld
-- Referencia arXiv 2602.06036 (citada en los tags): no disponible el título en la información proporcionada
-- Referencia arXiv 2210.17323 (GPTQ): no disponible el título en la información proporcionada
-- Referencia arXiv 2110.14168 (citada en los tags): no disponible el título en la información proporcionada
-- Referencia arXiv 2406.01574 (citada en los tags): no disponible el título en la información proporcionada
-- Referencia arXiv 2311.12022 (citada en los tags): no disponible el título en la información proporcionada
+- Paper MXFP8 (OCP): https://arxiv.org/abs/2210.17323
+- Paper GPTQ: https://arxiv.org/abs/2210.17323 (referencia de GPTQ en los tags; verificar correspondencia exacta)
+- Papers adicionales referenciados en los tags: arxiv:2602.06036, arxiv:2110.14168, arxiv:2406.01574, arxiv:2311.12022 (no se detalla su contenido en la información disponible)

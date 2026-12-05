@@ -2,106 +2,96 @@
 
 ## Resumen
 
-AQUA-PRITHVI-EO-2.0-300M-TL es una adaptación al dominio acuático del modelo fundacional de observación de la Tierra Prithvi-EO-2.0-300M-TL, desarrollado originalmente por IBM y la NASA. La adaptación la firma Freddy Hernán Villota González (Universidad de Guadalajara, CUCEI), con supervisión académica de Stewart René Santos Arce y financiación de SECIHTI dentro del programa de Estancias Posdoctorales por México 2025. El modelo parte del checkpoint público de Prithvi y aplica un preentrenamiento autosupervisado de reconstrucción de reflectancia multiespectral enmascarada sobre un corpus acuático de imágenes Harmonized Landsat and Sentinel-2 (HLS).
+AQUA-PRITHVI es una adaptacion de dominio del modelo fundacional de observacion de la Tierra Prithvi-EO-2.0-300M-TL, desarrollado originalmente por IBM y la NASA. La adaptacion la firma Freddy Hernan Villota Gonzalez (Universidad de Guadalajara, CUCEI), bajo supervision academica de Stewart Rene Santos Arce y con financiacion de SECIHTI dentro del programa de Estancias Posdoctorales por Mexico 2025. El objetivo es especializar el codificador original en el analisis de masas de agua continentales a partir de imagenes de reflectancia superficial HLS (Harmonized Landsat and Sentinel-2).
 
-La arquitectura es la nativa de TerraTorch `prithvi_eo_v2_300_tl_mae`, un transformer tipo masked autoencoder (MAE) con 330,4 millones de parámetros totales, de los cuales 76,9 millones (23,28 %) son entrenables durante la adaptación. La entrada son seis canales HLS (blue, green, red, nir_narrow, swir1, swir2) en parches de 224 × 224 píxeles a 30 m de resolución, con una única toma temporal (`num_frames=1`) y patch de (1, 16, 16).
+Tecnicamente se trata de un ajuste por parametros selectivos: se descongelan los cuatro ultimos bloques del codificador Transformer, la normalizacion del codificador, la escala del embedding temporal y el decodificador MAE completo, mientras el resto del codificador padre permanece congelado. El entrenamiento es auto-supervisado mediante reconstruccion enmascarada sobre 169.429 observaciones aprobadas de 2.389 parches espaciales distribuidos en ocho regiones globales entre enero de 2018 y diciembre de 2024.
 
-Su relevancia es doble: por un lado, demuestra un flujo de adaptación de dominio reproducible sobre un modelo fundacional geoespacial con licencia Apache 2.0; por otro, publica una evaluación rigurosa de reconstrucción espectral en un conjunto de test espacialmente independiente de 25.111 registros parche-periodo, con reducciones de RMSE de reflectancia física del 42,92 % frente al modelo padre. Conviene subrayar que el modelo no predice parámetros de calidad del agua: su objetivo es la reconstrucción espectral autosupervisada en el dominio acuático.
+El modelo es relevante para la comunidad de teledeteccion acuatica porque ofrece un punto de partida ya adaptado al dominio del agua interior, con artefactos de procedencia y checksums publicados, y una licencia Apache-2.0 compatible con uso comercial. No es un modelo de lenguaje: no genera texto ni responde instrucciones, sino que produce representaciones y reconstrucciones de tensores multiespectrales de seis canales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer masked autoencoder (MAE), TerraTorch `prithvi_eo_v2_300_tl_mae`, `num_frames=1`, patch (1, 16, 16) |
-| Parámetros totales | 330.419.716 |
-| Parámetros activos | 76.920.323 entrenables (23,28 %) durante la adaptación; no es MoE |
-| Longitud de contexto | no disponible (entrada de imagen 224 × 224 píxeles, 6 canales, 1 frame) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (modelo de visión, no lingüístico) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch state-dict (`.pt`): `AQUA_PRITHVI_DAPT_V2_encoder.pt`, `final_delta.pt`; no son checkpoints `transformers` AutoModel |
-| Modelo base | ibm-nasa-geospatial/Prithvi-EO-2.0-300M-TL (revisión `63adbd39c271da4c42f447e69b1a7c91a338cdc9`) |
-| Canales de entrada | blue, green, red, nir_narrow, swir1, swir2 |
-| Resolución espacial | 30 m |
-| Tamaño del repositorio | 1,5 GB |
-| Librería | terratorch |
+| Arquitectura | Transformer tipo ViT con decodificador MAE (TerraTorch `prithvi_eo_v2_300_tl_mae`), patch size (1, 16, 16) |
+| Parametros totales | 330.419.716 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; entrada de un unico frame temporal de forma [6, 224, 224] |
+| Tipos de cuantizacion | no disponible (artefactos en PyTorch float, sin versiones GGUF ni cuantizadas publicadas) |
+| Idiomas soportados | no aplica (modelo de imagenes, no linguistico) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | checkpoints PyTorch (`.pt`): `AQUA_PRITHVI_DAPT_V2_encoder.pt`, `final_delta.pt`; no son checkpoints `transformers` `AutoModel` |
+| Canales de entrada | 6 (blue, green, red, nir_narrow, swir1, swir2) en orden espectral fijo |
+| Resolucion espacial nominal | 30 m |
+| Tamano del repositorio | 1,5 GB |
+| Modelo base | ibm-nasa-geospatial/Prithvi-EO-2.0-300M-TL (revision 63adbd39c271da4c42f447e69b1a7c91a338cdc9) |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza la arquitectura nativa Prithvi-EO-2.0-300M-TL, un transformer MAE para datos multiespectrales de observación de la Tierra. Durante la adaptación de dominio se mantienen congelados los pesos del modelo padre salvo cuatro bloques transformer más profundos del encoder, la normalización final del encoder y la escala del embedding temporal; el decodificador MAE nativo completo es entrenable. El objetivo es reconstruir reflectancia multiespectral enmascarada con una ratio de máscara de 0,75, calculando la pérdida MSE únicamente sobre los píxeles espectrales válidos de agua (`valid_mask & water_mask`).
+La arquitectura es la nativa de TerraTorch para Prithvi EO v2 300M en configuracion MAE: un codificador Transformer con patch embedding de (1, 16, 16) sobre una unica imagen temporal de 224x224 y seis canales, mas un decodificador MAE que reconstruye la entrada enmascarada. La adaptacion de dominio congela la mayor parte del codificador padre y entrena los cuatro ultimos bloques del encoder, la capa de normalizacion del encoder, la escala del embedding temporal y el decodificador MAE completo. El total de parametros del modelo adaptado es de 330.419.716.
 
-El corpus de entrenamiento son 169.429 registros parche-periodo controlados por calidad, procedentes de 2.389 parches espaciales en ocho regiones globales, observados entre enero de 2018 y diciembre de 2024. Las particiones se fijaron de forma espacialmente independiente antes del entrenamiento: 118.819 de entrenamiento, 25.499 de validación y 25.111 de test, manteniendo todos los registros temporales de un mismo parche en la misma partición. El optimizador es AdamW con tasa de aprendizaje de 1 × 10⁻⁵ para el encoder y 5 × 10⁻⁵ para el decodificador, batch efectivo de 8 y dos pasadas completas sobre los datos (29.706 pasos). El checkpoint seleccionado por validación se obtuvo en el paso 22.000. La normalización de entrada usa estadísticas de referencia de Prithvi V2 (media y desviación típica fijas por canal) aplicadas sobre reflectancia física multiplicada por 10.000; no se usaron coordenadas de localización durante la adaptación.
+El corpus de adaptacion procede del dataset aquatico HLS publicado en Zenodo V2.0.0 (DOI 10.5281/zenodo.24382611): 56 paquetes ZIP con 29.079 microshards NPZ que representan fisicamente 169.907 patch-periods, de los cuales el catalogo de control de calidad selecciona 169.429 observaciones aprobadas en 2.389 parches espaciales de ocho regiones globales (enero 2018 - diciembre 2024). El reparto es 118.819 patch-periods de entrenamiento, 25.499 de validacion y 25.111 de test, disjunto por identificador de parche. La normalizacion aplicada es la fija del modelo padre Prithvi V2 (media [1087, 1342, 1433, 2734, 1958, 1363] y desviacion [2248, 2179, 2178, 1850, 1242, 1049] sobre reflectancia fisica multiplicada por 10.000), no estadisticas ajustadas al corpus aquatico. La mascara analitica empleada es `valid_mask & water_mask`. No se introdujo informacion de localizacion como senal supervisada durante la adaptacion.
 
 ## Capacidades
 
-- Extracción de representaciones (embeddings) de imágenes multiespectrales HLS en el dominio acuático.
-- Reconstrucción de reflectancia espectral multiespectral con decodificador MAE nativo adaptado.
-- Procesamiento de entradas de 6 canales a 30 m de resolución en parches de 224 × 224 píxeles.
-- Aprendizaje autosupervisado de dominio (domain-adaptive pretraining) sobre corpus acuático.
-- Uso como backbone para fine-tuning supervisado en tareas posteriores de teledetección acuática (segmentación, clasificación, regresión), mediante TerraTorch.
-- Integración de información temporal mediante año y día del año de la adquisición.
-- No soporta tool calling, agentes, razonamiento multi-step ni generación de texto: es un modelo puramente visual/geoespacial.
-- No se documentan capacidades multilingües ni de audio.
+- Extraccion de representaciones (embeddings) de imagenes multiespectrales HLS de seis canales en el dominio del agua interior.
+- Reconstruccion enmascarada auto-supervisada de parches HLS; el decodificador MAE adaptado forma parte del artefacto `final_delta.pt`.
+- Procesamiento de reflectancia superficial fisica con la normalizacion fija del modelo padre.
+- Integracion con el ecosistema TerraTorch para tareas posteriores de segmentacion, clasificacion o regresion mediante fine-tuning supervisado.
+- Uso de informacion temporal a traves de year y day of year en el embedding temporal.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto: no es un modelo linguistico.
+- No dispone de vision generalista ni de capacidades de audio.
 
 ## Casos de uso
 
-- Fine-tuning para segmentación de masas de agua: el encoder adaptado puede servir como inicialización para modelos de segmentación semántica de cuerpos de agua, aprovechando que fue preentrenado enmascarando píxeles de agua válidos.
-- Imputación y reconstrucción de reflectancia en escenas acuáticas: útil para rellenar huecos por nubosidad o artefactos en series HLS, dado el RMSE de reflectancia física de 0,00516591 en test.
-- Preprocesado de pipelines de calidad del agua: el modelo puede generar representaciones espectrales limpias que alimenten modelos supervisados posteriores de clorofila, turbidez o materia orgánica, aunque él mismo no predice esas variables.
-- Detección de cambios en ecosistemas acuáticos: comparando embeddings del encoder adaptado entre fechas de un mismo parche para identificar anomalías espectrales.
-- Investigación en adaptación de dominio geoespacial: sirve como referencia reproducible de cómo adaptar un modelo fundacional de IBM/NASA a un dominio específico con recursos limitados (solo 23,28 % de parámetros entrenables).
-- Clasificación de cobertura acuática a nivel de píxel: fine-tuning supervisado sobre las características del encoder para distinguir tipos de agua, algas o sedimentos.
-- Validación cruzada de sensores: al trabajar con HLS (Landsat + Sentinel-2 fusionados), puede usarse para armonizar representaciones entre ambos sensores en entornos acuáticos.
+- Segmentacion de cuerpos de agua continentales: usar el codificador adaptado como backbone en TerraTorch y anadir una cabeza de segmentacion supervisada con etiquetas de agua/no agua; la adaptacion al dominio aquatico reduce la brecha respecto al Prithvi original.
+- Monitorizacion de calidad del agua interior: fine-tuning sobre las representaciones para predecir variables limnologicas (turbidez, clorofila, solidos en suspension) a partir de reflectancia HLS a 30 m.
+- Deteccion de cambios estacionales en lagos y embalses: aprovechar el embedding temporal (year, day of year) y las series mensuales del corpus para entrenar clasificadores de cambio entre periodos.
+- Preentrenamiento de modelos regionales de menor coste: inicializar codificadores especializados en cuencas concretas partiendo de este checkpoint en lugar del Prithvi generico, reduciendo el volumen de datos etiquetados necesario.
+- Investigacion reproducible en teledeteccion acuatica: el repositorio incluye `MODEL_PROVENANCE.json`, `CHECKSUMS.sha256` y `NOTICE.md`, lo que permite auditar y replicar experimentos sobre el corpus Zenodo.
+- Generacion de embeddings para busqueda y agrupamiento de escenas: extraer vectores del codificador para clustering de parches acuaticos por tipologia optica o estacionalidad.
+- Evaluacion comparativa de estrategias de adaptacion de dominio: servir como referencia de ajuste por parametros selectivos frente a fine-tuning completo del Prithvi-EO-2.0-300M.
 
 ## Benchmarks y rendimiento
 
-Evaluación de reconstrucción espectral sobre 25.111 registros parche-periodo de test espacialmente independientes, con enmascaramiento y evaluación emparejados y clustering por parche de test para estadística inferencial:
-
-| Métrica | Prithvi padre | AQUA-PRITHVI | Cambio |
-|---|---:|---:|---:|
-| RMSE de reflectancia física | 0,00905034 | 0,00516591 | −42,92 % |
-| MAE de reflectancia física | 0,00422485 | 0,00283666 | −32,86 % |
-| Spectral Angle Mapper | 11,5730° | 8,8235° | −23,76 % |
-| MSE acuático enmascarado normalizado | 0,008982 | 0,004313 | −51,98 % |
-
-La reducción absoluta de RMSE de reflectancia física fue de 0,00388444, con intervalo de confianza del 95 % por bootstrap espacial de [0,00343399, 0,00440784] usando 2.000 réplicas. Estas métricas miden reconstrucción espectral, no predicción supervisada de parámetros químicos o ecológicos del agua. No se han publicado resultados de benchmarks supervisados (segmentación, clasificación) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que la reproduccion de las metricas de reconstruccion enmascarada reportadas requiere el MAE adaptado completo (checkpoint padre mas delta de parametros adaptados), pero no incluye cifras numericas en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 330,4 M de parámetros en fp32, el peso de los parámetros ronda 1,3 GB, a lo que se suma memoria de activaciones para parches de 224 × 224 con 6 canales.
-- GPU recomendadas: no disponible. Por tamaño, una GPU consumer con 8-16 GB de VRAM (RTX 3060/4060/4070/4080, RTX 4090) debería poder ejecutar inferencia en fp32 o fp16; no confirmado por el autor.
-- Cabe en GPU consumer: probablemente sí, dado el tamaño de 330 M de parámetros, aunque no se documenta oficialmente.
-- Opciones de despliegue: TerraTorch con el script `load_aqua_prithvi.py` proporcionado; requiere el checkpoint padre de IBM/NASA bloqueado. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el checkpoint del codificador ocupa aproximadamente 1,3 GB en float32 (330 millones de parametros); con activaciones y el decodificador MAE, se recomienda un minimo de 8-12 GB de VRAM para lotes pequenos.
+- GPU recomendadas: A100, H100 o L40S para entrenamiento y fine-tuning a escala; RTX 4090 o RTX A6000 para experimentacion.
+- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas (RTX 3060 12 GB, RTX 4070 Ti, RTX 4090) para inferencia y fine-tuning ligero con lotes reducidos.
+- Opciones de despliegue: TerraTorch como libreria principal; al ser checkpoints PyTorch nativos, puede servirse con TorchServe o scripts propios. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos linguisticos.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Dominio | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | Contexto temporal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AQUA-PRITHVI-EO-2.0-300M-TL | 330,4 M (76,9 M entrenables) | 224 × 224 px, 6 canales, 1 frame | Acuático (HLS) | Apache 2.0 | Hugging Face (freddyvillota) |
-| Prithvi-EO-2.0-300M-TL | 300 M aprox. (330,4 M en la arquitectura) | 224 × 224 px, 6 canales | Generalista de observación de la Tierra | Apache 2.0 | Hugging Face (ibm-nasa-geospatial) |
-| Prithvi-EO-2.0-600M-TL | No disponible en la información | No disponible | Generalista de observación de la Tierra | Apache 2.0 | Hugging Face (ibm-nasa-geospatial) |
+| AQUA-PRITHVI (este) | 330.419.716 | 6 canales HLS, 224x224, 30 m | 1 frame (year + day of year) | Apache-2.0 | Hugging Face, TerraTorch |
+| Prithvi-EO-2.0-300M-TL (padre) | ~300M | 6 canales HLS, 224x224, 30 m | multi-temporal | Apache-2.0 | Hugging Face, TerraTorch |
+| Prithvi-EO-2.0-600M-TL | ~600M | 6 canales HLS, 224x224, 30 m | multi-temporal | Apache-2.0 | Hugging Face, TerraTorch |
+| Modelos de teledeteccion supervisados (p. ej. U-Net sobre HLS) | variable | variable | no | variable | variable |
 
-La comparación directa más relevante es con el modelo padre, del que AQUA-PRITHVI hereda arquitectura y pesos. El modelo padre no está especializado en dominio acuático, y la adaptación mejora la reconstrucción espectral en el test acuático según los datos publicados. No se dispone de información sobre otros modelos de adaptación de dominio acuático comparables en la documentación proporcionada.
+La comparativa se limita a la familia Prithvi porque la informacion disponible no incluye datos de benchmarks frente a alternativas; no se dispone de cifras de rendimiento comparables para otros modelos de teledeteccion acuatica.
 
 ## Limitaciones y advertencias
 
-- El modelo no predice parámetros de calidad del agua (clorofila, turbidez, etc.); solo reconstruye reflectancia espectral. Cualquier uso para calidad del agua requiere fine-tuning supervisado adicional.
-- Los checkpoints son state-dicts de PyTorch, no checkpoints `transformers` AutoModel; requieren TerraTorch y el checkpoint padre bloqueado para su reconstrucción.
-- El artefacto solo-encoder (`AQUA_PRITHVI_DAPT_V2_encoder.pt`) no incluye el decodificador MAE adaptado; los resultados de reconstrucción se obtuvieron con encoder y decodificador adaptados.
-- La adaptación usa estadísticas de normalización de Prithvi V2, no aprendidas del corpus acuático; esto puede introducir sesgos en dominios acuáticos con distribuciones espectrales muy distintas.
-- No se usaron coordenadas de localización durante la adaptación, lo que limita la capacidad del modelo de aprovechar información geográfica.
-- El corpus de entrenamiento cubre ocho regiones globales entre 2018 y 2024; el rendimiento fuera de esa cobertura temporal o geográfica no está documentado.
-- Riesgo de alucinación: no aplica en el sentido lingüístico, pero la reconstrucción puede generar reflectancias espectralmente plausibles pero incorrectas en píxeles o condiciones no representadas.
-- No se documentan sesgos específicos ni evaluaciones de equidad; el modelo es de teledetección y no genera texto.
-- Licencia Apache 2.0 permite uso comercial, pero debe respetarse la atribución al modelo padre de IBM/NASA y al autor de la adaptación.
-- Solo hay 0 descargas y 0 likes en el momento de la consulta; no hay validación comunitaria independiente.
-- El corpus publicado en Zenodo (DOI 10.5281/zenodo.24356738) es solo metadatos; no distribuye los tensores HLS de origen, lo que dificulta la reproducción exacta del entrenamiento.
+- El estado solo del codificador (`AQUA_PRITHVI_DAPT_V2_encoder.pt`) no contiene el decodificador MAE adaptado; reproducir las metricas de reconstruccion requiere el MAE completo (checkpoint padre + `final_delta.pt`).
+- Los artefactos son checkpoints PyTorch y no checkpoints `transformers` `AutoModel`; requieren utilidades especificas de TerraTorch (`load_aqua_prithvi.py`).
+- La particion train/val/test es disjunta por `spatial_patch_id`, pero no se han demostrado buffers de distancia espacial ni independencia por masa de agua completa, lo que puede inflar metricas por autocorrelacion espacial.
+- Los compuestos de mediana mensual no deben interpretarse como observaciones satelite-campo emparejadas por fecha; los registros in situ armonizados de Zenodo V2 no son matchups HLS-in situ validados.
+- La normalizacion es la fija del modelo padre, no estadisticas ajustadas al corpus aquatico; puede haber desajustes en escenas con distribuciones espectrales atipicas.
+- La adaptacion se limita al dominio del agua interior; el rendimiento en agua oceanica, zonas costeras o superficies terrestres no esta caracterizado.
+- No se introdujo informacion geografica supervisada, por lo que la generalizacion entre regiones distintas a las ocho del corpus es incierta.
+- El repositorio GitHub con la implementacion y evaluacion numerica es privado y solo accesible bajo peticion al autor; la reproducibilidad completa depende de ese acceso.
+- Licencia Apache-2.0: permite uso comercial, pero exige mantener la atribucion al modelo padre y el aviso de licencia incluido en `NOTICE.md`.
+- Riesgo de alucinacion no aplica en el sentido linguistico, pero si existe riesgo de predicciones no calibradas fuera de la distribucion de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/freddyvillota/AQUA-PRITHVI-EO-2.0-300M-TL
-- Modelo padre Prithvi-EO-2.0-300M-TL: https://huggingface.co/ibm-nasa-geospatial/Prithvi-EO-2.0-300M-TL
-- Corpus de metadatos en Zenodo: https://doi.org/10.5281/zenodo.24356738
-- TerraTorch (librería de implementación): no se proporciona enlace en la información disponible
-- Paper o blog del autor: no disponible en la información proporcionada
+- Modelo base Prithvi-EO-2.0-300M-TL: https://huggingface.co/ibm-nasa-geospatial/Prithvi-EO-2.0-300M-TL
+- Dataset aquatico HLS, Zenodo V2.0.0: https://doi.org/10.5281/zenodo.24382611
+- Version historica del dataset, Zenodo V1.0.0: https://doi.org/10.5281/zenodo.24356738
+- Repositorio de implementacion (privado, bajo peticion): `FreddyHVG/AQUA-PRITHVI-DAPT-V2`
+- TerraTorch (libreria de despliegue): https://github.com/IBM/terratorch

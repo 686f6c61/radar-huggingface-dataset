@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 157,
+  "downloads_30d": 158,
   "trending_score": 0,
   "parameters": 2038052480,
   "parameters_human": "2.04B",
@@ -52,16 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Yvthyvq/Liujgoj-Cantonese-Qwen3-ASR-1.7B-V1 · Hugging Face",
-      "url": "https://huggingface.co/Yvthyvq/Liujgoj-Cantonese-Qwen3-ASR-1.7B-V1",
-      "snippet": "Yvthyvq / Liujgoj-Cantonese-Qwen3-ASR-1.7B-V1 Like 0 Automatic Speech Recognition Safetensors custom Chinese Yue Chinese qwen3_asr cantonese asr romaji qwen3-asr fine-tuned License:apache-2.0 Model card FilesFiles and versions xet Community Copy to bucket Qwen3-ASR-1.7B 粵語羅馬字微調版 模型簡介 性能表現 與其他模型對比 ..."
-    },
-    {
-      "title": "Yvthyvq/Liujgoj-Cantonese-Qwen2.5-Omni-7B-ASR-V2 · Hugging Face",
-      "url": "https://huggingface.co/Yvthyvq/Liujgoj-Cantonese-Qwen2.5-Omni-7B-ASR-V2",
-      "snippet": "Liujgoj-Cantonese-Qwen2.5-Omni-7B-ASR-V2 A Cantonese Automatic Speech Recognition model that directly transcribes spoken Cantonese into Liujgoj Cantonese Orthography (溜歌粵語羅馬字)."
-    }
-  ]
+  "sources": []
 }

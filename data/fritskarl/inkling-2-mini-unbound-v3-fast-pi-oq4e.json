@@ -5,7 +5,7 @@
   "author": "fritskarl",
   "url": "https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-oQ4e",
   "created_at": "2026-11-28T02:10:36.000Z",
-  "updated_at": "2026-12-01T13:49:43.000Z",
+  "updated_at": "2026-12-04T13:52:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 993,
+  "downloads_30d": 1138,
   "trending_score": 0,
   "parameters": 26388646400,
   "parameters_human": "26.39B",

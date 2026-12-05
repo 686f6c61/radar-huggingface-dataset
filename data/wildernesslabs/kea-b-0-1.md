@@ -2,102 +2,99 @@
 
 ## Resumen
 
-Kea-B 0.1 es un modelo de reconocimiento automático del habla (ASR) en inglés desarrollado por Wilderness Labs, presentado como una versión fuertemente cuantizada de NVIDIA Parakeet-TDT-0.6B-v2. La práctica totalidad de sus pesos se almacena en un solo bit (+1 o −1, con una escala por fila) y su decodificador en enteros de 8 bits, lo que reduce el modelo de 2.472 MB a 91,24 MB sin degradar de forma significativa la precisión. Está pensado para despliegues con restricciones severas de memoria, como dispositivos embebidos, microcontroladores de gama alta o servicios de transcripción con alta densidad de instancias.
+Kea-B 0.1 es un modelo de reconocimiento automatico del habla (ASR) en ingles desarrollado por Audeo Labs, distribuido en Hugging Face bajo el identificador `wildernesslabs/kea-b-0.1`. Se trata de una version fuertemente cuantizada de NVIDIA Parakeet-TDT-0.6B-v2: practicamente todos los pesos se almacenan en un solo bit (+1 o -1 con una escala por fila) y el decodificador en enteros de 8 bits, lo que reduce el modelo de 2.472 MB a 91,24 MB sin degradar de forma significativa la precision.
 
-El modelo se apoya en la arquitectura FastConformer con decodificación TDT (Token-and-Duration Transducer) de NeMo, e incorpora entrenamiento consciente de cuantización (QAT) y destilación de conocimiento desde un profesor de precisión completa. Sobre los siete conjuntos de prueba en inglés que NVIDIA reporta, obtiene un WER medio del 6,77 % frente al 6,44 % del original, y supera en precisión a sus predecesores Kea-B 0.0 (7,05 %) y Kea-T (6,84 %) con un tamaño notablemente menor.
+El modelo parte de la arquitectura FastConformer con decodificacion TDT (Token-and-Duration Transducer) de NVIDIA y se ha obtenido mediante entrenamiento consciente de cuantizacion (QAT) y destilacion de conocimiento desde un profesor de precision completa. Esta pensado para despliegues con restricciones severas de memoria y ancho de banda, como dispositivos embebidos, navegadores o servicios de transcripcion a gran escala.
 
-Su relevancia actual radica en que demuestra que un ASR de 600 millones de parámetros puede comprimirse a ~91 MB manteniendo una precisión cercana a la del modelo de referencia, lo que habilita la transcripción en tiempo real en hardware de bajo consumo y en entornos donde el ancho de banda o la memoria son el factor limitante.
+Su relevancia actual radica en que demuestra que un ASR de calidad cercana al estado del arte puede caber en menos de 100 MB. Sobre los siete conjuntos de prueba en ingles que reporta NVIDIA, Kea-B 0.1 promedia un 6,77 % de WER, frente al 6,44 % del original, y supera a la version anterior Kea-B 0.0 (7,05 %) siendo mas pequeno.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer con decodificador TDT (Token-and-Duration Transducer), NeMo |
-| Parametros totales | ~0,6 B (heredados de Parakeet-TDT-0.6B-v2); pesos almacenados en 1 bit con escala por fila |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | FastConformer con decodificador TDT (Token-and-Duration Transducer), derivada de NVIDIA Parakeet-TDT-0.6B-v2 |
+| Parametros totales | no disponible (el modelo base Parakeet-TDT-0.6B-v2 tiene 0,6 mil millones) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pesos binarios de 1 bit (+1/−1, una escala por fila) y decodificador en INT8; entrenado con QAT para kernels INT8 × 1-bit |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | Pesos en 1 bit (+1/-1 con una escala por fila) y decodificador en INT8; entrenado para kernels INT8 x 1-bit |
+| Idiomas soportados | Ingles (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | no disponible (repositorio NeMo; tamaño total del repo 0,2 GB) |
+| Formato de pesos | NeMo (libreria `nemo`); tamano del repositorio 0,2 GB, modelo de 91,24 MB |
 
 ## Arquitectura y entrenamiento
 
-Kea-B 0.1 parte de NVIDIA Parakeet-TDT-0.6B-v2, un modelo FastConformer con decodificador TDT que combina predicción de tokens con predicción de duración, lo que permite emitir varios tokens por paso y reduce la latencia de decodificación. Sobre esa base, Wilderness Labs aplica una cuantización extrema: casi todos los pesos se binarizan a 1 bit con una escala por fila, mientras que las redes de predicción y conjunta del decodificador pasan de FP16 a INT8.
+Kea-B 0.1 es una red de reconocimiento de voz basada en FastConformer, un encoder Conformer con atencion por bloques que reduce el coste computacional, acoplada a un decodificador TDT que predice conjuntamente tokens y duraciones. Sobre esta base, Audeo Labs aplica una cuantizacion extrema: casi todos los pesos se binarizan a un bit con una unica escala por fila y el decodificador se mantiene en INT8, lo que explica el paso de 2.472 MB a 91,24 MB.
 
-El entrenamiento combina destilación de conocimiento y QAT. El profesor es un Parakeet de precisión completa afinado con transcripciones generadas por IBM Granite Speech, en lugar de las salidas del propio modelo original, lo que mejora la calidad de las etiquetas. Durante el entrenamiento, las activaciones atraviesan el mismo redondeo INT8 que emplean los kernels de GPU del autor, de modo que la precisión se mantiene al ejecutar sobre ellos. Los datos de entrenamiento provienen de espnet/yodas-granary, MLCommons/peoples_speech, openslr/librispeech_asr, facebook/voxpopuli y edinburghcstr/ami, e incluyen audio de Common Voice con hablantes y frases de test eliminados. El modelo también se entrenó con audio más difícil que la versión 0.0.
+El entrenamiento combina cuantizacion consciente (QAT) con destilacion de conocimiento. Durante el entrenamiento las activaciones pasan por el mismo redondeo INT8 que usan los kernels de GPU propios, de modo que el modelo aprende a tolerar el ruido de cuantizacion. Respecto a la version 0.0, el profesor es ahora un Parakeet de precision completa afinado con transcripciones generadas por IBM Granite Speech, en lugar de las salidas del propio modelo original. Los datos de entrenamiento incluyen YODAS Granary, People's Speech, LibriSpeech, VoxPopuli y AMI (segun los tags del repositorio). El modelo se evalua reconstruyendo los pesos en FP32 y tambien sobre los kernels INT8 x 1-bit de Audeo Labs.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en inglés a partir de audio, con salida de transcripción.
-- Decodificación TDT, que predice tokens y duraciones y permite emisión múltiple por paso.
-- Inferencia eficiente en memoria gracias a pesos de 1 bit y decodificador INT8.
-- Ejecución sobre kernels INT8 × 1-bit en GPU con precisión equivalente a la evaluación en FP32.
-- Manejo de audio ruidoso y de dominios variados (conversacional, reuniones, conferencias, lectura).
-- No soporta tool calling, agentes, visión, audio generativo ni capacidades multilingües más allá del inglés.
+- Transcripcion de voz a texto en ingles con decodificacion greedy.
+- Reconocimiento robusto en dominios variados: lectura de laboratorio (LibriSpeech), reuniones (AMI), discursos (VoxPopuli, Common Voice), dominios financieros (SPGISpeech), audio de YouTube (GigaSpeech) y llamadas de ganancias (Earnings-22).
+- Inferencia con huella de memoria muy reducida (91,24 MB), apta para entornos con poca RAM o VRAM.
+- Compatible con los kernels INT8 x 1-bit de Audeo Labs, disenados para ejecutar el modelo con la misma precision con la que fue entrenado.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente ASR.
+- No dispone de capacidades multimodales mas alla del audio de entrada ni de modo de razonamiento (thinking).
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Transcripción en dispositivos embebidos: con ~91 MB de pesos, el modelo cabe en placas con memoria limitada y permite subtitulado o dictado local sin conexión.
-- Servicios de transcripción de alta densidad: al reducir el peso por instancia, un mismo servidor GPU puede alojar muchas réplicas concurrentes para atender peticiones en paralelo.
-- Actas de reuniones: su WER del 9,89 % en AMI lo hace adecuado para diarización y transcripción de audio conversacional de sala.
-- Subtitulado de contenido audiovisual: el WER del 3,67 % en SPGISpeech y del 6,29 % en VoxPopuli lo sitúan como opción para transcripción de habla clara y de dominio parlamentario.
-- Análisis de llamadas y atención al cliente: permite transcribir grabaciones a gran escala con coste de cómputo bajo y procesamiento por lotes.
-- Investigación en compresión de modelos: sirve como referencia reproducible de QAT binario y destilación aplicada a ASR, con evaluación completa en EVALUATION.md.
-- Preprocesado de pipelines de voz: transcripción previa a sistemas de búsqueda, indexación o moderación de audio en inglés.
+- Transcripcion en dispositivos embebidos: con 91,24 MB de pesos, el modelo puede ejecutarse en microcontroladores de gama alta o SoCs con poca memoria, permitiendo dictado o subtitulado local sin conexion.
+- Subtitulado en tiempo real en navegador: al ser tan pequeno, puede cargarse en una pestana web mediante WebAssembly o WebGPU y transcribir audio de videollamadas o videos sin enviar datos a un servidor.
+- Servicio de transcripcion a gran escala: el bajo coste por instancia permite desplegar muchas replicas en una sola GPU, reduciendo el coste por hora de audio procesado en plataformas de actas o podcasts.
+- Analisis de reuniones y actas: su WER de 9,89 % en AMI lo hace util para transcribir reuniones corporativas y alimentar sistemas de resumen posteriores.
+- Procesamiento de llamadas de atencion al cliente: el rendimiento en Earnings-22 (10,86 %) sugiere que puede manejar audio telefonico y de centros de contacto para analitica de calidad.
+- Pipeline de datos para entrenamiento de modelos: transcripcion masiva de audio para generar corpus etiquetados o para filtrar contenido, aprovechando el bajo coste de inferencia.
+- Asistentes de voz locales en ingles: integracion en aplicaciones de escritorio o moviles que necesitan reconocimiento de comandos sin depender de la nube.
 
 ## Benchmarks y rendimiento
 
-WER de test (%), decodificación greedy, menor es mejor. Datos declarados por el autor (no verificados):
+Resultados declarados por el autor (WER %, decodificacion greedy, menor es mejor):
 
 | Modelo | LS clean | LS other | AMI | Earnings-22 | GigaSpeech | SPGISpeech | VoxPopuli | Media de 7 | Common Voice |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Original (Parakeet-TDT-0.6B-v2, cifras de NVIDIA) | 1,69 | 3,19 | 11,16 | 11,15 | 9,74 | 2,17 | 5,95 | 6,44 | n/a |
+| Original (NVIDIA, cifras propias) | 1,69 | 3,19 | 11,16 | 11,15 | 9,74 | 2,17 | 5,95 | 6,44 | n/a |
 | Kea-T | 2,05 | 4,20 | 10,42 | 11,72 | 10,35 | 2,94 | 6,19 | 6,84 | 12,56 |
 | Kea-B 0.0 | 2,20 | 4,56 | 10,65 | 12,17 | 10,46 | 3,01 | 6,30 | 7,05 | 13,42 |
-| **Kea-B 0.1** | **2,07** | **4,32** | **9,89** | **10,86** | **10,29** | **3,67** | **6,29** | **6,77** | **11,35** |
+| **Kea-B 0.1** | 2,07 | 4,32 | 9,89 | 10,86 | 10,29 | 3,67 | 6,29 | 6,77 | 11,35 |
 
-Kea-B 0.1 se evalúa reconstruyendo los pesos en FP32 desde el repositorio. Sobre los kernels INT8 × 1-bit para los que fue entrenado, la media es 6,77 % y ningún conjunto varía más de 0,05 puntos. La puntuación en Common Voice no es comparable con la de los otros modelos porque el modelo ha entrenado con audio de ese corpus (con hablantes y frases de test eliminados).
+El autor indica que sobre sus kernels INT8 x 1-bit la media es tambien de 6,77 % y ningun conjunto varia mas de 0,05 puntos. La puntuacion en Common Voice no es comparable con la de los otros modelos porque Kea-B 0.1 se entreno con audio de Common Voice (con hablantes y frases de test eliminados). Los resultados no estan verificados de forma independiente (`verified: false`).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; el repositorio completo ocupa 0,2 GB y el modelo pesa 91,24 MB, por lo que la huella en memoria es de unos pocos cientos de MB incluyendo activaciones y buffers.
-- GPU recomendadas: cualquier GPU NVIDIA moderna; los kernels INT8 × 1-bit del autor están pensados para GPU, aunque no se especifican modelos concretos.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo actual e incluso en placas integradas con suficiente memoria; también es viable en CPU.
-- Opciones de despliegue: NeMo (librería nativa del modelo); no se documentan exportaciones a vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo ASR.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: inferior a 0,5 GB para los pesos (91,24 MB) mas activaciones y buffers de audio; cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con soporte de kernels INT8, incluidas RTX 4090, RTX 3090, A100 y H100; tambien es viable en iGPU y CPU.
+- Cabe en GPU consumer: si, en practicamente todas las GPU modernas e incluso en dispositivos de baja potencia.
+- Opciones de despliegue: NeMo (libreria nativa), kernels INT8 x 1-bit de Audeo Labs para GPU; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que estan orientadas a modelos de lenguaje.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tamaño | Media WER (7 sets) | Licencia | Disponibilidad |
+| Modelo | Parametros | Tamano en disco | Media WER (7 conjuntos) | Licencia | Disponibilidad |
 |---|---|---:|---:|---|---|
-| Kea-B 0.1 | ~0,6 B (1 bit + INT8) | 91,24 MB | 6,77 % | CC-BY-4.0 | Hugging Face (wildernesslabs) |
-| Kea-B 0.0 | ~0,6 B (1 bit + INT8) | 105,3 MB | 7,05 % | CC-BY-4.0 | Hugging Face (wildernesslabs) |
-| Kea-T | ~0,6 B (2 bit) | ~mitad que Kea-B 0.1 según el autor | 6,84 % | CC-BY-4.0 | Hugging Face (wildernesslabs) |
-| NVIDIA Parakeet-TDT-0.6B-v2 | ~0,6 B (FP) | 2.472 MB | 6,44 % | no disponible en la información | Hugging Face (nvidia) |
+| Kea-B 0.1 | no disponible (base 0,6 B) | 91,24 MB | 6,77 % | CC-BY-4.0 | Hugging Face |
+| Kea-B 0.0 | no disponible (base 0,6 B) | 105,3 MB | 7,05 % | CC-BY-4.0 | Hugging Face |
+| Kea-T (2 bits) | no disponible (base 0,6 B) | aproximadamente el doble que Kea-B | 6,84 % | CC-BY-4.0 | Hugging Face |
+| NVIDIA Parakeet-TDT-0.6B-v2 | 0,6 B | 2.472 MB | 6,44 % | no disponible en la informacion | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Solo reconoce inglés; no soporta otros idiomas.
-- La cuantización a 1 bit introduce una degradación medible: +0,33 puntos de WER medio frente al original y peor comportamiento relativo en SPGISpeech (3,67 % frente a 2,17 %).
-- El rendimiento en audio conversacional y ruidoso es notablemente inferior (AMI 9,89 %, Earnings-22 10,86 %, GigaSpeech 10,29 %).
-- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente (`verified: false` en model-index).
-- La puntuación en Common Voice no es comparable con la de otros modelos por contaminación del entrenamiento con ese corpus.
-- Riesgo de alucinación y errores en nombres propios, cifras y términos técnicos, habitual en ASR.
-- Sesgos potenciales heredados de los corpus de entrenamiento (YODAS, People's Speech, LibriSpeech, VoxPopuli, AMI), no documentados por el autor.
-- Licencia CC-BY-4.0: permite uso comercial con atribución; conviene revisar las condiciones de los datos de entrenamiento subyacentes.
-- No se documentan limitaciones de longitud de audio ni de contexto; no disponibles.
+- Solo reconoce ingles; no soporta otros idiomas.
+- El WER en dominios ruidosos o conversacionales (AMI 9,89 %, Earnings-22 10,86 %, Common Voice 11,35 %) es notablemente peor que en audio limpio.
+- La puntuacion en Common Voice esta contaminada por entrenamiento con ese corpus, aunque el autor afirma haber eliminado hablantes y frases de test.
+- Los resultados son declarados por el autor y no han sido verificados de forma independiente.
+- La licencia CC-BY-4.0 permite uso comercial con atribucion, pero conviene revisar las condiciones del modelo base NVIDIA Parakeet-TDT-0.6B-v2.
+- La cuantizacion a 1 bit puede degradar el rendimiento fuera de los kernels para los que fue entrenado; el autor reporta diferencias minimas, pero no hay validacion externa.
+- No se documentan sesgos especificos ni tasas de alucinacion; al ser un modelo ASR, los errores se manifiestan como sustituciones, omisiones o inserciones de palabras.
+- No dispone de funcionalidades de agentes, tool calling ni razonamiento, por lo que no debe emplearse fuera de tareas de transcripcion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wildernesslabs/kea-b-0.1
-- Modelo base: https://huggingface.co/wildernesslabs/kea-b
-- Versión anterior Kea-B 0.0: https://huggingface.co/wildernesslabs/kea-b
-- Kea-T (2 bit): https://huggingface.co/wildernesslabs/kea-t
-- Modelo original NVIDIA Parakeet-TDT-0.6B-v2: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2
-- Evaluación detallada: EVALUATION.md en el repositorio del modelo
-- Dataset YODAS Granary: https://huggingface.co/datasets/espnet/yodas-granary
-- Dataset People's Speech: https://huggingface.co/datasets/MLCommons/peoples_speech
-- Dataset LibriSpeech ASR: https://huggingface.co/datasets/openslr/librispeech_asr
-- Dataset VoxPopuli: https://huggingface.co/datasets/facebook/voxpopuli
-- Dataset AMI: https://huggingface.co/datasets/edinburghcstr/ami
+- Modelo base: https://huggingface.co/audeolabs/kea-b
+- Modelo original NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2
+- Version anterior Kea-B 0.0: https://huggingface.co/audeolabs/kea-b
+- Modelo Kea-T: https://huggingface.co/audeolabs/kea-t
+- Kernels INT8 x 1-bit: https://github.com/audeolabs/kea-kernels
+- Web de Audeo Labs: https://audeolabs.com
+- Documento de evaluacion: EVALUATION.md dentro del repositorio del modelo

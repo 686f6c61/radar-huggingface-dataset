@@ -5,7 +5,7 @@
   "author": "j4n4",
   "url": "https://huggingface.co/j4n4/Onyx-12B-CyberAgent-MLX-OptiQ-6bit",
   "created_at": "2026-12-03T10:07:14.000Z",
-  "updated_at": "2026-12-03T10:43:26.000Z",
+  "updated_at": "2026-12-05T03:02:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

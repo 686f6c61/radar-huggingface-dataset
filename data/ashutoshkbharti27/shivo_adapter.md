@@ -2,86 +2,99 @@
 
 ## Resumen
 
-SHIVO_adapter es un adaptador LoRA (Low-Rank Adaptation) publicado en Hugging Face por el usuario ashutoshkbharti27. No se trata de un modelo completo, sino de un conjunto de pesos de adaptación diseñados para acoplarse al modelo base TinyLlama/TinyLlama-1.1B-Chat-v1.0, un transformer decoder-only de 1.100 millones de parámetros desarrollado originalmente por el proyecto TinyLlama. El adaptador se distribuye en formato safetensors y se carga mediante la librería PEFT (versión 0.21.2 según la model card).
+SHIVO_adapter es un adaptador LoRA de clasificación de texto publicado por el usuario ashutoshkbharti27 en Hugging Face. No es un modelo generativo autónomo, sino un cabezal de clasificación de 24 clases entrenado sobre el modelo base TinyLlama/TinyLlama-1.1B-Chat-v1.0. Su función concreta es actuar como enrutador de temas (topic router) en un flujo de trabajo de astrología védica: recibe una pregunta escrita en lenguaje natural por un usuario sobre su carta natal y devuelve una de 24 etiquetas temáticas que determinan qué partes de la carta (casas, planetas, karakas, arudha padas, cartas divisionales) debe leer el sistema aguas abajo.
 
-La relevancia de esta ficha es limitada: el repositorio no incluye información sustantiva sobre el propósito del adaptador, el dataset de entrenamiento, los hiperparámetros utilizados ni los resultados de evaluación. La model card es una plantilla estándar de Hugging Face sin rellenar, con la mayoría de los campos marcados como "[More Information Needed]". El repositorio registra cero descargas y cero likes en el momento de la consulta, y su tamaño es de 0.0 GB, lo que sugiere que los pesos del adaptador pueden ser extremadamente pequeños o que el repositorio no contiene artefactos sustanciales.
+El adaptador se entrena con PEFT y LoRA de rango 8 sobre las proyecciones de atención (q_proj, k_proj, v_proj, o_proj) del modelo base, con task_type SEQ_CLS, lo que añade un cabezal de clasificación de 24 vías que se guarda junto al adaptador. El resultado es un artefacto de 9 MB frente a los 4,4 GB del modelo base, entrenado en 106 segundos en una Colab T4. La relevancia de esta ficha es acotada: se trata de un componente de nicho, no de un modelo de propósito general, y su interés técnico reside en el enfoque de enrutamiento ligero y en la evaluación con un split deliberadamente difícil.
 
-Dado que el adaptador hereda las capacidades del modelo base TinyLlama-1.1B-Chat, cualquier evaluación funcional debe remitirse a las características de dicho modelo base, no a las del adaptador, cuyas propiedades específicas (dominio de especialización, mejora sobre el base, datos de entrenamiento) no están documentadas.
+La model card reporta una precisión del 90,5 % sobre 221 preguntas reservadas, frente al 91,4 % de GPT-OSS 120B con prompting y sin entrenamiento. Esa comparación, junto con el bajo coste computacional y la ejecución local sin enviar datos de nacimiento a terceros, es el argumento principal del autor. No hay información sobre licencia efectiva del adaptador, idiomas declarados ni pipeline en los metadatos de Hugging Face.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre TinyLlama-1.1B-Chat-v1.0 (transformer decoder-only) |
-| Parámetros totales | No disponible (el adaptador LoRA es un subconjunto de bajo rango; el modelo base tiene 1.1B) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en el adaptador; el modelo base TinyLlama-1.1B-Chat soporta 2048 tokens |
-| Tipos de cuantización | No disponible (el adaptador se distribuye en safetensors; el base admite cuantización a 8-bit/4-bit vía bitsandbytes, GGUF, etc.) |
-| Idiomas soportados | No disponible (el modelo base está entrenado principalmente en inglés, con algo de multilingüe) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | LoRA sobre transformer decoder (TinyLlama-1.1B-Chat) con cabezal de clasificación de 24 clases (task_type SEQ_CLS) |
+| Parametros totales | 1,1 mil millones (modelo base congelado) + adaptador LoRA de 9 MB |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base TinyLlama, no especificada en la model card) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible en metadatos; los datos de entrenamiento incluyen algunas palabras en hindi (naukri, shaadi, bhagya) |
+| Licencia | apache-2.0 según la model card; no disponible en los metadatos de Hugging Face |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador emplea la técnica LoRA, que congela los pesos del modelo base e inyecta matrices de descomposición de bajo rango en las capas de atención (y opcionalmente en las capas feed-forward), reduciendo drásticamente el número de parámetros entrenables. El modelo base TinyLlama-1.1B-Chat es un transformer decoder-only con 1.1B parámetros, 22 capas, dimensión oculta de 2048 y 32 cabezas de atención, entrenado sobre aproximadamente 3 billones de tokens según la documentación pública del proyecto TinyLlama (no verificable en la información proporcionada para este adaptador).
+El adaptador se construye sobre TinyLlama/TinyLlama-1.1B-Chat-v1.0, un transformer decoder de 1,1 mil millones de parámetros. El entrenamiento es LoRA puro: los pesos del modelo base permanecen congelados y se entrenan matrices de rango 8 (alpha 16, dropout 0,05) junto a las proyecciones q_proj, k_proj, v_proj y o_proj. Con task_type SEQ_CLS se añade y entrena un cabezal de clasificación de 24 vías que se guarda con el adaptador. Hiperparámetros: 3 épocas, batch size 8, learning rate 2e-4, optimizador AdamW, 106 segundos en una Colab T4.
 
-No se dispone de información sobre el dataset de entrenamiento del adaptador, el número de tokens utilizados, la composición de los datos, la presencia de RLHF/DPO, ni los hiperparámetros de entrenamiento (rango LoRA, alpha, dropout, tasa de aprendizaje, épocas). La model card indica únicamente que se usó PEFT 0.21.2 y no aporta detalles sobre el procedimiento. No se documenta ninguna innovación técnica específica del adaptador.
+Los datos de entrenamiento son propios del proyecto, no un dataset público: 1.485 preguntas en total, de las cuales 1.264 para entrenamiento y 221 reservadas para test, con 36 a 56 ejemplos por tema en entrenamiento y 9 o 10 por tema en test. Las preguntas imitan lo que escribe la gente, incluyendo formulaciones cortas, agramaticales y algunas palabras en hindi. El split de test se construyó deliberadamente difícil: entrenamiento y test usan conjuntos disjuntos de plantillas de pregunta y, en su mayoría, palabras de sujeto que no aparecen en entrenamiento; el solapamiento medio de palabras entre una pregunta de test y su vecina más cercana en entrenamiento es 0,32 y ninguna supera el 70 % de similitud. Un split aleatorio anterior daba 99,0 % de precisión con el mismo modelo y ajustes, y la caída de 8,5 puntos hasta el 90,5 % mide cuánto de aquella puntuación era la plantilla y no el tema. No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional: hereda la capacidad del modelo base TinyLlama-1.1B-Chat para mantener diálogos multi-turno, aunque limitada por el tamaño del modelo (1.1B parámetros).
-- Razonamiento básico y respuesta a instrucciones: el modelo base fue ajustado para seguir instrucciones y mantener conversaciones, por lo que el adaptador puede modificar el estilo o el dominio de las respuestas, pero no se documenta qué capacidades mejora.
-- Capacidades multilingües: no documentadas para el adaptador; el modelo base tiene cobertura limitada fuera del inglés.
-- Tool calling / function calling: no documentado; el modelo base no incluye soporte nativo de tool calling.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Clasificación de texto en 24 temas cerrados a partir de una pregunta en lenguaje natural sobre una carta natal.
+- Enrutamiento de flujo: la etiqueta selecciona una receta que determina qué casas, planetas, karakas, arudha padas y cartas divisionales lee el sistema posterior.
+- Detección de fuera de alcance: la clase out_of_scope bloquea preguntas sobre muerte, diagnóstico médico, decisiones legales o económicas y apuestas.
+- Reglas de prioridad: las preguntas de tipo "cuándo" se enrutan a timing_when con independencia del tema, y las preguntas sobre cómo ven los demás a la persona se enrutan a image_reputation.
+- Manejo de entradas cortas, agramaticales y con léxico hindi mezclado.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio: es un clasificador de una sola etiqueta, no un generador.
+- Capacidades multilingües: no declaradas formalmente; el entrenamiento incluye solo algunas palabras sueltas en hindi.
 
 ## Casos de uso
 
-- Experimentación con fine-tuning ligero: el adaptador sirve como ejemplo práctico de cómo aplicar LoRA sobre TinyLlama-1.1B-Chat para desarrolladores que quieran replicar el flujo de trabajo con PEFT, aunque sin documentación sobre el dominio objetivo.
-- Prototipado rápido en entornos con recursos limitados: al ser un adaptador sobre un modelo de 1.1B, puede cargarse en GPU de consumo (por ejemplo, RTX 3060 con 12 GB) para pruebas de concepto de ajuste de estilo o dominio.
-- Investigación sobre adaptadores de bajo rango: útil para estudiar el comportamiento de LoRA en modelos pequeños, comparando la salida del adaptador frente al modelo base sin ajustar.
-- Despliegue en aplicaciones de chat de baja latencia: el modelo base de 1.1B permite inferencia rápida en CPU o GPU modesta, y el adaptador puede modificar el tono o la especialización si se documentara su propósito.
-- Educación y demostraciones: como ejemplo de repositorio PEFT para enseñar el formato de adaptadores y su carga con `PeftModel.from_pretrained`.
-- Integración en pipelines de generación aumentada (RAG) de bajo coste: el modelo base puede usarse para tareas de resumen o respuesta sobre documentos, aunque el adaptador no documenta mejoras específicas en este ámbito.
+- Enrutamiento de preguntas en un asistente de astrología védica: el adaptador recibe la pregunta del usuario y devuelve el tema que selecciona la receta de lectura de la carta; es el primer paso tras calcular la carta y todo el sistema aguas abajo depende de esta etiqueta.
+- Filtro de seguridad temático: la clase out_of_scope permite rechazar consultas sobre muerte, diagnóstico médico, decisiones legales o económicas y apuestas antes de que lleguen al motor astrológico, evitando respuestas inapropiadas.
+- Desambiguación de preguntas de timing: cualquier pregunta sobre cuándo ocurrirá algo se enruta a timing_when, lo que permite al sistema consultar el dasha en curso en lugar de leer una casa, algo que una clasificación por tema simple no resolvería.
+- Clasificación de imagen y reputación: preguntas sobre cómo perciben a la persona se enrutan a image_reputation para leer el Arudha Lagna en lugar de la casa correspondiente, corrigiendo un error habitual en sistemas de este tipo.
+- Despliegue local con privacidad de datos: al ejecutarse sobre un modelo de 1,1 mil millones de parámetros en local, los datos de nacimiento del usuario no salen del dispositivo, lo que es relevante para un dominio con datos personales sensibles.
+- Prototipado rápido de clasificadores de nicho: el patrón (LoRA rango 8, SEQ_CLS, 106 segundos en T4, adaptador de 9 MB) sirve como plantilla para construir enrutadores de temas de bajo coste en otros dominios verticales.
+- Evaluación de generalización en clasificación de intenciones: el split con plantillas disjuntas y solapamiento léxico controlado (0,32 de media, máximo 70 %) es un método reutilizable para medir si un clasificador aprende el tema o la plantilla.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Metrica | SHIVO_adapter | GPT-OSS 120B (prompting) |
+|---|---|---|
+| Precision en 221 preguntas reservadas | 90,5 % | 91,4 % |
+| Precision con split aleatorio (version anterior) | 99,0 % | no disponible |
+| Perdida de entrenamiento (epoca 1) | 1,661 | no aplica |
+| Perdida de entrenamiento (epoca 2) | 0,048 | no aplica |
+| Perdida de entrenamiento (epoca 3) | 0,007 | no aplica |
+| Tamano del artefacto | 9 MB (adaptador) | no disponible |
+| Tiempo de entrenamiento | 106 s en Colab T4 | no aplica |
+
+La model card indica que el par de temas mas confundido se lee de la matriz de confusion de la seccion 8, pero el texto proporcionado no incluye esa seccion ni los valores, por lo que no se puede reproducir aqui. Tampoco se detalla el resultado en las doce preguntas escritas a mano que no aparecen en ninguno de los dos splits; el texto se interrumpe.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base TinyLlama-1.1B-Chat requiere aproximadamente 2,2 GB en FP16 y alrededor de 0,7-1 GB en cuantización de 4 bits. El adaptador LoRA añade un overhead mínimo (típicamente decenas de MB).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son más que suficientes. También puede ejecutarse en CPU con llama.cpp o en GPUs integradas con cuantización agresiva.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo moderna (GTX 1650 4 GB en adelante con cuantización).
-- Opciones de despliegue: PEFT + transformers (carga del adaptador), vLLM (soporte de LoRA), llama.cpp (requiere conversión a GGUF del modelo fusionado), Ollama (mediante modelo fusionado), TGI (con soporte de adaptadores).
-- Latencia y throughput estimados: no disponibles para el adaptador; para el modelo base de 1.1B se estiman decenas de tokens por segundo en GPU de consumo y unos pocos tokens por segundo en CPU, sin datos oficiales en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base es de 1,1 mil millones de parametros (4,4 GB en precision completa), por lo que en fp16 ronda los 2,2 GB y en cuantizacion de 4 bits alrededor de 0,7-1 GB, aunque no se publican mediciones.
+- GPU recomendadas: el entrenamiento se hizo en una Colab T4, lo que sugiere que la inferencia cabe holgadamente en GPUs consumer.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con 4 GB o mas de VRAM; no se confirma con datos publicados.
+- Opciones de despliegue: la libreria declarada es peft con transformers; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y al ser un adaptador de clasificacion con cabezal SEQ_CLS no es directamente compatible con runners de generacion.
+- Latencia y throughput: no disponibles; solo se publica el tiempo de entrenamiento (106 s en T4).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Precision en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SHIVO_adapter (este) | Adaptador LoRA sobre 1.1B | No disponible (base: 2048) | No disponible | Hugging Face, 0 descargas | Sin documentación de entrenamiento ni evaluación |
-| TinyLlama-1.1B-Chat-v1.0 | 1.1B | 2048 | Apache 2.0 (según proyecto TinyLlama) | Hugging Face, ampliamente usado | Modelo base oficial, con model card completa |
-| Phi-2 | 2.7B | 2048 | MIT (según Microsoft) | Hugging Face | Mayor tamaño y rendimiento en razonamiento |
-| Qwen2.5-1.5B-Instruct | 1.5B | 32768 | Apache 2.0 | Hugging Face | Contexto mucho mayor y mejor soporte multilingüe |
+| SHIVO_adapter | 1,1 mil millones (base) + 9 MB adaptador | no disponible | 90,5 % en 221 preguntas | apache-2.0 (segun model card) | Hugging Face, 127 descargas |
+| GPT-OSS 120B | 120 mil millones | no disponible | 91,4 % con prompting, sin entrenamiento | no disponible en esta ficha | no disponible en esta ficha |
+| TinyLlama-1.1B-Chat-v1.0 sin adaptador | 1,1 mil millones | no disponible | no disponible | apache-2.0 | Hugging Face |
 
-La comparación directa con el adaptador es limitada porque no se documentan sus mejoras sobre el modelo base. Cualquier alternativa de la misma categoría (modelos pequeños de 1-3B) ofrece model cards completas y benchmarks publicados, a diferencia de este repositorio.
+La comparativa relevante es la que ofrece el propio autor: un modelo de 1,1 mil millones con un adaptador de 106 segundos de entrenamiento queda a menos de un punto de un modelo mas de cien veces mayor usado solo con prompting. No se dispone de comparaciones con otros clasificadores de intenciones del mismo tamano.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card no especifica el propósito del adaptador, el dominio de especialización, los datos de entrenamiento ni los hiperparámetros, lo que impide evaluar su idoneidad para cualquier tarea.
-- Riesgo de alucinación: heredado del modelo base TinyLlama-1.1B-Chat, que por su tamaño tiende a generar información incorrecta en tareas de conocimiento factual.
-- Sesgos conocidos: no documentados para el adaptador; el modelo base puede reflejar sesgos presentes en sus datos de entrenamiento (principalmente web en inglés).
-- Limitaciones de contexto e idioma: el modelo base soporta 2048 tokens y está centrado en inglés; el adaptador no documenta mejoras en este aspecto.
-- Restricciones de licencia: la licencia del adaptador no está disponible, lo que impide determinar si su uso comercial está permitido. El modelo base TinyLlama se distribuye bajo Apache 2.0 según su proyecto original, pero el adaptador podría tener términos distintos no declarados.
-- Caveat para producción: con cero descargas y sin evaluación, no se recomienda su uso en entornos productivos sin una validación exhaustiva previa. El tamaño del repositorio (0.0 GB) sugiere que los pesos pueden no estar presentes o ser triviales, lo que debe verificarse antes de cualquier integración.
-- Fecha de creación futura: el repositorio figura creado el 2026-11-19, lo que puede indicar un error de metadatos o una fecha programada; conviene verificar la integridad del repositorio.
+- Dominio muy restringido: solo clasifica preguntas de astrologia védica en 24 temas; fuera de ese dominio su salida carece de sentido.
+- No es un modelo generativo: no produce texto, solo una etiqueta; no debe presentarse como un chatbot ni como un asistente.
+- Sobreajuste al conjunto de entrenamiento: la perdida cae a 0,007 en la tercera epoca, lo que indica ajuste completo del train; los errores restantes se atribuyen a solapamiento real entre temas, no a falta de entrenamiento.
+- Sensibilidad a la formulacion: el split dificil muestra una caida de 8,5 puntos frente al split aleatorio, lo que evidencia que parte del rendimiento depende de la plantilla de la pregunta.
+- El par de temas mas confundido no se puede verificar porque la matriz de confusion no esta en la informacion disponible.
+- Licencia: la model card declara apache-2.0, pero los metadatos de Hugging Face no la recogen; conviene verificar antes de uso comercial.
+- Idiomas: no hay declaracion formal de idiomas soportados; el entrenamiento incluye solo palabras sueltas en hindi, no cobertura multilingue.
+- Riesgo de clasificacion erronea en preguntas ambiguas o muy cortas, con impacto directo en todo el flujo posterior porque la etiqueta selecciona la receta de lectura.
+- Sin datos publicados de sesgos, robustez ante entradas adversarias, latencia ni throughput en produccion.
+- El repositorio tiene 0,0 GB de tamano reportado y 127 descargas, con 0 likes: es un artefacto de proyecto personal, sin senales de mantenimiento ni validacion externa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ashutoshkbharti27/SHIVO_adapter
-- Modelo base TinyLlama-1.1B-Chat-v1.0: https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0
-- Paper de LoRA (referenciado en los tags): https://arxiv.org/abs/1910.09700
-- Librería PEFT: https://github.com/huggingface/peft
-- Documentación de PEFT: https://huggingface.co/docs/peft
+- Hugging Face: https://huggingface.co/ashutoshkbharti27/SHIVO_adapter
+- Modelo base: https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0
+- Libreria PEFT: https://huggingface.co/docs/peft
+- No se han encontrado en la informacion disponible papers, blogs, repositorios ni demos adicionales.

@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Luciole-23B-Thinking-1.1-FP8 es la versión cuantizada a FP8 del modelo Luciole-23B-Thinking-1.1, desarrollado por OpenLLM-France, un consorcio francés de investigación en IA abierta. El modelo base es un transformer de 23.216.467.968 parámetros (aproximadamente 23,2 mil millones) orientado a generación de texto y conversación, con especial énfasis en francés e inglés. Esta variante FP8 está pensada para despliegue eficiente en producción mediante vLLM.
+Luciole-23B-Thinking-1.1-FP8 es una version cuantizada en FP8 del modelo Luciole-23B-Thinking-1.1, desarrollado por LINAGORA dentro del consorcio OpenLLM-France (proyecto France 2030 financiado por Bpifrance). Se trata de un modelo de generacion de texto y conversacion de 23.216.467.968 parametros, orientado a los idiomas frances e ingles, que incorpora un modo de razonamiento explicito ("thinking"). Esta variante FP8 se ha generado con LLM Compressor y se distribuye en formato compressed-tensors, pensado para servirse con vLLM sobre GPU con soporte nativo de FP8.
 
-La relevancia de esta ficha radica en que se trata de una cuantización oficial en formato compressed-tensors, compatible con el ecosistema vLLM, que reduce el peso del repositorio a 24,8 GB y permite aceleración por hardware en GPUs con soporte nativo de FP8 (arquitecturas NVIDIA Hopper, Ada Lovelace y Blackwell). El modelo base incorpora un modo "Thinking" (razonamiento extendido antes de responder), lo que lo sitúa en la categoría de modelos con capacidades de razonamiento multi-paso.
+El modelo base Luciole-23B-Thinking-1.1 se etiqueta con el tag "nemotron", lo que sugiere que su arquitectura deriva de la familia Nemotron de NVIDIA, aunque la model card disponible no detalla la composicion del dataset de entrenamiento ni el proceso de alineacion. La version FP8 reduce el peso del repositorio a aproximadamente 24,8 GB, lo que facilita el despliegue en infraestructura con memoria limitada frente a los pesos en BF16.
 
-La licencia Apache 2.0 facilita su uso comercial y su integración en pipelines propietarios, algo poco habitual en modelos de este tamaño con enfoque multilingüe francés-inglés. No obstante, la información pública disponible sobre benchmarks, datos de entrenamiento y detalles arquitectónicos es muy limitada, por lo que varios apartados de esta ficha se marcan como "no disponible".
+Su relevancia actual radica en que ofrece un modelo de razonamiento de ~23B parametros con licencia Apache 2.0 y foco explicito en frances, un nicho con relativamente pocas opciones abiertas de este tamano. La cuantizacion FP8 permite ademas aprovechar el rendimiento de las GPU Hopper, Ada Lovelace y Blackwell en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles especificos no disponibles); tag "nemotron" en Hugging Face |
-| Parametros totales | 23.216.467.968 (~23,2 B) |
+| Arquitectura | Transformer (tag "nemotron"; detalles no disponibles) |
+| Parametros totales | 23.216.467.968 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (compressed-tensors, generado con LLM Compressor) |
-| Idiomas soportados | fr, en |
+| Tipos de cuantizacion | FP8 (compressed-tensors, generada con LLM Compressor) |
+| Idiomas soportados | Frances (fr), ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de aproximadamente 23,2 mil millones de parámetros. La model card del repositorio no detalla la arquitectura interna (número de capas, dimensiones ocultas, tipo de atención, uso de MoE, etc.), y la etiqueta "nemotron" en Hugging Face sugiere una posible relación con la familia Nemotron de NVIDIA, aunque no se confirma en la documentación proporcionada. El modelo base incorpora un modo de razonamiento ("Thinking") que implica generación de cadenas de pensamiento antes de la respuesta final.
+La informacion disponible indica que el modelo base pertenece a la familia Nemotron (tag "nemotron" en el repositorio), lo que apunta a una arquitectura transformer derivada de los disenos de NVIDIA, pero la model card no especifica el numero de capas, dimensiones ocultas, mecanismo de atencion ni si emplea tecnicas como atencion lineal o decodificacion especulativa. Tampoco se detalla el numero de tokens de entrenamiento, la composicion del corpus ni si se aplicaron fases de RLHF o DPO.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o instrucción supervisada. Tampoco se documentan innovaciones técnicas específicas más allá de la cuantización FP8. Esta variante FP8 fue generada con LLM Compressor y está empaquetada en formato compressed-tensors para su uso directo con vLLM, lo que constituye la principal aportación técnica documentada del repositorio.
+Lo que si se documenta es el proceso de cuantizacion: la variante FP8 se ha producido con LLM Compressor y se empaqueta en el formato compressed-tensors, compatible con transformers y con el servidor vLLM. Esta cuantizacion reduce el espacio en disco y memoria respecto a los pesos originales, y requiere hardware con soporte nativo de FP8 (NVIDIA Hopper, Ada Lovelace o Blackwell) para aprovechar su aceleracion. No se dispone de informacion sobre el esquema exacto de cuantizacion (por ejemplo, granularidad por canal o por tensor) mas alla de la referencia a compressed-tensors.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en francés e inglés.
-- Modo de razonamiento extendido ("Thinking"), orientado a tareas que requieren pasos intermedios de reflexión antes de la respuesta.
-- Capacidades multilingües limitadas a francés e inglés según la model card.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: el modo Thinking sugiere capacidades de razonamiento, pero no se documentan explícitamente flujos agénticos.
-- Capacidades de visión o audio: no disponibles.
-- Capacidades de código y matemáticas: no documentadas explícitamente.
+- Generacion de texto y conversacion multi-turno en frances e ingles.
+- Modo de razonamiento explicito ("thinking"), segun el nombre del modelo; la model card no detalla el formato exacto de las etiquetas think.
+- Capacidades de codigo y matematicas: no confirmadas en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente.
+- Capacidades multilingues limitadas a frances e ingles segun los metadatos.
+- Vision o audio: no disponible.
 
 ## Casos de uso
 
-- Asistencia conversacional en francés: el modelo está entrenado específicamente para francés e inglés, por lo que es adecuado para chatbots de atención al cliente en mercados francófonos, con respuestas contextualizadas en conversaciones multi-turno.
-- Generación de contenido editorial en francés: redacción de artículos, resúmenes y textos divulgativos donde se requiere fluidez nativa y coherencia estilística en lengua francesa.
-- Razonamiento asistido con modo Thinking: tareas de análisis que se benefician de una cadena de pensamiento explícita, como resolución de problemas estructurados o explicación de conceptos complejos paso a paso.
-- Despliegue en producción con vLLM: la cuantización FP8 y el formato compressed-tensors permiten servir el modelo con `vllm serve` en GPUs Hopper, Ada Lovelace o Blackwell, reduciendo el coste de inferencia frente al modelo en BF16.
-- Traducción y adaptación fr-en: aunque no se documenta explícitamente como modelo de traducción, su bilingüismo nativo permite tareas de traducción y localización entre ambos idiomas.
-- Procesamiento de documentos en entornos francófonos: extracción de información, resumen y reescritura de textos administrativos o técnicos en francés, con la ventaja de una licencia Apache 2.0 para uso comercial.
-- Integración en pipelines de investigación: al ser un modelo abierto con licencia permisiva, sirve como base para fine-tuning o evaluación comparativa en investigaciones sobre modelos europeos.
+- Asistencia conversacional en frances: el modelo puede gestionar dialogos multi-turno en frances con un tono natural, adecuado para chatbots de atencion al ciudadano o servicios publicos donde el idioma principal es el frances.
+- Razonamiento asistido en documentacion tecnica: gracias a su modo thinking, puede emplearse para descomponer problemas y justificar respuestas paso a paso en tareas de analisis o sintesis de textos.
+- Generacion de contenido bilingue frances-ingles: util para redaccion, traduccion asistida y adaptacion de materiales entre ambos idiomas en entornos corporativos.
+- Despliegue en produccion con vLLM: al estar en formato compressed-tensors FP8, se integra directamente en pipelines de inferencia con vLLM sobre GPU Hopper, Ada Lovelace o Blackwell, reduciendo coste de memoria frente a BF16.
+- Investigacion en IA francesa: sirve como base para experimentos de ajuste fino o evaluacion de modelos abiertos en frances dentro del ecosistema OpenLLM-France.
+- Prototipado de asistentes internos: su licencia Apache 2.0 permite integrarlo en herramientas internas de empresas sin restricciones de uso comercial derivadas de la licencia.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +52,30 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP8: aproximadamente 23,2 GB solo para los pesos, más overhead de KV cache y activaciones; se recomienda al menos 32-40 GB de VRAM para contextos moderados.
-- GPUs recomendadas: NVIDIA H100, H200, B200 (Blackwell) y GPUs Ada Lovelace con soporte FP8 nativo, como L40S o RTX 4090 (esta última con 24 GB, insuficiente para los pesos completos en FP8 sin offloading).
-- GPU de consumo: no cabe en GPUs consumer de 24 GB (RTX 4090) sin técnicas de offloading o cuantización adicional; sería necesario cuantizar a INT8/INT4 o usar particionado.
-- Opciones de despliegue: vLLM es el método recomendado y documentado (`vllm serve OpenLLM-France/Luciole-23B-Thinking-1.1-FP8`). No se documenta soporte para llama.cpp, Ollama o TGI en la información proporcionada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repositorio ocupa 24,8 GB en FP8, por lo que se necesita al menos ~25 GB de VRAM solo para los pesos, mas memoria para el KV cache y overhead del runtime.
+- GPU recomendadas: NVIDIA H100, H200, B200 (Hopper/Blackwell) para aprovechar la aceleracion FP8 nativa; tambien GPU Ada Lovelace como L40S o RTX 4090 (24 GB, al limite y probablemente insuficiente para contexto largo).
+- GPU de consumo: una RTX 4090 de 24 GB queda justo por debajo del tamano de los pesos, por lo que no es una opcion comoda; se requeriria cuantizacion adicional (por ejemplo, a 4 bits) no incluida en este repositorio.
+- Opciones de despliegue: vLLM es el runtime recomendado explicitamente por el autor (`vllm serve OpenLLM-France/Luciole-23B-Thinking-1.1-FP8`); tambien es compatible con transformers via compressed-tensors.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Notas |
-|---|---|---|---|---|---|
-| Luciole-23B-Thinking-1.1-FP8 | ~23,2 B | no disponible | Apache 2.0 | fr, en | Cuantizado FP8, orientado a vLLM |
-| Luciole-23B-Thinking-1.1 (base) | ~23,2 B | no disponible | Apache 2.0 | fr, en | Version BF16 del mismo modelo |
-| Alternativas de ~20-24 B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
-
-No se dispone de información suficiente para establecer una comparativa rigurosa con modelos de la misma categoría (por ejemplo, Mistral-Small, Gemma-2-27B o Qwen2.5-32B), ya que no se han publicado benchmarks del modelo en la información disponible.
+No se dispone de datos de benchmarks ni de especificaciones comparables en la informacion proporcionada para establecer una comparativa fiable con otros modelos de ~23B parametros. Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al entrenarse principalmente en francés e inglés, puede presentar sesgos culturales y lingüísticos de esos corpus.
-- Riesgo de alucinación: no cuantificado; como todo modelo generativo de este tamaño, existe riesgo de generar información plausible pero incorrecta, especialmente en el modo Thinking.
-- Limitaciones de contexto e idioma: solo se declaran francés e inglés; el rendimiento en otros idiomas (incluido el español) no está garantizado. La longitud de contexto no se especifica.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no obstante, conviene revisar las condiciones del modelo base y de los datos de entrenamiento (no documentados).
-- Caveat para producción: la cuantización FP8 requiere hardware con soporte nativo (Hopper, Ada Lovelace, Blackwell); en GPUs sin FP8 nativo el modelo puede no funcionar o degradar su rendimiento. Además, la cuantización puede introducir una ligera pérdida de calidad frente al modelo BF16.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una publicación reciente y sin validación comunitaria extensa.
+- Sesgos conocidos: no documentados en la model card; al entrenarse presumiblemente con corpus web, es esperable que herede sesgos presentes en los datos, aunque no se detalla.
+- Riesgo de alucinacion: no cuantificado; como modelo generativo de 23B, presenta riesgo de fabricar informacion, especialmente en dominios especializados.
+- Limitaciones de contexto e idioma: solo se declaran frances e ingles; la longitud de contexto no esta publicada, lo que impide planificar su uso en tareas de contexto largo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del proyecto OpenLLM-France y de los datos de entrenamiento originales, no detalladas.
+- Requisito de hardware: la aceleracion FP8 exige GPU Hopper, Ada Lovelace o Blackwell; en GPU mas antiguas el rendimiento puede degradarse o no ser compatible.
+- Falta de informacion sobre tool calling, agentes y contexto: limita su adopcion en pipelines agenticos sin validacion previa.
 
 ## Enlaces
 
-- Hugging Face (modelo FP8): https://huggingface.co/OpenLLM-France/Luciole-23B-Thinking-1.1-FP8
+- Modelo en Hugging Face: https://huggingface.co/OpenLLM-France/Luciole-23B-Thinking-1.1-FP8
 - Modelo base: https://huggingface.co/OpenLLM-France/Luciole-23B-Thinking-1.1
+- Proyecto OpenLLM-France: https://openllm-france.fr/
 - LLM Compressor: https://github.com/vllm-project/llm-compressor
 - compressed-tensors: https://github.com/neuralmagic/compressed-tensors
 - vLLM: https://github.com/vllm-project/vllm

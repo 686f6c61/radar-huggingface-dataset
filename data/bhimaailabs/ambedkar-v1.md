@@ -2,93 +2,96 @@
 
 ## Resumen
 
-Ambedkar-v1 es un adaptador LoRA para el modelo base Qwen/Qwen3.5-2B, desarrollado por Bhima AI Labs y orientado a la informacion legal india. No se distribuye como modelo autonomo: el repositorio contiene unicamente los pesos del adaptador (formato PEFT/safetensors, ~0,1 GB), que deben cargarse sobre el modelo base Qwen3.5-2B de 2.000 millones de parametros para su uso. Su proposito declarado es servir de motor en sistemas de recuperacion aumentada (RAG) para consultas sobre derecho del consumidor, instrumentos negociables, inmobiliario, laboral y tecnologia en India, incluyendo la traduccion de disposiciones del IPC al BNS.
+Ambedkar-v1 es un modelo de lenguaje causal de 2.274 millones de parametros desarrollado por Bhima AI Labs (bhimaailabs) como asistente legal para el contexto de la India. Se trata de un fine-tuning por SFT (supervised fine-tuning) del modelo base Qwen/Qwen3.5-2B, cuyos pesos LoRA han sido fusionados en el modelo final. El modelo esta disenado especificamente para funcionar dentro de una arquitectura RAG (retrieval-augmented generation) junto a un recuperador de legislacion vigente verificada, no como autoridad legal autonoma.
 
-El ajuste se realizo con LoRA sobre Unsloth empleando el dataset sintetico `bhimaailabs/indian-legal-situations`, con 3.334 registros en total (2.703 de entrenamiento, 315 de validacion y 316 de prueba) y una distribucion linguistica de 58,2% ingles, 20,7% hinglish, 11,9% otros y 9,2% hindi. El autor declara que el adaptador busca fomentar respuestas basadas en pasajes legales aportados, la identificacion de informacion insuficiente y la formulacion de preguntas aclaratorias, aunque no garantiza estos comportamientos ni aporta evaluacion formal de exactitud legal.
+La propuesta central del modelo es aprender comportamiento, no conocimiento legal: se le entrena para citar los pasajes que recibe, rechazar educadamente cuando los pasajes no responden a la pregunta y formular preguntas aclaratorias cuando faltan hechos. Cubre dominios como cheques rebotados, consumo y comercio electronico (CPA 2019), RERA e inmobiliario, salarios, disputas industriales, la IT Act, RTI, fraude y suplantacion bajo BNS, asi como traduccion de legislacion antigua a nueva (IPC a BNS).
 
-Su relevancia es limitada y experimental: se trata de un adaptador pequeno, con cero descargas y cero likes en el momento de la ficha, entrenado sobre datos sinteticos con problemas de calidad reconocidos por el propio autor (22,4% de tasa de citas espurias elevadas en los controles del dataset). Es util como base de investigacion y como ejemplo de ajuste LoRA en dominio juridico, no como producto listo para produccion.
+Es relevante ahora por su enfoque en un nicho concreto (legal indio) con un modelo pequeno y desplegable en hardware modesto, y por su licencia Apache-2.0, que facilita su adopcion y experimentacion. Su tamano de 2B parametros y su contexto heredado del modelo base lo hacen adecuado para prototipos de asistentes legales multilingues (ingles, hindi y hinglish) en entornos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer decoder-only Qwen3.5-2B |
-| Parametros totales | No disponible (adaptador de ~0,1 GB; el modelo base Qwen3.5-2B tiene 2.000 millones) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-2B; no especificada en la informacion) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | Ingles e hindi (con presencia de hinglish en los datos de entrenamiento) |
-| Licencia | Apache-2.0 (el autor advierte que la licencia del dataset y del modelo derivado debe revisarse) |
-| Formato de pesos | Safetensors (adaptador PEFT) |
+| Arquitectura | Transformer causal (derivada de Qwen/Qwen3.5-2B) |
+| Parametros totales | 2.274.069.824 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Ingles (en), hindi (hi), hinglish; trazas de filas etiquetadas como "other" |
+| Licencia | Apache-2.0 (modelo fusionado y dataset); el modelo base tiene su propia licencia que tambien debe respetarse |
+| Formato de pesos | safetensors (repo de 4,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3.5-2B, un transformer decoder-only de 2.000 millones de parametros. El ajuste se realizo mediante LoRA con el framework Unsloth y la libreria PEFT. El autor no documenta en la model card el rango LoRA, el alpha, los modulos objetivo, los hiperparametros de entrenamiento, la plantilla de prompt, el numero de tokens de entrenamiento ni la configuracion de hardware, e indica explicitamente que estos datos deben extraerse del cuaderno de entrenamiento original.
+El modelo es un transformer causal de 2.274 millones de parametros basado en Qwen/Qwen3.5-2B. Sobre el modelo base se entreno un adaptador LoRA (Ambedkar-v1-qwen3.5-2b-lora) mediante supervised fine-tuning con la libreria Unsloth, y posteriormente los pesos del adaptador se fusionaron en el modelo final (tag "merged"). El entrenamiento se realizo sobre el dataset bhimaailabs/indian-legal-situations, creado por el propio equipo, con aproximadamente 2.700 ejemplos.
 
-Los datos provienen del dataset sintetico `bhimaailabs/indian-legal-situations`, con 3.334 registros que cubren la Ley de Instrumentos Negociables (incluidos casos de cheques sin fondos), la Ley de Proteccion del Consumidor de 2019, la RERA, conflictos salariales e industriales, la Ley de Tecnologia de la Informacion, fraude y estafa con temas del BNS, y la traduccion de disposiciones del IPC al BNS. No se menciona el uso de RLHF o DPO. El autor reconoce que los ejemplos son sinteticos y no han sido verificados en su totalidad por abogados en ejercicio, y que la revision de 100 filas por parte de un profesional estaba pendiente en el momento de documentar el dataset.
+El dataset esta compuesto por situaciones legales con pasajes recuperados y respuestas generadas por LLM de terceros (NIM, Sarvam, Groq, Google) a partir de pasajes de vaquill/open-india-law. La composicion linguistica es mayoritariamente inglesa, con aproximadamente un 9% de filas en hindi y un 21% en hinglish. No se menciona el uso de RLHF ni DPO; el entrenamiento es exclusivamente SFT. La innovacion destacable no es arquitectonica sino de comportamiento: el modelo aprende a citar los pasajes proporcionados, a rechazar cuando la evidencia es insuficiente y a pedir aclaraciones cuando faltan datos, lo que lo orienta a un uso dentro de pipelines RAG.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles e hindi sobre situaciones legales indias.
-- Respuesta basada en pasajes legales aportados como evidencia (orientado a RAG).
-- Identificacion de informacion insuficiente y formulacion de preguntas aclaratorias ante hechos faltantes.
-- Traduccion de disposiciones del IPC al BNS.
-- Cobertura de dominios concretos: Ley de Instrumentos Negociables, Ley de Proteccion del Consumidor de 2019, RERA, derecho laboral y salarial, Ley de Tecnologia de la Informacion, fraude y estafa.
-- Capacidad declarada de evitar afirmaciones legales no sustentadas y citas fabricadas (no garantizada).
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades de vision o audio: no disponibles.
+- Generacion de texto en ingles, hindi y hinglish.
+- Respuesta fundamentada en pasajes recuperados (grounded answering) con citacion de las fuentes proporcionadas.
+- Rechazo educado cuando los pasajes no responden a la pregunta, en lugar de inventar provisiones.
+- Formulacion de preguntas aclaratorias cuando faltan hechos clave en la situacion del usuario.
+- Cobertura de dominios legales indios: cheques rebotados, consumo y e-commerce (CPA 2019), RERA e inmobiliario, salarios, disputas industriales, IT Act, RTI, fraude y suplantacion bajo BNS.
+- Traduccion de legislacion antigua a nueva (IPC a BNS y analogos).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo de razonamiento explicito (thinking mode): no disponible en la informacion proporcionada.
+- Vision o audio: el tag de pipeline es image-text-to-text en Hugging Face, pero la model card no describe capacidades multimodales; tratar como no confirmado.
 
 ## Casos de uso
 
-- Asistente RAG de consulta legal: el adaptador se cargaria sobre Qwen3.5-2B y se alimentaria con pasajes recuperados de la Ley de Proteccion del Consumidor de 2019 para responder preguntas de consumidores, usando la capacidad entrenada de citar la evidencia suministrada.
-- Investigacion academica sobre ajuste LoRA en dominio juridico: sirve como referencia reproducible de un pipeline Unsloth + PEFT sobre un modelo de 2B, util para estudiar el efecto del ajuste en dominios especializados.
-- Prototipado de traduccion IPC-BNS: para explorar como un modelo pequeno maneja la correspondencia entre disposiciones del codigo penal antiguo y el nuevo BNS en tareas de demostracion.
-- Educacion y divulgacion legal: generacion de explicaciones introductorias sobre instrumentos negociables o RERA para materiales formativos, siempre con revision profesional posterior.
-- Evaluacion de calidad de datasets sinteticos: el propio adaptador y su dataset asociado permiten estudiar tecnicas de deteccion de citas espurias y fidelidad en dominios de alto riesgo.
-- Filtro de triaje en un servicio de orientacion legal: clasificacion inicial de consultas sobre cheques sin fondos o disputas de consumo para derivarlas a un profesional, dado el bajo coste de inferencia de un modelo de 2B.
+- Asistente legal RAG para consumidores: el modelo se coloca detras de un recuperador de legislacion vigente y responde a consultas sobre derechos del consumidor (CPA 2019) citando los pasajes recuperados, lo que permite mostrar al usuario la base legal de cada respuesta.
+- Atencion al cliente en fintech y banca: gestion de consultas sobre cheques rebotados y obligaciones bajo la normativa india, con respuestas que citan las secciones aplicables y derivan a un abogado cuando la evidencia es insuficiente.
+- Soporte en plataformas de e-commerce: resolucion de disputas por productos no conformes o entregas erroneas, con el modelo pidiendo aclaraciones sobre hechos faltantes antes de responder.
+- Investigacion sobre aprendizaje de formato legal en modelos pequenos: uso academico para estudiar como un modelo de 2B parametros aprende a citar, rechazar y aclarar en dominios legales.
+- Punto de partida para fine-tuning adicional: el modelo puede servir como base para entrenar sobre datos revisados por abogados, gracias a su licencia Apache-2.0 y a su tamano reducido.
+- Traduccion y mapeo de legislacion antigua a nueva: conversion de referencias del IPC al BNS y analogos en flujos de documentacion legal.
+- Prototipado multilingue en hindi y hinglish: atencion de consultas legales en idiomas locales en entornos con recursos de computo limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor declara explicitamente que no reclama ninguna evaluacion formal e independiente de exactitud legal. Las unicas metricas reportadas son de calidad del dataset, no de rendimiento del adaptador: 22,4% de tasa de citas espurias elevadas y aproximadamente 2,1% de ejemplos marcados como genuinamente infieles en los controles de calidad.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador anade un coste minimo sobre el modelo base. Qwen3.5-2B en fp16 requiere aproximadamente 4-5 GB de VRAM; en cuantizacion de 8 bits, unos 2,5-3 GB; en 4 bits, aproximadamente 1,5-2 GB. Estas cifras son estimaciones para el modelo base y no estan confirmadas en la informacion proporcionada.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para fp16; una RTX 3060, RTX 4060 Ti o RTX 4090 son suficientes. Para despliegue en servidor, A100 o H100 no son necesarias dado el tamano del modelo.
-- Cabe en GPU de consumo: si, practicamente cualquier GPU consumer moderna con 8 GB o mas, e incluso en configuraciones de 4 bits con 4 GB.
-- Opciones de despliegue: Transformers + PEFT (metodo documentado por el autor), Unsloth para entrenamiento e inferencia, y potencialmente llama.cpp u Ollama si se fusiona el adaptador con el modelo base y se convierte a GGUF; vLLM y TGI requeririan la fusion previa del adaptador, no documentada en la model card.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; para un modelo de 2.274 millones de parametros, en fp16 se requieren aproximadamente 4,5 GB solo para pesos, y en cuantizaciones de 8 bits o 4 bits el requisito baja sustancialmente (estimacion orientativa, no confirmada por el autor).
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: por el tamano del modelo (2B), es probable que quepa en GPU de consumo con suficiente VRAM, pero el autor no lo confirma.
+- Opciones de despliegue: la model card menciona transformers como opcion recomendada para el modelo fusionado; vLLM, llama.cpp, Ollama o TGI no se mencionan en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| Ambedkar-v1 (adaptador LoRA) | 2B (base) | No disponible | Legal indio | Apache-2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen3.5-2B (base) | 2B | No disponible | General | Apache-2.0 | Hugging Face |
-| Alternativas de ajuste legal en hindi/ingles de 2-3B | No disponible | No disponible | Legal | Variable | No disponible |
+| Ambedkar-v1 | 2.274 M | no disponible | en, hi, hinglish | Apache-2.0 | Asistente legal indio RAG |
+| Qwen/Qwen3.5-2B (base) | ~2B | no disponible | no disponible | licencia propia del base | Modelo generalista |
+| Alternativas legales indias | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de informacion sobre modelos comparables especificos de derecho indio de tamano similar en la informacion proporcionada. La comparacion mas directa es con el propio modelo base Qwen3.5-2B, del que Ambedkar-v1 hereda todas las capacidades generales y al que anade la especializacion legal, con el coste de un posible deterioro en tareas generales por sobreajuste al dominio.
+No se dispone de datos de benchmarks ni de modelos comparables directos en la informacion proporcionada. La comparacion mas directa es con su modelo base Qwen/Qwen3.5-2B, del que hereda arquitectura y capacidades generales, pero sobre el que anade el comportamiento especifico de citacion y rechazo en dominio legal indio.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere cargar Qwen3.5-2B y aplicar el adaptador con PEFT o fusionarlo previamente.
-- Datos de entrenamiento sinteticos y no verificados en su totalidad por abogados en ejercicio.
-- Tasa del 22,4% de citas espurias elevadas en los controles de calidad del dataset, y aproximadamente 2,1% de ejemplos genuinamente infieles.
-- Riesgo alto de alucinacion en materia legal: el autor advierte que la salida puede contener informacion incorrecta, incompleta, desactualizada o fabricada.
-- Posibles fallos de recuperacion y referencias a leyes derogadas o desactualizadas.
-- El derecho especifico de cada estado de la India queda fuera del alcance previsto.
-- Temas legales sensibles excluidos deliberadamente del entrenamiento.
-- Revision de 100 filas por parte de un abogado pendiente en el momento de la documentacion del dataset.
-- No sustituye a un abogado cualificado ni a fuentes legales primarias; toda afirmacion debe verificarse.
-- Licencia: aunque el modelo base es Apache-2.0, el autor senala que la licencia del dataset y del modelo derivado debe revisarse antes de asignar una licencia de distribucion.
-- Sin evaluacion formal de exactitud legal ni benchmarks publicados.
-- Cero descargas y cero likes en el momento de la ficha, lo que indica ausencia de validacion por la comunidad.
+- Formato sobre conocimiento: el modelo aprende a responder a los pasajes que recibe, no a recordar legislacion india. Sin buenos pasajes puede alucinar secciones, penalizaciones o plazos.
+- Datos sinteticos no verificados por abogados: las respuestas se generaron automaticamente a partir de pasajes de vaquill/open-india-law; la revision por un abogado de una muestra de 100 filas sigue pendiente.
+- Problemas de datos conocidos: el 22,4% de las filas llevan la marca high_spurious_citation y aproximadamente el 2,1% la marca genuinely_unfaithful; el modelo puede haber aprendido citas espurias.
+- Limites de recuperacion: algunas filas parciales reflejan fallos del recuperador y algunos pasajes pueden provenir de leyes derogadas (IPC, ID Act, antiguo CrPC); es necesario validar el recuperador para legislacion vigente.
+- Modelo y dataset pequenos: 2B parametros y unos 2.700 ejemplos; se esperan errores en situaciones inusuales, estatutos largos y texto no ingles.
+- Generadores de terceros: las respuestas de entrenamiento fueron producidas por proveedores LLM (NIM, Sarvam, Groq, Google); hay que revisar sus terminos si se redistribuye o se construye sobre los datos.
+- Cobertura linguistica desigual: el hindi y el hinglish estan presentes pero en menor proporcion que el ingles (aproximadamente 9% y 21% de las filas).
+- Escenarios sensibles excluidos: violencia domestica, delitos sexuales, suicidio y abuso infantil se excluyeron deliberadamente del entrenamiento y requieren manejo revisado por abogados que este modelo no ofrece.
+- Ley estatal especifica no cubierta: normativa de alquiler, impuesto de timbre y reglas laborales estatales no se cubrieron en el entrenamiento.
+- No es asesoramiento legal: las salidas pueden ser erroneas, incompletas o estar desactualizadas; deben verificarse contra fuentes oficiales (India Code y gacetas estatales) o un abogado cualificado.
+- Uso comercial: la licencia Apache-2.0 del modelo fusionado y del dataset lo permite, pero debe respetarse tambien la licencia del modelo base Qwen/Qwen3.5-2B.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bhimaailabs/Ambedkar-v1
+- Adaptador LoRA: https://huggingface.co/bhimaailabs/Ambedkar-v1-qwen3.5-2b-lora
 - Dataset de entrenamiento: https://huggingface.co/datasets/bhimaailabs/indian-legal-situations
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Organizacion en Hugging Face: https://huggingface.co/bhimaailabs
-- GitHub de la organizacion: https://github.com/bhimaailabs
+- Unsloth: https://huggingface.co/unsloth
+- Dataset de origen de pasajes: vaquill/open-india-law (referenciado en la model card)
+- Demo: no disponible (la model card indica "none yet")

@@ -1317,9 +1317,9 @@
     "base_model:finetune:Qwen/Qwen3-0.6B",
     "region:us"
   ],
-  "likes": 1769,
-  "downloads_30d": 4363532,
-  "trending_score": 31,
+  "likes": 1771,
+  "downloads_30d": 4280671,
+  "trending_score": 33,
   "parameters": 612577288,
   "parameters_human": "612.6M",
   "storage_bytes": 3267433726,

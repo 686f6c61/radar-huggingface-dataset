@@ -2,95 +2,92 @@
 
 ## Resumen
 
-Supertonic-3-CoreAI es una exportación del modelo de síntesis de voz (TTS) Supertonic 3 de Supertone, convertida por el usuario richardr1126 a cuatro etapas de inferencia Core AI para ejecutarse en iPhone y iPad dentro de la aplicación OpenReader. No es un reentrenamiento ni un ajuste fino: replica el modelo base (revisión `724fb5abbf5502583fb520898d45929e62f02c0b`) e incluye su tokenizer, su configuración y diez estilos de voz sin modificar, además de los ficheros `PROVENANCE.md`, `SHA256SUMS` y `LICENSE.txt`.
+Supertonic-3-CoreAI es una conversión del modelo de síntesis de voz Supertone/supertonic-3 al formato Core AI, pensada para su ejecución local en dispositivos iOS (iPhone e iPad) dentro de la aplicación OpenReader. El autor de la conversión es richardr1126, mientras que el modelo original pertenece a Supertone. El repositorio empaqueta las cuatro etapas de inferencia del pipeline TTS original junto con el tokenizador, la configuración y diez estilos de voz sin modificar.
 
-El modelo subyacente es un TTS de 99 millones de parámetros, no autorregresivo y basado en flow matching, que produce audio a 44,1 kHz en 31 idiomas sin necesidad de GPU (la versión original se ejecuta en CPU mediante ONNX Runtime). Esta exportación concreta fija la entrada en 256 tokens de texto y 256 tramas latentes, lo que acota tanto la longitud del texto por petición como la duración del audio generado en cada pasada.
+La relevancia de esta ficha radica en que ejemplifica el patrón de portabilidad de modelos TTS multilingües a entornos de borde (edge computing) con aceleración nativa en Apple. No se trata de un modelo nuevo entrenado desde cero, sino de una exportación con restricciones de forma fija: 512 puntos de código de texto y 512 fotogramas latentes, lo que condiciona la longitud máxima de audio generable por invocación. El repositorio ocupa 1,2 GB y emplea la licencia BigScience Open RAIL-M heredada del modelo base.
 
-Su interés práctico está en el despliegue: permite síntesis de voz multilingüe totalmente local en dispositivos Apple, sin nube, sin API y sin acelerador dedicado, bajo licencia Open RAIL-M heredada del modelo original. El repositorio ocupa 0,4 GB y no registra descargas ni likes en el momento de redactar esta ficha.
+La información publicada no detalla la arquitectura interna del modelo original ni los datos de entrenamiento, por lo que las secciones técnicas se limitan a lo verificable en la model card y en los metadatos del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS no autorregresivo con flow matching (modelo base); exportado a cuatro etapas de inferencia Core AI |
-| Parametros totales | 99 M (modelo base Supertone/supertonic-3) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 256 tokens de texto y 256 tramas latentes, valores fijos impuestos por la exportacion |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Multilingue; 31 idiomas en el modelo base |
-| Licencia | bigscience-openrail-m (BigScience Open RAIL-M) |
-| Formato de pesos | Core AI (cuatro etapas de inferencia); el modelo base se distribuye en ONNX y existen exportaciones CoreML y LiteRT de terceros |
+| Arquitectura | no disponible (pipeline TTS de cuatro etapas de inferencia; arquitectura interna del modelo base no especificada) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no aplica; limites fijos de 512 puntos de codigo de texto y 512 fotogramas latentes |
+| Tipos de cuantizacion | no disponible (formato Core AI propietario de Apple; el repositorio indica modelo base cuantizado) |
+| Idiomas soportados | multilingue (sin listado explicito de idiomas) |
+| Licencia | bigscience-openrail-m |
+| Formato de pesos | Core AI (libreria coreai); incluye tokenizador, configuracion y diez estilos de voz |
+| Tamano del repositorio | 1,2 GB |
+| Revision del modelo base | 724fb5abbf5502583fb520898d45929e62f02c0b |
+| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Supertonic 3 es un sistema de texto a voz no autorregresivo de 99 millones de parámetros basado en flow matching, que genera audio de forma paralela en lugar de token a token. Según la documentación pública del proyecto, produce salida a 44,1 kHz, soporta 31 idiomas y 10 estilos de voz, y está pensado para ejecutarse en CPU mediante ONNX Runtime, sin GPU ni servicios en la nube. La revisión 3 amplía el soporte de idiomas respecto a la versión anterior (de 5 a 31), mejora la estabilidad de lectura y reduce los fallos de repetición y omisión de texto.
+El repositorio no describe la arquitectura interna del modelo Supertone/supertonic-3; únicamente documenta que se han convertido sus cuatro etapas de inferencia al formato Core AI. Se trata, por tanto, de un artefacto de despliegue y no de un modelo entrenado de nuevo: no hay información sobre número de tokens de entrenamiento, composición del dataset, ni sobre si se aplicaron técnicas de RLHF o DPO.
 
-Esta ficha corresponde a una conversión, no a un entrenamiento nuevo. El autor ha troceado el modelo original en cuatro etapas de inferencia Core AI y ha fijado las formas de entrada y salida en 256 tokens de texto y 256 tramas latentes, lo que simplifica el grafo para su ejecución en el dispositivo pero elimina la flexibilidad dinámica de longitudes. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni sobre posibles innovaciones adicionales (decodificación especulativa, atención lineal u otras) en la información proporcionada.
+La innovación técnica destacable es la exportación a Core AI con formas fijas: 512 puntos de código de texto y 512 fotogramas latentes. Esta decisión simplifica la ejecución en el hardware de Apple y permite verificar la integridad de los archivos antes de la instalación, pero introduce una diferencia conocida frente al pipeline oficial de longitud variable del modelo original. El repositorio incluye `PROVENANCE.md` con la descripción de la conversión, `SHA256SUMS` con los hashes de los archivos, `LICENSE.txt` con la licencia original y `validation.json` con la puerta de validación específica de la conversión y el alcance telefónico. El código fuente de la conversión y las instrucciones de validación están en el directorio `tools/supertonic` de OpenReader.
 
 ## Capacidades
 
-- Síntesis de voz multilingüe: convierte texto en audio en 31 idiomas según el modelo base.
-- Diez estilos de voz fijos, incluidos en el repositorio sin modificaciones respecto al modelo original.
-- Salida de audio a 44,1 kHz.
-- Inferencia local en dispositivo Apple: el objetivo declarado es ejecutarse en iPhone y iPad a través de Core AI, sin llamadas a servicios externos.
-- Integración con OpenReader: la aplicación descarga y verifica cada fichero (hashes SHA256) antes de instalar el modelo completo.
-- No soporta tool calling ni function calling: no es un modelo de lenguaje y no expone interfaz de herramientas.
-- No soporta agentes, razonamiento multi-paso ni planificación.
-- No genera texto, código, matemáticas ni procesa imágenes o audio de entrada; su única modalidad es texto a voz.
-- El control expresivo se limita a la selección entre los diez estilos disponibles; no hay indicaciones de estilo en lenguaje natural.
+- Síntesis de voz (text-to-speech) multilingüe a partir de texto.
+- Diez estilos de voz incluidos y sin modificar respecto al modelo base.
+- Ejecución local en iPhone e iPad mediante Core AI, sin dependencia de servidores externos.
+- Verificación de integridad de archivos antes de la instalación (hashes SHA256).
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
+- No se documenta un modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Lectura por voz dentro de OpenReader en iPhone y iPad: el modelo se instala en el dispositivo y convierte el texto seleccionado en audio sin enviar contenido a la nube, lo que encaja con el objetivo de privacidad de la aplicación.
-- Accesibilidad para personas con dislexia, baja visión o dificultades de lectura: la síntesis local permite leer documentos y artículos en el propio dispositivo, incluso sin conexión de red.
-- Audiolibros y artículos largos: dado el límite fijo de 256 tokens de texto por pasada, el uso realista requiere trocear el documento en fragmentos, sintetizar cada uno y concatenar el audio resultante.
-- Aprendizaje de idiomas: al cubrir 31 idiomas, permite escuchar pronunciación de textos en la lengua de estudio, siempre que se disponga de un estilo de voz adecuado.
-- Asistentes de voz y avisos en aplicaciones iOS: se puede integrar en flujos donde la latencia de una llamada de red sea inaceptable o donde el audio no deba salir del dispositivo.
-- Generación de voz para contenido grabado (pódcast, vídeo divulgativo, material educativo): útil para producir narraciones sin coste de API, asumiendo la limitación de duración por fragmento y la ausencia de control expresivo por prompt.
-- Pruebas de concepto de TTS en el edge: sirve como banco de pruebas para medir consumo, latencia y calidad de un modelo de 99 M en hardware Apple antes de decidir un despliegue mayor.
+- Lectura por voz en la aplicación OpenReader: el modelo se integra en el flujo de lectura de la app para narrar contenido textual en iPhone e iPad, aprovechando la inferencia local y la ausencia de latencia de red.
+- Accesibilidad para personas con discapacidad visual: la síntesis local permite convertir artículos y documentos en audio sin enviar el texto a servicios externos, lo que preserva la privacidad del contenido leído.
+- Aprendizaje de idiomas: los diez estilos de voz y el soporte multilingüe permiten practicar pronunciación y comprensión auditiva con distintas voces dentro de la app.
+- Narración de contenido largo por fragmentos: dado el límite fijo de 512 puntos de código por invocación, el texto se segmenta en bloques y se encadenan síntesis sucesivas para documentos extensos.
+- Distribución de una app TTS sin backend: al empaquetar el modelo, el tokenizador y las voces en 1,2 GB, la app puede funcionar completamente offline tras la instalación y verificación de archivos.
+- Prototipado de interfaces de voz en iOS: desarrolladores que necesiten evaluar un pipeline TTS multilingüe sobre Core AI pueden reutilizar esta conversión como referencia, junto con el código de `tools/supertonic`.
+- Generación de audio para contenido editorial en dispositivos Apple: la verificación SHA256 y la licencia Open RAIL-M permiten integrar el modelo en flujos de publicación con controles de procedencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio no incluye métricas objetivas (MOS, WER, RTF ni comparaciones numéricas) y las fuentes web consultadas se limitan a describir el modelo base (99 M de parámetros, 31 idiomas, 10 voces, 44,1 kHz) sin cifras de evaluación reproducibles.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 0,4 GB, coherente con un modelo de 99 M de parámetros en precisión completa; el conjunto cabe holgadamente en el almacenamiento de un iPhone o iPad actual.
-- VRAM estimada para inferencia: no aplica en su destino previsto, ya que el modelo base está diseñado para ejecutarse en CPU mediante ONNX Runtime y esta exportación apunta al hardware de Apple (CPU/ANE).
-- GPU recomendadas: ninguna. No requiere A100, H100 ni RTX 4090; el proyecto base declara explícitamente que no necesita GPU.
-- Cabe en hardware de consumo: sí, en iPhone y iPad, que es el objetivo de esta conversión. No hay datos publicados sobre su comportamiento en GPU de escritorio.
-- Opciones de despliegue: Core AI (esta exportación), Core ML (existe una conversión de terceros), ONNX Runtime (modelo original) y LiteRT a través de Speech Core.
-- Latencia y throughput estimados: no disponibles. El proyecto base se presenta como de inferencia muy rápida, pero no se aportan números de tiempo real (RTF) ni de audio generado por segundo.
+- VRAM estimada: no aplica en el sentido de GPU de escritorio; el modelo está pensado para ejecución en el hardware unificado de iPhone e iPad mediante Core AI.
+- GPU recomendadas: no disponible; el destino es el SoC de Apple en dispositivos iOS, no GPU de servidor como A100, H100 o RTX 4090.
+- Compatibilidad con GPU de consumo: no se documenta soporte para GPU de consumo tipo RTX; el formato Core AI es específico de Apple.
+- Opciones de despliegue: Core AI dentro de la app OpenReader en iOS/iPadOS. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El repositorio ocupa 1,2 GB y la app descarga y verifica cada archivo antes de instalar el modelo completo.
+- Almacenamiento: se requiere espacio para 1,2 GB de artefactos en el dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Formato / plataforma | Licencia | Notas |
+| Modelo | Parametros | Contexto / limite | Licencia | Despliegue | Notas |
 |---|---|---|---|---|---|
-| Supertonic-3-CoreAI (esta ficha) | 99 M | 31 (heredados del base) | Core AI, iOS | BigScience Open RAIL-M | Exportacion de cuatro etapas con formas fijas de 256 tokens y 256 tramas |
-| Supertone/supertonic-3 | 99 M | 31 | ONNX, CPU | BigScience Open RAIL-M | Modelo base oficial; 10 estilos de voz, 44,1 kHz |
-| FluidInference/supertonic-3-coreml | 99 M (mismo base) | 31 | Core ML, Apple | No disponible | Conversion de terceros del mismo modelo base |
-| Kokoro-82M | 82 M | No disponible en detalle | PyTorch / ONNX y derivados | Apache-2.0 | Alternativa de tamano similar y licencia mas permisiva; cobertura de idiomas y calidad no comparadas en la informacion disponible |
-
-No se dispone de comparaciones de rendimiento (MOS, WER, RTF) entre estas alternativas en la informacion proporcionada.
+| Supertonic-3-CoreAI (esta ficha) | no disponible | 512 puntos de codigo de texto / 512 fotogramas latentes | bigscience-openrail-m | Core AI en iOS/iPadOS | Conversion con formas fijas; 10 estilos de voz |
+| Supertone/supertonic-3 | no disponible | longitud variable (pipeline oficial) | no disponible en la informacion | no disponible | Modelo base del que deriva esta conversion |
+| Otros modelos TTS multilingues | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Longitud de texto fija: la exportación impone 256 tokens de texto por pasada, por lo que cualquier texto más largo debe trocearse y concatenarse, con riesgo de cortes en la prosodia.
-- Duración de audio acotada: las 256 tramas latentes fijan un máximo de audio por inferencia; no se especifica en la información disponible a cuántos segundos equivale.
-- Ausencia de cuantizaciones publicadas: no se documentan variantes en int8, int4 u otras, lo que limita el ajuste fino entre tamaño y calidad.
-- Sesgos: no hay información sobre los datos de entrenamiento del modelo base, por lo que no pueden evaluarse sesgos de acento, género o variedad dialectal. Los diez estilos de voz son fijos.
-- Riesgo de errores de síntesis: en TTS los fallos típicos son repeticiones, omisiones de texto, mala pronunciación de nombres propios y números, y prosodia incorrecta. El modelo base afirma haber reducido los fallos de repetición y omisión en su versión 3, pero no se aportan métricas.
-- Licencia Open RAIL-M: permite uso comercial, pero incluye restricciones de uso basadas en el comportamiento (prohibición de aplicaciones dañinas, suplantación o desinformación). Es imprescindible revisar `LICENSE.txt` antes de un despliegue en producción.
-- Conversión no oficial: el repositorio lo mantiene un tercero, no Supertone; la integridad depende de los hashes `SHA256SUMS` publicados.
-- Sin validación de la comunidad: cero descargas y cero likes en el momento de la consulta; no hay informes independientes de calidad ni de estabilidad en dispositivo.
-- Dependencia de plataforma: está pensado para Core AI en iOS/iPadOS. No es directamente desplegable en servidores Linux o Windows sin recurrir al modelo base en ONNX u otra conversión.
-- No es un modelo de lenguaje: no puede usarse para generación de texto, razonamiento, código ni tool calling.
+- El padding fijo de 512 puntos de código y 512 fotogramas latentes introduce una diferencia conocida respecto al pipeline oficial de longitud variable; el autor remite a `PROVENANCE.md` y `validation.json` para el alcance exacto de la validación.
+- La validación documentada se limita al ámbito telefónico y a la puerta de conversión, no a una evaluación exhaustiva de calidad de voz.
+- No hay información pública sobre sesgos, riesgo de alucinación acústica ni calidad por idioma dentro del soporte multilingüe.
+- La licencia BigScience Open RAIL-M impone restricciones de uso: incluye cláusulas de uso responsable que pueden limitar aplicaciones comerciales o de alto riesgo; debe revisarse `LICENSE.txt` antes de un despliegue en producción.
+- El formato Core AI ata el modelo al ecosistema de Apple; no es portable a otros entornos de inferencia sin una nueva conversión.
+- El modelo base está cuantizado, pero no se detalla el esquema de cuantización ni su impacto en la calidad.
+- No se documentan mecanismos de tool calling ni de integración con agentes, por lo que no debe asumirse su uso fuera de la síntesis de voz.
+- El repositorio tiene 0 likes y 1364 descargas en el momento de la consulta, lo que sugiere una validación comunitaria limitada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/richardr1126/Supertonic-3-CoreAI
+- Repositorio Hugging Face: https://huggingface.co/richardr1126/Supertonic-3-CoreAI
 - Modelo base: https://huggingface.co/Supertone/supertonic-3
-- Sitio oficial del proyecto Supertonic 3: https://supertonic3.github.io/
-- Conversión Core ML de terceros: https://huggingface.co/FluidInference/supertonic-3-coreml
-- Documentación de Supertonic 3 (CoreML y LiteRT): https://soniqo.audio/guides/supertonic
-- Ficha del modelo en The AI Bench: https://theaibench.ai/models/supertonic-3/
+- Revisión del modelo base: 724fb5abbf5502583fb520898d45929e62f02c0b
+- Código de conversión y validación: directorio `tools/supertonic` del proyecto OpenReader (no se proporciona URL directa en la información disponible)
+- Documentación de procedencia: `PROVENANCE.md` dentro del repositorio
+- Hashes de integridad: `SHA256SUMS` dentro del repositorio
+- Licencia original: `LICENSE.txt` dentro del repositorio
+- Validación de la conversión: `validation.json` dentro del repositorio

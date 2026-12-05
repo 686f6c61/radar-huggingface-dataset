@@ -2,100 +2,95 @@
 
 ## Resumen
 
-Parakeet TDT 0.6B v3 LiteRT NPU es una conversión del modelo de reconocimiento automático del habla (ASR) `nvidia/parakeet-tdt-0.6b-v3` a formato LiteRT/TFLite compilado para aceleradores NPU de Qualcomm y MediaTek. Lo publica el usuario `timmyboy26` y deriva del trabajo previo de `litert-community`, añadiendo un parche de estabilidad numérica en float16 que corrige los fallos de transcripción observados en determinados SoCs. El modelo base es un FastConformer de aproximadamente 0,6 mil millones de parámetros con decodificación TDT (Token-and-Duration Transducer) desarrollado por el equipo NVIDIA NeMo.
+Parakeet TDT 0.6B v3 LiteRT NPU es una conversión del modelo de reconocimiento automático del habla (ASR) `nvidia/parakeet-tdt-0.6b-v3` de NVIDIA, empaquetado en formato LiteRT/TFLite y compilado ahead-of-time para aceleradores NPU de Qualcomm y MediaTek. Lo publica el usuario `timmyboy26` (LLM Hub) como reemplazo directo de las builds de `litert-community/parakeet-tdt-0.6b-v3`, corrigiendo un fallo de desbordamiento en float16 que afectaba a determinados SoCs.
 
-El problema que resuelve es concreto: el encoder FastConformer contiene 120 capas LayerNorm cuyas entradas alcanzan sumas de cuadrados de aproximadamente 1,3e9, muy por encima del máximo representable en float16 (65504). En NPUs que ejecutan el grafo en float16, esto provoca desbordamiento: en Snapdragon 8 Elite la salida del encoder es NaN y en Dimensity 9400 el encoder devuelve la misma salida para cualquier audio. La solución aplicada multiplica la entrada de cada LayerNorm por una potencia de dos (entre 1/16 y 1/2048, elegida por capa mediante calibración), lo que no altera el resultado matemático de la normalización.
+El problema que resuelve es concreto: el encoder FastConformer contiene 120 capas LayerNorm cuyas entradas alcanzan sumas de cuadrados de hasta ~1.3e9, muy por encima del máximo de float16 (65504). En NPUs que ejecutan el grafo en float16 esto provoca salidas NaN en Snapdragon 8 Elite o salidas idénticas para cualquier audio en Dimensity 9400/9500. La solución aplicada escala las entradas de cada LayerNorm por potencias de dos (de 1/16 a 1/2048, elegidas por calibración) antes de la capa, sin reentrenar nada.
 
-La relevancia es práctica: permite ejecutar ASR de calidad en el NPU de móviles y tablets Android recientes con latencias de 1,8 a 2,4 segundos para 13 segundos de audio, sin depender de la CPU ni de la nube. El repositorio ocupa 1,3 GB y distribuye grafos TFLite de aproximadamente 1,26 GB por SoC.
+Es relevante porque permite ejecutar un modelo ASR de 0.6B parámetros íntegramente en la NPU de dispositivos móviles de gama alta, con latencias de 1,8 a 2,4 segundos para 13 segundos de audio, algo útil para transcripción on-device con privacidad y sin conectividad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer con decodificacion TDT (Token-and-Duration Transducer) |
-| Parametros totales | aproximadamente 0,6 mil millones (heredados del modelo base) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | ventanas de 5 s (500 frames) por inferencia; estado LSTM entre ventanas |
-| Tipos de cuantizacion | float32 en origen, parcheado para seguridad en float16; grafos compilados para NPU |
-| Idiomas soportados | no disponible |
+| Arquitectura | FastConformer + decoder TDT (Token-and-Duration Transducer), grafo stateful con estado LSTM |
+| Parametros totales | 0,6 mil millones (heredados del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | ventanas de 5 s (500 frames de 10 ms); estado recurrente entre ventanas |
+| Tipos de cuantizacion | float32 parcheado para seguridad en float16; compilacion NPU con posibles conversiones internas a float16 |
+| Idiomas soportados | no disponible en la informacion proporcionada |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | TFLite (`.tflite`), compilado con `ai-edge-litert` 2.3.0 |
+| Formato de pesos | TFLite (LiteRT), un fichero por SoC, ~1,26 GB cada uno |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un FastConformer, una variante de Conformer con atencion y convolucion depthwise dispuestas para reducir coste computacional, acoplado a un decodificador TDT que predice conjuntamente tokens y duraciones. El encoder incluye 120 capas LayerNorm, y el modelo opera de forma stateful: procesa ventanas de 5 segundos (500 frames) manteniendo estado LSTM entre ventanas para dar continuidad a la transcripcion. No se ha reentrenado nada en esta conversion; el autor lo indica explicitamente.
+El modelo base es un FastConformer (variante de Conformer con atencion subsampled) acoplado a un decoder TDT para reconocimiento de voz end-to-end. La build publicada no reentrena ni modifica pesos: parte de `parakeet_tdt_0.6b_v3_5s_f32_stateful.tflite` de litert-community (commit `3ce205a`), aplica un parche (`make_fp16_safe.py`) que escala entradas de LayerNorm por potencias de dos y compila ahead-of-time con `ai-edge-litert` 2.3.0. Para MediaTek se usa el NeuroPilot SDK de `ai-edge-litert-sdk-mediatek` 2.3.0 y para Qualcomm QAIRT 2.50.0.
 
-La innovacion tecnica de esta ficha es el parche de estabilidad numérica. Cada entrada de LayerNorm se escala por una potencia de dos calibrada por capa antes de la normalizacion, de modo que la suma de cuadrados no desborde float16. En CPU, el modelo float32 parcheado coincide con el original con un error de aproximadamente 1e-3 en salidas del encoder en el rango -0,15 a 0,19. La compilacion se hace ahead-of-time: builds MediaTek con NeuroPilot SDK de `ai-edge-litert-sdk-mediatek` 2.3.0 y builds Qualcomm con QAIRT 2.50.0. El front end (log-mel de 128 bins, pre-enfasis 0,97, FFT de 512 puntos, ventana Hann de 25 ms, hop de 10 ms, normalizacion por banda) y la decodificacion greedy TDT los aporta la aplicacion, no el grafo.
+El grafo es "bare": no incluye front-end de audio ni tokenizer. La aplicacion debe aportar el front-end log-mel de 128 bins (pre-enfasis 0.97, FFT de 512 puntos, ventana Hann de 25 ms, hop de 10 ms, normalizacion por banda, 500 frames por ventana de 5 s), la decodificacion greedy TDT y el tokenizer de `nvidia/parakeet-tdt-0.6b-v3`. En CPU, el modelo float32 parcheado coincide con el original con un error de ~1e-3 en salidas del encoder en el rango -0,15 a 0,19.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion de audio a texto) sobre ventanas de 5 segundos con estado entre ventanas.
-- Decodificacion TDT greedy, que predice tokens y duraciones de forma conjunta.
-- Ejecucion en NPU de dispositivos moviles mediante la API `CompiledModel` de LiteRT 2.3.x con `Accelerator.NPU`.
-- Grafos "drop-in": misma nomenclatura de ficheros, mismas firmas `encode`, `decode` y `decode_1` y mismas formas de tensor que los builds de `litert-community`.
-- Soporte multi-SoC: builds verificados para Dimensity 9400/9400+ (MT6991), Snapdragon 8 Elite (SM8750) y Snapdragon 8 Elite Gen 5 (SM8850); builds compilados pero no probados en dispositivo para MT6993, MT6877, MT6878, MT6897, MT6983, MT6985, MT6989, MT8171, MT8188 y MT8189.
-- No se documentan capacidades de traduccion, diarizacion, tool calling ni agentes; es un modelo puramente ASR.
+- Reconocimiento automatico del habla (transcripcion) sobre audio en ventanas de 5 segundos con estado recurrente.
+- Decodificacion TDT con prediccion conjunta de tokens y duraciones, gestionada por la aplicacion.
+- Ejecucion integra en NPU de dispositivos moviles (Qualcomm Snapdragon 8 Elite y 8 Elite Gen 5; MediaTek Dimensity 9300, 9400 y 9500 verificados).
+- Inferencia on-device sin conexion, adecuada para escenarios con requisitos de privacidad.
+- No incluye tool calling, agentes, vision ni audio multimodal; es exclusivamente ASR.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Transcripcion en tiempo casi real en movil: con 1,8-2,4 s para 13 s de audio en NPU, es viable transcribir notas de voz o reuniones directamente en el dispositivo sin enviar audio a la nube, lo que reduce latencia y preserva privacidad.
-- Subtitulado de video grabado en Android: procesar el audio por ventanas de 5 s con estado LSTM permite generar subtitulos continuos en apps de edicion o reproduccion.
-- Dictado por voz en aplicaciones de productividad: el modelo puede alimentar un teclado o campo de texto con transcripcion local, evitando costes de API y funcionando sin conexion.
-- Asistentes de voz on-device: integrado en un pipeline de wake-word mas ASR, permite construir asistentes que no dependen de red y que respetan requisitos de privacidad.
-- Accesibilidad: transcripcion en vivo de conversaciones para personas con discapacidad auditiva en telefono o tablet, aprovechando el NPU para no agotar la bateria.
-- Analitica de audio en campo: dispositivos rugged o tablets sin conectividad estable pueden transcribir entrevistas, inspecciones o notas de campo y sincronizar el texto despues.
-- Investigacion en eficiencia de inferencia: sirve como caso de estudio de porting de modelos ASR a NPU y de mitigacion de desbordamiento float16 en LayerNorm.
+- Transcripcion on-device en apps moviles: integracion del grafo LiteRT con `CompiledModel` en `Accelerator.NPU` para dictado o notas de voz sin enviar audio a la nube, con latencias de ~1,8 s por 13 s de audio en Dimensity 9300/9400.
+- Subtitulado en directo de reuniones o clases: procesamiento por ventanas de 5 s con estado LSTM permite transcripcion continua en un telefono o tablet de gama alta.
+- Asistentes de voz offline: el modelo alimenta un pipeline local de comando de voz sin dependencia de red, util en entornos industriales o sanitarios.
+- Accesibilidad: transcripcion en tiempo real para personas con discapacidad auditiva en dispositivos Android con NPU compatible.
+- Post-procesado de grabaciones en campo: dispositivos rugged con Snapdragon 8 Elite pueden transcribir audios largos por fragmentos de 5 s sin coste de servidor.
+- Prototipado e investigacion en eficiencia: referencia para estudiar el impacto del desbordamiento float16 en LayerNorm y validar parches de escalado en aceleradores moviles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (WER, MMLU, etc.) en la informacion disponible. Los unicos datos de rendimiento son tiempos de inferencia medidos en dispositivo fisico:
+No se han publicado resultados de benchmarks en la informacion disponible (WER, MMLU u otros). La model card solo aporta medidas de latencia en dispositivo:
 
-| Fichero | Chip | Dispositivo | Tiempo para 13 s de audio |
-|---|---|---|---|
-| `MediaTek_MT6991` | Dimensity 9400 / 9400+ | Galaxy Tab S11, Android 16 | 1,8 s |
-| `Qualcomm_SM8750` | Snapdragon 8 Elite | Galaxy S25, Android 16 | 2,4 s |
-| `Qualcomm_SM8850` | Snapdragon 8 Elite Gen 5 | Galaxy S26, Android 16 | 2,2 s |
-
-El autor indica que la transcripcion de un pasaje hablado de 13 segundos fue palabra por palabra en NPU. No se aportan cifras de WER ni comparaciones con el modelo base en GPU/CPU.
+| SoC | Dispositivo | Tiempo para 13 s de audio |
+|---|---|---|
+| MediaTek MT6989 (Dimensity 9300/9300+) | Galaxy Tab S10 Plus, Android 15 | 1,8 s |
+| MediaTek MT6991 (Dimensity 9400/9400+) | Galaxy Tab S11, Android 16 | 1,8 s |
+| MediaTek MT6993 (Dimensity 9500) | Galaxy Tab S12 Ultra, Android 17 | 2,2 s |
+| Qualcomm SM8750 (Snapdragon 8 Elite) | Galaxy S25, Android 16 | 2,4 s |
+| Qualcomm SM8850 (Snapdragon 8 Elite Gen 5) | Galaxy S26, Android 16 | 2,2 s |
 
 ## Requisitos de hardware
 
-- Almacenamiento: aproximadamente 1,26 GB por fichero TFLite de SoC; el repositorio completo ocupa 1,3 GB.
-- Memoria: no se especifica RAM o VRAM necesaria; al ejecutarse en NPU movil, la restriccion es la memoria compartida del SoC, no VRAM dedicada.
-- SoCs verificados en dispositivo: Dimensity 9400/9400+ (MT6991), Snapdragon 8 Elite (SM8750), Snapdragon 8 Elite Gen 5 (SM8850).
-- SoCs compilados sin verificacion en dispositivo: MT6993, MT6877, MT6878, MT6897, MT6983, MT6985, MT6989, MT8171, MT8188, MT8189.
-- SoCs no soportados: Snapdragon 8 Gen 1 (SM8450) sigue fallando con este parche; MT6879 no compila. Snapdragon 8 Gen 2, 8 Gen 3 y Tensor G6 funcionan con los builds originales de `litert-community`.
-- Despliegue: API `CompiledModel` de LiteRT 2.3.x sobre `Accelerator.NPU`; en Qualcomm se requieren las librerias de runtime QAIRT 2.50. El ejemplo de referencia es el sample `speech_recognition` de `litert-samples`.
-- No esta pensado para vLLM, llama.cpp, Ollama ni TGI: es un grafo TFLite para NPU movil, no un modelo de texto con pesos en safetensors/GGUF.
-- Latencia y throughput: 1,8-2,4 s para 13 s de audio en los tres dispositivos verificados, es decir, factor en tiempo real de aproximadamente 5,4x a 7,2x.
-- Nota de integracion Qualcomm: mantener un conjunto de buffers de entrada y salida por firma y copiar datos entre ellos; pasar buffers de una firma a otra o intercambiar los buffers de estado LSTM entre ejecuciones hace que el dispatch pierda los registros de buffers a mitad de decodificacion.
+- Almacenamiento: ~1,26 GB por fichero TFLite (el repo completo ocupa 16,4 GB por incluir todas las variantes por SoC).
+- NPU compatible verificada: MediaTek MT6989, MT6991, MT6993; Qualcomm SM8750, SM8850.
+- Compiladas pero no verificadas en dispositivo: MT6877, MT6878, MT6897, MT6983, MT6985, MT8171, MT8188, MT8189.
+- No soportadas: Snapdragon 8 Gen 1 (SM8450) sigue fallando con el parche; MT6879 no compila. Snapdragon 8 Gen 2/8 Gen 3 y Tensor G6 funcionan con las builds originales de litert-community.
+- Runtime: LiteRT `CompiledModel` API 2.3.x con `Accelerator.NPU`; en Qualcomm se requieren las librerias QAIRT 2.50.
+- No es un modelo para GPU de escritorio ni para vLLM/llama.cpp/Ollama; el despliegue es exclusivamente movil via LiteRT.
+- Throughput estimado: aproximadamente 5,4x a 7,2x tiempo real segun el SoC (13 s de audio en 1,8-2,4 s).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato / destino | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Formato | Contexto/ventana | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `timmyboy26/parakeet-tdt-0.6b-v3-LiteRT-NPU` | aproximadamente 0,6 B | TFLite compilado para NPU movil | ventanas de 5 s con estado | CC-BY-4.0 | Hugging Face, 0 descargas, 0 likes |
-| `litert-community/parakeet-tdt-0.6b-v3` | aproximadamente 0,6 B | TFLite para NPU movil | ventanas de 5 s con estado | no disponible en la informacion | Hugging Face |
-| `nvidia/parakeet-tdt-0.6b-v3` | aproximadamente 0,6 B | pesos NeMo originales | no disponible en la informacion | CC-BY-4.0 | Hugging Face (NVIDIA NeMo) |
-
-La diferencia principal frente a `litert-community` es la correccion float16 para Snapdragon 8 Elite y Dimensity 9400; frente al original de NVIDIA, el formato de despliegue y el destino hardware. No se dispone de datos de calidad (WER) para comparar rendimiento entre los tres.
+| timmyboy26/parakeet-tdt-0.6b-v3-LiteRT-NPU | 0,6B | TFLite NPU | 5 s por ventana | CC-BY-4.0 | Hugging Face, builds por SoC |
+| litert-community/parakeet-tdt-0.6b-v3 | 0,6B | TFLite | 5 s por ventana | CC-BY-4.0 | Hugging Face; falla en SM8750/MT6991/MT6993 |
+| nvidia/parakeet-tdt-0.6b-v3 | 0,6B | NeMo (no TFLite) | no disponible | CC-BY-4.0 | Hugging Face (modelo base) |
+| Whisper small (referencia cualitativa) | ~0,24B | multiples | 30 s | MIT | amplia; no optimizado para NPU movil |
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho: 0 descargas y 0 likes en el momento de la consulta; no hay validacion de la comunidad ni historial de mantenimiento.
-- Solo se ha verificado en dispositivo en tres SoCs; el resto de builds compilados no se han ejecutado en hardware real y pueden fallar.
-- Snapdragon 8 Gen 1 (SM8450) sigue sin funcionar con este parche y MT6879 no compila.
-- El parche float16 es una solucion de calibracion por capa; el autor reporta error de aproximadamente 1e-3 frente al float32 en CPU, pero no se documenta el impacto en WER.
-- Es un grafo "bare": la aplicacion debe aportar el front end log-mel, la decodificacion TDT greedy y el tokenizer; no es un pipeline listo para usar.
-- No se documentan idiomas soportados en esta ficha; la cobertura linguistica depende del modelo base `nvidia/parakeet-tdt-0.6b-v3` y no se detalla aqui.
-- Riesgo de alucinacion en ASR: no se aportan datos de WER ni de comportamiento en audio ruidoso, con acentos o con solapamiento de hablantes.
-- Licencia CC-BY-4.0: permite uso comercial con atribucion; hay que citar a NVIDIA NeMo, a los autores de `litert-community` y a LLM Hub por el parche y los builds.
-- Integracion Qualcomm delicada: la gestion de buffers por firma y del estado LSTM es un requisito estricto para evitar fallos en tiempo de ejecucion.
-- Sin soporte para vLLM, llama.cpp, Ollama ni TGI; no es desplegable en servidor convencional.
+- Solo se ha verificado transcripcion palabra por palabra en un dispositivo fisico por cada SoC listado; el resto de compilaciones no se han ejecutado.
+- Snapdragon 8 Gen 1 (SM8450) no funciona con este parche y MT6879 no compila.
+- En Qualcomm es obligatorio mantener buffers de entrada y salida separados por firma y copiar datos entre ellos; mezclar buffers o intercambiar estados LSTM rompe el despacho a mitad de decodificacion.
+- El grafo no incluye front-end de audio ni tokenizer: una integracion incorrecta del log-mel (parametros exactos indicados) degrada la transcripcion.
+- Riesgo de alucinacion propio de modelos ASR en audio ruidoso o con habla solapada; no disponible informacion sobre sesgos por idioma o acento.
+- Idiomas soportados no documentados en esta ficha; conviene consultar la model card del modelo base NVIDIA.
+- Licencia CC-BY-4.0 permite uso comercial con atribucion a NVIDIA NeMo, litert-community y LLM Hub; verificar los terminos del modelo base.
+- El parche de escalado introduce un error de ~1e-3 en CPU frente al original; en NPU la precision efectiva depende de la conversion interna del compilador.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/timmyboy26/parakeet-tdt-0.6b-v3-LiteRT-NPU
+- Hugging Face: https://huggingface.co/timmyboy26/parakeet-tdt-0.6b-v3-LiteRT-NPU
 - Modelo base: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Builds previos de la comunidad: https://huggingface.co/litert-community/parakeet-tdt-0.6b-v3
-- Sample de reconocimiento de voz de LiteRT: https://github.com/google-ai-edge/litert-samples/tree/main/samples/litert/speech_recognition
+- Builds originales: https://huggingface.co/litert-community/parakeet-tdt-0.6b-v3
+- Repositorio del autor: https://github.com/timmyy123/LLM-Hub
+- Ejemplo de pipeline ASR en LiteRT: https://github.com/google-ai-edge/litert-samples/tree/main/samples/litert/speech_recognition

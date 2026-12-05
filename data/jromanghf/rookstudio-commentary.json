@@ -28,7 +28,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 149,
+  "downloads_30d": 373,
   "trending_score": 0,
   "parameters": 4205751296,
   "parameters_human": "4.21B",
@@ -48,11 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Free AI Commentary Generator | Create Engaging Voice Content",
-      "url": "https://musely.ai/tools/ai-commentary-generator",
-      "snippet": "Generate dynamic, professional commentary instantly with our AI Commentary Generator. Perfect for sports, videos, and presentations. Free tool that creates engaging, natural-sounding commentary in seconds."
-    }
-  ]
+  "sources": []
 }

@@ -2,125 +2,101 @@
 
 ## Resumen
 
-`seanll95/sidon-coreml` es una conversion a Core ML del modelo de restauracion de voz `sarulab-speech/sidon-v0.1`, preparada por el usuario seanll95 para ejecutarse en el Neural Engine de un iPhone. No es un modelo nuevo ni un ajuste fino: los pesos son los del modelo original, sin modificar, y lo que cambia es el grafo que los rodea para que compile y se ejecute en hardware Apple. Se distribuye bajo licencia MIT heredada del modelo base.
+Sidon es un modelo de restauración de voz (speech restoration/enhancement) desarrollado originalmente por el laboratorio sarulab-speech, cuyo objetivo es limpiar grabaciones de voz degradadas por ruido, compresión con pérdida o apantallamiento (muffling), devolviendo audio de mayor calidad sin alterar la duración. Esta ficha trata de `seanll95/sidon-coreml`, una conversión a Core ML del modelo base `sarulab-speech/sidon-v0.1`, publicada por el usuario seanll95 y utilizada en la práctica por Excerpt, un reproductor de audiolibros para iOS que mejora la narración directamente en el dispositivo.
 
-Sidon no repara la forma de onda, sino que re-sintetiza la voz a partir de caracteristicas semanticas de w2v-BERT. La conversion mantiene esa premisa: entrada a 16 kHz, salida a 48 kHz y duracion preservada. El repositorio incluye dos paquetes Core ML en fp16 (codificador de 468 MB y decodificador de 101 MB) mas un binario de 84 KB con las constantes del extractor de caracteristicas (ventana Povey de 400 tomas y banco de filtros mel de 257 x 80).
+La relevancia de esta conversión es de ingeniería: reconstruye el grafo del modelo para que compile y ejecute en el Neural Engine (ANE) del iPhone, algo que el modelo original en PyTorch no permite directamente. Convierte audio de entrada a 16 kHz en salida a 48 kHz, preservando la duración, y ofrece cuatro variantes (raíz, `v2/`, `v3/` y `v4/`) con distintas fine-tunes orientadas a corregir artefactos de vibrato (warble), coherencia de fase y ruido de siseo.
 
-Su relevancia es practica: demuestra que un modelo de restauracion de voz de este tamano puede correr en el Neural Engine a 11,2 veces tiempo real en un iPhone, con una degradacion medida de 1,7 dB respecto a GPU que se concentra por encima de 16 kHz. Lo usa la aplicacion Excerpt, un reproductor de audiolibros para iOS, para limpiar narraciones con ruido o apagadas directamente en el dispositivo.
+El repositorio ocupa 2,3 GB y contiene pesos en formato `.mlpackage` (fp16), junto con un binario de constantes para el front-end de extracción de características. La licencia es MIT, lo que facilita su uso comercial, aunque el modelo está pensado específicamente para despliegue en Apple Silicon (iPhone/iPad) y no para servidores con GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador conformer (salida oculta de 1024 dimensiones) mas decodificador DAC reconstruido; grafo convertido a Core ML |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica como ventana de texto; ventana de audio fija de 300 tramas (aproximadamente 6 s) en el codificador y 68 tramas por llamada en el decodificador, con halo de 12 tramas por lado |
-| Tipos de cuantizacion | fp16 en ambos `.mlpackage`; constantes del front-end en float32; no se publican variantes int8, GGUF ni otras |
-| Idiomas soportados | no disponible (el repositorio no declara idiomas; opera sobre caracteristicas semanticas de w2v-BERT) |
-| Licencia | MIT (heredada del modelo base) |
-| Formato de pesos | `.mlpackage` sin compilar (Core ML), mas `sidon_fbank.bin` con las constantes del extractor |
-| Tamano del repositorio | 0,6 GB |
-| Ficheros incluidos | `sidon_encoder_ane.mlpackage` (fp16, 468 MB), `sidon_decoder_ane.mlpackage` (fp16, 101 MB), `sidon_fbank.bin` (float32, 84 KB) |
-| Entradas y salidas fijas | Codificador: `feats` `[1, 300, 160]` a `hidden` `[1, 300, 1024]`. Decodificador: `feat` `[1, 1024, 68]` a `[1, 1, 65280]` |
-| Frecuencias de muestreo | 16 kHz de entrada, 48 kHz de salida, duracion preservada |
-| Modelo base | `sarulab-speech/sidon-v0.1` |
-| Libreria | coreml |
-| Pipeline | audio-to-audio |
-| Etiquetas | speech-enhancement, coreml, ios, neural-engine |
-| Descargas y likes | 0 descargas, 0 likes |
-| Fecha declarada de creacion | 2026-09-16 (segun metadatos del repositorio) |
+| Arquitectura | Encoder tipo conformer + decoder DAC (reconstruido en Python); conversión Core ML para Neural Engine |
+| Parametros totales | no disponible (tamaño de pesos: encoder 468 MB fp16, decoder 101 MB fp16) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 300 frames de encoder (6 s por llamada); decoder 68 frames por llamada con solape de 12 frames |
+| Tipos de cuantizacion | fp16 (pesos y activaciones en Core ML); front-end en float32 |
+| Idiomas soportados | no disponible (modelo de audio, independiente del idioma) |
+| Licencia | MIT |
+| Formato de pesos | `.mlpackage` (Core ML, sin compilar), `sidon_fbank.bin` (constantes float32) |
 
 ## Arquitectura y entrenamiento
 
-La conversion envuelve la arquitectura original de Sidon: un codificador de tipo conformer que consume caracteristicas de w2v-BERT y un decodificador DAC (Descript Audio Codec) que re-sintetiza la onda. El autor no ha entrenado ni ajustado nada; el trabajo se concentra en cuatro intervenciones sobre el grafo. Primera, el extractor de caracteristicas sale del modelo: el codificador recibe directamente las caracteristicas fbank apiladas de 160 dimensiones y `sidon_fbank.bin` transporta la ventana Povey de 400 tomas y los filtros mel de 257 x 80 del `SeamlessM4TFeatureExtractor` de `facebook/w2v-bert-2.0`, de modo que se reproduzcan exactamente en el dispositivo. Segunda, la longitud se fija a 300 tramas (6 s) por llamada porque el compilador del Neural Engine agota memoria al expandir las tablas de posicion relativa con 600 tramas; con 300 el modelo compila y ejecuta el 99,3 % de la computacion en el Neural Engine.
+El modelo base es un sistema de restauración de voz compuesto por un encoder tipo conformer que procesa características fbank apiladas de 160 dimensiones y un decoder DAC (Descript Audio Codec) que reconstruye la forma de onda a 48 kHz. En esta conversión, el extractor de características original (`SeamlessM4TFeatureExtractor` de `facebook/w2v-bert-2.0`) se ha sacado del grafo: el encoder recibe directamente las features y `sidon_fbank.bin` contiene la ventana Povey de 400 taps y los 257 × 80 filtros mel exactos para calcularlas de forma nativa. El encoder se limita a 300 frames (6 s) por llamada porque el compilador del Neural Engine falla a 600 frames por falta de memoria al expandir las tablas de posición relativa; a 300 frames compila y ejecuta el 99,3 % en el ANE. El decoder se reconstruyó en Python desde la configuración del repositorio y sus convoluciones transpuestas se reescribieron como forma sub-pixel (dos convoluciones intercaladas), exacta porque cada capa tiene `kernel == 2 * stride`.
 
-Tercera, el decodificador DAC original es un modulo TorchScript congelado cuyas activaciones Snake no se pueden convertir, asi que se reconstruyo en Python a partir de la configuracion del repositorio con los pesos transplantados y se verifico bit a bit. Sus capas `ConvTranspose1d`, que el Neural Engine calcula mal (perdida de 53 dB de SNR en una sola capa), se sustituyen por una forma sub-pixel equivalente de dos convoluciones cuyas salidas se intercalan; como todas las capas cumplen `kernel == 2 * stride`, la sustitucion es exacta (`max|d| 0.0` en PyTorch) y ademas resulta 1,65 veces mas rapida en la GPU del iPhone. Cuarta, la salida en diccionario del codificador se reescribe como tensor plano porque Core ML no tiene operacion de diccionario, con una verificacion de la cirugia frente al original con tolerancia de 1e-5.
-
-No se detallan en la informacion disponible los datos de entrenamiento del modelo original (numero de tokens, composicion del dataset, uso de RLHF o DPO). Esa informacion corresponderia a la model card de `sarulab-speech/sidon-v0.1`, no a este repositorio, que es unicamente una conversion.
+Las variantes `v2/`, `v3/` y `v4/` incorporan fine-tunes: `v2/` se entrenó sobre narración de audiolibros comprimida con cadenas reales de códec (MP3, AAC, HE-AAC, Opus, Vorbis, de una a tres generaciones) para eliminar el vibrato que el modelo original añade en algunas vocales; `v3/` ataca la causa de ese vibrato con coherencia de fase; `v4/` reentrena la receta de `v3/` sobre audiolibros xHE-AAC con penalizaciones por siseo y clics añadidos. No se detalla el número de tokens de entrenamiento ni la composición completa del dataset en la información disponible.
 
 ## Capacidades
 
-- Restauracion y mejora de voz: re-sintetiza la voz a partir de caracteristicas semanticas de w2v-BERT en lugar de reparar la forma de onda.
-- Re-muestreo integrado: acepta audio a 16 kHz y produce audio a 48 kHz manteniendo la duracion original.
-- Inferencia en dispositivo: ejecucion en el Neural Engine de iPhone con `MLComputeUnits.cpuAndNeuralEngine`, sin conexion a red ni envio de audio a servidores.
-- Procesado de audio largo mediante ventanas solapadas: el codificador trabaja en bloques de 300 tramas y el decodificador en bloques de 68 tramas con halo de 12 tramas por lado, lo que permite reconstruir una llamada larga con una fidelidad de 120 dB.
-- Ejecucion a 11,2 veces tiempo real en caliente en un iPhone, frente a 4,8 veces usando solo CPU, una diferencia relevante porque una aplicacion iOS en segundo plano no puede usar la GPU.
-- Extraccion de caracteristicas nativa: calculo de fbank con las constantes exactas del extractor original, evitando el desplazamiento de tramas que produciria recalcularlas con una formula.
-- No soporta generacion de texto, razonamiento, codigo ni matematicas.
-- No soporta tool calling ni function calling.
-- No esta orientado a agentes ni a razonamiento multi-paso.
-- No se declaran capacidades multilingues especificas ni vision, audio de entrada distinto de voz o modo de pensamiento.
+- Restauración y mejora de voz: elimina ruido, apantallamiento y artefactos de compresión, con entrada a 16 kHz y salida a 48 kHz preservando la duración.
+- Procesamiento de audio por ventanas con solape: el encoder opera en bloques de 6 s y el decoder en bloques de 68 frames con halo de 12 frames, reconstruyendo llamadas largas con precisión de 120 dB.
+- Ejecución en el Neural Engine del iPhone: 99,3 % de las operaciones del encoder en ANE (99,4 % en `v2/`), con `MLComputeUnits.cpuAndNeuralEngine`.
+- Funcionamiento en segundo plano: al no depender de la GPU (inaccesible en apps en background de iOS), mantiene 11,2x tiempo real en caliente frente a 4,8x en CPU sola.
+- Variantes especializadas: `v2/` reduce el vibrato en vocales (del 20,3 % al 9,3 % de vocales por encima del umbral), `v3/` mejora la coherencia de fase y `v4/` reduce siseo y clics.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo textual, al ser un modelo de audio.
 
 ## Casos de uso
 
-- Limpieza de audiolibros en iOS: es el caso real declarado por el autor, usado por la aplicacion Excerpt, que aplica el modelo sobre la narracion para eliminar ruido y apagamiento sin salir del dispositivo.
-- Restauracion de podcasts grabados con movil: una grabacion capturada a 16 kHz se procesa ventana a ventana en el propio terminal antes de publicarse, evitando subir material sin editar a un servicio externo.
-- Preprocesado de corpus para entrenamiento de TTS: se limpia y homogeneiza la narracion de un corpus a 48 kHz manteniendo la duracion, lo que simplifica el alineado posterior con transcripciones existentes.
-- Mejora previa a transcripcion automatica: al aplicarse antes de un sistema ASR, reduce el ruido y el apagamiento de entrevistas o notas de voz grabadas en condiciones pobres.
-- Notas de voz y asistentes en el dispositivo: aprovecha la ventana de 6 segundos del codificador para limpiar fragmentos cortos en tiempo real sin coste de red, con 11,2 veces tiempo real en un iPhone.
-- Aplicaciones de accesibilidad: mejora de inteligibilidad de grabaciones antiguas o de baja calidad para personas con dificultades auditivas, ejecutandose localmente en el telefono.
-- Archivado y digitalizacion de entrevistas historicas ya muestreadas a 16 kHz: reconstruccion a 48 kHz con duracion preservada para su publicacion en linea.
-- Edicion de audio en movilidad: integracion en flujos de postproduccion ligera donde no se dispone de GPU ni de estacion de trabajo, gracias a la ejecucion en Neural Engine.
+- Reproductores de audiolibros en iOS: Excerpt usa esta conversión para limpiar la narración de ruido y apantallamiento en el dispositivo; la ventana de 6 s del encoder y el procesamiento por ventanas con solape permiten tratar capítulos completos sin subir audio a la nube.
+- Restauración de grabaciones de voz antiguas o comprimidas: las fine-tunes `v2/` a `v4/` están entrenadas sobre cadenas reales de códec (MP3, AAC, HE-AAC, Opus, Vorbis, xHE-AAC), por lo que son adecuadas para recuperar podcasts y archivos históricos degradados.
+- Preprocesado de audio para ASR: al mejorar la relación señal-ruido y eliminar apantallamiento, puede colocarse antes de un sistema de reconocimiento de voz en pipelines móviles, con salida a 48 kHz.
+- Transcripción y subtitulado en dispositivos Apple: integrado en apps de notas o accesibilidad, aprovecha el ANE para procesar audio en tiempo real sin consumir batería de GPU.
+- Limpieza de audio para vídeo doméstico: grabaciones de móvil con ruido de fondo pueden restaurarse localmente antes de montaje, manteniendo la duración exacta para sincronizar con la pista de vídeo.
+- Aplicaciones de accesibilidad auditiva: mejora de inteligibilidad de voces en entornos ruidosos, ejecutándose en el propio dispositivo para preservar la privacidad del audio del usuario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye MMLU, HumanEval, GSM8K ni metricas equivalentes, que no aplican a un modelo de audio. Lo que si se publican son mediciones de fidelidad y velocidad de la conversion:
+Los datos disponibles comparan variantes del modelo y su ejecución en ANE frente a GPU/CPU, no benchmarks estándar de NLP:
 
-| Metrica | Valor reportado |
+| Metrica | Upstream | v2 |
+|---|---|---|
+| NISQA quality score | 4,74 | 4,77 |
+| Vocales por encima del umbral de vibrato | 20,3 % | 9,3 % |
+| Movimiento tonal frente al original (1,0 = igual de vivo) | 0,99 | 0,95 |
+
+| Metrica de ejecución | Valor |
 |---|---|
-| Ejecucion en Neural Engine | 99,3 % de la computacion |
-| Perdida de SNR con ventanas de 300 tramas frente a ventanas de 12 s | aproximadamente 2 dB |
-| Diferencia Neural Engine frente a GPU | 1,7 dB peor; diferencia concentrada por encima de 16 kHz, 52 dB por debajo; dentro de 0,4 dB en la banda de voz |
-| Perdida de SNR por `ConvTranspose1d` mal calculada en Neural Engine | 53 dB en una sola capa (corregida con la forma sub-pixel) |
-| Equivalencia de la forma sub-pixel en PyTorch | `max\|d\| 0,0` |
-| Reconstruccion de audio largo mediante solape | 120 dB |
-| Verificacion de la conversion de la salida de diccionario | 1e-5 frente al original |
-| Velocidad en iPhone en caliente | 11,2 veces tiempo real |
-| Velocidad en iPhone usando solo CPU | 4,8 veces tiempo real |
-| Aceleracion de la forma sub-pixel en la GPU del iPhone | 1,65 veces |
-| Prueba de escucha ciega y aleatorizada | PyTorch, todo GPU, GPU mas Neural Engine y todo Neural Engine no se distinguen entre si |
+| Encoder en Neural Engine (raíz) | 99,3 % |
+| Encoder en Neural Engine (v2) | 99,4 % |
+| Velocidad en iPhone en caliente | 11,2x tiempo real |
+| Velocidad en CPU sola | 4,8x tiempo real |
+| Pérdida de SNR en ANE frente a GPU | 1,7 dB (52 dB por debajo de 16 kHz; dentro de 0,4 dB en banda de voz) |
+
+En pruebas de escucha ciega, las renderizaciones en PyTorch, GPU, GPU + ANE y solo ANE no se distinguieron entre sí. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, al no ser un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido de GPU de escritorio; los pesos ocupan 468 MB (codificador fp16) mas 101 MB (decodificador fp16), unos 569 MB, a los que se suma el binario de 84 KB y el espacio de trabajo de compilacion e inferencia.
-- GPU recomendadas: no aplica; el objetivo es el Neural Engine de Apple (iPhone y, por extension, silicio Apple con ANE). No hay soporte declarado para A100, H100 o RTX 4090.
-- Cabe en hardware de consumo: si, es su proposito. Se ejecuta en un iPhone con Neural Engine, con `MLComputeUnits.cpuAndNeuralEngine`.
-- Opciones de despliegue: Core ML en iOS o macOS. Los `.mlpackage` estan sin compilar y deben compilarse en el dispositivo con `MLModel.compileModel(at:)`, cacheando el resultado; la primera compilacion puede tardar un minuto o mas. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
-- Latencia y throughput: 11,2 veces tiempo real en caliente en un iPhone; 4,8 veces tiempo real usando solo la CPU, que es la comparacion relevante para audio largo en segundo plano.
-- Estrategia de memoria del decodificador: el Neural Engine limita cada dimension de tensor a 65536 y la salida es de 960 muestras por trama, de ahi el limite de 68 tramas por llamada; se debe ejecutar en ventanas solapadas con halo de 12 tramas por lado y conservar solo la parte central.
+- VRAM: no aplica; el modelo se ejecuta en el Neural Engine y CPU de dispositivos Apple, no en GPU de escritorio.
+- GPU recomendadas: no aplica para esta conversión; el modelo base en PyTorch podría ejecutarse en GPU, pero la conversión está orientada a Apple Silicon.
+- Cabe en dispositivos de consumo: sí, en iPhone/iPad con Neural Engine; los `.mlpackage` ocupan 468 MB (encoder) y 101 MB (decoder) en fp16.
+- Opciones de despliegue: Core ML con `MLComputeUnits.cpuAndNeuralEngine`; compilar con `MLModel.compileModel(at:)` y cachear el resultado (la primera compilación puede tardar un minuto o más).
+- Latencia y throughput: 11,2x tiempo real en caliente en iPhone; 4,8x en CPU sola; el decoder es 1,65x más rápido en GPU del iPhone tras la reescritura sub-pixel.
 
 ## Comparativa con modelos similares
 
-La informacion disponible solo permite comparar la conversion con su modelo de origen. No hay datos de rendimiento de alternativas en el material proporcionado.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| seanll95/sidon-coreml | no disponible (569 MB fp16) | 6 s encoder / 68 frames decoder | Restauración de voz en ANE | MIT | Hugging Face |
+| sarulab-speech/sidon-v0.1 | no disponible | sin longitud fija | Restauración de voz en PyTorch | no disponible en la información | Hugging Face |
+| DAC (Descript Audio Codec) | no disponible | no disponible | Códec neuronal (usado como decoder) | no disponible en la información | Repositorio público |
 
-| Modelo | Formato y plataforma | Longitud de procesamiento | Licencia | Disponibilidad de datos |
-|---|---|---|---|---|
-| `seanll95/sidon-coreml` | Core ML, Neural Engine de Apple | 300 tramas de codificador, 68 de decodificador | MIT | Ficha tecnica con mediciones de SNR y velocidad |
-| `sarulab-speech/sidon-v0.1` | Pesos originales, ejecucion en Python y GPU | Sin longitud fija | MIT | Model card del autor original; no consultada en esta busqueda |
-| Otras alternativas de restauracion de voz (DeepFilterNet, Resemble Enhance, VoiceFixer, FRCRN) | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada |
-
-Diferencias concretas frente al original: la conversion impone ventanas fijas por limitaciones del compilador, externaliza el extractor de caracteristicas, sustituye las convoluciones traspuestas por una forma sub-pixel y reescribe la salida de diccionario del codificador. A cambio de esas restricciones, pasa de requerir una GPU o CPU de escritorio a ejecutarse integramente en el Neural Engine de un telefono.
+No se dispone de datos de benchmarks comparables con otros modelos de restauración de voz en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sidon re-sintetiza la voz en lugar de restaurarla de forma fiel: sobre audio limpio el resultado cambia tanto como sobre audio danado. No es una restauracion exacta de la grabacion original.
-- La ventana fija de 300 tramas (6 s) en el codificador reduce la precision: el conformer usa contexto de largo alcance y se miden unos 2 dB menos de SNR frente a ventanas de 12 s, aunque el autor indica que resulto inaudible en pruebas ciegas.
-- La salida en Neural Engine es 1,7 dB peor que en GPU por el uso de fp16 y la ventana corta; la diferencia se situa por encima de 16 kHz, 52 dB por debajo, y se mantiene dentro de 0,4 dB en la banda de voz.
-- La entrada debe estar a 16 kHz. Cualquier otra frecuencia requiere un remuestreo previo no incluido en el paquete.
-- Las caracteristicas fbank se normalizan por locucion: hay que calcularlas una sola vez sobre un tramo largo y trocear las caracteristicas, nunca el audio.
-- El decodificador esta limitado a 68 tramas por llamada; hay que usar ventanas solapadas con halo de 12 tramas y deslizar la ultima ventana, sin rellenarla con ceros, porque cada ventana debe contener tramas reales.
-- La primera compilacion en el dispositivo puede tardar un minuto o mas y debe cachearse; conviene tenerlo en cuenta en la experiencia de arranque de una aplicacion.
-- Dependencia total de la plataforma Apple: no hay ruta de ejecucion en CUDA, ROCm ni aceleradores de otros fabricantes.
-- No se declaran idiomas soportados ni evaluaciones por idioma; el comportamiento en lenguas distintas de las usadas en el entrenamiento original no esta documentado.
-- El repositorio no declara sesgos conocidos, riesgos de alucinacion ni limitaciones especificas adicionales.
-- Licencia MIT heredada del modelo original, sin restricciones de uso comercial declaradas en esta ficha. La atribucion corresponde a los autores de Sidon.
-- El repositorio presenta 0 descargas y 0 likes, sin validacion independiente publica, y la fecha declarada de creacion (2026-09-16) resulta anomala segun los metadatos disponibles.
-- No se proporcionan datos de entrenamiento, numero de parametros ni evaluaciones objetivas de calidad de voz (PESQ, STOI u otras) en la informacion disponible.
+- El vibrato en algunas vocales (especialmente "a") persiste en el modelo original y solo se reduce parcialmente en `v2/` (del 20,3 % al 9,3 %); algunas frases siguen vibrantes.
+- Las pruebas de escucha de `v2/` se realizaron con un solo narrador, por lo que la generalización a otras voces no está validada.
+- La ventana de 6 s del encoder reduce la precisión unos 2 dB de SNR frente a ventanas de 12 s, aunque resultó inaudible en pruebas ciegas.
+- La salida en ANE mide 1,7 dB menos de SNR que en GPU, diferencia concentrada por encima de 16 kHz.
+- El modelo está diseñado para audio de voz; no se documenta su comportamiento con música u otras señales.
+- Requiere compilación en el dispositivo y caché; la primera compilación puede tardar más de un minuto.
+- El decoder debe ejecutarse con ventanas solapadas y halo de 12 frames; rellenar con ceros la última ventana introduce artefactos.
+- Licencia MIT permite uso comercial, pero el modelo base `sarulab-speech/sidon-v0.1` debe verificarse por separado.
+- No hay información sobre sesgos, alucinaciones (no aplica a audio) ni soporte multilingüe.
 
 ## Enlaces
 
-- Repositorio Hugging Face de la conversion: https://huggingface.co/seanll95/sidon-coreml
+- Modelo en Hugging Face: https://huggingface.co/seanll95/sidon-coreml
 - Modelo base: https://huggingface.co/sarulab-speech/sidon-v0.1
-- Extractor de caracteristicas referenciado (`SeamlessM4TFeatureExtractor` de w2v-BERT 2.0): https://huggingface.co/facebook/w2v-bert-2.0
-- La busqueda web realizada no devolvio ningun resultado relevante sobre este modelo: los enlaces recuperados correspondian a guias de inicio de sesion sin contrasena en Windows y cuentas de Microsoft, sin relacion con el repositorio.
+- Extracto de características de referencia: https://huggingface.co/facebook/w2v-bert-2.0

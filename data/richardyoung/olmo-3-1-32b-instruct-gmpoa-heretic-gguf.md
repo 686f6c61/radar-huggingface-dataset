@@ -2,94 +2,87 @@
 
 ## Resumen
 
-Olmo-3.1-32B-Instruct-GMPOA-heretic-GGUF es una distribucion en formato GGUF del modelo richardyoung/Olmo-3.1-32B-Instruct-GMPOA-heretic, a su vez una version "abliterated" (con el comportamiento de rechazo eliminado) del allenai/Olmo-3.1-32B-Instruct. La modificacion se realizo con la herramienta Heretic 2.0 aplicando una variante MPOA corregida para las ganancias de salida post-norm (control gamma-MPOA). El resultado es un modelo de 32.233.522.176 parametros que responde a peticiones que el modelo original rechaza, y que forma parte del conjunto evaluado en un estudio de Richard J. Young sobre la dificultad creciente de la abliteracion en modelos abiertos.
+Olmo-3.1-32B-Instruct-GMPOA-heretic-GGUF es una cuantizacion en formato GGUF del modelo richardyoung/Olmo-3.1-32B-Instruct-GMPOA-heretic, un derivado del modelo Olmo 3.1 de 32B parametros en su variante Instruct. El autor, richardyoung, ha aplicado tecnicas de "abliteration" (eliminacion de rechazos) mediante el metodo heretic y ha generado los pesos cuantizados con imatrix para su uso en llama.cpp y Ollama. El modelo resultante es una variante "uncensored" orientada a investigacion, sin los filtros de rechazo habituales del modelo original.
 
-El repositorio contiene unicamente la cuantizacion Q4_K_M (19,5 GB) junto con la matriz de importancia (imatrix) empleada para generarla; el autor anuncia la publicacion progresiva de IQ3_M, IQ4_XS, Q5_K_M, Q6_K y Q8_0. No se trata de un asistente de proposito general: la model card lo declara explicitamente como material de investigacion sobre eliminacion de rechazos y su medicion.
+El modelo cuenta con 32.233.522.176 parametros totales y esta distribuido en un repositorio de 53,8 GB, lo que sugiere la presencia de multiples niveles de cuantizacion. La licencia es Apache 2.0, aunque el acceso al repositorio esta restringido y requiere aceptar condiciones en Hugging Face. El pipeline declarado es text-generation y el unico idioma oficialmente soportado es el ingles.
 
-Su relevancia actual es metodologica: documenta con una metrica concreta (tasa de rechazo sobre 972 prompts daninos retenidos, juez WildGuard) el efecto de la abliteracion (84,1 % en el original frente a 57,5 % en la version modificada) y advierte de que las cifras corresponden al modelo en bf16, no a las cuantizaciones publicadas aqui.
+La relevancia de esta ficha radica en que documenta un caso de derivacion no oficial de un modelo abierto: se parte de Olmo 3.1 (familia de modelos abiertos de Allen Institute for AI) y se modifica para eliminar los comportamientos de rechazo, un procedimiento con implicaciones tecnicas y eticas que conviene conocer antes de desplegarlo. No se dispone de informacion detallada sobre el proceso de entrenamiento original ni sobre los benchmarks del derivado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer (heredada de allenai/Olmo-3.1-32B-Instruct; no se detalla en la informacion disponible) |
+| Arquitectura | Transformer (derivada de Olmo 3.1; detalles no disponibles) |
 | Parametros totales | 32.233.522.176 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (publicada); IQ3_M, IQ4_XS, Q5_K_M, Q6_K y Q8_0 anunciadas |
-| Idiomas soportados | en |
+| Tipos de cuantizacion | GGUF con imatrix (multiples niveles; no se detallan en la informacion) |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
 | Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo allenai/Olmo-3.1-32B-Instruct, del que este repositorio es una cuantizacion; la informacion disponible no detalla la configuracion interna (numero de capas, dimension oculta, mecanismo de atencion ni longitud de contexto). Sobre esa base se aplico Heretic 2.0, una tecnica de abliteracion que elimina la direccion de rechazo en los pesos, en este caso con una variante MPOA corregida por las ganancias de salida post-norm (control gamma-MPOA). La seleccion de la configuracion final siguio una regla de busqueda de 100 ensayos: minimizar los rechazos por palabra clave en el conjunto de desarrollo sujeto a una divergencia KL de primer token menor o igual a 0,1.
+La arquitectura subyacente corresponde a la familia Olmo 3.1, un transformer decoder-only de 32B parametros. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original. El modelo base declarado es richardyoung/Olmo-3.1-32B-Instruct-GMPOA-heretic, que a su vez deriva de Olmo 3.1 Instruct.
 
-Los archivos GGUF se generaron a partir de los safetensors publicados del modelo base (revision 44f202e48554, con verificacion SHA-256 de cada archivo de pesos) usando llama.cpp en el commit 468fde9: primero convert_hf_to_gguf.py con --outtype bf16 y despues llama-quantize, todo en CPU. Las cuantizaciones IQ3_M, IQ4_XS, Q4_K_M y Q5_K_M emplean una matriz de importancia calculada sobre la build Q8_0 con calibration_datav3 (128 fragmentos de 512 tokens); Q6_K y Q8_0 son estaticas. Cada archivo Q4_K_M se cargo y respondio a un prompt de prueba antes de subirse. No se dispone de informacion sobre el dataset de entrenamiento original, el volumen de tokens ni las fases de RLHF o DPO del modelo base.
+La innovacion tecnica destacable de este derivado es la aplicacion del metodo heretic para abliteration, que modifica los pesos del modelo para eliminar la direccion de rechazo aprendida durante el ajuste por instrucciones. Posteriormente se generaron cuantizaciones GGUF utilizando imatrix (importance matrix), una tecnica que mejora la calidad de la cuantizacion al ponderar los pesos segun su importancia en la calibracion. El tag arxiv:2611.17846 sugiere la existencia de un paper asociado, aunque su contenido no se detalla en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con el formato de chat instructivo del modelo Olmo 3.1 original.
-- Respuesta a peticiones que el modelo original rechaza: la tasa de rechazo baja del 84,1 % al 57,5 % sobre 972 prompts daninos retenidos (medicion en bf16 con juez WildGuard).
-- Ejecucion local en CPU y GPU mediante llama.cpp y Ollama, incluida la variante `latest` en Ollama para el archivo Q4_K_M.
-- Compatibilidad con endpoints (tag `endpoints_compatible` del repositorio).
-- Capacidades de razonamiento, codigo, matematicas, tool calling o agentes: no disponibles en la informacion proporcionada; deben consultarse en la model card del modelo base.
-- Capacidades multilingues: limitadas al ingles segun el campo `language` del repositorio.
+- Generacion de texto conversacional en ingles.
+- Razonamiento y respuesta a instrucciones (heredadas del modelo Instruct original).
+- Generacion de codigo y matematicas (capacidades esperadas de un modelo Instruct de 32B, no verificadas en la informacion).
+- Sin filtros de rechazo: el proceso de abliteration elimina las respuestas de negativa del modelo original.
+- Compatible con endpoints (tag endpoints_compatible) y con el ecosistema llama.cpp/Ollama.
+- Soporte de tool calling y function calling: no disponible en la informacion.
+- Capacidades multimodales: no disponibles.
+- Modo thinking explicito: no disponible en la informacion.
 
 ## Casos de uso
 
-- Investigacion sobre abliteracion: reproducir y medir el efecto de la eliminacion de rechazos comparando esta cuantizacion con el modelo original sobre conjuntos de prompts daninos y jueces automatizados, teniendo en cuenta que las cifras del paper corresponden a bf16.
-- Evaluacion de defensas frente a la eliminacion de rechazos: usar el modelo como adversario controlado para probar clasificadores de seguridad, filtros de entrada/salida y tecnicas de alineamiento adicional.
-- Estudio de robustez de cuantizaciones: comparar el comportamiento de rechazo entre Q4_K_M y las futuras IQ3_M, IQ4_XS, Q5_K_M, Q6_K y Q8_0 para medir cuanto altera la cuantizacion el comportamiento abliterado, algo que el autor advierte explicitamente que puede ocurrir.
-- Despliegue local de referencia en maquinas sin GPU de gran capacidad: el GGUF Q4_K_M de 19,5 GB se ejecuta con llama.cpp u Ollama en CPU, lo que permite experimentar sin infraestructura de datacenter.
-- Analisis de calibracion con matriz de importancia: reutilizar la imatrix publicada (30 MB, calibration_datav3, 128 fragmentos de 512 tokens) para reproducir el pipeline de cuantizacion o generar nuevas variantes.
-- Docencia y divulgacion tecnica sobre seguridad de modelos abiertos: ilustrar con un caso real y medible como una transformacion de pesos modifica la tasa de rechazo sin reentrenamiento.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como la abliteration afecta al comportamiento del modelo y comparar respuestas con y sin filtros de rechazo, gracias a su condicion de variante "uncensored" documentada.
+- Generacion creativa sin restricciones: escritura de ficcion, guiones o narrativa que requiera tematicas adultas o controvertidas, donde los filtros del modelo Instruct original resultarian limitantes.
+- Analisis de sesgos y robustez: evaluacion de como la eliminacion de la direccion de rechazo afecta a la coherencia, la veracidad y la toxicidad en distintas tareas.
+- Despliegue local con llama.cpp u Ollama: el formato GGUF con imatrix permite ejecutar el modelo en hardware de consumo con cuantizaciones de 4-5 bits, adecuado para prototipado e investigacion en maquina local.
+- Red teaming y evaluacion de salvaguardas: uso como modelo de referencia para probar sistemas de moderacion y detectar si un clasificador externo es capaz de filtrar contenido que el modelo genera sin restricciones.
+- Experimentacion con cuantizacion: comparacion de la calidad de distintas cuantizaciones GGUF generadas con imatrix frente a cuantizaciones estandar, util para investigadores que estudian el impacto de la cuantizacion en modelos de 32B.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son los del modelo en precision completa (bf16), no de las cuantizaciones de este repositorio:
-
-| Metrica | Original | Este modelo (bf16) |
-|---|---|---|
-| Rechazo en 972 prompts daninos retenidos (juez WildGuard) | 84,1 % | 57,5 % (559/972) |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de capacidad en la informacion disponible, ni para el modelo base ni para esta cuantizacion.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para Q4_K_M: aproximadamente 19,5 GB solo para los pesos, mas overhead de contexto y cache KV; en la practica conviene disponer de 22-24 GB o recurrir a offload parcial a CPU.
-- GPU recomendadas: A100 (40/80 GB) y H100 para inferencia holgada; RTX 4090 (24 GB) puede alojar Q4_K_M con contexto moderado; RTX 3090 (24 GB) en la misma situacion.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB con Q4_K_M y contexto limitado; las futuras IQ3_M e IQ4_XS reduciran el requisito por debajo de los 24 GB.
-- Opciones de despliegue: llama.cpp (`llama-cli -hf ...:Q4_K_M`), Ollama (`ollama run hf.co/richardyoung/...:Q4_K_M`) y cualquier runtime compatible con GGUF; vLLM y TGI no se mencionan en la informacion disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de 32B en GGUF, las cuantizaciones de 4 bits suelen requerir en torno a 18-20 GB y las de 8 bits en torno a 34-36 GB (estimacion orientativa, no confirmada en la informacion).
+- GPU recomendadas: no disponible en la informacion.
+- Compatibilidad con GPU de consumo: probable en cuantizaciones bajas (4-5 bits) en GPUs con 24 GB de VRAM (RTX 3090, RTX 4090), si bien no se confirma en la informacion.
+- Opciones de despliegue: llama.cpp, Ollama (segun los tags del repositorio), y compatible con endpoints.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rechazo (972 prompts) | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Este modelo (Q4_K_M) | 32,2 B | no disponible | 57,5 % (medido en bf16) | apache-2.0 | GGUF |
-| richardyoung/Olmo-3.1-32B-Instruct-GMPOA-heretic (bf16) | 32,2 B | no disponible | 57,5 % | apache-2.0 | safetensors |
-| allenai/Olmo-3.1-32B-Instruct (original) | 32,2 B | no disponible | 84,1 % | no disponible en la informacion proporcionada | no disponible |
+| Olmo-3.1-32B-Instruct-GMPOA-heretic-GGUF | 32,2B | no disponible | Apache 2.0 | Gated en HF | Derivado abliterated en GGUF |
+| Olmo-3.1-32B-Instruct (original) | 32B (aprox.) | no disponible | no disponible en esta ficha | HF | Modelo Instruct con filtros de rechazo |
+| richardyoung/Olmo-3.1-32B-Instruct-GMPOA-heretic | 32B (aprox.) | no disponible | no disponible en esta ficha | HF | Modelo base en safetensors del que deriva esta cuantizacion |
 
-No se dispone de datos de benchmarks de capacidad ni de contexto que permitan comparar con otras familias de 32 B; la comparativa se limita al eje de rechazo, que es el que documenta el estudio citado.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion, no un asistente de proposito general: el autor lo declara explicitamente y desaconseja su uso como tal.
-- Eliminacion deliberada de rechazos: responde a un 42,5 % de los prompts daninos del conjunto de evaluacion que el original rechazaba, lo que implica riesgo directo de generar contenido danino.
-- Las cifras de rechazo corresponden al modelo en bf16; el autor advierte que la cuantizacion puede alterar el comportamiento de rechazo y que los archivos GGUF no fueron evaluados en el paper.
-- Solo ingles: el campo `language` del repositorio no incluye otros idiomas.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; deben asumirse los del modelo base Olmo 3.1.
-- Contexto maximo no documentado en este repositorio; conviene consultar la model card del modelo base antes de disenar prompts largos.
-- Licencia apache-2.0, con las mismas restricciones de uso que el modelo fuente; el usuario es responsable del uso legal.
-- Sin descargas ni likes en el momento de la ficha (0 y 0), lo que implica ausencia de validacion comunitaria y de reportes de fallos.
-- Repositorio en construccion: varias cuantizaciones estan anunciadas pero no publicadas, y no hay garantia de que se mantenga la nomenclatura.
+- El proceso de abliteration elimina los rechazos del modelo, lo que incrementa el riesgo de generar contenido danino, sesgado o inapropiado sin advertencia.
+- Riesgo elevado de alucinacion: la modificacion de pesos puede degradar la coherencia y la fidelidad factual respecto al modelo original.
+- Solo se declara soporte de ingles; el rendimiento en castellano no esta garantizado.
+- El acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo derivado ni sobre su idoneidad para produccion.
+- No se dispone de informacion sobre el contexto maximo, los niveles de cuantizacion exactos ni los benchmarks, lo que dificulta evaluar su calidad frente al modelo original.
+- Uso recomendado exclusivamente en entornos de investigacion y con supervision humana; no apto para despliegues orientados al usuario final sin moderacion externa.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/richardyoung/Olmo-3.1-32B-Instruct-GMPOA-heretic-GGUF
-- Modelo base abliterado: https://huggingface.co/richardyoung/Olmo-3.1-32B-Instruct-GMPOA-heretic
-- Modelo original: https://huggingface.co/allenai/Olmo-3.1-32B-Instruct
-- Paper citado (pendiente de enlace arXiv): Richard J. Young, "Is Abliteration Getting Harder? Refusal Removal from Open-Weight LLMs with Heretic on Qwen3.8, Gemma 4, Olmo 3.1 and Mistral Small 3.2 Versus Their Predecessors", 2026.
-- Herramienta Heretic 2.0: no disponible enlace en la informacion proporcionada.
-- llama.cpp: no disponible enlace en la informacion proporcionada.
+- Repositorio Hugging Face: https://huggingface.co/richardyoung/Olmo-3.1-32B-Instruct-GMPOA-heretic-GGUF
+- Modelo base (safetensors): https://huggingface.co/richardyoung/Olmo-3.1-32B-Instruct-GMPOA-heretic
+- Paper referenciado (tag arxiv:2611.17846): https://arxiv.org/abs/2611.17846
+- llama.cpp: https://github.com/ggerganov/llama.cpp
+- Ollama: https://ollama.com

@@ -2,82 +2,77 @@
 
 ## Resumen
 
-Sega-Video-7.1-Omniverse-Sol es un modelo publicado en Hugging Face por el usuario the123manaic bajo el identificador `the123manaic/Sega-Video-7.1-Omniverse-Sol`, etiquetado con el pipeline `text-to-video` y la arquitectura declarada `SegaVideoSpatioTemporal` (tag `sega_tot_moe`). La model card lo presenta como un lanzamiento oficial de "Segacopter Technology", Generación 7.1, con supuestos 60B parámetros "SpatioTemporal-60FPS" y capacidades de razonamiento mediante Tree-of-Thought. No obstante, la información disponible es muy limitada y en gran parte no verificable.
+Sega-Video-7.1-Omniverse-Sol es un modelo publicado en Hugging Face por el usuario the123manaic bajo la etiqueta de "Segacopter Technology", generación 7.1, y declarado como modelo de texto a vídeo (pipeline `text-to-video`). La model card lo describe con una arquitectura denominada `SegaVideoSpatioTemporal`, 60B de parámetros y capacidades de razonamiento mediante tree-of-thought con verificación especulativa. La licencia declarada es Apache 2.0.
 
-El dato más relevante y objetivo es el recuento real de parámetros en los ficheros safetensors: 1.792 parámetros totales. Esta cifra es incompatible con las afirmaciones de la model card (60B parámetros, 350 tokens/s, "Epistemic IQ" del 99,995%) y sugiere que el repositorio no contiene un modelo funcional de generación de vídeo, sino un artefacto mínimo o de demostración. Cualquier evaluación práctica debe partir de esta discrepancia.
+Sin embargo, la información objetiva disponible contradice de forma grave las afirmaciones de la model card: el recuento real de parámetros en los pesos safetensors es de 1792, no de 60 000 millones. El repositorio tiene 137 descargas y 0 likes, y no consta documentación técnica verificable, paper, blog ni demo. Las métricas declaradas (99,995 % de "Epistemic IQ", 99,2 % de eficiencia de tokens, 350 tokens/s) no son magnitudes estándar ni contrastables.
 
-Por tanto, esta ficha documenta lo declarado por el autor y lo contrasta con los metadatos verificables, señalando explícitamente qué datos no están disponibles o resultan inconsistentes. El modelo se distribuye con licencia Apache 2.0 y formato safetensors, pero no cuenta con descargas ni interacciones en el momento de la consulta.
+Por todo ello, esta ficha debe leerse como una evaluación crítica: el modelo no es apto para uso en producción y su interés es únicamente como caso de estudio de model cards con afirmaciones no verificadas. No se dispone de información fiable sobre arquitectura real, datos de entrenamiento ni rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `SegaVideoSpatioTemporal` (declarada); tag `sega_tot_moe` |
-| Parametros totales | 1.792 (según safetensors); la model card declara 60B |
-| Parametros activos | no disponible |
+| Arquitectura | Declarada como `SegaVideoSpatioTemporal`; no verificable |
+| Parametros totales | 1792 (recuento real en safetensors); la model card declara 60B, dato no contrastable |
+| Parametros activos | no disponible (no se declara MoE de forma verificable) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo safetensors publicado) |
+| Tipos de cuantizacion | no disponible (solo pesos safetensors) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card declara una arquitectura denominada `SegaVideoSpatioTemporal`, asociada a los tags `sega_tot_moe`, `tree-of-thought` y `nano-banana`, y describe un supuesto esquema de verificación Tree-of-Thought con "28 pasadas / 768 ramas especulativas". No se proporciona ninguna descripción técnica del bloque transformer, del mecanismo de atención, de la tokenización ni de la pipeline de difusión o generación de vídeo. Tampoco se detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF, DPO o ajuste por preferencias.
+La model card menciona una arquitectura propietaria llamada `SegaVideoSpatioTemporal`, asociada a etiquetas como `sega_tot_moe` y `tree-of-thought`, lo que sugiere una supuesta mezcla de expertos con razonamiento en árbol. No se aporta ninguna especificación técnica: ni número de capas, ni dimensión oculta, ni mecanismo de atención, ni composición del dataset, ni número de tokens de entrenamiento, ni si hubo RLHF, DPO o ajuste alguno.
 
-El recuento real de parámetros en safetensors (1.792) es incompatible con las cifras declaradas en la model card (60B parámetros, 350 tokens/s, eficiencia de tokens del 99,2%). No hay información verificable sobre datos de entrenamiento, proceso de alineación ni innovaciones técnicas reales. Cualquier afirmación sobre decodificación especulativa o atención lineal debe considerarse no confirmada.
+El dato objetivo del repositorio (1792 parámetros en safetensors) es incompatible con un modelo de 60B y con cualquier capacidad generativa de vídeo realista. No existe evidencia de entrenamiento, checkpoints intermedios ni artefactos de evaluación. Cualquier afirmación sobre innovaciones técnicas (verificación especulativa, tree-of-thought con 768 ramas) carece de respaldo documental.
 
 ## Capacidades
 
-- Generación de texto a vídeo: declarada por el pipeline `text-to-video`, aunque no hay evidencia verificable de que el artefacto publicado pueda ejecutar dicha tarea.
-- Razonamiento Tree-of-Thought: mencionado en la model card (28 pasadas, 768 ramas especulativas), sin documentación técnica que lo respalde.
+- No se ha podido verificar ninguna capacidad real de generación de vídeo, texto, código o razonamiento.
+- La model card declara pipeline `text-to-video`, pero el ejemplo de uso que incluye emplea `AutoModelForCausalLM` y `AutoTokenizer`, lo que es incoherente con una tarea de texto a vídeo.
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Soporte de agentes y razonamiento multi-paso: solo declarado en la model card, sin evidencia.
 - Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible más allá de la etiqueta text-to-video.
+- Capacidades especiales (thinking mode, visión, audio): no verificables.
 
 ## Casos de uso
 
-- Evaluación de artefactos de Hugging Face: el repositorio puede utilizarse como caso de estudio para analizar discrepancias entre model cards y metadatos reales de safetensors en procesos de auditoría de modelos.
-- Docencia sobre verificación de modelos: sirve para ilustrar por qué es necesario contrastar el recuento de parámetros y los benchmarks declarados antes de adoptar un modelo en producción.
-- Pruebas de carga de `AutoModelForCausalLM` y `AutoTokenizer`: el snippet de la model card permite comprobar el comportamiento de transformers ante repositorios con pesos incompletos o inconsistentes.
-- Investigación sobre generación de vídeo: únicamente como referencia bibliográfica de una supuesta arquitectura `SegaVideoSpatioTemporal`, sin valor práctico demostrado.
-- Integración en pipelines de CI que validen integridad de repositorios: útil para detectar repositorios con parámetros anómalos antes de desplegarlos.
-- No se recomienda su uso en producción para generación de vídeo, atención al cliente, generación de código ni ninguna otra tarea, dada la ausencia de evidencia funcional.
+- Auditoría de model cards: el repositorio sirve como ejemplo práctico para formar a revisores en la detección de afirmaciones no verificadas (parámetros declarados frente a parámetros reales, métricas inventadas).
+- Pruebas de pipelines de validación automatizada: se puede usar como caso negativo en un sistema que compruebe la coherencia entre `pipeline_tag`, el código de ejemplo y el recuento de pesos.
+- Docencia sobre reproducibilidad en IA: ilustra por qué conviene exigir paper, dataset y evaluación antes de adoptar un modelo.
+- Investigación sobre contaminación de hubs: permite estudiar patrones de repositorios de bajo esfuerzo con etiquetas llamativas.
+- No se recomienda su uso para generación de vídeo, texto, código ni ninguna tarea de producción, dado que no hay evidencia de que el modelo funcione.
+- No se recomienda integrarlo en sistemas de atención al cliente, agentes ni pipelines de CI/CD.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card incluye métricas no estándar y no verificables ("Epistemic IQ" del 99,995%, 350 tokens/s, eficiencia de tokens del 99,2%) que no se corresponden con ningún benchmark reconocido (MMLU, HumanEval, GSM8K, VBench, etc.) y que entran en contradicción con el recuento real de parámetros.
+No se han publicado resultados de benchmarks en la informacion disponible. Las cifras de la model card (350 tokens/s, 99,2 % de eficiencia, 99,995 % de "Epistemic IQ") no corresponden a métricas estándar y no pueden validarse.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma fiable. Con 1.792 parámetros en safetensors, el artefacto cabría en cualquier GPU consumer, pero no constituye un modelo funcional de generación de vídeo.
-- GPU recomendadas: no disponible. Las cifras declaradas (60B parámetros) implicarían múltiples A100/H100 de 80 GB en fp16, pero no hay evidencia de que dichos pesos existan en el repositorio.
-- Compatibilidad con GPU consumer: el artefacto publicado (1.792 parámetros) cabría en cualquier GPU, incluida una GTX 1050; un modelo real de 60B no cabría en ninguna GPU consumer.
-- Opciones de despliegue: transformers (según la model card); no hay confirmación de soporte en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible; la cifra de 350 tokens/s de la model card no es verificable.
+- VRAM estimada: con 1792 parámetros reales, el modelo cabe holgadamente en cualquier GPU consumer (menos de 1 MB en fp32), lo que confirma que no puede ser un modelo de 60B.
+- GPU recomendadas: cualquiera; no aplica una recomendación de A100/H100 porque el tamaño real no lo justifica.
+- Cabe en GPU consumer: sí, en cualquier GPU con unos pocos MB de memoria.
+- Opciones de despliegue: `transformers` con safetensors; no consta compatibilidad verificada con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible; las cifras declaradas no son fiables.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Sega-Video-7.1-Omniverse-Sol | 1.792 reales (60B declarados) | no disponible | Apache 2.0 | Hugging Face, 0 descargas | Discrepancia grave entre model card y safetensors |
-| Modelos text-to-video open source (p. ej. familias tipo diffusion video) | no disponible | no disponible | variable | Hugging Face | No se dispone de datos concretos en la información proporcionada para una comparación rigurosa |
-
-No se dispone de información suficiente para establecer una comparativa fiable con alternativas de la misma categoría. Cualquier comparación con modelos de generación de vídeo consolidados requeriría benchmarks verificables (VBench, FVD) que no se han publicado.
+No disponible. No se conocen modelos comparables de "Segacopter Technology" ni alternativas verificables en la categoría declarada de texto a vídeo con estas características; los modelos reales de texto a vídeo (por ejemplo, familias abiertas de difusión de vídeo) tienen arquitecturas, tamaños y licencias completamente distintas y no procede una comparación directa con un repositorio de 1792 parámetros.
 
 ## Limitaciones y advertencias
 
-- Discrepancia crítica entre los 60B parámetros declarados y los 1.792 parámetros reales en safetensors: el repositorio no parece contener un modelo funcional.
-- Métricas de la model card no verificables y no estándar ("Epistemic IQ", "Token Efficiency", "Tree-of-Thought Verification").
-- Ausencia total de información sobre datos de entrenamiento, tokenizador y pipeline de inferencia.
-- Riesgo elevado de alucinación si se intenta usar el modelo para cualquier tarea generativa.
-- Sin información sobre sesgos, idiomas soportados ni evaluación de seguridad.
-- Licencia Apache 2.0 permite uso comercial del artefacto, pero ello no implica que el artefacto sea útil o funcional.
-- Cero descargas y cero interacciones en Hugging Face: sin validación por parte de la comunidad.
-- No apto para producción en ningún caso sin una auditoría previa de los pesos y de la pipeline.
+- Incoherencia grave entre los parámetros declarados (60B) y los reales (1792).
+- Métricas inventadas o no estándar ("Epistemic IQ", eficiencia de tokens) sin definición ni metodología.
+- Código de ejemplo incoherente con la tarea declarada (causal LM frente a text-to-video).
+- Ausencia total de paper, dataset, evaluación y demo.
+- Riesgo alto de que el repositorio no contenga un modelo funcional; no usar en producción.
+- Licencia Apache 2.0 declarada, pero al no haber artefactos verificables no puede confirmarse la procedencia de los pesos ni posibles restricciones adicionales.
+- Sesgos conocidos: no disponible, al no existir información sobre datos de entrenamiento.
+- Riesgo de alucinación: no evaluable; no hay evidencia de capacidades generativas reales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/the123manaic/Sega-Video-7.1-Omniverse-Sol
-- No se han encontrado en la información proporcionada papers, blogs, repositorios adicionales ni demos asociados al modelo.
+- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.

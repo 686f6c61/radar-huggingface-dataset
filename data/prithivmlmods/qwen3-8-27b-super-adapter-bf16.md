@@ -2,96 +2,97 @@
 
 ## Resumen
 
-Qwen3.8-27B-super-adapter-bf16 es un checkpoint autónomo en BF16 publicado por el usuario prithivMLmods que fusiona el adaptador LoRA harness-hub/Qwen3.8-27B-super-adapter dentro del modelo base Qwen/Qwen3.8-27B. El objetivo es ofrecer un artefacto servible en cualquier motor de inferencia sin necesidad de soporte nativo de LoRA, preservando el layout de shards, los nombres de tensores y todos los tensores MTP (multi-token prediction) del modelo original.
+Qwen3.8-27B-super-adapter-bf16 es un checkpoint autónomo en BF16 publicado por prithivMLmods que fusiona el adaptador LoRA harness-hub/Qwen3.8-27B-super-adapter dentro del modelo base Qwen/Qwen3.8-27B. El objetivo es ofrecer un modelo servible en cualquier motor de inferencia que no soporte LoRA, sin necesidad de cargar el adaptador por separado. No se ha realizado entrenamiento adicional: el merge concatena tres adaptadores especialistas entrenados con AsyncGRPO para los agentes pi, Hermes Agent y OpenCode en entornos Harbor/OpenEnv sobre tareas de ingeniería de software y terminal.
 
-El adaptador subyacente se construyó concatenando tres adaptadores especialistas entrenados con AsyncGRPO para los entornos de agente pi, Hermes Agent y OpenCode sobre tareas de ingeniería de software y terminal en Harbor/OpenEnv. No hay entrenamiento adicional en este paso: solo una fusión algebraica del tipo `W + (alpha/r)·B@A` en fp32 con conversión posterior a BF16.
+El modelo conserva la arquitectura del base Qwen3.8-27B (familia qwen3_5, transformer denso con soporte de multi-token prediction) y sus 27.781.427.952 parámetros. La relevancia actual reside en que empaqueta en un único checkpoint de pesos densos una especialización orientada a agentes de código, con mejoras reportadas en SWE-bench Pro y Terminal-Bench 2.1, y con reducción del número de llamadas a herramientas por tarea.
 
-Con 27.781.427.952 parámetros (unos 27,8 mil millones) y licencia Apache 2.0, el modelo está orientado a flujos agénticos de código y terminal con razonamiento activado. La model card reporta mejoras notables de pass@1 y reducción de llamadas a herramientas, aunque esas cifras se midieron sobre el adaptador con el modelo base, no sobre este checkpoint fusionado.
+La ficha se basa exclusivamente en la información publicada en Hugging Face y en la model card del autor; los datos no confirmados se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5, tag `qwen3_5`), con tensores MTP para decodificación especulativa |
-| Parametros totales | 27.781.427.952 (≈27,8 B) |
+| Arquitectura | Transformer (familia qwen3_5), con tensores MTP (multi-token prediction) preservados |
+| Parametros totales | 27.781.427.952 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantizacion | no disponible (el repo solo distribuye pesos BF16) |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (18 shards, repo de 55,6 GB) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (checkpoint publicado); otras cuantizaciones no disponibles |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (18 shards, repo de 55.6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es un transformer de la familia Qwen3.5 (tag `qwen3_5`) con pipeline `image-text-to-text`, lo que sugiere capacidades multimodales de entrada imagen-texto, aunque la model card no detalla el codificador visual. Incluye tensores MTP, empleados habitualmente para decodificación especulativa y etiquetados explícitamente en los tags del repositorio. El modelo base declarado es `Qwen/Qwen3.8-27B`.
+El checkpoint es el resultado de un merge de tipo concatenación (`combination_type="cat"`, rango 96 = 3 × 32, peso ½ por adaptador) de tres adaptadores especialistas entrenados con AsyncGRPO en entornos Harbor/OpenEnv: pi, Hermes Agent y OpenCode. La fusión se aplica tensor a tensor sobre las proyecciones q, k, v, o, gate, up y down con la fórmula estándar `W + (alpha/r)·B@A` en fp32, con posterior conversión a BF16. Se preservan el layout de shards, los nombres de tensores y todos los tensores MTP del modelo base.
 
-El entrenamiento relevante ocurrió en la fase de adaptadores: tres especialistas entrenados con AsyncGRPO (variante asíncrona de GRPO) sobre entornos Harbor/OpenEnv para pi, Hermes Agent y OpenCode, con datasets como `harness-hub/scale800-harbor`, `harness-hub/harness-adapters`, `harness-hub/termgrade-train-harbor` y `ai-and/termgrade-environments`. La fusión de este checkpoint usa `combination_type="cat"` con rango 96 (3 × 32) y peso ½ por adaptador en las proyecciones q, k, v, o, gate, up y down, aplicada en fp32 y convertida de nuevo a BF16. No se realizó entrenamiento adicional durante la fusión.
+No se ha realizado entrenamiento adicional sobre el checkpoint fusionado. Los datos de entrenamiento provienen de los datasets harness-hub/scale800-harbor, harness-hub/harness-adapters, harness-hub/termgrade-train-harbor y ai-and/termgrade-environments, orientados a tareas de ingeniería de software y terminal. El autor recomienda su uso con el modo de razonamiento activado en nivel `xhigh`. La innovación técnica principal es la concatenación de adaptadores especialistas en un único modelo denso servible sin soporte de LoRA, manteniendo la capacidad de decodificación especulativa mediante los tensores MTP.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo thinking, recomendado en nivel `xhigh` según la model card.
-- Ejecución de tareas agénticas de ingeniería de software: resolución de issues, parches y navegación de repositorios (entornos pi, Hermes Agent, OpenCode).
-- Operación en terminal: ejecución de comandos, interpretación de salidas y tareas de tipo Terminal-Bench.
-- Tool calling y uso de herramientas dentro de bucles multi-paso, con reducción reportada del número de llamadas por tarea.
-- Entrada multimodal imagen-texto según el pipeline declarado (`image-text-to-text`).
-- Decodificación especulativa mediante tensores MTP preservados en la fusión.
-- Capacidades multilingües: limitadas al inglés según el campo `language` de la model card.
+- Generación de texto y razonamiento con modo de pensamiento activable (etiquetas think), recomendado en nivel `xhigh`.
+- Especialización en tareas de ingeniería de software: resolución de issues, parcheo de repositorios y trabajo en terminal.
+- Soporte de agentes multi-paso en entornos Harbor/OpenEnv, con integración para pi, Hermes Agent y OpenCode.
+- Uso de herramientas (tool calling) orientado a flujos de agente, con reducción reportada del número de llamadas por tarea.
+- Decodificación especulativa mediante tensores MTP conservados en el merge.
+- Compatibilidad con text-generation-inference y transformers.
+- Capacidades multilingües limitadas al inglés según la model card.
+- El pipeline declarado es image-text-to-text, aunque la model card no detalla capacidades de visión; no disponible confirmación adicional.
 
 ## Casos de uso
 
-- Resolución automática de issues en repositorios: el modelo puede recibir un problema, explorar el código con herramientas y proponer un parche, apoyándose en el entrenamiento específico sobre SWE-bench Pro y entornos Harbor.
-- Agente de terminal para tareas de DevOps: ejecución de comandos, diagnóstico de errores y corrección iterativa, con menos llamadas a herramientas por tarea según las métricas del adaptador.
-- Integración en asistentes de código tipo OpenCode o Hermes Agent: el checkpoint está pensado para servirse directamente en estos flujos sin capa LoRA.
-- Automatización de pipelines de CI/CD: uso como agente que interpreta fallos de build o tests y propone correcciones dentro de un bucle controlado.
-- Servicio de inferencia en motores sin soporte LoRA: al ser un checkpoint fusionado, puede desplegarse en cualquier runtime que cargue safetensors BF16 estándar.
-- Aceleración de la generación con decodificación especulativa: los tensores MTP permiten habilitar draft heads en motores compatibles para reducir latencia en tareas agénticas de muchos tokens.
-- Evaluación comparativa de adaptadores agénticos: útil como referencia para medir el efecto de la fusión `cat` frente a los adaptadores individuales.
+- Resolución automática de issues en repositorios: el modelo puede recibir el contexto del repositorio y generar parches candidatos, aprovechando su especialización en SWE-bench Pro y su entrenamiento en entornos de ingeniería de software.
+- Agente de terminal para tareas de DevOps: ejecución de comandos, diagnóstico de errores y corrección iterativa dentro de entornos Harbor/OpenEnv, con menos llamadas a herramientas por tarea según el autor.
+- Integración en OpenCode como motor de asistencia de código: al estar fusionado el adaptador de OpenCode, el checkpoint funciona directamente como backend sin gestión de LoRA.
+- Despliegue con Hermes Agent: el adaptador de Hermes Agent está incluido en el merge, por lo que el modelo puede usarse como cerebro de un agente conversacional con herramientas.
+- Automatización de pipelines de CI/CD: generación y revisión de parches en un paso de validación, con salida en formato de parche aplicable.
+- Servicio de inferencia sin soporte de LoRA: al ser un checkpoint BF16 autónomo, puede desplegarse en motores que solo aceptan pesos densos, simplificando la infraestructura.
+- Evaluación comparativa de agentes: sirve como referencia para medir pass@1 en SWE-bench Pro y Terminal-Bench 2.1 con y sin modo de pensamiento.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles corresponden al adaptador sobre el modelo base BF16, no a este checkpoint fusionado, según advierte la propia model card.
+Los datos publicados corresponden al adaptador sobre el modelo base BF16, no al checkpoint fusionado, y no han sido reevaluados según el autor.
 
-| Benchmark / configuración | Base (adaptador, thinking on) | Super-adapter (thinking on) | Base (thinking off) | Super-adapter (thinking off) |
+| Benchmark | Sin pensamiento (base) | Sin pensamiento (adaptador) | Con pensamiento (base) | Con pensamiento (adaptador) |
 |---|---|---|---|---|
-| Media pass@1 en pi, Hermes Agent y OpenCode (SWE-bench Pro hard 51 + Terminal-Bench 2.1) | 55,5 % | 63,5 % | 39,5 % | 49,0 % |
-| Llamadas a herramientas por tarea | referencia | 19–48 % menos | referencia | 53–73 % menos |
+| SWE-bench Pro (hard 51) + Terminal-Bench 2.1, pass@1 medio | no disponible | 49,0 % | 55,5 % | 63,5 % |
+| Llamadas a herramientas por tarea | no disponible | 53–73 % menos | no disponible | 19–48 % menos |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible, ni evaluaciones del checkpoint fusionado.
+No se han publicado resultados desagregados por benchmark ni comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: en torno a 55,6 GB de pesos, más overhead de activaciones y KV cache; se recomienda al menos 80 GB para inferencia cómoda con contexto amplio.
-- GPU recomendadas: A100 80 GB, H100 80 GB o H200 para BF16 sin cuantizar; múltiples GPUs para paralelismo tensorial.
-- GPU de consumo: no cabe en BF16 en RTX 4090 (24 GB) ni en RTX 3090; requeriría cuantización a 8 o 4 bits, no distribuida en este repo.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`) y motores compatibles con endpoints; vLLM, llama.cpp u Ollama no se mencionan explícitamente y requerirían conversión a GGUF para los dos últimos.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en BF16: aproximadamente 55,6 GB solo para pesos, más overhead de activaciones y KV cache; se recomienda al menos 80 GB para contexto moderado.
+- GPU recomendadas: A100 80 GB, H100 80 GB o múltiples GPU con tensor parallelism.
+- No cabe en GPU de consumo individual en BF16; sería necesario cuantizar a 8 o 4 bits, aunque no se publican cuantizaciones oficiales.
+- Opciones de despliegue: transformers, text-generation-inference (declarado en tags); vLLM, llama.cpp u Ollama no están confirmados en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen3.8-27B-super-adapter-bf16 | ≈27,8 B | no disponible | Apache 2.0 | Agentes de código y terminal, multimodal |
-| Qwen/Qwen3.8-27B (base) | ≈27,8 B | no disponible | no disponible en la información | Modelo generalista sin especialización agéntica |
-| harness-hub/Qwen3.8-27B-super-adapter (LoRA) | adaptador r=96 | hereda del base | no disponible en la información | Requiere motor con soporte LoRA |
+| Qwen3.8-27B-super-adapter-bf16 | 27,78 B | no disponible | apache-2.0 | Hugging Face, BF16 |
+| Qwen/Qwen3.8-27B (base) | 27,78 B | no disponible | no disponible | Hugging Face |
+| harness-hub/Qwen3.8-27B-super-adapter (LoRA) | adaptador sobre 27,78 B | no disponible | no disponible | Hugging Face, requiere soporte LoRA |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa de rendimiento no está disponible.
+No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las métricas de mejora (55,5 % → 63,5 % y reducción de tool calls) se midieron sobre el adaptador con el modelo base y no se han reevaluado en este checkpoint fusionado.
-- Idioma limitado al inglés según la model card; el rendimiento en castellano no está documentado.
-- La fusión por concatenación (`cat`) con peso ½ por adaptador puede introducir interferencias entre especialistas no verificadas empíricamente en este artefacto.
-- Riesgo de alucinación inherente a modelos generativos, especialmente en tareas de código donde una API o función inventada puede pasar desapercibida.
-- Sesgos no documentados en la información disponible.
-- El repositorio tiene 0 descargas y 1 like en el momento de la ficha, sin validación comunitaria amplia.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Qwen subyacente antes de uso comercial.
-- El tamaño BF16 (55,6 GB) exige hardware de gama alta o cuantización propia para despliegues en producción.
+- Los benchmarks reportados se midieron sobre el adaptador con el modelo base, no sobre este checkpoint fusionado; el rendimiento real puede diferir.
+- Idioma limitado al inglés según la model card.
+- Longitud de contexto no especificada; no se debe asumir una ventana concreta sin verificar config.json.
+- El merge por concatenación con peso ½ por adaptador puede introducir interferencias entre las especializaciones de pi, Hermes Agent y OpenCode.
+- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en generación de parches y comandos de terminal.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.8-27B.
+- El pipeline declarado image-text-to-text no está respaldado por documentación sobre capacidades de visión; tratar con cautela.
+- El modo de pensamiento en `xhigh` aumenta el coste computacional y la latencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/prithivMLmods/Qwen3.8-27B-super-adapter-bf16
 - Modelo base del adaptador: https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter
-- Modelo base original: https://huggingface.co/Qwen/Qwen3.8-27B
 - Configuración: https://huggingface.co/prithivMLmods/Qwen3.8-27B-super-adapter-bf16/blob/main/config.json
 - Plantilla de chat: https://huggingface.co/prithivMLmods/Qwen3.8-27B-super-adapter-bf16/blob/main/chat_template.jinja
 - Dataset scale800-harbor: https://huggingface.co/datasets/harness-hub/scale800-harbor

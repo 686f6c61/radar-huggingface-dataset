@@ -5,7 +5,7 @@
   "author": "mr-andrey-isachenko",
   "url": "https://huggingface.co/mr-andrey-isachenko/Tenet-32B-Qwen2.5-Unslop-v1",
   "created_at": "2026-11-18T20:14:53.000Z",
-  "updated_at": "2026-12-03T21:05:24.000Z",
+  "updated_at": "2026-12-04T19:10:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1225,
+  "downloads_30d": 1446,
   "trending_score": 0,
   "parameters": 32763876352,
   "parameters_human": "32.76B",

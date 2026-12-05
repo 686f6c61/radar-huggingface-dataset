@@ -47,8 +47,8 @@
   "trending_score": 0,
   "parameters": 8071221248,
   "parameters_human": "8.07B",
-  "storage_bytes": 47150729104,
-  "storage_human": "47.2 GB",
+  "storage_bytes": 21109779392,
+  "storage_human": "21.1 GB",
   "context_length": 131072,
   "base_model": "Lugha-Models/Lugha-Llama-8B-wura, meta-llama/Llama-3.1-8B-Instruct",
   "formats": [

@@ -2,113 +2,132 @@
 
 ## Resumen
 
-EfficientViT-Depth-5M es un modelo de estimación de profundidad relativa desarrollado por el usuario independiente Petrouil. Combina un codificador EfficientViT-M2 preentrenado en ImageNet (3,96 M de parámetros) con un decodificador ligero de estilo DPT denominado Lite-DPT, y se entrena mediante destilación de conocimiento tomando como profesor Depth Anything V2 Small. El resultado es un modelo extremadamente compacto: 4.854.203 parámetros y 9,84 MB en ONNX fp32 con resolución estática de 336×448.
+EfficientViT-Depth-5M es un modelo de estimacion de profundidad relativa (monocular depth estimation) desarrollado por el usuario independiente Petrouil y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo de muy reducido tamano, con 4.904.699 parametros totales, disenado especificamente para inferencia en CPU con baja latencia. Combina un encoder EfficientViT-M2 preentrenado en ImageNet (3,96 M de parametros) con un decoder ligero de estilo DPT (Lite-DPT), y se distribuye principalmente en formato ONNX.
 
-El modelo no es un fine-tune ni una versión podada de Depth Anything V2; la arquitectura es deliberadamente distinta (CNN compacta con decodificador DPT ligero) y el profesor se usa únicamente para generar objetivos de destilación. Su objetivo es ofrecer estimación de profundidad relativa con latencia muy baja en CPU: 12,1 ms por imagen (82,5 FPS) con ONNX Runtime y 8 hilos a 336×448.
+El modelo resuelve el problema de estimar un mapa de profundidad relativa (inverse depth, donde valores mayores indican mayor cercania) a partir de una imagen RGB de entrada. Su relevancia radica en que ofrece un compromiso extremo entre tamano y calidad: con un 80,4 % menos de parametros que Depth Anything V2 Small, retiene un 92,8 % de su rendimiento en el benchmark NYUv2 Eigen-654 (delta1 de 0,8546 frente a 0,9213). Esta pensado para escenarios donde el despliegue en dispositivos con recursos limitados o la latencia en CPU son criticos.
 
-Es relevante para escenarios de despliegue en el borde o en servidores sin GPU, donde modelos de profundidad de 25 M de parámetros o más resultan inviables. Conserva el 92,8 % del δ1 en NYU-654 de Depth Anything V2 Small con un 80,4 % menos de parámetros, a costa de una fidelidad al profesor notablemente inferior (0,7242 frente a 1,000).
+La arquitectura es deliberadamente distinta de la de Depth Anything V2: no es un fine-tune, derivado ni version podada de este. Depth Anything V2 Small se emplea unicamente como profesor para generar objetivos de destilacion de conocimiento. El modelo se entrena sobre datos derivados de NYUv2 y se distribuye con un grafo ONNX estatico a 336x448 y otro de resolucion dinamica.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | EfficientViT-M2 (encoder) + Lite-DPT (decoder) |
-| Parámetros totales | 4.854.203 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada RGB 336×448) |
-| Tipos de cuantización | fp32 (ONNX estático y grafo dinámico), INT8 (repo hermano, 3,48 MB), 4-bit experimental no publicado |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Arquitectura | EfficientViT-M2 (encoder CNN) + Lite-DPT (decoder) |
+| Parametros totales | 4.904.699 (4,85 M en inferencia) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | FP32 (9,84 MB ONNX), INT8 (3,48 MB, repo hermano), 4-bit experimental (2,31 MB, no publicado) |
+| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX (fp32 estático 336×448 y grafo de resolución dinámica), checkpoint PyTorch (.pt) |
+| Formato de pesos | ONNX (estatico 336x448 y dinamico), safetensors, PyTorch (.pt) |
+| Entrada | RGB 336x448, normalizacion ImageNet |
+| Salida | Profundidad inversa afin-invariante (mayor = mas cercano) |
+| Canales del decoder | 80 / 112 / 144 / 176 |
+| ASPP oculto | 64 |
+| Tamano del repo | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El encoder es EfficientViT-M2 preentrenado en ImageNet con 3,96 M de parámetros. El decoder Lite-DPT aplica laterales 1×1, un módulo ASPP con stride 32 y ocultación de 64 canales, fusión top-down y bloques residuales depthwise-separables (dos por nivel) con canales 80/112/144/176. La salida es profundidad inversa afín-invariante (valores mayores indican mayor cercanía), y la red rellena internamente la entrada a múltiplos de 32 y redimensiona bilinealmente el mapa de profundidad al tamaño original.
+El modelo sigue un diseno encoder-decoder. El encoder es EfficientViT-M2, una red convolucional eficiente preentrenada en ImageNet con 3,96 M de parametros. El decoder, denominado Lite-DPT, emplea laterales 1x1, un modulo ASPP a stride 32, fusion top-down y bloques residuales depthwise-separable (dos por nivel) con canales de 80, 112, 144 y 176. La salida es profundidad inversa afin-invariante. Durante el entrenamiento se aplica supervision profunda a stride 8 y 16, pero el checkpoint publicado y el grafo ONNX son el modelo limpio de inferencia sin cabezas auxiliares. La red rellena internamente la entrada hasta un multiplo de 32 y redimensiona bilinealmente el mapa de profundidad al tamano original.
 
-El entrenamiento se basa en destilación de conocimiento desde Depth Anything V2 Small en fp32, sin heredar pesos ni capas del profesor. Se emplea supervisión profunda en stride 8 y 16 solo durante el entrenamiento; el checkpoint publicado es el modelo de inferencia limpio sin cabezas auxiliares. El protocolo de evaluación en NYUv2 Eigen-654 usa espacio de profundidad inversa con alineación afín por imagen (escala y desplazamiento), invirtiendo previamente la profundidad métrica de referencia.
+El entrenamiento se basa en destilacion de conocimiento usando Depth Anything V2 Small (24,79 M de parametros) como profesor para generar objetivos de profundidad. No se heredan pesos, capas ni arquitectura del profesor. El protocolo de evaluacion es en espacio de profundidad inversa con alineamiento afin por imagen (escala y desplazamiento). El modelo se evalua sobre el split de test NYUv2 Eigen de 654 imagenes y sobre conjuntos de validacion de 700 y 2.200 imagenes para medir la fidelidad al profesor.
 
 ## Capacidades
 
-- Estimación de profundidad relativa monocular a partir de una imagen RGB.
-- Salida en profundidad inversa afín-invariante, adecuada para ordenación relativa y mapas de disparidad.
-- Inferencia en CPU con latencia baja: 12,1 ms y 82,5 FPS a 336×448 con ONNX Runtime y 8 hilos.
-- Soporte de resolución dinámica mediante el grafo ONNX incluido.
-- Cuantización INT8 disponible con pérdida moderada de calidad (δ1 0,8319 frente a 0,8546 en fp32).
-- No soporta tool calling, agentes, texto, visión general ni audio; es un modelo puramente de profundidad.
+- Estimacion de profundidad relativa monocular a partir de una unica imagen RGB.
+- Salida en profundidad inversa afin-invariante (valores mayores indican mayor cercania), adecuada para tareas de ordenacion y segmentacion por profundidad.
+- Inferencia en CPU con latencia muy baja: 12,1 ms por imagen (82,5 FPS) con ONNX Runtime y 8 hilos a 336x448.
+- Soporte de resolucion dinamica mediante el grafo ONNX incluido, aunque el punto optimo es 336x448.
+- Cuantizacion INT8 disponible en repo separado con perdida de calidad moderada (delta1 0,8319 frente a 0,8546 en FP32).
+- No soporta tool calling, agentes, texto, vision general ni audio: es exclusivamente un modelo de profundidad.
+- Capacidades multilingues: no aplica.
 
 ## Casos de uso
 
-- Robótica móvil de bajo consumo: estimación de profundidad en tiempo real sobre CPU en robots con recursos limitados, gracias a los 12,1 ms por fotograma y al tamaño de 9,84 MB.
-- Navegación asistida en dispositivos integrados: integración del grafo ONNX en pipelines de percepción en Raspberry Pi o placas ARM con ONNX Runtime.
-- Realce de vídeo y fotografía computacional: generación de mapas de profundidad para desenfoque selectivo o efectos de bokeh en aplicaciones móviles sin GPU.
-- Preprocesado para reconstrucción 3D ligera: mapas de profundidad relativa como entrada a pipelines de SLAM o point-cloud generation en entornos de interior (NYUv2, ADE20K).
-- Detección de obstáculos en vehículos y drones: uso del modelo INT8 (3,48 MB) en sistemas embebidos con restricciones estrictas de memoria y energía.
-- Prototipado rápido y educación: modelo pequeño y con licencia Apache 2.0 que permite experimentar con destilación y arquitecturas DPT sin infraestructura pesada.
-- Control de calidad en líneas de producción: estimación de distancia relativa a objetos en cintas transportadoras usando solo CPU en el propio puesto de trabajo.
+- Robotica movil y navegacion autonoma en dispositivos embebidos: el modelo cabe en 9,84 MB en FP32 y 3,48 MB en INT8, por lo que puede ejecutarse en placas como Raspberry Pi o Jetson Nano para estimar obstaculos y distancias relativas en tiempo real a 82,5 FPS en CPU.
+- Realidad aumentada en movil: la baja latencia y el reducido consumo de memoria permiten integrar la estimacion de profundidad en pipelines de AR para oclusion y colocacion de objetos virtuales sin recurrir a GPU dedicada.
+- Preprocesado para segmentacion y deteccion: el mapa de profundidad inversa sirve como canal adicional en modelos de segmentacion semantica o deteccion de objetos, mejorando la separacion de instancias en escenas interiores.
+- Vision por computador de bajo coste en drones ligeros: el modelo permite dotar de percepcion de profundidad a UAVs con computo limitado, usando la salida para evitacion basica de obstaculos o mantenimiento de altura relativa.
+- Prototipado rapido y educacion: al ser Apache 2.0 y distribuirse en ONNX con un ejemplo minimo de codigo, es adecuado para ensenar tecnicas de destilacion y despliegue eficiente en cursos de vision artificial.
+- Analisis de escenas interiores (inmobiliaria, domotica): estimacion de layout y profundidad en imagenes de habitaciones para generar mapas de relieve o metricas aproximadas de distribucion espacial, aceptando la perdida de detalle fino frente a modelos mayores.
+- Control de calidad en tiempo real en lineas de produccion: inspeccion de profundidad relativa de piezas o superficies con camaras industriales y CPU, donde el coste de una GPU no esta justificado.
 
 ## Benchmarks y rendimiento
 
-NYUv2 Eigen-654 a 336×448 (profundidad inversa, alineación afín):
+Resultados en NYUv2 Eigen-654 a 336x448 (protocolo de profundidad inversa con alineamiento afin):
 
-| Métrica | Valor |
+| Modelo | Parametros | Disco | NYU-654 delta1 | Fidelidad al profesor delta1 |
+|---|---:|---:|---:|---:|
+| Depth Anything V2 Small | 24,79 M | 99,06 MB | 0,9213 | 1,000 |
+| Depth Anything V2 Tiny (8 capas) | 16,50 M | 66,04 MB | 0,8936 | 0,8976 |
+| EfficientViT-Depth-5M (FP32) | 4,85 M | 9,84 MB | 0,8546 | 0,7242 |
+| EfficientViT-Depth-5M (INT8) | 4,85 M | 3,48 MB | 0,8319 | 0,6729 |
+| EfficientViT-Depth-5M (4-bit, experimental) | 4,85 M | 2,31 MB | 0,6456 | 0,4260 |
+
+Metricas detalladas NYUv2 Eigen-654 a 336x448:
+
+| Metrica | Valor |
 |---|---:|
-| δ1 | 0,854563 |
+| delta1 | 0,854563 |
 | AbsRel | 0,126748 |
 | RMSE | 0,079416 |
 
-Barrido de resolución (PyTorch, NYU-654):
+Barrido de resolucion (PyTorch, NYU-654):
 
-| Resolución | δ1 | AbsRel | RMSE |
+| Resolucion | delta1 | AbsRel | RMSE |
 |---|---:|---:|---:|
-| 224×294 | 0,632913 | 0,238141 | 0,129551 |
-| 252×336 | 0,805205 | 0,153038 | 0,092275 |
-| 336×448 | 0,853374 | 0,127079 | 0,079458 |
-| 448×602 | 0,812116 | 0,147902 | 0,089518 |
-| 518×686 | 0,730083 | 0,193571 | 0,115353 |
+| 224x294 | 0,632913 | 0,238141 | 0,129551 |
+| 252x336 | 0,805205 | 0,153038 | 0,092275 |
+| 336x448 | 0,853374 | 0,127079 | 0,079458 |
+| 448x602 | 0,812116 | 0,147902 | 0,089518 |
+| 518x686 | 0,730083 | 0,193571 | 0,115353 |
 
-Fidelidad al profesor (Depth Anything V2 Small fp32, alineación escala-desplazamiento en profundidad inversa):
+Fidelidad al profesor (Depth Anything V2 Small FP32, alineamiento escala-desplazamiento):
 
-| Conjunto | δ1 | AbsRel | Pearson | Correlación de gradiente |
+| Conjunto | delta1 | AbsRel | Pearson | Correlacion de gradientes |
 |---|---:|---:|---:|---:|
-| 700 imágenes reservadas | 0,724169 | 0,313551 | 0,914005 | 0,379217 |
-| 2.200 imágenes reservadas | 0,681209 | 0,395252 | 0,896204 | 0,344748 |
+| 700 imagenes reservadas | 0,724169 | 0,313551 | 0,914005 | 0,379217 |
+| 2.200 imagenes reservadas | 0,681209 | 0,395252 | 0,896204 | 0,344748 |
+
+La brecha frente al profesor se concentra en estructura fina y detalle de alta frecuencia, no en la disposicion global de la escena.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; en CPU el modelo fp32 ocupa 9,84 MB en disco y una huella de memoria muy reducida durante la inferencia.
-- GPU recomendadas: no necesarias; cualquier GPU moderna puede ejecutarlo, pero el diseño está optimizado para CPU.
-- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, etc.) y en placas integradas sin GPU dedicada.
-- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider), PyTorch con el módulo `efficientvit_depth_5m`, y cualquier runtime compatible con ONNX.
-- Latencia y throughput: 12,1 ms por imagen y 82,5 FPS en CPU con ONNX Runtime y 8 hilos a 336×448.
-- Cuantización INT8: 3,48 MB, δ1 0,8319, adecuada para dispositivos con memoria muy limitada.
+- VRAM estimada: inferior a 100 MB en FP32 y alrededor de 50 MB en INT8 para el grafo ONNX; el modelo esta pensado para CPU y no requiere GPU.
+- GPU recomendadas: no necesarias; cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) puede ejecutarlo con holgura, pero el diseno prioriza CPU.
+- Cabe en cualquier GPU consumer e incluso en dispositivos sin GPU dedicada; el repo completo ocupa 0,1 GB.
+- Opciones de despliegue: ONNX Runtime (principal, con CPUExecutionProvider), PyTorch nativo mediante la funcion `load_compact`, y conversion a otros runtimes ONNX (TensorRT, OpenVINO) no documentada pero tecnicamente viable.
+- Latencia y throughput: 12,1 ms por imagen y 82,5 FPS en CPU con ONNX Runtime y 8 hilos a 336x448 (dato del autor).
+- Memoria: el modelo completo en FP32 pesa 9,84 MB; en INT8, 3,48 MB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Disco | NYU-654 δ1 | Fidelidad al profesor δ1 | Nota |
-|---|---:|---:|---:|---:|---|
-| Depth Anything V2 Small | 24,79 M | 99,06 MB | 0,9213 | 1,000 | profesor original |
-| Depth Anything V2 Tiny (8 capas) | 16,50 M | 66,04 MB | 0,8936 | 0,8976 | transformer podado de DA-V2 |
-| EfficientViT-Depth-5M (fp32) | 4,85 M | 9,84 MB | 0,8546 | 0,7242 | este modelo |
-| EfficientViT-Depth-5M (INT8) | 4,85 M | 3,48 MB | 0,8319 | 0,6729 | repo hermano INT8 |
-| EfficientViT-Depth-5M (4-bit, experimental) | 4,85 M | 2,31 MB | 0,6456 | 0,4260 | no publicado; la cuantización 4-bit QDQ colapsa |
+| Modelo | Parametros | Contexto/entrada | NYU-654 delta1 | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| EfficientViT-Depth-5M | 4,85 M | 336x448 | 0,8546 | Apache 2.0 | Hugging Face (ONNX, safetensors, PyTorch) |
+| Depth Anything V2 Small | 24,79 M | resolucion variable | 0,9213 | Apache 2.0 (Small) | Hugging Face |
+| Depth Anything V2 Tiny (8 capas) | 16,50 M | resolucion variable | 0,8936 | Apache 2.0 | Hugging Face |
+| MiDaS Small | no disponible en la informacion | resolucion variable | no disponible | MIT | Hugging Face / torch.hub |
 
-Frente a Depth Anything V2 Small usa un 80,4 % menos de parámetros y es un 90,1 % más pequeño en fp32 ONNX, conservando el 92,8 % de su δ1. Frente al Tiny de 8 capas usa un 70,6 % menos de parámetros y es un 85,1 % más pequeño, conservando el 95,6 % de su δ1. La fidelidad al profesor es inferior a la de ambos, por lo que es un modelo orientado a tamaño y latencia, no un sustituto directo en detalle fino.
+Frente a Depth Anything V2 Small, EfficientViT-Depth-5M usa un 80,4 % menos de parametros y es un 90,1 % mas pequeno en FP32 ONNX, reteniendo el 92,8 % del delta1. Frente al Tiny de 8 capas, usa un 70,6 % menos de parametros y es un 85,1 % mas pequeno, reteniendo el 95,6 % del delta1. La fidelidad al profesor es inferior a la de ambos, por lo que es un modelo orientado a tamano y latencia, no un sustituto directo en detalle fino.
 
 ## Limitaciones y advertencias
 
-- La fidelidad al profesor es baja (0,7242 δ1 en 700 imágenes y 0,6812 en 2.200), concentrada la brecha en estructura fina y detalle de alta frecuencia; no es apto para tareas que exijan detalle fino.
-- El rendimiento cae drásticamente a resoluciones bajas: δ1 0,6329 a 224×294 frente a 0,8534 a 336×448.
-- Rendimiento también degradado por encima de 336×448 (δ1 0,7301 a 518×686).
-- La cuantización 4-bit no es viable: colapso de calidad (δ1 0,6456) por la cuantización QDQ en convoluciones; no se publica.
-- Es un modelo comunitario independiente, no oficial de Depth Anything; no ha sido validado por el equipo de Depth Anything.
-- Salida en profundidad inversa relativa, no métrica; requiere alineación afín para comparaciones cuantitativas.
-- Sin datos publicados sobre sesgos demográficos o geográficos del dataset de destilación.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo no incluye garantías ni soporte del autor original de Depth Anything.
-- Riesgo de alucinación estructural en escenas fuera de la distribución de NYUv2/ADE20K (interiores y escenas urbanas).
+- La fidelidad al profesor es notablemente inferior a la de los modelos mayores (delta1 de 0,7242 frente a 1,000 del profesor en el conjunto de 700 imagenes); la brecha se concentra en estructura fina y alta frecuencia.
+- El rendimiento cae drasticamente fuera de 336x448: a 224x294 el delta1 baja a 0,6329 y a 518x686 a 0,7301. No es recomendable usar resoluciones muy distintas del punto optimo.
+- La cuantizacion a 4-bit colapsa la calidad (delta1 0,6456) y no se distribuye; solo FP32 e INT8 son viables.
+- Riesgo de alucinacion en regiones sin textura o con patrones repetitivos, comun en modelos de profundidad monocular; no hay validacion especifica en la informacion disponible.
+- Es un modelo de profundidad relativa, no metrica: requiere alineamiento escala-desplazamiento para obtener distancias absolutas.
+- No procesa texto ni lenguaje; no dispone de capacidades multilingues ni de agentes.
+- Modelo comunitario independiente, no oficial de Depth Anything; el soporte y mantenimiento dependen del autor.
+- Licencia Apache 2.0 permite uso comercial, pero no se documentan sesgos especificos del dataset de entrenamiento (NYUv2 es predominantemente interiores).
+- El autor advierte que no es un fine-tune ni derivado de Depth Anything V2; la comparacion con este debe hacerse solo a efectos de referencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Petrouil/EfficientViT-Depth-5M
+- Modelo en Hugging Face: https://huggingface.co/Petrouil/EfficientViT-Depth-5M
 - Repo INT8: https://huggingface.co/Petrouil/EfficientViT-Depth-5M-int8
-- EfficientViT (MIT HAN Lab): https://github.com/mit-han-lab/efficientvit
-- EfficientViT (repositorio alternativo): https://github.com/Sirlanri/Efficientvit
+- Depth Anything V2 (profesor): https://huggingface.co/depth-anything/Depth-Anything-V2-Small
+- EfficientViT (encoder): https://github.com/mit-han-lab/efficientvit
+- Dataset NYUv2: https://cs.nyu.edu/~silberman/datasets/nyu_depth_v2.html
+- ONNX Runtime: https://onnxruntime.ai/

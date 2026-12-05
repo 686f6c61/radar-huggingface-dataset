@@ -2,109 +2,90 @@
 
 ## Resumen
 
-nxp/yolact-edge-imx es un repositorio de pesos publicado por NXP Semiconductors en Hugging Face bajo licencia MIT. Por el identificador se infiere que contiene un modelo de la familia YOLACT (You Only Look At CoefficienTs), una arquitectura de segmentación de instancias en tiempo real basada en máscaras prototipo y coeficientes de máscara, y que la extensión "edge-imx" apunta a su despliegue sobre los procesadores de aplicaciones i.MX de NXP. Ninguna de estas inferencias está confirmada por el autor.
+YOLACT-Edge es un modelo de segmentación de instancias en tiempo real basado en la arquitectura YOLACT, desarrollado originalmente por Haotian Liu y Rafael A. Rivera-Soto. Dada una imagen RGB, predice cajas delimitadoras, puntuaciones por clase, máscaras prototipo y coeficientes de máscara para cada objeto detectado; las máscaras finales por instancia se ensamblan en un paso de posprocesamiento. La variante aquí publicada emplea un backbone MobileNetV2, lo que reduce notablemente el coste computacional respecto a backbones más pesados como ResNet.
 
-El repositorio no incluye model card descriptiva: el único contenido publicado por el autor es la declaración de licencia MIT. No se especifican arquitectura, número de parámetros, resolución de entrada, número de clases, dataset de entrenamiento, formatos de pesos ni requisitos de hardware. Tampoco se declara pipeline de Hugging Face ni idiomas soportados.
+Este repositorio, mantenido por NXP, no contiene el modelo original en PyTorch sino una versión cuantizada a int8 y compilada para las MPU i.MX de NXP: i.MX 8M Plus (LiteRT `.tflite`), i.MX 93 (compilado con Vela para la NPU Ethos-U65) e i.MX 95 / i.MX 952 (convertido con el SDK eIQ Neutron para la NPU Neutron). El modelo resultante ocupa 8,3 MB en int8 y consume aproximadamente 17 GOPS a la resolución de inferencia de 550x550.
 
-Su relevancia actual es limitada y fundamentalmente potencial: si el checkpoint corresponde a lo que sugiere el nombre, cubriría un nicho con poca oferta de licencia permisiva dentro del ecosistema Hugging Face, que es la segmentación de instancias optimizada para aceleradores de borde. No obstante, con cero descargas, cero valoraciones y sin documentación técnica, no es posible evaluar el modelo de forma rigurosa ni recomendarlo para producción sin inspección directa del repositorio.
+Su relevancia actual radica en que permite ejecutar segmentación de instancias sobre 80 clases COCO en hardware de borde con aceleración NPU, sin necesidad de GPU, lo que habilita casos de visión artificial en dispositivos empotrados con presupuesto energético y de cómputo muy limitado. El repositorio incluye además los scripts de regeneración (`recipe.sh`) y un ejemplo de inferencia (`example.py`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No especificada en el repositorio. El identificador sugiere la familia YOLACT (segmentación de instancias en tiempo real con máscaras prototipo y coeficientes de máscara); no confirmado |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no hay indicios de arquitectura de mezcla de expertos) |
-| Longitud de contexto | no disponible / no aplica (modelo de visión; el repositorio no declara resolución de entrada ni ventana de contexto de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica a un modelo de visión; no se declara nada en el repositorio) |
+| Arquitectura | YOLACT-Edge con backbone MobileNetV2 (segmentación de instancias) |
+| Parametros totales | no disponible (no publicado por los autores originales) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 550x550) |
+| Tipos de cuantizacion | int8 post-training quantization (entrada int8, salidas float32) |
+| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
-
-Datos adicionales declarados por el repositorio: autor `nxp`, fecha de creación y última actualización 2026-10-01T15:01:43Z, 0 descargas, 0 valoraciones, sin pipeline declarado.
+| Formato de pesos | LiteRT / TensorFlow Lite (`.tflite`); variantes compiladas con Vela (Ethos-U65) y eIQ Neutron |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura, el proceso de entrenamiento ni los datos utilizados. No hay información sobre número de tokens o imágenes de entrenamiento, composición del dataset, técnicas de aumento de datos, uso de ajuste fino supervisado, RLHF o DPO (este último no aplicaría a un modelo discriminativo de visión), ni sobre innovaciones técnicas concretas como decodificación especulativa o atención lineal.
+YOLACT-Edge sigue la arquitectura YOLACT: una red de una sola etapa que predice simultáneamente cajas delimitadoras, puntuaciones por clase, un conjunto de máscaras prototipo y coeficientes de máscara por instancia. Las máscaras finales se obtienen combinando linealmente los prototipos con los coeficientes, lo que evita un paso de refinamiento por ROI y permite inferencia en tiempo real. En esta variante el backbone es MobileNetV2, más ligero que las alternativas ResNet del modelo original.
 
-Como referencia externa no atribuible a este checkpoint, la familia YOLACT (Bolya et al., 2019) se caracteriza por dividir la segmentación de instancias en dos ramas paralelas: una que genera un conjunto fijo de máscaras prototipo a nivel de imagen completa y otra que predice coeficientes por instancia que se combinan linealmente con las prototipos para producir las máscaras finales. Este diseño evita la operación de recorte y repooling de Mask R-CNN y permite inferencia en tiempo real con un backbone tipo ResNet con FPN, además de un módulo de supresión no máxima rápida (Fast NMS). YOLACT++ incorpora convoluciones deformables y cabezas de máscara reformuladas. La variante "edge-imx" del repositorio no está descrita en ninguna fuente consultada.
+El proceso de conversión realizado por NXP parte de un modelo ONNX pre-exportado por un tercero, se convierte a TensorFlow mediante onnx2tf y posteriormente a TensorFlow Lite. La cuantización es int8 de posentrenamiento, calibrada sobre 100 imágenes aleatorias del conjunto de validación COCO 2017. Para i.MX 93 se compila con Vela (tags `lf-6.18.20_2.0.0` y `lf-6.18.37_2.1.0`) orientado a la NPU Ethos-U65; para i.MX 95 / i.MX 952 se convierte con el SDK eIQ Neutron (versiones 3.1.3, 3.2.1 y 3.2.3). El posprocesamiento (supresión de no máximos y ensamblado de máscaras) se ejecuta fuera del grafo, en `example.py`. No se dispone de detalles sobre el dataset de entrenamiento original más allá de COCO ni sobre el uso de RLHF/DPO (no aplicable en un modelo de visión).
 
 ## Capacidades
 
-Advertencia: el repositorio no documenta ninguna capacidad. La siguiente lista recoge lo que la arquitectura YOLACT ofrece a nivel general, no lo que este checkpoint garantiza. Debe verificarse empíricamente antes de cualquier uso.
-
-- Segmentación de instancias: predice máscaras binarias por objeto además de cajas delimitadoras y clases, con separación de instancias solapadas de la misma categoría.
-- Detección de objetos: la rama de cajas permite obtener detecciones con puntuación de confianza de forma conjunta con las máscaras.
-- Inferencia en tiempo real: el diseño de YOLACT prioriza baja latencia sobre precisión máxima, lo que lo hace apto para vídeo o flujos continuos de cámara.
-- Despliegue en borde: el sufijo "edge-imx" sugiere optimización para procesadores de aplicaciones NXP i.MX, presumiblemente con cuantización a INT8 sobre la NPU Ethos-U o el acelerador Neutron según la familia, aunque esto no está documentado.
-- Soporte de tool calling / function calling: no aplica (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no aplica.
-- Capacidades multilingües: no aplica.
-- Capacidades especiales (modo de razonamiento, visión, audio): únicamente visión por computador, presumiblemente limitada a segmentación de instancias. No hay evidencia de otras modalidades.
+- Segmentación de instancias: genera cajas delimitadoras y máscaras por instancia para 80 clases de COCO.
+- Detección de objetos: salidas de cajas y puntuaciones por clase (tensores de 19248 propuestas y 80 clases).
+- Inferencia en tiempo real sobre hardware de borde con NPU (Ethos-U65, eIQ Neutron, VX en i.MX 8M Plus).
+- Cuantización completa int8 con entrada int8 y salidas float32, apta para despliegue en microprocesadores de bajo consumo.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo puramente visual).
+- No dispone de modo thinking, visión generativa, audio ni otras capacidades especiales más allá de la segmentación.
 
 ## Casos de uso
 
-Los siguientes escenarios son hipotéticos y coherentes con el nombre del repositorio, no con documentación verificada. Requieren validación previa del checkpoint.
-
-- Inspección visual automatizada en línea de producción: segmentación de piezas, defectos superficiales o componentes mal posicionados sobre imágenes de cámaras industriales, con la ventaja de que un modelo de segmentación ligero puede ejecutarse junto a la línea sin depender de conectividad a la nube.
-- Control de calidad con brazos robóticos (pick and place): las máscaras por instancia permiten calcular centroides y orientación de objetos apilados o parcialmente solapados, información necesaria para que el planificador de agarre seleccione la pieza correcta.
-- Robótica móvil y AGV en almacén: segmentación de obstáculos, palés y personas en tiempo real desde cámaras embarcadas, con latencia baja y cómputo local para no comprometer la seguridad ante caídas de red.
-- Analítica de retail en el borde: conteo y seguimiento de personas y carros en tienda física, con procesamiento en el propio dispositivo para reducir el cumplimiento normativo en materia de protección de datos al no transmitir vídeo a servidores externos.
-- Agricultura de precisión: segmentación de frutos, hojas o malas hierbas sobre imágenes de dron o tractor, donde el consumo energético y el coste por unidad son determinantes y un modelo pequeño con licencia MIT permite integrarlo en hardware de bajo coste.
-- Videovigilancia y ciudades inteligentes: detección y segmentación de vehículos y peatones en cámaras IP con procesamiento local, evitando el ancho de banda de subir flujo de vídeo continuo a un centro de datos.
-- Investigación y docencia en visión embebida: al ser un checkpoint con licencia permisiva, puede servir como punto de partida para experimentos de cuantización, destilación o comparación de latencias sobre aceleradores NXP, siempre que se confirme su contenido.
-- Automoción de bajo coste (ADAS no crítico): segmentación de carril, señalización o peatones en unidades de control con recursos restringidos, si bien en este dominio cualquier uso debe someterse a la normativa funcional aplicable (ISO 26262) y a validación específica.
+- Inspección visual en línea de fabricación: el modelo detecta y segmenta objetos en la cadena de producción sobre i.MX 8M Plus o i.MX 95, permitiendo control de calidad en tiempo real sin GPU dedicada.
+- Robótica de borde: segmentación de instancias para guiar pinzas o brazos robóticos en dispositivos con NPU Ethos-U65 (i.MX 93), donde el bajo consumo y la latencia determinista son críticos.
+- Vigilancia y análisis de vídeo en cámaras inteligentes: detección y segmentación de personas y vehículos en flujos de vídeo, aprovechando la cuantización int8 para ejecutar en el propio dispositivo.
+- Automoción y sistemas ADAS embebidos: percepción de escena (peatones, vehículos, señales) en plataformas i.MX 95 / i.MX 952 con NPU Neutron, donde el modelo cabe en 8,3 MB y consume ~17 GOPS.
+- Agricultura de precisión: segmentación de cultivos, frutos o malas hierbas en drones o maquinaria agrícola con MPU de bajo consumo, permitiendo decisiones de tratamiento localizadas.
+- Logística y conteo de inventario: detección y segmentación de paquetes o productos en cintas transportadoras mediante cámaras conectadas a i.MX 8M Plus, con posprocesamiento en CPU.
+- Asistencia a personas con discapacidad visual: segmentación de obstáculos y objetos en dispositivos portátiles alimentados por batería, gracias al reducido tamaño del modelo y su ejecución en NPU.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la información disponible.
 
-El repositorio nxp/yolact-edge-imx no incluye métricas de evaluación, ni sobre COCO ni sobre ningún otro conjunto de datos, ni datos de latencia o throughput. Tampoco se declara el dataset de validación empleado.
-
-Como referencia exclusivamente externa y no atribuible a este checkpoint, la publicación original de la familia reporta, sobre COCO y medido en una GPU NVIDIA Titan Xp, cifras en torno a 28-29 de mask mAP a unos 42 FPS para YOLACT-550 con backbone ResNet-50, y en torno a 34 de mask mAP a unos 33 FPS para YOLACT++-550 con ResNet-50. Estas cifras corresponden a los modelos publicados por los autores originales y no permiten inferir el rendimiento del checkpoint de NXP, cuya arquitectura y cuantización se desconocen.
-
 ## Requisitos de hardware
 
-No se dispone de requisitos publicados por el autor. Como el repositorio no especifica arquitectura, resolución de entrada ni formato de pesos, no es posible estimar VRAM ni latencia de forma fiable.
-
-- VRAM estimada para inferencia: no disponible. Depende por completo del backbone y de la resolución de entrada, ambos desconocidos.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no verificable sin conocer el tamaño del modelo. Si corresponde a una variante YOLACT estándar con entrada de 550x550, cabría en GPUs de consumo con al menos 4-8 GB de VRAM en FP32 o FP16, pero esto es una extrapolación de la familia, no un dato del repositorio.
-- Aceleradores de borde: el nombre sugiere destino en procesadores NXP i.MX con NPU (familia i.MX 8M Plus con Ethos-U, o i.MX 93/95 con acelerador Neutron, según generación), pero no se confirma en el repositorio ni se indica el formato de modelo requerido.
-- Opciones de despliegue: no disponibles. vLLM, TGI, llama.cpp y Ollama no aplican, ya que no se trata de un modelo de lenguaje. Las rutas plausibles para un modelo de visión en NXP pasarían por eIQ Toolkit, conversión a TFLite o ONNX y compilación para la NPU, pero no hay ninguna confirmación en la información disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no aplica; el modelo está diseñado para MPU sin GPU dedicada. El fichero int8 ocupa 8,3 MB, por lo que la memoria de trabajo requerida es muy reducida (del orden de decenas de MB incluyendo activaciones).
+- GPU recomendadas: no aplica; el despliegue objetivo son las MPU NXP i.MX 8M Plus, i.MX 93, i.MX 95 e i.MX 952 con sus respectivas NPU (VX, Ethos-U65, eIQ Neutron).
+- ¿Cabe en GPU de consumo? No es el objetivo; podría ejecutarse en CPU/GPU genérica vía LiteRT, pero no está optimizado para ello.
+- Opciones de despliegue: eIQ LiteRT (TensorFlow Lite) con los delegados NPU correspondientes (VX para i.MX 8M Plus, Ethos-U para i.MX 93, Neutron para i.MX 95 / i.MX 952). El repositorio incluye `example.py` para inferencia y `recipe.sh` para regenerar los assets.
+- Latencia y throughput: no disponibles en la información proporcionada; dependen de la MPU y la NPU concreta.
 
 ## Comparativa con modelos similares
 
-No hay datos del checkpoint de NXP que permitan una comparación real. La tabla siguiente recoge modelos alternativos de la misma categoría (segmentación de instancias en tiempo real) con información de fuentes externas, no del repositorio analizado.
-
-| Modelo | Parametros | Contexto | Rendimiento publicado (COCO) | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Parámetros | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nxp/yolact-edge-imx | no disponible | no aplica | no disponible | MIT | Hugging Face, sin descargas ni documentación |
-| YOLACT / YOLACT++ (Bolya et al.) | no disponible en la información consultada | no aplica | ~28-29 mask mAP a ~42 FPS (R-50) y ~34 mask mAP a ~33 FPS (YOLACT++ R-50), Titan Xp | MIT (código original) | Repositorio GitHub de los autores |
-| Mask R-CNN (He et al.) | no disponible en la información consultada | no aplica | Referencia de mayor precisión pero menor velocidad en la familia de dos etapas | Apache 2.0 en implementaciones como Detectron2 | Amplia, múltiples frameworks |
-| SOLOv2 (Wang et al.) | no disponible en la información consultada | no aplica | Segmentación por ubicación, sin propuestas de cajas | Apache 2.0 en MMDetection | Amplia |
+| YOLACT-Edge (MobileNetV2, este) | YOLACT + MobileNetV2, int8 | no disponible | Imagen 550x550 | MIT | Hugging Face (nxp/yolact-edge-imx) |
+| YOLACT-Edge (ResNet, original) | YOLACT + ResNet, PyTorch | no disponible | Imagen 550x550 | MIT | GitHub (haotian-liu/yolact_edge) |
+| Mask R-CNN | Two-stage, ResNet-FPN | no disponible | Imagen variable | MIT (detectron2) | GitHub / frameworks |
+| YOLOv8-seg | YOLO de una etapa, segmentación | no disponible | Imagen variable | AGPL-3.0 (Ultralytics) | GitHub / Ultralytics |
 
-La comparación en términos de parámetros, contexto y rendimiento del checkpoint de NXP queda como no disponible.
+La comparativa se limita a características cualitativas; no se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no se puede verificar qué contiene realmente el repositorio, si los pesos son funcionales, ni a qué variante de YOLACT corresponden.
-- Sin validación comunitaria: 0 descargas y 0 valoraciones en el momento de la consulta, lo que implica que no hay evidencia de terceros sobre su funcionamiento.
-- Métricas inexistentes: no hay precisión, recall, mAP ni curvas de latencia publicadas. Cualquier uso en producción exigiría una evaluación propia sobre el dominio objetivo.
-- Sesgos desconocidos: al no declararse el dataset de entrenamiento, no se puede evaluar el sesgo por clase, iluminación, geografía, demografía o condiciones de captura. En segmentación de personas, esto puede traducirse en peor rendimiento sobre determinados tonos de piel o tipos de vestimenta.
-- Falsos positivos y falsos negativos: en tareas de inspección o seguridad, un modelo no validado puede generar tanto omisiones peligrosas como alarmas falsas con coste operativo.
-- Oclusión y objetos pequeños: la familia YOLACT, en sus variantes ligeras, presenta degradación notable con objetos muy pequeños o fuertemente solapados; conviene verificarlo específicamente.
-- Restricciones de licencia: la licencia MIT es permisiva y permite uso comercial, modificación y redistribución con atribución. Sin embargo, el repositorio no incluye información sobre la procedencia de los pesos ni sobre posibles datasets de terceros con licencias no comerciales, lo que traslada al usuario la responsabilidad de comprobar la cadena de derechos.
-- Posible marcador de posición: las fechas de creación y actualización registradas (2026-10-01) y la ausencia de cualquier contenido más allá de la licencia sugieren un repositorio vacío o en preparación. No debería tratarse como un artefacto listo para producción.
-- Ausencia de avisos sobre seguridad funcional: si se pretende usar en automoción o entornos industriales críticos, no hay ninguna declaración de conformidad, certificación ni análisis de riesgos asociado.
+- Modelo puramente visual: no procesa texto ni lenguaje, por lo que no tiene sesgos lingüísticos, pero sí puede heredar sesgos del dataset COCO (clases y contextos limitados a 80 categorías).
+- Riesgo de alucinación en el sentido de detecciones falsas o máscaras imprecisas, especialmente en objetos pequeños, ocluidos o de clases poco representadas en COCO.
+- La cuantización int8 puede degradar la precisión respecto al modelo original en PyTorch, especialmente en objetos de pequeño tamaño o bordes finos.
+- El posprocesamiento (NMS y ensamblado de máscaras) debe implementarse fuera del grafo; un error en `example.py` o en su adaptación afecta directamente a la calidad de las máscaras.
+- Licencia MIT: permite uso comercial, pero se recomienda revisar las licencias de las dependencias (Vela, eIQ Neutron SDK, onnx2tf) y del modelo ONNX de terceros utilizado en la receta.
+- Dependencia de versiones específicas de BSP y SDK (lf-6.18.20_2.0.0, lf-6.18.37_2.1.0, Neutron 3.1.3/3.2.1/3.2.3); usar una combinación distinta puede romper la compatibilidad con la NPU.
+- No apto para tareas fuera de segmentación/detección de objetos COCO; no soporta tool calling, agentes ni razonamiento multi-paso.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/nxp/yolact-edge-imx
-- NXP Semiconductors, sitio corporativo: https://www.nxp.com/
-- NXP Semiconductors, catálogo de productos: https://www.nxp.com/products:PCPRODCAT
-- NXP Semiconductors en Wikipedia (inglés): https://en.wikipedia.org/wiki/NXP_Semiconductors
-- NXP Semiconductors en Wikipedia (francés): https://fr.wikipedia.org/wiki/NXP_Semiconductors
-
-No se han encontrado en la búsqueda web enlaces a paper, blog técnico, repositorio de código, demo ni documentación específica del checkpoint nxp/yolact-edge-imx. Tampoco se ha localizado documentación oficial de NXP sobre el despliegue de YOLACT en procesadores i.MX vinculada a este repositorio.
+- Hugging Face: https://huggingface.co/nxp/yolact-edge-imx
+- Repositorio original YOLACT-Edge: https://github.com/haotian-liu/yolact_edge
+- Modelo ONNX de terceros (Pinto0309): https://github.com/PINTO0309/yolact_edge_onnx_tensorrt_myriad/releases/tag/1.0.4
+- onnx2tf: https://github.com/PINTO0309/onnx2tf
+- Vela (Ethos-U): https://github.com/nxp-imx/ethos-u-vela
+- Ejemplo de inferencia: `example.py` en el repositorio
+- Script de regeneración: `recipe.sh` en el repositorio
+- Manifiesto de release: `release_manifest.json` en el repositorio

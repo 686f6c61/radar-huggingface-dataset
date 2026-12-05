@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 139,
+  "downloads_30d": 140,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -40,16 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "eval-apply/silvann_tq_D4_ministral_3_14b · Hugging Face",
-      "url": "https://huggingface.co/eval-apply/silvann_tq_D4_ministral_3_14b",
-      "snippet": "mistralai/Ministral-3-14B-Instruct-2512, packed for the SiLVANN engine (the Eval-Apply GPU Interpreter and its neural network library): every layer matrix at 4 bits a weight (TurboQuant, a per-row scale), each rotated along its input axis with a blocked Hadamard-and-signs rotation; the embedding and head at 8 bits; norms kept lossless. D4: dense 4 (the model has no experts). About 7.4 GB. The ..."
-    },
-    {
-      "title": "mistralai/Ministral-3-14B-Instruct-2512 · Hugging Face",
-      "url": "https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512",
-      "snippet": "The largest model in the Ministral 3 family, Ministral 3 14B offers frontier capabilities and performance comparable to its larger Mistral Small 3.2 24B counterpart. A powerful and efficient language model with vision capabilities. This model is the instruct post-trained version in FP8, fine-tuned ..."
-    }
-  ]
+  "sources": []
 }

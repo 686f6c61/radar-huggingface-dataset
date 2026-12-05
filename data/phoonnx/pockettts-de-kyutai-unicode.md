@@ -1,80 +1,106 @@
 # Phoonnx/pockettts-de-kyutai-unicode
 
 ## Resumen
-pockettts-de-kyutai-unicode es un modelo de sintesis de voz (text-to-speech) en aleman derivado de Pocket TTS, desarrollado originalmente por Kyutai y reempaquetado por Phoonnx en formato ONNX para su uso con la libreria phoonnx. El modelo resuelve la conversion de texto a audio en aleman dentro del ecosistema de asistentes de voz OVOS, permitiendo integrar sintesis neuronal en entornos Python y en plugins de OVOS sin depender de frameworks pesados.
 
-La particularidad de esta variante es su front-end de texto basado en puntos de codigo Unicode (`UnicodeCodepointPhonemizer`), gestionado por la libreria scriptconv, en lugar de fonemizacion linguistica tradicional. El repositorio ocupa 0,8 GB e incluye 26 voces distintas etiquetadas bajo el prefijo `pockettts/de/`. La licencia es CC-BY-4.0, lo que permite uso comercial con atribucion.
+pockettts-de-kyutai-unicode es un modelo de síntesis de voz (text-to-speech) para alemán, desarrollado originalmente por Kyutai como parte de su familia Pocket TTS y empaquetado en formato ONNX por Phoonnx para su uso con la librería phoonnx. El modelo convierte texto en alemán (codificado como puntos de código Unicode) en audio mediante una arquitectura Pocket TTS que incluye un modelo de flujo, un acondicionador de texto y un códec neuronal Mimi para la decodificación de audio.
 
-Es relevante para desarrolladores que necesitan TTS en aleman desplegable en CPU o GPU modestas mediante ONNX Runtime, con integracion directa en pipelines de asistentes de voz open source.
+El paquete incluye cinco ficheros ONNX (flow_lm_main, text_conditioner, flow_lm_flow, mimi_decoder y mimi_encoder) en dos precisiones: fp32 (439,5 MB) e int8 (165,1 MB). Está pensado para inferencia en CPU, con un factor de tiempo real de 0,337 en fp32 y 0,198 en int8 medido en un AMD Ryzen 5 7600 con 4 hilos, lo que lo hace adecuado para despliegues ligeros y sistemas embebidos.
+
+Su relevancia actual radica en que ofrece TTS alemán de calidad razonable con un consumo de memoria muy bajo (630-899 MiB de pico) y sin necesidad de GPU, algo poco habitual en modelos de voz neuronales. Está integrado en el ecosistema OVOS mediante el plugin ovos-tts-plugin-phoonnx y cuenta con 26 voces predefinidas en alemán.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pocket TTS (arquitectura neuronal de sintesis de voz; detalles internos no disponibles) |
+| Arquitectura | Pocket TTS (flow matching + códec Mimi) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (distribucion en ONNX; variantes de cuantizacion no documentadas) |
-| Idiomas soportados | aleman (`de`) |
+| Tipos de cuantizacion | fp32 e int8 |
+| Idiomas soportados | alemán (de) |
 | Licencia | CC-BY-4.0 |
 | Formato de pesos | ONNX |
+| Entrada de texto | puntos de código Unicode |
+| Tamano del repositorio | 0,8 GB |
+| Ficheros del modelo | flow_lm_main.onnx, text_conditioner.onnx, flow_lm_flow.onnx, mimi_decoder.onnx, mimi_encoder.onnx |
+| Memoria pico (fp32) | 899 MiB |
+| Memoria pico (int8) | 630 MiB |
+| Factor de tiempo real (fp32) | 0,337 |
+| Factor de tiempo real (int8) | 0,198 |
 
 ## Arquitectura y entrenamiento
-El modelo es una conversion ONNX de los pesos de Pocket TTS de Kyutai para aleman, realizada por KevinAHM y empaquetada por Phoonnx. La arquitectura subyacente es Pocket TTS, una familia de modelos de sintesis de voz neuronal; la informacion proporcionada no detalla el tipo exacto de red (si es un modelo acoplado texto-a-espectrograma mas vocoder, un modelo end-to-end tipo VITS o similar), ni el numero de parametros, ni la composicion del dataset de entrenamiento.
 
-El aspecto tecnico destacable es el front-end de texto: en lugar de un fonemizador especifico del idioma, esta variante usa `UnicodeCodepointPhonemizer`, que convierte el texto en una secuencia de puntos de codigo Unicode como entrada del modelo. Este diseno simplifica la canalizacion de preprocesado (normalizacion mediante scriptconv) a costa de depender de que el modelo haya sido entrenado con esa representacion. No se documentan en la informacion disponible detalles sobre RLHF, DPO ni tecnicas de decodificacion especulativa.
+El modelo sigue la arquitectura Pocket TTS de Kyutai, que combina un modelo de flujo (flow_lm_main y flow_lm_flow) para la generación de representaciones acústicas latentes con un acondicionador de texto (text_conditioner) que procesa la entrada. La decodificación a forma de onda se realiza mediante el códec neuronal Mimi (mimi_decoder), y se incluye también un codificador Mimi (mimi_encoder) en el paquete. La conversión a ONNX procede del repositorio KevinAHM/pocket-tts-onnx, y el modelo original de kyutai/pocket-tts/languages/german.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card únicamente documenta el proceso de empaquetado, la conversión a ONNX y las métricas de rendimiento en CPU. La innovación técnica destacable es la eficiencia: el modelo completo en int8 ocupa 165,1 MB y funciona en tiempo real en CPU con 4 hilos. La entrada de texto se realiza mediante puntos de código Unicode a través del fonemizador UnicodeCodepointPhonemizer de la librería scriptconv.
 
 ## Capacidades
-- Sintesis de voz en aleman a partir de texto plano, generando audio WAV.
-- Entrada basada en puntos de codigo Unicode, normalizada por scriptconv.
-- 26 voces predefinidas disponibles (alba, anna, azelma, bill_boerst, caro_davy, charles, cosette, eponine, estelle, eve, fantine, george, giovanni, jane, javert, jean, juergen, lola, marius, mary, michael, paul, peter_yearsley, rafael, stuart_bell, vera).
-- Integracion con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
-- Ejecucion en Python via phoonnx y ONNX Runtime.
-- No se documentan capacidades de clonacion de voz, control de emocion, tool calling, agentes ni vision; no aplica a un modelo TTS.
+
+- Síntesis de voz (text-to-speech) en alemán a partir de texto codificado como puntos de código Unicode.
+- Generación de audio en formato WAV mediante la API synthesize_wav de phoonnx.
+- 26 voces predefinidas en alemán (alba, anna, azelma, bill_boerst, caro_davy, charles, cosette, eponine, estelle, eve, fantine, george, giovanni, jane, javert, jean, juergen, lola, marius, mary, michael, paul, peter_yearsley, rafael, stuart_bell, vera).
+- Inferencia en CPU sin necesidad de GPU.
+- Integración con el ecosistema OVOS mediante el plugin ovos-tts-plugin-phoonnx.
+- Normalización de texto y conversión de script mediante la librería scriptconv.
+- No soporta tool calling, function calling, razonamiento multi-paso ni capacidades de agente (es un modelo exclusivamente de voz).
+- No dispone de modo thinking, visión ni audio de entrada (aunque incluye un codificador Mimi, el pipeline es text-to-speech).
 
 ## Casos de uso
-- Asistentes de voz open source en OVOS: seleccionando la voz en `mycroft.conf` con el plugin `ovos-tts-plugin-phoonnx`, el modelo sintetiza respuestas en aleman sin salir del ecosistema OVOS.
-- Lectura de notificaciones y alertas en aleman: integracion en sistemas de domotica o monitoreo que generan avisos hablados a partir de texto dinamico.
-- Accesibilidad para personas con discapacidad visual: conversion de contenido textual en aleman (articulos, correos, documentacion) a audio mediante un pipeline Python con phoonnx.
-- Generacion de locuciones para prototipos y demos: al disponer de 26 voces, permite producir variaciones de narracion para pruebas de producto sin coste de licencia adicional (CC-BY-4.0 con atribucion).
-- Sistemas de aprendizaje de idiomas: sintesis de frases en aleman para ejercicios de escucha, con seleccion de voz por leccion.
-- Integracion en aplicaciones de escritorio o CLI en Python: el formato ONNX y la libreria phoonnx permiten empaquetar el modelo en entornos sin GPU dedicada, con inferencia en CPU.
-- Generacion de audiolibros o podcasts de bajo volumen: sintesis por lotes de textos largos en aleman usando distintas voces para segmentar contenido.
+
+- Asistentes de voz en alemán para domótica y OVOS: el modelo se integra mediante ovos-tts-plugin-phoonnx y permite seleccionar la voz en mycroft.conf, sintetizando respuestas en tiempo real en CPU con un factor de 0,198 en int8, adecuado para dispositivos de bajo consumo como Raspberry Pi.
+- Lectura de notificaciones y alertas en sistemas embebidos: con 165,1 MB en int8 y 630 MiB de memoria pico, cabe en dispositivos con recursos limitados para anunciar eventos, correos o recordatorios en alemán.
+- Audiolibros y contenido largo en alemán: el bajo factor de tiempo real permite generar horas de audio en CPU en menos tiempo que la duración del propio audio, sin depender de GPU.
+- Accesibilidad para personas con discapacidad visual: lectura de pantalla en alemán con 26 voces disponibles para adaptar el timbre al usuario.
+- Pruebas automatizadas de sistemas de diálogo: generación de utterances sintéticas en alemán para construir datasets de evaluación de ASR o de modelos de intención, con WER de referencia de 0,195 en int8 frente a 0,220 en fp32.
+- Prototipado rápido de interfaces de voz: instalación con pip install --pre phoonnx y uso de la API TTSModelManager para integrar TTS alemán en aplicaciones Python sin infraestructura de GPU.
+- Sistemas de megafonía o anuncios públicos en alemán: síntesis en tiempo real en CPU para anuncios en estaciones, aeropuertos o comercios.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+| Metrica | fp32 | int8 |
+|---|---|---|
+| Tamano de ficheros | 439,5 MB | 165,1 MB |
+| Memoria pico | 899 MiB | 630 MiB |
+| Factor de tiempo real (menor es mejor) | 0,337 | 0,198 |
+| Word error rate (5 frases de comprobación) | 0,220 (dos ejecuciones) | 0,195 |
+
+Mediciones realizadas en un AMD Ryzen 5 7600 con 4 hilos. El factor de tiempo real es la mediana de 3 ejecuciones. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que se trata de un modelo de voz y no de lenguaje.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,8 GB, lo que sugiere un modelo de tamano pequeno apto para CPU y GPU de gama baja.
-- GPU recomendadas: no disponible en la informacion; por tamano del repositorio, es plausible su ejecucion en GPU consumer, pero no se confirma.
-- Cabe en GPU consumer: no confirmado explicitamente; el tamano del artefacto (0,8 GB) apunta a que si, pero sin datos de VRAM publicados.
-- Opciones de despliegue: phoonnx (Python), ONNX Runtime, plugin OVOS `ovos-tts-plugin-phoonnx`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia: no aplica, el modelo se ejecuta en CPU. Memoria RAM pico de 899 MiB en fp32 y 630 MiB en int8.
+- GPU recomendadas: no disponibles ni necesarias; el modelo está optimizado para CPU.
+- Cabe en cualquier CPU consumer moderna; medido en AMD Ryzen 5 7600 con 4 hilos.
+- Opciones de despliegue: phoonnx (pip install --pre phoonnx), plugin ovos-tts-plugin-phoonnx para OVOS. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: factor de tiempo real de 0,337 (fp32) y 0,198 (int8), es decir, el modelo sintetiza audio entre 3 y 5 veces más rápido que tiempo real en la CPU de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| pockettts-de-kyutai-unicode | no disponible | no disponible | de | CC-BY-4.0 | ONNX |
-| kyutai/pocket-tts (upstream, aleman) | no disponible | no disponible | de | CC-BY-4.0 | pesos originales (no ONNX) |
-| KevinAHM/pocket-tts-onnx (aleman) | no disponible | no disponible | de | no disponible | ONNX |
+| Modelo | Idioma | Tamano | Memoria pico | RTF | Licencia | Formato |
+|---|---|---|---|---|---|---|
+| pockettts-de-kyutai-unicode (int8) | de | 165,1 MB | 630 MiB | 0,198 | CC-BY-4.0 | ONNX |
+| pockettts-de-kyutai-unicode (fp32) | de | 439,5 MB | 899 MiB | 0,337 | CC-BY-4.0 | ONNX |
+| Otras voces Pocket TTS de la colección Phoonnx | varios | no disponible | no disponible | no disponible | CC-BY-4.0 | ONNX |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+No se dispone de datos de otros modelos TTS comparables (Piper, Coqui TTS, Kokoro, etc.) en la información proporcionada, por lo que no se puede establecer una comparativa cuantitativa con alternativas externas.
 
 ## Limitaciones y advertencias
-- Solo soporta aleman (`de`); no es multilingue.
-- El front-end basado en puntos de codigo Unicode puede degradar la pronunciacion en textos con caracteres especiales, numeros o abreviaturas si la normalizacion de scriptconv no los cubre adecuadamente.
-- Riesgo de alucinacion acotado al ambito TTS: posibles artefactos, prosodia incorrecta o pronunciaciones erroneas en palabras poco frecuentes.
-- No se documentan sesgos especificos; al ser un modelo entrenado con datos no descritos, pueden aparecer sesgos de voz (genero, acento, edad) derivados del corpus original.
-- Licencia CC-BY-4.0: permite uso comercial pero exige atribucion a Kyutai y a los autores del empaquetado; conviene revisar los terminos exactos de la model card upstream.
-- La informacion sobre cuantizacion, parametros y rendimiento es escasa; para produccion se recomienda validar calidad y latencia con el caso de uso concreto.
-- Dependencia de librerias especificas (phoonnx, scriptconv) y de la version `--pre` de phoonnx, lo que implica posible inestabilidad de API.
+
+- Modelo exclusivamente en alemán; no soporta otros idiomas.
+- No es un modelo de lenguaje: no genera texto, razona ni ejecuta código; cualquier uso fuera de TTS no es aplicable.
+- Riesgo de alucinación acústica: como todo modelo generativo de voz, puede producir pronunciaciones incorrectas, artefactos o prosodia inadecuada en textos con nombres propios, siglas o palabras poco frecuentes.
+- El WER de referencia (0,195-0,220) se midió sobre solo 5 frases de comprobación, una muestra muy reducida que no garantiza el rendimiento en dominios diversos.
+- Los sesgos de pronunciación y timbre dependen de los datos de entrenamiento originales de Kyutai, no documentados en la información disponible.
+- Licencia CC-BY-4.0: permite uso comercial con atribución al autor original (Kyutai) y a los empaquetadores (Phoonnx, KevinAHM). Es necesario conservar la atribución.
+- El modelo está empaquetado para phoonnx; su uso fuera de esta librería requiere adaptar los ficheros ONNX manualmente.
+- No se documentan limitaciones de longitud de contexto ni de longitud máxima de texto de entrada.
+- La fecha de creación del repositorio (2026-11-14) es posterior a la fecha actual de referencia habitual; verificar la vigencia del recurso antes de usarlo en producción.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/pockettts-de-kyutai-unicode
-- Upstream (Kyutai, aleman): https://huggingface.co/kyutai/pocket-tts/tree/main/languages/german
-- Conversion ONNX (KevinAHM): https://huggingface.co/KevinAHM/pocket-tts-onnx/tree/main/onnx/german
-- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
-- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
-- Coleccion Pocket TTS de Phoonnx: https://huggingface.co/collections/Phoonnx/pocket-tts-6af8ea95fad812f585a5cb91
+- Modelo original de Kyutai: https://huggingface.co/kyutai/pocket-tts/tree/main/languages/german
+- Conversión ONNX: https://huggingface.co/KevinAHM/pocket-tts-onnx/tree/main/onnx/german
+- Colección Pocket TTS de Phoonnx: https://huggingface.co/collections/Phoonnx/pocket-tts-6af8ea95fad812f585a5cb91
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv

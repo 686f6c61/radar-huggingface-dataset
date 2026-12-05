@@ -2,102 +2,100 @@
 
 ## Resumen
 
-`hmb/wan22-ti2v-5b-cinemagraph-lora` es un adaptador LoRA de rango 16 entrenado sobre el modelo base `Wan-AI/Wan2.2-TI2V-5B-Diffusers`, un modelo de difusión de vídeo de 5.000 millones de parámetros desarrollado por Alibaba Wan. El LoRA convierte una imagen estática en un GIF corto con bucle perfecto (seamless loop) de estilo cinemagraph: movimiento sutil, cámara estática y último fotograma coincidente con el primero. El autor del adaptador es el usuario `hmb` de Hugging Face.
+`hmb/wan22-ti2v-5b-cinemagraph-lora` es un adaptador LoRA de rango 16 entrenado sobre el modelo base `Wan-AI/Wan2.2-TI2V-5B-Diffusers`, un modelo de difusión de vídeo texto-imagen-a-vídeo de 5.000 millones de parámetros desarrollado por Alibaba Wan. El LoRA convierte una imagen estática en un GIF corto con bucle perfecto (seamless loop) de estilo cinemagraph: movimiento sutil, cámara estática y último fotograma coincidente con el primero. Lo publica el usuario `hmb` bajo licencia Apache 2.0.
 
-El adaptador resuelve un problema muy concreto de los modelos image-to-video: la generación de bucles sin costura. En lugar de pedir al modelo base que improvise continuidad temporal, el LoRA se entrena específicamente sobre 150 clips filtrados por coincidencia entre primer y último fotograma, de modo que el modelo aprende a cerrar el bucle dentro de un presupuesto temporal fijo de 25 fotogramas (2 segundos a 12,5 fps).
+El adaptador resuelve un problema muy concreto de los modelos de vídeo generativo: la discontinuidad entre el primer y el último fotograma cuando se concatenan en bucle. Para ello se entrena sobre `hmb/openvid-loop-gifs`, un dataset de 150 clips filtrados precisamente por tener primer y último fotograma casi idénticos, derivado de OpenVid-1M. El resultado es un LoRA de solo 40,3 millones de parámetros entrenables (0,8 % del total) que se carga y descarga dinámicamente sobre el pipeline de diffusers.
 
-Es relevante por su bajo coste de entrenamiento y despliegue: solo 40,3 millones de parámetros entrenables (0,8 % del total), 1.000 pasos de entrenamiento en 568 segundos y un pico de 15,9 GB de VRAM en una L40S. La licencia Apache 2.0 y el formato diffusers facilitan su integración en pipelines existentes de generación de vídeo.
+Es relevante para desarrolladores que necesiten generar contenido visual en bucle para web, redes sociales, señalización digital o interfaces, donde un vídeo corto repetido sin costuras sustituye a un GIF pesado o a un vídeo largo. El entrenamiento completo costó 568 segundos en una L40S con un pico de 15,9 GB de VRAM, lo que lo hace reproducible en hardware de gama media-alta.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer de difusión 3D (Wan2.2-TI2V-5B) con VAE y text encoder UMT5-XXL |
-| Parámetros totales | 40,3 M entrenables en el LoRA (0,8 % del modelo base de 5.000 M) |
+| Arquitectura | LoRA (rank 16) sobre transformer de difusión 3D Wan2.2-TI2V-5B |
+| Parámetros totales | 40,3 M entrenables (0,8 % del base de 5.000 M) |
 | Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 25 fotogramas por bucle (700 tokens latentes); resolución de entrenamiento 320×320 |
-| Tipos de cuantización | no disponible (pesos del LoRA en fp32, base en bf16) |
-| Idiomas soportados | inglés (en) |
+| Longitud de contexto | 700 tokens latentes (25 fotogramas a 320×320) |
+| Tipos de cuantización | no disponible (pesos LoRA en fp32, base en bf16) |
+| Idiomas soportados | inglés (prompts de texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (diffusers / PEFT LoRA), repositorio de 1,3 GB |
+| Formato de pesos | safetensors (diffusers / PEFT LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El LoRA se aplica sobre el transformer 3D de Wan2.2-TI2V-5B, un modelo de difusión de vídeo con objetivos de flow matching (`shift = 5.0`, target `noise − clean`). El adaptador tiene rango y alpha de 16, con `init_lora_weights=True`, y ataca los módulos `to_q`, `to_k`, `to_v`, `to_out.0`, `ffn.net.0.proj` y `ffn.net.2`. El entrenamiento se hizo con precisión bf16 en el base y fp32 en los parámetros del LoRA, con gradient checkpointing.
+El LoRA se aplica sobre los módulos de atención (`to_q`, `to_k`, `to_v`, `to_out.0`) y las capas feed-forward (`ffn.net.0.proj`, `ffn.net.2`) del transformer 3D de Wan 2.2. El entrenamiento usa flow matching con `shift = 5.0` y objetivo `noise − clean`, 1.000 pasos con batch size 1, learning rate 1e-4 con decaimiento coseno, 50 pasos de warmup, weight decay 0.01 y gradient clipping 1.0. La resolución de entrenamiento es 320×320 con 25 fotogramas, que se comprimen a 7 fotogramas latentes (700 tokens).
 
-El dataset de entrenamiento es `hmb/openvid-loop-gifs`, 150 clips derivados de OpenVid-1M (arXiv:2407.02371) filtrados para que su primer y último fotograma casi coincidan. Se reservaron 3 clips como held-out. El entrenamiento es de dos etapas: los latentes de vídeo, los latentes del primer fotograma y ambos embeddings de prompt (positivo y negativo) se precalculan y se publican como `precomputed_latents.pt`, de modo que el text encoder UMT5-XXL nunca está residente en memoria durante el entrenamiento ni en los renders de checkpoint. Solo se recarga el VAE para decodificar, lo que reduce el pico de memoria de ~27 GB a 15,9 GB.
-
-La innovación técnica clave es la reproducción del mecanismo `expand_timesteps`: el fotograma 0 del latente se fija al primer fotograma codificado con timestep 0, mediante `map = (1 − first_frame_mask) · condition + first_frame_mask · latents` y un timestep por token de forma `(batch, 700)`. La pérdida se calcula solo sobre los tokens no fijados. El entrenamiento usó AdamW (0,9, 0,999), LR 1e-4 con decaimiento coseno, 50 pasos de warmup, weight decay 0,01 y grad-clip 1,0, batch size 1, durante 1.000 pasos a 0,47–0,50 s/paso.
+Una innovación destacable del proceso es el entrenamiento en dos etapas con latentes y embeddings de prompt precalculados (`precomputed_latents.pt`). Esto permite entrenar y renderizar sin el codificador de texto UMT5-XXL residente en memoria, reduciendo el pico de VRAM de unos 27 GB a 15,9 GB. El mecanismo `expand_timesteps` fija el fotograma 0 del latente a la imagen de entrada codificada con timestep 0, y la pérdida se calcula solo sobre los tokens no fijados. El adaptador se entrenó con bf16 en el base y fp32 en los parámetros LoRA, con gradient checkpointing.
 
 ## Capacidades
 
-- Generación de vídeo a partir de imagen (image-to-video) con movimiento sutil de estilo cinemagraph y cámara estática.
-- Generación de bucles sin costura: el último fotograma coincide con el primero dentro de un presupuesto de 25 fotogramas.
-- Generación texto-a-vídeo a través del pipeline base `WanImageToVideoPipeline` con prompt textual.
-- Control de resolución y número de fotogramas en inferencia (entrenado a 320×320 y 25 fotogramas).
-- Integración con diffusers mediante `load_lora_weights` / `unload_lora_weights` sobre el modelo base.
-- Soporte de semilla determinista para reproducibilidad de renders.
+- Generación de vídeo imagen-a-vídeo (I2V) con movimiento sutil de estilo cinemagraph.
+- Generación de bucles sin costuras: el último fotograma coincide con el primero, medido con SSIM y MAE.
+- Control mediante prompt de texto en inglés (p. ej. "seamless loop gif, subtle motion").
+- Cámara estática por diseño: el entrenamiento favorece movimiento local sin desplazamiento de cámara.
+- Salida de 25 fotogramas a 320×320, equivalente a un bucle de 2 segundos a 12,5 fps.
+- Carga y descarga dinámica sobre el pipeline base mediante `load_lora_weights` / `unload_lora_weights`.
 - No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo generativo de vídeo, no un LLM.
-- Capacidades multilingües limitadas al inglés en el prompt textual.
+- Capacidad multilingüe limitada al inglés en los prompts.
 
 ## Casos de uso
 
-- Creación de GIFs animados para redes sociales y webs: el modelo convierte una foto estática en un bucle de 2 segundos con movimiento sutil, ideal para avatares, banners y contenido de marketing que requiere animación discreta sin cámara en movimiento.
-- Fondos animados para presentaciones y vídeo corporativo: a partir de una imagen de marca se genera un bucle continuo que puede reproducirse en bucle indefinido sin corte visible, gracias a la coincidencia de primer y último fotograma.
-- Prototipado rápido de cinemagraphs para publicidad: permite iterar sobre una imagen fija con distintos prompts de movimiento sutil ("seamless loop gif, subtle motion") sin rodaje ni postproducción.
-- Animación de retratos y fotografía de producto: el LoRA mantiene la cámara estática y añade micro-movimiento (parpadeo, respiración, brillo), adecuado para fichas de producto o retratos corporativos animados.
-- Generación de assets para videojuegos y apps: bucles cortos de 25 fotogramas a 12,5 fps que pueden incrustarse como texturas animadas o elementos de interfaz en bucle continuo.
-- Investigación en generación de vídeo: el adaptador sirve como caso de estudio reproducible de entrenamiento LoRA con latentes precalculados y text encoder ausente, útil para experimentar con estilos de movimiento alternativos sobre el mismo dataset.
-- Educación y demos técnicas: permite mostrar en un taller cómo un LoRA de rango 16 y 40,3 M de parámetros modifica el comportamiento temporal de un modelo de 5.000 M sin reentrenar el base.
+- **GIFs para web y redes sociales:** generar bucles ligeros de 2 segundos a partir de una foto o ilustración, con movimiento sutil que evita la sensación de vídeo cortado. Adecuado por su cierre de bucle medido (SSIM 0,87–0,94 en los mejores casos).
+- **Cinemagraphs para marketing:** animar un producto o un retrato con movimiento mínimo (humo, agua, pelo, luz) manteniendo el resto estático, ideal para banners y landing pages.
+- **Señalización digital y pantallas en bucle:** producir clips que se repiten sin salto visible en pantallas de tienda o eventos, sin necesidad de vídeos largos.
+- **Avatares y fondos animados en interfaces:** generar fondos animados discretos para apps o presentaciones a partir de una imagen de marca.
+- **Prototipado rápido de contenido visual:** iterar sobre variantes de un bucle con distintos prompts y semillas en pocos segundos por render, gracias al bajo coste de inferencia del adaptador.
+- **Previsualización de assets en pipelines creativos:** integrar el LoRA en un flujo de diffusers para que diseñadores generen bucles preliminares antes de producir el asset final.
+- **Investigación en generación de vídeo con bucle:** servir como referencia reproducible (dataset, hiperparámetros y métricas publicados) para estudiar el cierre de bucle en modelos de difusión de vídeo.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de cierre de bucle (loop closure) medidas sobre la salida generada, comparando primer y último fotograma de cada render de 25 fotogramas, con 3 imágenes de test held-out por checkpoint. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que no aplican a un modelo de generación de vídeo.
+El autor publica métricas de cierre de bucle medidas sobre las imágenes de test reservadas (3 imágenes held-out por checkpoint), comparando primer y último fotograma de cada render de 25 fotogramas:
 
 | Checkpoint | Loop SSIM ↑ | Loop MAE ↓ | Motion MAE |
 |---|---|---|---|
 | 250 | 0,7915 | 0,0394 | 0,0052 |
-| 500 | 0,8753 | 0,0244 | 0,0029 |
+| **500** | **0,8753** | **0,0244** | 0,0029 |
 | 750 | 0,8754 | 0,0243 | 0,0029 |
 | 1000 | 0,8738 | 0,0245 | 0,0030 |
 
-El mejor resultado individual es `checkpoint-500/renders/test1.mp4`, con loop SSIM 0,9455, MAE 0,0204, `changed_frac` 0,0455 y motion 0,0021. El peor es `checkpoint-250/renders/test0.mp4`, con loop SSIM 0,616, MAE 0,0626 y `changed_frac` 0,2313 (un 23 % de píxeles distintos entre primer y último fotograma, artefacto de subentrenamiento). El cierre de bucle se estabiliza a los 500 pasos: de 500 a 1000 pasos la SSIM media varía −0,0015, por lo que los últimos 500 pasos no aportan mejora.
+El mejor resultado individual es `checkpoint-500/renders/test1.mp4`, con loop SSIM 0,9455, MAE 0,0204, `changed_frac` 0,0455 y motion MAE 0,0021. El peor es `checkpoint-250/renders/test0.mp4`, con SSIM 0,616 y `changed_frac` 0,2313 (aún no es un bucle). El cierre de bucle se estabiliza a los 500 pasos: de 500 a 1000 pasos la SSIM media solo varía −0,0015, por lo que los últimos 500 pasos fueron cómputo desperdiciado. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K, VBench) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita para inferencia; el entrenamiento tuvo un pico de 15,9 GB en una L40S de 48 GB.
-- GPU recomendadas: L40S (usada en entrenamiento); previsiblemente A100, H100 y RTX 4090 por encima de 16 GB de VRAM, aunque el autor no publica cifras de inferencia.
-- Cabe en GPU de consumo: probable en RTX 4090 (24 GB) y RTX 3090 (24 GB) si el pico de inferencia se mantiene por debajo del de entrenamiento; no confirmado para GPUs de 16 GB.
-- Opciones de despliegue: diffusers (`WanImageToVideoPipeline` + `load_lora_weights`), con `AutoencoderKLWan`, `UMT5EncoderModel`, `UniPCMultistepScheduler` y `WanTransformer3DModel`. No se documentan opciones para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión de vídeo).
-- Latencia y throughput: no disponibles para inferencia; en entrenamiento, 0,47–0,50 s/paso con batch size 1 y 1.000 pasos en 568 s.
+- **VRAM de entrenamiento:** pico de 15,9 GB en una L40S de 48 GB, gracias a los latentes y embeddings precalculados y a la ausencia del codificador de texto durante el entrenamiento.
+- **VRAM de inferencia:** no disponible de forma explícita; el pipeline carga el transformer base de 5.000 M en bf16, el VAE en fp32 y el codificador UMT5 en bf16, por lo que se estima un consumo considerable (el base completo requiere más que el entrenamiento con latentes cacheados).
+- **GPU recomendadas:** L40S (usada por el autor), A100, H100 para entrenamiento e inferencia cómoda; GPUs consumer de gama alta (RTX 4090, 24 GB) probablemente suficientes para inferencia con el base en bf16, aunque no está confirmado en la información disponible.
+- **Opciones de despliegue:** diffusers (`WanImageToVideoPipeline` + `load_lora_weights`), con `UniPCMultistepScheduler`; exportación a vídeo con `export_to_video`. No se mencionan vLLM, llama.cpp ni Ollama (no aplican a difusión de vídeo).
+- **Latencia y throughput:** entrenamiento a 0,47–0,50 s/paso; el render de inferencia usa 25 pasos de inferencia con guidance 5.0. No se publica latencia de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto / fotogramas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / salida | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hmb/wan22-ti2v-5b-cinemagraph-lora | LoRA image-to-video | 40,3 M (base 5.000 M) | 25 fotogramas, 320×320 | Apache 2.0 | Hugging Face |
-| Wan-AI/Wan2.2-TI2V-5B-Diffusers | Modelo base image-to-video | 5.000 M | no disponible en la información | no disponible en la información | Hugging Face |
-| Otros LoRA de bucle sobre Wan2.2 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| **wan22-ti2v-5b-cinemagraph-lora** (este) | 40,3 M LoRA sobre 5.000 M | 25 fotogramas, 320×320, bucle 2 s | I2V con bucle sin costuras | Apache 2.0 | Hugging Face |
+| Wan2.2-TI2V-5B (base) | 5.000 M | vídeo I2V/T2V general | difusión de vídeo | Apache 2.0 | Hugging Face |
+| LoRAs de cinemagraph sobre otros modelos de vídeo | no disponible | no disponible | bucle / movimiento sutil | variable | no disponible |
 
-No se dispone de datos de benchmarks comparativos con otros adaptadores de bucle ni con modelos image-to-video alternativos en la información proporcionada.
+La comparación con alternativas específicas de bucle sin costuras no está disponible en la información proporcionada; el base Wan2.2-TI2V-5B es el referente directo y este LoRA añade la capacidad de bucle sobre él.
 
 ## Limitaciones y advertencias
 
-- Presupuesto temporal fijo: el adaptador está entrenado para 25 fotogramas que equivalen a 2 segundos a 12,5 fps. Escribir el vídeo a 24 fps reproduciría el bucle en ~1 s y rompería la coherencia con el entrenamiento.
-- Resolución de entrenamiento limitada a 320×320; no se documenta comportamiento a resoluciones superiores.
-- Movimiento muy restringido: está diseñado para cinemagraphs sutiles con cámara estática, no para escenas con movimiento amplio o cámara en movimiento.
-- Idioma del prompt limitado al inglés; el text encoder UMT5-XXL no se ha validado para otros idiomas en este adaptador.
-- Riesgo de bucles imperfectos en imágenes fuera de la distribución de entrenamiento: el peor caso documentado alcanza `changed_frac` de 0,2313 (23 % de píxeles distintos entre primer y último fotograma).
-- Dataset de entrenamiento pequeño (150 clips) derivado de OpenVid-1M, con posible sesgo hacia los estilos y contenidos presentes en ese corpus.
-- El checkpoint recomendado es el 500; los checkpoints 750 y 1000 no aportan mejora y el 250 está subentrenado.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Wan2.2-TI2V-5B tiene su propia licencia que debe verificarse por separado.
-- No aplica a tareas de razonamiento, código o texto: es exclusivamente un generador de vídeo.
+- **Resolución y duración fijas:** entrenado a 320×320 y 25 fotogramas; usarlo a otras resoluciones o longitudes puede degradar el cierre de bucle.
+- **FPS correcto:** los 25 fotogramas equivalen a 2 s a 12,5 fps; exportar a 24 fps reproduce el bucle en ~1 s y rompe la coherencia con el entrenamiento.
+- **Cámara estática:** no está pensado para movimientos de cámara; el entrenamiento favorece movimiento local sutil.
+- **Idioma:** prompts solo en inglés.
+- **Riesgo de alucinación visual:** como todo modelo generativo, puede producir artefactos o movimientos incoherentes, especialmente fuera de la distribución de entrenamiento.
+- **Dataset pequeño:** 150 clips de entrenamiento; la generalización a estilos visuales muy distintos puede ser limitada.
+- **Checkpoint recomendado:** usar el de 500 pasos; los de 250 no cierran el bucle y los de 750–1000 no aportan mejora.
+- **Licencia:** Apache 2.0 permite uso comercial, pero conviene verificar también la licencia del modelo base y del dataset OpenVid-1M para usos derivados.
+- **Sesgos:** no se documentan sesgos específicos; al derivar de OpenVid-1M, puede heredar los sesgos de ese dataset.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hmb/wan22-ti2v-5b-cinemagraph-lora
 - Modelo base: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers
 - Dataset de entrenamiento: https://huggingface.co/datasets/hmb/openvid-loop-gifs
-- Paper de Wan 2.2: https://arxiv.org/abs/2503.20314
-- Paper de OpenVid-1M: https://arxiv.org/abs/2407.02371
-- ML Intern (herramienta citada en la model card): https://hf.co/chat?mode=ml-intern
+- Paper Wan 2.2: https://arxiv.org/abs/2503.20314
+- Paper OpenVid-1M: https://arxiv.org/abs/2407.02371
+- Documentación de diffusers: https://huggingface.co/docs/diffusers

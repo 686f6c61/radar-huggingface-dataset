@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 142,
+  "downloads_30d": 146,
   "trending_score": 0,
   "parameters": 169717296,
   "parameters_human": "169.7M",
@@ -51,6 +51,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "HellaSwag (validation",
+      "metric": "base",
+      "value": 32.7
+    },
+    {
+      "task": null,
+      "dataset": "HellaSwag (validation",
+      "metric": "sft",
+      "value": 32.4
+    }
+  ],
   "sources": []
 }

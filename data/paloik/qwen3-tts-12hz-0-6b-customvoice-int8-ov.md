@@ -2,94 +2,85 @@
 
 ## Resumen
 
-Qwen3-TTS-12Hz-0.6B-CustomVoice-int8-ov es una conversión al formato OpenVINO IR del modelo de síntesis de voz Qwen3-TTS-12Hz-0.6B-CustomVoice, desarrollado originalmente por el equipo Qwen de Alibaba. La conversión y cuantización la firma el usuario `paloik` y está orientada a la inferencia eficiente sobre hardware Intel: NPU de Core Ultra, GPUs integradas Arc y CPUs multinúcleo. El modelo resuelve la generación de audio de voz a partir de texto en varios idiomas, con control de voz personalizada (CustomVoice), en un tamaño compacto de 0,6 mil millones de parámetros.
+Qwen3-TTS-12Hz-0.6B-CustomVoice-int8-ov es una conversion a formato OpenVINO IR del modelo de sintesis de voz Qwen3-TTS-12Hz-0.6B-CustomVoice, desarrollado originalmente por el equipo Qwen de Alibaba Cloud. El autor de esta conversion es el usuario paloik, que publica una version optimizada para inferencia sobre hardware Intel: CPUs, GPUs Intel Arc (integradas y discretas) y procesadores Intel Core Ultra. El modelo resuelve el problema de desplegar un sistema TTS de alta calidad con clonacion de voz y control de estilo en lenguaje natural sobre hardware de consumo Intel, sin necesidad de GPUs NVIDIA.
 
-La relevancia de esta variante concreta reside en el empaquetado: el backbone del modelo se comprime a INT8 simétrico mientras el vocoder de audio se mantiene en FP16 sin pérdida, una decisión de diseño pensada para evitar artefactos metálicos en el audio sintetizado. El resultado es un modelo desplegable con OpenVINO GenAI (versión 2026.4 o superior) que aprovecha aceleradores Intel sin necesidad de GPUs dedicadas de gran formato.
+La innovacion principal de esta conversion es la cuantizacion mixta selectiva. En lugar de aplicar una cuantizacion uniforme INT4/INT8 que degrada la calidad del vocoder (introduciendo artefactos metalicos o roboticos), se conservan en FP16 las partes mas sensibles a la distorsion: el vocoder, el encoder de hablante y las proyecciones de embeddings. Solo el backbone del Talker LLM se comprime a INT4 asimetrico (con respaldo INT8) y el predictor de codigo acustico a INT8 asimetrico. El resultado ocupa aproximadamente 1,32 GB en disco y mantiene la fidelidad acustica.
 
-Se trata de una ficha de conversión, no de un modelo original: no aporta pesos nuevos ni entrenamiento adicional, sino una reempaquetación optimizada del modelo base de Qwen. La licencia Apache 2.0 se hereda del modelo original.
+El modelo base tiene 0,6 mil millones de parametros, soporta 10 idiomas (entre ellos el espanol) y ofrece 9 perfiles de voz integrados, ademas de control de emocion y estilo mediante instrucciones en lenguaje natural. La licencia es Apache 2.0, lo que permite uso comercial con atribucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de síntesis de voz (TTS) con vocoder; frecuencia de muestreo de 12 Hz |
-| Parametros totales | 0,6 mil millones (600 M) |
+| Arquitectura | TTS basado en LLM (Talker backbone) + predictor de codigo acustico + vocoder/decoder; tokenizer de audio Qwen3-TTS-12Hz |
+| Parametros totales | 0,6 mil millones (modelo base) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Backbone INT8 simétrico (`INT8_SYM`); vocoder FP16 |
-| Idiomas soportados | Alemán, inglés, chino y otros (multilingüe; lista completa no disponible) |
+| Tipos de cuantizacion | INT4 asimetrico (Talker backbone, group_size=128, ratio=0.9), INT8 asimetrico (predictor de codigo), FP16 sin cuantizar (vocoder, encoder de hablante, embeddings) |
+| Idiomas soportados | en, zh, de, ja, ko, fr, es, it, pt, ru (10 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | OpenVINO IR (`.xml`/`.bin`); cuantización INT8 + FP16 |
-| Modelo base | Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice |
-| Frecuencia de audio de salida | 24.000 Hz (según el ejemplo de inferencia) |
-| Hardware objetivo | Intel Core Ultra NPU, Arc iGPU, CPU multinúcleo |
-| Runtime | OpenVINO GenAI >= 2026.4 |
+| Formato de pesos | OpenVINO IR (.xml + .bin) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un sistema de text-to-speech de Qwen con arquitectura transformer y un vocoder separado que convierte las representaciones latentes en forma de onda de audio. La denominación "12Hz" hace referencia a la frecuencia de muestreo de las representaciones acústicas intermedias, un detalle típico de los sistemas TTS basados en tokens de audio. La variante "CustomVoice" indica que el modelo permite controlar o clonar la voz de salida.
+La arquitectura del modelo base combina un backbone de tipo LLM (denominado Talker) que genera tokens acusticos a partir del texto de entrada, un predictor de codigo acustico que refina la secuencia de tokens, y un vocoder o decoder que reconstruye la forma de onda de audio. El tokenizer de audio integrado es Qwen3-TTS-Tokenizer-12Hz, que opera a una tasa de 12 Hz. El modelo es de tipo CustomVoice, lo que significa que incorpora perfiles de voz predefinidos y permite control de estilo y emocion mediante el parametro `instruct`.
 
-Esta conversión concreta no aporta información sobre el entrenamiento del modelo original: no se detallan el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO. Tampoco se documentan innovaciones técnicas del backbone más allá de la propia cuantización. La contribución técnica de esta ficha es el pipeline de conversión a OpenVINO: backbone en INT8 simétrico para reducir el footprint y acelerar la inferencia, y vocoder en FP16 para preservar la calidad del audio y evitar artefactos metálicos. El pipeline admite sugerencias de `CACHE_DIR` y `LATENCY` para optimizar el despliegue.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada. La innovacion tecnica destacable de esta version es la cuantizacion mixta sensible a la calidad: el Talker backbone se comprime a INT4 asimetrico con un grupo de 128 y una ratio de 0.9, con respaldo INT8, mientras que el vocoder, el encoder de hablante y los embeddings se mantienen en FP16 para preservar la fase y las frecuencias altas del audio. Esta estrategia evita los artefactos tipicos de la cuantizacion uniforme en modelos TTS.
 
 ## Capacidades
 
-- Síntesis de voz multilingüe a partir de texto (alemán, inglés, chino y otros).
-- Control de voz personalizada (CustomVoice) para seleccionar o definir la voz de salida.
-- Generación de audio a 24 kHz mediante un vocoder en FP16.
-- Inferencia sobre NPU de Intel Core Ultra, GPU integrada Arc y CPU multinúcleo.
-- Soporte de caché de compilación (`CACHE_DIR`) para acelerar arranques posteriores.
-- Soporte de sugerencia de latencia (`LATENCY`) para priorizar velocidad de respuesta.
-- Integración con el runtime OpenVINO GenAI mediante `Text2SpeechPipeline`.
-- No se documentan capacidades de tool calling, agentes, visión ni audio de entrada.
+- Sintesis de voz (text-to-speech) de alta calidad en 10 idiomas, incluido el espanol.
+- Clonacion de voz y seleccion entre 9 perfiles integrados: Vivian, Serena, Uncle_Fu, Dylan, Eric, Ryan, Aiden, Ono_Anna y Sohee.
+- Control de estilo y emocion mediante instrucciones en lenguaje natural a traves del parametro `instruct`.
+- Tokenizacion de audio integrada mediante Qwen3-TTS-Tokenizer-12Hz.
+- Inferencia optimizada para hardware Intel: CPUs, GPUs Intel Arc integradas y discretas, y procesadores Intel Core Ultra.
+- Compatibilidad con OpenVINO GenAI y Optimum Intel para integracion en pipelines de Python.
+- Soporte de cache de kernels compilados para arranques casi instantaneos tras la primera ejecucion.
 
 ## Casos de uso
 
-- **Locución de artículos y documentación técnicas**: el modelo convierte texto en audio de forma local sobre una CPU o NPU Intel, sin depender de servicios en la nube. Adecuado para generar versiones en audio de documentación o blogs con hardware de sobremesa.
-- **Asistentes de voz en aplicaciones de escritorio**: integrado mediante OpenVINO GenAI, permite dotar a una aplicación de escritorio de síntesis de voz en alemán o inglés con latencia baja y sin GPU dedicada, aprovechando la NPU de un Core Ultra.
-- **Generación de voces personalizadas para prototipos**: la variante CustomVoice permite experimentar con identidades de voz concretas en demos y pruebas de concepto de interfaces conversacionales.
-- **Sistemas de accesibilidad**: lectura en voz alta de contenido para usuarios con discapacidad visual, ejecutándose en el propio dispositivo y preservando la privacidad del texto procesado.
-- **Contenido multilingüe para e-learning**: generación de narraciones en alemán, inglés o chino para cursos y materiales formativos, con un único modelo y un pipeline ligero.
-- **Integración en dispositivos de borde**: al caber en NPU y CPU Intel, puede desplegarse en equipos sin GPU dedicada, como terminales de kiosco o sistemas empotrados basados en Core Ultra.
-- **Pruebas de regresión de calidad de audio**: el vocoder en FP16 facilita comparar la calidad de la síntesis frente a otras cuantizaciones en pipelines de evaluación internos.
+- Audiolibros y narracion automatizada: el modelo puede generar narraciones con distintos perfiles de voz y control de emocion, adecuado para produccion de contenido largo en espanol y otros idiomas.
+- Asistentes de voz en dispositivos locales: al ejecutarse sobre CPUs Intel y GPUs Arc integradas, permite desplegar un asistente TTS sin conexion a la nube, con baja latencia y sin envio de datos a terceros.
+- Accesibilidad: conversion de texto a voz para lectores de pantalla y aplicaciones de accesibilidad en equipos con hardware Intel, incluyendo portatiles y mini-PCs.
+- Generacion de voces para videojuegos y contenido interactivo: los 9 perfiles integrados y el control de estilo permiten crear dialogos variados sin necesidad de grabar actores para cada personaje.
+- Localizacion de contenido multimedia: sintesis en 10 idiomas para doblaje y subtitulado automatizado de videos y presentaciones.
+- Prototipado rapido de aplicaciones TTS: la integracion con OpenVINO GenAI y Optimum Intel permite a desarrolladores probar pipelines de sintesis de voz en hardware de consumo sin infraestructura dedicada.
+- Sistemas de atencion al cliente con respuesta hablada: el modelo puede generar respuestas de voz naturales en tiempo real sobre servidores con CPU Intel, reduciendo costes frente a soluciones basadas en GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas objetivas de calidad de audio (MOS, WER, etc.), latencia medida ni throughput. Solo se indica que el vocoder se mantiene en FP16 para evitar artefactos metálicos, lo que sugiere una preocupación por la calidad perceptual, pero sin cifras que la cuantifiquen.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM/RAM estimada**: con backbone en INT8 y vocoder en FP16, el peso del modelo ronda los 0,6 GB en memoria (aproximación basada en el tamaño de parámetros; no confirmada en la model card).
-- **GPU recomendadas**: GPUs integradas Intel Arc (iGPU de Core Ultra). No se mencionan GPUs dedicadas NVIDIA o AMD; el runtime es OpenVINO, orientado a hardware Intel.
-- **Aceleradores soportados**: NPU de Intel Core Ultra, Arc iGPU y CPU multinúcleo.
-- **¿Cabe en hardware de consumo?**: sí, está diseñado explícitamente para ello; el objetivo son equipos Intel Core Ultra de consumo y portátiles.
-- **Opciones de despliegue**: OpenVINO GenAI >= 2026.4 mediante `Text2SpeechPipeline`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- **Latencia y throughput**: no disponibles. El pipeline admite la sugerencia `LATENCY`, pero no se publican cifras.
+- VRAM/RAM estimada: el repositorio ocupa 2,5 GB, pero los submodelos OpenVINO suman aproximadamente 1,32 GB en disco. La huella en memoria durante la inferencia depende del dispositivo y de la cache de kernels, pero al estar el vocoder y los embeddings en FP16 y el backbone en INT4, es moderada.
+- GPU recomendadas: GPUs Intel Arc discretas e integradas, Intel Core Ultra (con NPU/iGPU), y CPUs Intel. No se mencionan GPUs NVIDIA ni AMD en la informacion disponible.
+- Cabe en GPU de consumo: si, en GPUs Intel Arc de consumo y en iGPUs Intel; tambien en CPU.
+- Opciones de despliegue: OpenVINO GenAI (`ov_genai.Text2SpeechPipeline`) y Optimum Intel (`OVModelForTextToSpeechSeq2Seq`). Se recomienda configurar `CACHE_DIR` para cachear kernels compilados.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Se indica que el cache de kernels permite un arranque casi instantaneo tras la primera ejecucion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Formato | Licencia | Hardware objetivo |
+| Modelo | Parametros | Idiomas | Licencia | Formato | Hardware objetivo |
 |---|---|---|---|---|---|
-| Qwen3-TTS-12Hz-0.6B-CustomVoice-int8-ov (esta ficha) | 0,6 B | Multilingüe (alemán, inglés, chino, etc.) | OpenVINO IR (INT8 + FP16) | Apache 2.0 | Intel NPU / Arc iGPU / CPU |
-| Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice (base) | 0,6 B | Multilingüe | Pesos originales (no especificado) | Apache 2.0 | GPU/CPU genéricas |
-| Otras variantes OpenVINO de TTS | no disponible | no disponible | OpenVINO IR | no disponible | Intel |
+| Qwen3-TTS-12Hz-0.6B-CustomVoice-int8-ov (este) | 0,6B | 10 | Apache 2.0 | OpenVINO IR | Intel CPU/Arc/Core Ultra |
+| Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice (base) | 0,6B | 10 | Apache 2.0 | safetensors (original) | GPU generica |
+| Otros modelos TTS open source de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas comparables en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y formato de despliegue.
+No se dispone de datos de benchmarks ni de comparativas de rendimiento con otros modelos TTS en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- **Modelo derivado, no original**: es una conversión de `paloik`; los méritos de calidad y entrenamiento corresponden al modelo base de Qwen. Cualquier limitación del base se hereda.
-- **Sesgos**: no documentados en la model card; al ser un modelo TTS multilingüe, puede reflejar sesgos de pronunciación, acento o prosodia presentes en los datos de entrenamiento originales.
-- **Alucinación en audio**: no se documenta el comportamiento ante texto ambiguo, errores de pronunciación o nombres propios; conviene validar con textos representativos antes de producción.
-- **Cobertura de idiomas incompleta**: se citan alemán, inglés y chino, pero no se publica la lista completa de idiomas soportados ni su calidad relativa.
-- **Dependencia de hardware Intel**: el formato OpenVINO IR y el runtime OpenVINO GenAI limitan el despliegue a hardware Intel; no es portable a GPUs NVIDIA o AMD sin reconversión.
-- **Versión mínima del runtime**: requiere OpenVINO GenAI >= 2026.4; versiones anteriores pueden no cargar el pipeline.
-- **Licencia**: Apache 2.0, permisiva para uso comercial, pero conviene verificar las condiciones del modelo base y de los datos de voz empleados en su entrenamiento.
-- **Madurez**: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
-- **Sin métricas de calidad**: no hay MOS, WER ni evaluaciones perceptuales publicadas; la calidad del audio INT8+FP16 no está cuantificada.
+- La cuantizacion, aunque selectiva, puede introducir ligeras diferencias respecto al modelo original en FP16; no se han publicado metricas objetivas de calidad (MOS, WER) en la informacion disponible.
+- Riesgo de alucinacion acustica: como todo modelo generativo de voz, puede producir artefactos o pronunciaciones incorrectas en textos complejos, nombres propios o idiomas con pocos datos.
+- El uso de clonacion de voz requiere consentimiento explicito de la persona cuya voz se clone; el autor advierte de cumplir la legislacion sobre medios sinteticos.
+- La licencia Apache 2.0 permite uso comercial, pero se deben mantener los avisos de copyright y atribucion del modelo original de Qwen.
+- El modelo esta optimizado exclusivamente para hardware Intel mediante OpenVINO; no se garantiza su funcionamiento en GPUs NVIDIA o AMD con este formato.
+- No se dispone de informacion sobre sesgos especificos del modelo base ni sobre el rendimiento en espanol mas alla de figurar como idioma soportado.
+- La longitud de contexto y los limites de texto de entrada no estan documentados en la informacion proporcionada.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/paloik/Qwen3-TTS-12Hz-0.6B-CustomVoice-int8-ov)
-- [Modelo base: Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice)
-- [OpenVINO GenAI](https://github.com/openvinotoolkit/openvino.genai)
-- [OpenVINO Toolkit](https://github.com/openvinotoolkit/openvino)
+- Hugging Face (este modelo): https://huggingface.co/paloik/Qwen3-TTS-12Hz-0.6B-CustomVoice-int8-ov
+- Modelo base en Hugging Face: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice
+- Repositorio oficial de Qwen3-TTS: https://github.com/QwenLM/Qwen3-TTS

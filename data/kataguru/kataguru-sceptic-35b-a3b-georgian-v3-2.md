@@ -2,98 +2,109 @@
 
 ## Resumen
 
-Kataguru-Sceptic-35B-A3B-Georgian-v3.2 es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) especializado en georgiano (ქართული ენა), desarrollado por kataguru como parte de su colección de ediciones soberanas de idiomas. Se construye sobre el modelo fundacional Kataguru-Sceptic-35B-A3B-v3.1, un MoE multimodal de 35 mil millones de parámetros totales y 3 mil millones activos por token, con capacidades de razonamiento científico, código, visión y tool calling. La innovación principal es la arquitectura "254 + 2": en lugar de un ajuste fino convencional que sobrescribe todos los parámetros, se congelan los 254 expertos originales y se añaden dos expertos especialistas en georgiano (#254 y #255) a cada una de las 40 capas MoE.
+Kataguru-Sceptic-35B-A3B-Georgian-v3.2 es un modelo de lenguaje multimodal de tipo Mixture-of-Experts (MoE) desarrollado por Datasein Oy (Finlandia), con Jari Katajisto como arquitecto jefe. Se construye sobre el modelo base Kataguru-Sceptic-35B-A3B-v3.1 y anade dos expertos nativos para el idioma georgiano (ქართული ენა) a los 254 expertos del nucleo congelado, alcanzando 256 expertos por capa en sus 40 capas. Su proposito es actuar como un coder industrial y de sistemas soberano en georgiano, finlandes e ingles, cubriendo automatizacion industrial (PLC/CNC), programacion de sistemas y razonamiento STEM.
 
-El modelo está diseñado para preservar íntegramente las capacidades del núcleo original (razonamiento STEM, programación competitiva, agentes con tool calling) mientras añade competencia nativa en georgiano, tanto en gramática y terminología técnica como en traducción literaria bidireccional inglés-georgiano. Según la model card, mantiene un contexto de 262K tokens, un codificador visual de 27 capas y una cabeza especulativa MTP (multi-token prediction) en la capa 40.
+El modelo combina generacion de texto, razonamiento, codigo, matematicas y vision en un unico artefacto, con un encoder visual ViT de 27 capas y un motor de agentes basado en tool calling con AST. La arquitectura declarada es `qwen3_5_moe`, con pesos en bfloat16 y un total de 35.951.822.704 parametros (aproximadamente 3B activos por token, segun la model card). El repositorio ocupa 71,9 GB y se distribuye bajo licencia Apache 2.0.
 
-Es relevante ahora porque representa un enfoque poco habitual en la adaptación de modelos a idiomas de bajos recursos: en lugar de reentrenar o hacer CPT masivo, se añaden expertos dedicados dentro de una arquitectura MoE ya entrenada. No obstante, el modelo se encuentra en estado de pre-lanzamiento: los pesos no están subidos y la publicación está prevista en menos de un mes desde la creación del repositorio.
+Su relevancia actual radica en la especializacion vertical: frente a fine-tunes genericos, preserva las capacidades del nucleo (razonamiento cientifico, coding competitivo, tool calling agentico) e incorpora competencias verificadas en IEC 61131-3, G-code CNC, protocolos industriales (OPC UA, EtherCAT, PROFINET) y estandares de seguridad funcional, todo ello con soporte nativo de georgiano y finlandes.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) multimodal, basada en Qwen3.5-MoE, con 40 capas MoE |
-| Parámetros totales | 35B (aproximado, según nomenclatura del modelo) |
-| Parámetros activos | 3B por token |
-| Longitud de contexto | 262K tokens |
-| Tipos de cuantización | NVFP4-W4ATTN-AWQ Hybrid (20,3 GB), AWQ W4A16, GGUF APEX-Trio (APEX-Small, APEX-Medium, APEX-Good) + mmproj-f16 + mtp |
-| Idiomas soportados | Inglés (en), georgiano (ka), finés (fi) |
+| Arquitectura | Transformer MoE (`qwen3_5_moe`), 40 capas, 256 expertos por capa (254 nucleo congelado + 2 nativos georgianos) |
+| Parametros totales | 35.951.822.704 (~35,95B) |
+| Parametros activos | ~3B por token (Top-8) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (master), NVFP4, W4A16-AWQ, GGUF (APEX-Small, APEX-Medium, APEX-Good + mmproj) |
+| Idiomas soportados | Ingles (en), georgiano (ka), finlandes (fi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (NVFP4/AWQ), GGUF (APEX-Trio); pesos aún no publicados |
+| Formato de pesos | safetensors (BF16); GGUF y AWQ en repositorios derivados |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer MoE con 40 capas de mezcla de expertos. Cada capa contiene 256 expertos enrutados: los expertos #0 a #253 son los originales del modelo base Kataguru-Sceptic-35B-A3B-v3.1 y permanecen completamente congelados; los expertos #254 y #255 son nuevos y especializados. El experto #254 se orienta a gramática georgiana (alineamiento de casos ergativo-absolutivo, screeves verbales polipersonales, circunfijos, escritura Mkhedruli) y terminología técnica (ingeniería, PLC/CNC, medicina clínica, patentes). El experto #255 se dedica a prosa literaria, no ficción moderna, diálogo natural y traducción fiel EN↔KA. Se aplica además una calibración contrastiva del enrutador para limitar la fuga de enrutamiento fuera del idioma objetivo a menos del 0,50 %.
+La arquitectura es un transformer MoE con 40 capas y 256 expertos por capa. Los expertos `#0..#253` provienen del modelo base Kataguru-Sceptic-35B-A3B-v3.1 y permanecen congelados, mientras que los expertos `#254` y `#255` son nativos para georgiano. En cada paso de token se activan los 254 expertos del nucleo junto con los 2 expertos georgianos bajo un esquema Top-8, de modo que el modelo conserva las capacidades del nucleo al tiempo que incorpora el idioma nuevo. El modelo incluye un encoder visual ViT de 27 capas para entrada image-text-to-text y un motor de tool calling basado en AST.
 
-El modelo conserva el codificador visual de 27 capas (333 tensores) y la cabeza especulativa MTP de la capa 40 (785 tensores) del modelo base. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO en esta adaptación específica. La model card indica que el entrenamiento está en cola y que la certificación del dataset y la evaluación en 15 benchmarks más la evaluación nativa en georgiano están pendientes.
+La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. Se menciona que el modelo deriva del v3.1 y que este ultimo reporta un promedio de 70,26 % en 15 benchmarks, ademas de resultados especificos en GPQA Diamond, LiveCodeBench v6, BFCL V4 e industrial PLC/CNC. La innovacion destacable es la preservacion del "sistema operativo multi-modo" del modelo base (vision, agentes, STEM y coding industrial) dentro de un unico artefacto, con cambio de rol dinamico por peticion sin reinicio del servidor.
 
 ## Capacidades
 
-- Generación de texto en inglés, georgiano y finés.
-- Razonamiento científico y de nivel doctorado (GPQA Diamond), heredado del núcleo congelado.
-- Programación competitiva y síntesis algorítmica (LiveCodeBench v6).
-- Tool calling nativo con generación de AST para `<tool_call>` y detección de irrelevancia (BFCL V4).
-- Capacidades multimodales de visión mediante el codificador visual de 27 capas.
-- Traducción bidireccional inglés-georgiano en modo dedicado (`/translate`), con preservación de párrafos y cero charla adicional.
-- Control de profundidad de razonamiento mediante etiquetas: `{REASON:spoon}` (auditoría científica de 7 pasos), `{REASON:einstein}` (síntesis de 10 ángulos), `{REASON:low}`, `{REASON:none}`.
-- Selección de idioma de respuesta mediante etiqueta `/ka` o `chat_template_kwargs={"response_language": "ka"}`.
-- Decodificación especulativa mediante cabeza MTP.
-- Soporte de agentes y razonamiento multi-paso (heredado del núcleo, con BFCL V4 AST del 83,61 %).
+- Generacion de texto y razonamiento cientifico (STEM), con soporte declarado de matematicas y reasoning.
+- Programacion industrial: IEC 61131-3 (Structured Text), Beckhoff TwinCAT 3, Siemens TIA Portal (SCL/S7-1500), G-code CNC (Fanuc, Sinumerik 840D, Heidenhain).
+- Programacion de sistemas: C++20, Rust, C embebido/RTOS, Python 3.12, C#/.NET, SQL y Bash/Linux.
+- Tool calling y function calling con cadenas AST multi-paso (BFCL V4 AST reportado en 83,67 %).
+- Capacidades agenticas y multi-step reasoning.
+- Vision multimodal: lectura de diagramas P&ID, esquemas electricos, pantallas HMI y graficos de ingenieria mediante encoder ViT de 27 capas.
+- Capacidades multilingues en ingles, georgiano y finlandes.
+- Protocolos industriales: OPC UA (IEC 62541), Modbus TCP/RTU, EtherCAT, PROFINET, CANopen.
+- Seguridad funcional: ISO 13849-1 (PLa-PLe), IEC 62061 / IEC 61508 (SIL 1-SIL 3), STO, interlocks de parada de emergencia.
+- Modo "uncensored" declarado en las etiquetas del modelo.
 
 ## Casos de uso
 
-- Traducción técnica y literaria EN↔KA: el modo `/translate` permite traducir páginas completas preservando estructura de párrafos, adecuado para editoriales, documentación técnica y localización de software al georgiano.
-- Atención al cliente en georgiano: el modelo puede mantener conversaciones multi-turno con hasta 262K tokens de contexto, gestionando historiales largos e incorporando terminología específica del dominio mediante el experto #254.
-- Generación de código en pipelines de CI/CD: con tool calling nativo (BFCL V4 AST 83,61 %) y LiveCodeBench v6 del 37,71 %, puede integrarse en flujos de revisión automatizada, generación de tests o asistencia en refactorización.
-- Razonamiento científico y análisis documental: con GPQA Diamond del 69,70 %, es adecuado para tareas de investigación asistida, revisión de literatura científica y respuesta a preguntas de nivel graduado.
-- Procesamiento de documentos con visión: el codificador visual de 27 capas permite extraer información de imágenes, capturas y documentos escaneados, combinándolo con la capacidad de traducción al georgiano.
-- Asistencia en ingeniería y medicina clínica en georgiano: el experto #254 incluye terminología de PLC/CNC, patentes y medicina clínica, útil para documentación técnica regulada y soporte a profesionales.
-- Agentes autónomos multi-paso: la combinación de tool calling, razonamiento con profundidad configurable y contexto largo permite construir agentes que planifican, ejecutan herramientas y sintetizan resultados en inglés o georgiano.
+- Programacion de PLC en produccion: generacion y auditoria de bloques Structured Text para TwinCAT 3 o SCL de Siemens, incluyendo maquinas de estado deterministas y control de movimiento, aprovechando la especializacion verificada en IEC 61131-3.
+- Post-procesado y verificacion de G-code CNC: generacion de trayectorias multi-eje con compensacion de radio de herramienta y ciclos fijos, y auditoria de colisiones y cargas de husillo en entornos Fanuc, Sinumerik o Heidenhain.
+- Diagnostico de protocolos industriales: interpretacion de trazas OPC UA, Modbus, EtherCAT o PROFINET y propuesta de correcciones en configuraciones de fieldbus y SCADA/MES.
+- Analisis de esquemas y pantallas: uso del encoder visual para leer diagramas P&ID, esquemas de cableado o pantallas de error HMI y traducirlos a acciones de diagnostico o codigo.
+- Asistencia bilingue georgiano-finlandes-ingles: redaccion de documentacion tecnica, traduccion de manuales de automatizacion y atencion tecnica en georgiano para plantas industriales.
+- Desarrollo de sistemas embebidos y backend: generacion de codigo Rust, C++20 o C para RTOS, con enfasis en concurrencia, seguridad de memoria y hardening de red.
+- Agentes de automatizacion con tool calling: construccion de pipelines agenticos que encadenan llamadas a herramientas (lectura de sensores, consultas SQL, acciones sobre PLC) mediante cadenas AST.
+- Cumplimiento de seguridad funcional: revision de logica de parada de emergencia y calculo de niveles PL/SIL conforme a ISO 13849-1 e IEC 62061.
 
 ## Benchmarks y rendimiento
 
-Los benchmarks publicados corresponden al núcleo Kataguru-Sceptic-35B-A3B, que se hereda íntegramente según la model card (expertos #0-#253 congelados). No se han publicado resultados específicos de la edición georgiana; la evaluación nativa está pendiente.
+Los datos disponibles provienen de la model card y corresponden al modelo base v3.1, que el autor declara preservado en el v3.2.
 
-| Benchmark | Resultado del núcleo | Notas |
-|---|---|---|
-| Media de 15 benchmarks | 70,05 % | Batería de producción con CUDAGraphs |
-| GPQA Diamond | 69,70 % (138/198) | Nivel doctorado en física, química y biología molecular |
-| BFCL V4 Single-Turn AST | 83,61 % (Live AST: 79,13 %) | Tool calling y detección de irrelevancia |
-| LiveCodeBench v6 (Pass@1) | 37,71 % (66/175) | Programación competitiva |
-| IFEval Strict (prompt / instrucción) | 70,24 % / 77,70 % | Formato determinista y restricciones de longitud/palabras clave |
-| Evaluación nativa en georgiano | Pendiente | Suite de evaluación NLP georgiana y traducción de página completa |
+| Benchmark | Resultado reportado |
+|---|---|
+| Media de 15 benchmarks | 70,26 % |
+| GPQA Diamond | 70,20 % |
+| LiveCodeBench v6 | 39,43 % |
+| LiveCodeBench v6 (Easy) | 90,70 % |
+| BFCL V4 AST | 83,67 % |
+| Industrial PLC/CNC | 96,67 % |
+
+No se han publicado en la informacion disponible resultados especificos del v3.2 en georgiano ni comparaciones directas con otros modelos.
 
 ## Requisitos de hardware
 
-- GGUF APEX-Medium: cabe en una GPU o Mac con 16 GB de memoria.
-- NVFP4-W4ATTN-AWQ Hybrid (20,3 GB): requiere GPU Blackwell, como la RTX 5090, de forma nativa.
-- AWQ W4A16: requiere 1 GPU de 24-32 GB o 2x RTX 5090 con tensor parallelism (TP=2).
-- Despliegue: vLLM para AWQ y NVFP4; llama.cpp u Ollama para los formatos GGUF; los benchmarks del núcleo se midieron con CUDAGraphs habilitados en 2x RTX 5090 (TP=2).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Pesos BF16 completos: ~67,5 GB en disco; inferencia requiere aproximadamente 70-80 GB de VRAM o descarga a CPU.
+- NVFP4 (Blackwell nativo): ~20,9 GiB, apto para una unica GPU de 24 GB.
+- W4A16-AWQ (vLLM): ~19,5 GiB, apto para una unica GPU de 24 GB.
+- GGUF APEX-Trio: variantes para GPU de 16 GB (con `mmproj` para vision).
+- GPU recomendadas: H100 o A100 80 GB para BF16; RTX 4090/5090 (24 GB) para NVFP4 o AWQ; GPUs de 16 GB para GGUF.
+- Cabe en GPU de consumo con cuantizacion (RTX 4090, RTX 5090, RTX 4080 para GGUF).
+- Opciones de despliegue: transformers, vLLM (AWQ), llama.cpp/Ollama (GGUF), TensorRT-LLM (NVFP4 en Blackwell).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de la misma categoría (MoE especializado en georgiano) en la documentación proporcionada. La model card no incluye comparativas con alternativas. Se puede señalar como referencia el propio modelo base Kataguru-Sceptic-35B-A3B-v3.1, del que esta edición hereda arquitectura y benchmarks, y la variante Kataguru-Sceptic-35B-A3B-v2.6-NVFP4, que comparte el esquema de 254 expertos enrutados y 3B parámetros activos, pero está orientada a inglés y finés en lugar de georgiano.
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Kataguru-Sceptic-35B-A3B-Georgian-v3.2 | ~35,95B totales / ~3B activos | no disponible | Apache 2.0 | MoE multimodal, coder industrial, georgiano/finlandes/ingles |
+| Qwen3 MoE (familia) | ~30B totales / ~3B activos | no disponible | Apache 2.0 | MoE generalista multilingue |
+| Mixtral 8x7B | ~46,7B totales / ~12,9B activos | 32k | Apache 2.0 | MoE generalista |
+| DeepSeek-Coder-V2-Lite | ~15,7B totales / ~2,4B activos | 128k | DeepSeek License | MoE de codigo |
 
-| Modelo | Parámetros | Activos | Contexto | Idiomas | Licencia |
-|---|---|---|---|---|---|
-| Kataguru-Sceptic-35B-A3B-Georgian-v3.2 | 35B | 3B | 262K | en, ka, fi | Apache 2.0 |
-| Kataguru-Sceptic-35B-A3B-v3.1 (base) | 35B | 3B | 262K | no disponible | Apache 2.0 |
-| Kataguru-Sceptic-35B-A3B-v2.6-NVFP4 | 35B | 3B | no disponible | en, fi | Apache 2.0 |
+La comparativa es orientativa: no se dispone de resultados de benchmarks cruzados en la informacion proporcionada. El modelo se distingue por su especializacion industrial y su soporte nativo de georgiano, capacidades que no ofrecen las alternativas generalistas.
 
 ## Limitaciones y advertencias
 
-- Estado de pre-lanzamiento: los pesos no están subidos al repositorio; la publicación está prevista en menos de un mes desde la creación del repositorio. No es utilizable en producción todavía.
-- Evaluación en georgiano pendiente: no hay resultados publicados de la suite de evaluación NLP georgiana ni de traducción de página completa; el rendimiento real en el idioma objetivo no está verificado.
-- Los benchmarks reportados corresponden al núcleo heredado, no a esta edición; la transferencia exacta de capacidades depende de que la calibración del enrutador mantenga la fuga por debajo del 0,50 %, un dato no verificado de forma independiente.
-- Riesgo de alucinación: no se documentan medidas específicas de mitigación más allá de las etiquetas de razonamiento y la "honestidad epistémica" mencionada en la model card.
-- Sesgos: no se documentan sesgos conocidos ni auditorías de sesgo en la información disponible.
-- Idiomas: el soporte se limita a inglés, georgiano y finés; no se garantiza un comportamiento correcto en otros idiomas.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en dominios regulados (medicina, ingeniería) pese a incluir terminología especializada.
-- Dependencia de hardware específico para NVFP4 (GPU Blackwell); el resto de formatos requieren cuantización AWQ o GGUF para caber en GPUs de consumo.
+- Sesgos conocidos: no documentados en la model card; el modelo se declara "uncensored", lo que puede aumentar la generacion de contenido no filtrado.
+- Riesgo de alucinacion: no cuantificado; en dominios de seguridad funcional (PL/SIL) cualquier salida debe validarse por ingenieros certificados.
+- Contexto: la longitud de contexto no se especifica, lo que dificulta planificar cargas con documentos largos.
+- Cobertura idiomatica: solo se declaran ingles, georgiano y finlandes; el rendimiento en otros idiomas no esta garantizado.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre idoneidad para seguridad funcional o maquinaria real.
+- El modelo base v3.1 es la referencia de los benchmarks reportados; el rendimiento del v3.2 en georgiano no se ha verificado de forma independiente.
+- Numero de descargas bajo (140) y ausencia de likes sugieren adopcion limitada y poca validacion externa.
+- El repositorio es grande (71,9 GB) y el despliegue en BF16 exige hardware de gama alta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Georgian-v3.2
+- Hugging Face (BF16): https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Georgian-v3.2
+- NVFP4: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Georgian-v3.2-NVFP4
+- W4A16-AWQ: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Georgian-v3.2-W4A16-AWQ
+- GGUF: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Georgian-v3.2-GGUF
+- Ejemplos de uso: https://huggingface.co/spaces/kataguru/Kataguru-Sceptic-35B-Usage-Examples
+- Guia Sovereign AI: https://huggingface.co/spaces/kataguru/Kataguru-Sovereign-AI-Guide
 - Modelo base: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-v3.1
-- Variante NVFP4 relacionada: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-v2.6-NVFP4

@@ -2,90 +2,92 @@
 
 ## Resumen
 
-Denzien/Qwen3.8-27B-W4A16-AutoRound es una cuantización de 4 bits (W4A16) del modelo multimodal Qwen/Qwen3.8-27B, publicada por el usuario Denzien. Se ha generado con AutoRound de Intel, utilizando 500 iteraciones de optimización y 256 muestras de calibración, y se exporta en el formato `auto_round:llm_compressor` (compressed-tensors) para su uso directo con vLLM (tanto en Intel XPU como en NVIDIA CUDA) y con Transformers.
+Qwen3.8-27B-W4A16-AutoRound es una cuantización de 4 bits (pesos INT4, activaciones BF16) del modelo multimodal Qwen/Qwen3.8-27B, publicada por el usuario Denzien. El objetivo es reducir el peso del modelo de los ~54 GB en BF16 a unos 19,5 GB en disco, de modo que quepa en una sola GPU de 24 GB (RTX 3090, RTX 4090, Intel Arc Pro B70) sin perder prácticamente capacidad de razonamiento. La cuantización se ha realizado con AutoRound de Intel (500 iteraciones de optimización, 256 muestras de calibración, longitud de secuencia 2048) y se exporta en formato `compressed-tensors` (`auto_round:llm_compressor`), compatible con vLLM (tanto en backend Intel XPU como NVIDIA CUDA) y con Transformers.
 
-El objetivo es reducir el peso del modelo hasta unos 17-19 GB de VRAM, de modo que quepa en una única GPU de 24 GB (RTX 3090/4090, Intel Arc Pro B70) sin perder de forma apreciable la capacidad de razonamiento. Según la model card, conserva el 99,1 % de la precisión BF16 en GPQA-Diamond (88,4 % frente a 89,2 %), lo que la convierte en una opción atractiva para desplegar razonamiento de nivel doctoral en hardware de consumo o de gama profesional.
+El modelo base pertenece a la familia Qwen3.8, con arquitectura híbrida que combina atención lineal y atención completa, y con soporte multimodal imagen-texto (pipeline `image-text-to-text`). El checkpoint cuantizado conserva en BF16 el codificador visual (`model.visual.*`), las proyecciones de atención lineal (`linear_attn.in_proj_a`, `linear_attn.in_proj_b`), la cabeza de salida (`lm_head`) y las capas de decodificación especulativa MTP, de forma que se preservan tanto el soporte multimodal como la estabilidad en cadenas de razonamiento largas.
 
-La cuantización preserva en bfloat16 el codificador visual (`model.visual.*`), las proyecciones de atención lineal (`linear_attn.in_proj_a`, `linear_attn.in_proj_b`) y el `lm_head`, manteniendo así el soporte multimodal y la estabilidad en cadenas de razonamiento largas. El checkpoint real contiene 6.260.690.960 parámetros en safetensors (19,5 GB de repositorio), aunque el nombre comercial del modelo base haga referencia a 27B; esta discrepancia debe tenerse en cuenta al planificar el despliegue.
+La relevancia práctica es doble: por un lado, permite desplegar un modelo de razonamiento con contexto de hasta 65.536 tokens en hardware de consumo; por otro, demuestra una retención del 99,1 % en GPQA-Diamond respecto al BF16 oficial (88,4 % frente a 89,2 %), lo que lo convierte en una opción realista para inferencia local de alta exigencia sin renunciar a precisión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con atención lineal; tag `qwen3_5` |
-| Parametros totales | 6.260.690.960 (safetensors); el modelo base se denomina Qwen3.8-27B |
+| Arquitectura | Transformer híbrido con atención lineal y atención completa; multimodal (image-text-to-text); cabezas MTP para decodificación especulativa |
+| Parametros totales | 6.260.690.960 (según safetensors del repo cuantizado); el modelo base se denomina comercialmente "27B" |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la model card; la evaluación se ejecutó con `--max-model-len 65536` |
-| Tipos de cuantizacion | W4A16 (INT4 simétrico, group size 128) para pesos; activaciones en 16 bits; vision encoder, proyecciones de atención lineal y `lm_head` en bfloat16 |
-| Idiomas soportados | en (inglés) |
+| Longitud de contexto | 65.536 tokens verificados en la evaluación (`--max-model-len 65536`) |
+| Tipos de cuantizacion | W4A16: pesos INT4 simétricos, grupo de tamaño 128, activaciones BF16; codificador visual, proyecciones de atención lineal, `lm_head` y capas MTP en BF16 |
+| Idiomas soportados | en (inglés, según la model card) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors, formato `compressed-tensors` (`auto_round:llm_compressor`) |
+| Formato de pesos | safetensors con `compressed-tensors` (`auto_round:llm_compressor`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen/Qwen3.8-27B es un transformer multimodal con codificador visual y capas de atención lineal (los tensores `linear_attn.in_proj_a` e `in_proj_b` aparecen explícitamente en la receta de cuantización), orientado a tareas de razonamiento con modo thinking. Esta versión no reentrena el modelo: aplica una cuantización post-entrenamiento con AutoRound sobre los pesos originales en BF16.
+El modelo base Qwen3.8-27B emplea una arquitectura transformer híbrida en la que conviven capas de atención lineal (eficientes para contexto largo) y capas de atención completa, además de un codificador visual para entrada de imágenes. Incluye cabezas de decodificación especulativa MTP (multi-token prediction), que en este checkpoint se mantienen en BF16 y se excluyen explícitamente de la cuantización mediante `quantization_config.ignore`. La cuantización se aplicó con AutoRound en hardware Intel XPU, con 500 iteraciones de optimización, 256 muestras de calibración, longitud de secuencia 2048 y batch de 4, usando `--low_gpu_mem_usage`.
 
-La receta de cuantización usa el esquema W4A16 con 500 iteraciones (`--iters 500`), 256 muestras de calibración (`--nsamples 256`), longitud de secuencia 2048, batch size 4, dispositivo `xpu:0` y `--low_gpu_mem_usage`. La decisión técnica más relevante es la preservación selectiva en bfloat16 del codificador visual, las proyecciones de atención lineal y el `lm_head`, lo que evita degradar la rama multimodal y la estabilidad del razonamiento de cadena larga. El checkpoint resultante usa formato estándar `compressed-tensors` (INT4 simétrico, grupo de 128) y es portable entre backends Intel XPU y NVIDIA CUDA.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base pasó por RLHF o DPO; esos datos corresponden a la model card original de Qwen/Qwen3.8-27B y no se incluyen en la información proporcionada. La innovación técnica destacable de este checkpoint es la preservación selectiva de módulos sensibles (visión, atención lineal, `lm_head`, MTP) en BF16, lo que evita la degradación típica de las cuantizaciones agresivas en tareas de razonamiento multimodal.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo thinking explícito (trazas `<think>`), verificado en GPQA-Diamond con una media de 14.195 tokens de salida por pregunta.
-- Razonamiento científico de nivel doctoral: física, química y biología molecular (conjunto GPQA-Diamond).
-- Procesamiento multimodal image-text-to-text gracias al codificador visual preservado en bfloat16.
-- Razonamiento matemático y de cadena larga, con ajustes de muestreo recomendados (`presence_penalty=0.8`) para evitar bucles repetitivos en las trazas de pensamiento.
-- Conversación multi-turno (tag `conversational`).
-- Compatibilidad con vLLM (Intel XPU y NVIDIA CUDA) y Transformers.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: solo se declara inglés (`en`).
+- Generación de texto y razonamiento de cadena larga con modo thinking (etiquetas think), con una longitud media de salida de 14.195 tokens por pregunta en la evaluación.
+- Razonamiento científico y matemático de nivel avanzado (evaluado en GPQA-Diamond, preguntas de nivel doctorado en física, química y biología molecular).
+- Procesamiento multimodal imagen-texto: el codificador visual se mantiene sin cuantizar, por lo que la entrada de imágenes sigue operativa.
+- Decodificación especulativa MTP: soporta `--speculative-config '{"method":"mtp","num_speculative_tokens":3}'` en vLLM para acelerar la generación.
+- Conversación multi-turno (tag `conversational`) y compatibilidad con endpoints (`endpoints_compatible`).
+- Compatibilidad con vLLM en Intel XPU y NVIDIA CUDA, y con Transformers.
+- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible.
+- Capacidades de agente multi-paso: no confirmadas explícitamente; el modo razonamiento largo es compatible con flujos agénticos, pero no se documenta.
+- Capacidades multilingües: limitadas al inglés según la model card.
 
 ## Casos de uso
 
-- Razonamiento científico asistido: el modelo puede resolver preguntas de nivel doctorado en física, química y biología con un 88,4 % de acierto en GPQA-Diamond, útil como asistente de investigación o para validación cruzada de hipótesis.
-- Despliegue en una sola GPU de 24 GB: al ocupar 17-19 GB de VRAM, permite servir el modelo en una RTX 3090/4090 o Intel Arc Pro B70, lo que abarata la inferencia frente a configuraciones multi-GPU en BF16.
-- Análisis de documentos con imágenes: la preservación del codificador visual en bfloat16 permite extraer y razonar sobre contenido de figuras, tablas o diagramas en informes técnicos.
-- Tutoría y explicación de problemas complejos: el modo thinking con hasta 49.152 tokens de salida permite generar explicaciones paso a paso de problemas de matemáticas y ciencias.
-- Evaluación y benchmarking de cadenas de razonamiento: la carpeta `./evals/gpqa_diamond/` incluye predicciones, revisiones y logs, lo que facilita reproducir y auditar resultados en pipelines de evaluación con EvalScope.
-- Prototipado en entornos Intel: al haberse calibrado en XPU y funcionar en vLLM con backend Intel, encaja en infraestructuras con aceleradores Arc Pro sin renunciar al ecosistema compressed-tensors.
-- Servicio de inferencia con contexto largo: la evaluación se ejecutó con `--max-model-len 65536`, lo que permite procesar conversaciones o documentos extensos en producción con vLLM.
+- Razonamiento científico y resolución de problemas de nivel doctorado: el modelo mantiene el 99,1 % de la precisión BF16 en GPQA-Diamond, por lo que es adecuado para asistentes de investigación en física, química y biología molecular que deban operar en una sola GPU de 24 GB.
+- Inferencia local de razonamiento largo: con 65.536 tokens de contexto y modo thinking, permite analizar documentos técnicos extensos, trazas de código o informes completos sin truncar el razonamiento.
+- Análisis de documentación técnica con imágenes: al conservar el codificador visual en BF16, puede procesar diagramas, capturas de pantalla o figuras de papers junto con el texto asociado.
+- Despliegue en estaciones de trabajo con GPU de consumo: los ~17-19 GB de pesos permiten servir el modelo en una RTX 3090 o RTX 4090, o en una Intel Arc Pro B70, reduciendo el coste frente a soluciones en A100/H100.
+- Evaluación comparativa de cuantizaciones: el repo incluye los logs completos de evaluación en `./evals/gpqa_diamond/`, lo que facilita reproducir y auditar la receta de cuantización en pipelines de investigación.
+- Aceleración de la generación con MTP: en entornos vLLM con `num_speculative_tokens=3`, la decodificación especulativa reduce la latencia en tareas de razonamiento largo donde la salida supera los 14.000 tokens.
+- Prototipado de asistentes conversacionales en inglés con contexto largo, aprovechando la compatibilidad con Transformers y con endpoints compatibles con la API de OpenAI.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Precisión / formato | GPQA-Diamond | Aciertos / total | Retención vs. BF16 |
+| Modelo | Precisión / formato | GPQA-Diamond | Correctas / total | Retención vs. BF16 |
 |---|---|---|---|---|
 | Qwen/Qwen3.8-27B (oficial) | BF16 | 89,2 % | 177 / 198 | 100,0 % |
 | Denzien/Qwen3.8-27B-W4A16-AutoRound | INT4 (W4A16, g128, iters=500) | 88,4 % | 175 / 198 | 99,1 % |
 
-Detalles de evaluación: EvalScope con `openai_api` y streaming, `temperature=1.0`, `top_p=0.95`, `top_k=20`, `presence_penalty=0.8`, `max_tokens=49152`, longitud media de salida de 14.195 tokens por pregunta. Hardware de prueba: dos Intel Arc Pro B70 con vLLM (`--max-model-len 65536`, batch size 16). No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Detalles de la evaluación: framework EvalScope con `openai_api` y streaming activado; parámetros de muestreo `temperature=1.0`, `top_p=0.95`, `top_k=20`, `presence_penalty=0.8`, `max_tokens=49152`; longitud media de salida de 14.195 tokens por pregunta, incluyendo trazas de razonamiento con etiquetas think. Hardware de prueba: dos Intel Arc Pro B70 con vLLM, `--max-model-len 65536` y batch de 16. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 17-19 GB para los pesos del modelo en W4A16, según la model card.
-- GPU recomendadas: una única GPU de 24 GB, como NVIDIA RTX 3090/4090 o Intel Arc Pro B70; también válido en configuraciones multi-GPU.
-- Cabe en GPU de consumo: sí, en RTX 3090 y RTX 4090 (24 GB). No se garantiza en GPUs de 16 GB o menos.
-- Opciones de despliegue: vLLM (backend Intel XPU y NVIDIA CUDA) y Transformers. No se mencionan llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles. La evaluación se realizó con batch size 16 y `--max-model-len 65536`, pero no se publican cifras de tokens por segundo.
+- VRAM estimada para pesos: ~17-19 GB según la model card, en formato W4A16.
+- Cabe en una sola GPU de 24 GB: Intel Arc Pro B70, NVIDIA RTX 3090, NVIDIA RTX 4090. También en configuraciones multi-GPU.
+- Para contexto completo de 65.536 tokens conviene reservar VRAM adicional para la caché KV; la evaluación se realizó en dos Intel Arc Pro B70 con batch 16.
+- Opciones de despliegue: vLLM (backend Intel XPU y NVIDIA CUDA) y Transformers. No se menciona soporte de llama.cpp, Ollama ni TGI en la información disponible.
+- Decodificación especulativa MTP disponible en vLLM con `--speculative-config '{"method":"mtp","num_speculative_tokens":3}'`.
+- Latencia y throughput estimados: no disponibles. La evaluación reporta una longitud media de salida de 14.195 tokens por pregunta, pero no tiempos de generación.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | GPQA-Diamond | Licencia | Formato |
 |---|---|---|---|---|---|
-| Denzien/Qwen3.8-27B-W4A16-AutoRound | 6.260.690.960 (safetensors) | no disponible (probado a 65536) | 88,4 % (INT4) | apache-2.0 | safetensors compressed-tensors |
-| Qwen/Qwen3.8-27B (BF16) | 27B (denominación) | no disponible | 89,2 % | apache-2.0 | safetensors BF16 |
-| Otras cuantizaciones W4A16 del mismo base | no disponible | no disponible | no disponible | apache-2.0 (heredada) | no disponible |
+| Denzien/Qwen3.8-27B-W4A16-AutoRound | 6.260.690.960 (según safetensors) | 65.536 | 88,4 % | Apache 2.0 | safetensors (compressed-tensors, W4A16) |
+| Qwen/Qwen3.8-27B (BF16) | no disponible en la información | no disponible | 89,2 % | Apache 2.0 | safetensors (BF16) |
+| Otras cuantizaciones W4A16 de Qwen3.8-27B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita al modelo base oficial porque la información proporcionada no incluye datos de otras alternativas de la misma categoría.
+No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos de la misma categoría en la información proporcionada, por lo que la comparativa se limita al modelo base BF16.
 
 ## Limitaciones y advertencias
 
-- Solo se declara soporte de inglés; el rendimiento en castellano u otros idiomas no está verificado.
-- Riesgo de alucinación inherente al modelo base; la cuantización INT4 puede introducir degradaciones adicionales no medidas fuera de GPQA-Diamond.
-- La retención del 99,1 % se ha medido únicamente en GPQA-Diamond; no hay evidencia publicada sobre otras tareas (código, matemáticas, visión) en esta versión cuantizada.
-- Las trazas de razonamiento largas (media de 14.195 tokens por pregunta) implican costes elevados de inferencia y latencia; se recomienda `presence_penalty=0.8` para evitar bucles repetitivos.
-- El nombre "27B" del modelo base no coincide con los 6.260.690.960 parámetros declarados en safetensors; conviene verificar el tamaño real antes de dimensionar infraestructura.
-- Licencia Apache 2.0 heredada del modelo base, lo que permite uso comercial; aun así, deben revisarse las condiciones del modelo original Qwen/Qwen3.8-27B.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria independiente de los resultados declarados.
-- El calibrado se hizo en Intel XPU, aunque el checkpoint es portable a CUDA; no se documentan diferencias de precisión entre backends.
+- La cuantización INT4 puede degradar tareas no evaluadas; la retención del 99,1 % solo está verificada en GPQA-Diamond, no en generación de código, matemáticas o multimodalidad.
+- El modelo solo declara soporte de inglés; el rendimiento en castellano u otros idiomas no está documentado.
+- Riesgo de bucles repetitivos en cadenas de razonamiento largas: el autor recomienda `presence_penalty=0.8` específicamente para mitigarlo.
+- El modo thinking genera salidas muy largas (media de 14.195 tokens por pregunta), lo que incrementa coste y latencia en producción.
+- El número de parámetros reportado en safetensors (6.260.690.960) no coincide con la denominación comercial "27B" del modelo base; conviene verificar la configuración exacta antes de dimensionar el despliegue.
+- La licencia Apache 2.0 se hereda del modelo base, pero se recomienda revisar los términos del modelo original de Qwen para uso comercial.
+- El checkpoint se cuantizó en Intel XPU; aunque el formato `compressed-tensors` es portable, el autor solo verifica vLLM en XPU y CUDA, y Transformers.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad en la información disponible.
+- El repo tiene 131 descargas y 0 likes, por lo que es un artefacto de la comunidad sin validación independiente más allá de los logs incluidos.
 
 ## Enlaces
 
@@ -93,4 +95,4 @@ La comparativa se limita al modelo base oficial porque la información proporcio
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - AutoRound (Intel): https://github.com
 - EvalScope: https://github.com/modelscope/evalscope
-- Logs de evaluación: `./evals/gpqa_diamond/` dentro del repositorio
+- Logs de evaluación: `./evals/gpqa_diamond/` dentro del repositorio de Hugging Face

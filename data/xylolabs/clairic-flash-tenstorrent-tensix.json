@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/clairic-flash-Tenstorrent-Tensix",
   "created_at": "2026-12-03T04:04:41.000Z",
-  "updated_at": "2026-12-03T04:12:48.000Z",
+  "updated_at": "2026-12-04T19:42:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

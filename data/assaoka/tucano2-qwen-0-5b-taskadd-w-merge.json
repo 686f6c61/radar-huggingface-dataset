@@ -66,6 +66,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Sentiment Analysis",
+      "dataset": "ReLi-SA",
+      "metric": "Macro F1",
+      "value": 48.26
+    },
+    {
+      "task": "Emotion Classification",
+      "dataset": "BRIGHTER (ptbr)",
+      "metric": "Macro F1",
+      "value": 42.55
+    },
+    {
+      "task": "Sentiment Analysis",
+      "dataset": "Sentiments-FinBERT-PT-BR",
+      "metric": "Macro F1",
+      "value": 86.07
+    },
+    {
+      "task": "Sentiment Analysis",
+      "dataset": "Financial Phrasebank PT-BR",
+      "metric": "Macro F1",
+      "value": 80.87
+    },
+    {
+      "task": "Emotion Classification",
+      "dataset": "GoEmotions PT-BR",
+      "metric": "Macro F1",
+      "value": 24.94
+    }
+  ],
   "sources": []
 }

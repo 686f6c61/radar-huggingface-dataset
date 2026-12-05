@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google",
-      "url": "https://www.google.fr/",
-      "snippet": "Encore plus » Account Options. Connexion; Paramètres de recherche"
-    },
-    {
-      "title": "Google Traduction",
-      "url": "https://translate.google.fr/details",
-      "snippet": "Traduisez des textes instantanément avec Google Translate."
-    },
-    {
-      "title": "Google Maps",
-      "url": "https://maps.google.fr/mapfiles/home3.html",
-      "snippet": "Explore and navigate the world with Google Maps, offering directions, local business information, and street views."
-    },
-    {
-      "title": "Tendances actuelles – Google Trends",
-      "url": "https://trends.google.fr/trending",
-      "snippet": "Découvrez les tendances de recherche actuelles et récentes sur Google Trends"
-    },
-    {
-      "title": "Google Books: Find, Preview, and Read Books Online.",
-      "url": "https://books.google.fr/",
-      "snippet": "Effectuez des recherches dans l'index de livres complets le plus fourni au monde. Votre bibliothèque"
-    }
-  ]
+  "sources": []
 }

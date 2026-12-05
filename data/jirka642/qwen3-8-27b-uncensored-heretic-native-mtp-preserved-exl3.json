@@ -15,8 +15,8 @@
     "exllamav3",
     "safetensors",
     "text-generation",
-    "base_model:llmfan46/Qwen3.8-27B-Uncensored-Heretic-Native-MTP-Preserved",
-    "base_model:quantized:llmfan46/Qwen3.8-27B-Uncensored-Heretic-Native-MTP-Preserved",
+    "base_model:llmfan46/Qwen3.8-27B-Uncensored-Heretic-Native-MTP-Preserved-v1",
+    "base_model:quantized:llmfan46/Qwen3.8-27B-Uncensored-Heretic-Native-MTP-Preserved-v1",
     "region:us"
   ],
   "likes": 0,

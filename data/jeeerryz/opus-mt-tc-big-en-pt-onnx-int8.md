@@ -2,97 +2,94 @@
 
 ## Resumen
 
-`JeeerryZ/opus-mt-tc-big-en-pt-onnx-int8` es una conversion al formato ONNX con pesos almacenados en 8 bits del modelo de traduccion automatica `Helsinki-NLP/opus-mt-tc-big-en-pt`, desarrollado originalmente por el grupo Language Technology Research Group de la Universidad de Helsinki dentro del proyecto OPUS-MT. La conversion la firma el usuario JeeerryZ y no esta afiliada ni respaldada por los autores originales. El modelo traduce de ingles a portugues, con control explicito del registro dialectal mediante los prefijos `>>pob<<` (portugues de Brasil) y `>>por<<` (portugues europeo).
+Este repositorio contiene una conversion a ONNX con pesos almacenados en 8 bits del modelo de traduccion automatica `Helsinki-NLP/opus-mt-tc-big-en-pt`, desarrollado originalmente por el grupo Language Technology Research Group de la Universidad de Helsinki dentro del proyecto OPUS-MT. El modelo traduce de ingles a portugues y permite seleccionar la variante brasileña o europea mediante un token de control al inicio de la frase. La conversion la firma el usuario JeeerryZ y no esta afiliada ni respaldada por los autores originales.
 
-La relevancia de esta version concreta no esta en la calidad de traduccion, que hereda del modelo base Marian, sino en el empaquetado: exporta el encoder y un decoder sin cache de clave/valor a ONNX, almacena los pesos en int8 con una escala por canal y los restaura a float32 dentro del grafo, de modo que el calculo sigue siendo float32. El repositorio ocupa aproximadamente 0,2 GB, lo que lo hace apto para despliegue en entornos con recursos limitados o en CPU.
+El interes practico de esta version radica en el formato: los pesos se almacenan en 8 bits (una escala por canal) y se restauran a float32 dentro del grafo, de modo que el calculo sigue siendo en float32 pero el repositorio ocupa solo 0,3 GB. Ademas, el decoder exportado no utiliza cache de clave/valor: calcula los logits de una unica posicion indicada por una entrada extra `pos`, lo que encaja con pipelines de decodificacion gestionados externamente.
 
-La model card reporta una perdida de calidad marginal frente al modelo en float32: sobre una muestra de 200 segmentos del conjunto WMT24++ `en-pt_BR`, el chrF con pesos de 8 bits se mantiene dentro de 0,1 puntos del original (greedy 54,86 frente a 54,85; beam 4 58,23 frente a 58,33). No se dispone de informacion sobre el numero de parametros ni sobre la longitud de contexto en la informacion proporcionada.
+La arquitectura subyacente es Marian, la habitual en la familia OPUS-MT, con licencia CC-BY 4.0. El paquete incluye opcionalmente un modelo de puntuacion y truecasing en ingles para preprocesar transcripciones de voz sin puntuar antes de la traduccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Marian), exportado a ONNX |
+| Arquitectura | Marian (transformer encoder-decoder) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pesos almacenados en int8 (una escala por canal), restaurados a float32 en el grafo |
-| Idiomas soportados | Ingles (en) y portugues (pt), con control de variante `>>pob<<` / `>>por<<` |
-| Licencia | CC-BY 4.0 |
-| Formato de pesos | ONNX (`encoder_model.onnx`, `decoder_corte.onnx`, pesos en `onnx/pesos.bin`) |
+| Tipos de cuantizacion | Pesos almacenados en int8 (una escala por canal), restaurados a float32 en el grafo; computo en float32 |
+| Idiomas soportados | Ingles (en) como origen; portugues (pt) como destino, con variantes `>>pob<<` (brasileño) y `>>por<<` (europeo) |
+| Licencia | CC-BY 4.0 (el modelo de puntuacion incluido usa Apache 2.0) |
+| Formato de pesos | ONNX (`encoder_model.onnx`, `decoder_corte.onnx`) y pesos en `onnx/pesos.bin`; el puntuador en `pontuador/pesos.bin` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Marian, la arquitectura de traduccion automatica neuronal de tipo transformer encoder-decoder desarrollada por la Universidad de Helsinki para el proyecto OPUS-MT. El sufijo `tc-big` indica que pertenece a la familia de modelos grandes del Tatoeba Translation Challenge, entrenados sobre datos paralelos agregados del ecosistema OPUS. No se dispone en la informacion proporcionada del numero de tokens de entrenamiento, de la composicion exacta del dataset ni de si se aplicaron tecnicas de RLHF o DPO (no habituales en este tipo de modelos de traduccion).
+El modelo base es un transformer encoder-decoder de la familia Marian, entrenado por el proyecto OPUS-MT de la Universidad de Helsinki sobre corpus paralelos de OPUS, en el marco del Tatoeba Translation Challenge. Esta version no reentrena el modelo: solo cambia el formato de exportacion. El encoder se exporta a ONNX de forma convencional; el decoder se exporta sin cache de clave/valor y expone una entrada adicional `pos` que selecciona la posicion a decodificar, devolviendo `logits_t` y, como salida auxiliar, la atencion cruzada de la cuarta capa del decoder en esa posicion (`atencao_t4`), util para alineamiento a nivel de palabra.
 
-La innovacion tecnica de esta version es el empaquetado para inferencia. El decoder exportado no mantiene cache de clave/valor: en su lugar recibe una entrada adicional `pos` y calcula los logits de una unica posicion (salida `logits_t`), devolviendo ademas la atencion cruzada de la cuarta capa del decoder en esa posicion (salida `atencao_t4`), lo que resulta util para alineamiento a nivel de palabra. La tabla de embeddings compartida se almacena una sola vez y se escala por token. En DirectML es necesario fijar las dimensiones libres (`batch_size`, `encoder_sequence_length`, `decoder_sequence_length`) al crear la sesion.
+La cuantizacion aplicada es de almacenamiento, no de computo: los pesos se guardan en 8 bits con una escala por canal, la tabla de embeddings compartida se almacena una sola vez escalada por token, y todo se restaura a float32 dentro del grafo. Segun el autor, en una muestra de 200 segmentos del conjunto WMT24++ `en-pt_BR`, el chrF con pesos de 8 bits se mantiene a menos de 0,1 del float32: 54,86 frente a 54,85 en decodificacion greedy y 58,23 frente a 58,33 con beam de tamano 4. No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Traduccion automatica de texto de ingles a portugues.
-- Seleccion de variante dialectal mediante prefijos en la frase de origen: `>>pob<<` para portugues de Brasil y `>>por<<` para portugues europeo.
-- Inferencia en formato ONNX, ejecutable con ONNX Runtime en CPU y GPU, incluido el proveedor DirectML en Windows.
-- Extraccion de atencion cruzada de la cuarta capa del decoder para alineamiento de palabras entre origen y destino.
-- Decodificacion greedy y con beam search (la model card reporta resultados con beam 4).
-- No soporta tool calling, agentes, razonamiento multi-paso, vision ni audio: es un modelo de traduccion puro.
-- Capacidad multilingue limitada al par en-pt; no cubre otras direcciones.
+- Traduccion de texto de ingles a portugues, con seleccion explicita de portugues brasileño (`>>pob<<`) o europeo (`>>por<<`).
+- Decodificacion greedy y beam search (el autor reporta resultados con beam 4).
+- Extraccion de atencion cruzada de la capa 4 del decoder por posicion, aprovechable para alineamiento de palabras entre origen y destino.
+- Preprocesado opcional de puntuacion, capitalizacion y segmentacion de frases en ingles mediante el modelo incluido en `pontuador/`, pensado para transcripciones de voz sin puntuar.
+- No soporta tool calling, agentes, vision, audio ni modo de razonamiento; es un modelo puramente de traduccion.
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica de ingles a portugues en pipelines de CI/CD: el modelo puede invocarse como paso de un proceso automatizado de localizacion, con la variante dialectal fijada por configuracion (`>>pob<<` o `>>por<<`) segun el mercado objetivo.
-- Localizacion de interfaces y cadenas de producto: al ocupar unos 0,2 GB y ejecutarse en ONNX Runtime, puede desplegarse en el mismo servidor de aplicaciones o incluso en entornos de escritorio sin GPU dedicada.
-- Traduccion por lotes de catalogos y contenidos de comercio electronico: el encoder ONNX acepta lotes (`batch_size` configurable) y el decoder sin cache permite controlar el bucle de generacion token a token desde el codigo de la aplicacion.
-- Alineamiento de palabras para memorias de traduccion y glosarios: la salida `atencao_t4` de la cuarta capa del decoder permite derivar correspondencias entre terminos origen y destino, util para construir glosarios bilingues o validar terminologia.
-- Traduccion en el navegador o en el borde (edge): el formato ONNX con pesos int8 y el reducido tamano del repositorio permiten ejecutar el modelo con ONNX Runtime Web o en dispositivos con recursos limitados.
-- Prototipado e investigacion en traduccion automatica: sirve como linea base reproducible en float32-equivalente para experimentos de decodificacion, comparacion de estrategias de cuantizacion o evaluacion de alineamiento.
-- Servicio de traduccion de bajo coste en CPU: para volumenes moderados de texto, la inferencia en CPU con ONNX Runtime evita el coste de GPU manteniendo una calidad chrF cercana a la del modelo original.
+- Traduccion de documentacion tecnica en ingles a portugues: el modelo admite frases largas y permite elegir la variante regional con el token de control, lo que resulta util para mantener coherencia terminologica en manuales dirigidos a Brasil o Portugal.
+- Localizacion de interfaces y cadenas de producto: al ser un modelo pequeno (repositorio de 0,3 GB) y en ONNX, puede ejecutarse en el mismo servicio que gestiona la aplicacion sin depender de APIs externas.
+- Subtitulado y transcripcion de reuniones: combinando el puntuador incluido con el traductor se puede pasar de una transcripcion en ingles sin puntuar a subtitulos en portugues con frases delimitadas y mayusculas correctas.
+- Alineamiento de palabras para memorias de traduccion: la salida `atencao_t4` permite construir correspondencias palabra a palabra entre original y traduccion, utiles para herramientas de traduccion asistida o para auditoria de calidad.
+- Despliegue en entornos con recursos limitados: al almacenar los pesos en 8 bits y restaurarlos a float32 en el grafo, el consumo de disco y memoria de carga se reduce sin cambiar el tipo de computo, lo que facilita su inclusion en contenedores ligeros o dispositivos edge.
+- Traduccion por lotes en pipelines de datos: el decoder sin cache de clave/valor esta pensado para que un orquestador externo gestione la decodificacion paso a paso, lo que encaja con procesamiento masivo de corpus en servidores con ONNX Runtime.
 
 ## Benchmarks y rendimiento
 
-La model card unicamente reporta la comparacion entre pesos de 8 bits y float32 sobre una muestra de 200 segmentos del conjunto WMT24++ `en-pt_BR`, medida con chrF:
+Los unicos datos publicados en la informacion disponible son las metricas chrF del autor sobre una muestra de 200 segmentos de WMT24++ `en-pt_BR`, comparando pesos de 8 bits frente a float32:
 
-| Configuracion | chrF int8 | chrF float32 |
+| Metrica | 8 bits | Float32 |
 |---|---|---|
-| Greedy | 54,86 | 54,85 |
-| Beam 4 | 58,23 | 58,33 |
+| chrF, greedy | 54,86 | 54,85 |
+| chrF, beam 4 | 58,23 | 58,33 |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) ni comparaciones con otros sistemas de traduccion.
+No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K ni otras tareas estandar, que ademas no aplican a un modelo de traduccion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; el repositorio completo ocupa aproximadamente 0,2 GB, por lo que la huella en memoria es reducida y cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con soporte de ONNX Runtime (CUDA o DirectML); no se requiere hardware de gama alta.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna, e incluso en CPU.
-- Opciones de despliegue: ONNX Runtime (CPU, CUDA, DirectML), con sesiones configurando explicitamente `batch_size`, `encoder_sequence_length` y `decoder_sequence_length` cuando se use DirectML. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este formato y arquitectura.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible con precision; el repositorio completo ocupa 0,3 GB, por lo que la carga en memoria es muy inferior a la de un transformer grande.
+- GPU recomendadas: cualquier GPU compatible con ONNX Runtime, incluidas GTX 1060, RTX 3060 o superiores; tambien funciona en CPU.
+- Cabe holgadamente en GPU de consumo: el cuello de botella es el coste de decodificacion, no la memoria.
+- Opciones de despliegue: ONNX Runtime (CPU o GPU), con atencion especial a DirectML, donde el autor indica que deben fijarse las dimensiones libres `batch_size`, `encoder_sequence_length` y `decoder_sequence_length` al crear la sesion.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| JeeerryZ/opus-mt-tc-big-en-pt-onnx-int8 | no disponible | no disponible | ONNX int8 | CC-BY 4.0 | Version cuantizada del modelo Helsinki-NLP |
-| Helsinki-NLP/opus-mt-tc-big-en-pt | no disponible | no disponible | safetensors / PyTorch | CC-BY 4.0 | Modelo base original, referencia de calidad float32 |
-| Otros modelos OPUS-MT en-pt de la familia tc | no disponible | no disponible | varios | CC-BY 4.0 | Variantes de tamano y dominio del mismo proyecto |
+| JeeerryZ/opus-mt-tc-big-en-pt-onnx-int8 | no disponible | no disponible | CC-BY 4.0 | ONNX int8 almacenado | Version cuantizada del OPUS-MT big en-pt, con salida de atencion para alineamiento |
+| Helsinki-NLP/opus-mt-tc-big-en-pt | no disponible | no disponible | CC-BY 4.0 | safetensors/PyTorch | Modelo original del que deriva esta conversion; mismos pesos en float32 |
+| Otros modelos OPUS-MT en-pt de la familia tc | no disponible | no disponible | CC-BY 4.0 | safetensors/PyTorch | Variantes de menor tamano dentro del mismo proyecto; rendimiento comparativo no disponible |
 
-No se dispone en la informacion proporcionada de datos suficientes para comparar con alternativas de otros proyectos (por ejemplo, NLLB o M2M-100) en parametros, contexto o rendimiento.
+No se dispone de datos de rendimiento de las alternativas en la informacion proporcionada, por lo que la comparacion cuantitativa queda limitada a la equivalencia declarada por el autor entre la version de 8 bits y el float32.
 
 ## Limitaciones y advertencias
 
-- Solo traduce ingles a portugues; no cubre la direccion inversa ni otros pares de idiomas.
-- Es una conversion no oficial: el repositorio no esta afiliado ni respaldado por los autores originales del modelo, por lo que la responsabilidad sobre el empaquetado recae en el autor de la conversion.
-- El decoder exportado no mantiene cache de clave/valor, lo que implica recalcular estados en cada paso y puede penalizar el throughput en secuencias largas frente a implementaciones con cache.
-- En DirectML es obligatorio fijar las dimensiones libres al crear la sesion; de lo contrario la inferencia puede fallar o comportarse de forma inesperada.
-- La cuantizacion int8 introduce una degradacion minima pero medible (hasta 0,1 puntos de chrF en la muestra evaluada); en dominios muy especializados la diferencia podria ser mayor y no esta evaluada.
-- Riesgo de alucinacion y de traducciones fluidas pero incorrectas en terminologia especializada, comun en modelos de traduccion neuronales; se recomienda validacion humana en contenidos criticos.
-- Sesgos conocidos: no se documentan en la informacion disponible; los sesgos del corpus OPUS subyacente se heredan del modelo base.
-- Licencia CC-BY 4.0: permite uso comercial con atribucion; es necesario citar el trabajo original (OPUS-MT y Tatoeba Translation Challenge) segun indica la model card.
-- El modelo fue creado y actualizado en noviembre de 2026 segun los metadatos del repositorio; no hay historial de mantenimiento ni garantias de soporte.
+- Solo traduce de ingles a portugues; no es un modelo multilingue ni bidireccional.
+- La licencia CC-BY 4.0 exige atribucion a los autores originales del proyecto OPUS-MT; el modelo de puntuacion incluido usa Apache 2.0 y queda fuera de esa licencia.
+- El repositorio no esta afiliado ni respaldado por la Universidad de Helsinki; la responsabilidad de la conversion recae en el autor del repositorio.
+- La cuantizacion de 8 bits es solo de almacenamiento: no reduce el coste de computo, solo el tamano en disco y la memoria de carga.
+- El decoder sin cache de clave/valor obliga a recalcular o gestionar externamente el estado en cada paso, lo que puede penalizar el throughput si no se implementa bien.
+- En DirectML es necesario fijar las dimensiones libres al crear la sesion; de lo contrario pueden producirse errores en tiempo de ejecucion.
+- No hay informacion publicada sobre sesgos, tasa de alucinacion ni comportamiento en dominios especializados; como todo sistema de traduccion neuronal, puede producir omisiones o traducciones incorrectas en textos tecnicos o ambiguos.
+- La fecha de creacion del repositorio indicada en la informacion (2026-11-25) resulta anomala y conviene verificarla antes de citarla.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/JeeerryZ/opus-mt-tc-big-en-pt-onnx-int8
+- Repositorio en Hugging Face: https://huggingface.co/JeeerryZ/opus-mt-tc-big-en-pt-onnx-int8
 - Modelo base: https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-pt
 - Proyecto OPUS-MT: https://github.com/Helsinki-NLP/Opus-MT
 - Licencia CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/
-- Paper OPUS-MT: https://aclanthology.org/2020.eamt-1.61/
-- Paper Tatoeba Translation Challenge: https://aclanthology.org/2020.wmt-1.139/
+- Modelo de puntuacion original: https://huggingface.co/1-800-BAD-CODE/punctuation_fullstop_truecase_english
+- Articulo OPUS-MT: https://aclanthology.org/2020.eamt-1.61/
+- Articulo Tatoeba Translation Challenge: https://aclanthology.org/2020.wmt-1.139/

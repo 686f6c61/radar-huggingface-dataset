@@ -2,95 +2,118 @@
 
 ## Resumen
 
-Nightmedia/Qwen3.5-9B-Brainwaves-Coder-Flash-OneJev1.6 es un modelo de lenguaje de 9.000 millones de parametros publicado por el usuario nightmedia en Hugging Face, construido mediante fusion (merge) de tres modelos base: OmniJev/OneJev1.6-9B, Jackrong/Qwopus3-5-9B-Coder-Flash y nightmedia/Qwen3.5-9B-Brainwaves. La ficha de Hugging Face lo presenta como un modelo experimental orientado a generacion de codigo, razonamiento con cadena de pensamiento larga, escritura creativa y narracion, con soporte declarado de contexto de hasta 1 millon de tokens (y 256k en configuraciones intermedias) y capacidades multimodales de imagen-texto a texto.
+Qwen3.5-9B-Brainwaves-Coder-Flash-OneJev1.6 es un modelo de lenguaje experimental publicado por el usuario nightmedia en Hugging Face, resultado de la fusión mediante mergekit de tres modelos derivados de la familia Qwen3.5: nightmedia/Qwen3.5-9B-Brainwaves, Jackrong/Qwopus3-5-9B-Coder-Flash y OmniJev/OneJev1.6-9B. El objetivo declarado es combinar las capacidades de razonamiento y escritura creativa de Brainwaves con la especialización en código de Coder-Flash y el perfil conversacional de OneJev1.6, todo ello sobre una base de 9.653.104.368 parámetros en precisión bf16.
 
-El modelo se distribuye bajo licencia Apache 2.0 y soporta cuatro idiomas: ingles, chino, japones y espanol. Incorpora tecnicas de decodificacion especulativa y multi-token prediction, ademas de estar etiquetado como compatible con endpoints. El acceso esta restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
+El modelo se presenta con pipeline image-text-to-text, lo que sugiere capacidades multimodales heredadas de la arquitectura Qwen3.5, aunque la model card no detalla explícitamente el funcionamiento de la torre de visión. Incorpora etiquetas think para razonamiento con cadena de pensamiento larga (long-cot), soporte declarado de contexto de hasta 1M tokens (con 256k mencionado como alternativa), y técnicas de decodificación especulativa mediante multi-token prediction (MTP). La licencia es Apache 2.0.
 
-Se trata de un modelo de nicho, con cero descargas y cero likes en el momento de la consulta, lo que sugiere que se trata de una publicacion reciente y de caracter experimental. La informacion tecnica detallada (arquitectura exacta, datos de entrenamiento, benchmarks) no esta disponible en la ficha proporcionada, por lo que esta ficha se limita a lo declarado en los metadatos y etiquetas del repositorio.
+Es relevante ahora porque ejemplifica la práctica emergente de los merges comunitarios de modelos abiertos: un solo checkpoint que agrega capacidades dispares (código, matemáticas, escritura de ficción, roleplay) sin reentrenamiento desde cero, y que incluye en su propia model card una evaluación comparativa de cuantizaciones (bf16, mxfp8, q8-hi, q6-hi, oQ6e-mtp, mxfp4) con perplejidad, memoria pico y throughput. Con solo 151 descargas y 0 likes en el momento de la consulta, debe considerarse un artefacto de investigación más que un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5, segun tags; detalles no disponibles) |
-| Parametros totales | 9B (segun nombre del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | hasta 1M tokens (declarado en tags); 256k en configuracion intermedia |
-| Tipos de cuantizacion | bf16 (declarado); no se especifican otras |
+| Arquitectura | Transformer derivado de Qwen3.5 (familia qwen3_5), multimodal image-text-to-text; fusión con mergekit |
+| Parametros totales | 9.653.104.368 (9,65 B) |
+| Parametros activos | no disponible (no se declara como MoE) |
+| Longitud de contexto | 1M tokens (declarado en tags); 256k también mencionado |
+| Tipos de cuantizacion | bf16, mxfp8, q8-hi, q6-hi, oQ6e-mtp, mxfp4 (evaluadas en la model card) |
 | Idiomas soportados | en, zh, ja, es |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers); no se confirma GGUF |
-| Pipeline | image-text-to-text |
-| Acceso | Restringido (gated) |
-| Modelos base | OmniJev/OneJev1.6-9B, Jackrong/Qwopus3-5-9B-Coder-Flash, nightmedia/Qwen3.5-9B-Brainwaves |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de que se trata de una variante de Qwen3.5 (tag `qwen3_5`) de 9B parametros y que el modelo resultante se ha obtenido mediante mergekit, fusionando tres modelos base. Los tags indican tecnicas de multi-token prediction y decodificacion especulativa, asi como un modo de razonamiento con cadena de pensamiento larga (long-cot). No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
+El modelo es una fusión (merge) de tres checkpoints, no un entrenamiento desde cero. Los componentes base son nightmedia/Qwen3.5-9B-Brainwaves (orientado a razonamiento y escritura creativa), Jackrong/Qwopus3-5-9B-Coder-Flash (especializado en código, con etiquetas que aluden a destilación de Claude) y OmniJev/OneJev1.6-9B (perfil conversacional). La técnica de fusión es mergekit, sin que la model card especifique el método exacto (SLERP, TIES, DARE, etc.) ni los pesos relativos de cada componente. La arquitectura subyacente es la de Qwen3.5 en variante de 9B, con pipeline multimodal image-text-to-text.
 
-El pipeline declarado es image-text-to-text, lo que sugiere capacidades multimodales de entrada de imagen y texto, aunque no se detalla el codificador visual ni el esquema de alineacion. Tampoco se dispone de informacion sobre el proceso de merge (metodo, pesos de interpolacion, capas afectadas) ni sobre posibles etapas de destilacion, aunque el tag `distillation` aparece en el repositorio.
+No se proporcionan datos sobre el número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF o DPO en ninguna de las etapas. Las innovaciones técnicas declaradas se limitan a las heredadas de la familia base: razonamiento con cadena de pensamiento larga (etiquetas think), decodificación especulativa mediante multi-token prediction (variante oQ6e-mtp) y soporte de contexto extendido. La model card incluye evaluaciones de cuantización que muestran que mxfp8 y q8-hi preservan la perplejidad del bf16 (4,098 y 4,106 frente a 4,096), mientras que mxfp4 degrada ligeramente (4,327).
 
 ## Capacidades
 
-- Generacion de texto conversacional y multilingue (en, zh, ja, es).
-- Razonamiento con cadena de pensamiento larga (long-cot) y modo de razonamiento declarado.
-- Generacion de codigo, con enfasis en el componente Coder-Flash del merge.
-- Matematicas y STEM (tags `math`, `stem`).
-- Capacidades multimodales de imagen-texto a texto (pipeline declarado).
-- Escritura creativa: narracion, generacion de tramas, sub-tramas, ficcion, continuacion de escenas, ciencia ficcion y todos los generos.
-- Roleplaying y escritura vivida (tags `roleplaying`, `vivid writing`).
-- Multi-token prediction y decodificacion especulativa.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- No se confirma soporte explicito de tool calling ni de agentes multi-paso en la informacion disponible.
+- Generación de texto conversacional multi-turno en inglés, chino, japonés y español.
+- Razonamiento con cadena de pensamiento larga (long-cot) mediante etiquetas think.
+- Generación y asistencia de código, heredada del componente Coder-Flash.
+- Matemáticas y razonamiento STEM (GSM8K reportado en 96,3% en la variante oQ6e-mtp).
+- Procesamiento image-text-to-text según el pipeline declarado, aunque sin detalle de la torre visual.
+- Escritura creativa: generación de ficción, tramas, subtramas, continuación de escenas, storytelling y roleplay.
+- Decodificación especulativa con multi-token prediction para acelerar la inferencia.
+- Soporte declarado de contexto largo (hasta 1M tokens).
+- Soporte de tool calling y function calling: no disponible (no se menciona en la model card).
 
 ## Casos de uso
 
-- Generacion de codigo asistida: el componente Coder-Flash del merge y el contexto declarado de hasta 1M tokens permiten trabajar con repositorios completos o archivos largos en una sola pasada, util para refactorizacion y revision de codigo.
-- Razonamiento matematico y STEM: el modo long-cot permite abordar problemas de varios pasos con trazas de razonamiento explicitas, adecuado para tutoria o verificacion de soluciones.
-- Escritura creativa y narrativa: los tags de generacion de tramas, sub-tramas y continuacion de escenas lo orientan a asistencia en ficcion, guiones y narrativa interactiva.
-- Roleplaying y novelas interactivas: la combinacion de contexto largo y escritura vivida permite mantener personajes y arcos narrativos coherentes en sesiones extensas.
-- Analisis de documentos e imagenes: el pipeline image-text-to-text posibilita tareas de descripcion, extraccion y pregunta-respuesta sobre imagenes acompanadas de texto.
-- Atencion al cliente multilingue: el soporte de en, zh, ja y es permite desplegar un asistente conversacional en esos cuatro idiomas con contexto largo para historiales de conversacion.
-- Prototipado de investigacion: al ser un merge experimental con licencia Apache 2.0, sirve para experimentar con tecnicas de fusion, decodificacion especulativa y multi-token prediction.
+- Asistencia de código en editor: el componente Coder-Flash permite autocompletado y generación de funciones en pipelines de desarrollo, con HumanEval reportado en 79,3% en la variante cuantizada oQ6e-mtp.
+- Resolución de problemas matemáticos paso a paso: el modo long-cot con etiquetas think y el 96,3% en GSM8K lo hacen adecuado para tutoría y verificación de cálculos en entornos educativos.
+- Escritura de ficción y generación de tramas: las etiquetas de creative writing, plot generation y scene continue indican un ajuste específico para narración, útil en herramientas de autor o generación de guiones.
+- Roleplay y narrativa interactiva: el perfil conversacional de OneJev1.6 y el soporte multilingüe permiten construir experiencias de juego de rol textual con continuidad de contexto.
+- Análisis de documentos largos: el contexto declarado de hasta 1M tokens permite procesar informes, libros o bases de código extensas en una sola pasada, aunque conviene validar el rendimiento real en esa longitud.
+- Investigación sobre fusiones de modelos: sirve como caso de estudio reproducible para estudiar cómo interactúan capacidades de código, matemáticas y escritura creativa al combinarse mediante mergekit.
+- Evaluación comparativa de cuantizaciones: la model card ofrece datos de perplejidad, memoria y throughput para seis formatos, útil para decidir el formato de despliegue en hardware limitado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados reportados en la model card para la variante oQ6e-mtp (salvo donde se indique):
+
+| Benchmark | Resultado |
+|---|---|
+| ARC_Challenge (sample 300/1172) | 97,0% |
+| Winogrande (sample 300/1267) | 85,7% |
+| HumanEval (full 164) | 79,3% |
+| TruthfulQA (full 817) | 78,0% |
+| BBQ (full 10864) | 96,7% |
+| SafetyBench (full 11435) | 86,8% |
+| GSM8K (full 1319) | 96,3% |
+| GSM8K (mxfp8, tabla brainwaves) | 90,52% |
+
+Comparativa de cuantizaciones del modelo fusionado (perplejidad, memoria pico, throughput):
+
+| Cuantización | Perplejidad | Memoria pico | Tokens/s |
+|---|---|---|---|
+| bf16 | 4,096 ± 0,026 | 24,69 GB | 878 |
+| mxfp8 | 4,106 ± 0,026 | 16,02 GB | 724 |
+| q8-hi | 4,098 ± 0,026 | 16,86 GB | 730 |
+| q6-hi | 4,101 ± 0,026 | 14,62 GB | 718 |
+| oQ6e-mtp | 4,101 ± 0,026 | 14,29 GB | 710 |
+| mxfp4 | 4,327 ± 0,028 | 11,55 GB | 727 |
+
+La model card también aporta resultados del componente Brainwaves por separado y del baseline Qwen3.5-9B Instruct, que muestran mejoras en ARC, ARC/e, HellaSwag, OpenBookQA y Winogrande respecto a la base. No se han publicado comparaciones con otros modelos de la misma categoría en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bf16: aproximadamente 18 GB solo para pesos (9B x 2 bytes), mas overhead de activaciones y cache KV; en la practica se recomienda 24 GB o mas para contexto moderado.
-- El contexto declarado de hasta 1M tokens implica un consumo de cache KV muy elevado; para contextos largos se requiere hardware con gran memoria (A100 80GB, H100 80GB) o tecnicas de atencion eficiente no confirmadas.
-- GPU consumer: en bf16 cabe ajustadamente en RTX 4090 (24 GB) para contextos cortos; en cuantizaciones de 8 o 4 bits (no confirmadas para este modelo) podria caber en GPUs de 16 GB o menos.
-- Opciones de despliegue: transformers (libreria declarada); vLLM, llama.cpp, Ollama o TGI no se confirman en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 24,69 GB en bf16, 16,02 GB en mxfp8, 16,86 GB en q8-hi, 14,62 GB en q6-hi, 14,29 GB en oQ6e-mtp y 11,55 GB en mxfp4 (datos de memoria pico de la model card, presumiblemente en una GPU de referencia no especificada).
+- GPU profesionales: A100 40/80 GB, H100, L40S y similares cubren bf16 con holgura.
+- GPU de consumo: una RTX 4090 (24 GB) queda justa para bf16; en mxfp4 (11,55 GB) cabe en RTX 4080, 4070 Ti Super o incluso 4070 de 12 GB, con margen limitado.
+- Despliegue: transformers es la librería declarada; no se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Throughput reportado: 878 tokens/s en bf16 y 710-730 tokens/s en las cuantizaciones, sin especificar el hardware de medida.
+- La decodificación especulativa con multi-token prediction (variante oQ6e-mtp) está pensada para reducir latencia, aunque el throughput medido es similar al de q6-hi.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| nightmedia/Qwen3.5-9B-Brainwaves-Coder-Flash-OneJev1.6 | 9B | hasta 1M (declarado) | Apache 2.0 | Gated en Hugging Face |
-| Qwen3.5 (base, referencia) | no disponible | no disponible | no disponible | no disponible |
-| OmniJev/OneJev1.6-9B (base) | 9B | no disponible | no disponible | Hugging Face |
-| Jackrong/Qwopus3-5-9B-Coder-Flash (base) | 9B | no disponible | no disponible | Hugging Face |
+| Qwen3.5-9B-Brainwaves-Coder-Flash-OneJev1.6 | 9,65 B | 1M (declarado) | Apache 2.0 | Fusión experimental, multimodal, benchmarks propios |
+| Qwen3.5-9B-Brainwaves | ~9 B | no disponible | Apache 2.0 | Componente base; resultados inferiores en ARC y GSM8K |
+| Qwen3.5-9B Instruct (baseline) | ~9 B | no disponible | Apache 2.0 | Base oficial; ARC 0,571 y Winogrande 0,671 en mxfp8 |
+| Jackrong/Qwopus3-5-9B-Coder-Flash | ~9 B | no disponible | no disponible | Componente especializado en código |
+| OmniJev/OneJev1.6-9B | ~9 B | no disponible | no disponible | Componente conversacional |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de comparaciones con modelos de otros autores (Llama, Mistral, Gemma) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental y de nicho: cero descargas y cero likes en el momento de la consulta, sin validacion comunitaria.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso automatizado o en produccion.
-- Informacion tecnica incompleta: no se detallan arquitectura exacta, datos de entrenamiento ni proceso de merge, lo que dificulta evaluar su calidad y sesgos.
-- Riesgo de alucinacion no cuantificado: al no haber benchmarks publicados, no puede estimarse su fiabilidad en tareas criticas.
-- Contexto de 1M tokens declarado pero no verificado: el rendimiento real en contextos muy largos puede degradarse y el coste de memoria es elevado.
-- Cobertura limitada de idiomas: solo en, zh, ja y es; el espanol no esta validado con datos publicos.
-- Licencia Apache 2.0 permite uso comercial, pero el caracter experimental y la falta de garantias desaconsejan su despliegue en produccion sin evaluacion previa.
-- Posibles sesgos heredados de los modelos base y del corpus de entrenamiento, no documentados.
+- Modelo experimental: la propia model card lo etiqueta como experimental; no hay garantías de estabilidad ni de calidad en producción.
+- Procedencia de la fusión: al combinar tres checkpoints sin documentar el método ni los pesos, el comportamiento puede ser impredecible en dominios no cubiertos por los componentes.
+- Riesgo de alucinación: no se reportan evaluaciones específicas de factualidad más allá de TruthfulQA (78,0%), un valor moderado que indica margen de error.
+- Idiomas: solo se declaran en, zh, ja y es; el rendimiento en español no está cuantificado y podría ser inferior al de inglés.
+- Contexto de 1M tokens: el dato aparece en tags y no se acompaña de evaluaciones tipo needle-in-a-haystack; el rendimiento efectivo en contextos muy largos no está verificado.
+- Capacidades multimodales: el pipeline image-text-to-text se declara, pero no se documenta la torre visual ni se aportan benchmarks de visión.
+- Sesgos: no se publican análisis de sesgo más allá de BBQ (96,7%) y SafetyBench (86,8%), insuficientes para garantizar un comportamiento alineado.
+- Uso comercial: la licencia Apache 2.0 lo permite, pero la ausencia de documentación sobre los datos de entrenamiento de los componentes base impide verificar la procedencia y las obligaciones de atribución.
+- Trazabilidad: 151 descargas y 0 likes sugieren poca validación por parte de la comunidad; conviene auditar el checkpoint antes de integrarlo en sistemas críticos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nightmedia/Qwen3.5-9B-Brainwaves-Coder-Flash-OneJev1.6
-- Modelo base: https://huggingface.co/OmniJev/OneJev1.6-9B
-- Modelo base: https://huggingface.co/Jackrong/Qwopus3-5-9B-Coder-Flash
-- Modelo base: https://huggingface.co/nightmedia/Qwen3.5-9B-Brainwaves
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/nightmedia/Qwen3.5-9B-Brainwaves-Coder-Flash-OneJev1.6
+- Modelo base 1: https://huggingface.co/nightmedia/Qwen3.5-9B-Brainwaves
+- Modelo base 2: https://huggingface.co/Jackrong/Qwopus3-5-9B-Coder-Flash
+- Modelo base 3: https://huggingface.co/OmniJev/OneJev1.6-9B
+- Paper, blog o repositorio adicional: no disponible en la información proporcionada.

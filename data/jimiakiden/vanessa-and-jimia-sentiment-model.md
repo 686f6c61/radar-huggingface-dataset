@@ -2,94 +2,98 @@
 
 ## Resumen
 
-Vanessa-and-Jimia-sentiment-model es un clasificador de sentimiento binario (positivo / negativo) obtenido mediante fine-tuning de `distilbert-base-uncased`. Lo publican en Hugging Face los autores Namukwaya Vanessa y Jimia Kideni bajo el identificador `jimiakiden`, y esta pensado para tareas de analisis de sentimiento sobre texto en ingles, presumiblemente resenas de peliculas segun los ejemplos de la model card.
+Vanessa-and-Jimia-sentiment-model es un clasificador de sentimiento binario (positivo / negativo) obtenido mediante fine-tuning de `distilbert-base-uncased`. Lo desarrollan Namukwaya Vanessa y Jimia Kideni como proyecto academico, segun se desprende de la model card, y resuelve la tarea concreta de asignar una polaridad a un texto corto en ingles, principalmente resenas de peliculas.
 
-El modelo es una version destilada de BERT con 66.955.010 parametros (aproximadamente 67 millones), lo que lo situa en la categoria de modelos encoder ligeros. El repositorio ocupa 0,3 GB en formato safetensors y esta etiquetado con el pipeline `text-classification`. No se especifica la longitud de contexto, aunque por herencia de DistilBERT se espera un limite de 512 tokens, dato no confirmado en la informacion disponible.
+El modelo es una destilacion de BERT (DistilBERT) con 66.955.010 parametros totales, lo que lo situa en el rango de los 66 millones de parametros propios de la familia DistilBERT. Es, por tanto, un modelo encoder-only de proposito especifico, no un modelo generativo: su salida es una etiqueta de clasificacion, no texto libre.
 
-Su relevancia es limitada: se trata de un experimento academico con cero descargas y un solo "like" en el momento de la consulta, sin licencia declarada ni documentacion tecnica sobre el proceso de entrenamiento. Resulta util como ejemplo de fine-tuning de DistilBERT para clasificacion, pero no como componente listo para produccion sin una evaluacion adicional por parte del integrador.
+Su relevancia practica es limitada pero clara: es un ejemplo de clasificador ligero, rapido y desplegable en CPU, util para filtrar o enrutar grandes volumenes de texto antes de pasarlos a un modelo mayor. El repositorio ocupa 1,6 GB y acumula 145 descargas, con fecha de creacion en noviembre de 2026 segun los metadatos de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DistilBERT, destilado de BERT) |
+| Arquitectura | Transformer encoder-only (DistilBERT, destilacion de BERT) |
 | Parametros totales | 66.955.010 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (por herencia de DistilBERT, habitualmente 512 tokens; no confirmado) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, cuantificable a int8/fp16 con herramientas estandar, no documentado por el autor) |
+| Longitud de contexto | no disponible en la informacion proporcionada (DistilBERT base admite 512 tokens como maximo posicional) |
+| Tipos de cuantizacion | no disponible; pesos en safetensors, compatible con cuantizacion dinamica a int8 mediante PyTorch |
 | Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `distilbert-base-uncased`, un transformer encoder de 6 capas y 66 millones de parametros obtenido por destilacion de conocimiento de BERT-base. Sobre esa base se anade una cabeza de clasificacion para dos clases (positivo / negativo), lo que explica el recuento de 66.955.010 parametros, coherente con la arquitectura de DistilBERT mas la capa densa de salida.
+La arquitectura es un transformer encoder-only de 6 capas, derivado de `distilbert-base-uncased` mediante destilacion de conocimiento desde BERT-base. El modelo original de partida tiene 66 millones de parametros y un vocabulario WordPiece de 30.522 tokens, con embedding de 768 dimensiones y 12 cabezas de atencion. Sobre esa base se ha anadido una cabeza de clasificacion para dos etiquetas (positivo / negativo).
 
-La model card indica que el fine-tuning se realizo sobre un dataset denominado "Vanessa-and-Jimia-sentiment-mode" (probablemente un typo de "model" o "dataset"), sin especificar numero de ejemplos, composicion, hiperparametros, epochs ni si hubo validacion cruzada. Tampoco se documenta el uso de RLHF, DPO ni ninguna tecnica de alineacion, algo esperable en un clasificador. No se describe ninguna innovacion tecnica adicional: es un fine-tuning convencional de un encoder preentrenado.
+El fine-tuning se realizo sobre un dataset propio denominado en la model card como "Vanessa-and-Jimia-sentiment-mode", presumiblemente resenas de peliculas en ingles, aunque la model card no detalla el numero de ejemplos, la composicion exacta ni si hubo balanceo de clases. No se documenta el uso de RLHF, DPO ni tecnicas de alineacion, algo esperable en un clasificador de este tipo. Tampoco se especifican hiperparametros de entrenamiento (learning rate, epochs, batch size) ni la semilla utilizada.
 
 ## Capacidades
 
-- Clasificacion de texto binaria: asigna una etiqueta de sentimiento positivo o negativo a una frase o documento corto en ingles.
-- Analisis de sentimiento sobre resenas: los ejemplos de la model card son resenas de peliculas ("This movie was a masterpiece, I cried at the end." frente a "Two hours of my life I will never get back.").
-- Procesamiento de texto en ingles exclusivamente, segun el campo `language: en`.
-- No soporta tool calling ni function calling: es un modelo encoder de clasificacion, no generativo.
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de modo "thinking", vision ni audio.
-- Capacidad multilingue: no disponible; solo se declara ingles.
+- Clasificacion de sentimiento binaria: asigna una de dos etiquetas (positivo o negativo) a un texto corto en ingles.
+- Procesamiento de resenas y opiniones: el caso de uso declarado son resenas de peliculas.
+- Inferencia rapida en CPU: al tratarse de un modelo de 66 millones de parametros, el coste computacional por inferencia es bajo.
+- Compatible con la pipeline `text-classification` de Hugging Face Transformers.
+- No soporta generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No dispone de tool calling ni function calling.
+- No esta disenado para razonamiento multi-paso ni para uso como agente.
+- Capacidad multilingue: limitada al ingles; no se documenta soporte de otros idiomas.
 
 ## Casos de uso
 
-- Moderacion de resenas de productos o peliculas: el modelo puede etiquetar automaticamente resenas como positivas o negativas para priorizar respuestas o detectar insatisfaccion, aprovechando su naturaleza de clasificador binario y su bajo coste computacional.
-- Enrutamiento de tickets de soporte: clasificar el tono de un mensaje entrante en ingles para derivar a un agente humano o a un flujo automatizado segun la polaridad detectada.
-- Analisis de sentimiento en redes sociales: procesar comentarios cortos en ingles y agregar la polaridad por periodo o por campana, con un encoder ligero que permite alto throughput en CPU.
-- Etiquetado de datasets para entrenamiento: usar el modelo como anotador debil de grandes volumenes de texto en ingles antes de una revision humana, dado su reducido tamano (67 M de parametros).
-- Monitorizacion de reputacion de marca: extraer la tendencia de sentimiento de menciones publicas en ingles y generar alertas cuando la proporcion de negativos supere un umbral.
-- Filtrado previo en pipelines de analisis: descartar o separar resenas negativas antes de un analisis mas profundo con un modelo generativo, reduciendo coste y latencia.
-- Proyecto educativo o baseline: servir como referencia para comparar fine-tunings propios de DistilBERT en tareas de clasificacion binaria, dado que es un modelo pequeno y reproducible.
+- Filtrado de resenas en plataformas de contenido: el modelo puede etiquetar en lote resenas de peliculas o series como positivas o negativas para construir rankings, medias ponderadas o sistemas de moderacion. Su tamano reducido permite procesar miles de textos por minuto en CPU.
+- Enrutamiento previo en pipelines de NLP: usar el clasificador como primera etapa para separar comentarios positivos de negativos y dirigir solo los negativos a un modelo mayor de analisis de causa raiz o a un agente de atencion al cliente.
+- Monitorizacion de reputacion de marca: analisis de menciones y comentarios en redes o foros en ingles para calcular un indice de sentimiento agregado por producto o campana.
+- Etiquetado asistido para anotacion humana: pre-etiquetar grandes volumenes de resenas y que los anotadores solo revisen los casos dudosos, reduciendo el coste de construccion de datasets.
+- Analisis de encuestas de satisfaccion (NPS): clasificar respuestas abiertas cortas en ingles como promotoras o detractoras para complementar la puntuacion numerica.
+- Experimentacion academica y docencia: servir de linea base ligera en trabajos de analisis de sentimiento o como ejemplo de fine-tuning de DistilBERT en cursos de NLP.
+- Clasificacion en dispositivos con recursos limitados: al caber en pocos cientos de MB en fp32 y menos de 100 MB en int8, puede ejecutarse en entornos edge o en contenedores pequenos sin GPU.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados por el autor en la model card son:
+Los unicos datos publicados por el autor en la model card son los del conjunto de test propio:
 
 | Metrica | Valor |
 |---|---|
-| Accuracy | 0,82 |
-| F1 | 0,97 |
+| Accuracy | 0,862 |
+| F1 | 0,8639 |
 
-No se especifica sobre que conjunto de test se calcularon, el tamano de dicho conjunto, el desglose por clase ni la matriz de confusion. La combinacion de accuracy 0,82 y F1 0,97 resulta llamativa y sugiere un posible desbalance de clases o un calculo de F1 con averaging distinto del binario; no es posible verificarlo con la informacion disponible. No se han publicado resultados de benchmarks estandar (MMLU, GLUE, SST-2, etc.) en la informacion disponible.
+No se han publicado resultados en benchmarks estandar (GLUE, SST-2, MMLU, etc.) en la informacion disponible. No se dispone de comparaciones con otros modelos en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (67 M de parametros, ~268 MB de pesos) y aproximadamente 134 MB en fp16; en la practica cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU con latencia aceptable para clasificacion de frases cortas. Cualquier GPU consumer (GTX 1060, RTX 3060, RTX 4090) es mas que suficiente.
-- Cabe en GPU consumer: si, en todas las gamas actuales, incluidas GPUs integradas en el caso de lotes pequenos.
-- Opciones de despliegue: transformers (PyTorch), ONNX Runtime, Optimum, TorchScript, y exportacion a GGUF no documentada por el autor. Tambien es viable servirlo con un endpoint HTTP ligero o con Text Embeddings Inference adaptado a clasificacion.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera un throughput alto en CPU y muy alto en GPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 270 MB en fp32 (66,9 M de parametros x 4 bytes), unos 135 MB en fp16 y unos 70 MB en int8. El repositorio ocupa 1,6 GB, probablemente por incluir checkpoints intermedios del entrenamiento.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria es suficiente; no requiere GPU dedicada. Funciona correctamente en CPU.
+- Cabe en cualquier GPU de consumo: GTX 1050, RTX 2060, RTX 3060, RTX 4090, asi como en Apple Silicon y en Raspberry Pi para inferencia por lotes pequenos.
+- Opciones de despliegue: Hugging Face Transformers (pipeline `text-classification`), Optimum para exportacion a ONNX, TorchScript, y servidores de inferencia ligeros como FastAPI + Uvicorn. No es un modelo generativo, por lo que vLLM, TGI o llama.cpp no aplican directamente; si se puede servir con ONNX Runtime o con Triton.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. En la practica, un DistilBERT de este tamano suele procesar cientos de textos cortos por segundo en CPU moderna, pero es una estimacion general, no un dato medido para este modelo.
 
 ## Comparativa con modelos similares
 
+No se dispone de datos de rendimiento comparables publicados para este modelo en benchmarks estandar, por lo que la comparacion se limita a caracteristicas estructurales.
+
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Vanessa-and-Jimia-sentiment-model | 66.955.010 | no disponible | Clasificacion de sentimiento binaria (en) | no disponible | Hugging Face, 0 descargas |
-| distilbert-base-uncased-finetuned-sst-2-english | ~67 M | 512 tokens | Clasificacion de sentimiento binaria (en) | Apache 2.0 | Hugging Face, ampliamente usado |
-| cardiffnlp/twitter-roberta-base-sentiment-latest | ~125 M | 512 tokens | Clasificacion de sentimiento (3 clases, en) | MIT | Hugging Face, ampliamente usado |
-| finiteautomata/bertweet-base-sentiment-analysis | ~135 M | 128 tokens | Clasificacion de sentimiento (3 clases, en) | MIT | Hugging Face, ampliamente usado |
+| Vanessa-and-Jimia-sentiment-model | 66,9 M | no disponible (heredado de DistilBERT, 512 tokens) | Clasificacion de sentimiento binaria (en) | no disponible | Hugging Face |
+| distilbert-base-uncased-finetuned-sst-2-english | 66,9 M | 512 tokens | Clasificacion de sentimiento binaria (en) | Apache 2.0 | Hugging Face |
+| roberta-base | 125 M | 512 tokens | Base para clasificacion (en) | MIT | Hugging Face |
+| cardiffnlp/twitter-roberta-base-sentiment | 125 M | 512 tokens | Sentimiento en tres clases (en, redes sociales) | MIT | Hugging Face |
 
-La comparativa se basa en caracteristicas publicas de esos modelos; no se dispone de resultados de benchmarks del modelo de jimiakiden frente a ellos, por lo que la comparacion de rendimiento no es posible con los datos disponibles.
+La ventaja de este modelo frente a las alternativas es su tamano reducido y su entrenamiento especifico sobre resenas de peliculas; la desventaja es la ausencia de licencia declarada y la falta de evaluacion en benchmarks publicos, que impide comparar su calidad con las alternativas de referencia.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al entrenarse sobre un dataset no descrito ("Vanessa-and-Jimia-sentiment-mode"), se desconoce su composicion demografica y tematica, lo que impide evaluar sesgos.
-- Riesgo de alucinacion: no aplica en sentido estricto al ser un clasificador, pero si existe riesgo de clasificaciones erroneas o sobreconfiadas, especialmente en textos ambiguos o neutros.
-- Limitaciones de contexto e idioma: solo se declara ingles; el autor apunta en la seccion "Limitations" (incompleta, con un "TODO") que el modelo se entrena solo con resenas positivas y negativas y "struggles with neutral reviews".
-- Restricciones de licencia: no se declara licencia, lo que impide asumir permisos de uso comercial; en la practica, sin licencia explicita no se deberia usar en produccion sin contactar al autor.
-- Caveat de produccion: el repositorio tiene cero descargas y un unico "like", sin pruebas de terceros ni validacion independiente; la metrica F1 de 0,97 junto a accuracy 0,82 es inconsistente y deberia verificarse antes de cualquier uso real.
-- La model card esta incompleta (seccion de limitaciones con "TODO") y no documenta hiperparametros ni el dataset de entrenamiento, lo que dificulta la reproducibilidad.
-- Fecha de creacion y actualizacion en 2026, sin historial de versiones ni mantenimiento posterior documentado.
+- El propio autor reconoce en la model card que el modelo se entrena solo con resenas de peliculas positivas y negativas, y que probablemente tenga dificultades con resenas neutrales o mixtas (la seccion de limitaciones aparece como TODO sin completar).
+- No se ha publicado la licencia, lo que impide determinar si el uso comercial esta permitido. Antes de usarlo en produccion hay que contactar con el autor o asumir que no hay permiso explicito.
+- El modelo solo procesa ingles; textos en otros idiomas produciran predicciones sin sentido.
+- Riesgo de alucinacion no aplica en sentido estricto (no genera texto), pero si de clasificaciones erroneas y de sobreconfianza en textos fuera de dominio (por ejemplo, sarcasmo, negaciones complejas o resenas muy largas que excedan el maximo de tokens).
+- No se documenta el dataset de entrenamiento (tamano, procedencia, balance de clases), lo que impide evaluar sesgos de dominio o de composicion.
+- No se han publicado evaluaciones en benchmarks estandar, por lo que el 0,862 de accuracy solo es valido para el conjunto de test propio del autor.
+- El repositorio de 1,6 GB para un modelo de 67 millones de parametros sugiere que contiene checkpoints intermedios o artefactos de entrenamiento; conviene revisar los archivos antes de descargarlo en produccion.
+- No es adecuado para generacion, razonamiento, codigo ni tareas multilingues.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jimiakiden/Vanessa-and-Jimia-sentiment-model
 - Modelo base: https://huggingface.co/distilbert-base-uncased
-- Paper de DistilBERT (Sanh et al., 2019): https://arxiv.org/abs/1910.01108
-- Documentacion de DistilBERT en Transformers: https://huggingface.co/docs/transformers/model_doc/distilbert
+- Documentacion de DistilBERT (paper): https://arxiv.org/abs/1910.01108
+- Documentacion de la pipeline text-classification: https://huggingface.co/docs/transformers/main/en/main_classes/pipelines#transformers.TextClassificationPipeline

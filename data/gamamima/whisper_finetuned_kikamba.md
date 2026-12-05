@@ -2,90 +2,89 @@
 
 ## Resumen
 
-`gamamima/whisper_finetuned_kikamba` es un ajuste fino del modelo Whisper de OpenAI para reconocimiento automatico del habla (ASR) en kikamba (kamba), una lengua bantú hablada principalmente en Kenia. Lo publica el usuario `gamamima` en Hugging Face con licencia MIT y un total de 241.734.912 parametros, lo que corresponde a la variante Whisper Small de la familia original. El modelo se distribuye en formato safetensors y es compatible con la libreria `transformers` y con endpoints de inferencia.
+Whisper-finetuned-Kikamba es un modelo de reconocimiento automatico del habla (ASR) desarrollado por el usuario gamamima, que adapta el modelo `openai/whisper-small` para la transcripcion de audio en lengua kamba (tambien escrita kikamba), una lengua bantú hablada principalmente en Kenia. El modelo parte de los pesos de Whisper Small y se ha especializado mediante un ajuste fino con LoRA sobre un subconjunto de datos de habla kamba, tras lo cual se fusionaron los pesos del adaptador con el modelo base para permitir una inferencia directa sin capas adicionales.
 
-El modelo resuelve un problema muy concreto: la escasez de sistemas ASR funcionales para lenguas de bajos recursos. Whisper, entrenado mayoritariamente con audio de lenguas de altos recursos, rinde mal en kikamba sin ajuste; este checkpoint se ha especializado usando el subconjunto `Digital-Divide-Data/Kamba-ASR-Data-Subset-484H`, presumiblemente unas 484 horas de audio transcrito. Es relevante para investigadores y desarrolladores que trabajan en preservacion linguistica, acceso a servicios por voz en comunidades kamba o evaluacion de tecnicas de adaptacion de ASR multilingue.
+La relevancia de este modelo reside en su caracter de recurso de bajo coste computacional (241,7 millones de parametros) para una lengua de bajos recursos, un escenario donde los modelos ASR multilingues genericos suelen ofrecer un rendimiento pobre. Al estar basado en Whisper Small, mantiene la arquitectura encoder-decoder transformer del original y es compatible con la libreria `transformers` y con el pipeline de reconocimiento automatico del habla.
 
-La model card es practicamente una plantilla autogenerada sin datos tecnicos rellenados (entrenamiento, hiperparametros, evaluacion y sesgos aparecen como "More Information Needed"), por lo que gran parte de las especificaciones de esta ficha deben inferirse de la arquitectura Whisper Small y del identificador del dataset, y se marcan explicitamente como no disponibles cuando no hay confirmacion.
+El modelo se distribuye con licencia MIT y un tamano de repositorio de 1,0 GB, lo que facilita su despliegue en entornos con recursos limitados. No obstante, la informacion publicada sobre el mismo es escasa: no se detallan metricas de evaluacion, composicion exacta del dataset ni el numero de horas de audio empleadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper Small, ajustado) |
+| Arquitectura | Encoder-decoder transformer (Whisper Small) |
 | Parametros totales | 241.734.912 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | ventana de audio de 30 segundos por segmento (arquitectura Whisper); contexto textual de 448 tokens |
-| Tipos de cuantizacion | no disponible en el repositorio (pesos en safetensors, presumiblemente fp32/fp16); compatible con cuantizacion via herramientas externas |
-| Idiomas soportados | kikamba (objetivo del ajuste); el resto de idiomas de Whisper no estan garantizados tras el fine-tuning |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (Whisper Small procesa ventanas de audio de 30 segundos) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar de transformers) |
+| Idiomas soportados | kamba |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es Whisper Small: un transformer encoder-decoder con aproximadamente 244 millones de parametros, disenado originalmente por OpenAI para ASR multilingue y traduccion de voz. El encoder procesa espectrogramas Mel de 80 canales sobre ventanas de 30 segundos; el decoder genera tokens de texto condicionados por tokens de control de idioma y tarea. El ajuste fino parte de los pesos preentrenados de Whisper Small y se especializa en kikamba, lo que en la practica reorienta el decoder hacia el vocabulario y la fonetica de esa lengua.
+El modelo emplea la arquitectura de Whisper Small: un transformer encoder-decoder con atencion estandar, disenado originalmente para ASR multilingue y traduccion de voz. El encoder procesa espectrogramas mel de audio en ventanas de 30 segundos y el decoder genera la transcripcion token a token. El modelo base `openai/whisper-small` cuenta con aproximadamente 244 millones de parametros, coherente con los 241,7 millones reportados en los safetensors.
 
-El unico dato de entrenamiento confirmado es el dataset `Digital-Divide-Data/Kamba-ASR-Data-Subset-484H`, que por su nombre sugiere un subconjunto de aproximadamente 484 horas de audio kamba. No se especifican en la model card el numero de pasos, la tasa de aprendizaje, el regimen de precision (fp16/bf16), el uso de aumentacion de datos ni si hubo etapas de RLHF o DPO (no aplicables tipicamente a ASR). Tampoco se documenta si se congelaron capas del encoder o se entreno el modelo completo. Cualquier innovacion tecnica adicional (decodificacion especulativa, atencion lineal, destilacion) no esta disponible.
+El entrenamiento consistio en un ajuste fino mediante LoRA (Low-Rank Adaptation) sobre el modelo base, utilizando el dataset `Kamba-ASR-Data-Subset-484H` (referenciado tambien como `Digital-Divide-Data/Kamba-ASR-Data-Subset-484H`). Tras el entrenamiento del adaptador LoRA, los pesos se fusionaron con el modelo base para producir un checkpoint unico listo para inferencia. La model card no especifica el numero de tokens de audio, la composicion exacta del dataset, ni si se aplicaron tecnicas de aumento de datos o regularizacion adicional.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en kikamba sobre segmentos de hasta 30 segundos.
-- Manejo de audio de entrada a 16 kHz con normalizacion estandar de Whisper.
-- Generacion de marcas de tiempo a nivel de segmento (capacidad heredada de Whisper, sujeta a validacion tras el ajuste).
-- Procesamiento por lotes de audio mediante `pipeline("automatic-speech-recognition")` de transformers.
-- Compatibilidad con endpoints de inferencia de Hugging Face (`endpoints_compatible` en los tags).
-- Capacidades multilingues: solo kikamba esta validado; el resto de idiomas de Whisper puede degradarse por el ajuste fino.
-- No se documenta soporte de tool calling, agentes, vision, audio de salida ni modo "thinking"; no son capacidades propias de un modelo ASR.
+- Transcripcion de audio en lengua kamba a texto (tarea principal de ASR).
+- Reconocimiento automatico del habla mediante el pipeline `automatic-speech-recognition` de `transformers`.
+- Procesamiento de audio en ventanas de 30 segundos, herencia directa de la arquitectura Whisper.
+- Uso directo con la API `pipeline` de Hugging Face y compatible con endpoints de inferencia.
+- No se documentan capacidades de traduccion, diarizacion, tool calling ni razonamiento multi-paso.
+- Capacidad multilingue limitada al kamba segun la model card; no se confirma soporte de otras lenguas.
 
 ## Casos de uso
 
-- Transcripcion de entrevistas y testimonios orales en kikamba para proyectos de documentacion linguistica: el modelo convierte grabaciones de campo en texto editable, reduciendo el trabajo manual de transcripcion que hoy hacen hablantes nativos.
-- Subtitulado de contenido audiovisual en kikamba: integrado en un pipeline con `ffmpeg` para extraer audio a 16 kHz y el pipeline de transformers para generar subtitulos con marcas de tiempo.
-- Atencion ciudadana por voz en zonas donde el kikamba es lengua principal: transcripcion de llamadas o mensajes de voz para su enrutamiento o analisis posterior, siempre con revision humana dada la ausencia de metricas publicadas.
-- Investigacion en ASR de bajos recursos: punto de partida para experimentos de adaptacion, comparacion de estrategias de fine-tuning o evaluacion de tecnicas de aumentacion sobre lenguas bantu.
-- Preservacion digital del patrimonio oral: conversion masiva de archivos de audio historicos a corpus textual buscable, con un modelo ligero (240 M de parametros) que se ejecuta en hardware modesto.
-- Prototipado de asistentes de voz locales: al ser un modelo pequeno y con licencia MIT, puede desplegarse en estaciones de trabajo o servidores pequenos para demostraciones de dictado o busqueda por voz en kikamba.
-- Evaluacion comparativa de checkpoints Whisper ajustados: sirve como referencia dentro de estudios que miden el impacto del ajuste fino en lenguas africanas.
+- Transcripcion de reuniones y entrevistas en kamba: el modelo convierte grabaciones de audio en texto para documentacion y archivo, aprovechando su especializacion en esta lengua frente a modelos ASR genericos.
+- Subtitulado automatico de contenido audiovisual en kamba: util para television, radio o videos divulgativos dirigidos a comunidades kambaparlantes, con procesamiento por ventanas de 30 segundos.
+- Construccion de asistentes de voz localizados: el modelo sirve como componente de reconocimiento en asistentes conversacionales para kamba, al ser lo bastante pequeno (241 M de parametros) para desplegarse en servidores modestos.
+- Herramientas de accesibilidad: transcripcion en tiempo cuasi real de discursos o clases para personas con discapacidad auditiva en entornos donde se habla kamba.
+- Digitalizacion de archivos orales: conversion de grabaciones historicas o etnograficas en kamba a texto para su catalogacion y busqueda.
+- Investigacion linguistica: generacion de corpus transcritos de kamba para estudios foneticos, morfologicos o para entrenar otros modelos de procesamiento del lenguaje en esta lengua.
+- Integracion en aplicaciones moviles o de borde: su tamano reducido permite ejecucion en dispositivos con recursos limitados mediante tecnicas de cuantizacion, aunque no se documentan conversiones oficiales a GGUF u otros formatos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye WER, CER ni ninguna otra metrica de evaluacion, ni datos de comparacion con Whisper Small original u otros modelos ASR para kikamba.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB en fp32 (242 M de parametros), en torno a 0,5 GB en fp16 y menos de 0,5 GB en cuantizacion int8.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 y H100 funcionan sin problema, aunque el modelo esta sobredimensionado para estas ultimas.
-- Cabe holgadamente en GPU de consumo e incluso en CPU para inferencia por lotes de audio corto.
-- Opciones de despliegue: `transformers` con el pipeline de ASR, endpoints de Hugging Face, y conversion a otros formatos (por ejemplo ONNX o CTranslate2) mediante herramientas externas; no se documenta soporte nativo de llama.cpp u Ollama, que estan orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles; al tratarse de Whisper Small, se espera un rendimiento del orden de decenas de veces tiempo real en GPU moderna, pero no hay mediciones publicadas para este checkpoint.
+- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 1 GB para los pesos, mas memoria para activaciones y buffers de audio.
+- VRAM estimada en fp16/bf16: en torno a 0,5 GB para los pesos.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; tarjetas como RTX 3060, RTX 4060, RTX 4090, A100 o H100 son mas que suficientes.
+- Cabe en GPU de consumo: si, practicamente cualquier GPU consumer moderna e incluso en CPU para inferencia por lotes pequenos.
+- Opciones de despliegue: `transformers` con pipeline de ASR, endpoints de Hugging Face (el modelo esta marcado como compatible con endpoints), y potencialmente llama.cpp/Ollama si se generan conversiones a GGUF (no documentadas oficialmente).
+- Latencia y throughput: no disponibles en la informacion proporcionada; dependen del hardware y de la longitud del audio.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `gamamima/whisper_finetuned_kikamba` | 241,7 M | 30 s por segmento | kikamba (ajustado) | MIT | Hugging Face |
-| `openai/whisper-small` | 244 M | 30 s por segmento | ~99 idiomas (kikamba no garantizado) | MIT | Hugging Face, OpenAI |
-| `openai/whisper-base` | 74 M | 30 s por segmento | ~99 idiomas | MIT | Hugging Face, OpenAI |
-| `facebook/mms-1b-all` | ~1 B (adaptadores por idioma) | variable | >1000 idiomas | CC-BY-NC 4.0 | Hugging Face |
+| gamamima/whisper_finetuned_kikamba | 241,7 M | ventanas de 30 s | kamba | MIT | Hugging Face |
+| openai/whisper-small | ~244 M | ventanas de 30 s | multilingue (99 idiomas) | MIT | Hugging Face |
+| openai/whisper-base | ~74 M | ventanas de 30 s | multilingue | MIT | Hugging Face |
+| openai/whisper-medium | ~769 M | ventanas de 30 s | multilingue | MIT | Hugging Face |
 
-La comparacion con Whisper Small original es la mas directa: misma arquitectura y practicamente el mismo numero de parametros, pero con especializacion en kikamba. Frente a MMS de Meta, este checkpoint es mucho mas ligero y con licencia permisiva (MIT frente a CC-BY-NC), aunque MMS cubre muchas mas lenguas. No hay datos de rendimiento publicados para establecer comparaciones cuantitativas de WER.
+La comparativa se limita a la familia Whisper, dado que no se dispone de datos de rendimiento para comparar con otros modelos ASR especializados en lenguas africanas. El modelo finetuned sacrifica cobertura multilingue a cambio de especializacion en kamba, con un coste computacional identico al de Whisper Small.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de metricas de evaluacion: no se puede afirmar la calidad del modelo sin una validacion propia sobre un conjunto de test independiente.
-- Riesgo de alucinacion y de salida repetitiva: los modelos Whisper ajustados con pocos datos pueden generar texto plausible no presente en el audio, especialmente con ruido o acentos no vistos.
-- Sesgo de dominio: el dataset de entrenamiento (subconjunto de 484 horas) condiciona el rendimiento a la variedad de kikamba, calidad de microfono y condiciones acusticas presentes en el; otros dominios pueden degradarse.
-- Degradacion multilingue: el ajuste fino sobre una sola lengua puede haber erosionado la capacidad multilingue original de Whisper.
-- Ventana de audio limitada a 30 segundos por segmento; audios mas largos requieren segmentacion externa.
-- Model card incompleta: no se documentan hiperparametros, proceso de entrenamiento ni sesgos conocidos, lo que dificulta la reproducibilidad.
-- Licencia MIT permite uso comercial, pero la procedencia de los datos de audio y las condiciones de consentimiento de los hablantes no estan documentadas en la informacion disponible; conviene verificar la licencia del dataset antes de un despliegue comercial.
-- Sin descargas ni likes en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad.
+- El rendimiento puede degradarse con ruido de fondo, condiciones acusticas adversas o variantes dialectales del kamba, tal como advierte la propia model card.
+- No se han publicado metricas de evaluacion (WER, CER) que permitan cuantificar la calidad de las transcripciones.
+- Riesgo de alucinacion inherente a los modelos Whisper, especialmente en segmentos de silencio o audio de baja calidad.
+- La model card no detalla la composicion ni el tamano exacto del dataset de entrenamiento, lo que dificulta evaluar la representatividad de los datos.
+- El modelo esta limitado al kamba; no se garantiza su uso para otras lenguas.
+- Aunque la licencia MIT permite uso comercial, no se especifican restricciones adicionales sobre los datos de entrenamiento ni sobre el uso de las transcripciones generadas.
+- No se documentan conversiones a formatos optimizados (GGUF, ONNX) ni pruebas de latencia en produccion.
+- La fecha de creacion del repositorio (2026) y el escaso numero de descargas (145) y likes (1) sugieren un modelo reciente y poco validado por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gamamima/whisper_finetuned_kikamba
-- Dataset de entrenamiento: https://huggingface.co/datasets/Digital-Divide-Data/Kamba-ASR-Data-Subset-484H
-- Paper de Whisper (Radford et al., 2022): https://arxiv.org/abs/2212.04356
-- Paper de referencia citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Repositorio de Whisper de OpenAI: https://github.com/openai/whisper
-- Documentacion de transformers para ASR: https://huggingface.co/docs/transformers/tasks/asr
+- Adaptador LoRA: https://huggingface.co/gamamima/whisper-small-kikamba_lora_adapter
+- Modelo base: https://huggingface.co/openai/whisper-small
+- Dataset de entrenamiento: https://huggingface.co/datasets/gamamima/Kamba-ASR-Data-Subset-484H
+- Dataset alternativo referenciado: https://huggingface.co/datasets/Digital-Divide-Data/Kamba-ASR-Data-Subset-484H

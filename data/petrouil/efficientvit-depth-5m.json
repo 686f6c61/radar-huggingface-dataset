@@ -46,16 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - mit-han-lab/efficientvit: Efficient vision foundation models ...",
-      "url": "https://github.com/mit-han-lab/efficientvit",
-      "snippet": "Deep Compression Autoencoder (DC-AE) is a new family of high-spatial compression autoencoders with a spatial compression ratio of up to 128 while maintaining reconstruction quality. It accelerates all latent diffusion models regardless of the diffusion model architecture. EfficientViT-SAM is a new ..."
-    },
-    {
-      "title": "GitHub - Sirlanri/Efficientvit: EfficientViT is a new family of vision ...",
-      "url": "https://github.com/Sirlanri/Efficientvit",
-      "snippet": "EfficientViT is a new family of ViT models for efficient high-resolution dense prediction vision tasks. The core building block of EfficientViT is a lightweight, multi-scale linear attention module that achieves global receptive field and multi-scale learning with only hardware-efficient operations, making EfficientViT TensorRT-friendly and suitable for GPU deployment."
-    }
-  ]
+  "sources": []
 }

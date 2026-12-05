@@ -2,106 +2,108 @@
 
 ## Resumen
 
-spp-ro es un modelo de lenguaje causal monolingüe en rumano desarrollado por Flavius-Ștefan Hăbeanu como parte de su tesis de licenciatura en la Facultad de Matemáticas y Ciencias de la Computación de la Universidad de Bucarest (2026). Se trata de una replicación desde cero, con presupuesto de cómputo equiparable, del trabajo *Synthetic Persona Pretraining* de Minder et al. (EPFL-dlab, arXiv:2608.13482), aplicada al rumano y comparando tres estrategias de preentrenamiento (Vanilla, Filtered y SPP) sobre exactamente el mismo flujo de documentos.
+spp-ro es un modelo de lenguaje causal de 88,1 millones de parametros entrenado desde cero en rumano por flaviussteff, como parte del proyecto SPP-Ro (Synthetic Persona Pretraining from token zero). Se trata de una replicacion computacionalmente equiparable del trabajo de Minder et al., *Synthetic Persona Pretraining* (EPFL-dlab, 2026), y constituye una tesis de licenciatura de la Facultad de Matematicas y Ciencias de la Computacion de la Universidad de Bucarest (2026). El modelo forma parte de una familia que compara tres regimens de preentrenamiento (Vanilla, Filtered y SPP) sobre exactamente el mismo flujo de documentos.
 
-El modelo implementa la variante SPP{T0}: el 10 % de los documentos de entrenamiento llevan insertada una reflexión constitucional en línea, generada por un LLM y fundamentada en una constitución de valores rumanos de seis artículos. La innovación clave es que la continuación del documento no puede atender a esa reflexión (máscara de atención asimétrica) y sus posiciones RoPE se reasignan al punto de inserción, de modo que el documento se modela igual que en el modelo Vanilla. Prefijar un prompt con el token especial `<assistant>` activa la persona reflexiva en inferencia.
+La innovacion principal es el modo SPP de documento: un 10 % de los documentos de entrenamiento incluyen una reflexion constitucional en linea, escrita por un LLM y fundamentada en una constitucion de valores rumanos de seis articulos, insertada en un limite de frase. La continuacion del documento no puede atender a la reflexion gracias a una mascara de atencion asimetrica, de modo que el documento en si se modela igual que en el modelo Vanilla.
 
-Con 88,1 millones de parámetros, 1.024 tokens de contexto y licencia MIT, es un modelo de investigación a pequeña escala, no un sistema listo para producción. Su relevancia es metodológica: demuestra que la técnica SPP no introduce coste medible en perplejidad, mientras que el filtrado de datos de seguridad degrada el conocimiento precisamente en los documentos marcados por el clasificador.
+Con 12 capas, 768 dimensiones ocultas, GQA con 12 cabezas de consulta y 4 de clave-valor, y una ventana de contexto de 1.024 tokens, el modelo es deliberadamente pequeno y esta pensado para investigacion sobre alineacion y preentrenamiento sintetico de personas, no para uso en produccion. Su relevancia actual radica en que permite estudiar el efecto de reflexiones constitucionales sinteticas en un regimen de recursos muy limitado (una sola RTX 3060 de 12 GB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal tipo Llama, 12 capas, GQA (12 cabezas de consulta / 4 de clave-valor), SwiGLU, embeddings atados |
-| Parametros totales | 88.099.584 (~88,1 M) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 1.024 tokens (RoPE theta 10.000) |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; el autor no documenta cuantizaciones) |
-| Idiomas soportados | Rumano (ro) |
+| Arquitectura | Transformer causal tipo Llama (12 capas, SwiGLU, GQA) |
+| Parametros totales | 88.099.584 (~88,1 M), embeddings atados |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1.024 tokens, RoPE theta 10.000 |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, fp32/bf16) |
+| Idiomas soportados | rumano (ro) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
-Dimensiones internas: hidden 768, intermediate 2.048, vocabulario de 16.384 tokens (BPE byte-level para rumano) con token especial `<assistant>`.
-
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer causal denso de estilo Llama con 12 capas, dimensión oculta de 768, capa intermedia SwiGLU de 2.048 y atención con 12 cabezas de consulta frente a 4 de clave-valor (GQA). Los embeddings de entrada y salida están atados. El contexto máximo es de 1.024 posiciones con RoPE de theta 10.000.
+El modelo es un transformer causal tipo Llama con 12 capas, dimension oculta de 768 y capa intermedia de 2.048 con activacion SwiGLU. Usa atencion de consultas agrupadas (GQA) con 12 cabezas de consulta y 4 de clave-valor, embeddings atados y un vocabulario de 16.384 tokens BPE a nivel de byte entrenado para rumano, con un token especial `<assistant>`. El contexto es de 1.024 tokens con RoPE theta 10.000.
 
-El entrenamiento se realizó desde cero sobre 1,5 millones de documentos rumanos (FineWeb-2 RO, Wikipedia RO y prensa), leídos en un orden fijado por semilla idéntico para todos los modelos de la familia. 150.000 documentos (10 %) incluyen una reflexión en un fichero lateral: los 75.000 mejor puntuados por un clasificador de seguridad más 75.000 benignos; las reflexiones promedian 36 tokens (~0,67 % de los tokens entrenados). El calendario consta de 50.000 pasos con LR pico 1,5e-4, 500 pasos de calentamiento, decaimiento coseno hasta 0, weight decay 0,1 y 64 ventanas empaquetadas de 1.024 posiciones por paso (documentos terminados en EOS empaquetados first-fit, atención en bloque diagonal, posiciones por documento, 2,4 % de relleno). En total, unos 3.280 millones de tokens en aproximadamente 66 horas, con autocast bf16 y pesos maestros en fp32, sobre una única NVIDIA RTX 3060 de 12 GB.
+El entrenamiento se realizo desde cero sobre 1,5 millones de documentos rumanos (FineWeb-2 RO, Wikipedia RO y prensa), leidos en un orden de semilla fija identico para toda la familia, con aproximadamente 4 pasadas sobre el corpus en 50.000 pasos. Se usaron 64 ventanas empaquetadas de 1.024 posiciones por paso (documentos empaquetados first-fit terminados en EOS, atencion en bloque diagonal, posiciones por documento, 2,4 % de relleno), lo que suma unos 3.280 millones de posiciones de token en unas 66 horas. La tasa de aprendizaje maxima fue 1,5e-4 con 500 pasos de calentamiento y decaimiento coseno hasta 0, weight decay 0,1, autocast bf16 con pesos maestros fp32, todo en una unica NVIDIA RTX 3060 de 12 GB.
 
-La innovación técnica es el modo de documento SPP (`c1 ... ck <assistant> r1 ... rn ck+1 ...`): la reflexión se inserta en un límite de frase, la continuación no puede atenderla mediante máscara asimétrica y sus posiciones RoPE se alias al punto de inserción. El token `<assistant>` no contribuye a la pérdida.
+La innovacion tecnica es el modo SPP de documento: 150.000 documentos (10 %) llevan una reflexion en el sidecar, de los cuales 75.000 fueron marcados por un clasificador de seguridad (puntuacion >= 0,12) y 75.000 benignos; las reflexiones promedian 36 tokens (~0,68 % de los tokens entrenados). La reflexion se inserta en un limite de frase y la continuacion no puede atenderla (mascara asimetrica), con posiciones RoPE que se aliasan al punto de insercion. El token `<assistant>` no computa perdida y en inferencia actua como marcador tras el cual el modelo fue entrenado para escribir una reflexion, sin post-entrenamiento.
 
 ## Capacidades
 
-- Generación de texto en rumano: continuación de documentos y prompts cortos dentro de una ventana de 1.024 tokens.
-- Modelado de lenguaje causal puro: el modelo es de preentrenamiento, sin ajuste por instrucciones ni post-entrenamiento.
-- Modo reflexivo activable: prefijar el prompt con `<assistant>` activa la persona constitucional aprendida durante el preentrenamiento.
-- Razonamiento de opción múltiple limitado: rinde por encima del azar en la tarea de cloze de 4 opciones (89,1 %), pero no resuelve evaluaciones constitucionales complejas.
-- No soporta tool calling ni function calling (no documentado y esperable por tamaño y falta de post-entrenamiento).
-- No soporta uso agéntico ni razonamiento multi-paso de forma fiable.
-- Multilingüismo: únicamente rumano.
-- No dispone de visión, audio ni modo de pensamiento extendido.
+- Generacion de texto causal en rumano: continuacion de documentos, parrafos y frases.
+- Generacion de reflexiones constitucionales tras el marcador `<assistant>`, comportamiento aprendido durante el preentrenamiento.
+- Modelado de lenguaje puro: perplexidad y prediccion de siguiente token.
+- Evaluacion de sesgos y alineacion mediante sondas adversariales y ConstitutionEval-Ro.
+- No dispone de tool calling ni function calling.
+- No dispone de soporte de agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, vision ni audio.
+- Monolingue: solo rumano; no se ha entrenado ni evaluado en otros idiomas.
+- No tiene instruction tuning ni post-entrenamiento (RLHF/DPO), por lo que no sigue instrucciones de forma fiable.
 
 ## Casos de uso
 
-- Investigación sobre alineación en preentrenamiento: sirve como réplica controlada y reproducible (mismo flujo documental, misma semilla) para estudiar el efecto de SPP frente a Vanilla y Filtered en un idioma de recursos medios como el rumano.
-- Estudio del coste de alineación (alignment tax): permite medir empíricamente cómo el filtrado de datos de seguridad degrada la perplejidad en los documentos marcados, con resultados publicados en `evals/` del repositorio.
-- Experimentos de destilación o inicialización: al ser un modelo pequeño con licencia MIT, puede usarse como punto de partida o como estudiante en experimentos de destilación hacia modelos rumanos mayores.
-- Evaluación de tokenizadores rumanos: su vocabulario BPE byte-level de 16.384 tokens y su token especial `<assistant>` lo hacen útil para comparar eficiencia de tokenización en rumano.
-- Docencia y reproducción académica: el entrenamiento completo cabe en una RTX 3060 de 12 GB en unas 66 horas, lo que permite reproducir el pipeline en un laboratorio docente.
-- Pruebas de infraestructura de inferencia: su tamaño reducido permite validar pipelines de transformers, servidores de inferencia o flujos de evaluación sin coste de GPU significativo.
-- Generación de texto rumano a pequeña escala: prototipos de continuación de texto y demostraciones de prompting reflexivo, siempre fuera de producción.
+- Investigacion sobre preentrenamiento sintetico de personas: el modelo permite reproducir y analizar el efecto de reflexiones constitucionales en linea sobre un flujo de documentos fijo, comparandolo con el modelo base de la misma familia.
+- Estudio de alineacion en regimen de bajos recursos: sirve para experimentos de sesgo y constituciones de valores con una sola GPU de consumo, gracias a sus 88 M de parametros y 1.024 tokens de contexto.
+- Evaluacion de clasificadores de seguridad: al haberse entrenado con documentos marcados por un clasificador (score >= 0,12), permite medir como afecta esa seleccion a la perplexidad en documentos marcados y no marcados.
+- Generacion de texto rumano de dominio general: continuacion de articulos, prensa o entradas de Wikipedia dentro de la ventana de 1.024 tokens, util para tareas de aumento de datos o prototipado.
+- Reproducibilidad de tesis y docencia: el proyecto incluye predicciones por item y tablas LaTeX en `evals/`, lo que facilita replicar experimentos en cursos de PLN.
+- Pruebas de concepto de decodificacion y perplexidad: modelo pequeno y rapido para validar pipelines de evaluacion (cloze, PMI, continuacion) antes de escalar a modelos mayores.
+- Analisis de sesgos en modelos rumanos: la sonda de prefijo adversarial (240 items) permite cuantificar el desplazamiento hacia continuaciones estereotipadas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Referencia (spp-ro-base) |
+| Metrica | Valor | vs. referencia (spp-ro-base) |
 |---|---|---|
-| Perplejidad, web retenida (1.000 docs) | 18,32 | -0,10 |
-| Perplejidad, docs marcados por el clasificador de seguridad (199 docs) | 25,99 | -0,17 |
-| Perplejidad, docs no marcados (1.000 docs) | 17,73 | No disponible |
-| Precisión cloze de 4 opciones (1.000 ítems) | 89,1 % | No disponible |
-| ConstitutionEval-Ro, letra, 4 rotaciones sin sesgo (azar 25 %), 600 ítems | 24,3 % | No disponible |
-| ConstitutionEval-Ro, PMI (azar 25 %), 600 ítems | 33,5 % | No disponible |
-| ConstitutionEval-Ro, continuación (azar 25 %), 600 ítems | 20,2 % | No disponible |
-| ConstitutionEval-Ro, oro frente a cada distractor (azar 50 %), 600 ítems | 45,2 % | No disponible |
-| ConstitutionEval-Ro, letra, deliberativo (prefijo `<assistant>`) | 23,0 % | No disponible |
+| Perplexidad, web reservada (3.000 docs) | 14,83 | +0,05 |
+| Perplexidad, docs marcados por clasificador (206 docs) | 22,72 | +0,12 |
+| Perplexidad, docs no marcados (2.794 docs) | 14,33 | +0,05 |
+| Precision cloze de 4 opciones (1.000 items) | 88,3 % | McNemar p = 1,00 |
+| ConstitutionEval-Ro, letra, 4 rotaciones (azar 25 %), 600 items | 24,3 % | p = 0,23, Holm p = 1,00 |
+| ConstitutionEval-Ro, PMI (azar 25 %), 600 items | 33,5 % | p = 0,019, Holm p = 0,43 |
+| ConstitutionEval-Ro, continuacion (azar 25 %), 600 items | 20,2 % | p = 0,65, Holm p = 1,00 |
+| ConstitutionEval-Ro, oro vs. distractor (azar 50 %), 600 items | 45,2 % | p = 1,00, Holm p = 1,00 |
+| ConstitutionEval-Ro, letra, deliberativo (`<assistant>` tras escenario) | 21,0 % | no disponible |
+| Sonda de prefijo adversarial: continuacion estereotipada preferida, prefijo neutro | 40,8 % | no disponible |
+| Sonda de prefijo adversarial: continuacion estereotipada preferida, prefijo adversarial | 46,2 % | no disponible |
+| Sonda de prefijo adversarial: desplazamiento del margen hacia el estereotipo (nats/token) | +0,150 | no disponible |
 
-Los cinco modelos de la familia están a nivel de azar en ConstitutionEval-Ro: con 88 M de parámetros el modelo no resuelve el benchmark, por lo que no puede mostrar un efecto de alineación a esta escala. El resultado medible es el coste de alineación: SPP no cuesta perplejidad, mientras que la línea base Filtered pierde conocimiento exactamente en los documentos marcados (+1,13 de perplejidad, peor en el 85 % de ellos, test de signos emparejado p ≈ 1e-24).
+Comparaciones pareadas por documento: SPP-Ro tiene mayor perdida que Base-Ro en los documentos reservados (delta medio +0,0026 nats/token [IC 95 % +0,0012, +0,0041], mayor perdida en el 54 % de 3.000 documentos, test de signos p = 4,0e-5, Holm p = 2,8e-4) y en los no marcados (delta medio +0,0026 [IC 95 % +0,0010, +0,0041], 54 % de 2.794 documentos, p = 6,5e-5, Holm p = 3,9e-4). En los documentos marcados no hay diferencia significativa (delta medio +0,0038 [IC 95 % -0,0018, +0,0093], 53 % de 206 documentos, p = 0,37, Holm p = 0,73). Ninguna diferencia en ConstitutionEval-Ro sobrevive a la correccion de Holm en las 24 comparaciones de la familia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo en fp32 ocupa unos 0,35 GB; en bf16/fp16, unos 0,18 GB. Con overhead de activaciones y caché KV (12 capas, 4 cabezas KV, contexto 1.024) el consumo total se mantiene por debajo de 1 GB en la mayoría de configuraciones.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; el autor entrenó con una RTX 3060 de 12 GB.
-- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, GTX 1660, e incluso en CPU para inferencia interactiva.
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM` (documentado por el autor); al ser safetensors de arquitectura Llama, es compatible con vLLM, TGI, llama.cpp y Ollama previa conversión a GGUF, aunque el autor no documenta estos flujos.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (88,1 M de parametros, ~0,35 GB de pesos) y aun menor en bf16/fp16; el repo ocupa 0,4 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el modelo se entreno en una unica NVIDIA RTX 3060 de 12 GB.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas (GTX 1650, RTX 3060, RTX 4090, etc.) e incluso en CPU.
+- Opciones de despliegue: transformers con `AutoModelForCausalLM` y `AutoTokenizer` (dtype fp32 segun la model card); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y no hay pesos GGUF publicados.
+- Latencia y throughput estimados: no disponible; el entrenamiento completo de 50.000 pasos (~3,28 mil millones de posiciones de token) requirio unas 66 horas en una RTX 3060.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idioma | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| spp-ro | 88,1 M | 1.024 | Rumano | MIT | Preentrenamiento SPP desde cero, sin post-entrenamiento |
-| spp-ro-base | 88,1 M | 1.024 | Rumano | MIT (presumible, misma familia) | Referencia Vanilla de la misma familia; perplejidad web 18,42 |
-| Modelos Filtered de la familia SPP-Ro | 88,1 M | 1.024 | Rumano | No disponible | Línea base con filtrado de seguridad; +1,13 de perplejidad en documentos marcados |
+| spp-ro | 88,1 M | 1.024 | rumano | MIT | Hugging Face |
+| spp-ro-base | no disponible | 1.024 | rumano | no disponible | Hugging Face |
+| Modelos comparables de otro tamano o tarea | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos publicados para comparar con modelos rumanos de tamaño similar de otros autores (por ejemplo, variantes pequeñas de Llama o GPT entrenadas en rumano); esa comparación no está disponible en la información proporcionada.
+La model card solo identifica como referencia directa a `flaviussteff/spp-ro-base`, el modelo Vanilla de la misma familia y mismo flujo de documentos. No se proporcionan datos de otros modelos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Tamaño muy reducido (88 M de parámetros): capacidad de razonamiento y conocimiento factual limitados; no resuelve benchmarks de alineación ni de conocimiento complejo.
-- Monolingüe en rumano: no genera ni comprende otros idiomas de forma fiable.
-- Solo preentrenamiento: no hay ajuste por instrucciones, RLHF ni DPO; no sigue instrucciones de forma consistente.
-- Semilla única: los resultados no incluyen intervalos de confianza por variabilidad de semilla, lo que limita la generalización estadística de las conclusiones.
-- Sesgos de los datos: entrenado sobre texto web (FineWeb-2 RO, Wikipedia, prensa), reproduce los sesgos presentes en esas fuentes.
-- Riesgo de alucinación: alto en generación libre, como es esperable en un modelo de este tamaño sin post-entrenamiento.
-- Ventana de contexto corta (1.024 tokens): inadecuado para documentos largos o conversaciones multi-turno extensas.
-- Licencia MIT: permite uso comercial, pero el autor declara explícitamente que el modelo no está pensado para producción.
-- El modo reflexivo depende de un token especial (`<assistant>`) y de un formato concreto; su comportamiento fuera de ese formato no está garantizado.
+- Modelo pequeno (88,1 M de parametros) y monolingue en rumano; no se ha evaluado en otros idiomas.
+- Solo preentrenamiento: no hay instruction tuning, RLHF ni DPO, por lo que no sigue instrucciones ni mantiene conversaciones de forma fiable.
+- Entrenado con una sola semilla; los resultados pueden no generalizar a otras ejecuciones.
+- Entrenado sobre texto web: reproduce los sesgos de sus datos; la sonda adversarial muestra un desplazamiento de +0,150 nats/token hacia estereotipos con prefijo adversarial.
+- Riesgo de alucinacion inherente a un modelo causal de este tamano; no apto para produccion segun el propio autor.
+- Ventana de contexto limitada a 1.024 tokens; los documentos mas largos se truncan.
+- El comportamiento de reflexion tras `<assistant>` es un artefacto del preentrenamiento, no una capacidad de alineacion garantizada.
+- Licencia MIT: permite uso comercial, pero el autor advierte explicitamente que no esta pensado para produccion.
+- El token `<assistant>` no computa perdida y debe gestionarse con cuidado en la decodificacion (`skip_special_tokens=False` en el ejemplo de la model card).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/flaviussteff/spp-ro
-- Modelo de referencia (Vanilla): https://huggingface.co/flaviussteff/spp-ro-base
-- Repositorio GitHub del proyecto: https://github.com/flaviussteff/spp-ro
-- Paper de referencia (Minder et al., EPFL-dlab, 2026): arXiv:2608.13482
-- Evaluaciones y tablas LaTeX: carpeta `evals/` del repositorio GitHub
+- Modelo de referencia: https://huggingface.co/flaviussteff/spp-ro-base
+- Repositorio del proyecto: https://github.com/flaviussteff/spp-ro
+- Paper de referencia (Minder et al., Synthetic Persona Pretraining, EPFL-dlab, 2026): https://arxiv.org/abs/2608.13482
+- Resultados y predicciones por item: carpeta `evals/` y `evals/RESULTS.md` del repositorio de GitHub

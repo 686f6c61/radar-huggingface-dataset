@@ -2,129 +2,103 @@
 
 ## Resumen
 
-Agnes-3.0-Flash-Preview-MTP-ROCmFP4-imatrix-GGUF es un repositorio de cuantizaciones GGUF de 4 bits del modelo Agnes-AI/Agnes-3.0-Flash, publicado por el usuario kingjones777. No se trata de un modelo nuevo, sino de una version comprimida y calibrada del modelo base: 33B densos, modalidad texto e imagen, con una ventana de contexto de 262.144 tokens y una cabeza MTP (multi-token prediction) integrada para decodificacion especulativa. El repositorio incluye dos niveles de cuantizacion, Q4_0_ROCMFP4_STRIX_LEAN y Q4_0_ROCMFP4_COHERENT, ambos calibrados con una matriz de importancia (imatrix) calculada sobre el propio modelo en BF16.
+Agnes-3.0-Flash-Preview-MTP-ROCmFP4-imatrix-GGUF es una cuantizacion GGUF de 4 bits del modelo Agnes-3.0-Flash (Preview) desarrollada por el usuario kingjones777, no por el autor original del modelo. El modelo base es un transformer denso de 33.000 millones de parametros (32.661.228.864 exactos) con ventana de contexto de 262.144 tokens y capacidad multimodal texto-imagen, publicado por Agnes-AI bajo licencia Apache 2.0. Esta version concreta aplica cuantizacion ROCmFP4 calibrada con importance matrix (imatrix) y esta optimizada para el hardware AMD Strix Halo (gfx1151, Ryzen AI Max 395, Radeon 8060S).
 
-La diferencia respecto al build estandar del mismo autor (kingjones777/Agnes-3.0-Flash-Preview-MTP-ROCmFP4-GGUF) es exclusivamente el criterio de seleccion de escalas de cuantizacion: con imatrix, la escala de cada bloque se elige minimizando el error ponderado por la magnitud de activacion de los pesos, al mismo ancho de bits y con los mismos tipos de tensor. Segun las mediciones del autor, esto reduce la divergencia KL media frente a BF16 un 11,6 % en STRIX_LEAN y un 16,4 % en COHERENT, sin aumentar el tamano de fichero ni el coste de computo por token.
+La relevancia de este repositorio es doble. Por un lado, demuestra que la calibracion imatrix mejora de forma medible la calidad de una cuantizacion de 4 bits sin aumentar el tamano del archivo: la divergencia KL media frente a BF16 cae un 11,6 % en el tier STRIX_LEAN y un 16,4 % en COHERENT, con la misma huella en disco. Por otro lado, el autor publica una metodologia de evaluacion poco habitual en cuantizaciones comunitarias, con corpus de calibracion y de evaluacion separados, intervalos de error y verificacion de reproducibilidad.
 
-El interes practico del repositorio es doble: por un lado, ofrece una via para ejecutar un modelo multimodal de 33B y contexto muy largo en hardware AMD Strix Halo (gfx1151, Ryzen AI Max 395, Radeon 8060s) mediante llama.cpp; por otro, documenta una metodologia de evaluacion poco habitual en cuantizaciones de comunidad, con corpus de calibracion y de evaluacion separados, intervalos de error y verificacion por sha256.
+El modelo incluye una cabeza MTP (multi-token prediction) integrada que habilita decodificacion especulativa, y un proyector de vision. Los pesos se distribuyen en formato GGUF para llama.cpp, con dos tiers de 4 bits (16,82 GiB y 17,77 GiB). El repositorio tiene 38,1 GB y 154 descargas en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: 72 capas troncales, 54 capas de regla delta (delta-rule) y 18 capas de atencion global; cabeza MTP y proyector de vision |
-| Parametros totales | 32.661.228.864 (≈32,7 B); el autor lo describe como 33B densos |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer denso con capas de atencion hibridas: 54 capas "delta-rule" y 18 capas globales (72 capas de tronco); cabeza MTP integrada; proyector de vision |
+| Parametros totales | 32.661.228.864 (33B) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Q4_0_ROCMFP4_STRIX_LEAN (16,82 GiB) y Q4_0_ROCMFP4_COHERENT (17,77 GiB); el autor menciona tambien ficheros de 8 bits en la familia, sin detallarlos en este repositorio |
-| Idiomas soportados | No disponible |
-| Licencia | apache-2.0 (la del repositorio de cuantizacion) |
-| Formato de pesos | GGUF (llama.cpp); se incluye ademas un fichero de matriz de importancia en formato GGUF |
-| Modalidades | Texto e imagen (pipeline image-text-to-text) |
-| Repositorio | 38,1 GB en total; creado el 16 de septiembre de 2026 |
-| Descargas / likes | 0 / 0 |
+| Tipos de cuantizacion | GGUF 4 bits en dos tiers: Q4_0_ROCMFP4_STRIX_LEAN (16,82 GiB) y Q4_0_ROCMFP4_COHERENT (17,77 GiB), ambos con calibracion imatrix |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); repo tambien contiene fichero imatrix en formato GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta el proceso de entrenamiento del modelo base, por lo que no hay datos disponibles sobre numero de tokens, composicion del corpus ni uso de RLHF o DPO. Lo que si se detalla es la estructura del tronco, a partir del desglose de las 558 entradas de la matriz de importancia: 72 capas troncales compuestas por 54 capas de regla delta (ocho multiplicaciones de matrices cada una) y 18 capas de atencion global (siete cada una). Esto corresponde a una arquitectura hibrida en la que la mayoria de las capas emplea una recurrencia lineal tipo delta-rule y una minoria mantiene atencion global completa. La proyeccion de salida y el bloque MTP quedan fuera de la calibracion imatrix. El repositorio incorpora ademas la etiqueta qwen3.5, que el autor no desarrolla en el texto.
+El modelo base es un transformer denso de 33B con una estructura de atencion poco comun: 72 capas de tronco divididas en 54 capas con atencion "delta-rule" y 18 capas globales, segun la descripcion de cobertura del imatrix del autor. Esta mezcla sugiere un esquema hibrido de atencion lineal o de estado recurrente combinado con atencion completa en capas seleccionadas, orientado a sostener un contexto de 262.144 tokens con coste de computo manejable. El modelo incorpora ademas una cabeza MTP (multi-token prediction) que actua como modelo borrador para decodificacion especulativa, y un proyector de vision para entrada de imagen.
 
-La innovacion tecnica del repositorio es el propio proceso de cuantizacion. La matriz de importancia se calculo sobre el GGUF en BF16, con 129 fragmentos de 512 tokens y el conjunto de calibracion comunitario bartowski calibration_datav3.txt, cubriendo las 558 entradas de pesos de las 72 capas troncales. El fichero resultante, Agnes-3.0-Flash-Preview.imatrix, tiene sha256 `eb66b219d8bb057b78b933e5b78042fc47e028415d626690883c8c8f72707a09`. En la ruta ROCmFP4 con `--imatrix`, la escala de cada bloque de 4 bits se elige mediante una busqueda exhaustiva que minimiza el error ponderado por el uso de cada peso en las activaciones de calibracion, en lugar del criterio no ponderado por defecto. El modelo conserva la cabeza MTP integrada para decodificacion especulativa, el proyector de vision y el parche de cache de prompt presentes en el build estandar.
+La informacion disponible no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base. Respecto a esta cuantizacion, el autor documenta el proceso con precision: la importance matrix se calculo sobre el GGUF BF16 con 129 fragmentos de 512 tokens (66.048 tokens en total) usando el conjunto de calibracion comunitario bartowski calibration_datav3.txt, sobre ROCm0. La matriz cubre 558 entradas, correspondientes a todas las matrices de multiplicacion de las 72 capas de tronco (54 x 8 + 18 x 7), quedando fuera la proyeccion de salida y el bloque MTP. El fichero imatrix resultante tiene sha256 eb66b219d8bb057b78b933e5b78042fc47e028415d626690883c8c8f72707a09.
+
+La innovacion tecnica de esta publicacion es el uso de la ruta de cuantizacion ponderada por importancia de ROCmFP4: con `--imatrix`, la escala de cada bloque de 4 bits se elige mediante busqueda exhaustiva minimizando el error ponderado por la magnitud de activacion de cada peso, en lugar del criterio no ponderado por defecto. Esto cambia que escalas se seleccionan al mismo ancho de bits y mismos tipos de tensor, por lo que mejora la calidad sin alterar el tamano ni el coste de computo por token.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo chat, con pipeline declarado image-text-to-text.
-- Razonamiento explicito: el repositorio incluye la etiqueta reasoning, aunque la model card no detalla modos de pensamiento ni presupuestos de razonamiento.
-- Entrada multimodal de imagen y texto mediante el proyector de vision incluido en la build.
-- Contexto de 262.144 tokens, apto para documentos extensos y conversaciones de muchos turnos.
-- Decodificacion especulativa mediante la cabeza MTP integrada, sin necesidad de un modelo borrador externo.
-- Ejecucion en llama.cpp sobre backend ROCm (gfx1151) y Vulkan, con mediciones de rendimiento publicadas para ambos.
-- Capacidad multilingue: no disponible; el repositorio no declara idiomas soportados.
-- Tool calling y function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
-- Otras capacidades especiales (audio, thinking mode explicito): no disponible.
+- Generacion de texto conversacional multi-turno con ventana de contexto de hasta 262.144 tokens.
+- Razonamiento explicito: el repositorio etiqueta el modelo como "reasoning" y la model card menciona soporte de modo de pensamiento con etiquetas think.
+- Procesamiento de imagen: pipeline image-text-to-text con proyector de vision incluido en los pesos cuantizados.
+- Decodificacion especulativa mediante cabeza MTP integrada, que acelera la generacion en llama.cpp.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita en la informacion proporcionada.
+- Compatibilidad con endpoints: el repositorio incluye la etiqueta endpoints_compatible.
 
 ## Casos de uso
 
-- Asistente conversacional local en un equipo Strix Halo: con 16,82-17,77 GiB de pesos, el modelo se ejecuta en la memoria unificada de un Ryzen AI Max 395 con Radeon 8060s (gfx1151) sin GPU dedicada, lo que permite mantener los datos en la maquina y evitar costes de API.
-- Analisis de documentacion tecnica extensa: la ventana de 262.144 tokens permite cargar manuales, especificaciones o expedientes completos en una sola pasada sin troceado ni recuperacion externa, algo relevante cuando las referencias cruzadas entre secciones son frecuentes.
-- Preguntas y respuestas sobre imagenes tecnicas: el pipeline image-text-to-text y el proyector de vision permiten consultar diagramas, capturas de pantalla, planos o documentacion escaneada junto con texto de contexto.
-- Chat interactivo de baja latencia: la cabeza MTP acelera la decodificacion hasta 26,31 tok/s en ROCm0 (frente a 23,30 tok/s del tier COHERENT), lo que hace viable una conversacion fluida en hardware de escritorio.
-- Procesamiento por lotes de prompts largos: con 260,8 tok/s de prefill en ROCm0 para STRIX_LEAN, resulta adecuado para clasificar, resumir o extraer informacion de lotes de documentos donde el coste dominante es la fase de prefill.
-- Despliegue con requisitos de licencia permisiva: la licencia apache-2.0 declarada en el repositorio facilita la integracion en productos comerciales, siempre que se verifiquen tambien los terminos del modelo base.
-- Evaluacion y auditoria de cuantizaciones: el repositorio publica la metodologia de grading (KLD frente a BF16 sobre wikitext-2 test), los intervalos de error y el sha256 de la matriz de importancia, lo que permite a equipos de investigacion reproducir o rebatir las mediciones antes de adoptar la cuantizacion en produccion.
+- Asistente conversacional de contexto largo en local: con 262.144 tokens de ventana, el modelo puede mantener el hilo de documentos extensos, historiales de incidencia o transcripciones completas sin truncar, lo que resulta util en estaciones de trabajo con GPU integrada AMD Strix Halo donde no se quiere enviar datos a la nube.
+- Analisis de documentacion tecnica con imagenes: al aceptar entrada texto-imagen, permite extraer y resumir informacion de diagramas de arquitectura, capturas de pantalla de errores o tablas escaneadas junto al texto que las acompana, en un unico prompt.
+- Inferencia privada en hardware de consumo: los 16,82 GiB del tier STRIX_LEAN caben en la memoria unificada de un Ryzen AI Max 395, lo que habilita un asistente de codigo o de redaccion completamente local sin GPU dedicada de datacenter.
+- Prototipado de razonamiento con modo de pensamiento: el modelo puede emplearse para tareas de analisis que requieren cadenas de razonamiento largas, aprovechando la decodificacion especulativa MTP para reducir la latencia del modo thinking.
+- Evaluacion de cuantizaciones en produccion: el repositorio sirve como referencia metodologica para equipos que necesitan medir el impacto real de una cuantizacion de 4 bits sobre la distribucion de probabilidad del modelo, con KLD, acuerdo top-1 y percentil 99 documentados.
+- Despliegue en pipelines de llama.cpp sobre ROCm o Vulkan: con velocidades medidas de 26,31 tok/s de decodificacion y 260,8 tok/s de prefill en ROCm0 para el tier STRIX_LEAN, es viable para tareas por lotes de resumen o clasificacion de documentos en una estacion de trabajo AMD.
+- Generacion asistida de codigo en local: aunque no se documenta soporte explicito de tool calling, el modelo puede integrarse como autocompletado o revisor de parches en un IDE, siempre que la latencia de 26 tok/s resulte aceptable para el flujo de trabajo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para tareas estandar (MMLU, HumanEval, GSM8K, MMMU u otros). Las unicas metricas publicadas son de fidelidad de la cuantizacion frente al GGUF en BF16, medidas sobre wikitext-2 test (40 fragmentos de 1.023 tokens evaluados, 40.920 tokens en total, ventana de 2.048, sin solapamiento con el texto de calibracion).
+El autor no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Si documenta una evaluacion de calidad de la cuantizacion frente al GGUF BF16 sobre wikitext-2 test, con 40 fragmentos de 1.023 tokens puntuados (40.920 tokens en total), ventana de 2.048 y corpus distinto del de calibracion.
 
-| Tier | Build | Tamano | KLD vs BF16 (menor mejor) | Coincidencia top-1 | PPL (× BF16) | KLD percentil 99 |
+| Tier | Build | Tamano | KLD vs BF16 | Acuerdo top-1 | PPL (x BF16) | KLD percentil 99 |
 |---|---|---:|---:|---:|---:|---:|
-| Q4_0_ROCMFP4_STRIX_LEAN | estandar | 16,82 GiB | 0,0438 ± 0,0010 | 91,29 % | 6,4877 ± 0,0792 (×1,0250) | 0,4262 |
-| Q4_0_ROCMFP4_STRIX_LEAN | imatrix | 16,82 GiB | 0,0387 ± 0,0010 | 91,52 % | 6,4269 ± 0,0777 (×1,0154) | 0,3863 |
-| Q4_0_ROCMFP4_COHERENT | estandar | 17,77 GiB | 0,0385 ± 0,0009 | 91,39 % | 6,4290 ± 0,0780 (×1,0157) | 0,3765 |
-| Q4_0_ROCMFP4_COHERENT | imatrix | 17,77 GiB | 0,0322 ± 0,0008 | 92,11 % | 6,4004 ± 0,0772 (×1,0112) | 0,3131 |
+| Q4_0_ROCMFP4_STRIX_LEAN | estandar | 16,82 GiB | 0,0438 ± 0,0010 | 91,29 % | 6,4877 ± 0,0792 (x1,0250) | 0,4262 |
+| Q4_0_ROCMFP4_STRIX_LEAN | imatrix | 16,82 GiB | 0,0387 ± 0,0010 | 91,52 % | 6,4269 ± 0,0777 (x1,0154) | 0,3863 |
+| Q4_0_ROCMFP4_COHERENT | estandar | 17,77 GiB | 0,0385 ± 0,0009 | 91,39 % | 6,4290 ± 0,0780 (x1,0157) | 0,3765 |
+| Q4_0_ROCMFP4_COHERENT | imatrix | 17,77 GiB | 0,0322 ± 0,0008 | 92,11 % | 6,4004 ± 0,0772 (x1,0112) | 0,3131 |
 
-| Delta de imatrix | STRIX_LEAN | COHERENT |
-|---|---:|---:|
-| KLD medio | −11,6 % (3,5 σ) | −16,4 % (5,4 σ) |
-| KLD mediano | −16,9 % | −18,3 % |
-| KLD percentil 99 | −9,3 % | −16,8 % |
-| Coincidencia top-1 | +0,23 pp | +0,72 pp |
-
-Rendimiento de decodificacion con MTP y de prefill, medido por el autor:
-
-| Metrica | STRIX_LEAN | COHERENT |
-|---|---:|---:|
-| TG con MTP, ROCm0 (tok/s) | 26,31 (rango 25,56-26,42) | 23,30 (rango 23,29-23,66) |
-| TG con MTP, Vulkan0 (tok/s) | 25,37 | 25,46 |
-| Prefill, ROCm0 (tok/s) | 260,8 | 231,9 |
-
-El autor aplica un umbral de ruido propio: diferencias de velocidad de decodificacion inferiores al 8,3 % se consideran empate, porque la aceptacion del borrador varia con el prompt; en prefill, diferencias superiores al 3,0 % se consideran reales. Tambien advierte que los valores de KLD de 4 bits obtenidos hoy son entre un 7,8 % y un 9,4 % mas altos que una evaluacion anterior de los mismos pesos en la misma maquina, antes de un reinicio, mientras que los ficheros de 8 bits reprodujeron exactamente su salida previa.
+La mejora de imatrix es de -11,6 % en KLD medio para STRIX_LEAN (3,5 sigma) y -16,4 % para COHERENT (5,4 sigma); la mediana mejora aun mas (-16,9 % y -18,3 %), lo que indica que la ganancia es amplia y no solo la reparacion de valores atipicos. En rendimiento, el autor mide con MTP: STRIX_LEAN decodifica a 26,31 tok/s en ROCm0 frente a 25,37 tok/s en Vulkan0, y COHERENT a 23,30 tok/s en ROCm0 y 25,46 tok/s en Vulkan0; el prefill es de 260,8 tok/s (STRIX_LEAN, ROCm0) frente a 231,9 tok/s (COHERENT, ROCm0).
 
 ## Requisitos de hardware
 
-- Peso en disco y en memoria: 16,82 GiB (STRIX_LEAN) y 17,77 GiB (COHERENT); el repositorio completo ocupa 38,1 GB.
-- Hay que sumar el proyector de vision (mmproj) y la cache KV; el autor no publica el tamano de ninguno de los dos, por lo que el consumo total a contexto completo es no disponible.
-- Plataforma objetivo declarada: AMD gfx1151, es decir Ryzen AI Max 395 con Radeon 8060s dentro de la familia Strix Halo, que emplea memoria unificada y no depende de VRAM dedicada.
-- Backends medidos: ROCm0 y Vulkan0 a traves de llama.cpp. El autor solo publica cifras de rendimiento para estos dos.
-- GPU de consumo: 16,82 GiB de pesos no caben en tarjetas de 16 GB de VRAM una vez anadidos el proyector y la cache KV. En tarjetas de 24 GB (por ejemplo RTX 3090 o RTX 4090) encajarian los pesos, pero el margen para cache KV es reducido; no hay mediciones publicadas en ese escenario. Esta estimacion se deriva del tamano de fichero y no de una prueba del autor.
-- Throughput publicado: 26,31 tok/s de decodificacion con MTP y 260,8 tok/s de prefill para STRIX_LEAN en ROCm0; 23,30 y 231,9 tok/s respectivamente para COHERENT en el mismo backend.
-- Opciones de despliegue: llama.cpp sobre ROCm o Vulkan. No hay informacion sobre soporte en vLLM, TGI, Ollama u otros motores.
+- VRAM o memoria unificada: al menos 16,82 GiB para el tier STRIX_LEAN y 17,77 GiB para COHERENT, mas el espacio de cache KV correspondiente al contexto configurado; con 262.144 tokens de contexto el consumo de cache crece de forma significativa y conviene ajustar `-c` al caso de uso.
+- GPU objetivo: AMD Strix Halo (gfx1151), es decir, Ryzen AI Max 395 con Radeon 8060S y memoria unificada; el autor tambien reporta mediciones sobre Vulkan0, lo que amplia la compatibilidad a otros dispositivos con llama.cpp.
+- GPU de datacenter: no se documentan pruebas en A100, H100 ni RTX 4090; la cuantizacion ROCmFP4 esta pensada para el backend ROCm sobre gfx1151, por lo que en otras GPU el rendimiento puede diferir.
+- GPU de consumo: cabe en la memoria unificada de un Ryzen AI Max 395; en tarjetas discretas de 24 GB (RTX 4090) el tamano del archivo es compatible en teoria, pero no hay datos de rendimiento publicados para ese hardware.
+- Opciones de despliegue: llama.cpp con backend ROCm (ROCm0) o Vulkan (Vulkan0); el repositorio incluye un parche de cache de prompt y cabeza MTP integrada para decodificacion especulativa.
+- Latencia y throughput medidos: 26,31 tok/s de decodificacion con MTP y 260,8 tok/s de prefill en ROCm0 para STRIX_LEAN; 23,30 tok/s y 231,9 tok/s respectivamente para COHERENT. El autor considera que diferencias de decodificacion por debajo del 8,3 % son empate, y de prefill por debajo del 3,0 % tambien.
 
 ## Comparativa con modelos similares
 
-No hay informacion disponible sobre modelos de terceros comparables (ni datos de benchmarks estandar del modelo base ni de alternativas de tamano similar). La comparacion posible se limita a las variantes del propio repositorio y al modelo base en BF16.
+| Modelo | Parametros | Contexto | Cuantizacion | Calidad documentada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Agnes-3.0-Flash-Preview MTP ROCmFP4 imatrix (este repo) | 33B denso | 262.144 | 4 bits ROCmFP4 + imatrix, 16,82-17,77 GiB | KLD 0,0322-0,0387 vs BF16 | Apache 2.0 | GGUF en Hugging Face |
+| Agnes-3.0-Flash-Preview MTP ROCmFP4 estandar (repo hermano) | 33B denso | 262.144 | 4 bits ROCmFP4 sin imatrix, mismo tamano | KLD 0,0385-0,0438 vs BF16 | Apache 2.0 | GGUF en Hugging Face |
+| Agnes-3.0-Flash (modelo base BF16) | 33B denso | 262.144 | BF16 | Referencia de calidad | Apache 2.0 | Pesos originales en Hugging Face |
 
-| Version | Tamano | KLD vs BF16 | Coincidencia top-1 | Formato | Licencia |
-|---|---:|---:|---:|---|---|
-| COHERENT imatrix | 17,77 GiB | 0,0322 | 92,11 % | GGUF | apache-2.0 |
-| COHERENT estandar | 17,77 GiB | 0,0385 | 91,39 % | GGUF | apache-2.0 |
-| STRIX_LEAN imatrix | 16,82 GiB | 0,0387 | 91,52 % | GGUF | apache-2.0 |
-| STRIX_LEAN estandar | 16,82 GiB | 0,0438 | 91,29 % | GGUF | apache-2.0 |
-| Agnes-3.0-Flash (BF16, modelo base) | No disponible | 0 (referencia) | 100 % (referencia) | No disponible | No disponible en la informacion proporcionada |
-
-Segun el autor, el STRIX_LEAN con imatrix iguala la calidad del COHERENT estandar dentro del margen de error (KLD 0,0387 frente a 0,0385, 0,2 σ) en un fichero un 5,3 % mas pequeno, y el COHERENT con imatrix es el build de 4 bits con menor KLD medido por el autor para este modelo.
+No se dispone de datos de benchmarks estandar ni de comparaciones con otros modelos de la misma categoria en la informacion proporcionada, por lo que la comparativa se limita a las variantes del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- Cuantizacion de 4 bits: incluso el mejor tier diverge de BF16 en un 7,89 % de decisiones top-1 y muestra un KLD de 0,0322; el error no es despreciable en tareas sensibles a la distribucion de probabilidad.
-- Sin benchmarks de capacidad: no hay resultados publicados de MMLU, HumanEval, GSM8K u otros, por lo que no puede afirmarse el nivel real del modelo en razonamiento, codigo o matematicas.
-- Sesgos conocidos: no disponible; el autor no documenta evaluaciones de sesgo ni de toxicidad.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible. La cuantizacion de 4 bits anade divergencia respecto al modelo en BF16, lo que puede agravar errores en generacion factual.
-- Idiomas soportados: no disponible; no hay lista de idiomas ni evaluaciones multilingues.
-- Rendimiento dependiente del backend: las cifras publicadas corresponden a ROCm0 y Vulkan0 sobre gfx1151. En otras plataformas el rendimiento y el comportamiento de la decodificacion especulativa pueden diferir.
-- Umbrales de significacion: el propio autor considera empate cualquier diferencia de decodificacion inferior al 8,3 %, de modo que las comparaciones de velocidad entre tiers deben leerse con esa cautela.
-- Inestabilidad de medicion reconocida: los valores de KLD de 4 bits variaron entre un 7,8 % y un 9,4 % tras un reinicio de la maquina, aunque los ficheros de 8 bits reprodujeron su salida. Las cifras deben tomarse como relativas y no como absolutas.
-- Requisitos no publicados: el tamano del proyector de vision y el consumo de cache KV a 262.144 tokens no estan documentados, lo que impide planificar el despliegue con precision.
-- Licencia: el repositorio declara apache-2.0, pero la licencia del modelo base Agnes-AI/Agnes-3.0-Flash no se detalla en la informacion proporcionada; conviene verificarla antes de un uso comercial.
-- Estado de vista previa: el modelo base se etiqueta como Preview, lo que sugiere que puede cambiar.
-- Adopcion nula: 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente de la comunidad.
-- MTP y proyector requieren soporte especifico del motor de inferencia; no hay informacion sobre compatibilidad con motores distintos de llama.cpp.
+- La cuantizacion de 4 bits introduce perdida de calidad frente a BF16: el mejor tier medido conserva el 92,11 % de acuerdo top-1 y una KLD media de 0,0322, lo que puede afectar a tareas sensibles a la distribucion exacta de probabilidades, como la generacion con restricciones estrictas o la evaluacion de calibracion.
+- El modelo base esta marcado como "Preview"; no hay garantia de estabilidad de la version ni de soporte a largo plazo por parte de Agnes-AI.
+- No se documentan los sesgos del modelo base, los idiomas soportados ni el comportamiento en dominios especializados; la evaluacion publicada se limita a wikitext-2 en ingles.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; como en cualquier modelo generativo, conviene verificar las salidas en produccion.
+- La calibracion imatrix se realizo con un conjunto comunitario en ingles (bartowski calibration_datav3.txt); su efecto en otros idiomas o dominios no esta medido.
+- El rendimiento reportado corresponde a hardware AMD Strix Halo con ROCm y Vulkan; no hay datos para CUDA, A100, H100 ni RTX 4090, y el backend ROCmFP4 puede no estar disponible o comportarse de forma distinta en otras GPU.
+- Las mediciones de velocidad tienen dispersion: el autor documenta variaciones de hasta el 8,3 % en decodificacion entre ejecuciones de archivos que realizan el mismo trabajo por token, por lo que las cifras deben interpretarse con ese margen.
+- El autor advierte de que los valores de KLD de 4 bits cambiaron un 7,8-9,4 % tras un reinicio de la maquina, mientras los archivos de 8 bits reprodujeron su salida exactamente; las cifras actuales se recalcularon contra logits BF16 de la misma sesion, pero la reproducibilidad entre sesiones no es perfecta.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Agnes-3.0-Flash y conservar los avisos de atribucion correspondientes.
+- El repositorio tiene 0 likes y 154 descargas, y esta mantenido por un autor individual, no por Agnes-AI; para produccion conviene evaluar la variante oficial del modelo base.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/kingjones777/Agnes-3.0-Flash-Preview-MTP-ROCmFP4-imatrix-GGUF
+- Repositorio de esta cuantizacion: https://huggingface.co/kingjones777/Agnes-3.0-Flash-Preview-MTP-ROCmFP4-imatrix-GGUF
+- Repositorio hermano sin imatrix: https://huggingface.co/kingjones777/Agnes-3.0-Flash-Preview-MTP-ROCmFP4-GGUF
 - Modelo base: https://huggingface.co/Agnes-AI/Agnes-3.0-Flash
-- Build estandar del mismo autor: https://huggingface.co/kingjones777/Agnes-3.0-Flash-Preview-MTP-ROCmFP4-GGUF
-- Fichero de matriz de importancia: `Agnes-3.0-Flash-Preview.imatrix`, sha256 `eb66b219d8bb057b78b933e5b78042fc47e028415d626690883c8c8f72707a09`
-- La busqueda web realizada no devolvio enlaces relevantes sobre este modelo; los resultados se limitaron a articulos generales sobre inteligencia artificial sin relacion con Agnes-3.0-Flash.
+- Conjunto de calibracion bartowski calibration_datav3.txt: no disponible como enlace directo en la informacion proporcionada
+- Paper, blog o demo oficial de Agnes-3.0-Flash: no disponible en la informacion proporcionada

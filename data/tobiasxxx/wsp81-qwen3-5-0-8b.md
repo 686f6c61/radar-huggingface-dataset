@@ -2,118 +2,114 @@
 
 ## Resumen
 
-`tobiasxxx/wsp81-qwen3.5-0.8b` es una reconstrucción del checkpoint ganador de la competición WeightSpaceProgramming PR #81 (submission `0009554110-0010`, UID 56) en la subred Axonry 99. No es un modelo entrenado desde cero, sino una edición puramente de pesos sobre `Qwen/Qwen3.5-0.8B`: se modifican 96 de los 488 tensores del modelo base (todos en BF16) sin añadir parámetros, sin detectores en tiempo de inferencia y sin llamadas a herramientas. El objetivo declarado es el control de la longitud de razonamiento en modelos pequeños.
+`tobiasxxx/wsp81-qwen3.5-0.8b` es una reconstruccion de la submission ganadora (UID 56) del concurso WeightSpaceProgramming PR #81 en la subnet 99 de Axonry. Se trata de una edicion puramente de pesos sobre el modelo base `Qwen/Qwen3.5-0.8B`: no anade parametros nuevos, no incorpora detectores en tiempo de inferencia ni llamadas a herramientas. El objetivo de la edicion es el control de la longitud de razonamiento, en dos fases: suprimir el cierre prematuro del bloque de pensamiento y anadir un conmutador de cierre que force la transicion a la respuesta final cuando el razonamiento ya es suficientemente extenso.
 
-El modelo conserva la arquitectura y el pipeline del Qwen3.5-0.8B original (transformer multimodal con pipeline `image-text-to-text`), con 873.438.784 parámetros totales. La edición actúa en dos fases: primero suprime el cierre prematuro del razonamiento mediante un delta de pesos derivado de RLOO con coeficiente negativo aplicado solo a tokens de alta entropía; después inserta hasta cuatro neuronas MLP de baja utilización que funcionan como conmutadores condicionales (`Wrap-up` / `BF` / `BX`) para forzar la emisión del token de fin de pensamiento y el inicio de la respuesta en caja cuando el razonamiento ya es tardío.
+El modelo base es un transformer de Qwen con 873.438.784 parametros y arquitectura `qwen3_5`, orientado a tareas de razonamiento, matematicas y comprension de imagen y texto (pipeline `image-text-to-text`). La edicion afecta a 96 de los 488 tensores del checkpoint, todos en BF16, verificados contra la cadena de edicion publicada. La licencia es Apache-2.0, heredada del modelo base.
 
-Su relevancia es doble: por un lado, demuestra que es posible modular el comportamiento de razonamiento de un modelo de menos de 1.000 millones de parámetros con una intervención quirúrgica sobre los pesos; por otro, publica un conjunto detallado de evaluaciones (GSM8K, MMLU-Pro, GPQA Diamond, IFBench, AIME 2026, HMMT, LEXam) con protocolos y caveats explícitos, algo poco habitual en checkpoints comunitarios. La licencia es Apache-2.0, heredada del modelo base.
+Es relevante porque documenta una tecnica de programacion en el espacio de pesos (weight-space programming) aplicada a un modelo pequeno de razonamiento, con un protocolo de evaluacion inusualmente detallado: benchmarks con revisiones de dataset fijadas, comparaciones pareadas thinking/no-thinking y advertencias explicitas sobre el uso de auto-jueces. El checkpoint tiene 125 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen3.5-0.8B), pipeline `image-text-to-text` |
+| Arquitectura | Transformer `qwen3_5` (Qwen3.5), edicion weight-only sobre el checkpoint base |
 | Parametros totales | 873.438.784 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (las evaluaciones usan hasta 32.768 y 65.500 tokens de generacion) |
+| Parametros activos | no disponible (no se declara como MoE) |
+| Longitud de contexto | no disponible en la model card (la evaluacion usa 32.768 tokens de generacion y 73.728 tokens de contexto de servidor en vLLM) |
 | Tipos de cuantizacion | no disponible (checkpoint publicado en BF16) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
+| Licencia | Apache-2.0 (heredada de Qwen/Qwen3.5-0.8B) |
 | Formato de pesos | safetensors (BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3.5-0.8B` en el commit `2fc06364715b967f1860aea9cf38778875588b17` y aplica una edición de pesos sobre el commit `74f2fe90a1600a32c6beaa435b0a41ac7067566a`. No hay reentrenamiento: los 96 tensores modificados se verifican contra la cadena de edición publicada, y el digest de competición `fc928358e0f512ccd0aa996092da8566cf7ecbac34247511eb37f11ddc856b92` se calcula sobre la lista declarada de tensores editados, no sobre el fichero completo. El SHA-256 del fichero reconstruido es `d8d4736de602603cc52d448a84b9716899bdf3d031706bb1416f0b841a4f7af2`.
+La arquitectura subyacente es el transformer `qwen3_5` del modelo base `Qwen/Qwen3.5-0.8B` (commit `2fc06364715b967f1860aea9cf38778875588b17`). La edicion no reentrena el modelo: parte del checkpoint base y aplica un delta de pesos en dos etapas. En la primera, se puntuan cuatro muestras por problema matematico con RLOO y el delta de gradiente de politica, ajustado solo sobre tokens de alta entropia, se aplica con coeficiente negativo, de modo que el modelo sigue comprobando en lugar de cerrar el razonamiento antes de tiempo. En la segunda, se sustituyen hasta cuatro neuronas MLP de bajo uso por unidades condicionalmente disparadas (`Wrap-up`, `BF`, `BX`), de forma que un razonamiento ya avanzado, especialmente tras un salto de linea, incrementa la probabilidad de emitir el token de fin de pensamiento y comenzar la respuesta en caja.
 
-La innovación técnica es el control de longitud de razonamiento en dos etapas. En la primera, se puntúan cuatro muestras por problema matemático con RLOO y se calcula un delta de pesos de gradiente de política ajustado únicamente sobre tokens de alta entropía; ese delta se aplica con coeficiente negativo para que el modelo siga comprobando en lugar de cerrar el razonamiento antes de tiempo. En la segunda, hasta cuatro neuronas MLP de baja utilización se sustituyen por unidades condicionalmente activadas (`Wrap-up`, `BF`, `BX`) que, cuando el razonamiento ya es tardío (especialmente tras un salto de línea), elevan la probabilidad de emitir el token de fin de pensamiento y comenzar la respuesta en caja. No se añaden parámetros ni se introduce ningún detector en tiempo de inferencia.
+La edicion toca 96 de los 488 tensores, todos en BF16, y se verifico contra la cadena de edicion publicada. El digest de competicion se calcula sobre la lista declarada de tensores editados, no sobre el fichero completo; tanto los digests como la comparacion tensor a tensor quedan registrados en el archivo de evaluacion. No se documentan en la informacion disponible el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO en el base; la unica fase de optimizacion descrita es la del delta RLOO sobre tokens de alta entropia.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-step con modo thinking explícito (`enable_thinking`).
-- Razonamiento matemático: resolución de problemas GSM8K, AIME y HMMT con formato de respuesta en caja.
-- Procesamiento de imagen y texto (`image-text-to-text`), heredado del Qwen3.5-0.8B base.
-- Seguimiento de instrucciones con restricciones (evaluado en IFBench).
-- Generación estructurada de JSON/YAML sin restricciones de gramática (evaluado en IFStruct v1.0).
-- Decisiones tipadas con probabilidades de etiqueta nativas (evaluado en Typed Decisions).
-- Conocimiento académico de opción múltiple (MMLU-Pro, GPQA Diamond, LEXam).
-- No soporta tool calling ni function calling: la model card indica explícitamente "no tool calls".
-- No incorpora agentes ni orquestación multi-step más allá del razonamiento interno.
-- Capacidades multilingües: no disponible.
+- Generacion de texto y razonamiento multi-paso con modo thinking explicito (`enable_thinking`).
+- Razonamiento matematico: GSM8K, AIME 2026, HMMT February 2026 y LEXam son parte del conjunto evaluado.
+- Comprension de imagen y texto: el pipeline declarado es `image-text-to-text`.
+- Control de longitud de razonamiento: supresion del cierre prematuro y conmutador de cierre hacia respuesta final en caja.
+- Soporte de tool calling / function calling: no disponible (la model card indica explicitamente que la edicion no incluye llamadas a herramientas).
+- Soporte de agentes y razonamiento multi-paso: razonamiento multi-paso si; comportamiento agentico no documentado.
+- Capacidades multilingues: no disponibles (no se declaran idiomas).
+- Capacidad especial: edicion weight-space con unidades `Wrap-up`/`BF`/`BX` condicionalmente disparadas; no hay detector en tiempo de inferencia.
 
 ## Casos de uso
 
-- Razonamiento matemático controlado en producción: el modelo puede resolver problemas tipo GSM8K sin agotar el presupuesto de tokens, ya que la edición elimina el fallo del modelo base de consumir todo el contexto en modo thinking (media de 6.120 tokens por respuesta en la evaluación). Adecuado para pipelines de verificación matemática donde el coste por consulta importa.
-- Generación de respuestas con formato en caja para sistemas de corrección automática: la unidad `Wrap-up` fuerza el cierre del razonamiento y el inicio de la respuesta en caja, lo que facilita el parseo determinista en evaluadores y pipelines de grading.
-- Evaluación comparativa de técnicas de edición de pesos: sirve como referencia reproducible para investigadores que estudian WeightSpaceProgramming, ya que publica digests, SHA-256 y comparación tensor a tensor.
-- Clasificación con probabilidades calibradas: la evaluación Typed Decisions (400 casos, 2.000 decisiones) mide accuracy, KL, Brier y ECE, lo que permite usar el modelo en tareas de decisión con etiquetas donde se requiera una distribución de probabilidad, no solo una etiqueta.
-- Asistente de razonamiento en hardware de consumo: con 873 millones de parámetros en BF16, el checkpoint cabe en GPUs consumer de gama alta, lo que permite desplegar un modelo de razonamiento con control de longitud en estaciones de trabajo sin clúster.
-- Generación estructurada de JSON/YAML en pipelines de extracción: la evaluación IFStruct v1.0 (2.000 casos, T=0, 16.000 tokens) indica que el modelo puede producir salidas estructuradas sin gramática forzada, útil en tareas de extracción de datos donde no se quiere imponer un esquema rígido.
-- Investigación sobre sesgo de posición en opción múltiple: la evaluación GPQA Diamond sirve las opciones en el orden del CSV sin permutar, lo que permite estudiar el sesgo de posición del modelo en tareas de cuatro opciones.
+- Razonamiento matematico con control de presupuesto: el modelo puede usarse para resolver problemas de competicion (AIME, HMMT) ajustando el numero de tokens de pensamiento; el conmutador de cierre evita que el razonamiento se alargue indefinidamente cuando ya ha convergido.
+- Generacion de soluciones paso a paso en entornos educativos: la supresion del cierre prematuro hace que el modelo siga verificando antes de dar una respuesta, lo que resulta util para tutorizacion automatica de matematicas.
+- Evaluacion de modelos de razonamiento: el checkpoint sirve como referencia reproducible para estudiar el efecto de ediciones en el espacio de pesos sobre la longitud y calidad del razonamiento, con digests y revisiones de dataset fijadas.
+- Investigacion en weight-space programming: permite reproducir la submission `0009554110-0010` y comparar la cadena de edicion tensor a tensor registrada en el archivo de evaluacion.
+- Clasificacion con probabilidades de etiqueta: el benchmark Typed Decisions (400 casos, 2.000 decisiones) usa probabilidades nativas de etiqueta, lo que sugiere uso en tareas de decision tipada con calibracion medible (KL, Brier, ECE).
+- Procesamiento de instrucciones estructuradas: IFStruct v1.0 evalua JSON/YAML no restringido, por lo que el modelo puede emplearse en extraccion de estructuras y generacion de salidas serializadas en pipelines de datos.
+- Prototipado en una sola GPU: con 873 millones de parametros en BF16, cabe en GPUs de consumo para experimentacion local con vLLM o transformers.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos el 2026-11-22 con el checkpoint reconstruido en BF16. Los benchmarks generativos se ejecutaron en 8× RTX 5090 con vLLM 0.33.0 (8-way data parallel, contexto de servidor de 73.728 tokens); Typed Decisions usa un servicio SystemOne dedicado en una sola GPU. Valores en porcentaje salvo indicación.
+Resultados medidos el 2026-11-22 con el checkpoint reconstruido en BF16. Los benchmarks generativos se ejecutaron en 8x RTX 5090 con vLLM 0.33.0 (8-way data parallel, contexto de servidor de 73.728 tokens); Typed Decisions uso un servicio SystemOne dedicado en una sola GPU. Valores en porcentaje salvo indicacion.
 
-| Benchmark | Score | Tareas / muestras | Protocolo |
+| Benchmark | Puntuacion | Tareas / muestras | Protocolo |
 |---|---:|---|---|
-| GSM8K | 84,034622 | 1.319 × 4 = 5.276 | 0-shot, prompt oficial HF Inspect y scorer `model_graded_fact` (juez = modelo evaluado), thinking on, T=0,6, top_p=0,95, top_k=20, presence 1,5, 32.768 tokens, `pass_at_1` sobre 4 épocas |
-| MMLU-Pro | 47,007979 | 12.032 × 1 | Test split completo, zero-shot, Inspect `multiple_choice` + `choice` |
-| GPQA Diamond | 34,722222 | 198 × 4 = 792 | Config `gpqa_diamond`, prompt Inspect, `pass_at_1` sobre 4 muestras (275/792), sin truncamiento ni errores |
-| IFBench | 35,000000 | 300 × 1 | 300 prompts held-out oficiales, `prompt_level_loose` sobre la respuesta final, thinking on, T=0 |
-| IFStruct v1.0 | 16,850000 | 2.000 × 1 | Cliente nativo del autor, JSON/YAML sin restricciones, T=0, 16.000 tokens, sin thinking |
-| Typed Decisions | accuracy 0,414000 · KL 1,22394048 nats · Brier 0,46348944 · ECE 0,33047390 | 400 casos / 2.000 decisiones | Probabilidades de etiqueta nativas, cuatro métricas separadas |
-| AIME 2026 | 4,791667 | 30 × 16 = 480 | Prompt y grading de MathArena, muestreo Qwen3.5-0.8B (T=1,0, top_p=0,95, top_k=20, presence 1,5, 65.500 tokens), thinking explícito, avg@16 |
-| HMMT February 2026 | 5,113636 | 33 × 16 = 528 | Igual que AIME 2026 |
-| LEXam (cuatro opciones) | 32,809668 | 1.655 × 1 | `mcq_4_choices/test`, opciones decodificadas del fuente serializado, scorer `choice` de Inspect, thinking on, T=0,6 |
+| GSM8K | 78,923400 | 1.319 x 4 = 5.276 | 0-shot, prompt oficial de HF Inspect; corregido con math-verify sobre las 5.276 generaciones (3.164 correctas), `pass_at_1` sobre 4 epocas. Thinking on, T=0,6, top_p=0,95, top_k=20, presence 1,5, 32.768 tokens |
+| MMLU-Pro | 47,007979 | 12.032 x 1 | Test completo, zero-shot, Inspect `multiple_choice` + `choice` |
+| GPQA Diamond | 34,722222 | 198 x 4 = 792 | Config `gpqa_diamond`, prompt multiple-choice, thinking on, T=0,6, 32.768 tokens; 275/792, sin truncamiento ni errores |
+| HLE (solo texto) | 6,532898 | 2.158 x 1 | 2.158 de 2.500 preguntas (sin imagenes), juez oficial HLE = `deepseek/deepseek-chat`; 2.143 de 2.158 veredictos puntuables |
+| IFBench | 35,000000 | 300 x 1 | 300 prompts held-out oficiales, `prompt_level_loose` sobre la respuesta final, thinking on, temperatura 0 |
+| IFStruct v1.0 | 16,850000 | 2.000 x 1 | Cliente nativo del autor, JSON/YAML no restringido, T=0, 16.000 tokens, sin thinking |
+| Typed Decisions | accuracy 0,414000 - KL 1,22394048 nats - Brier 0,46348944 - ECE 0,33047390 | 400 casos / 2.000 decisiones | Probabilidades nativas de etiqueta, cuatro metricas |
+| AIME 2026 | 4,791667 | 30 x 16 = 480 | Prompt y correccion MathArena, muestreo Qwen3.5-0.8B de MathArena (T=1,0, top_p=0,95, top_k=20, presence 1,5, 65.500 tokens), thinking explicito, avg@16 |
+| HMMT February 2026 | 5,113636 | 33 x 16 = 528 | Igual que AIME 2026 |
+| LEXam (cuatro opciones) | 32,809668 | 1.655 x 1 | `mcq_4_choices/test`, opciones decodificadas del fuente serializado, Inspect choice scorer, thinking on, T=0,6 |
 
-Control pareado thinking / non-thinking (mismas preguntas, mismas semillas, mismos parámetros de muestreo y mismo grader; la única variable es `enable_thinking`):
+Control pareado thinking / no-thinking (mismas preguntas, semillas, parametros de muestreo y corrector; solo cambia `enable_thinking`):
 
-| Benchmark | Thinking | Default (non-thinking) | Delta |
+| Benchmark | Thinking | Default (no-thinking) | Delta |
 |---|---:|---:|---:|
-| AIME 2026 | 4,791667 % | 0,416667 % (2/480) | −4,375 pp |
-| HMMT Feb 2026 | 5,113636 % | 0,946970 % (5/528) | −4,167 pp |
-
-Caveats declarados por el autor: GSM8K es auto-juzgado (con denominador estricto que cuenta los 218 veredictos no puntuables como erróneos daría 80,67 %, es decir, 4.256/5.276); en esta ejecución no hubo truncamiento en GSM8K (todas las 5.276 generaciones terminaron normalmente, longitud media 6.120 tokens), relevante porque el modelo base sin editar agota frecuentemente el presupuesto en modo thinking; GPQA Diamond sigue la definición de tarea del dataset (`epochs: 4`, `epoch_reducer: pass_at_1`) pero sirve las opciones en el orden del CSV sin permutar, por lo que no se controla el sesgo de posición; los resultados no están verificados por Hugging Face y son autoinformados como `community`.
+| AIME 2026 | 4,791667 % | 0,416667 % (2/480) | -4,375 pp |
+| HMMT Feb 2026 | 5,113636 % | 0,946970 % (5/528) | -4,167 pp |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 1,75 GB solo para pesos (873,4 M × 2 bytes), más overhead de activaciones y caché KV según contexto; en la práctica, entre 3 y 6 GB para contextos moderados.
-- VRAM estimada en cuantizaciones de 8 bits o 4 bits: no disponible en la información proporcionada (no se publican ficheros GGUF ni cuantizados).
-- GPU recomendadas: el autor ejecuta los benchmarks generativos en 8× RTX 5090 con vLLM 0.33.0 en 8-way data parallel y contexto de servidor de 73.728 tokens; para inferencia individual basta una RTX 4090, RTX 5090, A100 o H100.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 4-6 GB de VRAM en BF16 (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090, RTX 5090).
-- Opciones de despliegue: transformers (librería declarada), vLLM 0.33.0 (usado en la evaluación). No se documentan integraciones con llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada: en BF16, 873 millones de parametros ocupan aproximadamente 1,75 GB de pesos; con cache KV y overhead de runtime, el consumo real depende de la longitud de contexto. En cuantizacion de 8 bits, alrededor de 0,9 GB; en 4 bits, alrededor de 0,5 GB (estimaciones a partir del numero de parametros, no publicadas por el autor).
+- GPU recomendadas: la evaluacion se ejecuto en 8x RTX 5090 con vLLM 0.33.0; el modelo cabe holgadamente en una sola GPU de consumo moderna.
+- Cabe en GPU de consumo: si, por tamano; el autor no publica requisitos minimos ni configuraciones validadas fuera del entorno de evaluacion.
+- Opciones de despliegue: transformers (libreria declarada en la model card) y vLLM 0.33.0 (usado en la evaluacion). No se documentan integraciones con llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| `tobiasxxx/wsp81-qwen3.5-0.8b` | 873.438.784 | no disponible | Apache-2.0 | Hugging Face (46 descargas, 1 like) | Edición de pesos sobre Qwen3.5-0.8B, sin tool calling |
-| `Qwen/Qwen3.5-0.8B` (base) | ~0,8 B | no disponible | Apache-2.0 | Hugging Face | Modelo original; el autor indica que agota el presupuesto en thinking mode con frecuencia |
-| Alternativas de ~1 B con razonamiento | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la información proporcionada |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| `tobiasxxx/wsp81-qwen3.5-0.8b` | 873.438.784 | no disponible | GSM8K 78,92; MMLU-Pro 47,01; GPQA Diamond 34,72; HLE 6,53 | Apache-2.0 | Hugging Face, 125 descargas |
+| `Qwen/Qwen3.5-0.8B` (base) | 873.438.784 | no disponible | no disponible en la informacion proporcionada (la model card del derivado no reproduce los resultados del base) | Apache-2.0 | Hugging Face, modelo base publico |
+| Alternativas de 0,5-1B de la familia Qwen3 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación cuantitativa con otros modelos de la misma categoría no está disponible: la model card solo publica resultados del checkpoint editado y del control thinking/non-thinking del mismo modelo, sin tabla comparativa frente a terceros.
+La comparacion cuantitativa con el modelo base no puede establecerse con los datos disponibles: la model card del derivado no incluye la tabla de resultados del checkpoint sin editar, salvo los dos controles pareados thinking/no-thinking de AIME 2026 y HMMT Feb 2026. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Resultados autoinformados como `community` y no verificados por Hugging Face; deben tratarse como indicativos hasta su reproducción independiente.
-- GSM8K se evalúa con auto-juicio (`model_graded_fact` sin juez fijado), lo que puede inflar la puntuación; el denominador estricto baja del 84,03 % al 80,67 %.
-- GPQA Diamond no permuta las opciones (se sirven en el orden del CSV), por lo que el sesgo de posición no está controlado.
-- El modelo no soporta tool calling ni function calling, lo que limita su uso en pipelines agénticos.
-- El modo thinking degrada el rendimiento frente al modo por defecto en AIME 2026 y HMMT Feb 2026 (−4,375 pp y −4,167 pp respectivamente), un comportamiento contraintuitivo que conviene validar en el dominio de despliegue.
-- Riesgo de alucinación: no se han publicado mediciones específicas de factualidad ni de calibración más allá de ECE 0,33047390 en Typed Decisions, valor que indica una calibración pobre.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Idiomas soportados: no disponible; no se documenta cobertura multilingüe.
-- Longitud de contexto nativa: no disponible; las evaluaciones usan ventanas de generación de hasta 65.500 tokens, pero no se especifica el máximo del modelo.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se hereda del modelo base (`Qwen/Qwen3.5-0.8B`); conviene revisar los términos del base.
-- El checkpoint se publica solo en BF16; no hay ficheros GGUF ni cuantizados oficiales, lo que complica el despliegue en hardware limitado.
-- La edición modifica el comportamiento de razonamiento mediante neuronas MLP condicionales; no se documenta su robustez fuera de los dominios evaluados (matemáticas, opción múltiple, instrucciones).
-- El repositorio tiene 46 descargas y 1 like en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
+- La edicion es puramente de pesos: no incluye detector en tiempo de inferencia ni llamadas a herramientas, por lo que no debe esperarse comportamiento agentico.
+- GSM8K se reporta con corrector determinista (math-verify), no con el auto-juez de la tarea HF. El auto-juez dio 84,03 % sobre las mismas generaciones, pero acepta respuestas claramente erroneas (por ejemplo, `26` frente a `18`, o `19500` frente a `70000`), por lo que no es una cifra fiable.
+- El juez de HLE fue `deepseek/deepseek-chat` via OpenRouter porque `o3-mini` no estaba disponible desde el host de evaluacion; 15 de 2.158 veredictos no fueron puntuables.
+- IFBench se midio sobre los 300 prompts held-out oficiales; Artificial Analysis reporta un subconjunto de 294 prompts, por lo que las cifras no son directamente comparables.
+- IFStruct v1.0 se ejecuto sin thinking (valor por defecto de la plantilla) y con el cliente nativo del autor, no con un arnes estandar.
+- Typed Decisions presenta calibracion debil: ECE de 0,330 y Brier de 0,463, lo que desaconseja usar las probabilidades nativas de etiqueta como probabilidades calibradas en produccion sin post-procesado.
+- Rendimiento matematico bajo en competicion: AIME 2026 4,79 % y HMMT Feb 2026 5,11 % con avg@16, muy por debajo de lo esperable en modelos de razonamiento de mayor tamano.
+- El control pareado muestra que el modo thinking solo aporta entre 4,2 y 4,4 puntos porcentuales frente al modo por defecto en AIME y HMMT, con ambos valores absolutos muy bajos.
+- No se declaran idiomas soportados; no hay garantia de calidad multilingue.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
+- Licencia Apache-2.0 permite uso comercial, pero se hereda del modelo base; conviene revisar los terminos de `Qwen/Qwen3.5-0.8B`.
+- La model card advierte que el digest de competicion se calcula sobre la lista declarada de tensores editados, no sobre el fichero completo; la verificacion completa requiere el archivo de evaluacion.
+- El checkpoint tiene muy poca adopcion (125 descargas, 1 like) y fue creado en noviembre de 2026; no hay historial de uso en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tobiasxxx/wsp81-qwen3.5-0.8b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/main/LICENSE
-- Pull request de la competición: https://github.com/AxOrganization/WeightSpaceProgramming/pull/81
-- Resultados de evaluación en el repositorio: https://huggingface.co/tobiasxxx/wsp81-qwen3.5-0.8b/tree/main/.eval_results
+- Pull request de WeightSpaceProgramming PR #81: https://github.com/AxOrganization/WeightSpaceProgramming/pull/81
+- Resultados de evaluacion (`.eval_results/`): https://huggingface.co/tobiasxxx/wsp81-qwen3.5-0.8b/tree/main/.eval_results

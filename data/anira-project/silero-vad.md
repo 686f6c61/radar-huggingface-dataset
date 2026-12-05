@@ -2,90 +2,97 @@
 
 ## Resumen
 
-Silero VAD es un detector de actividad de voz (voice activity detection, VAD) desarrollado por el equipo de Silero y redistribuido por el proyecto anira en este repositorio. Se trata de un modelo pequeño (en torno a 1,25 MB en sus exportaciones a ONNX, LiteRT y ExecuTorch) que recibe bloques de 512 muestras de audio a 16 kHz y devuelve la probabilidad de que ese bloque contenga habla. Su relevancia radica en que es un componente esencial en pipelines de reconocimiento de voz, diarización y asistentes de voz, donde permite recortar silencios y segmentar audio antes de pasar por modelos mucho más costosos.
+Silero VAD es un detector de actividad de voz (VAD, voice activity detection) basado en una red neuronal recurrente que clasifica bloques de audio de 512 muestras a 16 kHz como voz o no voz. Este repositorio, publicado por el proyecto anira, redistribuye la versión 6.2.3 del modelo original de Silero Team en múltiples formatos de inferencia (ONNX Runtime, LiteRT/TFLite, ExecuTorch con XNNPACK, Core ML y Vulkan, LibTorch y Core ML nativo) junto con los scripts de exportación y las comprobaciones de equivalencia numérica entre formatos.
 
-Este repositorio concreto no contiene el modelo original, sino una serie de exportaciones optimizadas del mismo (Silero VAD v6.2.3) para distintos motores de inferencia: ONNX Runtime, LiteRT/TensorFlow Lite, ExecuTorch (con backend XNNPACK, Core ML y Vulkan) y LibTorch. La innovación principal es que el modelo se ha reescrito como un grafo con estado explícito: el estado del LSTM (h y c, 128 cada uno) y los últimos 64 samples de contexto se pasan como tensor de entrada y se devuelven como tensor de salida, lo que permite un streaming determinista y portable entre motores sin depender de wrappers propietarios.
+El modelo resuelve un problema clásico en pipelines de audio: segmentar flujo de audio en tiempo real para decidir cuándo hay habla, lo que resulta esencial para sistemas de reconocimiento de voz, asistentes por voz, cancelación de ruido o diarización. Su diseño es explícitamente stateful: la entrada incluye un tensor de estado de 320 elementos que contiene los estados oculto y de celda de una LSTM (128 cada uno) más los últimos 64 samples del bloque anterior, lo que permite procesar audio de forma continua con latencia de un solo bloque.
 
-El modelo está pensado para despliegue en tiempo real, incluso en dispositivos de borde (móvil, embebido), gracias a su tamaño reducido y a los formatos ligeros incluidos. La licencia es MIT, lo que facilita su uso comercial.
+La relevancia actual del repositorio reside en su portabilidad: el mismo modelo, con pesos idénticos, se ofrece compilado para CPU, GPU y aceleradores de Apple, con desviaciones numéricas verificadas frente a ONNX Runtime del orden de 1e-6. Es un componente pequeño (en torno a 1,25 MB por artefacto) y ligero, apto para despliegue en dispositivos móviles y edge, no un modelo de lenguaje generativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal recurrente con LSTM (detector de actividad de voz) |
-| Parametros totales | no disponible (pesos en torno a 1,25 MB en float32) |
+| Arquitectura | Red neuronal recurrente (LSTM de 128 unidades, estado explicito); no es un transformer |
+| Parametros totales | no disponible (tamano de artefacto ~1,25 MB en float32) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 muestras de audio a 16 kHz por llamada (32 ms); estado recurrente persistente entre llamadas |
-| Tipos de cuantizacion | no disponible (las exportaciones son float32; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (el VAD es independiente del idioma) |
-| Licencia | MIT |
-| Formato de pesos | ONNX, TFLite/LiteRT, ExecuTorch (.pte), LibTorch (.pt), Core ML (.mlpackage) |
+| Longitud de contexto | Bloques de 512 muestras a 16 kHz (~32 ms por llamada); estado recurrente de 320 valores |
+| Tipos de cuantizacion | no disponible (los artefactos descritos son float32; el modelo Core ML se describe como float32 en CPU y GPU) |
+| Idiomas soportados | Independiente del idioma (deteccion acustica de voz, no transcripcion) |
+| Licencia | MIT (© Silero Team) |
+| Formato de pesos | ONNX, TFLite/LiteRT, ExecuTorch (.pte para XNNPACK, Core ML y Vulkan), LibTorch (.pt), Core ML ML program (.mlpackage) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un detector de voz basado en una red recurrente con celdas LSTM. La entrada es un bloque de 512 muestras de audio a 16 kHz (aproximadamente 32 ms) junto con un tensor de estado de 320 dimensiones que encapsula el estado oculto y de celda del LSTM (128 + 128) y los últimos 64 samples del bloque anterior (que en el wrapper original de Silero se anteponen a cada bloque). La salida es una probabilidad de habla y el estado actualizado, que debe realimentarse en la siguiente llamada. Esta formulación con estado explícito es la aportación principal de esta redistribución: hace que el modelo sea portable entre motores sin necesidad de lógica externa.
+El modelo es un detector de voz basado en LSTM con estado recurrente explicito. Cada llamada recibe un bloque de audio de forma `[1,1,512]` (512 muestras a 16 kHz) y un tensor de estado `[1,320]`, y devuelve una probabilidad de voz `[1,1,1]` y el nuevo estado `[1,320]`. El estado agrega los estados oculto y de celda de la LSTM (128 + 128) y los últimos 64 samples del bloque previo, que en la implementación original de Silero se mantienen fuera del modelo y se anteponen a cada bloque. Un flujo de audio debe inicializarse con estado a ceros.
 
-Los scripts de exportación incluidos en el repositorio reconstruyen el modelo en PyTorch eager a partir de los pesos del modelo TorchScript original de Silero (v6.2.3) y lo exportan a los distintos formatos. La validación se realizó sobre una señal sintética con voz: las probabilidades van de 0,001 a 0,96 y la desviación máxima frente al modelo TorchScript original es de 7e-7; frente al ONNX exportado, las desviaciones de LiteRT y ExecuTorch son de 1,3e-6, y la de Core ML de 1,6e-6. No se documentan en la información disponible los detalles del dataset de entrenamiento original (número de tokens, composición, si hubo RLHF, etc.), que corresponden al proyecto Silero upstream.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens o muestras, ni sobre el uso de técnicas de ajuste como RLHF o DPO; la model card no los documenta. La innovación técnica destacable de este repositorio no está en el entrenamiento, sino en la exportación reproducible: los scripts reconstruyen el modelo de 16 kHz en PyTorch eager a partir de los pesos del TorchScript original (`silero_vad.jit`, misma release) y lo exportan a cada runtime, verificando la equivalencia numérica frente a ONNX Runtime en una señal sintética de voz (probabilidades entre 0,001 y 0,96; desviación máxima 7e-7 en la reconstrucción, 1,3e-6 en LiteRT y ExecuTorch, 1,6e-6 en Core ML).
 
 ## Capacidades
 
-- Detección de actividad de voz en tiempo real sobre bloques de 512 muestras a 16 kHz.
-- Inferencia con estado explícito: el estado del LSTM y el contexto se pasan como tensores, lo que permite streaming determinista y reproducible.
-- Ejecución multiplataforma: ONNX Runtime, LiteRT/TensorFlow Lite, ExecuTorch (XNNPACK en CPU, Core ML en Apple, Vulkan en GPU) y LibTorch.
-- Exportación a Core ML ML program nativo (previsto para anira v3; macOS 13, iOS 16).
-- Independiente del idioma: detecta habla, no contenido lingüístico.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step: es un componente especializado de audio, no un modelo generativo.
-- No tiene capacidades de visión, audio generativo ni texto.
+- Detección de actividad de voz en tiempo real sobre bloques de 512 muestras a 16 kHz, con salida de probabilidad por bloque.
+- Procesamiento stateful: mantiene el estado recurrente entre llamadas, lo que permite flujos de audio continuos sin recortes artificiales.
+- Ejecución en múltiples runtimes: ONNX Runtime, LiteRT/TensorFlow Lite, ExecuTorch (XNNPACK en CPU, Core ML en Apple, Vulkan en GPU) y LibTorch.
+- Exportación a Core ML nativo (ML program) para macOS 13 e iOS 16 en adelante.
+- Independiente del idioma: la detección es acústica, no depende de un idioma concreto.
+- No incluye generación de texto, razonamiento, código, matemáticas, visión, tool calling ni capacidades de agente; es un componente especializado de preprocesado de audio.
+- No se documenta un modo thinking ni etiquetas think; no aplica a este tipo de modelo.
 
 ## Casos de uso
 
-- Segmentación de audio previa a ASR: el modelo recorta silencios y segmenta el audio en tramos con habla antes de pasarlo a un modelo de reconocimiento de voz, reduciendo el coste computacional y mejorando la precisión del ASR al eliminar regiones no informativas.
-- Asistentes de voz en dispositivos de borde: al ocupar en torno a 1,25 MB y ejecutarse en LiteRT o ExecuTorch, puede integrarse en móviles y dispositivos embebidos para activar la captura solo cuando hay voz, ahorrando batería y ancho de banda.
-- Diarización y análisis de reuniones: combinado con modelos de speaker embedding, permite detectar turnos de habla y silencios en grabaciones largas, facilitando la transcripción con marcas temporales.
-- Telefonía y centros de contacto: detección en tiempo real de actividad de voz en llamadas VoIP para supresión de ruido, control de silencio y métricas de calidad de la conversación.
-- Pipelines de subtitulado automático: preprocesado de vídeo o audio para alinear subtítulos solo en los tramos con habla, reduciendo falsos positivos en música y ruido.
-- Sistemas de vigilancia y monitoreo de audio: activación de grabación o alertas solo cuando se detecta voz, con bajo consumo en despliegues embebidos.
-- Investigación en procesamiento de audio: referencia portable y verificable (con SHA256 y scripts de exportación) para reproducir experimentos de VAD en distintos runtimes.
+- Segmentación previa a ASR: usar el VAD para dividir un flujo de audio en tramos con voz antes de pasarlos a un modelo de reconocimiento de voz, reduciendo el coste de inferencia y evitando transcribir silencios o ruido.
+- Asistentes de voz siempre activos: el modelo, con ~1,25 MB por artefacto y estado explícito, puede ejecutarse en el dispositivo para detectar cuándo el usuario empieza a hablar y activar el reconocimiento solo entonces, ahorrando batería y ancho de banda.
+- Cancelación de ruido y supresión de silencio: integrar la probabilidad de voz como señal de control en pipelines de audio para atenuar o eliminar tramos sin habla en llamadas y grabaciones.
+- Diarización y análisis de reuniones: combinar la detección de voz con marcas temporales para segmentar intervenciones y medir tiempos de habla por participante.
+- Telefonía y VoIP: detectar actividad de voz en el extremo del cliente para aplicar detección de silencio (VAD) y ahorro de ancho de banda, con despliegue en móviles mediante LiteRT o ExecuTorch.
+- Aplicaciones Apple nativas: usar el artefacto Core ML o ExecuTorch Core ML en apps de iOS y macOS para detección de voz en el dispositivo con aceleración por CPU y GPU.
+- Procesado en GPU embebida: emplear el artefacto ExecuTorch Vulkan para descargar la inferencia del VAD en GPUs en entornos donde el runtime Vulkan esté disponible.
+- Validación de pipelines de audio: usar los scripts de exportación y las comprobaciones de streaming para verificar que distintas implementaciones producen probabilidades equivalentes antes de desplegar en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta métricas de fidelidad de las exportaciones frente al modelo original (desviación máxima de 7e-7 frente a TorchScript, 1,3e-6 frente a ONNX en LiteRT/ExecuTorch y 1,6e-6 en Core ML), no métricas de precisión de detección de voz (como ROC-AUC o tasa de error en datasets de referencia).
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta comprobaciones de equivalencia numérica entre formatos (desviación máxima frente a ONNX Runtime), no métricas de calidad de detección como precisión, recall o AUC.
+
+| Formato | Desviación máxima frente a ONNX Runtime |
+|---|---|
+| ExecuTorch Core ML (Apple, float32) | 1,6e-6 |
+| ExecuTorch Vulkan (GPU) | Exportado; no ejecutado en el entorno de validación |
+| Core ML ML program (motor nativo de anira, macOS 13/iOS 16) | 1,6e-6 |
+| Reconstrucción PyTorch frente a TorchScript/ONNX | 7e-7 |
+| LiteRT y ExecuTorch frente a ONNX | 1,3e-6 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: prácticamente despreciable; el modelo ocupa en torno a 1,25 MB en float32 y no requiere GPU para funcionar.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Para despliegues con Vulkan se puede usar cualquier GPU compatible con ExecuTorch Vulkan; para Core ML, GPU o CPU de Apple.
-- Cabe en cualquier GPU consumer e incluso en dispositivos sin GPU (móvil, Raspberry Pi, microcontroladores con suficiente memoria).
-- Opciones de despliegue: ONNX Runtime, LiteRT/TensorFlow Lite, ExecuTorch (XNNPACK, Core ML, Vulkan), LibTorch y Core ML nativo (anira v3). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo y el procesamiento por bloques de 32 ms, está diseñado para tiempo real.
+- VRAM estimada: no disponible; el modelo es muy pequeño (~1,25 MB en float32) y cabe holgadamente en cualquier GPU, incluso integrada.
+- GPU recomendadas: no se especifican; el artefacto Vulkan de ExecuTorch está pensado para GPUs con runtime Vulkan, y el de Core ML para CPU y GPU de Apple.
+- Cabe en GPU de consumo: sí, con cualquier GPU moderna; el cuello de botella no es la memoria sino la latencia por bloque.
+- Opciones de despliegue: ONNX Runtime, LiteRT/TensorFlow Lite, ExecuTorch (XNNPACK, Core ML, Vulkan), LibTorch y Core ML nativo. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; el diseño procesa bloques de 512 muestras (~32 ms de audio) por llamada, con estado realimentado entre llamadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros / tamaño | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Silero VAD (esta ficha, v6.2.3) | ~1,25 MB (float32) | 512 muestras (32 ms) por llamada, estado persistente | MIT | Hugging Face (anira-project/silero-vad), GitHub snakers4/silero-vad |
-| WebRTC VAD | no disponible (algoritmo GMM, muy ligero) | tramas de 10/20/30 ms | BSD (parte de WebRTC) | WebRTC, librerías como py-webrtcvad |
-| Picovoice Cobra VAD | no disponible | no disponible | Comercial (licencia propietaria) | Picovoice |
-| Silero VAD upstream (original) | ~2,3 MB (ONNX) | 512 muestras a 16 kHz | MIT | GitHub snakers4/silero-vad |
+No se dispone de datos de rendimiento ni de especificaciones de modelos alternativos en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia cualitativa, el propio repositorio incluye el modelo ONNX original de Silero (`upstream/silero_vad.onnx`, 2,3 MB, con entrada `sr` para seleccionar 8 o 16 kHz y contexto gestionado por el llamador) frente a los artefactos exportados por anira (1,25 MB, 16 kHz, estado explícito). No se detallan otras alternativas como WebRTC VAD o modelos de terceros.
 
-La comparativa se limita a detectores de actividad de voz; no se dispone de datos de benchmarks comparativos en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| anira-project/silero-vad (este) | no disponible (~1,25 MB) | Bloques de 512 muestras a 16 kHz | MIT | Hugging Face, múltiples runtimes |
+| Silero VAD upstream (`silero_vad.onnx`) | no disponible (~2,3 MB) | Bloques de 512 muestras, 8/16 kHz | MIT | GitHub de Silero |
+| Otras alternativas | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es un detector de voz, no un modelo generativo: no produce transcripciones ni comprende el contenido del habla.
-- No se documentan sesgos específicos, pero como cualquier VAD puede tener un rendimiento desigual según el idioma, el acento, el ruido de fondo y la calidad del micrófono.
-- Riesgo de falsos positivos en audio con música, ruido o voces sintéticas; riesgo de falsos negativos en voz susurrada o muy baja.
-- La ventana de análisis es de 512 muestras (32 ms); el estado debe realimentarse correctamente entre llamadas o la detección se degrada.
-- La exportación a Vulkan está incluida pero no se ha ejecutado en este repositorio (no había runtime Vulkan disponible), por lo que su comportamiento no está verificado.
-- La exportación a Core ML nativo está prevista para anira v3; en la fecha de la información no está disponible en el repositorio.
-- Licencia MIT: permite uso comercial, pero se debe conservar el aviso de copyright de Silero Team.
-- No se documentan datos de entrenamiento ni métricas de precisión, lo que dificulta evaluar su rendimiento frente a alternativas en dominios específicos.
+- Modelo especializado: no genera texto ni razona; cualquier uso fuera de la detección de voz no está soportado.
+- No se documentan sesgos conocidos, pero al ser un detector acústico puede comportarse de forma desigual con distintos acentos, idiomas, ruidos de fondo o calidades de micrófono; conviene validarlo en el dominio de despliegue.
+- Riesgo de falsos positivos y negativos: la salida es una probabilidad por bloque; el umbral de decisión debe calibrarse para cada aplicación.
+- Dependencia del estado: es imprescindible inicializar el estado a ceros y realimentar `state_out` como `state_in` en cada llamada; un manejo incorrecto del estado degrada la detección.
+- El artefacto Vulkan se exportó pero no se ejecutó en el entorno de validación del autor, por lo que su comportamiento en GPUs no está verificado numéricamente en ese repositorio.
+- La versión Core ML nativa depende del motor de anira v3 (aún no disponible según la model card) y de macOS 13 / iOS 16 o superior.
+- Licencia MIT: permite uso comercial y modificación con atribución; no obstante, debe conservarse el aviso de copyright de Silero Team.
+- Los pesos se distribuyen con SHA256 por archivo; se recomienda fijar una revisión y verificar el hash al descargar para garantizar la integridad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/anira-project/silero-vad
-- Repositorio anira: https://github.com/anira-project/anira
-- Silero VAD upstream: https://github.com/snakers4/silero-vad
-- Modelo original en GitHub (v6.2.3): https://github.com/snakers4/silero-vad/tree/v6.2.3
-- Scripts de exportación: https://huggingface.co/anira-project/silero-vad/tree/main/export
-- Licencia: https://huggingface.co/anira-project/silero-vad/blob/main/LICENSE
+- Repositorio en Hugging Face: https://huggingface.co/anira-project/silero-vad
+- Repositorio del proyecto anira: https://github.com/anira-project/anira
+- Scripts de exportación: https://github.com/anira-project/models/tree/main/models/silero-vad/export
+- Modelo original de Silero VAD: https://github.com/snakers4/silero-vad
+- Licencia MIT del repositorio: https://huggingface.co/anira-project/silero-vad/blob/main/LICENSE

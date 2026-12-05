@@ -2,111 +2,113 @@
 
 ## Resumen
 
-Moroccan Darija OCR es un modelo de reconocimiento óptico de caracteres (OCR) para líneas de texto árabe impreso, publicado por el usuario sailu4 en Hugging Face. A pesar de su nombre, el checkpoint disponible **no está entrenado en dariya**: es una línea base de árabe estándar entrenada sobre imágenes de líneas de texto del Boletín Oficial marroquí (Moroccan Official Gazette), concebida como punto de partida para una futura adaptación al dariya. El autor lo advierte explícitamente en la model card para evitar que se interprete como un resultado de referencia en dariya.
+Moroccan-darija-ocr es un modelo de reconocimiento óptico de caracteres (OCR) para líneas de texto impreso en árabe, desarrollado por el usuario sailu4 (con repositorio asociado en GitHub bajo BADR-JOULAlI). A pesar del nombre, el checkpoint publicado no está entrenado en darija (árabe marroquí dialectal), sino en texto árabe impreso procedente del Boletín Oficial de Marruecos. El autor lo presenta explícitamente como una línea base en árabe sobre la que construir una adaptación posterior a darija.
 
-La arquitectura es deliberadamente compacta: una CNN en escala de grises seguida de una BiLSTM de dos capas y una cabeza CTC. Con solo 1.940.797 parámetros y un checkpoint de 0,2 GB, está pensada para entrenamiento e inferencia en hardware de consumo (el autor cita una RTX 5070). El pipeline es `image-to-text` y el modelo espera imágenes de línea ya recortadas; el reconocimiento de página completa requiere detección de líneas y reconstrucción del orden de lectura por separado.
+Técnicamente es un modelo pequeño (1.940.797 parámetros) con arquitectura CNN + BiLSTM + CTC, orientado a la transcripción de imágenes de líneas de texto ya recortadas. No es un modelo generativo ni un LLM: no tiene ventana de contexto en tokens ni capacidad conversacional, y su licencia no está declarada en la información disponible. Su interés actual reside en que ofrece métricas auditadas (CER 1,49 %, WER 6,94 % sobre 1.212 líneas de test) y un pipeline reproducible para quien quiera experimentar con OCR árabe en hardware de consumo.
 
-Su relevancia actual es acotada pero concreta: ofrece un punto de partida reproducible y auditable para OCR de árabe impreso con métricas verificadas (CER 1,49 %, WER 6,94 % en el split de test oficial) y un ecosistema de herramientas de adaptación, auditoría de experimentos y demo local documentado en el repositorio companion de GitHub.
+El repositorio incluye además el checkpoint, el vocabulario, el estado del optimizador y la configuración de entrenamiento, lo que facilita la reproducción y el ajuste fino. El autor documenta también experimentos sintéticos preliminares de adaptación a darija, aunque advierte de que no constituyen una evaluación sobre documentos reales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | CNN (grayscale) + BiLSTM de 2 capas + clasificador CTC |
-| Parametros totales | 1.940.797 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (OCR de líneas; altura 64 px, anchura máxima de entrada 1600 px) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | árabe impreso (entrenado en árabe estándar; no entrenado en dariya) |
+| Arquitectura | CNN en escala de grises + BiLSTM de dos capas + clasificador CTC |
+| Parámetros totales | 1.940.797 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo OCR, no generativo; altura de entrada 64 px, anchura máxima 1600 px) |
+| Tipos de cuantización | no disponible (checkpoint PyTorch en FP32/AMP) |
+| Idiomas soportados | árabe impreso (entrenado en el Boletín Oficial de Marruecos); darija no soportada por entrenamiento |
 | Licencia | no disponible |
-| Formato de pesos | checkpoint PyTorch (`best.pt`, `torch.load`), vocabulario en `vocab.json` |
-
-Parámetros adicionales de configuración: 92 clases de carácter más el token CTC blank (índice 0), tamaño oculto 128, 32 canales en la CNN.
+| Formato de pesos | PyTorch (`best.pt`), más `vocab.json` y `metrics.json` |
+| Clases de salida | 92 caracteres + índice en blanco CTC (índice 0) |
+| Canales CNN | 32 |
+| Tamaño oculto BiLSTM | 128 |
+| Tamaño del repositorio | 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un reconocedor de líneas de texto de tipo CRNN: una red convolucional en escala de grises que extrae características verticales de la imagen de línea, seguida de una BiLSTM de dos capas con tamaño oculto 128 que modela la secuencia temporal, y una capa de clasificación CTC sobre 92 caracteres más el blank. La entrada se normaliza a altura 64 px y anchura máxima 1600 px. La decodificación reportada es CTC greedy sin modelo de lenguaje.
+El modelo sigue el esquema clásico de OCR de líneas: una red convolucional que extrae características de la imagen en escala de grises (altura fija de 64 píxeles, anchura máxima de 1600), seguida de una BiLSTM de dos capas con tamaño oculto 128 y una capa de clasificación CTC con 92 clases más el token en blanco en el índice 0. La decodificación es CTC voraz (greedy) sin modelo de lenguaje, lo que simplifica el despliegue pero limita la corrección contextual de errores.
 
-El entrenamiento se realizó sobre imágenes de líneas de texto árabe impreso del Boletín Oficial marroquí, procedentes del corpus publicado en Zenodo con DOI 10.5281/zenodo.21702529 bajo CC BY 4.0. No se documenta en la información disponible el número de tokens, la composición exacta del dataset ni si hubo etapas de ajuste fino con RLHF o DPO (no aplicables habitualmente a OCR). El checkpoint incluye estado del optimizador, del scheduler y del AMP scaler, lo que permite reanudar el entrenamiento.
-
-El autor documenta además dos experimentos sintéticos de adaptación a dariya: un subconjunto de 5.000 frases DODa en escritura árabe renderizadas con fuentes árabes (4.500 líneas de entrenamiento, 500 de validación) que alcanzó 2,21 % CER, 9,92 % WER y 61,4 % de exactitud de línea tras tres épocas en RTX 5070, y un run filtrado sobre texto de Atlas con 5.329 líneas renderizadas que alcanzó 6,63 % CER, 15,01 % WER y 15,20 % de exactitud de línea. Ambos son pruebas de pipeline sobre datos sintéticos, no evaluaciones sobre documentos reales.
+El entrenamiento se realizó sobre imágenes de líneas de texto árabe impreso del Boletín Oficial de Marruecos, con un corpus publicado en Zenodo bajo licencia CC BY 4.0. El checkpoint incluye estado del optimizador, del scheduler y del scaler AMP, lo que indica entrenamiento con precisión mixta. El autor documenta una auditoría de experimentos históricos que detectó problemas de fuga de datos (párrafos de Atlas compartidos entre train y validación), cambios de composición en la validación entre ejecuciones de aumento de datos y omisión de signos vocálicos en el renderizado sintético; estas correcciones se aplican a corpus nuevos, pero ningún checkpoint existente fue reentrenado. Los experimentos sintéticos de adaptación a darija (5.000 frases DODa renderizadas, 4.500 líneas de train y 500 de validación) alcanzaron 2,21 % CER tras tres épocas en una RTX 5070, aunque el propio autor los califica de prueba de pipeline, no de benchmark real.
 
 ## Capacidades
 
-- Reconocimiento de texto árabe impreso en imágenes de línea ya recortadas (image-to-text).
-- Salida de transcripción a nivel de línea mediante decodificación CTC greedy.
-- Manejo de 92 clases de carácter árabe más el token blank.
-- Carga del checkpoint con vocabulario y configuración embebidos, lo que facilita la reanudación de entrenamiento.
-- Adaptación a nuevos dominios o alfabetos mediante ajuste fino, con herramientas de preparación de pares línea-transcripción en el repositorio companion.
-- Reconocimiento de página completa (single-column) a través del reconocedor compartido del repositorio, que añade detección de líneas y exportación a JSON/TXT.
-- Interfaz local Gradio opcional para pruebas de inferencia.
-- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión general, audio ni modo thinking: es un modelo especializado exclusivamente en OCR.
+- Reconocimiento de líneas de texto árabe impreso a partir de imágenes ya recortadas.
+- Salida de transcripción carácter a carácter mediante decodificación CTC voraz.
+- Procesamiento de imágenes en escala de grises con altura normalizada a 64 píxeles y anchura variable hasta 1600 píxeles.
+- Integración con un reconocedor de línea y de página compartido en el repositorio complementario, con exportación a JSON y TXT.
+- Interfaz local opcional en Gradio para pruebas de OCR de una sola columna.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales más allá de la entrada de imagen.
+- No soporta darija por entrenamiento; el autor lo desaconseja explícitamente como resultado de referencia para ese dialecto.
 
 ## Casos de uso
 
-- Digitalización de boletines oficiales: el modelo reconoce líneas de texto impreso del Boletín Oficial marroquí con un CER del 1,49 % en el split de test, por lo que es adecuado para pipelines de digitalización de documentos legales con revisión humana posterior.
-- Creación de corpus OCR de árabe impreso: sirve como línea base reproducible para comparar futuras mejoras (modelos con LM, arquitecturas transformer, adaptaciones a dariya) sobre el mismo split de test de 1.212 líneas.
-- Punto de partida para adaptación al dariya: el repositorio companion incluye utilidades para preparar pares línea-transcripción y filtrar texto multlínea, de modo que un equipo puede ajustar el checkpoint con datos reales de dariya.
-- Extracción de texto en pipelines documentales: al ser un modelo de 1,9 M de parámetros y 0,2 GB, puede desplegarse en CPU o en una GPU de consumo dentro de un servicio de preprocesado que alimente etapas posteriores de NLP.
-- Prototipado e investigación educativa: el proyecto incluye un curso completo en francés sobre CNN, BiLSTM, alineamiento CTC, renderizado árabe y evaluación, con 12 ejercicios y 10 preguntas de entrevista, útil para formar a desarrolladores en OCR.
-- Pruebas de integración en aplicaciones locales: la demo Gradio y el reconocedor de página permiten validar el flujo completo (detección de líneas, reconocimiento, exportación) antes de invertir en infraestructura mayor.
-- Auditoría de datasets OCR: las herramientas de auditoría de experimentos del repositorio permiten detectar fugas entre train y validación y verificar la calidad de corpus sintéticos antes de entrenar.
+- Digitalización de boletines oficiales: el modelo transcribe líneas del Boletín Oficial de Marruecos con un CER del 1,49 %, adecuado para pipelines de preservación documental que ya dispongan de detección de líneas.
+- Construcción de corpus de texto árabe impreso: al ser un checkpoint con estado de entrenamiento incluido, sirve como punto de partida para ajuste fino sobre nuevos dominios tipográficos o de maquetación.
+- Docencia e investigación en OCR: el repositorio incluye un curso en francés de 32 páginas con ejercicios resueltos sobre CNN, BiLSTM, alineamiento CTC y renderizado árabe, usando el código real del proyecto.
+- Prueba de concepto de OCR en hardware de consumo: con menos de 2 millones de parámetros, el modelo puede ejecutarse en CPU y en GPU domésticas (el autor cita una RTX 5070) para validar pipelines antes de escalar.
+- Preentrenamiento sintético para darija: el pipeline de renderizado de frases DODa permite generar pares línea-transcripción y usarlos como etapa previa antes de afinar con datos reales anotados.
+- Auditoría metodológica: los ficheros `metrics.json` y `verification.json`, junto con la auditoría de experimentos, sirven como ejemplo de evaluación reproducible y de detección de fugas de datos en proyectos de OCR.
+- Extracción de campos en documentos administrativos: una vez integrado con detección de líneas y reconstrucción del orden de lectura, puede alimentar sistemas de indexación de texto legal.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre el split de test oficial de 1.212 líneas del Boletín Oficial (árabe impreso, decodificación CTC greedy sin modelo de lenguaje):
+Resultados reportados por el autor sobre el split de test oficial fijo de 1.212 líneas, con decodificación CTC voraz sin modelo de lenguaje:
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| CER | 1,49 % |
-| WER | 6,94 % |
+| CER (tasa de error por carácter) | 1,49 % |
+| WER (tasa de error por palabra) | 6,94 % |
 | Exactitud de línea exacta | 51,65 % |
 
-Resultados de experimentos sintéticos de adaptación a dariya (no son benchmarks sobre documentos reales):
+Experimentos sintéticos de adaptación a darija (tres épocas en RTX 5070, no son evaluación sobre documentos reales):
 
-| Experimento | Lineas | CER | WER | Exactitud de linea |
-|---|---|---|---|---|
-| DODa sintetico (3 epocas, RTX 5070) | 4.500 train / 500 val | 2,21 % | 9,92 % | 61,4 % |
-| Atlas filtrado sintetico (3 epocas, RTX 5070) | 5.329 lineas renderizadas | 6,63 % | 15,01 % | 15,20 % |
+| Conjunto | CER | WER | Exactitud de línea |
+|---|---|---|---|
+| DODa sintético (500 líneas de validación) | 2,21 % | 9,92 % | 61,4 % |
+| Atlas filtrado (5.329 líneas renderizadas) | 6,63 % | 15,01 % | 15,20 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que no son aplicables a un modelo de OCR.
+No se han publicado comparaciones con otros modelos de OCR árabe en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 1,94 M de parámetros el checkpoint ocupa aproximadamente 0,2 GB en FP32, por lo que cabe holgadamente en cualquier GPU de consumo e incluso en CPU.
-- GPU recomendadas: cualquier GPU moderna sirve; el autor cita una RTX 5070 para entrenamiento y verifica inferencia en CPU y en RTX 5070.
-- Cabe en GPU de consumo: sí, en cualquier modelo con al menos 2 GB de VRAM (GTX 1050, RTX 3050, RTX 4090, etc.).
-- Opciones de despliegue: PyTorch nativo (carga con `torch.load`), demo Gradio del repositorio companion y el reconocedor de línea/página compartido. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que no son aplicables a esta arquitectura.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32, dado el tamaño de 1,94 millones de parámetros; no se han publicado mediciones oficiales.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria; el autor ha verificado inferencia en CPU y en una RTX 5070.
+- Cabe holgadamente en GPU de consumo (GTX 1650, RTX 3060, RTX 4060, RTX 5070, entre otras) y en CPU para uso por lotes.
+- Opciones de despliegue: PyTorch nativo cargando `best.pt`; el repositorio complementario ofrece un reconocedor compartido y una interfaz Gradio local. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a esta arquitectura.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | CER reportado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Moroccan Darija OCR (este) | 1,94 M | línea de 64 px alto × 1600 px ancho | 1,49 % (árabe impreso, test propio) | no disponible | Hugging Face + GitHub |
-| Tesseract (ara) | no disponible | página completa | no disponible | Apache 2.0 | open source |
-| EasyOCR (árabe) | no disponible | línea / región | no disponible | Apache 2.0 | open source |
-| PaddleOCR (árabe) | no disponible | detección + reconocimiento | no disponible | Apache 2.0 | open source |
+No se dispone de datos de benchmarks comparativos con otros modelos de OCR árabe en la información proporcionada. A modo de referencia estructural, se compara con alternativas genéricas de la misma categoría, sin cifras de rendimiento verificadas:
 
-No se dispone de datos de benchmarks comparativos homogéneos entre estos sistemas en la información proporcionada; la comparación debe hacerse sobre el mismo corpus de test para ser válida.
+| Modelo | Parámetros | Tipo | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| moroccan-darija-ocr | 1,94 M | CNN + BiLSTM + CTC | árabe impreso | no disponible | Hugging Face (144 descargas) |
+| Tesseract (árabe) | no disponible | OCR clásico con LSTM | múltiples, incluido árabe | Apache 2.0 | código abierto |
+| EasyOCR (árabe) | no disponible | detección + reconocimiento | múltiples, incluido árabe | Apache 2.0 | código abierto |
+| TrOCR (variantes) | ~334 M (base) | transformer encoder-decoder | principalmente latino | MIT | Hugging Face |
+
+Las cifras de parámetros y licencias de los modelos alternativos corresponden a información pública general y no a una evaluación comparativa realizada sobre este corpus.
 
 ## Limitaciones y advertencias
 
-- **No es un modelo de dariya**: el autor advierte explícitamente que no fue entrenado en dariya y que no debe presentarse como resultado de referencia en dariya.
-- Solo reconoce líneas ya recortadas; el reconocimiento de página completa requiere detección de líneas y reconstrucción del orden de lectura por separado.
-- Decodificación CTC greedy sin modelo de lenguaje: la exactitud de línea exacta es del 51,65 %, lo que implica que casi la mitad de las líneas contienen al menos un error de carácter.
-- Los resultados de adaptación a dariya son sintéticos y exploratorios; la auditoría del propio autor identificó cambios en la composición de validación entre runs, párrafos de Atlas compartidos entre train y validación y omisión de signos vocálicos en el renderizado sintético histórico.
-- La licencia no está disponible en la información proporcionada, por lo que no se puede confirmar el uso comercial; el corpus de origen se anuncia bajo CC BY 4.0, pero la licencia del modelo es independiente.
-- Riesgo de alucinación y sesgo: no documentado en la información disponible; en OCR el riesgo se manifiesta como sustituciones y omisiones de caracteres, no como texto inventado de forma generativa.
-- Idiomas soportados: solo árabe impreso; no se documenta soporte multilingüe.
-- No apto para documentos manuscritos, texto en otros alfabetos ni imágenes de baja calidad sin preprocesado.
+- El modelo no está entrenado en darija; el autor advierte explícitamente que no debe presentarse como benchmark de ese dialecto.
+- Requiere imágenes de línea ya recortadas; una página completa necesita detección de líneas y reconstrucción del orden de lectura antes del reconocimiento.
+- La decodificación CTC voraz sin modelo de lenguaje deja sin corregir errores contextuales; la exactitud de línea exacta es solo del 51,65 %.
+- La auditoría interna detectó fugas de datos históricas (párrafos compartidos entre train y validación) y cambios de composición de la validación; las métricas de experimentos antiguos son exploratorias.
+- Los resultados sintéticos de darija proceden de datos renderizados, no de documentos reales, y no deben extrapolarse a producción.
+- La licencia no está declarada, lo que impide confirmar si el uso comercial está permitido; el corpus de origen se anuncia bajo CC BY 4.0, pero la licencia del checkpoint no se especifica.
+- No se documentan sesgos específicos ni tasas de alucinación medibles, aunque al ser un modelo discriminativo de transcripción el riesgo de alucinación se limita a sustituciones de caracteres.
+- El vocabulario cubre 92 clases; la cobertura de signos vocálicos y variantes tipográficas no está detallada en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sailu4/moroccan-darija-ocr
-- Repositorio GitHub companion: https://github.com/BADR-JOULAlI/moroccan-darija-ocr
+- Modelo en Hugging Face: https://huggingface.co/sailu4/moroccan-darija-ocr
+- Space de documentación (francés): https://huggingface.co/spaces/sailu4/moroccan-darija-ocr-docs
+- Repositorio GitHub del proyecto: https://github.com/BADR-JOULAlI/moroccan-darija-ocr
 - Guía de uso: https://github.com/BADR-JOULAlI/moroccan-darija-ocr/blob/main/arabic_ocr/docs/USAGE.md
 - Auditoría de experimentos: https://github.com/BADR-JOULAlI/moroccan-darija-ocr/blob/main/arabic_ocr/docs/EXPERIMENT_AUDIT.md
-- Curso de teoría e implementación (francés): https://github.com/BADR-JOULAlI/moroccan-darija-ocr/blob/main/arabic_ocr/docs/COURS_OCR.md
-- PDF del curso: docs/cours_moroccan_darija_ocr.pdf (en el repositorio)
-- Corpus del Boletín Oficial (Zenodo, CC BY 4.0): https://doi.org/10.5281/zenodo.21702529
+- Curso teórico y práctico (francés): https://github.com/BADR-JOULAlI/moroccan-darija-ocr/blob/main/arabic_ocr/docs/COURS_OCR.md
+- PDF del curso (32 páginas): docs/cours_moroccan_darija_ocr.pdf (en el repositorio GitHub)
+- Corpus del Boletín Oficial de Marruecos (Zenodo): https://doi.org/10.5281/zenodo.21702529

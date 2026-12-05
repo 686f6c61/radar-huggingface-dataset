@@ -33,7 +33,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 133,
+  "downloads_30d": 137,
   "trending_score": 0,
   "parameters": 3880263168,
   "parameters_human": "3.88B",
@@ -53,11 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AI Model Directory | Q4KM.ai",
-      "url": "https://q4km.ai/models/",
-      "snippet": "Browse 5873 AI models with technical overviews, benchmarks, hardware requirements, and use cases. Filter by pipeline type, author, and license."
-    }
-  ]
+  "sources": []
 }

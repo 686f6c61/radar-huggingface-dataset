@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 126,
+  "downloads_30d": 127,
   "trending_score": 0,
   "parameters": 5674904,
   "parameters_human": "5.7M",
@@ -48,16 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Maps",
-      "url": "https://www.google.com/maps/search/Walmart%20Supercenter%20",
-      "snippet": "Map data ©2026 Google Terms 5 km Directions"
-    },
-    {
-      "title": "Walmart Near Me: Locations & Directions | isitnearme.com",
-      "url": "https://isitnearme.com/walmart-near-me/",
-      "snippet": "Oct 27, 2026 · Find Walmart near you, compare addresses and distance, and check hours, contact details and directions when …Read more"
-    }
-  ]
+  "sources": []
 }

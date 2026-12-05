@@ -98,16 +98,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "shesettipavankumarswamy (PavankumarSwamy Shesetti)",
-      "url": "https://huggingface.co/shesettipavankumarswamy",
-      "snippet": "Project-based learning with mentor support. shesettipavankumarswamy 16 days ago"
-    },
-    {
-      "title": "GitHub - togg53192-cmd/jailbreaks: LIST OF ALL MY JAILBREAKS",
-      "url": "https://github.com/togg53192-cmd/jailbreaks",
-      "snippet": "Warning Research and educational purposes only. This repository documents how instruction hierarchies, persona framing, prompt conflicts, and policy overrides can affect model behavior. These techniques are also useful to researchers and developers studying how to make AI systems more resistant to prompt injection and instruction manipulation. Do not use this material to harm others, bypass ..."
-    }
-  ]
+  "sources": []
 }

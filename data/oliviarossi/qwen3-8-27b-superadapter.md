@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Qwen3.8-27B-SuperAdapter es un checkpoint fusionado publicado por OliviaRossi que aplica el adaptador LoRA `harness-hub/Qwen3.8-27B-super-adapter` sobre el modelo base `Qwen/Qwen3.8-27B`. No se trata de un entrenamiento desde cero ni de un modelo original, sino de un merge de pesos: el adaptador (rango 96, alpha 192.0, 256 matrices objetivo) se integra en `float32` sobre el modelo base, dando como resultado un artefacto de 27.781.427.952 parámetros (unos 27,8 mil millones) y 55,6 GB en safetensors. El pipeline declarado es `image-text-to-text`, lo que indica capacidades multimodales de entrada imagen y salida texto.
+Qwen3.8-27B-SuperAdapter es un checkpoint fusionado publicado por el usuario OliviaRossi que aplica el adaptador LoRA `harness-hub/Qwen3.8-27B-super-adapter` sobre el modelo base `Qwen/Qwen3.8-27B`. La fusión se realiza con `LORA_STRENGTH=1.0`, un rango de 96, alpha de 192.0 y 256 matrices objetivo fusionadas en float32, lo que produce un modelo denso de aproximadamente 27.780 millones de parámetros (27,78 B) listo para inferencia sin necesidad de cargar el adaptador por separado.
 
-El interés del modelo reside en su orientación a *agentic coding*: los tags del repositorio incluyen `agentic-coding` y `lora-merge`, y el adaptador fusionado está pensado para mejorar el comportamiento del modelo base en tareas de agente (uso de herramientas, razonamiento multi-paso, generación de código en entornos interactivos). Adicionalmente, incorpora una plantilla de chat personalizada del mismo autor (`OliviaRossi/Improved-Chat-Template-for-Qwen-3.x`) sincronizada tanto en `chat_template.jinja` como en `tokenizer_config.json`.
+El interés del checkpoint radica en que integra el adaptador de forma permanente y sincroniza una plantilla de chat mejorada (`Improved-Chat-Template-for-Qwen-3.x`) tanto en `chat_template.jinja` como en `tokenizer_config.json`, lo que facilita su uso directo en pipelines conversacionales y de codificación agéntica. La model card lo etiqueta como `image-text-to-text` y `agentic-coding`, lo que sugiere capacidades multimodales y orientación a tareas de agentes.
 
-La relevancia es doble: por un lado, ofrece una variante "lista para usar" del modelo base con el adaptador ya fusionado, evitando al usuario tener que aplicar el LoRA por separado; por otro, la licencia Apache 2.0 facilita su uso comercial. No obstante, el modelo tiene un historial muy limitado (22 descargas, 0 likes, creado el 20 de noviembre de 2026) y no se han publicado benchmarks ni detalles de entrenamiento del adaptador en la información disponible.
+Se trata de una publicación de la comunidad con escasa tracción (155 descargas y 2 likes en el momento de la consulta), distribuida bajo licencia Apache 2.0 y con un tamaño de repositorio de 55,6 GB en formato safetensors. No se dispone de información sobre idiomas soportados ni de resultados de benchmarks publicados por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), familia Qwen3.8; detalles internos no disponibles |
-| Parametros totales | 27.781.427.952 (≈27,8 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repo en safetensors; no se listan GGUF ni otras variantes) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso (familia Qwen3.8, tag `qwen3_5`/`qwen3.8`); detalles internos no disponibles |
+| Parametros totales | 27.781.427.952 (27,78 B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF disponible en repos de terceros (mradermacher: `Qwen3.8-27B-SuperAdapter-GGUF` y `-i1-GGUF`); cuantizaciones concretas no especificadas |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (repo de 55,6 GB); GGUF en repos externos |
 
 ## Arquitectura y entrenamiento
 
-El modelo es el resultado de un merge LoRA, no de un entrenamiento completo. El adaptador `harness-hub/Qwen3.8-27B-super-adapter` tiene rango 96 y alpha 192.0, y se fusiona sobre 256 matrices objetivo del modelo base `Qwen/Qwen3.8-27B` en precisión `float32`, con una fuerza de LoRA (`LORA_STRENGTH`) de 1.0. La política MTP (multi-token prediction) se mantiene como `keep_base`, es decir, se conserva la del modelo base sin modificaciones. El resultado se empaqueta en safetensors con un total de 27,78 mil millones de parámetros.
+El modelo es el resultado de una fusión LoRA, no de un entrenamiento desde cero. Sobre el checkpoint base `Qwen/Qwen3.8-27B` se aplica el adaptador `harness-hub/Qwen3.8-27B-super-adapter` con fuerza 1.0, rango 96 y alpha 192.0, fusionando 256 matrices objetivo en precisión float32 para preservar la fidelidad numérica de la combinación. La política MTP (multi-token prediction) se mantiene según el modelo base (`keep_base`), es decir, no se altera respecto al checkpoint original.
 
-No se dispone de información sobre el dataset de entrenamiento del adaptador, el número de tokens utilizados, la composición de los datos ni si hubo etapas de RLHF o DPO. Tampoco se detalla la arquitectura interna del modelo base Qwen3.8-27B (número de capas, dimensiones de atención, tipo de atención, etc.) más allá de que es un transformer multimodal de la familia Qwen3.8. La plantilla de chat incorporada proviene de `OliviaRossi/Improved-Chat-Template-for-Qwen-3.x`, lo que sugiere un ajuste del formato de conversación respecto al original, pero no se especifican los cambios concretos.
+No se dispone de información sobre el volumen de tokens de entrenamiento del adaptador, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. La model card únicamente documenta el proceso de fusión y la sincronización de la plantilla de chat. El tag `agentic-coding` sugiere que el adaptador fue entrenado para reforzar comportamientos de codificación agéntica, pero no se aportan detalles técnicos sobre dicho entrenamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con pipeline declarado `conversational`.
-- Procesamiento de entrada multimodal imagen-texto (`image-text-to-text`): el modelo acepta imágenes junto con texto y genera respuestas textuales.
-- Orientación a *agentic coding*: el adaptador está etiquetado explícitamente para tareas de agente y codificación, lo que sugiere soporte para razonamiento multi-paso y uso de herramientas, aunque no se documenta formalmente el soporte de tool calling.
-- Razonamiento y generación de código: implícito en el tag `agentic-coding`, sin benchmarks que lo cuantifiquen.
-- Capacidades multilingües: no disponibles (no se listan idiomas en la model card).
-- Modo *thinking* u otras capacidades especiales: no disponible.
+- Generación de texto conversacional multi-turno, según la etiqueta `conversational`.
+- Procesamiento image-text-to-text (entrada de imagen y texto), según el `pipeline_tag` declarado.
+- Codificación agéntica (`agentic-coding`), orientada a tareas de agentes y razonamiento multi-paso.
+- Plantilla de chat mejorada integrada, sincronizada en `chat_template.jinja` y `tokenizer_config.json`.
+- Capacidades multilingües: no disponibles (no se declaran idiomas).
+- Soporte de tool calling / function calling: no confirmado en la información disponible.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Asistencia a la programación en IDE: el modelo, orientado a *agentic coding*, puede integrarse en extensiones de editor para autocompletar, explicar y refactorizar código, aprovechando el adaptador fusionado para mejorar la coherencia en tareas multi-paso.
-- Agentes autónomos de resolución de tareas: al estar entrenado/adaptado para comportamiento agéntico, puede emplearse en bucles de planificación-ejecución con llamadas a herramientas, siempre que se valide empíricamente el soporte de function calling.
-- Análisis de capturas de pantalla y diagramas: gracias al pipeline `image-text-to-text`, puede recibir imágenes (por ejemplo, mockups de UI o diagramas de arquitectura) y generar descripciones o código a partir de ellas.
-- Generación de documentación técnica a partir de imágenes: útil para convertir diagramas o capturas en texto explicativo o en fragmentos de código.
-- Prototipado rápido de chatbots con contexto conversacional: la plantilla de chat mejorada del autor facilita el despliegue de asistentes multi-turno con un formato de conversación pulido.
-- Investigación sobre fusión de LoRA: el checkpoint sirve como referencia reproducible para estudiar el efecto de fusionar un adaptador de rango 96 sobre un modelo de 27,8 B en `float32`, comparándolo con el modelo base sin adaptador.
-- Evaluación comparativa de variantes Qwen3.8: útil para medir diferencias de comportamiento entre el base y la versión con adaptador en tareas de código y agente.
+- Asistentes de codificación en IDE: el tag `agentic-coding` y la plantilla de chat mejorada permiten integrar el modelo en extensiones de editor para autocompletado, refactorización y explicación de código en conversaciones multi-turno.
+- Agentes autónomos de resolución de tareas: al estar orientado a flujos agénticos, puede emplearse como motor de razonamiento en pipelines que descomponen tareas en pasos y ejecutan acciones sobre herramientas externas.
+- Análisis de documentos con imagen: gracias al pipeline image-text-to-text, puede procesar capturas, diagramas o documentos escaneados junto a instrucciones textuales.
+- Chat de soporte técnico: la plantilla de chat sincronizada facilita conversaciones multi-turno con formato consistente en aplicaciones de atención al usuario.
+- Prototipado rápido de aplicaciones conversacionales: al ser un checkpoint fusionado en safetensors, se carga directamente sin gestionar adaptadores LoRA, lo que simplifica el despliegue en entornos de desarrollo.
+- Investigación sobre fusión de adaptadores: sirve como referencia reproducible para estudiar el efecto de fusionar LoRA con fuerza 1.0 y rango 96 sobre un modelo base de 27 B.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +52,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 27,78 B parámetros, en `fp16`/`bf16` se requieren aproximadamente 55-56 GB de VRAM solo para pesos; en cuantización de 8 bits, unos 28-30 GB; en 4 bits, unos 15-16 GB (estimaciones teóricas, no verificadas para este checkpoint).
-- GPU recomendadas: A100 80 GB, H100 80 GB o H200 para precisión completa; A100 40 GB o RTX 6000 Ada para 8 bits; GPUs consumer de 24 GB (RTX 4090, RTX 3090) solo con cuantización de 4 bits.
-- ¿Cabe en consumer GPU? Solo con cuantización agresiva (4 bits) en GPUs de 24 GB o superiores; no cabe en 16 GB ni en 12 GB.
-- Opciones de despliegue: vLLM, TGI y llama.cpp (previa conversión a GGUF, no incluida en el repo) son las vías habituales para un modelo de este tamaño; Ollama requeriría una conversión GGUF que no se distribuye.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia en BF16/FP16: aproximadamente 55,6 GB solo de pesos, más overhead de KV cache; se recomienda al menos 64-80 GB de VRAM.
+- VRAM en cuantización GGUF (según repos de mradermacher): no se especifican los tamaños concretos de cada cuantización; a título orientativo, un modelo de 27,78 B en Q4 ronda los 16-18 GB, pero este dato no está confirmado en la información proporcionada.
+- GPU recomendadas: A100 80 GB, H100 80 GB para precisión completa; para cuantizaciones GGUF, GPUs consumer de gama alta (RTX 4090 con 24 GB) podrían ser suficientes en cuantizaciones de 4 bits, aunque no se confirma.
+- Cabe en GPU consumer: probablemente en cuantización GGUF de 4 bits sobre RTX 4090 o similar; no confirmado.
+- Opciones de despliegue: llama.cpp u Ollama para los GGUF de mradermacher; vLLM o TGI para safetensors en BF16 (compatibilidad con la arquitectura Qwen3.8 no verificada).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| OliviaRossi/Qwen3.8-27B-SuperAdapter | 27,8 B | no disponible | Apache 2.0 | safetensors | Merge LoRA orientado a agentic coding |
-| Qwen/Qwen3.8-27B (base) | ≈27,8 B | no disponible | no disponible en la informacion | safetensors | Modelo base sin adaptador |
-| harness-hub/Qwen3.8-27B-super-adapter | no disponible (adaptador LoRA) | no disponible | no disponible en la informacion | LoRA (rango 96) | Adaptador original, requiere merge |
+| Qwen3.8-27B-SuperAdapter | 27,78 B | No disponible | Apache 2.0 | safetensors, GGUF | Checkpoint fusionado con LoRA de codificación agéntica |
+| Qwen/Qwen3.8-27B (base) | ~27 B | No disponible | Apache 2.0 (presumible) | safetensors | Modelo original sin adaptador |
+| harness-hub/Qwen3.8-27B-super-adapter | Adaptador LoRA (rango 96) | No disponible | No disponible | safetensors (adaptador) | Requiere cargarse sobre el base |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes ni con modelos de otras familias de tamaño similar.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo con historial mínimo: 22 descargas y 0 likes en el momento de la consulta, creado en noviembre de 2026; no hay validación comunitaria ni reportes de uso.
-- Ausencia total de benchmarks: no se puede verificar la mejora real del adaptador frente al modelo base en tareas de código o agente.
-- Sesgos conocidos: no documentados; al derivar de Qwen3.8, hereda los sesgos del modelo base y de los datos del adaptador, que no se detallan.
-- Riesgo de alucinación: no cuantificado; como todo modelo generativo, puede producir código o afirmaciones incorrectas, especialmente en tareas agénticas multi-paso.
-- Limitaciones de contexto e idioma: no disponibles; no se especifica la ventana de contexto ni los idiomas soportados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen3.8-27B y del adaptador original, ya que la información disponible no las detalla.
-- Caveat de producción: al ser un merge LoRA en `float32`, el checkpoint es pesado (55,6 GB) y no incluye cuantizaciones listas para usar; el soporte de tool calling y de agentes no está documentado formalmente y debe validarse antes de desplegarlo.
-- La plantilla de chat personalizada puede introducir diferencias de comportamiento respecto al modelo base que no están documentadas.
+- Publicación de la comunidad con muy baja tracción (155 descargas, 2 likes); no hay validación independiente de calidad.
+- No se han publicado benchmarks, por lo que el rendimiento real frente al modelo base es desconocido.
+- No se documentan idiomas soportados; el comportamiento multilingüe no está garantizado.
+- No se confirma soporte de tool calling ni de modo thinking, pese al tag `agentic-coding`.
+- Riesgo de alucinación inherente a los modelos de lenguaje de esta escala; sin datos de evaluación específicos.
+- La fusión LoRA con fuerza 1.0 puede alterar el comportamiento del modelo base de formas no documentadas.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base y del adaptador original antes de uso comercial.
+- El pipeline declarado es image-text-to-text, pero no se detalla la arquitectura de visión ni su calidad.
+- Tamaño de 55,6 GB en safetensors: requiere hardware de gama alta para inferencia en precisión completa.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/OliviaRossi/Qwen3.8-27B-SuperAdapter
+- Modelo en Hugging Face: https://huggingface.co/OliviaRossi/Qwen3.8-27B-SuperAdapter
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Adaptador original: https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter
 - Plantilla de chat mejorada: https://huggingface.co/OliviaRossi/Improved-Chat-Template-for-Qwen-3.x
-- Perfil del autor: https://huggingface.co/OliviaRossi
+- GGUF (mradermacher): https://huggingface.co/mradermacher/Qwen3.8-27B-SuperAdapter-GGUF
+- GGUF i1 (mradermacher): https://huggingface.co/mradermacher/Qwen3.8-27B-SuperAdapter-i1-GGUF

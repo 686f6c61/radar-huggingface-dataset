@@ -2,87 +2,98 @@
 
 ## Resumen
 
-Palind/qwen25-0.5b-ppo-gsm8k es un modelo de texto de 494 millones de parametros (0,5B) creado por Palind mediante un entrenamiento experimental de aprendizaje por refuerzo (RL) sobre el modelo base Qwen/Qwen2.5-0.5B-Instruct. Su objetivo es mejorar la resolucion de problemas aritmeticos del conjunto de datos GSM8K aplicando el algoritmo PPO (Proximal Policy Optimization) con ventajas GAE y una recompensa basada en reglas. El entrenamiento se realizo con el framework verl, en una unica GPU NVIDIA RTX 4090D de 24 GB, y solo esta disponible en ingles.
+Palind/qwen25-0.5b-ppo-gsm8k es un ajuste fino experimental del modelo Qwen2.5-0.5B-Instruct mediante aprendizaje por refuerzo con el algoritmo PPO (Proximal Policy Optimization) sobre el conjunto de datos GSM8K de problemas aritmeticos. Lo desarrolla el usuario Palind y se publica como artefacto de investigacion y aprendizaje, no como modelo de produccion. El objetivo concreto es mejorar la capacidad de razonamiento aritmetico de un modelo muy pequeno (494 millones de parametros) ensenandole a producir la respuesta final en el formato `#### numero` que exige el parser de recompensa de GSM8K.
 
-Arquitectonicamente hereda el designo del modelo base Qwen2.5-0.5B-Instruct: un transformer decoder-only con atencion causal y RoPE, sin mezcla de expertos (MoE). La licencia es Apache-2.0 y los pesos se publican en formato safetensors integrable con transformers. La relevancia actual radica en que sirve como pieza de estudio para comparar modelos base frente a versiones ajustadas por RL en tareas de razonamiento matematico, y para evaluar pipelines de PPO en entornos de una sola GPU.
+El modelo parte de la arquitectura Qwen2 (transformer decoder-only) con 494.032.768 parametros totales y una ventana de contexto heredada del modelo base de Qwen2.5. El entrenamiento se realizo con el framework verl, usando PPO sincrono con ventajas GAE y una recompensa basada en reglas sobre GSM8K, en una sola GPU RTX 4090D de 24 GB durante 15 epocas. El resultado reportado es un salto de 0,61% a 55,57% de precision estricta en el conjunto de test de GSM8K (1.319 ejemplos), lo que ilustra el potencial del RL para especializar modelos pequenos en una tarea concreta.
+
+Es relevante ahora porque demuestra, con recursos de consumo, como el RL con recompensas verificables puede transformar el comportamiento de un modelo de menos de 1.000 millones de parametros en una tarea de razonamiento. No obstante, es un checkpoint unico, no reproducido de forma independiente, y sus capacidades generales pueden haberse degradado tras el entrenamiento especifico de dominio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Qwen2.5-0.5B-Instruct) |
-| Parametros totales | 494.032.768 (0,5B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion del autor (heredado del base Qwen2.5-0.5B-Instruct, 32.768 tokens) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (segun la model card; el modelo base es multilingue) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only (Qwen2) |
+| Parametros totales | 494.032.768 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen2.5-0.5B-Instruct) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; admite cuantizacion estandar via transformers/bitsandbytes, no verificada en la model card) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (formato transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning completo (full-parameter) de Qwen/Qwen2.5-0.5B-Instruct, entrenado con el framework verl en su modo sincrono (TaskRunnerV1 / PPOTrainerSync). El algoritmo utilizado es PPO con ventajas GAE y una recompensa basada en reglas que exige que la respuesta final aparezca en el formato `#### numero`. Esta recompensa sigue la implementacion estandar de GSM8K de verl. El dataset empleado es openai/gsm8k, con 7.473 ejemplos de entrenamiento y 1.319 de test. El entrenamiento duro 15 epocas con un batch de 256 prompts, longitud maxima de prompt de 512 tokens, longitud maxima de respuesta de 512 tokens, tasa de aprendizaje del actor de `1e-6` y del critico de `1e-5`. Todo el proceso se ejecuto en una sola GPU RTX 4090D (24 GB). No se aplicaron tecnicas como RLHF o DPO; el ajuste es exclusivamente por RL entero.
+La arquitectura es la del modelo base Qwen2.5-0.5B-Instruct: un transformer decoder-only denso de 494 millones de parametros, con atencion causal estandar y sin componentes MoE ni SSM. El repositorio contiene unicamente el modelo Actor fusionado en formato Hugging Face Transformers estandar; no incluye el Critic, el estado del optimizador ni el checkpoint distribuido completo del entrenamiento.
+
+El ajuste se realizo con verl (Quickstart de PPO sobre GSM8K), usando PPO sincrono con ventajas GAE y una recompensa basada en reglas que exige la respuesta final en formato `#### numero`. Se entrenaron los parametros completos (full-parameter) durante 15 epocas sobre los 7.473 ejemplos de entrenamiento de openai/gsm8k, con batch de 256 prompts, longitud maxima de prompt de 512 tokens, longitud maxima de respuesta de 512 tokens, learning rate del Actor de 1e-6 y del Critic de 1e-5. Todo el entrenamiento cupo en una unica NVIDIA RTX 4090D de 24 GB.
+
+La innovacion tecnica destacable no es arquitectonica sino metodologica: aplicar RL con recompensa verificable a un modelo sub-1B para forzar un formato de salida concreto y mejorar la precision aritmetica. La evaluacion se realizo con una generacion estocastica por prompt (temperatura 1.0, top-p 1.0, maximo 512 tokens nuevos) y la funcion de puntuacion `verl.utils.reward_score.gsm8k.compute_score`.
 
 ## Capacidades
 
-- Resolucion de problemas aritmeticos basicos estilo GSM8K, generando razonamientos paso a paso y una respuesta final en el formato `#### numero`.
-- Generacion de texto en ingles, ya que el dataset y la plantilla de recompensa estan en ese idioma.
-- Tipo de fine-tuning PPO que busca reforzar la disciplina de formato de salida, haciendo que el modelo rara vez omita la respuesta final esperada.
-- No soporta tool calling, function calling, vision ni procesamiento de audio.
-- No dispone de un modo de pensamiento o razonamiento especial mas alla de los pasos de calculo textuales.
-- Conversacion por chat heredada de Qwen2.5-0.5B-Instruct, aunque la capacidad general puede haberse degradado tras el entrenamiento por RL.
+- Generacion de texto conversacional en ingles, heredada del modelo base instruct.
+- Razonamiento aritmetico de varios pasos sobre problemas tipo GSM8K, con salida en formato `#### numero`.
+- Generacion paso a paso (chain-of-thought) inducida por el prompt y reforzada por el entrenamiento.
+- Formato de chat compatible con `apply_chat_template` de Transformers.
+- Soporte de tool calling / function calling: no disponible de forma especifica en este checkpoint (el modelo base lo soporta, pero el ajuste PPO puede haber alterado este comportamiento).
+- Soporte de agentes y razonamiento multi-paso: limitado; el entrenamiento se centra en una unica tarea.
+- Capacidades multilingues: solo ingles declarado en la model card.
+- Capacidades especiales: no dispone de modo thinking explicito, vision ni audio.
 
 ## Casos de uso
 
-- Investigacion en aprendizaje por refuerzo: el modelo sirve como referencia ligera para estudiar el efecto de PPO a escala pequena, especialmente con el framework verl y una sola GPU.
-- Prototipos de tutoria matematica: puede generar soluciones explicadas paso a paso para problemas aritmeticos basicos, integrándose en aplicaciones educativas simples.
-- Evaluacion de pipelines de recompensa: al estar optimizado para el parser de GSM8K, es util para probar implementaciones de estructuras de recompensa basadas en reglas.
-- Pruebas de despliegue local: sus 494 millones de parametros permiten ejecutar experimentos de inferencia en GPUs de consumo con Transformers, vLLM o TGI, sirviendo como banco de pruebas de rendimiento y latencia.
-- Comparacion de metodos de alineacion: permite contrastar el comportamiento de un modelo base frente a su version ajustada por RL en tareas aritmeticas, midiendo cambios en exactitud y formato de respuesta.
-- Generacion de datos sinteticos: puede usarse para producir pares de preguntas-respuesta en problemas matematicos sencillos, siempre que se valide su salida con el parser correspondiente.
+- Investigacion educativa sobre RL: servir como ejemplo reproducible de un pipeline PPO completo con verl sobre GSM8K, util para aprender a configurar recompensas basadas en reglas y ventajas GAE en un entorno de una sola GPU.
+- Evaluacion de tecnicas de RL con recompensa verificable: comparar el efecto del PPO frente al modelo base en tareas aritmeticas, midiendo la precision estricta con el parser de GSM8K.
+- Generacion de soluciones aritmeticas en entornos de bajo recursos: el modelo cabe en GPUs de consumo y puede resolver problemas de suma, resta, multiplicacion y division de varios pasos con el formato de salida esperado.
+- Prototipado de tutores de matematicas: integrar el modelo en un chatbot que explique paso a paso problemas escolares de aritmetica, siempre con supervision humana y validacion de la respuesta.
+- Benchmark de referencia para modelos pequenos: usar el checkpoint como linea base en estudios que comparen tecnicas de RL (PPO, GRPO, DPO) sobre modelos sub-1B en GSM8K.
+- Pruebas de pipelines de inferencia ligeros: desplegar el modelo en vLLM o llama.cpp para medir latencia y throughput en hardware de consumo con fines de investigacion, no de produccion.
 
 ## Benchmarks y rendimiento
 
-La evaluacion publicada por el autor se realizo sobre los 1.319 ejemplos de test de GSM8K, con una generacion estocastica por prompt, temperatura `1.0`, top-p `1.0` y un maximo de 512 tokens nuevos. Los resultados se calcularon con la funcion `verl.utils.reward_score.gsm8k.compute_score`.
+Evaluacion sobre los 1.319 ejemplos de test de GSM8K, una generacion estocastica por prompt (temperatura 1.0, top-p 1.0, maximo 512 tokens nuevos), segun la model card:
 
-| Modelo | Exactitud estricta | Extraccion numerica flexible |
+| Modelo | Precision estricta | Extraccion numerica flexible |
 |---|---:|---:|
 | Qwen2.5-0.5B-Instruct original | 0,61% (8/1319) | 24,72% (326/1319) |
-| Checkpoint PPO (Palind) | 55,57% (733/1319) | 55,65% (734/1319) |
+| Este checkpoint PPO | 55,57% (733/1319) | 55,65% (734/1319) |
 
-La metrica estricta exige el formato `#### numero`; la metrica flexible es una comparacion diagnostica y no es una puntuacion oficial de GSM8K. No se han publicado resultados de benchmarks adicionales como MMLU o HumanEval en la informacion disponible.
+La metrica estricta exige el formato `#### numero`. La metrica flexible es un diagnostico comparativo y no una puntuacion oficial de GSM8K. Los resultados provienen de una unica ejecucion experimental y no han sido reproducidos de forma independiente. No se han publicado otros benchmarks (MMLU, HumanEval, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en FP16: los pesos ocupan aproximadamente 1 GB (494M * 2 bytes), por lo que se recomiendan al menos 2 GB de VRAM para acomodar activaciones y cache.
-- Con cuantizacion INT8 o 4-bit, los requisitos serian menores, pero no se proporcionan pesos cuantizados oficiales.
-- GPU recomendadas para inferencia en consumo: NVIDIA RTX 3060 12 GB, RTX 4070, RTX 4090, A10 o T4. El entrenamiento original se realizo en una NVIDIA RTX 4090D de 24 GB.
-- Opciones de despliegue: Transformers (pipelines), vLLM y TGI son compatibles con el formato safetensors. llama.cpp requiriria una conversion manual previa a GGUF.
-- No se dispone de estimaciones de latencia o throughput en la informacion publicada.
+- VRAM estimada para inferencia: aproximadamente 1 GB en fp16 (494 millones de parametros), en torno a 0,5 GB en int8 y 0,3 GB en int4, sin contar el overhead de activaciones y KV cache.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; el entrenamiento reportado se realizo en una RTX 4090D de 24 GB, pero la inferencia es mucho mas ligera.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (RTX 3060, RTX 4060, RTX 4090, e incluso iGPU con suficiente memoria compartida mediante llama.cpp).
+- Opciones de despliegue: transformers (referencia de la model card), vLLM, llama.cpp, Ollama y TGI, siempre que se conviertan o carguen los pesos safetensors en el formato adecuado.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; al ser un modelo de 0,5B, la latencia deberia ser muy baja en GPU moderna, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Rendimiento GSM8K |
+| Modelo | Parametros | Contexto | GSM8K (estricto) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Palind/qwen25-0.5b-ppo-gsm8k | 494M | No disponible | Apache-2.0 | Ingles | 55,57% (estricto) |
-| Qwen/Qwen2.5-0.5B-Instruct | 494M | 32.768 tokens | Apache-2.0 | Multilingue | 0,61% (estricto) |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens | Apache-2.0 | Multilingue | No disponible |
+| Palind/qwen25-0.5b-ppo-gsm8k | 494 M | no disponible | 55,57% | Apache-2.0 | Hugging Face |
+| Qwen/Qwen2.5-0.5B-Instruct | 494 M | no disponible | 0,61% | Apache-2.0 | Hugging Face |
+| Qwen/Qwen2.5-1.5B-Instruct | 1,5 B | no disponible | no disponible en esta ficha | Apache-2.0 | Hugging Face |
 
-El modelo Palind es un derivado del Qwen2.5-0.5B-Instruct, por lo que la comparacion directa con su base refleja el efecto del RL. La alternativa de 1,5B ofrece mas capacidad general, pero no hay datos GSM8K disponibles para ella en esta ficha.
+La comparativa directa mas relevante es con su propio modelo base, ya que el checkpoint PPO es una especializacion del mismo. Frente a modelos de mayor tamano de la familia Qwen2.5, la ventaja del checkpoint es el coste computacional minimo, a cambio de una especializacion estrecha en GSM8K y una posible perdida de capacidades generales. No se dispone de datos de benchmarks de los modelos alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental de aprendizaje por refuerzo, no pensado para produccion.
-- Fue entrenado exclusivamente con problemas GSM8K en ingles, por lo que su rendimiento en otras tareas puede ser sensiblemente inferior al del modelo base.
-- Existe riesgo de alucinacion en problemas aritmeticos fuera del estilo GSM8K, especialmente si el formato de prompt cambia.
-- Los resultados son sensibles a la plantilla de prompt, a los parametros de muestreo y al parser de recompensa.
-- La evaluacion reportada proviene de una sola ejecucion y no ha sido reproducida de forma independiente.
-- Solo esta disponible en ingles, pese a que el modelo base Qwen2.5-0.5B-Instruct tiene capacidades multilingues.
-- La licencia Apache-2.0 permite uso comercial, pero se debe revisar el model card y la licencia del modelo base al redistribuir el derivado.
+- Es un artefacto de investigacion y aprendizaje, no un modelo de produccion, tal como advierte el autor.
+- Entrenado y evaluado principalmente en problemas aritmeticos tipo GSM8K; las capacidades generales pueden degradarse tras el RL de dominio especifico.
+- Los resultados son sensibles al formato del prompt, a los parametros de muestreo y al parser de recompensa; fuera de ese formato la precision puede caer drasticamente.
+- La evaluacion proviene de una unica ejecucion y no ha sido reproducida de forma independiente.
+- Riesgo de alucinacion: como todo modelo de lenguaje pequeno, puede generar pasos intermedios plausibles pero incorrectos, especialmente fuera de la distribucion de GSM8K.
+- Sesgos conocidos: no documentados en la model card; se heredan los del modelo base Qwen2.5-0.5B-Instruct.
+- Limitaciones de idioma: solo se declara ingles; el rendimiento en castellano no esta evaluado y probablemente sea deficiente.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero debe revisarse la licencia y model card del modelo base al redistribuir o usar este derivado.
+- El repositorio no incluye el Critic ni el estado del optimizador, por lo que no es posible reanudar el entrenamiento tal cual desde este checkpoint.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/Palind/qwen25-0.5b-ppo-gsm8k
-- Modelo base Qwen2.5-0.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Informe tecnico de Qwen2.5: https://arxiv.org/pdf/2412.15115v1
-- Framework verl (mencionado en la model card): https://github.com/volcengine/verl
+- Hugging Face: https://huggingface.co/Palind/qwen25-0.5b-ppo-gsm8k
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- Framework verl: https://github.com/volcengine/verl
+- No se han encontrado en la informacion proporcionada papers, blogs, repos adicionales ni demos especificos de este checkpoint.

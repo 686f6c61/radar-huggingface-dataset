@@ -2,115 +2,110 @@
 
 ## Resumen
 
-Voxira Yorùbá Phase XII es un modelo de reconocimiento automático del habla (ASR) especializado en yoruba y en code-switching yoruba-inglés, desarrollado por Awesome-x. Se trata de un fine-tune de `facebook/wav2vec2-large-xlsr-53` con 315.486.895 parámetros (aproximadamente 315 M), entrenado durante 10 épocas sobre un corpus interno de audio de estudio. El modelo aborda un problema concreto y poco cubierto: la transcripción de habla que alterna yoruba e inglés nigeriano dentro de una misma emisión, un fenómeno habitual en contextos urbanos de Nigeria que los sistemas ASR monolingües manejan mal.
+Voxira Yorùbá Phase XII es un modelo de reconocimiento automático del habla (ASR) especializado en yoruba e inglés nigeriano, incluyendo cambio de código (code-switching) entre ambos idiomas. Lo desarrolla Awesome-x, un autor individual que publica bajo el paraguas del proyecto Voxira, y se distribuye en Hugging Face con licencia Apache 2.0. El modelo parte de facebook/wav2vec2-large-xlsr-53 y se ha afinado durante 10 épocas para producir pesos acústicos nuevos, acompañados de un modelo de lenguaje KenLM de 4-gramas reconstruido y un paquete de decodificación con pyctcdecode.
 
-La versión Phase XII introduce cambios simultáneos en los pesos acústicos y en el decodificador: nuevos pesos (checkpoint-2950), un vocabulario de salida ampliado a 47 filas que añade Q, X, Z y apóstrofo, y un modelo de lenguaje KenLM de 4-gramas de 10,83 MB entrenado sobre 141.476 líneas con una proporción 40/30/30 (yoruba / inglés / code-switched). La decodificación requiere un paso de fusión de blank entre las filas 0 y 46, por lo que `processor.batch_decode` estándar no funciona directamente.
+El problema que aborda es la transcripción de habla real bilingüe en un contexto de bajos recursos: el yoruba dispone de pocos corpus etiquetados y el habla cotidiana mezcla yoruba e inglés nigeriano dentro de la misma frase. El modelo resuelve esto con un vocabulario de salida de 47 filas que incorpora las letras Q, X y Z, ausentes en versiones anteriores, y con un KenLM entrenado sobre un corpus equilibrado al 40/30/30 entre yoruba, inglés y segmentos con cambio de código.
 
-El modelo se publica como release candidate con verificación independiente pendiente. Los resultados declarados por el autor muestran una reducción del WER del 26,70 % (greedy CTC sin LM) al 19,76 % (KenLM con ajustes por defecto) sobre 49 clips de validación, aunque el propio autor advierte que el conjunto de evaluación es pequeño, proviene de una única fuente (grabaciones de estudio leídas) y que parte de los ajustes se seleccionaron sobre esos mismos clips.
+La relevancia actual radica en que es un release candidate con resultados declarados por el autor y verificación independiente pendiente. Su punto fuerte técnico es el pipeline de decodificación: exige una fusión de la probabilidad de blank repartida entre las filas 0 y 46, de modo que el `processor.batch_decode` estándar no funciona. Con decodificación greedy y fusión de blank alcanza un 26,70 % de WER en el conjunto de validación de 49 clips, que baja al 19,76 % al aplicar el KenLM con los ajustes por defecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Wav2Vec2 (transformer convolucional + encoder Transformer), fine-tune de `facebook/wav2vec2-large-xlsr-53` |
+| Arquitectura | Wav2Vec2 (transformer convolucional + encoder de autoatención), fine-tune de facebook/wav2vec2-large-xlsr-53 |
 | Parametros totales | 315.486.895 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo acústico; ventana de entrada típica de Wav2Vec2, no declarada en la model card) |
-| Tipos de cuantizacion | no disponible (repo en safetensors fp32; no se documentan cuantizaciones publicadas) |
-| Idiomas soportados | yoruba (yo), inglés nigeriano (en), code-switching yoruba-inglés |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo acústico; ventana dependiente del chunking de audio) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16 según el repo) |
+| Idiomas soportados | yoruba (yo), inglés nigeriano (en), con cambio de código yo-en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors |
+| Libreria | transformers |
+| Tamano del repo | 2,6 GB |
+| Vocabulario de salida | 47 filas (46 entradas en vocab.json + pad en fila 46) |
+| Modelo de lenguaje | KenLM 4-gramas, phaseXII_40_30_30_prune.bin, 10,83 MB, prune 0 1 1 2 |
+| Lista de unigramas | 50.259 palabras |
+| Decodificador | pyctcdecode con fusión de blank (filas 0 y 46) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Wav2Vec2: un extractor de características convolucional que convierte la forma de onda en representaciones latentes, seguido de un encoder Transformer que produce estados ocultos, sobre los que se aplica una cabeza CTC. Parte de `facebook/wav2vec2-large-xlsr-53`, preentrenado multilingüe con Cross-Lingual Speech Representation, y se ha fine-tuneado durante 10 épocas (checkpoint-2950) sobre audio de estudio interno del proyecto Voxira.
+El modelo es un Wav2Vec2 large, es decir, un extractor de características convolucional seguido de un encoder transformer con atención, afinado desde facebook/wav2vec2-large-xlsr-53, un checkpoint multilingüe preentrenado sobre 53 idiomas. El fine-tune consta de 10 épocas y produce el checkpoint-2950. La cabeza CTC emite 47 filas: 46 entradas de vocabulario más una fila de padding, con las letras Q, X y Z añadidas respecto a fases anteriores. La innovación operativa es que la probabilidad de blank se reparte entre las filas 0 y 46, lo que obliga a una fusión explícita antes de decodificar; sin ella, el `processor.batch_decode` convencional no funciona.
 
-El vocabulario de salida se ha ampliado respecto a fases anteriores: `vocab.json` contiene 46 entradas (incluye `Q`=42, `X`=43, `Z`=44 y `'`=45) más `<pad>` en la fila 46, lo que da 47 filas de salida. La probabilidad de blank se reparte entre las filas 0 y 46, de modo que la decodificación exige una fusión explícita de ambas. El decodificador combina CTC con un modelo de lenguaje KenLM de 4-gramas (`phaseXII_40_30_30_prune.bin`, 10,83 MB, podado con `--prune 0 1 1 2`) y una lista de unigramas de 50.259 palabras; los parámetros almacenados son alpha=0,25 y beta=0,50 en `attrs.json`, aunque también se probaron 0,30/0,50 y 0,35/0,60. El corpus del LM son 141.476 líneas balanceadas 40/30/30 entre yoruba, inglés y code-switched, con eliminación de texto repetitivo y limitación de aperturas plantilladas a 100 por prefijo. No se documenta uso de RLHF ni DPO (no aplica a un modelo CTC de ASR).
+El modelo de lenguaje se reconstruyó por completo para esta fase: un KenLM de 4-gramas podado (`--prune 0 1 1 2`) entrenado sobre 141.476 líneas equilibradas al 40 % yoruba, 30 % inglés y 30 % cambio de código, con eliminación de texto repetitivo y límite de 100 aperturas plantilla por prefijo. Se acompaña de una lista de unigramas de 50.259 palabras y de parámetros alpha/beta almacenados en attrs.json (0,25/0,5 por defecto, con 0,30/0,50 también evaluados). No se documenta en la información disponible el uso de RLHF ni de DPO, algo esperable en un modelo ASR.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en yoruba e inglés nigeriano, incluyendo emisiones con code-switching intra-oración.
-- Transcripción de audio de estudio con calidad de grabación razonable; el conjunto de evaluación son tomas leídas en estudio.
-- Decodificación CTC con integración de modelo de lenguaje KenLM vía `pyctcdecode`, con ajuste de alpha y beta.
-- Manejo de un vocabulario ampliado que cubre grafemas Q, X, Z y apóstrofo, presentes en préstamos del inglés y en ortografía yoruba.
-- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje generativo).
-- Soporte de agentes y razonamiento multi-paso: no aplica.
-- Capacidades multilingües limitadas a los dos idiomas declarados (yo, en).
-- Capacidades especiales: no se declaran modos de pensamiento, visión ni audio más allá de la transcripción.
+- Transcripción de voz a texto en yoruba e inglés nigeriano, incluyendo frases con cambio de código dentro del mismo enunciado.
+- Decodificación CTC con fusión de blank y corrección mediante KenLM de 4-gramas, con reducción de errores de hasta el 31,3 % respecto a la decodificación greedy.
+- Manejo de un vocabulario ampliado que cubre las letras Q, X y Z, presentes en préstamos y nombres propios del inglés nigeriano.
+- Integración con pyctcdecode para combinar la salida acústica con el modelo de lenguaje durante la búsqueda.
+- Procesamiento de audio de estudio y de conversación, con evaluación separada sobre tomas limpias y tomas abortadas o cortadas.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente acústico.
+- No dispone de modo thinking, visión ni audio generativo; su única modalidad de entrada es audio y la de salida, texto.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas en contextos nigerianos urbanos: el modelo está entrenado específicamente para habla que alterna yoruba e inglés, por lo que puede transcribir conversaciones donde los hablantes cambian de idioma a media frase sin segmentar el audio por idioma.
-- Subtitulado de contenido audiovisual nigeriano (Nollywood, podcasts, radio): permite generar subtítulos en yoruba e inglés mezclados, con la salvedad de que el WER declarado (~19-27 %) exige revisión humana en producción.
-- Atención al cliente en call centers: transcripción de llamadas de clientes que hablan yoruba con términos técnicos o comerciales en inglés, usando el KenLM para mejorar la coherencia léxica en dominios con vocabulario recurrente.
-- Documentación clínica o administrativa dictada: grabaciones de estudio o consulta con terminología mixta; el modelo base XLSR-53 aporta robustez acústica y el LM sesga hacia vocabulario frecuente del corpus.
-- Investigación lingüística sobre code-switching: generación de transcripciones anotadas para corpus de habla yoruba-inglés, con la ventaja de un vocabulario que cubre grafemas del inglés ausentes en fases previas.
-- Sistemas de accesibilidad y dictado para hablantes bilingües: integración en aplicaciones de dictado que necesiten reconocer nombres propios y términos en inglés dentro de frases en yoruba.
-- Pipeline de evaluación de ASR de bajo recurso: el modelo sirve como referencia reproducible (pesos safetensors, licencia Apache 2.0) para comparar decodificadores CTC con y sin LM en lenguas africanas.
+- Transcripción de reuniones y entrevistas bilingües: el modelo está entrenado sobre un corpus 40/30/30 que incluye segmentos con cambio de código, por lo que puede transcribir conversaciones donde los hablantes alternan yoruba e inglés sin segmentar manualmente por idioma.
+- Subtitulado de contenido audiovisual nigeriano: con 315 millones de parámetros y un repo de 2,6 GB, se puede desplegar en una GPU consumer para generar subtítulos de vídeos de YouTube o televisión en yoruba e inglés nigeriano, aplicando el KenLM para reducir el WER del 26,70 % al 19,76 %.
+- Atención al cliente en centros de llamadas: la lista de unigramas de 50.259 palabras y el KenLM equilibrado hacia texto conversacional y bancario permiten transcribir llamadas de soporte donde el cliente mezcla idiomas, con la decodificación KenLM como paso obligatorio para obtener una calidad aceptable.
+- Archivado y búsqueda de material oral: digitalización de archivos de audio en yoruba para indexación y búsqueda textual, usando la salida del decodificador con fusión de blank como paso previo a la corrección con el modelo de lenguaje.
+- Investigación en lingüística de bajos recursos: el modelo sirve como línea base reproducible para estudiar el cambio de código yo-en, ya que el autor publica eval_results.json y documenta la composición exacta del corpus del KenLM.
+- Prototipado de asistentes de voz locales: al ser Apache 2.0 y caber en una GPU de consumo, se puede integrar en un pipeline de voz a texto sobre hardware modesto antes de conectar un LLM para la respuesta.
+- Evaluación comparativa de decodificadores: el paquete incluye configuraciones greedy y KenLM con distintos alpha/beta, lo que permite reproducir la comparativa de decodificación documentada en la model card.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente). El conjunto de evaluación son las últimas 50 indicaciones del corpus `AR_metadata` retenidas fuera de todos los buckets de entrenamiento del LM; `AR_418.wav` está vacío, quedando 49 clips válidos (749 palabras de referencia) y 44 tomas limpias (664 palabras).
+Resultados declarados por el autor (no verificados de forma independiente) sobre el conjunto held-out Voxira AR_Audios. Los 44 clips limpios son un subconjunto de los 49 válidos, por lo que las dos tablas no son independientes.
 
-Conjunto de 49 clips válidos (749 palabras):
-
-| Decodificador | WER (%) |
-|---|---|
-| Greedy CTC con fusión de blank, sin LM | 26,70 |
-| KenLM, lista de 66.184 palabras, alpha=0,30 beta=0,50 | 19,76 |
-
-Conjunto de 44 tomas limpias (664 palabras):
-
-| Decodificador | Errores / palabras | WER (%) | IC 95 % (ingenuo) | Reducción relativa de error |
+| Conjunto | Decodificador | Errores / palabras | WER | IC 95 % (naive) |
 |---|---|---|---|---|
-| Greedy CTC con fusión de blank, sin LM | 179 / 664 | 26,96 | 23,7–30,5 | — |
-| KenLM, 66.184 palabras, alpha=0,30 beta=0,50 | 128 / 664 | 19,28 | 16,5–22,5 | 28,5 % |
-| KenLM, 66.184 palabras, alpha=0,25 beta=0,50 | 125 / 664 | 18,83 | 16,0–22,0 | 30,2 % |
-| KenLM, 66.184 palabras, alpha=0,35 beta=0,60 | 125 / 664 | 18,83 | 16,0–22,0 | 30,2 % |
-| KenLM, lista ampliada, alpha=0,30 beta=0,50 | 125 / 664 | 18,83 | 16,0–22,0 | 30,2 % |
-| KenLM, lista ampliada, alpha=0,25 beta=0,50 (configuración enviada) | 123 / 664 | 18,52 | 15,8–21,7 | 31,3 % |
-| KenLM, lista ampliada, alpha=0,35 beta=0,60 | 123 / 664 | 18,52 | 15,8–21,7 | 31,3 % |
+| 49 clips válidos (749 palabras) | Greedy CTC con fusión de blank, sin LM | no disponible | 26,70 % | no disponible |
+| 49 clips válidos (749 palabras) | KenLM, lista de 66.184 palabras, alpha=0,30 beta=0,50 | no disponible | 19,76 % | no disponible |
+| 44 tomas limpias (664 palabras) | Greedy CTC con fusión de blank, sin LM | 179 / 664 | 26,96 % | 23,7–30,5 % |
+| 44 tomas limpias (664 palabras) | KenLM, lista de 66.184 palabras, alpha=0,30 beta=0,50 | 128 / 664 | 19,28 % | 16,5–22,5 % |
+| 44 tomas limpias (664 palabras) | KenLM, lista de 66.184 palabras, alpha=0,25 beta=0,50 | 125 / 664 | 18,83 % | 16,0–22,0 % |
+| 44 tomas limpias (664 palabras) | KenLM, lista expandida, alpha=0,30 beta=0,50 | 125 / 664 | 18,83 % | 16,0–22,0 % |
+| 44 tomas limpias (664 palabras) | KenLM, lista expandida, alpha=0,25 beta=0,50 (configuración enviada) | 123 / 664 | 18,52 % | 15,8–21,7 % |
 
-El autor señala que la configuración enviada (18,52 %) se ajustó sobre las mismas tomas de evaluación, por lo que la cifra con ajustes por defecto (19,76 % sobre 49 clips) es la estimación más honesta. No hay comparación con otros modelos publicada en la información disponible.
+La reducción relativa de errores del KenLM frente a greedy va del 28,5 % al 31,3 % según la configuración. El propio autor advierte que la cifra de 18,52 % procede de ajustar la lista de palabras y los parámetros sobre el mismo conjunto de evaluación, por lo que la cifra más honesta es la de 19,76 % con ajustes por defecto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,3 GB solo para pesos (315 M × 4 bytes), más activaciones y el estado del decodificador; en la práctica, 2-4 GB según longitud de audio y batch.
-- En fp16: aproximadamente 0,65 GB de pesos; cuantización a int8 no documentada por el autor.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para batch pequeño; A100, H100, RTX 4090, RTX 3090, RTX 3060 o superiores son suficientes y de sobra.
-- Cabe en GPU de consumo: sí, en GTX 1660 (6 GB), RTX 2060, RTX 3060, RTX 4060 y superiores.
-- Opciones de despliegue: `transformers` (librería declarada), con `pyctcdecode` + KenLM para la decodificación con LM; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a un modelo CTC de ASR de este tamaño).
+- VRAM estimada: en fp32, los 315 millones de parámetros ocupan aproximadamente 1,26 GB de pesos; en fp16, unos 0,63 GB. Con activaciones y buffers de decodificación, el consumo realista se sitúa entre 2 y 3 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM sirve para inferencia; una RTX 3060, RTX 4060 o superior es suficiente. Para procesamiento por lotes de audio largo, una A10G o L4 resulta adecuada.
+- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, RTX 4070, RTX 4090 y tarjetas equivalentes con 8 GB o más.
+- Opciones de despliegue: transformers con pipeline de ASR, pyctcdecode para la decodificación con KenLM, y servidores compatibles con endpoints (el tag endpoints_compatible está presente). No se documenta soporte nativo de vLLM ni llama.cpp en la información disponible.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Licencia | Contexto / notas |
-|---|---|---|---|---|
-| Voxira Yorùbá Phase XII | 315 M | yo, en (code-switching) | Apache 2.0 | Fine-tune de XLSR-53 con LM KenLM propio; WER declarado 19,76 % en 49 clips |
-| `facebook/wav2vec2-large-xlsr-53` | ~317 M | 53 idiomas (incluye yoruba) | Apache 2.0 | Modelo base multilingüe; sin especialización en code-switching y sin LM específico |
-| Otros fine-tunes de XLSR-53 para yoruba | ~315 M | yo | variable | No se dispone de datos de benchmarks comparables en la información proporcionada |
+| Modelo | Parametros | Idiomas | Contexto / modalidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Voxira Yorùbá Phase XII | 315.486.895 | yo, en (code-switching) | ASR, ventana no especificada | Apache 2.0 | Hugging Face, 153 descargas |
+| facebook/wav2vec2-large-xlsr-53 | ~317 millones | 53 idiomas (incluye yo y en) | ASR multilingüe | Apache 2.0 | Hugging Face |
+| Whisper large-v3 | ~1.550 millones | multilingüe amplio | ASR multilingüe | MIT | Hugging Face, ampliamente desplegado |
+| MMS (facebook/mms-1b-all) | ~1.000 millones | más de 1.100 idiomas | ASR multilingüe | CC-BY-NC 4.0 | Hugging Face |
 
-No se dispone de resultados de benchmarks de terceros para establecer una comparación cuantitativa con alternativas; la comparación con el modelo base es estructural (misma arquitectura y tamaño), no de rendimiento.
+El modelo se posiciona como un especialista de nicho frente a los modelos multilingües generalistas: ofrece un WER declarado del 19,76 % sobre su propio conjunto de validación en yoruba e inglés nigeriano con cambio de código, pero no se han publicado comparaciones directas con Whisper o MMS en la información disponible, por lo que no es posible establecer una comparación de rendimiento objetiva.
 
 ## Limitaciones y advertencias
 
-- Los resultados son autodeclarados y no verificados de forma independiente; el propio autor marca el modelo como release candidate con verificación pendiente.
-- El conjunto de evaluación es pequeño (49 clips, 749 palabras) y proviene de una única fuente (grabaciones de estudio leídas), por lo que no constituye una estimación de generalización a audio real, ruidoso o espontáneo.
-- La configuración enviada (18,52 % WER) se ajustó sobre las mismas tomas de evaluación; el autor recomienda usar la cifra con ajustes por defecto (19,76 %) como referencia más honesta.
-- La decodificación requiere fusión de blank entre las filas 0 y 46; `processor.batch_decode` estándar no funciona y produce resultados incorrectos.
-- El vocabulario de salida tiene 47 filas y cubre solo yoruba e inglés nigeriano; no hay soporte para otros idiomas ni para audio multilingüe fuera de ese par.
-- Riesgo de alucinación léxica inherente a la decodificación con KenLM: el LM puede sesgar hacia palabras frecuentes del corpus y producir sustituciones plausibles pero incorrectas.
-- Sesgos potenciales derivados del corpus de entrenamiento: audio de estudio, posible sobrerrepresentación de determinados dominios (el autor menciona banca y conversacional en fases previas) y de hablantes concretos.
-- Licencia Apache 2.0 permite uso comercial, pero al derivar de `facebook/wav2vec2-large-xlsr-53` conviene revisar las condiciones del modelo base.
-- No se documentan cuantizaciones oficiales ni métricas de latencia/throughput para producción.
+- Estado de release candidate: la verificación independiente en held-out está pendiente y los números proceden de un único corpus de grabaciones de estudio leídas; no son una estimación de generalización.
+- El conjunto de evaluación es pequeño: 49 clips válidos y 749 palabras, con intervalos de confianza amplios (por ejemplo, 15,8–21,7 % para la configuración enviada).
+- Las cifras de 18,52 % y 18,83 % se obtuvieron ajustando la lista de palabras y los parámetros sobre el mismo conjunto de evaluación, lo que introduce sesgo de selección; la cifra honesta es la de 19,76 % con ajustes por defecto.
+- La decodificación exige una fusión de blank entre las filas 0 y 46; el `processor.batch_decode` estándar no funciona y produce resultados incorrectos si se usa sin adaptación.
+- Riesgo de alucinación y de errores en nombres propios, préstamos y términos técnicos, especialmente con el vocabulario ampliado Q/X/Z.
+- Sesgos potenciales derivados del corpus de entrenamiento: grabaciones de estudio y texto bancario/conversacional sobrerrepresentado, lo que puede degradar el rendimiento en audio ruidoso o de dominio distinto.
+- Cobertura limitada a yoruba e inglés nigeriano; no se debe esperar un comportamiento correcto en otros idiomas ni en variedades del inglés distintas de la nigeriana.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción ni sobre la verificación de los resultados.
+- El modelo base (wav2vec2-large-xlsr-53) arrastra los sesgos de su preentrenamiento multilingüe, no documentados en esta ficha.
+- No se documenta el uso de RLHF ni de técnicas de alineación, algo poco relevante para ASR pero que implica ausencia de control sobre sesgos de contenido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Awesome-x/voxira-yoruba-phaseXII
 - Resultados de evaluación declarados: https://huggingface.co/Awesome-x/voxira-yoruba-phaseXII/blob/main/eval_results.json
 - Modelo base: https://huggingface.co/facebook/wav2vec2-large-xlsr-53
-- Dataset citado: https://huggingface.co/datasets/google/fleurs
-- Paper de Wav2Vec 2.0: https://arxiv.org/abs/2006.11477
-- Paper de XLSR (Cross-Lingual Speech Representation): https://arxiv.org/abs/2006.13979
+- Dataset de referencia: https://huggingface.co/datasets/google/fleurs
+- Repositorio de pyctcdecode: https://github.com/kensho-technologies/pyctcdecode
 - KenLM: https://github.com/kpu/kenlm
-- pyctcdecode: https://github.com/kensho-technologies/pyctcdecode

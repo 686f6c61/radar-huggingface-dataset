@@ -2,54 +2,55 @@
 
 ## Resumen
 
-`vits-vi_vn-vais1000-espeak` es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por el usuario phcatan9921 en el repositorio `phcatan9921/piper_tts` y empaquetado por Phoonnx para su librería de inferencia ONNX homónima. El modelo convierte texto en vietnamita (`vi-VN`) en audio, tomando como entrada fonemas generados por espeak-ng en alfabeto IPA. Su propósito es proporcionar una voz utilizable dentro del ecosistema phoonnx y OVOS (Open Voice OS) para asistentes de voz y aplicaciones de lectura en vietnamita.
+vits-vi_vn-vais1000-espeak es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por phcatan9921 a partir de su repositorio piper_tts y empaquetado por Phoonnx para su librería de inferencia ONNX denominada phoonnx. El modelo genera audio en vietnamita (vi-VN) a partir de fonemas espeak en alfabeto IPA, y está pensado para integrarse en pipelines de TTS ligeros y en el ecosistema de asistentes de voz OVOS.
 
-El modelo es relevante por su formato de despliegue: se distribuye como un artefacto ONNX de aproximadamente 0,1 GB, lo que permite ejecución en CPU y en dispositivos de recursos limitados sin necesidad de GPU. Se integra mediante la librería `phoonnx` y su front-end de texto `scriptconv`, que normaliza el texto y lo convierte a fonemas espeak. La licencia declarada aguas arriba es MIT, lo que facilita su uso comercial, aunque el modelo carece de métricas de calidad publicadas y de documentación sobre sus datos de entrenamiento.
+El modelo es relevante por su tamaño reducido (repositorio de 0,1 GB) y su formato ONNX, lo que facilita el despliegue en entornos con recursos limitados, incluyendo CPU y dispositivos embebidos. Su licencia MIT permite uso comercial sin restricciones significativas. No obstante, el propio autor indica que este repositorio ha sido reemplazado por una versión retrenada sobre los modelos base de Piper 1.5, disponible como Phoonnx/vits-vi_vn-vais1000-espeak-v2.
 
-La información disponible es escasa: no se detallan parámetros, contexto (no aplica en TTS), composición del dataset ni resultados de evaluación. Esta ficha refleja únicamente los datos verificables de la model card y del repositorio de Hugging Face.
+Se trata de un modelo especializado exclusivamente en vietnamita, con entrada de texto normalizada mediante la librería scriptconv y fonemización vía espeak-ng. No es un modelo de lenguaje general, sino un sintetizador acústico VITS de extremo a extremo que convierte fonemas en forma de onda de audio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference text-to-speech) |
+| Arquitectura | VITS (end-to-end TTS) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS, no autoregresivo de texto) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
-| Idiomas soportados | vietnamita (`vi-VN`) |
+| Longitud de contexto | no aplica (modelo TTS, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos en ONNX) |
+| Idiomas soportados | vietnamita (vi-VN) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (librería `phoonnx`) |
+| Formato de pesos | ONNX |
+| Entrada de texto | fonemas espeak, alfabeto IPA |
 | Tamano del repositorio | 0,1 GB |
-| Entrada de texto | fonemas espeak-ng en alfabeto IPA |
+| Libreria de inferencia | phoonnx |
 | Pipeline | text-to-speech |
-| Autor original | phcatan9921 |
-| Empaquetador | Phoonnx |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz de extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial entrenado con pérdidas de reconstrucción y adversariales, además de un modelado de duración estocástico. Permite generar audio de forma no autoregresiva a partir de fonemas, lo que se traduce en baja latencia en inferencia. En este caso, el modelo se distribuye como grafo ONNX para su ejecución con la librería `phoonnx`.
+El modelo emplea la arquitectura VITS, un enfoque de síntesis de voz de extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un generador adversarial (GAN) para producir audio directamente desde fonemas. Esta arquitectura es conocida por generar voz de calidad razonable con un coste computacional bajo en comparación con sistemas en cascada.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset (el nombre sugiere el corpus vietnamita VAIS-1000, pero no se confirma en la model card), ni sobre el uso de RLHF/DPO (no aplicable habitualmente en TTS). El front-end de texto utiliza `scriptconv` con el fonemizador `EspeakPhonemizer` de `scriptconv_copyleft.phonemizers.mul`, que requiere espeak-ng instalado en el sistema; la alternativa `espyak` puede producir fonemas distintos y degradar la pronunciación.
+El modelo fue entrenado originalmente por phcatan9921 sobre el conjunto de datos VAIS-1000 (según indica el nombre del modelo), un corpus de voz en vietnamita. Posteriormente, el autor upstream lo reentrenó sobre los modelos base de Piper 1.5, dando lugar a una versión v2 que reemplaza a este repositorio. La entrada al modelo no es texto crudo, sino fonemas en alfabeto IPA generados por espeak-ng, lo que implica que la calidad de la síntesis depende directamente de la precisión del fonemizador. No se dispone de información sobre el número exacto de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables en TTS).
 
 ## Capacidades
 
-- Síntesis de voz en vietnamita (`vi-VN`) a partir de texto plano.
-- Conversión de texto a fonemas espeak-ng en alfabeto IPA como paso previo a la síntesis.
-- Generación de audio en formato WAV mediante la API `synthesize_wav` de phoonnx.
-- Integración con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, configurable en `mycroft.conf`.
-- Ejecución en navegador mediante `phoonnx.js` (con entrada espeak o unicode), según los proyectos relacionados.
-- No soporta tool calling, agentes, razonamiento multi-step ni otras capacidades de modelos de lenguaje; es exclusivamente un modelo TTS.
+- Síntesis de voz en vietnamita (vi-VN) a partir de texto normalizado y convertido a fonemas espeak.
+- Generación de audio en formato WAV mediante la API de phoonnx.
+- Integración con el ecosistema OVOS a través del plugin ovos-tts-plugin-phoonnx.
+- Ejecución en navegador mediante phoonnx.js (con entrada espeak o unicode).
+- Normalización de texto y conversión de script mediante la librería scriptconv.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
 - No dispone de modo thinking, visión ni audio de entrada.
+- Capacidad multilingüe limitada exclusivamente al vietnamita.
 
 ## Casos de uso
 
-- Asistentes de voz en vietnamita sobre OVOS: el modelo se selecciona como voz en `mycroft.conf` mediante el plugin `ovos-tts-plugin-phoonnx`, permitiendo respuestas habladas en un asistente doméstico sin GPU dedicada gracias al formato ONNX.
-- Lectura de textos y noticias en vietnamita: integrado en pipelines de conversión texto-a-voz para aplicaciones de accesibilidad o lectura automatizada, con salida WAV lista para reproducir.
-- Síntesis en el navegador: mediante `phoonnx.js`, se puede ofrecer una voz vietnamita en aplicaciones web sin backend, usando la demo de TigreGotico como referencia.
-- Generación de avisos y locuciones pregrabadas: para sistemas de megafonía, kioscos o aplicaciones de transporte que necesiten locuciones en vietnamita generadas dinámicamente.
-- Prototipado de interfaces conversacionales: al ser un modelo ligero (0,1 GB) y con licencia MIT, es adecuado para pruebas de concepto de asistentes de voz en vietnamita antes de invertir en voces comerciales.
-- Investigación en TTS de bajo recursos: sirve como referencia para comparar la calidad de VITS con fonemización espeak frente a otros enfoques en vietnamita, aunque carece de métricas publicadas.
+- Asistentes de voz en vietnamita: el modelo puede integrarse en OVOS para proporcionar respuestas habladas en vietnamita en asistentes domésticos, gracias a su formato ONNX ligero y su integración directa mediante el plugin ovos-tts-plugin-phoonnx.
+- Lectura de contenido en aplicaciones móviles: con un repositorio de solo 0,1 GB, el modelo puede embeberse en aplicaciones Android o iOS para leer artículos, notificaciones o mensajes en vietnamita sin depender de servicios en la nube.
+- Sistemas de anuncios públicos: adecuado para generar avisos pregrabados o dinámicos en vietnamita en estaciones, aeropuertos o comercios, donde se requiere bajo coste computacional y latencia reducida.
+- Accesibilidad para personas con discapacidad visual: conversión de texto a voz en vietnamita para lectores de pantalla y aplicaciones de accesibilidad, ejecutándose localmente en CPU.
+- Prototipado rápido de interfaces de voz: investigadores y desarrolladores pueden validar flujos de TTS en vietnamita usando phoonnx y scriptconv antes de migrar a modelos de mayor calidad, dado el bajo coste de despliegue.
+- Generación de audiolibros o pódcasts automatizados: síntesis por lotes de textos largos en vietnamita, dividiendo el texto en frases y concatenando los WAV resultantes, aprovechando la naturaleza offline del modelo.
+- Pruebas de integración en navegador: mediante phoonnx.js, el modelo puede ejecutarse en el cliente para demos interactivas de TTS en vietnamita sin backend.
 
 ## Benchmarks y rendimiento
 
@@ -57,36 +58,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de 0,1 GB, es probable que funcione en CPU sin GPU, pero no se confirma en la documentación.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; el tamaño del artefacto sugiere que podría ejecutarse en cualquier equipo moderno, pero no hay datos oficiales.
-- Opciones de despliegue: librería `phoonnx` (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS y `phoonnx.js` para navegador.
+- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de 0,1 GB, es probable que quepa en memoria de CPU sin GPU dedicada, aunque no se confirma en la información proporcionada.
+- GPU recomendadas: no disponible; por el tamaño del repositorio, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) debería ser suficiente, pero no se especifica.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos 1 GB de memoria, aunque el dato no está confirmado.
+- Opciones de despliegue: phoonnx (Python), ovos-tts-plugin-phoonnx (OVOS), phoonnx.js (navegador). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo TTS VITS.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa con otros modelos TTS en vietnamita (por ejemplo, variantes de Piper o Coqui TTS). Los datos de parámetros, contexto y rendimiento del modelo no están publicados, por lo que la comparación cuantitativa no es posible.
+| Modelo | Arquitectura | Idioma | Tamano | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| vits-vi_vn-vais1000-espeak (este) | VITS | vi-VN | 0,1 GB | MIT | ONNX | Hugging Face |
+| Phoonnx/vits-vi_vn-vais1000-espeak-v2 | VITS (Piper 1.5) | vi-VN | no disponible | no disponible | ONNX | Hugging Face |
+| phcatan9921/piper_tts | VITS (Piper) | vi-VN | no disponible | MIT (según upstream) | no disponible | Hugging Face |
 
-| Modelo | Idioma | Arquitectura | Licencia | Formato | Datos de rendimiento |
-|---|---|---|---|---|---|
-| vits-vi_vn-vais1000-espeak | vi-VN | VITS | MIT | ONNX | no disponible |
-| Alternativas Piper en vietnamita | vi-VN | VITS | MIT (según voces) | ONNX | no disponible |
-| Coqui TTS (voces vietnamitas) | vi-VN | VITS/Tacotron | MPL-2.0 (según modelo) | PyTorch | no disponible |
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La versión v2 es la sucesora directa de este repositorio y, según la model card, lo reemplaza.
 
 ## Limitaciones y advertencias
 
-- No se han publicado métricas de calidad (MOS, WER de fonemas, etc.), por lo que la calidad de la síntesis no está verificada.
-- Dependencia crítica de espeak-ng: sin él, la fonemización falla; con `espyak` algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras.
-- El modelo solo soporta vietnamita (`vi-VN`); no es multilingüe.
-- Riesgo de pronunciación incorrecta en palabras con grafías irregulares, nombres propios o préstamos, al depender de reglas de espeak.
-- La licencia MIT se declara aguas arriba, pero no se especifican restricciones adicionales sobre el corpus de entrenamiento ni sobre el uso comercial de la voz generada.
-- El repositorio tiene muy pocas descargas (23) y ningún "like", lo que indica escasa validación por parte de la comunidad.
-- No hay información sobre sesgos del hablante (género, acento, dialecto) ni sobre el rango de voces disponibles.
-- El modelo está empaquetado para `phoonnx` en versión preliminar (`pip install --pre phoonnx`), lo que implica posible inestabilidad de la API.
+- El repositorio está marcado como reemplazado por Phoonnx/vits-vi_vn-vais1000-espeak-v2; se recomienda usar la versión v2 para nuevos despliegues.
+- La calidad de la síntesis depende de espeak-ng; si se usa el port espyak en lugar de espeak-ng, algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras.
+- El modelo solo soporta vietnamita (vi-VN); no es multilingüe.
+- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes.
+- Riesgo de alucinación no aplicable en el sentido de generación de texto, pero puede producir pronunciaciones incorrectas ante fonemas mal formados o texto no normalizado.
+- No se dispone de información sobre sesgos del dataset de entrenamiento (VAIS-1000) ni sobre su composición demográfica.
+- La licencia MIT permite uso comercial, pero el autor del empaquetado no garantiza la licencia del upstream más allá de lo declarado en la model card de phcatan9921/piper_tts.
+- No se especifican limitaciones de longitud de texto; el usuario debe dividir manualmente entradas largas en frases.
+- No hay datos publicados de latencia, throughput ni calidad subjetiva (MOS) en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-vi_vn-vais1000-espeak
+- Versión sucesora (v2): https://huggingface.co/Phoonnx/vits-vi_vn-vais1000-espeak-v2
 - Repositorio upstream: https://huggingface.co/phcatan9921/piper_tts
 - Librería phoonnx: https://github.com/TigreGotico/phoonnx
 - Librería scriptconv: https://github.com/TigreGotico/scriptconv

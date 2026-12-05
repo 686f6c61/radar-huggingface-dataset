@@ -2,55 +2,60 @@
 
 ## Resumen
 
-US-State-Law-EmbeddingGemma-2 es un modelo de embeddings especializado en recuperación de información jurídica del estado de Washington (Revised Code of Washington, RCW). Lo desarrolla CSI-lab (Complex Social Interactions Lab) partiendo de google/embeddinggemma-2, el modelo de embeddings multimodal de Google DeepMind, y se distribuye con licencia Apache 2.0. Su función no es generar texto, sino mapear consultas en lenguaje natural y pasajes legales a un espacio vectorial común para búsqueda semántica.
+US-State-Law-EmbeddingGemma-2 es un modelo de embeddings especializado en recuperación de información jurídica del estado de Washington (Revised Code of Washington, RCW). Lo desarrolla el Complex Social Interactions Lab (CSI-lab) mediante un ajuste fino con LoRA sobre el modelo multimodal EmbeddingGemma 2 de Google DeepMind, posteriormente fusionado en un checkpoint completo de 16 bits. Su propósito es cerrar la brecha semántica entre consultas en lenguaje natural (por ejemplo, "que importe convierte un hurto en delito grave de primer grado") y el lenguaje estatutario formal, mapeando ambos a un espacio vectorial común de 768 dimensiones.
 
-El problema que aborda es el desajuste semántico entre preguntas coloquiales (por ejemplo, "¿qué importe convierte un hurto en delito grave de primer grado?") y el lenguaje estatutario formal de los códigos legales. Los modelos de embeddings genéricos rinden por debajo en este dominio porque no capturan la terminología jurídica ni las remisiones entre secciones. Este ajuste fino busca cerrar esa brecha para que una consulta en inglés llano recupere el artículo RCW correcto.
+El modelo hereda la arquitectura de EmbeddingGemma 2: 744.371.512 parámetros totales que combinan un codificador de texto de aproximadamente 270 millones con encoders modulares de visión (unos 170 millones) y audio (unos 300 millones). Está pensado para ejecutarse en hardware de consumo, como portátiles y dispositivos móviles, con baja latencia, lo que lo hace adecuado para búsqueda semántica en dispositivo, RAG y clasificación o clustering de documentos legales.
 
-El modelo conserva la arquitectura de EmbeddingGemma 2: 744.371.512 parámetros totales según los pesos en safetensors, un espacio de representación unificado de 768 dimensiones y capacidad multimodal heredada del modelo base (texto, imagen, vídeo y audio). Está pensado para ejecutarse en hardware de consumo, incluidos portátiles y dispositivos móviles, con baja latencia. El ajuste se realizó mediante LoRA y posteriormente se fusionó en un modelo completo de 16 bits.
+Es relevante ahora porque la recuperación jurídica exige precisión terminológica que los modelos de embeddings genéricos no alcanzan, y porque ofrece una alternativa ligera y de licencia Apache 2.0 frente a soluciones propietarias de mayor coste computacional. El ajuste fino se realizó sobre el dataset CSI-lab/RCW_2025_Positive_Query_Pairs con la pérdida MultipleNegativesRankingLoss.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de embeddings (EmbeddingGemma 2), espacio vectorial unificado de 768 dimensiones; codificador de texto de 270M más codificadores modulares de visión (170M) y audio (300M) según la model card |
+| Arquitectura | EmbeddingGemma 2 (transformer multimodal con encoders de texto, visión y audio) |
 | Parametros totales | 744.371.512 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Modelo principal en 16 bits (LoRA fusionado); variante GGUF de 4 bits (q4_k_m) publicada aparte |
-| Idiomas soportados | Inglés (dominio jurídico) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 16 bits (modelo base); GGUF q4_k_m en variante separada |
+| Idiomas soportados | ingles (dominio juridico) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); GGUF en el repositorio -GGUF |
+| Formato de pesos | safetensors (transformers); GGUF en la variante cuantizada |
+| Dimension del embedding | 768 |
+| Funcion de similitud | similitud coseno |
+| Modelo base | google/embeddinggemma-2 |
+| Metodo de ajuste | LoRA fusionado en precision completa de 16 bits |
+| Libreria | transformers |
+| Tamano del repo | 1,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de EmbeddingGemma 2, un modelo de embeddings multimodal de Google DeepMind que proyecta texto (incluido código), imágenes, vídeo y audio, y combinaciones de ellos, en un único espacio vectorial de 768 dimensiones. La model card desglosa los 740M parámetros en un codificador de texto de 270M, un codificador de visión de 170M y un codificador de audio de 300M. La función de similitud es coseno y la tarea principal es feature-extraction con pipeline de sentence-transformers.
+El modelo parte de EmbeddingGemma 2, un modelo de embeddings multimodal que proyecta texto (incluido código), imágenes, vídeo y audio, y combinaciones de ellos, en un único espacio vectorial de 768 dimensiones. La variante ajustada conserva esa arquitectura y ese espacio de representación, pero especializa las representaciones para el corpus legal de Washington. El ajuste se realizó con Low-Rank Adaptation (LoRA), un método de ajuste eficiente en parámetros que reduce el coste de entrenamiento, y los adaptadores se fusionaron después en un checkpoint completo de 16 bits para simplificar el despliegue.
 
-El ajuste fino se hizo con LoRA (Low-Rank Adaptation), técnica de ajuste eficiente en parámetros, y después se fusionó en un modelo completo de 16 bits para simplificar el despliegue. La función de pérdida indicada es MultipleNegativesRankingLoss, típica del entrenamiento de embeddings con pares positivos consulta-documento. El dataset de entrenamiento es CSI-lab/RCW_2025_Positive_Query_Pairs, compuesto por pares positivos de consulta y texto legal del RCW de Washington. No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada del corpus ni si hubo fases adicionales de RLHF o DPO (no aplicables habitualmente a modelos de embeddings).
+El entrenamiento utilizó el dataset CSI-lab/RCW_2025_Positive_Query_Pairs, compuesto por pares positivos de consulta y documento, con la función de pérdida MultipleNegativesRankingLoss, habitual en el entrenamiento de modelos de similitud de frases. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas adicionales de RLHF o DPO. Tampoco se especifica la innovación técnica concreta más allá de la herencia arquitectónica de EmbeddingGemma 2 y del ajuste LoRA.
 
 ## Capacidades
 
-- Generación de embeddings de texto para búsqueda semántica y recuperación de información en el dominio jurídico de Washington (RCW).
-- Recuperación de estatutos a partir de consultas en inglés llano, escenarios legales y borradores de documentos.
-- Similitud semántica entre frases (sentence-similarity) con similitud coseno.
-- Capacidad multimodal heredada del modelo base: texto, imagen, vídeo y audio en un espacio vectorial unificado, según la model card de EmbeddingGemma 2.
-- Soporte de clasificación y clustering de documentos legales mediante representaciones vectoriales.
-- Integración en pipelines de RAG (retrieval-augmented generation) para asistentes jurídicos.
-- No soporta tool calling ni razonamiento multi-paso: es un modelo de embeddings, no un modelo generativo.
-- Idiomas: únicamente inglés; no se declara soporte multilingüe.
+- Generación de embeddings de texto para búsqueda semántica y recuperación de información en el dominio jurídico de Washington.
+- Mapeo de consultas en lenguaje natural, escenarios legales y borradores de documentos a los estatutos RCW correspondientes.
+- Recuperación aumentada por generación (RAG) en asistentes legales.
+- Clasificación y clustering de documentos legales por similitud semántica.
+- Capacidad multimodal heredada de EmbeddingGemma 2: representación conjunta de texto, imágenes, vídeo y audio en el mismo espacio vectorial de 768 dimensiones.
+- Soporte de similitud coseno para comparación de embeddings.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso, al ser un modelo de extracción de características y no generativo.
 
 ## Casos de uso
 
-- Búsqueda semántica de estatutos: indexar el corpus RCW como vectores de 768 dimensiones y recuperar los artículos relevantes para una consulta en lenguaje natural, resolviendo la brecha entre terminología coloquial y legalese.
-- Asistentes jurídicos con RAG: usar el modelo como recuperador en un pipeline que alimente a un LLM generativo con los artículos RCW pertinentes, reduciendo alucinaciones al anclar la respuesta en texto estatutario real.
-- Análisis de preempción legal: la model card menciona esta tarea explícitamente; el modelo permite comparar borradores o normativas locales con el texto RCW para detectar conflictos o solapamientos semánticos.
-- Clasificación de documentos legales: agrupar consultas, memorandos o expedientes por área temática calculando embeddings y aplicando clustering sobre las representaciones.
-- Despliegue en dispositivo: al estar diseñado para hardware de consumo (portátiles, móviles), permite búsqueda jurídica offline o con baja latencia en aplicaciones de campo, sin depender de infraestructura cloud.
-- Deduplicación y agrupación de consultas ciudadanas: en un servicio de atención legal, vectorizar consultas entrantes para detectar duplicados y enrutarlas al área correspondiente del código.
-- Filtrado previo en pipelines de recuperación híbrida: combinar la recuperación densa de este modelo con búsqueda léxica (BM25) sobre el RCW para mejorar el recall en consultas con terminología estatutaria exacta.
+- Búsqueda semántica de estatutos: un usuario plantea una consulta en lenguaje natural y el modelo recupera los artículos del RCW relevantes gracias a su ajuste específico sobre pares consulta-estatuto.
+- Asistentes legales con RAG: el modelo actúa como recuperador en un pipeline que alimenta a un LLM generativo con los fragmentos legales pertinentes, reduciendo alucinaciones al fundamentar las respuestas en texto estatutario.
+- Análisis de preempción legal: la model card menciona esta tarea, de modo que el modelo puede emplearse para comparar y relacionar disposiciones normativas entre distintos niveles administrativos.
+- Clasificación de documentos jurídicos: despachos y organismos pueden agrupar borradores, demandas o memorandos por similitud temática usando los embeddings de 768 dimensiones.
+- Despliegue en dispositivo: al caber en hardware de consumo, permite búsqueda legal offline en portátiles o aplicaciones móviles sin depender de la nube.
+- Detección de duplicados y clustering normativo: utilidades para identificar estatutos redundantes o agrupar secciones del RCW por contenido semántico.
+- Filtrado previo en pipelines de compliance: recuperación rápida de normativa aplicable antes de un análisis más profundo con modelos generativos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index, sobre el conjunto de validación CSI-lab/RCW_2025_Positive_Query_Pairs (tarea information-retrieval). No están verificados de forma independiente (`verified: false`).
+Resultados declarados por el autor sobre el dataset CSI-lab/RCW_2025_Positive_Query_Pairs (validación RCW). No están verificados de forma independiente.
 
 | Metrica | Valor |
 |---|---|
@@ -64,53 +69,50 @@ Resultados declarados por el autor en el model-index, sobre el conjunto de valid
 | MRR@10 | 0,5709 |
 | MAP@100 | 0,5757 |
 
-No se han publicado en la información disponible resultados comparativos frente a otros modelos de embeddings en el mismo conjunto.
+No se han publicado resultados de benchmarks en la información disponible para comparar con modelos alternativos en tareas estándar como MMLU o HumanEval, que no aplican a un modelo de embeddings.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo completo en 16 bits ocupa aproximadamente 1,5 GB (tamaño del repositorio), por lo que la inferencia requiere del orden de 2 GB de VRAM o memoria unificada, más el espacio para los embeddings de la colección indexada.
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM sirve; no requiere A100 ni H100. Una RTX 4090 o similar ofrece margen sobrado para lotes grandes.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y en portátiles con GPU integrada o discreta de gama media.
-- Variante GGUF de 4 bits (q4_k_m) publicada en CSI-lab/US-State-Law-EmbeddingGemma-2-GGUF, optimizada para CPU y despliegues con poca VRAM.
-- Opciones de despliegue: transformers, sentence-transformers, llama.cpp/Ollama mediante la variante GGUF, y servidores de embeddings compatibles con el pipeline feature-extraction (el repositorio está marcado como endpoints_compatible).
-- Latencia y throughput: no disponibles en la información proporcionada; la model card solo indica "low-latency" para hardware de consumo.
+- VRAM estimada para inferencia en 16 bits: aproximadamente 1,5 GB para los pesos, más memoria para activaciones y el tokenizador; en la práctica, entre 2 y 3 GB según el tamaño de lote.
+- La variante GGUF q4_k_m reduce el requisito a alrededor de 0,5 GB, apta para CPU y entornos con poca VRAM.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; también tarjetas de datacenter como A100 o H100 para despliegues de alto throughput.
+- Cabe en GPU de consumo y en portátiles; el diseño apunta explícitamente a dispositivos móviles y portátiles.
+- Opciones de despliegue: transformers, sentence-transformers, llama.cpp u Ollama para la variante GGUF, y servidores de embeddings compatibles con la API de Hugging Face.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; la model card indica baja latencia en hardware de consumo sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimension | Licencia | Enfoque |
+| Modelo | Parametros | Dimension | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CSI-lab/US-State-Law-EmbeddingGemma-2 | 744M | No disponible | 768 | Apache 2.0 | Embeddings jurídicos (RCW de Washington), multimodal heredado |
-| google/embeddinggemma-2 (base) | ~740M | No disponible | 768 | Apache 2.0 | Embeddings multimodales genéricos |
-| CSI-lab/Washington-state-law-embedding-model-Large | No disponible | No disponible | 1024 | No disponible | Embeddings jurídicos (RCW), mayor dimensión |
-| CSI-lab/Washington-state-law-embedding-model-Base | No disponible | No disponible | 768 | No disponible | Embeddings jurídicos (RCW) de la misma familia |
+| US-State-Law-EmbeddingGemma-2 | 744 M | 768 | no disponible | Apache 2.0 | Hugging Face |
+| EmbeddingGemma 2 (base) | 740 M | 768 | no disponible | Apache 2.0 | Hugging Face |
+| CSI-lab/Washington-state-law-embedding-model-Large | no disponible | 1024 | no disponible | no disponible | Hugging Face |
+| CSI-lab/Washington-state-law-embedding-model-Base | no disponible | 768 | no disponible | no disponible | Hugging Face |
 
-La comparativa de rendimiento frente a estos modelos no está disponible en la información proporcionada. La familia de CSI-lab ofrece alternativas de distinta dimensión (768 frente a 1024) y una variante GGUF cuantizada para despliegues con restricciones de memoria.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: el ajuste está orientado exclusivamente al RCW del estado de Washington; su rendimiento fuera de ese corpus o en otras jurisdicciones no está evaluado.
-- Solo inglés: no se declara soporte para otros idiomas, lo que limita su uso en contextos multilingües.
-- Los benchmarks son declarados por el autor y no están verificados de forma independiente; el conjunto de validación es específico del proyecto y dificulta la comparación con otros modelos.
-- Precision@10 baja (0,0879) pese al Recall@10 alto (0,8789): el modelo recupera el documento relevante entre los diez primeros con frecuencia, pero el ranking contiene muchos falsos positivos, lo que exige un reranking posterior en producción.
-- Accuracy@3 (0,2595) inferior a Accuracy@1 (0,3994) sugiere un comportamiento de ranking no monótono en el conjunto de validación; conviene revisar la métrica antes de fijar umbrales.
-- Riesgo de alucinación no aplica directamente (no genera texto), pero un recuperador impreciso puede inducir errores en el LLM que consuma sus resultados en un pipeline RAG.
-- No sustituye asesoramiento jurídico: es una herramienta de recuperación, no de interpretación legal.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base (google/embeddinggemma-2) y de los datos de entrenamiento del RCW.
-- No se documentan sesgos específicos; al entrenar sobre un corpus jurídico de una jurisdicción concreta, puede reflejar sesgos presentes en la redacción estatutaria.
-- Longitud de contexto no documentada: limita la indexación de documentos largos sin troceado previo.
+- Especialización geográfica y lingüística: solo cubre el derecho del estado de Washington y está entrenado únicamente en inglés; no es adecuado para otras jurisdicciones ni para consultas en castellano.
+- Sesgos potenciales derivados del corpus RCW y del dataset de pares consulta-documento, que pueden infrarrepresentar ciertos tipos de consulta.
+- Riesgo de recuperación incompleta: aunque Recall@10 es alto (0,8789), Accuracy@1 es moderada (0,3994), por lo que el primer resultado no siempre es el correcto.
+- No es un modelo generativo: no produce respuestas ni razonamiento; debe combinarse con un LLM para tareas de respuesta.
+- La licencia Apache 2.0 permite uso comercial, pero la model card enlaza simultáneamente a la licencia de Gemma 4 de Google, lo que conviene verificar antes de un despliegue en producción.
+- Los benchmarks son declarados por el autor y no están verificados de forma independiente.
+- No se documentan la longitud de contexto ni el comportamiento en textos legales muy largos.
+- Alucinación: como modelo de embeddings no genera texto, pero puede devolver documentos poco relevantes si la consulta queda fuera de su dominio de entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CSI-lab/US-State-Law-EmbeddingGemma-2
+- Modelo en Hugging Face: https://huggingface.co/CSI-lab/US-State-Law-EmbeddingGemma-2
 - Variante GGUF: https://huggingface.co/CSI-lab/US-state-law-EmbeddingGemma-2-GGUF
-- Variante Large (1024d): https://huggingface.co/CSI-lab/Washington-state-law-embedding-model-Large
-- Variante Base (768d): https://huggingface.co/CSI-lab/Washington-state-law-embedding-model-Base
-- Modelo base: https://huggingface.co/google/embeddinggemma-2
+- Variante Large: https://huggingface.co/CSI-lab/Washington-state-law-embedding-model-Large
+- Variante Base: https://huggingface.co/CSI-lab/Washington-state-law-embedding-model-Base
 - GitHub del laboratorio: https://github.com/ComplexSocialInteractionsLab
 - Blog de lanzamiento: https://complexsocialinteractionslab.github.io/Initiatives/US_State_Law_EmbeddingGemma_2.html
 - Documentación de EmbeddingGemma: https://ai.google.dev/gemma/docs/embeddinggemma
-- Licencia del modelo base: https://ai.google.dev/gemma/docs/gemma_4_license
-- Dataset de entrenamiento: https://huggingface.co/datasets/CSI-lab/RCW_2025_Positive_Query_Pairs
-- Paper de MultipleNegativesRankingLoss: https://arxiv.org/abs/1908.10084
-- Paper de LoRA: https://arxiv.org/abs/2106.09685
+- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Dataset: https://huggingface.co/datasets/CSI-lab/RCW_2025_Positive_Query_Pairs
+- Paper MultipleNegativesRankingLoss: https://arxiv.org/abs/1908.10084
+- Paper LoRA: https://arxiv.org/abs/2106.09685
 - Paper referenciado (arXiv 2509.20354): https://arxiv.org/abs/2509.20354

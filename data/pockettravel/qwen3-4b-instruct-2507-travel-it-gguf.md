@@ -2,104 +2,107 @@
 
 ## Resumen
 
-qwen3-4b-instruct-2507-travel-it-GGUF es un ajuste fino (fine-tune) por LoRA del modelo Qwen/Qwen3-4B-Instruct-2507, fusionado en los pesos base y cuantizado a GGUF Q4_K_M. Lo publica la organizacion pockettravel como componente del asistente de viaje offline de la aplicacion Android Pocket Travel. No es un modelo de proposito general: esta disenado para responder en italiano, en un maximo de tres frases, usando exclusivamente el CONTEXTO de guia turistica que recibe en el prompt, y para declarar de forma explicita cuando ese contexto no contiene la respuesta.
+El modelo `qwen3-4b-instruct-2507-travel-it-GGUF` es un ajuste fino por LoRA del modelo Qwen3-4B-Instruct-2507, desarrollado por el usuario pockettravel para la aplicación Android Pocket Travel. Su propósito es muy concreto: actuar como asistente turístico completamente offline en un dispositivo móvil, respondiendo en italiano en un máximo de tres frases y utilizando exclusivamente el contexto de guía turística que recibe en el prompt. No es un chatbot de propósito general ni una fuente de conocimiento autónoma; si el contexto no contiene la respuesta, el modelo debe rechazar la pregunta de forma explícita.
 
-El problema que resuelve es concreto: permitir respuestas de guia turistica en un telefono sin conexion, alimentadas por un motor de busqueda local (SQLite FTS) sobre guias de Wikivoyage descargadas. La innovacion practica no es arquitectonica, sino de comportamiento: tras el entrenamiento, el modelo rechaza preguntas fuera de tema y parafrasis cuyo tema no aparece en el contexto con tasas del 100%, frente al 94% y el 58% del modelo base con el mismo prompt.
+La relevancia de esta ficha es limitada por decisión del propio autor: el modelo está marcado como obsoleto ("outdated model, for tests only"). Ha sido sustituido por `qwen3.5-4b-travel-it-GGUF`, entrenado sobre un dataset más reciente y con una tasa menor de rechazos incorrectos. Este repositorio se mantiene únicamente por compatibilidad con Pocket Travel 0.13 y versiones anteriores, y para comparar ambos modelos.
 
-Con 4.022.468.096 parametros (~4,02 mil millones), un unico archivo GGUF de 2382 MiB y licencia CC BY-SA 4.0, es un ejemplo tipico de verticalizacion de un modelo pequeno para una tarea acotada con requisitos estrictos de absteccion. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
+Técnicamente se distribuye como un único archivo GGUF Q4_K_M con matriz de importancia (imatrix), de 2.382 MiB, derivado de un modelo base de 4.022.468.096 parámetros. La licencia CC BY-SA 4.0 y su naturaleza de ajuste específico para recuperación aumentada sobre Wikivoyage lo convierten en un caso de estudio interesante de fine-tuning orientado a producto más que en una alternativa generalista.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3-4B-Instruct-2507); no se detalla la configuracion de capas ni el tipo de atencion en la informacion disponible |
-| Parametros totales | 4.022.468.096 (~4,02 mil millones) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 8192 tokens en la configuracion de referencia de la app (`llama-server -c 8192`); la longitud nativa del modelo base no se indica en la informacion disponible |
-| Tipos de cuantizacion | Q4_K_M con importance matrix (imatrix); unico archivo publicado |
-| Idiomas soportados | Italiano (idioma de respuesta) e ingles (algunas preguntas de entrenamiento); el modelo esta entrenado para responder en italiano |
-| Licencia | CC BY-SA 4.0 (el modelo base se distribuye bajo Apache-2.0) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B-Instruct-2507) |
+| Parámetros totales | 4.022.468.096 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4.096 tokens (configuración de la app; contexto nativo del modelo base no disponible en la información) |
+| Tipos de cuantización | Q4_K_M con importance matrix (único archivo publicado) |
+| Idiomas soportados | italiano (it), inglés (en) |
+| Licencia | CC BY-SA 4.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer denso de aproximadamente 4.020 millones de parametros y solo texto. Sobre el se aplico un LoRA de 16 bits con Unsloth, fusionado despues en los pesos base, con 1 epoca de entrenamiento y calculo de perdida unicamente sobre los tokens de respuesta. Posteriormente se cuantizo con `llama-quantize` en Q4_K_M usando una importance matrix calibrada con 400 prompts de entrenamiento. La informacion disponible no detalla el numero de tokens totales vistos, la composicion exacta del dataset ni si se aplicaron etapas de RLHF o DPO.
+El modelo parte de Qwen3-4B-Instruct-2507, un transformer decoder-only de aproximadamente 4.000 millones de parámetros. Sobre ese modelo base se aplicó un ajuste fino LoRA en 16 bits mediante Unsloth, con una sola época, calculando la pérdida únicamente sobre los tokens de respuesta y ponderando por categoría de pregunta. Posteriormente, el adaptador LoRA se fusionó en los pesos base y el resultado se cuantizó a GGUF Q4_K_M con matriz de importancia.
 
-El dato de entrenamiento consta de 7.317 pares sinteticos de pregunta y respuesta construidos a partir de Wikivoyage en italiano y Wikipedia en italiano (articulos de pais sobre cocina, cultura, telecomunicaciones y medios). Aproximadamente una cuarta parte de los ejemplos son de rechazo, algunas preguntas estan en ingles y los contextos imitan la forma que usa la app: de una a tres secciones, con secciones distractoras, hasta 2000 caracteres. El objetivo de entrenamiento es, por tanto, un comportamiento de respuesta aumentada por recuperacion (RAG) con absteccion calibrada, no la adquisicion de conocimiento factual nuevo.
+El dataset de entrenamiento consta de 32.685 pares sintéticos pregunta/respuesta con respuestas extractivas, de los cuales alrededor del 22% son ejemplos de rechazo. Se construyó a partir de volcados de Wikimedia del 1 de octubre de 2026: Wikivoyage en italiano (páginas de países y ciudades, limpiadas con el mismo código que usan las guías de la app), Wikipedia en italiano (artículos sobre cocina, cultura, telecomunicaciones y medios; historia y clima de ciudades), secciones de Wikivoyage en inglés traducidas automáticamente al italiano con MarianMT (`Helsinki-NLP/opus-mt-tc-big-en-it`, CC BY 4.0, marcadas en `ATTRIBUTION.tsv`), datos rápidos de Wikidata (capital, moneda, prefijo telefónico, sentido de circulación), números de emergencia y resúmenes de vacunación. Los contextos se formatean con 1 a 3 secciones de guía, replicando la estructura exacta que emplea la aplicación en producción.
 
 ## Capacidades
 
-- Generacion de texto conversacional en italiano, con respuestas limitadas a un maximo de tres frases.
-- Respuesta aumentada por recuperacion (RAG): usa solo las secciones de guia incluidas en el campo CONTEXTO del prompt.
-- Absteccion explicita: declara que el contexto no contiene la respuesta cuando la informacion falta.
-- Rechazo de preguntas fuera de tema (off-topic) relativas a viajes.
-- Interpretacion de preguntas parafraseadas, incluidas formulaciones alejadas de las plantillas de entrenamiento.
-- Acepta preguntas en ingles, aunque responde en italiano.
-- Inferencia completamente offline sobre llama.cpp con cuantizacion Q4_K_M.
-- No dispone de tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento explicito segun la informacion disponible.
+- Generación de respuestas extractivas en italiano, limitadas a un máximo de tres frases por respuesta.
+- Respuesta anclada al contexto: solo utiliza la información de las secciones de guía incluidas en el prompt.
+- Rechazo explícito cuando el contexto no contiene la respuesta, con tasas medidas superiores al 90% en la mayoría de categorías.
+- Manejo de preguntas sobre países, ciudades, historia, clima, lugares cercanos y salidas o próximas partidas.
+- Comprensión de preguntas formuladas fuera de las plantillas de entrenamiento (evaluado con paráfrasis).
+- Funcionamiento completamente offline en dispositivo móvil mediante llama.cpp.
+- No dispone de tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento extendido según la información disponible.
+- Soporte multilingüe limitado a italiano e inglés; la interfaz y las respuestas están orientadas al italiano.
 
 ## Casos de uso
 
-- Asistente de viaje offline en Android: integrado en la app Pocket Travel, el modelo recibe de una a tres secciones recuperadas con SQLite FTS sobre la guia Wikivoyage de una region y responde en italiano sin conexion, con 8192 tokens de contexto configurados.
-- Recuperacion de informacion turistica en movilidad: consultas sobre cocina, cultura, telecomunicaciones o medios de un pais concreto, con el modelo limitado al texto de guia descargado, lo que evita depender de cobertura de red en el extranjero.
-- Sistemas RAG con absteccion obligatoria: su tasa de rechazo del 100% ante parafrasis sin respaldo en el contexto lo hace util como componente de respuesta en pipelines donde una respuesta inventada es mas costosa que un "no lo se".
-- Prototipado de verticalizacion por LoRA: sirve como plantilla reproducible (LoRA de 16 bits con Unsloth, fusion, cuantizacion Q4_K_M con imatrix) para adaptar un modelo de 4B a un dominio acotado con pocos miles de ejemplos.
-- Evaluacion de calidad de absteccion en RAG: el conjunto de 361 preguntas sobre 11 regiones no vistas en entrenamiento y las metricas de rechazo permiten comparar estrategias de prompting o de recuperacion.
-- Asistencia en puntos de informacion turistica italoparlantes: respuestas breves y citables basadas en guias de Wikivoyage para personal de atencion presencial o quioscos digitales.
-- Generacion de resumenes de secciones de guia: al estar entrenado con contextos de hasta 2000 caracteres y respuestas de tres frases, es adecuado para condensar fragmentos de guia con distractores.
-- Traduccion asistida de consulta ingles a respuesta italiana: acepta la pregunta en ingles y devuelve la respuesta en italiano, util para turistas que consultan en ingles en destinos italoparlantes.
+- Asistente turístico offline en Android: la app Pocket Travel busca en la guía Wikivoyage descargada de una región mediante SQLite FTS, inserta de 1 a 3 secciones en el prompt y consulta al modelo. El ajuste garantiza respuestas breves y ancladas al texto de la guía, evitando que el modelo invente datos turísticos.
+- Consultas sobre datos prácticos de un país: capital, moneda, prefijo telefónico, sentido de circulación, números de emergencia y requisitos de vacunación, extraídos de Wikidata y de resúmenes de salud incluidos en el contexto.
+- Preguntas sobre historia y clima de una ciudad: el modelo responde a partir de los artículos de Wikipedia en italiano incorporados como contexto, con una tasa de rechazo incorrecto del 0% en la evaluación.
+- Recomendaciones de lugares cercanos: dado un contexto con lugares próximos, el modelo responde qué hay cerca; conviene revisar esta categoría porque presenta un 21,4% de rechazos incorrectos sobre preguntas que sí eran respondibles.
+- Consultas sobre próximas salidas o transportes: responde a partir de las secciones de guía que contienen horarios o salidas, con un 0% de rechazos incorrectos en la evaluación.
+- Evaluación comparativa de fine-tuning para RAG: al estar marcado como obsoleto y conservarse para comparación, sirve como referencia para medir el impacto de un dataset más nuevo frente a `qwen3.5-4b-travel-it-GGUF`.
+- Prototipado de asistentes RAG de dominio restringido en dispositivos con 8 GB de RAM o más, usando el prompt de sistema de la model card como plantilla.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K y similares) en la informacion disponible. La unica evaluacion publicada es la de comportamiento de rechazo sobre un conjunto de prueba reservado de 361 preguntas escritas a mano sobre 11 regiones no vistas en entrenamiento, con formulaciones ajenas a las plantillas de entrenamiento, evaluado con llama.cpp:
+Evaluación sobre un conjunto de test reservado de 508 preguntas sobre 11 países no vistos en entrenamiento, con contextos con la misma forma que los de la app, decodificación greedy con llama.cpp. El modelo base comparado es la cuantización oficial `unsloth/Qwen3-4B-Instruct-2507-GGUF` (UD-Q4_K_XL).
 
-| Metrica | Este modelo | Modelo base (Unsloth UD-Q4_K_XL) |
+| Métrica | Este modelo | Modelo base |
 |---|---|---|
-| Rechaza cuando el contexto no tiene informacion util | 100% | 100% |
-| Rechaza preguntas fuera de tema | 100% | 94% |
-| Rechaza preguntas parafraseadas cuyo tema falta en el contexto | 100% | 58% |
-| Rechaza erroneamente preguntas parafraseadas que si son respondibles | 5% | 9% |
+| Rechaza con contexto vacío | 100% | 100% |
+| Rechaza preguntas fuera de tema | 99,1% | 95,5% |
+| Rechaza preguntas parafraseadas de país con tema ausente del contexto | 97,7% | 70,5% |
+| Rechaza preguntas de ciudad con tema ausente de la página | 90% | 70% |
+| Rechaza preguntas de historia o clima de ciudad no cubiertas | 100% | 100% |
+| Rechaza preguntas "qué hay cerca" sin lugar coincidente | 100% | 90% |
+| Rechaza preguntas de salidas sin salida coincidente | 100% | 60% |
+| Rechaza incorrectamente preguntas de país respondibles | 2,5% | 13,1% |
+| Rechaza incorrectamente preguntas de ciudad respondibles | 2% | 10% |
+| Rechaza incorrectamente preguntas de historia o clima respondibles | 0% | 4,2% |
+| Rechaza incorrectamente preguntas "qué hay cerca" respondibles | 21,4% | 0% |
+| Rechaza incorrectamente preguntas de salidas respondibles | 0% | 21,4% |
 
-Se considera rechazo cualquier respuesta reconocible del tipo "el contexto no lo dice" en los primeros 200 caracteres. El modelo base se ejecuto con el mismo prompt.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Tamano del archivo: 2382 MiB para `qwen3-4b-instruct-2507-travel-it-Q4_K_M.gguf`.
-- RAM de dispositivo sugerida por el autor: 12 GB.
-- VRAM estimada: aproximadamente 2,5 a 4 GB para los pesos en Q4_K_M, mas la cache KV correspondiente a 8192 tokens (estimacion derivada del tamano del archivo; la informacion disponible no publica mediciones de VRAM).
-- GPU consumer: cabe con holgura en tarjetas de 8 GB o mas (RTX 3060, RTX 4060, RTX 4070, RTX 4090), asi como en GPU integradas con memoria unificada suficiente.
-- Despliegue: llama.cpp y `llama-server` (comando de referencia `llama-server -m qwen3-4b-instruct-2507-travel-it-Q4_K_M.gguf -c 8192`). Cualquier runtime compatible con GGUF (Ollama, LM Studio) puede cargarlo. vLLM y TGI no son aplicables directamente porque el repositorio solo publica pesos cuantizados GGUF, no safetensors.
-- Latencia y throughput: no disponible.
+- VRAM o RAM estimada: 3.037 MiB en uso (pesos, caché KV y buffers de cómputo) con contexto de 4.096 tokens, batch 512 y caché KV en f16, medido con llama.cpp en CPU x86.
+- RAM de dispositivo recomendada por el autor: 8 GB o más. Con unos 0,4 GB para la app, modelo y aplicación ocupan aproximadamente el 42% de esa RAM.
+- Cabe en GPU de consumo: el archivo de 2.382 MiB es compatible con tarjetas de 4 GB o más; no se especifican modelos concretos de GPU en la información disponible.
+- Despliegue: llama.cpp (`llama-server -m qwen3-4b-instruct-2507-travel-it-Q4_K_M.gguf -c 4096`). No se mencionan vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento de rechazo | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Estado |
 |---|---|---|---|---|---|
-| qwen3-4b-instruct-2507-travel-it-GGUF | ~4,02 mil millones | 8192 tokens en la configuracion de la app | 100% fuera de tema; 100% parafrasis sin respaldo; 5% falsos rechazos | CC BY-SA 4.0 | GGUF Q4_K_M |
-| Qwen/Qwen3-4B-Instruct-2507 (base) | ~4,02 mil millones | No disponible en la informacion proporcionada | 94% fuera de tema; 58% parafrasis sin respaldo; 9% falsos rechazos | Apache-2.0 | Pesos originales y multiples cuantizaciones de terceros |
-| Otros fine-tunes verticales de viajes en GGUF | No disponible | No disponible | No disponible | No disponible | No se han identificado alternativas directamente comparables en la informacion disponible |
-
-La comparacion relevante es contra el modelo base: mismo tamano y misma tarea nominal, pero con un salto notable en absteccion ante parafrasis (58% a 100%) y una reduccion de falsos rechazos (9% a 5%), a cambio de una licencia mas restrictiva (CC BY-SA 4.0 frente a Apache-2.0) y de un ambito de uso mucho mas estrecho.
+| qwen3-4b-instruct-2507-travel-it-GGUF | 4.022 millones | 4.096 (app) | RAG turístico offline en italiano | CC BY-SA 4.0 | Obsoleto, solo pruebas |
+| qwen3.5-4b-travel-it-GGUF | no disponible | no disponible | RAG turístico offline, dataset más nuevo | no disponible | Sucesor recomendado |
+| Qwen3-4B-Instruct-2507 (base) | 4.022 millones | no disponible | Chat generalista | no disponible | Modelo base |
+| unsloth/Qwen3-4B-Instruct-2507-GGUF (UD-Q4_K_XL) | 4.022 millones | no disponible | Chat generalista cuantizado | no disponible | Referencia de comparación en la evaluación |
 
 ## Limitaciones y advertencias
 
-- Ambito cerrado: el modelo no esta pensado como chatbot general ni como fuente de conocimiento. Sin contexto en el prompt, su comportamiento esperado es rechazar la pregunta.
-- Dependencia del contexto: la calidad y la vigencia de las respuestas dependen exclusivamente del texto de guia recuperado. Precios, horarios, requisitos de entrada e informacion de seguridad deben verificarse en fuentes oficiales antes de viajar.
-- Idioma: esta entrenado para responder en italiano. Las preguntas en ingles reciben respuesta en italiano.
-- Reproduccion literal: puede reproducir frases de las guias de origen de forma textual, lo que condiciona la licencia de los pesos.
-- Licencia CC BY-SA 4.0: permite uso comercial, pero exige atribucion y que las obras derivadas se distribuyan bajo la misma licencia (copyleft). Esto puede ser incompatible con productos propietarios que no quieran liberar sus derivados.
-- Atribucion obligatoria: el listado completo de paginas fuente (titulo, URL, licencia) esta en `ATTRIBUTION.tsv`, y el texto de la licencia del modelo base en `LICENSE-base-model`.
-- Riesgo de alucinacion: aunque la absteccion es alta, la metrica de rechazo erróneo del 5% sobre preguntas respondibles indica que sigue habiendo margen de error en ambos sentidos.
-- Solo texto: el modelo base es exclusivamente de texto, sin capacidades multimodales.
-- Modelo sin validacion comunitaria: 0 descargas y 0 likes en el momento de la consulta, sin benchmarks estandar publicados ni evaluaciones independientes.
-- Datos de entrenamiento sinteticos: los 7.317 pares pregunta-respuesta fueron generados de forma sintetica, lo que puede introducir sesgos de plantilla o de estilo mas alla de los conjuntos de prueba declarados.
-- Sin contenido de Viaggiare Sicuri (Farnesina) segun la model card, por lo que no debe tratarse como fuente oficial de avisos de viaje.
+- Modelo marcado como obsoleto por el autor: solo se mantiene por compatibilidad con Pocket Travel 0.13 y anteriores y para comparación. Para uso nuevo debe emplearse `qwen3.5-4b-travel-it-GGUF`.
+- No es un chatbot generalista ni una fuente de conocimiento: sin contexto debe rechazar, y fuera de ese uso su comportamiento no está garantizado.
+- Tasa elevada de rechazos incorrectos en preguntas "qué hay cerca" respondibles (21,4%), muy superior al 0% del modelo base.
+- Riesgo de alucinación si se usa sin el prompt de sistema y el contexto adecuados; el ajuste está diseñado para anclar la respuesta al contexto, no para eliminarla por completo.
+- Idiomas limitados a italiano e inglés; las respuestas y la interfaz están pensadas para italiano.
+- Contexto operativo de 4.096 tokens en la app; no se documenta el contexto nativo del modelo base en la información disponible.
+- Licencia CC BY-SA 4.0: impone compartir bajo la misma licencia las obras derivadas, lo que puede condicionar el uso comercial y la redistribución.
+- El dataset incluye traducciones automáticas con MarianMT y datos de Wikidata, con posibles errores de traducción o desactualización.
+- No se han publicado benchmarks estándar de razonamiento, código o matemáticas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pockettravel/qwen3-4b-instruct-2507-travel-it-GGUF
-- Modelo base Qwen/Qwen3-4B-Instruct-2507: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Aplicacion Pocket Travel (Android): https://github.com/miracle091/pocket-travel
-- Archivo de atribucion de datos de entrenamiento: `ATTRIBUTION.tsv` (incluido en el repositorio del modelo)
-- Licencia del modelo base: `LICENSE-base-model` (incluido en el repositorio del modelo)
-- Resultados de busqueda web: no se han encontrado enlaces relevantes al modelo, papers ni articulos tecnicos en la busqueda realizada; los resultados obtenidos no guardan relacion con este modelo.
+- Sucesor recomendado: https://huggingface.co/pockettravel/qwen3.5-4b-travel-it-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Cuantización de referencia del modelo base: https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF
+- Repositorio de la app Pocket Travel: https://github.com/miracle091/pocket-travel
+- Modelo de traducción MarianMT: https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-it

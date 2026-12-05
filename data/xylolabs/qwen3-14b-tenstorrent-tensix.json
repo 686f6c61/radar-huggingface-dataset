@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Qwen3-14B-Tenstorrent-Tensix",
   "created_at": "2026-12-04T14:33:04.000Z",
-  "updated_at": "2026-12-04T16:09:06.000Z",
+  "updated_at": "2026-12-04T19:12:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

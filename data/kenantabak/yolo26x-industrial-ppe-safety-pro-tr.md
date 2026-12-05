@@ -2,114 +2,115 @@
 
 ## Resumen
 
-El modelo `yolo26x-industrial-ppe-safety-pro-tr` es un detector de objetos de la familia Ultralytics YOLO26 en su variante XLarge, especializado en la detección de equipos de protección individual (EPI) en entornos industriales. Lo desarrolla Kenan Tabak en el marco de la plataforma turca EVREN (SSYZ) y está entrenado sobre un conjunto de datos propio de 5.237 imágenes y 29.861 cajas delimitadoras, con cinco clases: trabajador (`human`), casco (`helmet`), calzado de seguridad (`boots`), chaleco reflectante (`vest`) y guantes (`gloves`).
+`yolo26x-industrial-ppe-safety-pro-tr` es un modelo de detección de objetos basado en la arquitectura Ultralytics YOLO26 XLarge, especializado en la detección de equipos de protección individual (EPI) en entornos industriales. Lo desarrolla Kenan Tabak y se distribuye a través de la plataforma EVREN (SSYZ) y de Hugging Face. Resuelve un problema concreto de seguridad laboral: identificar automáticamente a trabajadores y verificar el uso de casco, calzado de seguridad, chaleco reflectante y guantes en imágenes de cámaras de vigilancia de obras, minas, fábricas y plantas energéticas.
 
-El modelo resuelve un problema concreto de seguridad laboral: la verificación automatizada del cumplimiento de EPI mediante cámaras de vigilancia en obras, minas, fábricas y plantas energéticas. Frente a los detectores genéricos, aquí el interés está en la clase `gloves`, históricamente difícil por su pequeño tamaño y oclusión, y que el autor declara haber reforzado con técnicas de pseudo-etiquetado y fusión cruzada de etiquetas.
+El modelo se entrenó durante 80 épocas sobre un conjunto de 5.237 imágenes y 29.861 cajas delimitadoras, con cinco clases (`human`, `helmet`, `boots`, `vest`, `gloves`). Alcanza un mAP@50 del 98,48 % y un mAP@50-95 del 86,17 % según los datos declarados por el autor en la model card. Es relevante porque cubre una tarea de visión artificial de alto valor operativo (auditoría de cumplimiento de EPI) con métricas de precisión muy altas y un formato directamente desplegable con la librería Ultralytics.
 
-Es relevante para desarrolladores que necesiten un detector de EPI listo para producción con métricas declaradas altas (98,48 % mAP@50, 86,17 % mAP@50-95, 97,16 % F1) sobre un dataset de validación propio. No obstante, conviene tratar esas cifras con cautela: son datos autoinformados, no verificados de forma independiente, y la licencia del modelo es restrictiva para uso comercial.
+La ficha se centra en el uso del modelo como detector de objetos; no es un modelo de lenguaje ni un modelo multimodal generativo, por lo que las secciones de arquitectura y capacidades se adaptan a esa naturaleza.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ultralytics YOLO26 XLarge (`yolo26x`), detector de objetos de una etapa |
+| Arquitectura | Ultralytics YOLO26 XLarge (`yolo26x`), red neuronal convolucional para detección de objetos |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (el autor solo publica pesos `.pt` de Ultralytics) |
-| Idiomas soportados | tr, en (etiquetas de clases y documentación; el modelo no procesa texto) |
-| Licencia | cc-by-4.0 según metadatos de Hugging Face; la model card indica CC BY-NC 4.0 (no comercial) para esta variante PRO |
-| Formato de pesos | `.pt` (PyTorch / Ultralytics) |
-| Entrada | imagen RGB, `imgsz=640` por defecto |
-| Clases | 5: `human`, `helmet`, `boots`, `vest`, `gloves` |
-| Pipeline | object-detection |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de visión; resolución de entrada de 640 px en entrenamiento) |
+| Tipos de cuantizacion | no disponible (el repo incluye pesos nativos Ultralytics; se menciona exportación a ONNX en las etiquetas) |
+| Idiomas soportados | tr, en (etiquetas y documentación; las clases del detector están en inglés) |
+| Licencia | cc-by-4.0 según metadatos de Hugging Face; la model card indica CC BY-NC 4.0 para esta variante x (ver advertencias) |
+| Formato de pesos | Ultralytics `.pt` (PyTorch); exportación a ONNX disponible |
+| Tarea | object-detection |
+| Numero de clases | 5 (`human`, `helmet`, `boots`, `vest`, `gloves`) |
+| Resolucion de entrenamiento | 640 px (`imgsz=640`) |
+| Tamano del repo | 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un detector YOLO26 en variante XLarge, la de mayor capacidad de la familia Ultralytics YOLO26 (sucesora directa de YOLO11 según los tags del repositorio). La arquitectura es la habitual de la familia: backbone convolucional, cuello de agregación de características multi-escala y cabecera de detección densa sin anclas, con decodificación en una sola pasada. No hay innovaciones arquitectónicas propias del autor; el valor añadido está en el entrenamiento y el conjunto de datos.
+El modelo emplea la arquitectura YOLO26 en su variante XLarge de Ultralytics, una familia de detectores de una sola etapa orientada a inferencia en tiempo real. Se entrenó durante 80 épocas con `batch=64`, `patience=35`, `imgsz=640` y `close_mosaic=15`, usando el optimizador AdamW (`lr0=0.001`, `lrf=0.01`, programación cosine, `momentum=0.9`) con precisión mixta automática (AMP) activada. El mejor punto de validación se alcanzó en la época 77 de 80. El tiempo total de entrenamiento fue de 0,868 GPU-horas (51 minutos y 49 segundos).
 
-El entrenamiento se realizó durante 80 épocas (mejor época en la 77) con `batch=64`, `imgsz=640`, `patience=35`, `close_mosaic=15`, optimizador AdamW (`lr0=0.001`, `lrf=0.01`, programación coseno, `momentum=0.9`) y precisión mixta automática (AMP). El coste total fue de 0,868 horas-GPU (51 min 49 s). El dataset de origen, denominado Master v2 (v2.0) y etiquetado como «Grade A» por el autor, contiene 5.237 imágenes y 29.861 cajas. La model card menciona técnicas de fusión cruzada de etiquetas duplicadas y pseudo-etiquetado con doble profesor para mejorar la clase `gloves`, aunque no se detalla la composición exacta del dataset ni el reparto train/val.
+El conjunto de datos de entrenamiento es el «Birleştirilmiş Endüstriyel KKD ve Güvenlik Ekipmanı Tespiti Master v2» (5 clases), con 5.237 imágenes y 29.861 cajas. La model card menciona técnicas de fusión cruzada de etiquetas duplicadas y etiquetado automático con doble profesor (pseudo-labeling) para reforzar la clase `gloves`, que es la más difícil y alcanza un AP@50 del 95,38 %. No se detalla la composición exacta del dataset ni el número de tokens (no aplica). No se indica si hubo aumento de datos específico más allá del pipeline estándar de Ultralytics.
 
 ## Capacidades
 
-- Detección de objetos en tiempo real de cinco clases de EPI y personal en imágenes fijas y flujo de vídeo.
-- Localización con cajas delimitadoras y puntuaciones de confianza por clase, aptas para umbrales configurables (`conf`, `iou`).
-- Detección específica de guantes de protección, clase reforzada explícitamente durante el entrenamiento.
-- Funciona como modelo Ultralytics estándar: compatible con `predict`, `track` (seguimiento multiobjeto vía ByteTrack/BoT-SORT) y exportación a otros formatos de la librería.
-- Soporte multilingüe limitado a las etiquetas de clase en turco e inglés; no procesa lenguaje natural.
-- No dispone de tool calling, razonamiento multi-paso ni capacidades multimodales más allá de la visión.
+- Detección de objetos en imágenes con cinco clases de seguridad industrial: trabajador (`human`), casco (`helmet`), calzado de seguridad (`boots`), chaleco reflectante (`vest`) y guantes (`gloves`).
+- Inferencia sobre imágenes individuales, lotes y flujos de vídeo mediante la API de Ultralytics (`model.predict`).
+- Exportación a formatos de despliegue como ONNX (mencionado en las etiquetas del repo) y otros formatos soportados por Ultralytics.
+- Detección con umbrales configurables de confianza (`conf`) e IoU (`iou`) para ajustar precisión y exhaustividad en producción.
+- Soporte de etiquetado bilingüe turco-inglés en la documentación y en los nombres de clase.
+- No dispone de tool calling, razonamiento multi-paso, capacidades de agente ni generación de texto: es exclusivamente un detector visual.
+- Capacidades multilingües limitadas a la documentación; las etiquetas de clase son términos en inglés.
 
 ## Casos de uso
 
-- Monitorización de cumplimiento de EPI en obra: el modelo se integra sobre el flujo de cámaras fijas y genera alertas cuando detecta un trabajador (`human`) sin casco, chaleco o calzado asociado, usando reglas de asociación espacial entre cajas.
-- Auditoría de seguridad en plantas industriales: procesamiento por lotes de grabaciones para cuantificar tasas de cumplimiento por turno y zona, aprovechando el mAP@50-95 del 86,17 % para localizaciones precisas.
-- Control de acceso a zonas de riesgo: verificación previa a la entrada de que el operario lleva casco y chaleco, con inferencia a 640 px adecuada para cámaras de acceso.
-- Detección de guantes en líneas de manipulación: la clase `gloves` (95,38 % AP@50) permite alertar en puestos donde el contacto manual exige protección, aunque con mayor tasa de fallo que el resto de clases.
-- Analítica de seguridad y reporting: generación de estadísticas agregadas de uso de EPI a partir de detecciones históricas para informes de prevención de riesgos laborales.
-- Prototipado e investigación académica: al estar licenciado para uso no comercial, encaja en tesis y proyectos de investigación sobre visión aplicada a seguridad laboral.
-- Despliegue en servidor con GPU para máxima precisión, o sustitución por la variante `yolo26s` (19,4 MB, CC BY 4.0) cuando se requiera edge o uso comercial.
+- Auditoría de cumplimiento de EPI en obras: el modelo procesa fotogramas de cámaras fijas y detecta trabajadores sin casco, chaleco o calzado de seguridad, generando alertas cuando falta una clase obligatoria en la misma región de la imagen.
+- Monitorización en tiempo real en plantas industriales: con 640 px de entrada y arquitectura YOLO, puede ejecutarse sobre streams de vídeo y enviar eventos a un sistema de gestión de seguridad cuando se detecta un trabajador sin `helmet` o `vest`.
+- Inspección de seguridad en minería y energía: análisis por lotes de imágenes históricas para auditar el cumplimiento de EPI por turno y zona, aprovechando las métricas altas en `human`, `helmet` y `vest`.
+- Control de acceso a zonas de riesgo: verificación previa de que un operario lleva el equipo completo antes de autorizar la entrada a un área restringida, usando la detección conjunta de las cinco clases.
+- Generación de informes de seguridad automatizados: extracción de estadísticas de detección (conteo de trabajadores con y sin EPI) para dashboards de cumplimiento y KPIs de prevención.
+- Investigación y docencia en visión artificial aplicada a seguridad laboral: el modelo sirve como línea base reproducible (época, hiperparámetros y dataset documentados) para comparar detectores en tareas de EPI.
+- Despliegue en entornos con GPU de servidor: la variante XLarge prioriza precisión sobre latencia, adecuada para procesamiento por lotes o servidores con GPU dedicada; para edge se recomienda la variante `yolo26s` del mismo autor.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el conjunto de validación del dataset «Birleştirilmiş Endüstriyel KKD ve Güvenlik Ekipmanı Tespiti Master v2 (5 Sınıf)». Ninguno está verificado de forma independiente (`verified: false`).
+Resultados declarados por el autor en la model card (no verificados de forma independiente, `verified: false`):
 
 | Metrica | Valor |
 |---|---|
-| mAP@50 | 98,48 % |
-| mAP@50-95 | 86,17 % |
-| F1 | 97,16 % |
-| Precision | 98,41 % |
-| Recall | 95,93 % |
+| mAP@50 (%) | 98,48 |
+| mAP@50-95 (%) | 86,17 |
+| F1 (%) | 97,16 |
+| Precision (%) | 98,41 |
+| Recall (%) | 95,93 |
 | Mejor época | 77 / 80 |
 
-Rendimiento por clase (AP@50 / Precision / Recall / F1):
+Rendimiento por clase (validación, según el autor):
 
 | Clase | AP@50 | Precision | Recall | F1 |
-|---|---|---|---|---|
+|---|---:|---:|---:|---:|
 | `human` | 99,50 % | 99,98 % | 98,12 % | 99,04 % |
 | `helmet` | 99,39 % | 99,20 % | 99,24 % | 99,22 % |
 | `boots` | 99,13 % | 99,45 % | 96,57 % | 97,99 % |
 | `vest` | 99,10 % | 98,65 % | 98,13 % | 98,39 % |
 | `gloves` | 95,38 % | 94,33 % | 88,22 % | 91,18 % |
 
-No se han publicado comparaciones con otros modelos en la información disponible.
+No se han publicado comparaciones con otros detectores en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; para un YOLO de escala XLarge a 640 px se sitúa habitualmente en el rango de 4-8 GB en FP16, pero el autor no publica la cifra.
-- GPU recomendadas: no especificadas por el autor; por escala, GPUs de servidor tipo A100, H100 o L40S son adecuadas para lotes grandes, y una RTX 4090 cubre con holgura la inferencia en tiempo real.
-- Compatibilidad con GPU de consumo: previsiblemente sí en RTX 3060/4060 en adelante, aunque sin datos oficiales de memoria.
-- Opciones de despliegue: Ultralytics Python (`YOLO.predict`), exportación a ONNX, TensorRT, OpenVINO y TFLite mediante la propia librería; también es posible servir con FastAPI o Triton.
-- Latencia y throughput: no disponibles. El autor solo reporta el coste de entrenamiento (0,868 horas-GPU), no métricas de inferencia.
+- VRAM estimada: no disponible de forma explícita. Para un detector YOLO XLarge a 640 px, la inferencia en FP16 suele requerir del orden de 2 a 4 GB de VRAM; el entrenamiento con `batch=64` requiere bastante más (el autor reporta 0,868 GPU-horas, sin especificar la GPU).
+- GPU recomendadas: no especificadas por el autor. Por el tamaño de la variante XLarge, se recomienda GPU de servidor (A100, H100, L40S) para entrenamiento y GPU de gama alta (RTX 4090, RTX A6000) para inferencia por lotes.
+- GPU de consumo: probablemente ejecutable en GPUs consumer con suficiente VRAM (RTX 3060 12 GB o superior) para inferencia a 640 px, aunque el dato no está confirmado por el autor.
+- Opciones de despliegue: Ultralytics (PyTorch nativo), exportación a ONNX y otros formatos soportados por Ultralytics (TensorRT, OpenVINO, CoreML, TFLite, etc., sujeto a la herramienta). No se mencionan vLLM, llama.cpp ni Ollama, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. La variante `yolo26s` (19,4 MB) está pensada para edge, Jetson y CPU; la variante XLarge prioriza precisión.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | mAP@50 | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Clases | mAP@50 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `yolo26x-industrial-ppe-safety-pro-tr` (este) | no disponible | no aplica | 98,48 % (autoinformado) | CC BY-NC 4.0 (model card) / CC BY 4.0 (metadatos HF) | Hugging Face |
-| `yolo26s` «Endüstriyel KKD Tespiti» (mismo autor) | no disponible | no aplica | no disponible | CC BY 4.0 | EVREN |
-| YOLO11x (Ultralytics, genérico) | no disponible | no aplica | no disponible para EPI | AGPL-3.0 / licencia comercial Ultralytics | Ultralytics |
-| Detectores EPI genéricos de la comunidad | no disponible | no aplica | no disponible | variable | Hugging Face |
+| `yolo26x-industrial-ppe-safety-pro-tr` (este) | YOLO26 XLarge | 5 EPI | 98,48 % | cc-by-4.0 (metadatos) / CC BY-NC 4.0 (model card) | Hugging Face, EVREN |
+| `yolo26s` del mismo autor | YOLO26 Small | 5 EPI | no disponible | CC BY 4.0 | EVREN |
+| YOLO11 / YOLOv8 genéricos | YOLO | 80 clases COCO | no disponible para EPI | AGPL-3.0 (Ultralytics) | Ultralytics, Hugging Face |
 
-La comparación cuantitativa con alternativas no es posible con la información disponible: no hay benchmarks públicos de modelos EPI comparables en el material proporcionado.
+No se dispone de datos de benchmarks de modelos alternativos específicos de EPI en la información proporcionada; la comparación cuantitativa con terceros queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Métricas autoinformadas y no verificadas (`verified: false`); el conjunto de validación es del propio autor y no hay evaluación en datasets externos, por lo que la generalización a otras cámaras, iluminaciones o países no está demostrada.
-- Clase `gloves` claramente inferior al resto (88,22 % recall): es probable que se pierdan guantes en escenas con oclusión, movimiento o guantes de colores poco contrastados.
-- Riesgo de falsos negativos en condiciones adversas (lluvia, contraluz, nocturno, EPI de colores atípicos) no documentado.
-- Sesgo geográfico y de dominio: el dataset es turco y de un tipo de instalaciones concreto; puede no transferir bien a otros contextos industriales.
-- Ambigüedad de licencia: los metadatos de Hugging Face indican `cc-by-4.0`, pero la model card especifica `CC BY-NC 4.0` (no comercial) para esta variante PRO. Ante la discrepancia, debe asumirse la restricción no comercial salvo aclaración del autor.
-- No apto para uso como sistema único de seguridad: es una herramienta de apoyo; no sustituye la supervisión humana ni los protocolos de prevención de riesgos.
-- Sin información sobre sesgos demográficos (género, tono de piel) en la detección de personas, lo que es relevante en un sistema que monitoriza trabajadores.
-- Sin datos de latencia ni de rendimiento en edge; el autor remite a la variante `yolo26s` para despliegues ligeros.
+- Inconsistencia de licencia: los metadatos de Hugging Face indican `cc-by-4.0`, pero la model card especifica `CC BY-NC 4.0` para esta variante x. Para uso comercial debe verificarse la licencia aplicable; el autor remite a la variante `yolo26s` (CC BY 4.0) para proyectos comerciales.
+- Métricas no verificadas: los resultados del model-index tienen `verified: false`; proceden del propio autor y no de una evaluación independiente.
+- Clase `gloves` más débil: AP@50 del 95,38 % y recall del 88,22 %, la más baja de las cinco clases; puede producir falsos negativos en guantes, especialmente con oclusión o mala iluminación.
+- Dominio limitado: entrenado sobre un dataset específico de EPI industrial; el rendimiento puede degradarse en condiciones de cámara, iluminación o indumentaria distintas a las del conjunto de entrenamiento.
+- Riesgo de falsos positivos y negativos en escenas concurridas: la detección de objetos pequeños (guantes, calzado) a 640 px puede ser limitada.
+- Sin capacidades generativas ni de razonamiento: no debe usarse para tareas de texto, tool calling o agentes.
+- Idiomas: documentación en turco e inglés; los nombres de clase están en inglés.
+- Datos de hardware y latencia no publicados: dificulta la planificación de despliegues en producción.
+- El repositorio es pequeño (0,3 GB) y tiene pocas descargas (152) y ningún like, lo que sugiere escasa validación por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kenantabak/yolo26x-industrial-ppe-safety-pro-tr
+- Hugging Face: https://huggingface.co/kenantabak/yolo26x-industrial-ppe-safety-pro-tr
 - Página del modelo en EVREN: https://evren.ssyz.org.tr/models/u19979974710e/endustriyel-kkd-tespiti-pro
 - Variante ligera `yolo26s` (CC BY 4.0): https://evren.ssyz.org.tr/models/u19979974710e/endustriyel-kkd-tespiti
-- Dataset de entrenamiento (Master v2, 5 clases): https://evren.ssyz.org.tr/datasets/u19979974710e/birlestirilmis-endustriyel-kkd-ve-guvenlik-ekipmani-tespiti-master-v2-5-sinif
-- Perfil del desarrollador en EVREN: https://evren.ssyz.org.tr/profile/u19979974710e
-- Catálogo de datasets de visión por computador en turco: https://huggingface.co/datasets/kenantabak/evren-turkish-computer-vision-316-datasets
-- Ultralytics (librería y documentación): https://github.com/ultralytics/ultralytics
+- Dataset de entrenamiento (EVREN): https://evren.ssyz.org.tr/datasets/u19979974710e/birlestirilmis-endustriyel-kkd-ve-guvenlik-ekipmani-tespiti-master-v2-5-sinif
+- Perfil del autor en EVREN: https://evren.ssyz.org.tr/users/u19979974710e
+- Catálogo de datasets de visión artificial turca: https://huggingface.co/datasets/kenantabak/evren-turkish-computer-vision-316-datasets

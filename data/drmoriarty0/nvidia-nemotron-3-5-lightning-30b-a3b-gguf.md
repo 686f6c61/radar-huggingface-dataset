@@ -2,96 +2,92 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo original, sino una recoleccion de cuantizaciones GGUF del modelo NVIDIA-Nemotron-3.5-Lightning-30B-A3B, publicadas por el usuario DrMoriarty0 bajo el esquema que denomina mAPEX (modified Automated Precision EXpert allocation). El punto de partida declarado es la cuantizacion intermedia de bartowski, que a su vez parte del fichero bf16 original `NVIDIA-Nemotron-3.5-Lightning-30B-A3B-bf16-00001-of-00002.gguf`. Es, por tanto, un artefacto de distribucion derivado, orientado a ejecucion local en `llama.cpp` y herramientas compatibles.
+NVIDIA-Nemotron-3.5-Lightning-30B-A3B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por NVIDIA, distribuido originalmente en BF16 bajo la licencia OpenMDW-1.1. La ficha que nos ocupa no es el modelo original, sino una cuantización GGUF publicada por el usuario DrMoriarty0 bajo el esquema denominado mAPEX (modified Automated Precision EXpert allocation), que asigna precisión por capa y por tensor en modelos MoE mediante el fichero `--tensor-type-file` de llama.cpp.
 
-La nomenclatura del nombre (30B-A3B) sigue la convencion habitual de los modelos de mezcla de expertos, en la que el primer numero indica parametros totales y el segundo los parametros activos por token. De confirmarse, estariamos ante un transformer disperso de aproximadamente 30.000 millones de parametros totales con unos 3.000 millones activos, lo que lo situaria en la categoria de modelos MoE eficientes en inferencia. No obstante, la model card disponible no incluye ficha tecnica del modelo base, y la tabla de cuantizaciones publicada aparece truncada, por lo que no es posible verificar arquitectura, contexto ni licencia.
+El modelo cuenta con 32.913.266.240 parámetros totales (unos 32,9 mil millones) y una designación A3B que indica aproximadamente 3 mil millones de parámetros activos por token, lo que lo sitúa en la categoría de MoE de activación dispersa. Esto permite un coste de inferencia por token muy inferior al de un modelo denso del mismo tamaño total, a cambio de un mayor consumo de memoria para almacenar todos los expertos.
 
-La relevancia de este repositorio es practica: permite desplegar un modelo de 30B en hardware de consumo moderado con perdida de precision controlada por capa. El interes es limitado a dia de hoy, dado que el repositorio registra 0 descargas y 0 likes, y no aporta resultados de evaluacion que validen la calidad de las cuantizaciones frente a otras alternativas.
+La relevancia de esta publicación concreta reside en la cuantización: el repositorio ocupa 104,6 GB e incluye variantes Tier15 y Tier15-s de 18,00 GB cada una, generadas a partir de los GGUF BF16 de bartowski. La variante "-s" se describe como ligeramente mayor que su equivalente regular pero con una inferencia entre un 10 % y un 20 % más rápida, dependiendo del modelo y la GPU. No se dispone de datos sobre el pipeline, los idiomas soportados ni benchmarks en la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (la nomenclatura A3B sugiere mezcla de expertos, sin confirmar) |
-| Parametros totales | 30B segun nomenclatura del nombre; no disponible en la model card |
-| Parametros activos | 3B segun nomenclatura del nombre; no disponible en la model card |
+| Arquitectura | Mixture of Experts (MoE) transformer, designación A3B (aproximadamente 3 mil millones de parámetros activos por token) |
+| Parámetros totales | 32.913.266.240 (unos 32,9 mil millones) |
+| Parámetros activos | aproximadamente 3 mil millones (según la designación A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | mAPEX (modified APEX) mediante `--tensor-type-file` de `llama.cpp`; se mencionan variantes "TierN-s"; la tabla de ficheros y tamanos esta truncada en la informacion disponible |
+| Tipos de cuantización | GGUF con esquema mAPEX: Tier15 (18,00 GB) y Tier15-s (18,00 GB) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (derivado de bf16 GGUF de bartowski) |
+| Licencia | openmdw-1.1 |
+| Formato de pesos | GGUF (cuantizaciones); modelo base en BF16 |
+| Modelo base | nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 |
+| Fuente de los datos de cuantización | bartowski/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF |
+| Tamaño del repositorio | 104,6 GB |
+| Descargas | 150 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base, el volumen de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas de alineacion como RLHF o DPO. La unica caracteristica arquitectonica inferible es la propia del mecanismo de cuantizacion: mAPEX asigna precision por capa y por tensor, lo cual solo tiene sentido en modelos con estructura heterogenea, tipicamente mezclas de expertos, donde las capas de expertos y las de atencion toleran niveles de cuantizacion distintos.
+La arquitectura es un transformer con capas de mezcla de expertos (MoE), identificado por el sufijo A3B del nombre, que indica que de los aproximadamente 32,9 mil millones de parámetros totales solo unos 3 mil millones se activan por token. Este diseño disperso reduce el coste computacional por token en comparación con un modelo denso del mismo tamaño total, aunque requiere mantener en memoria todos los expertos. No se dispone de información sobre el número de capas, la dimensión oculta, el número de expertos por capa, el mecanismo de enrutamiento ni si emplea atención lineal u otras variantes.
 
-La innovacion tecnica documentada pertenece al proceso de cuantizacion, no al modelo. Segun el autor, las variantes denominadas TierN-s son ligeramente mas grandes que sus equivalentes regulares pero ofrecen entre un 10 % y un 20 % mas de velocidad de inferencia, con una dependencia alta del modelo concreto y de la GPU empleada. No se documenta la metodologia de calibracion, el tamano del conjunto de calibracion ni las metricas de perplexity resultantes.
+Respecto al entrenamiento, la información proporcionada no incluye el número de tokens, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste por instrucciones. El modelo base es la versión BF16 publicada por NVIDIA, y esta ficha describe únicamente el proceso de cuantización posterior. La innovación técnica destacable de esta publicación es el esquema mAPEX, que asigna precisión por capa y por tensor específicamente para modelos MoE mediante el fichero de tipos de tensor de llama.cpp, buscando un equilibrio entre tamaño y calidad. Las variantes Tier15-s se describen como ligeramente mayores que las regulares pero con una inferencia entre un 10 % y un 20 % más rápida.
 
 ## Capacidades
 
-- No se documentan capacidades especificas del modelo base en la informacion disponible.
-- Por tratarse de un GGUF cuantizado, conserva las capacidades funcionales del modelo original en la medida en que la cuantizacion no las degrade, extremo no verificado.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades multimodales (vision, audio): no disponible.
-- Modo de razonamiento explicito (thinking): no disponible.
+- Generación de texto conversacional: las etiquetas del repositorio incluyen "conversational", lo que indica que el modelo está orientado a diálogo multi-turno.
+- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere que puede desplegarse detrás de infraestructuras de inferencia compatibles con el formato GGUF.
+- Razonamiento y generación de código: no disponible en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible; el repositorio no declara idiomas.
+- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-Dado que no hay datos verificados sobre el modelo base, los escenarios siguientes son aplicaciones plausibles de un GGUF MoE de 30B totales y 3B activos, no casos validados por el autor:
-
-- Inferencia local en estacion de trabajo: al mantener solo 3B parametros activos por token si se confirma la arquitectura MoE, el coste computacional por token es bajo y el modelo puede ejecutarse en una GPU de gama alta de consumo con la cuantizacion adecuada, aunque el peso total en VRAM venga determinado por los 30B.
-- Servicio de generacion de texto autoalojado: desplegado con `llama.cpp` o `vLLM` en un unico nodo con GPU profesional, permite evitar dependencias de API externas y mantener los datos dentro de la infraestructura propia.
-- Prototipado y evaluacion interna: util para comparar la degradacion introducida por distintas cuantizaciones mAPEX frente a bf16 antes de comprometer recursos en un despliegue mayor.
-- Procesamiento por lotes de documentos: si el contexto del modelo base es amplio (no confirmado), encaja en tareas de resumen, extraccion de entidades y clasificacion sobre volumenes grandes de texto en cola.
-- Asistente de codigo en entorno controlado: un modelo de esta categoria suele emplearse para autocompletado y explicacion de codigo; requiere validacion previa de su rendimiento en lenguajes de programacion, no documentado aqui.
-- Experimentacion en investigacion sobre cuantizacion: el repositorio es directamente util como material de estudio para analizar el efecto de la asignacion de precision por tensor en modelos MoE, comparando las variantes TierN-s con las regulares.
-- Generacion de datos sinteticos para ajuste fino: si el modelo conserva calidad suficiente en la cuantizacion, puede emplearse para producir corpus de texto a bajo coste por token.
+- Despliegue en hardware de gama alta con GPU única: la variante Tier15 de 18,00 GB permite cargar el modelo cuantizado en una GPU con 24 GB de VRAM, como una RTX 4090, dejando margen para la caché KV, algo inviable con el BF16 original de 104,6 GB.
+- Servicio de chat conversacional autoalojado: al estar en formato GGUF y ser compatible con endpoints, puede servirse mediante llama.cpp o servidores compatibles con OpenAI API para aplicaciones de atención al usuario con contexto multi-turno.
+- Inferencia con throughput acelerado: la variante Tier15-s, con una inferencia entre un 10 % y un 20 % más rápida según el autor, es adecuada para escenarios donde la latencia por token es crítica, como asistentes interactivos.
+- Evaluación de calidad de cuantización: investigadores que quieran medir el impacto del esquema mAPEX frente a cuantizaciones estándar pueden usar este repositorio como referencia comparativa sobre el modelo base de NVIDIA.
+- Prototipado en estaciones de trabajo con una sola GPU: el tamaño de 18,00 GB permite iterar en máquinas con 24 GB de VRAM sin necesidad de clústeres multi-GPU.
+- Experimentación con arquitecturas MoE: al ser un MoE con unos 3 mil millones de parámetros activos, sirve para estudiar el comportamiento de enrutamiento y la relación entre precisión por tensor y calidad de salida en entornos de investigación.
+- Integración en pipelines locales de generación de texto: mediante llama.cpp u Ollama, el modelo puede incorporarse a flujos de trabajo offline donde no se permite enviar datos a servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni ninguna otra evaluacion, ni del modelo base ni de las cuantizaciones derivadas. La unica cifra de rendimiento declarada es la mejora de velocidad del 10-20 % de las variantes TierN-s frente a las regulares, sin especificar GPU, tamano de lote ni longitud de contexto en la que se midio.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-Las cifras siguientes son estimaciones derivadas del recuento de parametros y del formato GGUF; no proceden de la model card y deben verificarse antes de dimensionar un despliegue:
-
-- Peso en disco y VRAM aproximada para 30B totales, sin contar cache KV: entorno a 18-20 GB en Q4_K_M, 21-24 GB en Q5_K_M, 27-29 GB en Q6_K y 32-34 GB en Q8_0.
-- Cabe en GPU de consumo: si, siempre en el rango de 24 GB de VRAM (RTX 3090, RTX 4090) usando cuantizaciones de 4 a 5 bits y contexto moderado; el offload parcial a RAM permite reducir aun mas los requisitos a costa de latencia.
-- GPU profesionales recomendadas: A100 40 GB, A100 80 GB, H100 80 GB o L40S 48 GB permiten cuantizaciones de mayor precision y contextos mas largos sin offload.
-- Contexto largo: la cache KV de un modelo de 30B con contexto extendido puede consumir varios gigabytes adicionales, por lo que conviene reservar VRAM mas alla del peso del modelo.
-- Opciones de despliegue: `llama.cpp` y `llama-server`, Ollama, LM Studio, koboldcpp; en servidor, `vLLM` o `TGI` admiten GGUF aunque con soporte mas maduro para safetensors.
-- Latencia y throughput: no disponibles. En un modelo MoE con 3B activos se espera un throughput notablemente superior al de un denso de 30B del mismo peso, pero no hay mediciones publicadas en este repositorio.
+- VRAM estimada para inferencia: aproximadamente 18,00 GB para los pesos en las variantes Tier15 y Tier15-s, más la memoria adicional para la caché KV, que depende de la longitud de contexto (no disponible).
+- GPU recomendadas: RTX 4090 (24 GB) o superior para las variantes de 18,00 GB; A100 y H100 para despliegues con mayor concurrencia o contextos largos.
+- ¿Cabe en GPU de consumo? Sí, en tarjetas con al menos 24 GB de VRAM, como la RTX 4090 o la RTX 3090. En GPUs de 16 GB no cabría la variante de 18,00 GB sin descarga parcial a CPU.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), servidores compatibles con endpoints, y potencialmente Ollama si se publica una entrada en su registro. vLLM y TGI no soportan GGUF de forma nativa en todos los casos y no se confirma su compatibilidad.
+- Latencia y throughput estimados: no disponibles de forma numérica; el autor indica que las variantes Tier15-s ofrecen entre un 10 % y un 20 % más de velocidad de inferencia que las regulares, con dependencia del modelo y la GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros totales | Parámetros activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| DrMoriarty0/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF (este repositorio) | 30B / 3B activos segun nomenclatura | no disponible | GGUF mAPEX | no disponible | Hugging Face, 0 descargas |
-| bartowski/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF | 30B / 3B activos segun nomenclatura | no disponible | GGUF | no disponible | Hugging Face, repositorio fuente declarado |
-| NVIDIA-Nemotron-3.5-Lightning-30B-A3B bf16 (original) | 30B / 3B activos segun nomenclatura | no disponible | bf16 GGUF | no disponible | referenciado como origen de la cadena de cuantizacion |
+| NVIDIA-Nemotron-3.5-Lightning-30B-A3B (esta ficha, GGUF mAPEX) | 32,9 mil millones | aproximadamente 3 mil millones | no disponible | openmdw-1.1 | GGUF |
+| NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 (original) | 32,9 mil millones | aproximadamente 3 mil millones | no disponible | openmdw-1.1 | BF16 |
+| bartowski/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF (cuantización estándar) | 32,9 mil millones | aproximadamente 3 mil millones | no disponible | openmdw-1.1 | GGUF |
 
-No se dispone de datos de rendimiento ni de licencia que permitan una comparacion funcional con alternativas de otras familias. Las unicas comparaciones posibles dentro de la informacion proporcionada son las de la propia cadena de derivacion (original bf16, cuantizacion intermedia de bartowski y cuantizacion final mAPEX).
+No se dispone de datos de rendimiento comparativo ni de otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; no hay documentacion sobre el corpus de entrenamiento ni sobre evaluaciones de sesgo.
-- Riesgo de alucinacion: no cuantificado; cualquier cuantizacion por debajo de 8 bits tiende a incrementar la degradacion en tareas de razonamiento y matematicas, pero no hay mediciones para este caso concreto.
-- Degradacion por cuantizacion: el autor no publica perplexity ni comparativas de calidad frente a bf16, por lo que la perdida real de precision es desconocida.
-- Limitaciones de contexto e idioma: no documentadas.
-- Licencia: no disponible en la informacion proporcionada. Es imprescindible verificar la licencia del modelo original de NVIDIA antes de cualquier uso comercial o redistribucion, ya que este repositorio es un derivado y no puede otorgar derechos que no posea.
-- Madurez: el repositorio registra 0 descargas y 0 likes, y fue publicado muy recientemente, por lo que no cuenta con validacion de la comunidad.
-- Integridad de la informacion: la tabla de cuantizaciones de la model card esta truncada en los datos disponibles; no se puede confirmar que variantes existen realmente ni sus tamanos.
-- Riesgo operativo: los modelos GGUF derivados pueden presentar incompatibilidades con versiones concretas de `llama.cpp` si el esquema de asignacion por tensor requiere soporte especifico.
+- Sesgos conocidos: no disponible; la información proporcionada no documenta sesgos del modelo base ni de la cuantización.
+- Riesgo de alucinación: no cuantificado en la información disponible; como todo modelo generativo, es susceptible de producir contenido factualmente incorrecto.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están declarados en el repositorio.
+- La cuantización puede degradar la calidad respecto al BF16 original; el autor no publica métricas de perplejidad ni evaluaciones comparativas que cuantifiquen esa pérdida.
+- Restricciones de licencia: la licencia openmdw-1.1 debe revisarse antes de uso comercial; la información proporcionada no detalla sus términos.
+- El repositorio tiene 150 descargas y 0 likes, lo que indica una validación comunitaria muy limitada; conviene verificar la integridad de los ficheros antes de usarlos en producción.
+- La fuente de los datos de cuantización es un GGUF BF16 de un tercero (bartowski), no directamente los pesos oficiales de NVIDIA, lo que añade una capa de intermediación en la cadena de procedencia.
+- No se confirma compatibilidad con vLLM ni TGI; el despliegue recomendado es llama.cpp.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/DrMoriarty0/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF
-- Repositorio fuente de las cuantizaciones: https://huggingface.co/bartowski/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF
-- Herramienta de cuantizacion apex-quant: https://github.com/DrMoriarty/apex-quant/
-- Fichero de origen declarado: `NVIDIA-Nemotron-3.5-Lightning-30B-A3B-bf16/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-bf16-00001-of-00002.gguf`
-- Documentacion de `llama.cpp` (soporte de `--tensor-type-file`): https://github.com/ggml-org/llama.cpp
-- Paper del modelo original: no disponible
-- Blog o anuncio oficial de NVIDIA: no disponible
-- Demo o espacio interactivo: no disponible
+- Repositorio Hugging Face: https://huggingface.co/DrMoriarty0/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF
+- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
+- Fuente de los datos de cuantización: https://huggingface.co/bartowski/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF
+- Repositorio del esquema mAPEX: https://github.com/DrMoriarty/apex-quant/

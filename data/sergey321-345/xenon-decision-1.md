@@ -2,103 +2,97 @@
 
 ## Resumen
 
-XENON-DECISION-1 es un modelo experimental de clasificación de texto desarrollado por XenLogic (cuenta de Hugging Face `Sergey321-345`). Se trata de un transformer encoder de dos capas entrenado desde cero, sin pesos preentrenados de terceros, cuyo objetivo es asignar una de cuatro categorías (`programming`, `mathematics`, `information`, `other`) a una consulta de entrada. Con 462.980 parámetros totales, es un modelo de escala muy reducida, orientado a la experimentación y a la validación de arquitecturas propias más que a uso en producción.
+XENON Decision 1 v9 es un clasificador de texto experimental desarrollado por XenLogic (autor de Hugging Face Sergey321-345). No es un modelo generativo: su funcion es analizar una peticion entrante y asignarla a una de cuatro categorias predefinidas (`programming`, `mathematics`, `information`, `other`). Se presenta como un componente de investigacion dentro del ecosistema XenLogic, orientado al enrutamiento inteligente de peticiones y al reconocimiento de intencion en la orquestacion de servicios de IA.
 
-La relevancia del modelo es limitada y de carácter fundamentalmente académico o exploratorio: sirve como banco de pruebas para el tokenizador UTF-8 byte personalizado y la arquitectura propietaria de XenLogic. La versión publicada es la v6, que continúa el ajuste fino desde el checkpoint v4. No emplea técnicas de alineación como RLHF o DPO, y su model card advierte explícitamente de que no está listo para producción.
+El modelo es un Transformer encoder muy compacto, implementado en PyTorch y entrenado desde cero sin pesos preentrenados de terceros. Cuenta con 462.980 parametros totales, 2 capas de transformer, dimension de embedding de 128, 4 cabezas de atencion y dimension feedforward de 512. Utiliza un tokenizador propio de bytes UTF-8 y limita la entrada a 256 bytes UTF-8.
 
-El modelo soporta ruso e inglés según sus metadatos, con una ventana máxima de 256 bytes UTF-8, y devuelve puntuaciones softmax que el propio autor advierte que no están calibradas como probabilidades de confianza. Su rendimiento publicado es preliminar y se basa en conjuntos de evaluación muy pequeños.
+Es relevante ahora por su caracter didactico y de investigacion: demuestra como construir un clasificador de intencion minimo y desplegable en cualquier entorno, aunque sus propios resultados de evaluacion advierten de una brecha enorme entre la validacion sintetica (98,73%) y una prueba real separada (60,00%), lo que lo situa como una prueba de concepto y no como un componente listo para produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder de 2 capas |
-| Parámetros totales | 462.980 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 bytes UTF-8 (truncado por encima) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | ruso (ru), inglés (en) |
-| Licencia | no disponible (pendiente de definir por el desarrollador) |
-| Formato de pesos | safetensors (librería PyTorch) |
-
-Especificaciones adicionales declaradas en la model card: dimensión de embedding de 128, 4 cabezas de atención, tokenizador byte UTF-8 personalizado, pipeline `text-classification`, 4 categorías de salida y tamaño de repositorio de 0.0 GB.
+| Arquitectura | Transformer encoder, 2 capas, 4 cabezas de atencion, embedding 128, feedforward 512 |
+| Parametros totales | 462.980 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 256 bytes UTF-8 (limite de entrada) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
+| Idiomas soportados | Ruso e ingles (experimental) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder de dos capas con dimensión de embedding de 128 y 4 cabezas de atención. Utiliza un tokenizador byte UTF-8 personalizado en lugar de un tokenizador BPE o WordPiece estándar, lo que implica que la unidad de entrada es el byte y no el subword. La entrada se trunca a 256 bytes UTF-8. La inicialización se realizó desde cero en el experimento v1 original, y la v6 continúa el ajuste fino desde el checkpoint v4, sin usar pesos preentrenados de terceros.
+La arquitectura es un Transformer encoder compacto escrito desde cero en PyTorch. El flujo es: tokenizacion por bytes UTF-8, embeddings de token, embeddings posicionales, dos capas de encoder con atencion multi-cabeza (4 cabezas), layer norm, cabeza de clasificacion y softmax sobre cuatro clases. No emplea pesos preentrenados de terceros ni tecnicas de generacion; la salida es una distribucion de probabilidad sobre las cuatro categorias.
 
-No se documentan en la información disponible el volumen de tokens de entrenamiento, la composición del dataset, ni el uso de técnicas de RLHF, DPO o instrucción. Tampoco se describe ninguna innovación técnica destacable más allá del tokenizador byte propio y del entrenamiento from-scratch. La salida es una distribución softmax sobre cuatro clases, con la advertencia explícita de que esas puntuaciones no están calibradas.
+El entrenamiento se realizo sobre un dataset sintetico de 20.000 ejemplos, dividido en 17.000 de entrenamiento y 3.000 de validacion, durante 5 epocas. La version v9 continua el entrenamiento desde el checkpoint v8. No se documenta el numero de tokens de entrenamiento ni el uso de RLHF, DPO o tecnicas de alineacion; al ser un clasificador, estas tecnicas no aplican de forma directa. La innovacion tecnica destacable es el tokenizador propio de bytes UTF-8, que evita dependencias de vocabularios externos y permite manejar ruso e ingles con el mismo esquema.
 
 ## Capacidades
 
-- Clasificación de texto en una de cuatro categorías: `programming`, `mathematics`, `information`, `other`.
-- Predicción de una única etiqueta por petición.
-- Salida de puntuaciones softmax por clase (no calibradas como probabilidades de confianza).
-- Soporte de entrada en ruso e inglés según los metadatos del modelo.
-- Procesamiento de entradas de hasta 256 bytes UTF-8, con truncado del excedente.
-- No genera texto: es exclusivamente un clasificador.
+- Clasificacion de texto en cuatro categorias: `programming`, `mathematics`, `information` y `other`.
+- Reconocimiento de intencion de programacion (peticiones de codigo, funciones, scripts).
+- Deteccion de peticiones matematicas (ecuaciones, calculos).
+- Clasificacion de peticiones de informacion general y explicaciones.
+- Deteccion de saludos y mensajes miscelaneos.
+- Procesamiento de texto en ruso e ingles (experimental).
+- Salida estructurada en formato JSON con categoria y puntuaciones softmax por clase.
 - No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agéntico.
-- No soporta entrada de imagen, audio, vídeo ni PDF.
-- No dispone de modo de razonamiento (thinking mode) ni capacidades multimodales.
+- No soporta agentes ni razonamiento multi-paso.
+- No genera respuestas conversacionales; solo clasifica.
+- Sin capacidades de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Prototipado de pipelines de clasificación de consultas: el modelo puede usarse como primer filtro para etiquetar una consulta entrante como `programming`, `mathematics`, `information` u `other` antes de derivarla a un sistema más capaz, dado su coste computacional mínimo.
-- Enrutamiento de consultas en asistentes técnicos: clasificar la intención temática de una pregunta para dirigirla al módulo o especialista adecuado, aprovechando las cuatro categorías predefinidas.
-- Investigación sobre tokenizadores byte-level: sirve como banco de pruebas para estudiar el comportamiento de un tokenizador UTF-8 personalizado frente a tokenizadores subword en tareas de clasificación.
-- Experimentación con arquitecturas from-scratch: útil para comparar el rendimiento de un encoder de 2 capas y 462.980 parámetros con variantes de mayor tamaño en tareas controladas.
-- Clasificación de documentación técnica breve: etiquetar fragmentos cortos (por debajo de 256 bytes) de documentación o mensajes como matemáticos, de programación o informativos.
-- Filtrado previo en corpus bilingües ruso-inglés: separar contenido técnico por temática en conjuntos de datos pequeños donde no se requiera alta precisión.
-- Docencia y demostraciones: ejemplo didáctico de un pipeline completo de clasificación de texto con PyTorch y safetensors, con un modelo de tamaño despreciable.
+- Enrutamiento de peticiones en un asistente: clasificar cada mensaje entrante como `programming`, `mathematics`, `information` u `other` para dirigirlo al modulo o servicio adecuado, aprovechando su tamano minimo y su salida JSON.
+- Prefiltro en pipelines de atencion al cliente: separar consultas tecnicas de consultas generales antes de pasarlas a un modelo generativo mayor, reduciendo coste computacional.
+- Orquestacion de servicios de IA: usar la categoria como senal de decision para seleccionar que herramienta o modelo invocar en un sistema multi-componente.
+- Prototipado e investigacion educativa: servir como ejemplo reproducible de clasificador Transformer desde cero para docencia o experimentos de arquitectura.
+- Clasificacion de intencion en bots de bajo recurso: desplegar en entornos con CPU o GPUs muy limitadas donde un modelo grande no es viable.
+- Enrutamiento multilingue ruso-ingles: gestionar peticiones en ambos idiomas con el mismo tokenizador de bytes, util en comunidades bilingues.
+- Etiquetado previo de datasets: clasificar grandes volumenes de texto sintetico o de prueba para generar etiquetas iniciales que luego se revisan manualmente.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card:
+| Metrica | Resultado |
+|---|---|
+| Precision en validacion sintetica | 98,73% |
+| Macro F1 en validacion sintetica | 0,9873 |
+| Precision en prueba separada de 60 preguntas | 60,00% |
+| Macro F1 en prueba separada de 60 preguntas | 0,5454 |
 
-| Benchmark | Modelo | Métrica | Resultado |
-|---|---|---|---|
-| Conjunto de comparación de 32 ejemplos | v4 | Accuracy | 50,00 % |
-| Conjunto de comparación de 32 ejemplos | v6 | Accuracy | 56,25 % |
-| Conjunto de comparación de 32 ejemplos | v6 | Macro F1 | 0,5258 |
-| Benchmark de 200 preguntas (previamente inspeccionado) | v4 | Accuracy | 61,50 % |
-| Benchmark de 200 preguntas (previamente inspeccionado) | v6 | Accuracy | no evaluado |
-
-El propio autor califica estos resultados como preliminares y advierte de que el conjunto de 32 ejemplos es demasiado pequeño para establecer una generalización fiable. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+El propio autor advierte que los resultados de validacion sintetica no representan la precision en el mundo real. En la prueba separada de 60 preguntas, el modelo mostro dificultades especialmente con las categorias `information` y `other`. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; con 462.980 parámetros en precisión FP32, los pesos ocupan aproximadamente 1,85 MB, por lo que el modelo cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; funciona en CPU sin problema. No requiere A100, H100 ni RTX 4090.
-- Cabe en cualquier GPU consumer (GTX 1050, RTX 2060, RTX 3060, RTX 4090, etc.) e incluso en dispositivos de borde.
-- Opciones de despliegue: al ser un modelo PyTorch con safetensors y un `inference.py` propio, el despliegue natural es mediante el script incluido. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, se espera una latencia de milisegundos en CPU y microsegundos en GPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB; con 462.980 parametros, el modelo ocupa unos pocos megabytes en memoria.
+- GPU recomendadas: cualquier GPU, incluida una GTX 1050 o integrada; no requiere GPU dedicada.
+- Cabe en cualquier GPU de consumo y tambien en CPU sin problemas.
+- Opciones de despliegue: PyTorch nativo (inference.py incluido en el repo); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por su tamano, la latencia esperada es de milisegundos en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| XENON-DECISION-1 | 462.980 | 256 bytes UTF-8 | Clasificación (4 clases) | no disponible | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| XENON Decision 1 v9 | 462.980 | 256 bytes UTF-8 | Clasificacion de 4 clases | no disponible | Hugging Face |
+| Alternativas de clasificacion de intencion (p. ej. DistilBERT fine-tuned) | ~66 M | 512 tokens | Clasificacion de intencion | variable (Apache 2.0 / MIT segun modelo) | Hugging Face |
+| Modelos de intencion ligeros tipo fastText | ~1-10 M | variable | Clasificacion de texto | MIT | Repositorios propios |
 
-No se dispone de información sobre modelos comparables de la misma categoría (clasificadores from-scratch de escala similar con tokenizador byte-level) en la documentación proporcionada. La model card menciona que el modelo "no es equivalente en capacidad a Gemini Decision 1", pero no aporta datos de comparación.
+No se dispone de datos de benchmarks comparativos directos con estos modelos en la informacion proporcionada. La comparativa se limita a parametros, contexto y licencia; el rendimiento relativo no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación experimental: el autor lo declara explícitamente no apto para producción.
-- Solo clasifica texto; no genera texto ni responde preguntas.
-- Devuelve una única etiqueta por petición; no soporta clasificación multietiqueta.
-- Las entradas superiores a 256 bytes UTF-8 se truncan, lo que puede degradar la clasificación de textos largos.
-- Las consultas en inglés y las de carácter científico siguen siendo difíciles para el modelo, según el autor.
-- Las puntuaciones softmax no están calibradas como probabilidades de confianza; no deben interpretarse como tal en sistemas de decisión.
-- Rendimiento preliminar medido sobre 32 ejemplos (56,25 % de accuracy, macro F1 de 0,5258), insuficiente para establecer generalización fiable.
-- El benchmark de 200 preguntas no se ha evaluado para la v6; la v4 obtuvo 61,50 %.
-- No soporta imagen, audio, vídeo ni PDF.
-- Licencia sin definir: el autor indica que el estado de la licencia debe determinarse antes de cualquier reutilización o redistribución, por lo que el uso comercial no está autorizado de forma explícita.
-- Riesgo de sesgos y alucinación no documentado en la información disponible; al ser un clasificador, el riesgo principal es la clasificación errónea, no la generación de contenido falso.
-- Sin descargas ni likes en Hugging Face en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- Brecha severa entre validacion sintetica (98,73%) y prueba real (60,00%): el modelo no generaliza bien fuera del dataset sintetico.
+- Dificultades documentadas con las categorias `information` y `other`.
+- Las puntuaciones softmax no estan calibradas como probabilidades de confianza.
+- Modelo experimental: el autor indica explicitamente que no debe usarse como base unica para decisiones importantes.
+- Licencia no disponible: riesgo legal para uso comercial sin aclaracion del autor.
+- Limite de entrada de 256 bytes UTF-8, insuficiente para documentos o conversaciones largas.
+- Soporte de idiomas limitado a ruso e ingles, y de forma experimental.
+- No genera texto, por lo que no sirve para tareas conversacionales ni de generacion.
+- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse con datos sinteticos, puede reflejar los sesgos de su generador.
+- Riesgo de alucinacion no aplica directamente (no genera texto), pero si de clasificacion erronea con alta confianza aparente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Sergey321-345/XENON-DECISION-1
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Hugging Face: https://huggingface.co/Sergey321-345/XENON-DECISION-1

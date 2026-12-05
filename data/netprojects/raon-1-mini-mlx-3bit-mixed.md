@@ -2,56 +2,56 @@
 
 ## Resumen
 
-Raon-1-mini es un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) desarrollado por KRAFTON AI y entrenado desde cero. Cuenta con 28.800 millones de parámetros totales, de los cuales 4.300 millones están activos por token (6 de 128 expertos enrutados más 1 compartido), y una ventana de contexto de 262.144 tokens. Su arquitectura híbrida combina 18 capas de Raon Delta Attention con 7 capas de MLA con compuerta, e incorpora razonamiento integrado con seis niveles de esfuerzo configurables por petición.
+Raon-1-mini es un modelo de lenguaje de arquitectura Mixture-of-Experts desarrollado por KRAFTON AI y entrenado desde cero. Cuenta con 28.800 millones de parametros totales y 4.300 millones activos por token, activando 6 de sus 128 expertos enrutados mas un experto compartido. Su ventana de contexto alcanza los 262.144 tokens y combina 18 capas de Raon Delta Attention con 7 capas de MLA con compuerta, una arquitectura hibrida propia del laboratorio. Esta orientado a conversacion en coreano y a tareas agenticas, con modo de razonamiento integrado y seis niveles de esfuerzo configurables.
 
-El repositorio que nos ocupa, `netprojects/Raon-1-mini-MLX-3bit-mixed`, es una cuantización de 3 bits mixta para Apple Silicon realizada por NetProjects a partir de la publicación MXFP8 de KRAFTON. Ocupa 14,4 GB en disco y está pensado para ejecutarse en Macs con 24 GB de memoria unificada, lo que lo convierte en la variante más ligera de la familia de builds MLX publicada por este autor. El modelo base destaca en conversación en coreano y en tareas agénticas, con soporte de tool calling y siete idiomas.
+El repositorio que nos ocupa es una cuantizacion de 3 bits mixta en formato MLX, pensada para Apple Silicon, realizada por NetProjects a partir de la publicacion MXFP8 de KRAFTON. Ocupa 14,4 GB en disco y esta disenada para caber en Macs de 24 GB de memoria unificada, lo que la convierte en la variante mas ligera de la familia. Incluye el modelo borrador DFlash2 para decodificacion especulativa y el codigo MLX propio de KRAFTON, con un pequeno ajuste de velocidad introducido por NetProjects.
 
-La relevancia de esta ficha radica en que permite ejecutar un MoE de casi 33.000 millones de parámetros en hardware de consumo Apple con una pérdida de fidelidad medida respecto a los pesos bf16 del 6,1% en top-1 (93,9% de coincidencia sobre 311 posiciones evaluadas con teacher forcing). Es, por tanto, una opción práctica para desarrollo local y prototipado en macOS, no para despliegue en producción de alta concurrencia.
+La relevancia de esta ficha radica en que permite ejecutar un MoE de casi 33.000 millones de parametros en hardware de consumo Apple con una fidelidad de token top-1 del 93,9% respecto a los pesos bf16, a velocidades de hasta 252 tokens por segundo con decodificacion especulativa en un MacBook Pro M5 Max. Es una opcion practica para desarrolladores que trabajan en local sobre macOS y necesitan razonamiento y soporte multilingue sin depender de GPU dedicadas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido: 18 capas Raon Delta Attention + 7 capas gated MLA |
-| Parámetros totales | 32.697.914.936 (32,7 B) |
-| Parámetros activos | 4,3 B por token (6 de 128 expertos enrutados + 1 compartido) |
+| Arquitectura | Transformer MoE hibrido: 18 capas Raon Delta Attention + 7 capas gated MLA |
+| Parametros totales | 32.697.914.936 (segun safetensors); 28.800 millones segun model card |
+| Parametros activos | 4.300 millones por token (6 de 128 expertos enrutados + 1 compartido) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantización | 3 bits mixta (expertos enrutados en 3-bit affine, group size 64; resto de capas lineales en 6 bits; cabeza de salida y embeddings en 8 bits; router, `kv_b_proj` y compuertas RDA en bf16) |
-| Idiomas soportados | Coreano, inglés, japonés, chino, español, francés y tailandés |
+| Tipos de cuantizacion | 3 bits mixta (expertos enrutados en 3-bit affine, group size 64; resto de capas lineales en 6-bit; cabeza de salida y embeddings en 8-bit; router, kv_b_proj y compuertas RDA en bf16) |
+| Idiomas soportados | Coreano, ingles, japones, chino, espanol, frances y thai |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), librería `mlx` |
+| Formato de pesos | safetensors (MLX), con modelo borrador DFlash2 incluido en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE entrenado desde cero por KRAFTON AI. La arquitectura alterna 18 capas de Raon Delta Attention (una variante de atención con estado recurrente propietaria de KRAFTON) con 7 capas de atención multi-cabeza latente (MLA) con compuerta. El enrutamiento MoE activa 6 de 128 expertos enrutados más un experto compartido por token, lo que da los 4,3 B de parámetros activos sobre un total de 28,8 B. Dispone de seis niveles de esfuerzo de razonamiento (`none`, `low`, `medium`, `high`, `xhigh`, `max`) seleccionables por petición, y de una cabeza de salida opcional en dos etapas.
+Raon-1-mini emplea una arquitectura Mixture-of-Experts con 128 expertos enrutados de los que se activan 6 por token, mas un experto compartido siempre activo. La columna vertebral combina dos tipos de atencion: 18 capas de Raon Delta Attention, una variante propia de atencion lineal, y 7 capas de MLA con compuerta (gated MLA), lo que da un total de 25 capas de atencion hibridas. Esta combinacion busca reducir el coste computacional en contextos largos manteniendo la calidad de recuperacion de informacion. El modelo fue entrenado desde cero por KRAFTON AI, no es un ajuste de un modelo previo.
 
-Esta build concreta no entrena ni modifica pesos: parte de la revisión `aa14d2989727` de `KRAFTON/Raon-1-mini` (expertos enrutados en fp8 con una escala potencia de dos por cada 32 entradas, resto en bf16) y aplica cuantización de precisión mixta. Los expertos enrutados se dequantizan exactamente desde MXFP8 y se recuantizan a 3 bits affine con group size 64; las capas de atención, expertos compartidos y primera capa densa pasan a 6 bits; la cabeza de salida y los embeddings a 8 bits; y el router, `kv_b_proj` y las proyecciones de compuerta RDA permanecen en bf16. El código (`raon_mlx_model.py`, `raon_serve.py`, tokenizer y plantilla de chat) se toma sin cambios de `KRAFTON/Raon-1-mini-mlx` en la revisión `78b7555b8902`. Se incluye además el modelo borrador DFlash2 para decodificación especulativa, aunque con esta build su uso resulta más lento que la generación plana (ver más abajo).
+La model card no detalla el numero exacto de tokens de entrenamiento ni la composicion del dataset, aunque si confirma que el modelo fue entrenado en coreano, ingles, japones, chino, espanol, frances y thai. Incorpora modo de razonamiento con seis niveles de esfuerzo (`none`, `low`, `medium`, `high`, `xhigh`, `max`) seleccionables por peticion, lo que sugiere un entrenamiento con etapas de RL o ajuste supervisado orientadas a controlar la profundidad del razonamiento. Esta variante concreta no ha sido reentrenada: es una cuantizacion de los pesos MXFP8 originales, con los expertos enrutados dequantizados exactamente antes de aplicar la cuantizacion de 3 bits y el resto de capas lineales en 6 bits.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con seis niveles de esfuerzo configurables por petición.
-- Razonamiento matemático y científico de competición (AIME 2026, HMMT Feb 2026, GPQA Diamond).
-- Conversación multi-turno y tareas de búsqueda (MultiChallenge, BrowseComp Plus).
-- Tool calling / function calling, con configuraciones preparadas para Hermes Agent, Pi y OpenCode.
-- Capacidades agénticas y razonamiento encadenado en varios pasos.
-- Multilingüe en siete idiomas: coreano, inglés, japonés, chino, español, francés y tailandés.
-- Modo de pensamiento (thinking) activable o desactivable en la plantilla de chat mediante `enable_thinking`.
-- Cabeza de salida opcional en dos etapas.
-- Decodificación especulativa mediante el modelo borrador DFlash2 incluido (funcional, pero no la ruta más rápida en esta build).
+- Generacion de texto y conversacion multi-turno con contexto de hasta 262.144 tokens.
+- Razonamiento con seis niveles de esfuerzo configurables por peticion, incluido modo sin razonamiento (`none`) para chat simple.
+- Razonamiento matematico y cientifico de alto nivel, con resultados destacados en AIME 2026, HMMT Feb 2026 y GPQA Diamond.
+- Soporte de tool calling y function calling, con configuraciones preparadas para Hermes Agent, Pi y OpenCode.
+- Capacidades agenticas y de razonamiento multi-paso, incluida busqueda web (BrowseComp Plus).
+- Multilinguee en siete idiomas: coreano, ingles, japones, chino, espanol, frances y thai.
+- Decodificacion especulativa mediante el modelo borrador DFlash2 incluido en el repositorio.
+- Cabeza de salida opcional de dos etapas, tal como describe la documentacion MLX de KRAFTON.
+- Servidor compatible con la API de OpenAI que acepta el parametro `reasoning_effort`.
 
 ## Casos de uso
 
-- Asistente de conversación local en Mac: el modelo gestiona diálogos multi-turno con hasta 262.144 tokens de contexto, suficiente para mantener historiales largos y documentos de referencia en memoria, con el nivel de esfuerzo `none` para respuestas rápidas de chat.
-- Razonamiento matemático y científico asistido: con esfuerzo `high` o `xhigh` el modelo resuelve problemas tipo competición; útil para herramientas de tutoría o verificación de demostraciones en local sin enviar datos a la nube.
-- Agente de código en el escritorio: soporta tool calling y se integra con OpenCode y Hermes Agent, de modo que puede orquestar edición de ficheros, ejecución de comandos y consultas a repositorios desde una sesión local en Apple Silicon. KRAFTON recomienda `presence_penalty` 0 para código y matemáticas.
-- Procesamiento de documentación multilingüe: al cubrir coreano, inglés, japonés, chino, español, francés y tailandés, sirve para resumir, traducir o extraer información de corpus mixtos en un único modelo.
-- Prototipado de pipelines agénticos con búsqueda: las puntuaciones en MultiChallenge y BrowseComp Plus lo sitúan como candidato para agentes que alternan consultas a herramientas y razonamiento multi-paso, con contexto largo para acumular resultados intermedios.
-- Servidor compatible con OpenAI para desarrollo: `python raon_mlx_model.py serve --no-dflash` expone un endpoint que acepta el parámetro `reasoning_effort`, lo que permite probar integraciones antes de migrar a infraestructura GPU.
-- Evaluación e investigación de cuantización: al publicarse las tres builds (3, 6 y 8 bits) con métricas de fidelidad top-1 frente a bf16, es un caso útil para estudiar el impacto de la cuantización mixta en un MoE de 128 expertos.
+- Asistencia de codigo en local sobre macOS: el modelo soporta tool calling y esfuerzo de razonamiento `none` para autocompletado rapido, lo que permite integrarlo en editores o terminales sin conexion a la nube, aprovechando los 133 tokens por segundo en decodificacion plana y hasta 252 con DFlash2.
+- Agentes autonomos con busqueda y multiples pasos: su rendimiento en BrowseComp Plus (55,9) y MultiChallenge (64,9) lo hace adecuado para pipelines agenticos que requieren encadenar llamadas a herramientas y mantener contexto largo entre pasos.
+- Atencion al cliente multilinguee: al cubrir coreano, ingles, japones, chino, espanol, frances y thai, puede gestionar conversaciones multi-turno con contexto extenso en un unico modelo desplegado en un Mac de 24 GB.
+- Razonamiento matematico y cientifico asistido: con esfuerzo `high` o superior y `presence_penalty` 0, es util para resolver problemas de competicion o verificar derivaciones, gracias a sus resultados en AIME y GPQA.
+- Procesamiento de documentos largos: la ventana de 262.144 tokens permite resumir o extraer informacion de contratos, informes o libros completos en una sola pasada sin fragmentacion.
+- Prototipado e investigacion en Apple Silicon: al ser un build MLX de 14,4 GB, sirve para experimentar con un MoE de gran tamano en un portatil sin GPU dedicada, usando el servidor compatible con OpenAI para pruebas de integracion.
+- Traduccion y generacion de contenido en coreano: el modelo fue entrenado especificamente para conversacion en coreano, lo que lo hace adecuado para tareas de localizacion y redaccion en ese idioma con calidad superior a modelos genericos.
 
 ## Benchmarks y rendimiento
 
-Datos de benchmarks del modelo base publicados por KRAFTON (no de esta build cuantizada):
+Los datos de benchmarks corresponden a KRAFTON y fueron medidos sobre su publicacion original, no sobre esta cuantizacion de 3 bits.
 
 | Benchmark | Resultado |
 |---|---|
@@ -61,56 +61,51 @@ Datos de benchmarks del modelo base publicados por KRAFTON (no de esta build cua
 | MultiChallenge | 64,9 |
 | BrowseComp Plus | 55,9 |
 
-Métricas de fidelidad y velocidad de las builds MLX de NetProjects, medidas sobre un MacBook Pro M5 Max con 128 GB:
+Fidelidad de la cuantizacion y velocidad (segun NetProjects, MacBook Pro M5 Max de 128 GB, prompt de codigo de 400 tokens con esfuerzo `none`):
 
-| Build | Tamaño | Top-1 vs bf16 | Decodificación plana | Decodificación DFlash2 |
+| Build | Tamano | Top-1 vs bf16 | Decodificacion plana | Decodificacion DFlash2 |
 |---|---|---|---|---|
-| 6-bit (recomendada) | 24,0 GB | 97,8% | 121 tok/s | 22 tok/s |
-| 8-bit | 30,1 GB | 97,4% | 106 tok/s | 95 tok/s |
-| 3-bit mixed (esta) | 14,4 GB | 93,9% | 39 tok/s | 62 tok/s |
-
-La métrica top-1 se calcula sobre 311 posiciones con teacher forcing (8 prompts cortos en inglés y coreano, con thinking activado y desactivado). Las velocidades son indicativas, con un prompt corto greedy cada una, esfuerzo `none` en generación plana y thinking activado en DFlash2.
-
-No se han publicado resultados de benchmarks del modelo cuantizado sobre las tareas estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| 6-bit (recomendado) | 24,0 GB | 97,8% | 118 tok/s | 184 tok/s |
+| 8-bit | 30,1 GB | 97,4% | 105 tok/s | 81 tok/s |
+| 3-bit mixta | 14,4 GB | 93,9% | 133 tok/s | 252 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: 14,4 GB de pesos; con overhead de ejecución conviene disponer de al menos 24 GB de memoria unificada, que es el objetivo declarado de esta build.
-- Hardware objetivo: Apple Silicon. Probado en MacBook Pro con chip M5 Max y 128 GB; encaja en Macs de 24 GB o más.
-- GPU NVIDIA: no aplicable; los pesos están en formato MLX y el código de modelo es específico de MLX. Para CUDA existen otras publicaciones de KRAFTON.
-- Despliegue: `mlx-lm` 0.32.2 con `mlx` 0.32.4 y `transformers` 5.20.1 (versiones fijadas por KRAFTON). Rutas disponibles: CLI `raon_mlx_model.py generate`, servidor compatible con OpenAI `raon_mlx_model.py serve` y `python -m mlx_lm server --trust-remote-code`.
-- Decodificación especulativa: el borrador DFlash2 está incluido, pero sus kernels rápidos de verificación están escritos para NVFP4 y MXFP8; con las capas affine de esta build la generación plana es más rápida. Se recomienda `--no-dflash`. Para aprovechar DFlash2 hay que usar la build NVFP4 de 4 bits de KRAFTON.
-- Throughput medido: 39 tok/s en generación plana y 62 tok/s con DFlash2 en M5 Max de 128 GB (indicativo).
+- VRAM o memoria unificada estimada: 14,4 GB de pesos, por lo que encaja en Macs con 24 GB de memoria unificada; se recomienda al menos 24 GB para margen de contexto y cache KV.
+- Hardware objetivo: Apple Silicon exclusivamente (formato MLX). No es compatible con CUDA ni con GPUs NVIDIA directamente.
+- Cabe en consumer GPU de Apple: si, en Macs de 24 GB o mas; el build de 6 bits requiere 24 GB solo para pesos y el de 8 bits 30,1 GB.
+- Opciones de despliegue: script `raon_mlx_model.py` incluido (generacion y servidor compatible con OpenAI), `mlx-lm` con `trust_remote_code=True`, y `python -m mlx_lm server` (soporta tool calling pero ignora `reasoning_effort`).
+- Versiones fijadas: `mlx==0.32.4`, `mlx-lm==0.32.2`, `transformers==5.20.1`, Python 3.11 o superior.
+- Latencia y throughput: 133 tok/s en decodificacion plana y 252 tok/s con DFlash2 en un M5 Max de 128 GB; cifras indicativas que dependen del prompt y de la tasa de aceptacion de tokens borrador.
+- Variable de entorno `RAON_BATCHED_AFFINE_VERIFY=0` para revertir al chequeo fila a fila original de KRAFTON.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Raon-1-mini MLX 3-bit mixed (esta build) | 32,7 B | 4,3 B | 262.144 | Apache 2.0 | MLX, 14,4 GB |
-| Raon-1-mini MLX 6-bit (NetProjects) | 32,7 B | 4,3 B | 262.144 | Apache 2.0 | MLX, 24,0 GB, top-1 97,8%, 121 tok/s |
-| Raon-1-mini MLX 8-bit (NetProjects) | 32,7 B | 4,3 B | 262.144 | Apache 2.0 | MLX, 30,1 GB, top-1 97,4%, 106 tok/s |
-| Raon-1-mini-mlx NVFP4 de KRAFTON | 32,7 B | 4,3 B | 262.144 | Apache 2.0 | MLX, 4 bits, compatible con aceleración DFlash2 |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Formato / disponibilidad |
+|---|---|---|---|---|
+| Raon-1-mini MLX 3-bit mixed (esta ficha) | 32,7 B / 4,3 B | 262.144 | Apache 2.0 | MLX safetensors, 14,4 GB |
+| Raon-1-mini MLX 6-bit (NetProjects) | 32,7 B / 4,3 B | 262.144 | Apache 2.0 | MLX safetensors, 24,0 GB |
+| Raon-1-mini MLX 8-bit (NetProjects) | 32,7 B / 4,3 B | 262.144 | Apache 2.0 | MLX safetensors, 30,1 GB |
+| KRAFTON/Raon-1-mini-mlx (4-bit NVFP4 oficial) | 32,7 B / 4,3 B | 262.144 | Apache 2.0 | MLX, build oficial de KRAFTON |
 
-No se dispone en la información proporcionada de comparaciones con modelos de otros fabricantes de tamaño o categoría equivalente.
+No se dispone en la informacion proporcionada de comparaciones con modelos de otros laboratorios (por ejemplo, otros MoE de tamano similar); los unicos datos comparables son las distintas cuantizaciones de la misma familia Raon-1-mini.
 
 ## Limitaciones y advertencias
 
-- Pérdida de fidelidad por cuantización: la coincidencia top-1 frente a bf16 es del 93,9%, la más baja de las tres builds de NetProjects. Para tareas sensibles a la precisión (matemáticas de competición, código en producción) conviene valorar la build de 6 u 8 bits.
-- DFlash2 no aporta ventaja en esta build: sus kernels rápidos están escritos para NVFP4 y MXFP8, por lo que la decodificación especulativa resulta más lenta que la generación plana; hay que usar `--no-dflash`.
-- Sesgos: no se documentan en la información disponible análisis de sesgos del modelo base ni de la build cuantizada.
-- Alucinación: no se publican evaluaciones específicas de tasa de alucinación; como todo modelo generativo, es susceptible de producir contenido incorrecto con apariencia plausible.
-- Cobertura idiomática desigual: el modelo está entrenado en siete idiomas, pero su especialización declarada es el coreano y el inglés; el rendimiento en español, francés, tailandés, japonés y chino no se cuantifica en la documentación disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe conservarse la atribución correspondiente a KRAFTON AI y a NetProjects según los términos de la licencia.
-- Dependencias fijadas: requiere versiones concretas de `mlx`, `mlx-lm` y `transformers`; mezclar versiones puede romper la carga del modelo. Además, `trust_remote_code=True` es necesario porque el código del modelo se carga desde la carpeta local.
-- Ecosistema restringido: solo Apple Silicon; no hay pesos GGUF ni soporte CUDA en este repositorio.
-- Parámetros de muestreo recomendados por KRAFTON: `presence_penalty` 1,5 para uso general y 0 para código y matemáticas; esfuerzo `none` para chat y tool calls simples.
-- Advertencia de producción: el rendimiento medido (39 tok/s en generación plana) corresponde a un único prompt corto en un M5 Max; la concurrencia y las secuencias largas reducirán sustancialmente el throughput.
+- La cuantizacion de 3 bits reduce la fidelidad al 93,9% de coincidencia top-1 con los pesos bf16, inferior al 97,8% del build de 6 bits; puede degradar tareas sensibles a la precision numerica o al razonamiento fino.
+- El modelo esta disenado para Apple Silicon y MLX; no hay soporte CUDA, GGUF ni llama.cpp en esta publicacion, lo que limita su despliegue en servidores con GPU NVIDIA.
+- La model card no detalla sesgos conocidos ni la composicion exacta del dataset de entrenamiento, por lo que no es posible evaluar riesgos de sesgo de forma documentada.
+- Riesgo de alucinacion inherente a los modelos generativos, especialmente en modo `none` o con esfuerzo bajo; se recomienda verificar salidas en contextos de produccion.
+- El rendimiento en espanol esta soportado por el entrenamiento multilinguee, pero el foco principal es el coreano; la calidad relativa en espanol no esta cuantificada en la informacion disponible.
+- La decodificacion especulativa con DFlash2 puede diferir de la generacion plana por empates de redondeo poco frecuentes, como en cualquier decodificacion especulativa.
+- El ajuste de NetProjects en `raon_mlx_model.py` (verificacion por lotes de las capas afines) es una modificacion del codigo original de KRAFTON; para comportamiento identico al oficial, usar `RAON_BATCHED_AFFINE_VERIFY=0`.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los terminos del modelo base KRAFTON/Raon-1-mini por si hubiera condiciones adicionales no reflejadas en esta ficha.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta build: https://huggingface.co/netprojects/Raon-1-mini-MLX-3bit-mixed
-- Build de 6 bits: https://huggingface.co/netprojects/Raon-1-mini-MLX-6bit
-- Build de 8 bits: https://huggingface.co/netprojects/Raon-1-mini-MLX-8bit
-- Modelo base (KRAFTON): https://huggingface.co/KRAFTON/Raon-1-mini
-- Build MLX NVFP4 de KRAFTON: https://huggingface.co/KRAFTON/Raon-1-mini-mlx
+- Repositorio de esta cuantizacion: https://huggingface.co/netprojects/Raon-1-mini-MLX-3bit-mixed
+- Modelo base: https://huggingface.co/KRAFTON/Raon-1-mini
+- Build oficial MLX 4-bit NVFP4 de KRAFTON: https://huggingface.co/KRAFTON/Raon-1-mini-mlx
+- Build MLX 6-bit de NetProjects: https://huggingface.co/netprojects/Raon-1-mini-MLX-6bit
+- Build MLX 8-bit de NetProjects: https://huggingface.co/netprojects/Raon-1-mini-MLX-8bit
 - NetProjects: https://netprojects.com

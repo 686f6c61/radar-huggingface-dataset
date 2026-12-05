@@ -2,50 +2,49 @@
 
 ## Resumen
 
-`sujalgawas/aya-json-sft` es un adaptador LoRA (entrenado con QLoRA) publicado por el usuario sujalgawas sobre el modelo base `CohereLabs/tiny-aya-global`, un modelo pequeno de la familia Aya de Cohere Labs orientado a cobertura multilingue. El adaptador se ha entrenado mediante SFT (supervised fine-tuning) con la libreria AlignTune (`Lexsi-Labs/aligntune`) y el framework CuratorKit, sobre un dataset propio (`sujalgawas/aya-json-sft-dataset`) cuyo objetivo declarado es la generacion de salidas JSON conformes a un esquema (structured output / JSON-schema).
+aya-json-sft es un adaptador LoRA (QLoRA) de ajuste supervisado (SFT) publicado por el usuario sujalgawas sobre el modelo base CohereLabs/tiny-aya-global. Su objetivo es especializar un modelo pequeno y multilingue en la generacion de salidas JSON conformes a un esquema, es decir, en producir respuestas estructuradas validas para tareas de extraccion de datos, function calling o integracion en pipelines automatizados. El adaptador se ha entrenado con la herramienta AlignTune sobre un dataset propio del mismo autor.
 
-El problema que aborda es concreto: forzar a un modelo pequeno a producir JSON valido y ajustado a un esquema dado, una tarea critica en pipelines de extraccion de datos, function calling y agentes que consumen respuestas parseables. Al ser un adaptador PEFT sobre un modelo base pequeno, el coste de despliegue es bajo y el repositorio ocupa apenas 0,1 GB.
+Tecnicamente es un adaptador PEFT de rango 32 y alpha 64, entrenado durante 5 epocas con enmascaramiento de completado (completion masking), lo que significa que la perdida se calcula unicamente sobre la respuesta del asistente y no sobre el prompt. El repositorio pesa 2.0 GB y se distribuye en formato safetensors bajo licencia Apache 2.0.
 
-La relevancia es limitada pero clara dentro de su nicho: es un ejemplo reproducible de fine-tuning para structured output sobre un modelo tiny, con licencia Apache 2.0. No obstante, el modelo tiene 0 descargas y 0 likes en el momento de la consulta, no declara idiomas soportados ni pipeline, y la model card es extremadamente escueta, por lo que debe tratarse como un experimento y no como un artefacto listo para produccion.
+La relevancia de esta ficha es acotada: se trata de un adaptador experimental de un autor individual, sin benchmarks publicados ni documentacion de evaluacion, pensado para quien quiera experimentar con salidas estructuradas sobre un modelo base pequeno y ligero. No debe confundirse con un modelo completo ni con un lanzamiento oficial de Cohere.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only `CohereLabs/tiny-aya-global` |
-| Parametros totales | no disponible (el adaptador ocupa 0,1 GB; los parametros del modelo base no se detallan en la informacion proporcionada) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (heredada del modelo base, no declarada) |
-| Tipos de cuantizacion | QLoRA en entrenamiento (cuantizacion del base durante el SFT); cuantizaciones de inferencia no declaradas |
-| Idiomas soportados | no disponible (el base pertenece a la familia Aya, multilingue, pero no se especifica cobertura) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only (base: CohereLabs/tiny-aya-global) |
+| Parametros totales | No disponible (el adaptador no declara su numero de parametros; el modelo base no se especifica en la informacion disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base, no declarada) |
+| Tipos de cuantizacion | No disponible (entrenamiento QLoRA, pero no se documentan cuantizaciones de inferencia) |
+| Idiomas soportados | No disponible (el modelo base es multilingue, pero el adaptador no declara idiomas) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de bajo rango sobre `CohereLabs/tiny-aya-global`. El entrenamiento se realizo con QLoRA, es decir, el modelo base se cuantiza durante el SFT y solo se actualizan las matrices de bajo rango insertadas en las capas del transformer, lo que reduce drasticamente los requisitos de memoria frente a un fine-tuning completo. La libreria de entrenamiento es AlignTune (`Lexsi-Labs/aligntune`) junto con CuratorKit, y el dataset es `sujalgawas/aya-json-sft-dataset`, orientado a pares instruccion-respuesta en formato JSON conforme a esquema.
+El adaptador se entrena sobre CohereLabs/tiny-aya-global, un modelo de la familia Aya de Cohere Labs orientado a un tamano reducido y cobertura multilingue. El ajuste es un QLoRA con rango 32 y alpha 64, cinco epocas completas y enmascaramiento de completado, de modo que el gradiente solo se propaga por los tokens de la respuesta JSON objetivo. El entrenamiento se realizo con AlignTune (Lexsi-Labs/aligntune) sobre el dataset sujalgawas/aya-json-sft-dataset, tambien del mismo autor.
 
-No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, el rango y alpha del LoRA, las capas objetivo, la tasa de aprendizaje ni si hubo etapas de RLHF o DPO. Tampoco se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, modo thinking, etc.). La unica innovacion implicita es el uso de SFT especifico para structured output sobre un modelo de talla reducida.
+No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO. La innovacion tecnica declarada es la especializacion en salidas estructuradas conformes a esquema JSON mediante SFT, no una modificacion arquitectonica del modelo base.
 
 ## Capacidades
 
-- Generacion de texto y respuestas en formato JSON ajustadas a un esquema declarado (structured output), que es el objetivo central del SFT.
-- Extraccion de informacion estructurada a partir de texto libre, devolviendo objetos JSON parseables.
-- Razonamiento basico y comprension de instrucciones heredados del modelo base `tiny-aya-global`.
-- Capacidades multilingues potenciales heredadas de la familia Aya, aunque no se declara cobertura concreta de idiomas.
-- Soporte de tool calling / function calling: no declarado explicitamente, aunque el formato JSON-schema es compatible con ese uso.
-- Soporte de agentes y razonamiento multi-paso: no declarado.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Generacion de texto y respuestas en formato JSON conforme a un esquema, objetivo principal del ajuste.
+- Salidas estructuradas para extraccion de datos y rellenado de campos.
+- Soporte potencial de function calling si se formula como generacion de JSON con esquema, aunque no se documenta explicitamente.
+- Razonamiento multi-paso: no documentado.
+- Capacidades multilingues: heredadas del modelo base tiny-aya-global, no verificadas en el adaptador.
+- Modo thinking, vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Extraccion de datos estructurados: dado un texto de entrada (por ejemplo, un correo o una ficha de producto), el adaptador genera un JSON conforme a un esquema fijo, lo que permite alimentar bases de datos y pipelines ETL sin post-procesado manual.
-- Generacion de payloads para APIs: el modelo puede producir cuerpos JSON validos para llamadas HTTP o mensajes de cola, reduciendo errores de parseo en integraciones.
-- Preprocesado en pipelines de datos: uso como paso de normalizacion que convierte texto no estructurado en registros JSON antes de indexar en un almacen documental o un data lake.
-- Function calling en asistentes ligeros: al devolver JSON ajustado a esquema, puede actuar como capa de seleccion de funciones en un agente pequeno que se ejecute en CPU o GPU de gama baja.
-- Prototipado rapido de structured output: sirve como banco de pruebas para evaluar tecnicas de SFT con AlignTune y CuratorKit antes de escalar a modelos mayores.
-- Despliegue en entornos con recursos limitados: al ser un adaptador sobre un modelo tiny, es adecuado para demos, notebooks y entornos edge donde no cabe un modelo grande.
-- Generacion de configuraciones y manifiestos: produccion de ficheros JSON de configuracion (por ejemplo, despliegues o esquemas de validacion) a partir de descripciones en lenguaje natural.
+- Extraccion de datos estructurados: el adaptador puede recibir texto libre y devolver un JSON con campos definidos por esquema, util para poblar bases de datos a partir de correos o formularios.
+- Integracion en pipelines de automatizacion: al producir JSON validable, la salida puede consumirse directamente por un parser sin postprocesado heuristico.
+- Prototipado de asistentes con function calling: sirve para experimentar con llamadas a herramientas en entornos de bajo coste gracias al tamano reducido del modelo base.
+- Clasificacion con etiquetas estructuradas: generar un JSON con categoria y confianza para tareas de triaje de tickets o mensajes.
+- Enriquecimiento de registros: transformar descripciones no estructuradas en objetos JSON normalizados para procesos ETL.
+- Educacion y experimentacion: adaptador ligero para estudiar tecnicas de QLoRA, completion masking y ajuste a salidas estructuradas sin requerir hardware de gama alta.
+- Generacion de respuestas de API simuladas: util en pruebas de integracion donde se necesita un generador de JSON realista y controlado por esquema.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un adaptador sobre un modelo tiny, la huella es reducida y en la practica la determina el modelo base, no el adaptador (0,1 GB en disco).
-- GPU recomendadas: no declaradas. Por el tamano del modelo base, es plausible su ejecucion en GPUs consumer, pero no se confirma en la informacion proporcionada.
-- Compatibilidad con GPU consumer: no confirmada oficialmente; el uso de QLoRA en entrenamiento sugiere que el modelo base cabe en memoria de una GPU de gama media, aunque no se aportan cifras.
-- Opciones de despliegue: al ser un adaptador PEFT en safetensors, requiere cargarse junto al modelo base mediante la libreria `peft` (y `transformers`); no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible de forma exacta; al ser un adaptador sobre un modelo base pequeno, la huella depende del modelo base y de su cuantizacion, no documentadas.
+- GPU recomendadas: no disponibles; por el tamano del repositorio (2.0 GB) es plausible su ejecucion en GPU de consumo, pero no se confirma.
+- Cabe en GPU de consumo: probable, sin confirmacion documentada.
+- Opciones de despliegue: PEFT con transformers; compatible potencialmente con vLLM, llama.cpp u Ollama si se fusiona el adaptador con el modelo base, aunque no se documenta.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sujalgawas/aya-json-sft | no disponible (adaptador sobre tiny-aya-global) | no disponible | SFT para JSON-schema sobre modelo tiny | Apache 2.0 | Hugging Face, 0 descargas |
-| CohereLabs/tiny-aya-global | no disponible en la informacion | no disponible | Modelo base multilingue tiny de la familia Aya | no disponible en la informacion | Hugging Face |
-| Alternativas genericas de structured output (p. ej. adaptadores JSON sobre modelos pequenos) | no disponible | no disponible | SFT para JSON | variable | no disponible |
+| sujalgawas/aya-json-sft | No disponible (adaptador) | No disponible | SFT para JSON sobre tiny-aya-global | Apache 2.0 | Hugging Face |
+| CohereLabs/tiny-aya-global | No disponible en la informacion | No disponible | Modelo base multilingue | No disponible en la informacion | Hugging Face |
+| Alternativas de salida estructurada | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible.
+No se dispone de datos suficientes para una comparativa rigurosa con modelos equivalentes de generacion JSON.
 
 ## Limitaciones y advertencias
 
-- Model card extremadamente escueta: no se documentan datos de entrenamiento, hiperparametros del LoRA, cobertura de idiomas ni evaluacion, lo que impide validar su calidad de forma objetiva.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de que el adaptador mejore al modelo base en structured output.
-- Riesgo de alucinacion y de JSON invalido: al ser un modelo tiny, es probable que falle en esquemas complejos o anidados; requiere validacion posterior con un parser de JSON-schema.
-- Sesgos conocidos: no documentados; al heredar el modelo base, puede reproducir sesgos de este.
-- Limitaciones de contexto e idioma: no declaradas; el contexto efectivo depende del modelo base y no se especifica.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar la licencia del modelo base `CohereLabs/tiny-aya-global` antes de desplegar en produccion.
-- Adopcion nula: 0 descargas y 0 likes en el momento de la consulta, sin senales de uso en la comunidad.
-- No apto como sustituto de un modelo mayor en tareas de razonamiento complejo; su valor esta acotado a la generacion de JSON conforme a esquema.
+- Adaptador experimental de un autor individual, sin evaluacion publicada ni validacion independiente.
+- Riesgo de alucinacion y de generar JSON sintacticamente valido pero semanticamente incorrecto; se recomienda validacion contra esquema en produccion.
+- No se documentan sesgos del adaptador ni del dataset de entrenamiento.
+- Idiomas soportados no declarados; el comportamiento multilingue no esta verificado.
+- Longitud de contexto no documentada; depende del modelo base.
+- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base CohereLabs/tiny-aya-global antes de uso comercial.
+- Sin garantias de mantenimiento ni soporte; creado y actualizado en noviembre de 2026 segun los metadatos.
+- No apto como sustituto de un modelo grande para tareas de razonamiento complejo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sujalgawas/aya-json-sft
-- Modelo base: https://huggingface.co/CohereLabs/tiny-aya-global
 - Dataset de entrenamiento: https://huggingface.co/datasets/sujalgawas/aya-json-sft-dataset
-- Libreria AlignTune: https://github.com/Lexsi-Labs/aligntune
-- CuratorKit: no disponible (no se ha encontrado enlace en la informacion proporcionada)
+- Modelo base: https://huggingface.co/CohereLabs/tiny-aya-global
+- Herramienta de entrenamiento AlignTune: https://github.com/Lexsi-Labs/aligntune

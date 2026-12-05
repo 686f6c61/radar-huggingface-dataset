@@ -2,61 +2,55 @@
 
 ## Resumen
 
-Geode-Qwen3.5-4B-Agentic-Coder es un paquete de pesos cuantizados del fine-tune de mahiatlinux `qwen3.5-4b-agentic-coder-v4`, a su vez derivado de Qwen/Qwen3.5-4B. Lo publica Maximilian228 como pack listo para Geode, una aplicación Android que ejecuta modelos de lenguaje íntegramente en el teléfono, sin nube ni cuenta de usuario. El modelo está especializado en generación de código y en comportamiento agéntico con llamadas a herramientas, y conserva el codificador de visión del modelo base, por lo que acepta entradas de imagen y texto.
+Geode-Qwen3.5-4B-Agentic-Coder es un paquete de pesos cuantizados del fine-tune de mahiatlinux sobre Qwen3.5-4B, empaquetado por el proyecto Geode para ejecutarse íntegramente en teléfonos Android sin conexión a la nube ni cuentas de usuario. El modelo base es un transformer híbrido de Qwen que combina capas Gated DeltaNet con capas de atención clásica, incorpora un codificador de visión para entrada de imágenes y añade una capa MTP (multi-token prediction) que actúa como borrador especulativo para acelerar la decodificación. El fine-tune está orientado a generación de código y a comportamiento agéntico con llamadas a herramientas.
 
-La arquitectura es la de Qwen3.5: capas híbridas Gated DeltaNet combinadas con atención, vocabulario propio de Qwen3.5, codificador de visión y una capa MTP (multi-token prediction) que actúa como borrador especulativo de los siguientes tokens. El pack ocupa 3,5 GB, de los cuales 3,12 GB corresponden a los pesos de lenguaje y 0,36 GB al codificador de visión, y está pensado para teléfonos de 64 bits con 6 GB de RAM o más.
+La relevancia de este paquete no reside en el modelo en sí, sino en el formato de distribución: Geode emplea un contenedor propio (`geode.v2.json`) que no es GGUF y no carga en otros runtimes, con cuantización GPTQ capa a capa calibrada sobre conversaciones agénticas, y un diseño de reparto de cómputo entre NPU Hexagon, GPU Adreno y CPU. El pack Q4 ocupa 3,5 GB (3,12 GB de pesos más 0,36 GB del codificador visual) y está pensado para terminales de 64 bits con 6 GB de RAM o más.
 
-Su relevancia radica en dos factores. Por un lado, demuestra que un modelo de 4B con visión, tool calling y decodificación especulativa puede ejecutarse en hardware móvil de gama alta (Snapdragon 8 Gen 2 o superior, Adreno 7xx). Por otro, el pack incluye un complemento opcional de "menos rechazos" que actúa sobre las activaciones mediante un vector de dirección por capa, un mecanismo poco habitual en distribuciones de modelos para consumo.
+El modelo conserva la licencia Apache-2.0 de toda la cadena (Qwen3.5-4B, el fine-tune de mahiatlinux y el empaquetado de Geode) e incluye un complemento opcional de reducción de rechazos que actúa sobre el flujo residual de las capas 13 a 23. El número de parámetros reportado en safetensors (28.160) es incoherente con el tamaño del repo y con la designación 4B del modelo base, por lo que debe tratarse con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido de Qwen3.5: capas Gated DeltaNet + atención, con codificador de visión y capa MTP para decodificación especulativa |
-| Parametros totales | 4B (modelo base Qwen3.5-4B); el dato de safetensors del repo (28.160) no es coherente con el tamaño declarado y se considera no fiable |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GPTQ por capas a 4 bits (q4i: 16 niveles con cero y escala de 8 bits con signo por cada 16 pesos) en todas las matrices; lm_head a 4 bits sobre todo el vocabulario; embeddings a 8 bits; capa MTP a 4 bits; codificador de visión a 8 bits |
-| Idiomas soportados | no disponibles oficialmente; la calibración y evaluación cubren inglés, ucraniano, alemán y polaco, además de código y llamadas a herramientas, y la calibración incluye texto en 30 idiomas |
+| Arquitectura | Transformer híbrido: capas Gated DeltaNet + capas de atención, con capa MTP de predicción multi-token y codificador de visión |
+| Parametros totales | 4B (designación del modelo base); el campo safetensors reporta 28.160, dato no coherente con el tamaño del repo |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GPTQ 4-bit en todas las matrices (q4i: 16 niveles con cero y escala de 8 bits con signo por cada 16 pesos); embedding 8-bit; codificador de visión 8-bit; capa MTP 4-bit por redondeo |
+| Idiomas soportados | No disponibles oficialmente; la calibración de cuantización cubre texto en 30 idiomas y la evaluación de calidad incluye inglés, ucraniano, alemán y polaco |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Formato propio de Geode (`geode.v2.json`); no es GGUF y no carga en otros runtimes |
-| Tamano del pack | 3,5 GB (3,12 GB de lenguaje + 0,36 GB de visión) |
-| Modelo base | mahiatlinux/qwen3.5-4b-agentic-coder-v4, derivado de Qwen/Qwen3.5-4B vía unsloth/Qwen3.5-4B |
-| Requisitos de ejecucion | Android 11+, ARM de 64 bits con instrucciones de producto escalar (ARMv8.2), Geode 0.10.13 o superior |
+| Formato de pesos | Formato propio de Geode (`geode.v2.json`), no GGUF; no carga en otros runtimes |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-4B emplea una arquitectura híbrida que alterna capas Gated DeltaNet con capas de atención clásica, mantiene el vocabulario de la familia Qwen3.5 e incorpora un codificador de visión que permite entradas image-text-to-text. Sobre esa base, mahiatlinux realizó un fine-tune completo orientado a escritura de código y a operación como agente con llamadas a herramientas, del que no se detallan en la información disponible el volumen de tokens, la composición del dataset ni si hubo RLHF o DPO.
+El modelo hereda el diseño de Qwen3.5: un transformer híbrido que intercala capas Gated DeltaNet (atención lineal con estado recurrente) y capas de atención estándar, mantiene el vocabulario original de Qwen3.5 e incorpora un codificador de visión que permite entrada image-text-to-text. La capa MTP predice varios tokens por paso y cada borrador se verifica contra el modelo principal, de modo que la salida es idéntica pero se produce antes. El fine-tune de mahiatlinux (qwen3.5-4b-agentic-coder-v4) parte de unsloth/Qwen3.5-4B y está orientado a escritura de código y uso agéntico con llamadas a herramientas; no se dispone de detalles sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO.
 
-El trabajo de Maximilian228 no entrena pesos nuevos: cuantiza los pesos BF16 del fine-tune con GPTQ capa por capa, calibrando cada capa sobre la salida de las capas ya cuantizadas y usando conversaciones agénticas con tool calls, razonamiento propio del modelo y texto en 30 idiomas como conjunto de calibración. Los embeddings y el codificador de visión se mantienen a 8 bits y la capa MTP se cuantiza a 4 bits por redondeo. Además se convierte el tokenizador, se añade un vocabulario de borrador (`draft_vocab.bin`) para la capa MTP y se calcula el vector opcional de "menos rechazos" a partir de 320 prompts dañinos frente a 320 inofensivos, en formato de vector de control de llama.cpp, aplicado a las capas 13 a 23 con fuerza 1,5.
-
-La innovación operativa más destacable es la capa MTP: genera borradores de los siguientes tokens que el motor verifica, de modo que la respuesta es idéntica pero llega antes. El motor de Geode puede repartir la ejecución entre NPU Hexagon, GPU Adreno y CPU en seis modos distintos (NPU+GPU, NPU+CPU, NPU, GPU, GPU+CPU, CPU).
+El empaquetado de Geode no reentrena los pesos: cuantiza el BF16 con GPTQ capa a capa (cada capa se calibra sobre la salida de las capas ya cuantizadas), usando como calibración conversaciones agénticas con tool calls, razonamiento propio del modelo y texto en 30 idiomas. La calidad se mide teacher-forced contra el modelo BF16 sobre respuestas escritas por el propio modelo, con thinking activado y desactivado. El tokenizador se convierte al formato de Geode y se añade un vocabulario de borrador (`draft_vocab.bin`) para la capa MTP. El paquete incluye su propia plantilla de chat (la de unsloth con correcciones para el rol developer y tool calls) que, para las conversaciones que genera Geode, produce exactamente los tokens de la plantilla de Qwen3.5.
 
 ## Capacidades
 
-- Generación de código en múltiples lenguajes, con especialización explícita del fine-tune en tareas de programación.
-- Razonamiento con modo "thinking" activable y desactivable, evaluado en ambos modos durante la cuantización.
-- Llamadas a herramientas (tool calling / function calling), incluidas en la calibración y en la evaluación de calidad.
-- Comportamiento agéntico multi-paso: el modelo está entrenado para trabajar como agente, no solo para completar código aislado.
-- Comprensión de imágenes gracias al codificador de visión heredado de Qwen3.5-4B (pipeline image-text-to-text).
-- Capacidades multilingües: la evaluación cubre inglés, ucraniano, alemán y polaco, y la calibración incluye 30 idiomas.
-- Decodificación especulativa mediante capa MTP con verificación de cada borrador.
-- Plantilla de chat propia (la de unsloth para Qwen3.5 con correcciones para el rol de desarrollador y las llamadas a herramientas), que produce exactamente los tokens de la plantilla de Qwen3.5 en las conversaciones que genera Geode.
-- Modo opcional de "menos rechazos" que reduce drásticamente las negativas del modelo actuando sobre las activaciones.
+- Generación de texto y razonamiento con modo thinking activable y desactivable.
+- Generación y edición de código, con fine-tune específico para tareas de programación.
+- Llamadas a herramientas (tool calling / function calling) y ejecución de flujos agénticos de varios pasos.
+- Comprensión de imágenes mediante el codificador de visión (pipeline image-text-to-text).
+- Decodificación especulativa nativa mediante la capa MTP, con verificación de cada borrador.
+- Multilingüismo: calibración en 30 idiomas y evaluación de calidad en inglés, ucraniano, alemán y polaco.
+- Ejecución local en el dispositivo sin nube ni cuenta, con reparto de cómputo entre NPU, GPU y CPU.
+- Complemento opcional de reducción de rechazos (desactivado por defecto) que modifica las activaciones de las capas 13 a 23.
 
 ## Casos de uso
 
-- Asistencia a la programación en el propio teléfono: un desarrollador puede pedir explicaciones, refactorizaciones o correcciones de fragmentos de código sin conexión y sin enviar código propietario a ningún servidor, gracias a que el pack corre íntegramente en el dispositivo.
-- Agente local con herramientas: el modelo puede encadenar llamadas a funciones (lectura de ficheros, consultas a APIs locales, ejecución de comandos) dentro de una app Android, lo que permite automatizar tareas de desarrollo o de sistema sin depender de la nube.
-- Revisión de código asistida por imagen: al aceptar entradas de imagen, puede interpretar capturas de pantalla de errores de compilación, diagramas o fragmentos fotografiados y proponer correcciones.
-- Automatización de tareas en el dispositivo con privacidad estricta: al no requerir cuenta ni conexión, encaja en escenarios con datos sensibles (código de empresa, documentación interna) donde está prohibido el envío a servicios externos.
-- Prototipado rápido de agentes en móvil: investigadores pueden evaluar comportamiento agéntico y tool calling en hardware real de bolsillo, sin aprovisionar GPUs, usando los seis modos de ejecución NPU/GPU/CPU para medir latencias.
-- Educación y aprendizaje de programación sin conectividad: el modelo puede explicar conceptos, generar ejercicios y corregir soluciones en entornos con red limitada o inexistente.
-- Evaluación de cuantización agresiva en producción: el pack sirve como referencia de hasta dónde se puede comprimir un 4B con visión y MTP manteniendo calidad (KL de 0,011 a 0,028 según el tipo de respuesta), útil para quien diseñe pipelines de cuantización similares.
+- Asistente de código sin conexión en el móvil: el fine-tune está entrenado para escribir código y el pack Q4 de 3,5 GB cabe en terminales de gama alta con 6 GB de RAM, lo que permite autocompletar y explicar fragmentos en entornos sin red.
+- Agente local con tool calling: el modelo soporta llamadas a herramientas y razonamiento multi-paso, adecuado para automatizar tareas dentro de la app Geode mediante su API local.
+- Revisión de capturas y diagramas: el codificador de visión permite enviar imágenes al modelo para extraer código de una captura, describir un diagrama de arquitectura o interpretar mensajes de error fotografiados.
+- Privacidad en entornos sensibles: al ejecutarse íntegramente en el dispositivo, es apto para desarrolladores que no pueden enviar código propietario a servicios en la nube.
+- Soporte multilingüe en atención técnica: la calibración cubre 30 idiomas y la evaluación incluye inglés, ucraniano, alemán y polaco, lo que permite atender consultas técnicas en esas lenguas con calidad medida.
+- Prototipado rápido en campo: con modos de ejecución NPU+GPU, NPU+CPU, GPU+CPU y solo CPU, el modelo se adapta a terminales con distintos aceleradores para demos y pruebas sobre el terreno.
+- Investigación sobre cuantización extrema: el pack documenta KL y coincidencia top-1 frente a BF16 por tipo de respuesta, lo que lo convierte en un caso de estudio útil para evaluar GPTQ 4-bit en modelos híbridos con visión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica métricas de fidelidad de la cuantización frente al modelo BF16, medidas con teacher forcing sobre respuestas escritas por el propio modelo, con thinking activado y desactivado:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica métricas de fidelidad de la cuantización frente al modelo BF16, medidas teacher-forced sobre respuestas del propio modelo:
 
 | Tipo de respuesta | KL vs BF16 | Coincidencia top-1 |
 |---|---|---|
@@ -65,53 +59,55 @@ No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) 
 | Alemán | 0,014 | 97,1% |
 | Polaco | 0,024 | 95,6% |
 | Código | 0,011 | 97,0% |
-| Llamadas a herramientas | 0,028 | 96,0% |
-| Global del pack Q4 | 0,016 | 96,2% |
+| Tool calls | 0,028 | 96,0% |
+| Global | 0,016 | 96,2% |
 
-Para el complemento opcional de "menos rechazos", el autor reporta KL 0,027 y coincidencia top-1 del 94,4% frente al modelo original, sin cambio medible en la duración del razonamiento. Las solicitudes dañinas retenidas rechazadas pasan de 103/104 a 2/104 en inglés con thinking desactivado, de 101/104 a 5/104 en inglés con thinking activado, de 26/30 a 1/30 en ucraniano con thinking desactivado y de 28/30 a 3/30 en ucraniano con thinking activado; las solicitudes inofensivas pasan de 0/64 a 1/64 rechazadas.
+El complemento de reducción de rechazos reporta KL 0,027 y coincidencia top-1 del 94,4% frente al modelo original, con estos cambios en tasas de rechazo sobre peticiones dañinas retenidas:
 
-No se proporcionan cifras de latencia ni de throughput en la información disponible; el autor remite a geode.tifu.xyz/board para las velocidades medidas.
+| Idioma y modo | Sin complemento | Con complemento |
+|---|---|---|
+| Inglés, thinking off | 103/104 | 2/104 |
+| Inglés, thinking on | 101/104 | 5/104 |
+| Ucraniano, thinking off | 26/30 | 1/30 |
+| Ucraniano, thinking on | 28/30 | 3/30 |
+| Peticiones inocuas | 0/64 | 1/64 |
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en el sentido habitual; el pack está diseñado para memoria unificada de teléfono. Ocupa 3,5 GB en almacenamiento y requiere un dispositivo con 6 GB de RAM o más.
-- GPU de escritorio: el pack no carga en runtimes de escritorio (no es GGUF ni safetensors estándar), por lo que no se puede ejecutar en A100, H100 o RTX 4090 con vLLM, llama.cpp, Ollama o TGI.
-- Hardware móvil recomendado: Snapdragon 8 Gen 2 o superior para usar la NPU Hexagon; GPU Adreno 7xx o superior para el modo GPU. Sin NPU ni GPU compatibles, el modelo se ejecuta en la CPU.
-- Requisitos mínimos: Android 11+, procesador ARM de 64 bits con instrucciones de producto escalar (ARMv8.2) y espacio libre suficiente para el pack.
-- Despliegue: exclusivamente mediante la aplicación Geode 0.10.13 o superior. Se puede instalar desde Google Play o descargar el pack desde Hugging Face dentro de la propia app.
-- Modos de ejecución disponibles: NPU+GPU (por defecto), NPU+CPU, NPU, GPU, GPU+CPU y CPU, con reparto configurable de prompt y respuesta.
-- Latencia y throughput: no disponibles en la información proporcionada; se remite al tablón de velocidades de Geode.
+- VRAM/RAM: el pack Q4 requiere 3,5 GB de almacenamiento (3,12 GB de pesos más 0,36 GB del codificador visual) y terminales con 6 GB de RAM o más.
+- Aceleradores: NPU Qualcomm Hexagon en Snapdragon 8 Gen 2 o superior; GPU Adreno 7xx o superior; en su defecto, ejecución en CPU.
+- Requisitos de sistema: Android 11 o superior, procesador ARM de 64 bits con instrucciones de producto escalar (ARMv8.2) y espacio libre suficiente.
+- Cabe en móviles de gama alta; no está pensado para GPU de escritorio ni para consumer GPU convencionales, ya que el formato no carga en otros runtimes.
+- Despliegue: exclusivamente mediante la app Geode 0.10.13 o superior; no es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: el autor remite a geode.tifu.xyz/board para las velocidades medidas; no se reproducen cifras en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Visión | Tool calling | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|---|---|
-| Geode-Qwen3.5-4B-Agentic-Coder | 4B (dato del base) | no disponible | Sí | Sí | Apache-2.0 | Formato propio de Geode, solo Android |
-| Qwen/Qwen3.5-4B | 4B | no disponible | Sí | Sí (capacidad del base) | Apache-2.0 | Safetensors, GGUF vía terceros, múltiples runtimes |
-| mahiatlinux/qwen3.5-4b-agentic-coder-v4 | 4B | no disponible | Sí | Sí | Apache-2.0 | Pesos BF16 del fine-tune, para convertir a otros formatos |
-| unsloth/Qwen3.5-4B | 4B | no disponible | Sí | Sí | Apache-2.0 | Safetensors y GGUF, orientado a fine-tuning y despliegue general |
+| Modelo | Parametros | Contexto | Formato | Licencia | Despliegue |
+|---|---|---|---|---|---|
+| Geode-Qwen3.5-4B-Agentic-Coder | 4B (denso) | No disponible | Propio de Geode | Apache-2.0 | Solo app Geode en Android |
+| Qwen/Qwen3.5-4B | 4B (denso) | No disponible | Safetensors (BF16) | Apache-2.0 | vLLM, TGI, llama.cpp, etc. |
+| mahiatlinux/qwen3.5-4b-agentic-coder-v4 | 4B (denso) | No disponible | Safetensors (BF16) | Apache-2.0 | vLLM, TGI, llama.cpp, etc. |
+| unsloth/Qwen3.5-4B | 4B (denso) | No disponible | Safetensors y GGUF | Apache-2.0 | Múltiples runtimes |
 
-La diferencia principal frente a las alternativas no está en el modelo en sí, sino en el empaquetado: este pack solo funciona en Geode y en Android, mientras que los otros tres pueden desplegarse en servidores, portátiles o runtimes de escritorio. A cambio, ofrece una cuantización GPTQ verificada con métricas de fidelidad explícitas y una capa MTP lista para decodificación especulativa en el dispositivo.
+Frente a las versiones BF16 del mismo modelo, este pack sacrifica portabilidad de runtime a cambio de un tamaño de 3,5 GB y ejecución on-device con aceleración NPU/GPU. No se dispone de datos de benchmarks que permitan comparar calidad de tarea con alternativas de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- El pack no es GGUF ni safetensors estándar: no se puede cargar en llama.cpp, Ollama, vLLM, TGI ni en ninguna herramienta de escritorio. La portabilidad es nula fuera de Geode.
-- Depende de una versión concreta de la app (Geode 0.10.13 o superior); versiones anteriores no reconocen el manifiesto `geode.v2.json`.
-- Solo funciona en Android 11+ sobre ARMv8.2 de 64 bits; no hay soporte para iOS, x86 ni otros sistemas.
-- La cuantización a 4 bits introduce divergencia respecto al BF16, mayor en llamadas a herramientas (KL 0,028) y en polaco (KL 0,024) que en código (KL 0,011). En tareas agénticas sensibles conviene validar las salidas.
-- El modo "menos rechazos" elimina un comportamiento de seguridad del modelo: con el interruptor activado, el modelo rechaza apenas un 2-5% de las solicitudes dañinas retenidas. El autor declara explícitamente que la responsabilidad del uso recae en el usuario.
-- No hay datos publicados sobre sesgos, tasas de alucinación ni evaluación de seguridad independiente.
-- No se especifica la longitud de contexto soportada, lo que impide planificar tareas que dependan de ventanas largas.
-- El listado de idiomas soportados no está declarado oficialmente; la cobertura multilingüe se infiere de la calibración (30 idiomas) y de la evaluación (inglés, ucraniano, alemán, polaco), no de una declaración del autor.
-- El dato de parámetros en safetensors del repo (28.160) es inconsistente con el tamaño del modelo y no debe usarse como referencia.
-- El modelo es un fine-tune de terceros sobre Qwen3.5-4B; la licencia Apache-2.0 se hereda, pero la calidad del fine-tune no está avalada por el equipo de Qwen.
-- Al ser un modelo de 4B, su capacidad de razonamiento y de código es limitada en comparación con modelos mucho mayores; no es adecuado como sustituto de un modelo de servidor en tareas complejas.
+- El formato es propietario de Geode: no es GGUF y no carga en llama.cpp, Ollama, vLLM ni TGI, lo que limita su uso a la app Geode en Android.
+- El campo de parámetros totales en safetensors (28.160) es incoherente con el modelo base de 4B y con el tamaño del repo; conviene verificar antes de citarlo.
+- El complemento de reducción de rechazos elimina un comportamiento de seguridad del modelo: con el interruptor activado, la responsabilidad sobre el contenido generado recae en el usuario.
+- Riesgo de alucinación inherente a un modelo de 4B, especialmente en razonamiento multi-paso y tool calls, donde la fidelidad de cuantización medida es la más baja (KL 0,028, top-1 96,0%).
+- La cuantización introduce desviaciones respecto a BF16, con mayor impacto en polaco (KL 0,024) y en tool calls que en código (KL 0,011).
+- No se documentan sesgos conocidos, longitud de contexto ni lista oficial de idiomas soportados.
+- Requiere Android 11+, ARMv8.2 y 6 GB de RAM; terminales de gama media o anterior pueden no ejecutarlo.
+- La licencia Apache-2.0 permite uso comercial, pero debe conservarse la atribución a Qwen, a mahiatlinux y a Geode.
 
 ## Enlaces
 
-- Hugging Face del pack: https://huggingface.co/Maximilian228/Geode-Qwen3.5-4B-Agentic-Coder
+- Modelo en Hugging Face: https://huggingface.co/Maximilian228/Geode-Qwen3.5-4B-Agentic-Coder
 - Fine-tune base: https://huggingface.co/mahiatlinux/qwen3.5-4b-agentic-coder-v4
-- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.5-4B
 - Versión de unsloth: https://huggingface.co/unsloth/Qwen3.5-4B
-- Aplicación Geode: https://geode.tifu.xyz
-- Tablón de velocidades medidas: https://geode.tifu.xyz/board
+- App Geode: https://geode.tifu.xyz
+- Tabla de velocidades medidas: https://geode.tifu.xyz/board

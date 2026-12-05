@@ -2,96 +2,100 @@
 
 ## Resumen
 
-Spark-X2.6-4B-Tenstorrent-Tensix es una distribucion cuantizada del modelo base XHToken/Spark-X2.6-4B, publicada por Xylolabs, especificamente empaquetada para las NPU Tensix de Tenstorrent (arquitecturas Wormhole y Blackhole). No se trata de un modelo nuevo, sino de una adaptacion de pesos que aplica cuantizacion en bloque de coma flotante (block floating point, BFP) mediante la herramienta tensix-bfp-gptq, con el objetivo de que el modelo pueda ejecutarse de forma nativa en hardware de inferencia de Tenstorrent a traves de las pilas tt-metal y ttnn.
+Spark-X2.6-4B-Tenstorrent-Tensix es una versión cuantizada del modelo de lenguaje Spark-X2.6-4B (XHToken/Spark-X2.6-4B), publicada por Xylolabs y optimizada específicamente para su ejecución sobre aceleradores NPU de Tenstorrent (arquitecturas Wormhole y Blackhole, núcleos Tensix). El modelo base pertenece a la familia SparkLLM y está orientado a tareas de agente en dispositivo (on-device agents), según indica la cita del propio autor.
 
-El modelo base pertenece a la familia Spark-X2.6, orientada a agentes en dispositivo (on-device agents), segun la cita del equipo SparkLLM. La distribucion incluye dos variantes de precision: bfp8 (MLP y atencion en bfloat8_b, el resto en bf16) y bfp4 (MLP y atencion en bfloat4_b, el resto en bf16), cada una en su propia carpeta junto con los scripts de empaquetado y verificacion.
+La contribución de esta publicación no es un nuevo modelo entrenado, sino un conjunto de pesos reempaquetados en formatos de coma flotante por bloques (block floating point) propios del hardware Tensix: bfloat8_b y bfloat4_b, aplicados a las capas de atención y MLP, manteniendo el resto en bf16. Cada formato se distribuye en su propia carpeta dentro del repositorio, con scripts de empaquetado y verificación incluidos.
 
-La relevancia de esta ficha radica en que demuestra un flujo de cuantizacion especifico para aceleradores Tenstorrent, con metricas de divergencia KL frente a BF16 y frente a una referencia Q4_K_M de llama.cpp, lo que permite evaluar la perdida de calidad de forma cuantitativa antes de desplegar en produccion sobre NPU.
+Es relevante porque demuestra un flujo de despliegue de LLMs en hardware alternativo a GPU, con métricas de degradación medidas (divergencia KL frente a BF16) y comparadas contra una referencia de cuantización estándar de llama.cpp (Q4_K_M). El repositorio ocupa 16,4 GB e incluye tanto los pesos como las utilidades de conversión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Spark-X2.6-4B; transformer con atencion deslizante y atencion completa parcial, segun referencias a sliding layers y full-attention layers en la model card) |
-| Parametros totales | 4B (segun nombre del modelo; el titulo de la cita indica "4B&1.7B", sin desglose disponible) |
+| Arquitectura | Transformer decoder-only (según modelo base; detalles no disponibles en la información proporcionada) |
+| Parametros totales | 4B (según nombre del modelo base); el nombre de la cita menciona "4B&1.7B", interpretación no confirmada |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat4_b (BFP4), bfloat8_b (BFP8), bf16 para el resto de capas; referencia Q4_K_M en llama.cpp |
-| Idiomas soportados | en, zh (segun metadatos); la evaluacion KL incluye texto en ingles y coreano |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, con carpetas separadas bfp4/ y bfp8/; incluye quant4.json, model.safetensors.index.json, pack_tensix.py, verify_grid.py y spark_layout.py |
+| Tipos de cuantizacion | bfloat4_b (BFP4), bfloat8_b (BFP8), bf16, Q4_K_M (referencia llama.cpp) |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (con metadatos JSON de cuantización: quant4.json, model.safetensors.index.json) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base en la documentacion proporcionada. La model card de esta distribucion menciona de forma indirecta la existencia de capas con atencion deslizante (sliding layers) y capas de atencion completa (full-attention layers), con una periodicidad de "cada cuarta capa de atencion completa" en relacion con la permutacion de filas q y k de las matrices fusionadas q_k_v_proj. Tambien se mencionan 36 matrices fusionadas q_k_v_proj, lo que sugiere una arquitectura transformer con proyecciones qkv fusionadas y atencion con rotary positional embeddings (RoPE) de tipo parcial en algunas capas.
+El modelo base es un transformer decoder-only de 4B parámetros según la nomenclatura del repositorio. La model card menciona detalles estructurales indirectos: 36 matrices fusionadas `q_k_v_proj`, capas de atención deslizante (sliding attention) combinadas con capas de atención completa cada cuatro capas, y aplicación de rotación parcial (partial rotary) en las capas de atención completa. Estos indicios apuntan a una arquitectura con atención híbrida local/global, pero no se especifican en la información disponible el número de capas, dimensión oculta, cabezas de atención ni la longitud de contexto nativa.
 
-En cuanto al entrenamiento, no se aportan datos sobre numero de tokens, composicion del dataset ni si hubo RLHF o DPO. La innovacion tecnica destacable de esta publicacion es el proceso de cuantizacion BFP para Tensix: las matrices de MLP y atencion se empaquetan en la rejilla BFP del dispositivo, con una excepcion documentada para las 36 matrices q_k_v_proj, cuyas filas q y k se permutan al orden de filas del dispositivo antes del empaquetado (pares rotatorios adyacentes en capas deslizantes, con el diseno de rotacion parcial aplicado primero en cada cuarta capa de atencion completa), manteniendo las filas v sin cambios. La permutacion es reversible mediante spark_layout.py. El codigo del modelo se distribuye sin cambios respecto al modelo base (configuration_spark.py, modeling_spark.py) y requiere trust_remote_code=True; esta orientado a transformers 4.57.1 y necesita dos ajustes para funcionar en transformers 5.x.
+No se proporcionan datos sobre el corpus de entrenamiento, número de tokens, composición del dataset ni si hubo fases de RLHF o DPO. La model card solo cita el título del trabajo del equipo SparkLLM ("Advancing the Frontier of On-Device Agents for Real-World Tasks"), que sugiere un enfoque en capacidades de agente, pero sin cifras verificables.
+
+La innovación técnica de esta publicación concreta es el pipeline de cuantización block-floating-point para Tensix: las matrices de atención y MLP se convierten a bfloat4_b o bfloat8_b, y las 36 matrices `q_k_v_proj` requieren una permutación reversible de las filas q y k para adaptarse al orden de memoria del dispositivo (pares rotatorios adyacentes en capas deslizantes, con layout partial-rotary aplicado primero en cada cuarta capa de atención completa). El código de permutación está en `bfp4/spark_layout.py`.
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino, segun los idiomas declarados en los metadatos.
-- Ejecucion en NPU Tensix de Tenstorrent (Wormhole y Blackhole) mediante tt-metal y ttnn.
-- Carga en transformers con trust_remote_code=True y dtype bfloat16, con soporte de plantilla de chat (apply_chat_template).
-- Empaquetado y verificacion de matrices en la rejilla BFP del dispositivo mediante scripts incluidos (pack_tensix.py, verify_grid.py), con opcion --device para round-trip de valores empaquetados.
-- No se documentan en la informacion disponible capacidades de tool calling, function calling, razonamiento multi-paso, vision, audio ni modo thinking.
+- Generación de texto conversacional con plantilla de chat (chat template) soportada por el tokenizador.
+- Razonamiento y respuesta a preguntas en inglés y chino, según los idiomas declarados.
+- Capacidades de agente en dispositivo, inferidas del título del trabajo del modelo base (no verificadas con benchmarks en esta ficha).
+- Ejecución sobre NPU Tenstorrent Tensix mediante ttnn (Wormhole, Blackhole), con layout TILE y memoria DRAM.
+- Compatibilidad con transformers mediante `trust_remote_code=True` (código `configuration_spark.py` y `modeling_spark.py` del modelo base).
+- Soporte de tool calling, function calling, visión, audio o modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue de generacion de texto sobre NPU Tenstorrent: el modelo puede cargarse en Wormhole o Blackhole usando las carpetas bfp8 o bfp4 y ejecutarse a traves de ttnn, lo que permite aprovechar aceleradores Tenstorrent en lugar de GPU para inferencia de un modelo de 4B.
-- Evaluacion de perdida de calidad por cuantizacion: las metricas de KL medio frente a BF16 (0,00091 para bfp8 y 0,06221 para bfp4) permiten decidir que formato usar segun la tolerancia a degradacion en una aplicacion concreta, comparando ademas con la referencia Q4_K_M (0,06088).
-- Prototipado de agentes en dispositivo: dado el enfoque del modelo base en agentes on-device, la variante bfp8 (4,685 GB empaquetados) es adecuada para entornos con memoria limitada donde se requiera fidelidad cercana a BF16.
-- Verificacion de integridad de pesos cuantizados en pipelines de CI: los scripts pack_tensix.py y verify_grid.py permiten automatizar la comprobacion de que las matrices empaquetadas coinciden con la rejilla BFP esperada antes de desplegar en produccion.
-- Investigacion sobre formatos BFP en aceleradores: la publicacion documenta el proceso de permutacion de filas q y k en matrices qkv fusionadas, lo que sirve como referencia para reproducir el flujo con otros modelos sobre Tensix.
-- Inferencia multilingue ingles-chino en hardware de bajo consumo: el modelo declara soporte de en y zh, y la evaluacion KL cubre texto en ingles y coreano, lo que permite estimar el comportamiento en idiomas no declarados antes de usarlo.
+- Despliegue en hardware Tenstorrent: el caso principal es ejecutar un LLM de 4B en NPUs Wormhole o Blackhole sin GPU, usando las carpetas bfp8 (4,685 GB empaquetados) o bfp4 (2,798 GB) para ajustar el uso de memoria DRAM del dispositivo.
+- Prototipado de agentes en dispositivo: el modelo base está orientado a tareas de agente; con 4B parámetros y cuantización BFP8 (KL media de 0,00091 frente a BF16) se puede usar para pipelines de razonamiento multi-paso en entornos con restricciones de consumo energético.
+- Evaluación de cuantización block-floating-point: los scripts `pack_tensix.py` y `verify_grid.py` permiten reproducir el empaquetado y verificar el round-trip de los pesos, útil para investigadores que comparen BFP4/BFP8 contra Q4_K_M.
+- Generación de texto en inglés y chino: atención al cliente o asistentes bilingües en despliegues edge, aprovechando la licencia Apache 2.0 para uso comercial.
+- Integración en pipelines de transformers: el snippet de la model card permite cargar la carpeta bfp8 con `AutoModelForCausalLM` y `device_map="auto"` para pruebas rápidas en CPU/GPU antes de portar a Tensix.
+- Investigación en formatos de cuantización: la tabla de KL media sobre 16.288 posiciones (WikiText-2 test y Wikipedia en coreano) sirve como referencia para estudiar la degradación de BFP4 frente a BFP8 y Q4_K_M.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente aporta metricas de divergencia KL frente a BF16:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo aporta métricas de fidelidad de cuantización:
 
-| Formato | Tamano empaquetado (GB) | KL medio a BF16 |
+| Formato | Tamano empaquetado (GB) | KL media a BF16 |
 |---|---|---|
-| bfp4 | 2,798 | 0,06221 |
-| bfp8 | 4,685 | 0,00091 |
-| BF16 (base) | 8,22 | 0 |
+| bfp4 (bfloat4_b en MLP y atención) | 2,798 | 0,06221 |
+| bfp8 (bfloat8_b en MLP y atención) | 4,685 | 0,00091 |
+| BF16 (modelo base) | 8,22 | 0 |
 | Q4_K_M (llama.cpp) | 2,600 | 0,06088 |
 
-La evaluacion KL cubre 16.288 posiciones de texto en ingles y coreano (WikiText-2 test y Wikipedia en coreano), en texto plano y con plantilla de chat, con un limite de KL medio de 1,5 veces la referencia Q4_K_M.
+La KL se calcula sobre 16.288 posiciones de texto en inglés y coreano (WikiText-2 test y Wikipedia en coreano), en formato plano y con plantilla de chat, con un límite de KL media de 1,5 veces la referencia Q4_K_M. BFP4 queda ligeramente por encima de Q4_K_M (0,06221 frente a 0,06088), mientras que BFP8 reduce la divergencia en más de un orden de magnitud.
 
 ## Requisitos de hardware
 
-- VRAM o memoria del acelerador estimada: 2,798 GB para bfp4 y 4,685 GB para bfp8 (tamanos empaquetados); BF16 requiere 8,22 GB.
-- Hardware objetivo: NPU Tensix de Tenstorrent, arquitecturas Wormhole y Blackhole, mediante tt-metal y ttnn.
-- No se documenta en la informacion disponible el soporte en GPU consumer (RTX 4090 y similares) ni en A100/H100; la carga en transformers se describe con device_map="auto", pero el empaquetado BFP esta orientado al dispositivo Tensix.
-- Opciones de despliegue: ttnn con ttnn.as_tensor y layout TILE_LAYOUT en DRAM_MEMORY_CONFIG; transformers con trust_remote_code=True (transformers 4.57.1, con ajustes para 5.x); scripts pack_tensix.py y verify_grid.py para empaquetado y verificacion.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/tamaño en dispositivo: bfp4 ocupa 2,798 GB empaquetados; bfp8, 4,685 GB; BF16, 8,22 GB. Deben caber en la DRAM del NPU Tensix junto con las activaciones.
+- Hardware objetivo: NPUs Tenstorrent Wormhole y Blackhole (núcleos Tensix), mediante ttnn y tt-metal.
+- GPU consumer: no es el objetivo del repositorio; la carga vía transformers con `device_map="auto"` permite probar en GPU/CPU, pero sin las ventajas del formato BFP.
+- Opciones de despliegue: ttnn (nativo Tensix), transformers 4.57.1 (con `trust_remote_code=True`), llama.cpp solo como referencia de cuantización Q4_K_M (no se distribuye en este repo).
+- Notas de compatibilidad: en transformers 5.x (p. ej. 5.22.1) el código del modelo base requiere dos cambios: `_tied_weights_keys` como mapa `{"lm_head.weight": "model.embedding.weight"}` y llamar a `create_causal_mask` y `create_sliding_window_causal_mask` con `inputs_embeds` en lugar de `input_embeds`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| Spark-X2.6-4B-Tenstorrent-Tensix (bfp8) | 4B | no disponible | Apache 2.0 | Hugging Face | Cuantizado BFP8 para Tensix; KL 0,00091 |
-| Spark-X2.6-4B-Tenstorrent-Tensix (bfp4) | 4B | no disponible | Apache 2.0 | Hugging Face | Cuantizado BFP4 para Tensix; KL 0,06221 |
-| XHToken/Spark-X2.6-4B (BF16) | 4B | no disponible | Apache 2.0 | Hugging Face | Modelo base sin cuantizar; 8,22 GB |
-| Q4_K_M de llama.cpp (referencia) | 4B | no disponible | Apache 2.0 | llama.cpp | Referencia de cuantizacion; KL 0,06088; 2,600 GB |
+| Spark-X2.6-4B-Tenstorrent-Tensix (este) | 4B | no disponible | BFP4, BFP8, BF16, Q4_K_M (ref.) | Apache 2.0 | NPU Tenstorrent Tensix |
+| XHToken/Spark-X2.6-4B (base) | 4B | no disponible | BF16 | Apache 2.0 | GPU/CPU genérico |
+| Versión Q4_K_M de llama.cpp (referencia) | 4B | no disponible | Q4_K_M | Apache 2.0 (heredada) | CPU/GPU genérico |
 
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
+No se dispone de datos de benchmarks que permitan comparar calidad de tareas frente a modelos de 4B de otros autores (p. ej. Qwen, Llama, Gemma); la comparación disponible se limita a fidelidad de cuantización (KL media) entre formatos del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- La distribucion esta orientada a NPU Tensix de Tenstorrent; no se documenta su funcionamiento en GPU o CPU, por lo que no debe asumirse portabilidad fuera de ese hardware.
-- El codigo del modelo requiere trust_remote_code=True; la model card recomienda leer configuration_spark.py y modeling_spark.py antes de ejecutarlos.
-- Incompatibilidad parcial con transformers 5.x: requiere convertir _tied_weights_keys en un mapa y ajustar las llamadas a create_causal_mask y create_sliding_window_causal_mask para usar inputs_embeds.
-- La variante bfp4 presenta un KL medio de 0,06221, superior al de bfp8 (0,00091) y ligeramente superior al de Q4_K_M (0,06088); puede implicar mayor degradacion en tareas sensibles a la fidelidad.
-- Las 36 matrices q_k_v_proj requieren la permutacion de filas q y k documentada; omitirla puede romper la equivalencia con la rejilla BFP del dispositivo.
-- Idiomas declarados: en y zh; la evaluacion KL incluye coreano, pero no se garantiza calidad en otros idiomas.
-- No se documentan sesgos conocidos, riesgo de alucinacion ni restricciones adicionales de licencia; la licencia es Apache 2.0, lo que permite uso comercial segun los terminos de dicha licencia.
-- No se dispone de datos sobre contexto maximo, por lo que no puede evaluarse su idoneidad para tareas de contexto largo.
+- Solo se distribuyen pesos cuantizados para Tensix; no hay versión GGUF ni ONNX en este repositorio, lo que limita su uso fuera de hardware Tenstorrent.
+- El código del modelo base requiere `trust_remote_code=True`; la model card recomienda leer `configuration_spark.py` y `modeling_spark.py` antes de ejecutarlos, por riesgo de ejecución de código arbitrario.
+- Idiomas declarados únicamente en y zh; el rendimiento en castellano no está garantizado ni documentado.
+- La evaluación de cuantización se hizo sobre texto en inglés y coreano, aunque el modelo declara solo en y zh; la cobertura de evaluación es parcial.
+- BFP4 presenta una KL media superior a Q4_K_M (0,06221 frente a 0,06088), por lo que puede degradar más la calidad en tareas sensibles.
+- No hay benchmarks de tareas publicados en la información disponible; no se puede afirmar el rendimiento en razonamiento, código o matemáticas.
+- Riesgo de alucinación y sesgos: no documentados en la model card; aplican los del modelo base, no evaluados aquí.
+- La licencia Apache 2.0 permite uso comercial, pero el aviso NOTICE lista los cambios respecto al modelo base; conviene revisarlo antes de redistribuir.
+- El repositorio mezcla pesos y scripts; el tamaño total (16,4 GB) incluye todas las carpetas, por lo que conviene descargar solo el formato necesario con `--include`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Spark-X2.6-4B-Tenstorrent-Tensix
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Spark-X2.6-4B-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/XHToken/Spark-X2.6-4B
-- Repositorio de codigo tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Documentacion de Tenstorrent: https://docs.tenstorrent.com
-- Script de permutacion: https://huggingface.co/Xylolabs/Spark-X2.6-4B-Tenstorrent-Tensix/blob/main/bfp4/spark_layout.py
+- Repositorio de código tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Script de layout reversible: https://huggingface.co/Xylolabs/Spark-X2.6-4B-Tenstorrent-Tensix/blob/main/bfp4/spark_layout.py
+- Documentación de Tenstorrent: https://docs.tenstorrent.com
 - Licencia: https://huggingface.co/Xylolabs/Spark-X2.6-4B-Tenstorrent-Tensix/blob/main/LICENSE

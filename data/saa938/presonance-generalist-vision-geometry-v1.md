@@ -2,99 +2,100 @@
 
 ## Resumen
 
-Presonance Generalist Vision Geometry v1 es un checkpoint de investigación publicado por el usuario saa938 en Hugging Face. No es un modelo de visión completo, sino una cabeza métrica entrenada de 1.147.264 parámetros que se superpone a los backbones congelados EVA/DINOv3 del codificador base fijo del autor (`saa938/presonance-generalist-vision-v1`). Su función es producir un vector unitario de 128 dimensiones que, concatenado con el embedding base de 4.352 dimensiones mediante pesos de raíz cuadrada de 0,3 y 0,7, da lugar a embeddings de imagen de 4.480 dimensiones para tareas de recuperación y similitud.
+Presonance-generalist-vision-geometry-v1 es un checkpoint de investigación publicado por el usuario saa938 que añade una cabeza métrica entrenada de 1.147.264 parámetros sobre los backbones de visión congelados EVA/DINOv3 de su codificador base fijo (saa938/presonance-generalist-vision-v1). El modelo no modifica los backbones: la contribución es exclusivamente la cabeza de lectura ("readout") que proyecta las características del encoder base a un vector unitario de 128 dimensiones, pensado para tareas de recuperación de imágenes (image retrieval) y extracción de características.
 
-El modelo aborda el problema de la preservación de similitud en recuperación de imágenes: adaptar un backbone congelado a un espacio métrico concreto sin reentrenar los miles de millones de parámetros del codificador visual. Es relevante en el contexto de la investigación en métricas de recuperación porque demuestra que una cabeza de apenas un millón de parámetros puede igualar o superar referencias en algunos conjuntos (CUB200) y quedarse por debajo en otros (Stanford Cars, NIGHTS), lo que ilustra la sensibilidad de estas tareas al dominio.
+El problema que aborda es la preservación de similitud semántica en el espacio de embeddings: concatenando la salida de 128 dimensiones con las 4.352 dimensiones del base, con pesos de raíz cuadrada 0,3 y 0,7, se obtienen embeddings de imagen de 4.480 dimensiones sobre los que se calcula similitud mediante producto escalar. El modelo se distribuye con licencia de solo investigación (presonance-generalist-research-only) y su registro oficial en MTEB está pendiente.
 
-Se trata de un artefacto estrictamente de investigación, con licencia `presonance-generalist-research-only`, sin registro oficial en MTEB todavía, y cuyo repositorio pesa 0,0 GB porque los pesos grandes de los backbones se descargan desde sus repositorios upstream fijados. La model card es inusualmente detallada en cuanto a trazabilidad, hashes y advertencias metodológicas, lo que refleja un esfuerzo deliberado por parte del autor de documentar la reproducibilidad.
+Es relevante ahora como artefacto reproducible de investigación: incluye receta de entrenamiento, función de reentrenamiento y evidencias de evaluación, aunque sus resultados son mixtos frente a las referencias capturadas (mejora en CUB200, empeora en Stanford Cars, NIGHTS, FORB y SOP). No es un modelo generativo ni conversacional: es un extractor de características de imagen.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Cabeza métrica lineal/MLP sobre backbones congelados EVA/DINOv3 (encoder de visión) |
-| Parámetros totales | 1.147.264 (solo la cabeza; los backbones son externos y congelados) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de visión, sin contexto textual) |
-| Tipos de cuantización | No disponible; la model card indica FP32 para parámetros y cómputo BF16 en el backbone |
-| Idiomas soportados | No disponible (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | `presonance-generalist-research-only` (research-only) |
-| Formato de pesos | Pesos propios pequeños en el repo; backbones descargados desde repositorios upstream fijados (formato no especificado) |
+| Arquitectura | Cabeza métrica (readout) entrenada sobre backbones de visión congelados EVA/DINOv3 |
+| Parámetros totales | 1.147.264 (solo la cabeza; los backbones se descargan aparte) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; modelo de visión) |
+| Tipos de cuantización | no disponible (FP32 en CPU para el readout, BF16 para cómputo del base) |
+| Idiomas soportados | no disponible (modelo de imagen, sin procesamiento de lenguaje) |
+| Licencia | presonance-generalist-research-only (solo investigación) |
+| Formato de pesos | no disponible (carga vía transformers con trust_remote_code; tamaño de repo 0.0 GB, pesos del base se obtienen de repos upstream fijados) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una cabeza métrica de 1.147.264 parámetros entrenada sobre los backbones EVA/DINOv3 congelados del codificador base `saa938/presonance-generalist-vision-v1`. La cabeza produce un vector unitario de 128 dimensiones; el embedding final de 4.480 dimensiones se obtiene concatenando ese vector con el embedding base de 4.352 dimensiones, ponderando con raíz cuadrada de 0,3 y 0,7 respectivamente. La similitud se calcula mediante producto escalar. El backbone usa parámetros FP32 con cómputo BF16, mientras que la cabeza opera en CPU con FP32 y lotes internos de 512 filas.
+La arquitectura es un esquema de dos etapas: un codificador base fijo compuesto por backbones EVA/DINOv3 que produce características de 4.352 dimensiones, y una cabeza métrica entrenada de 1.147.264 parámetros que genera un vector unitario de 128 dimensiones. La concatenación ponderada (raíz cuadrada de 0,3 para la cabeza y 0,7 para el base) da lugar a embeddings de 4.480 dimensiones. El base permanece congelado; solo se entrena la cabeza. Los parámetros FP32 del base usan cómputo BF16, mientras que el readout opera en CPU FP32 con lotes internos de 512 filas.
 
-El entrenamiento utilizó las uniones cacheadas de TRAIN de FER2013, Caltech101, OxfordPets, OxfordFlowersClassification, DTD, CIFAR10, STL10, EuroSAT y GTSRB, sin usar todas las imágenes crudas de TRAIN. El refit final emplea semilla 261222 y 300 actualizaciones AdamW, con fuerza de geometría 1. La model card incluye la función de entrenamiento ejecutable y los manifiestos `TRAINING_RECIPE.json`, `TRAINING_MANIFEST.json` y `EVIDENCE.json` con revisiones de datasets, hashes de filas e índices. La verificación de 600 actualizaciones recreó ambas cabezas publicadas bit a bit desde las características TRAIN cacheadas originales, sin cargar filas de TEST. La reproducibilidad exacta requiere los mismos bytes de características, orden de filas y entorno numérico; no se promete identidad bit a bit entre dispositivos.
+El entrenamiento utilizó las uniones cacheadas de TRAIN de FER2013, Caltech101, OxfordPets, OxfordFlowersClassification, DTD, CIFAR10, STL10, EuroSAT y GTSRB, sin usar todas las imágenes crudas de TRAIN. El refit final emplea la semilla 261222 y 300 actualizaciones AdamW, con fuerza de geometría 1. La función de entrenamiento incluida recreó ambas cabezas publicadas bit a bit desde las características TRAIN cacheadas en una verificación de 600 actualizaciones, sin cargar filas de TEST. La identidad de bytes entre dispositivos no está garantizada; la diferencia máxima de vector respecto a la referencia CPU fue de 1,341104507e-07, por debajo del umbral de 2e-6, aunque la identidad byte a byte no se reclama.
 
 ## Capacidades
 
-- Extracción de características de imagen: genera embeddings de 4.480 dimensiones para recuperación y comparación de similitud.
-- Recuperación de imágenes (image retrieval): diseñado específicamente para tareas de búsqueda y ranking de imágenes por similitud.
-- Evaluación de similitud métrica: pensado para benchmarks tipo MTEB y tareas de recuperación nativa (CUB200, Stanford Cars, NIGHTS).
-- Integración con `transformers`: cargador público `AutoModel` con `trust_remote_code=True` y método `predict_features(pil_images, batch_size=64)`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es un extractor de características, no un modelo generativo.
-- Capacidades multilingües: no aplica (modelo puramente visual).
-- Capacidad especial: preservación de similitud sobre backbones congelados, con pesos de concatenación ajustables.
+- Extracción de características de imagen: genera embeddings de 4.480 dimensiones mediante `predict_features`.
+- Recuperación de imágenes (image retrieval): similitud por producto escalar entre embeddings.
+- Preservación de similitud métrica: la cabeza está entrenada para conservar relaciones de similitud sobre el espacio del base.
+- Evaluación en benchmarks de recuperación: resultados reportados en CUB200, Stanford Cars, NIGHTS, FORB y SOP.
+- Reproducibilidad: incluye receta de entrenamiento, función ejecutable y manifiesto de datos.
+- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No es un modelo conversacional ni multimodal de entrada de texto.
 
 ## Casos de uso
 
-- Búsqueda visual en catálogos de producto: usar los embeddings de 4.480 dimensiones para indexar imágenes de inventario y recuperar productos visualmente similares mediante producto escalar; adecuado por su naturaleza de recuperación de imágenes y su evaluación en Stanford Cars.
-- Organización de archivos fotográficos: agrupar y deduplicar imágenes por similitud visual en bibliotecas personales o archivos de patrimonio, aprovechando la cabeza métrica sobre el backbone congelado.
-- Investigación en métricas de recuperación: reproducir los experimentos de CUB200, Stanford Cars y NIGHTS con el checkpoint fijado por revisión para comparar cabezas métricas sobre el mismo backbone.
-- Detección de duplicados y near-duplicates en datasets: calcular similitudes por producto escalar para identificar imágenes casi idénticas antes de entrenar otros modelos; la model card advierte de que esta cuestión queda sin resolver en sus propias evaluaciones.
-- Clasificación por vecino más cercano: usar los embeddings como características para clasificadores k-NN en dominios visuales como flores, mascotas o señales de tráfico (GTSRB), dado que el entrenamiento incluyó esas uniones TRAIN.
-- Auditoría de sesgo y solapamiento de datasets: emplear el modelo para medir solapamiento entre conjuntos de imágenes (por ejemplo, entre Stanford Cars y evaluaciones de clasificación previas), un caso que la propia model card señala como pendiente.
-- Evaluación de robustez de backbones congelados: comparar el rendimiento de la cabeza métrica frente al codificador base fijo v1 para determinar si el ajuste aporta valor en un dominio concreto.
+- Recuperación visual en catálogos de productos: indexar embeddings de 4.480 dimensiones de imágenes de inventario y recuperar por similitud ante una consulta visual, aprovechando la cabeza métrica para preservar vecindades semánticas.
+- Búsqueda por similitud en colecciones científicas de imágenes: usar los embeddings para agrupar o recuperar especímenes (por ejemplo, aves o coches) en conjuntos como CUB200 o Stanford Cars, donde el modelo reporta hit@1 de 0,86555 y 0,92252 respectivamente.
+- Deduplicación y clustering de imágenes: calcular la matriz de similitud (`embeddings @ embeddings.T`) para detectar near-duplicates en grandes corpus, con la cautela de que el autor señala que los near-duplicates no están resueltos.
+- Investigación en representaciones visuales: estudiar cómo una cabeza de 1,1 M de parámetros modula el espacio de un backbone congelado, con receta y evidencias reproducibles incluidas.
+- Baseline para evaluación de retrieval: usar el checkpoint como referencia en experimentos de recuperación de imágenes sobre los datasets de entrenamiento (FER2013, Caltech101, OxfordPets, etc.), declarando el uso de FER2013 en cualquier evaluación sobre ese dataset.
+- Prototipado de sistemas de búsqueda visual en investigación académica: integrar el modelo en pipelines de extracción de características con `AutoModel.from_pretrained` fijando una revisión inmutable del commit para garantizar reproducibilidad.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Este modelo | Referencia capturada durante la auditoría | Alcance |
+| Benchmark | Este modelo | Referencia capturada en auditoría | Alcance |
 |---|---:|---:|---|
 | CUB200 native hit@1 | 0,86555 | 0,86244 | 5.794 consultas; por encima del líder capturado; no es un ranking público aceptado |
 | Stanford Cars native hit@1 | 0,92252 | 0,93359 | 8.041 consultas; por debajo del líder capturado |
-| NIGHTS NDCG@10 | 0,26783 | 0,27075 (v1 fijo del autor) | Ambas cabezas entrenadas pierden frente a v1 fijo |
+| NIGHTS NDCG@10 | 0,26783 | 0,27075 (v1 fijo propio) | Ambas cabezas entrenadas pierden frente al v1 fijo |
+| FORB legacy native hit@1 | 0,58415 | 0,69660 | 13.250 consultas; por debajo del líder; no enviado |
+| SOP full native hit@1 | 0,66846 | 0,69056 | 120.053 consultas; por debajo del líder; no enviado |
 
-La model card advierte explícitamente de que son métricas y tareas distintas y no deben promediarse; las tres comparaciones son seguimientos retrospectivos. Las evaluaciones nuevas de FORB y SOP están pendientes. Se probaron tres modelos inmutables en el estudio CUB/Cars, incluidos v1 fijo y ambas cabezas entrenadas, y se retuvieron todos los resultados. Diferencias pequeñas no establecen superioridad estadística sin predicciones emparejadas. Los recuentos top-1 y la incertidumbre agrupada de CUB/Cars se recalcularon de forma independiente; las coincidencias exactas con imágenes TRAIN fueron cero.
+El autor advierte que son métricas y tareas distintas y no deben promediarse; todas las comparaciones son seguimientos retrospectivos. Las evaluaciones completas de FORB y SOP están terminadas. El archivo TRANSFER_RESULTS.json incluye todos los modelos congelados, recuentos e intervalos agrupados. Diferencias pequeñas no establecen superioridad estadística sin predicciones emparejadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; depende del backbone EVA/DINOv3 descargado, que requiere GPU CUDA según la model card.
-- GPU recomendadas: la carga pública de `AutoModel` se validó en NVIDIA H200; se requiere una GPU CUDA compatible con el backbone fijado.
-- GPU de consumo: no se especifica compatibilidad con RTX 4090 u otras GPU de consumo; el requisito es CUDA, pero el tamaño del backbone condiciona la viabilidad.
-- Opciones de despliegue: `transformers` con `AutoModel.from_pretrained(..., trust_remote_code=True)`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un extractor de características visual).
-- Latencia y throughput: no disponibles; la cabeza usa lotes internos de 512 filas en CPU FP32 y el ejemplo recomienda `batch_size=64` para la extracción.
+- GPU CUDA obligatoria: el codificador base fijado la requiere explícitamente.
+- VRAM estimada: no disponible en la información proporcionada; depende del backbone EVA/DINOv3 descargado aparte.
+- GPU recomendadas: el autor verificó la carga real del AutoModel en H200, incluyendo 64 comprobaciones de API con imágenes de TRAIN.
+- Cabe en GPU de consumo: no disponible; no se especifica el tamaño de los backbones base.
+- Opciones de despliegue: transformers con `trust_remote_code=True`, fijando `revision` y `code_revision` al mismo commit inmutable; el readout opera en CPU FP32 con lotes internos de 512 filas.
+- Latencia y throughput: no disponibles. Se advierte que diferencias de dispositivo y librería pueden afectar a los valores finales en coma flotante.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Presonance Generalist Vision Geometry v1 | 1.147.264 (cabeza) + backbones EVA/DINOv3 | No aplica | CUB200 0,86555; Cars 0,92252; NIGHTS 0,26783 | Research-only | Hugging Face, checkpoint de investigación |
-| Presonance Generalist Vision v1 (fijo) | No disponible | No aplica | NIGHTS NDCG@10 0,27075 | No disponible | Base del modelo actual |
-| Cabezas entrenadas del estudio CUB/Cars | No disponible | No aplica | Resultados retenidos en la auditoría | No disponible | No disponible |
+| presonance-generalist-vision-geometry-v1 | 1.147.264 (cabeza) + backbones EVA/DINOv3 | no aplica | CUB200 0,86555; Cars 0,92252; NIGHTS 0,26783 | solo investigación | Hugging Face (124 descargas, 1 like) |
+| presonance-generalist-vision-v1 (base fijo) | no disponible | no aplica | NIGHTS 0,27075 (referencia) | no disponible | Hugging Face (modelo base) |
+| Backbones EVA/DINOv3 originales | no disponible | no aplica | no disponible | términos upstream (NOTICE, DINOv3_LICENSE.md) | repos upstream fijados |
 
-No se dispone de datos de benchmarks de modelos externos comparables en la información proporcionada; la model card solo compara contra el v1 fijo del propio autor y referencias capturadas durante la auditoría.
+No se dispone de comparativas con otros modelos de retrieval de imagen en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia estrictamente de investigación (`presonance-generalist-research-only`); el uso comercial requiere revisar los términos de LICENSE y las condiciones upstream de NOTICE y DINOv3_LICENSE.md.
-- Registro oficial en MTEB pendiente; los resultados no constituyen un ranking público aceptado.
-- El modelo se entrenó con FER2013 y debe declararse como tal en cualquier evaluación que use FER2013.
-- Los resultados de CUB200 y Stanford Cars son seguimientos retrospectivos; no se ha establecido superioridad estadística frente a modelos externos sin predicciones emparejadas.
-- Los near-duplicates y el solapamiento con el preentrenamiento de los backbones quedan sin resolver; Stanford Cars comparte imágenes con una evaluación de clasificación anterior.
-- Los scores de recuperación de objetos no miden inteligencia emocional ni respuestas cerebrales individuales, según advierte la model card.
-- La identidad bit a bit entre dispositivos no está garantizada; diferencias de dispositivo y librería pueden alterar los valores finales en coma flotante.
-- No se distribuyen imágenes crudas de datasets, valoraciones ni registros cerebrales; solo los pesos pequeños de la cabeza y el código fuente.
-- No es un modelo generativo: no soporta texto, tool calling ni agentes; su uso está limitado a extracción de características visuales.
-- El repositorio pesa 0,0 GB porque los backbones se descargan desde upstream; la viabilidad depende de la disponibilidad y los términos de esos repositorios externos.
+- Licencia de solo investigación: los términos de código y pesos en LICENSE y los términos upstream en NOTICE y DINOv3_LICENSE.md restringen el uso comercial.
+- Registro oficial en MTEB pendiente: los resultados no constituyen un ranking público aceptado.
+- Rendimiento mixto: pierde frente a las referencias capturadas en Stanford Cars, NIGHTS, FORB y SOP; solo supera en CUB200.
+- Sesgos y solapamiento de datos: los near-duplicates y el solapamiento con el preentrenamiento de los backbones no están resueltos; Stanford Cars comparte imágenes con una evaluación de clasificación anterior.
+- Entrenado con FER2013: debe declararse en cualquier evaluación sobre ese dataset.
+- Riesgo de alucinación: no aplica en sentido generativo, pero los embeddings pueden producir recuperaciones erróneas en dominios alejados de los datos de entrenamiento.
+- Limitaciones de idioma: no aplica; el modelo no procesa texto.
+- Reproducibilidad: la identidad bit a bit entre dispositivos no está garantizada; es necesario fijar la revisión del commit y mantener el entorno numérico.
+- Advertencia explícita del autor: las puntuaciones de recuperación de objetos no miden inteligencia emocional ni respuestas cerebrales individuales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/saa938/presonance-generalist-vision-geometry-v1
 - Modelo base: https://huggingface.co/saa938/presonance-generalist-vision-v1
-- Licencia del modelo (LICENSE en el repositorio): https://huggingface.co/saa938/presonance-generalist-vision-geometry-v1/blob/main/LICENSE
-- Aviso de licencias upstream (NOTICE): https://huggingface.co/saa938/presonance-generalist-vision-geometry-v1/blob/main/NOTICE
-- Licencia DINOv3 (DINOv3_LICENSE.md): https://huggingface.co/saa938/presonance-generalist-vision-geometry-v1/blob/main/DINOv3_LICENSE.md
-- Receta de entrenamiento (TRAINING_RECIPE.json): https://huggingface.co/saa938/presonance-generalist-vision-geometry-v1/blob/main/TRAINING_RECIPE.json
-- Manifiesto de entrenamiento (TRAINING_MANIFEST.json): https://huggingface.co/saa938/presonance-generalist-vision-geometry-v1/blob/main/TRAINING_MANIFEST.json
-- Evidencias (EVIDENCE.json): https://huggingface.co/saa938/presonance-generalist-vision-geometry-v1/blob/main/EVIDENCE.json
+- Archivo de resultados de transferencia: TRANSFER_RESULTS.json (referenciado en la model card)
+- Receta de entrenamiento: TRAINING_RECIPE.json (referenciado en la model card)
+- Evidencias: EVIDENCE.json (referenciado en la model card)
+- Manifiesto de entrenamiento: TRAINING_MANIFEST.json (referenciado en la model card)
+- Licencia: LICENSE (en el repositorio)
+- Términos upstream: NOTICE y DINOv3_LICENSE.md (en el repositorio)

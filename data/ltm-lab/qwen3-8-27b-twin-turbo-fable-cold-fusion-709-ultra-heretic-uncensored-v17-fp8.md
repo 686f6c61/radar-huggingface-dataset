@@ -2,90 +2,95 @@
 
 ## Resumen
 
-Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored-v17-FP8 es un modelo multimodal de tipo image-text-to-text publicado por LTM-Lab. Se trata de una variante afinada y cuantizada en FP8 del checkpoint V16 del mismo autor, que a su vez se presenta como un derivado de la familia Qwen3.5. El modelo cuenta con 27.781.427.952 parametros totales (segun los pesos en safetensors) y un repositorio de 30,9 GB, lo que es coherente con un checkpoint almacenado en precision FP8.
+El modelo LTM-Lab/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored-v17-FP8 es un ajuste fino de la familia Qwen3.8, derivado a su vez del checkpoint v16 FP8 del mismo autor, que incorpora una arquitectura de memoria episódica denominada V17. Lo desarrolla LTM-Lab sobre los pesos TWIN TURBO de 64 capas de DavidAU, conservando la torre de visión, las plantillas de chat y la cabeza MTP del modelo original. Con 27.781.427.952 parámetros y un repositorio de 30,9 GB en formato FP8, está pensado para servir conversaciones con memoria persistente entre peticiones y reinicios del servidor.
 
-La propuesta diferencial del autor es la llamada "memoria episodica persistente" en formato FORMAT 8, junto con "procedimientos respaldados por evidencia" y prediccion temporal de eventos en tiempo de inferencia. El nombre comercial acumula etiquetas como TWIN-TURBO, Cold-Fusion o ULTRA-HERETIC, y el autor lo marca explicitamente como "uncensored", lo que anticipa un ajuste orientado a reducir rechazos. La model card es extremadamente escueta: no detalla datos de entrenamiento, composicion del dataset, idiomas ni resultados de evaluacion.
+La propuesta diferencial no es el ajuste de pesos, que permanece congelado respecto a la versión anterior, sino la capa de memoria: las capas de atención completa generan claves y valores que se almacenan como eventos junto con posiciones de token y factores de estado de las capas recurrentes. Cuando llega un prompt nuevo, sus consultas votan por eventos anteriores y el lector carga los tramos KV seleccionados en la atención, pudiendo incluso reinstaurar el estado recurrente de eventos recordados directamente.
 
-Es relevante ahora por dos motivos. Primero, por el pipeline declarado (image-text-to-text) combinado con memoria episodica, una combinacion poco frecuente en modelos abiertos de este tamano. Segundo, porque ilustra una tendencia creciente de checkpoints comunitarios construidos por apilamiento de fine-tunes sobre modelos base, con licencias permisivas (Apache 2.0) pero con documentacion tecnica muy limitada, lo que exige cautela antes de llevarlo a produccion.
+El modelo se distribuye con licencia Apache 2.0, soporte declarado para dieciséis idiomas (entre ellos el castellano) y un perfil de despliegue específico para SGLang en Docker con contexto de 262.144 tokens. Su relevancia actual reside en que ejemplifica una línea de trabajo poco habitual: memoria episódica direccionable y procedimientos reutilizables sobre un transformer denso con capas híbridas, en lugar de limitarse a ampliar la ventana de contexto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (tag `qwen3_5`), con codigo personalizado (`custom_code`) y soporte declarado de memoria episodica persistente FORMAT 8 |
+| Arquitectura | Transformer denso de 64 capas con atención completa e híbrida (capas recurrentes tipo SSM/Mamba), cabeza MTP y memoria episódica V17 (Qwen3_5V17ForConditionalGeneration) |
 | Parametros totales | 27.781.427.952 |
-| Parametros activos | no disponible (no se declara configuracion MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (checkpoint publicado en FP8); no se documentan otras variantes |
-| Idiomas soportados | no disponible |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 262.144 tokens (configuración de servicio SGLang) |
+| Tipos de cuantizacion | FP8 E4M3 con una escala inversa BF16 por bloque de 128x128 en las proyecciones principales; embeddings, cabeza de salida y torre de visión en precisión original; existe edición BF16 separada |
+| Idiomas soportados | ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (incluye model-mtp-restored.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se distribuye como un transformer multimodal cargado mediante `AutoModelForImageTextToText` con `trust_remote_code=True`, lo que implica que parte de la implementacion viaja en el repositorio como codigo Python personalizado y no como clases nativas de transformers. La etiqueta `qwen3_5` sugiere una base de la familia Qwen3.5, aunque el autor no publica la configuracion de capas, dimensiones ocultas, numero de cabezas ni el mecanismo de atencion empleado. Tampoco se especifica si hay componentes de mezcla de expertos: los 27,78 mil millones de parametros totales y el tamano del repositorio en FP8 son compatibles con un modelo denso, pero no se confirma.
+El modelo parte de los pesos TWIN TURBO de DavidAU, un transformer de 64 capas en el que conviven capas de atención completa y capas recurrentes con estado. La conversión a V17 no reentrena los pesos: añade un módulo de memoria episódica registrado en config.json mediante qwen_dense_v17_memory_config y dos archivos de código remoto (configuration_qwen_dense_v17.py y modeling_qwen_dense_v17.py). Dieciséis capas de atención completa son las que suministran las claves y valores que alimentan el almacén episódico, mientras que las capas recurrentes aportan factores de estado que también pueden recuperarse.
 
-El elemento arquitectonico que el autor destaca es el soporte de "memoria episodica persistente FORMAT 8", junto con "procedimientos respaldados por evidencia" y "prediccion temporal de eventos" en inferencia. No se aporta ninguna especificacion tecnica sobre como se implementa esa memoria (si es un buffer externo, atencion con cache extendida, tokens especiales o un modulo adicional), ni sobre su coste en contexto o memoria. Respecto al entrenamiento, la model card no indica numero de tokens, composicion del dataset, uso de RLHF/DPO, ni fases de alineacion. La unica informacion verificable es la genealogia: V17 reutiliza pesos, tokenizer y recursos del checkpoint V16, que a su vez figura como modelo base cuantizado.
+El entrenamiento original del que deriva la familia incluye ajuste fino multi-etapa con las técnicas que el autor etiqueta como Cold Fusion, GAIN Training y Multi-stage tuning, sobre los datasets DavidAU/Polar-STRICT-Datasets, DavidAU/F451-STRICT-Datasets y DavidAU/THE-DECKARD-Datasets, con soporte de Unsloth. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición detallada del dataset. La innovación técnica destacable es el mecanismo de memoria: los eventos se almacenan con posiciones de token y estado recurrente, las consultas votan por eventos previos, el lector carga tramos KV en la atención y el llamante puede direccionar un evento por su ID. Durante el reposo del servicio, el modelo congelado reproduce observaciones nuevas y contrasta ejemplos antiguos potencialmente confundibles, registrando los pasajes que sustentan una relación o corrección. Además se soportan procedimientos reutilizables (cadenas confirmadas que requieren un ejemplo positivo independiente y un control negativo antes de activarse) y pronósticos temporales con cuantiles de espera restante.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, segun el tag `conversational`.
-- Procesamiento conjunto de imagen y texto (pipeline `image-text-to-text`), es decir, entrada visual con salida textual.
-- Memoria episodica persistente declarada en formato FORMAT 8, orientada a retener informacion entre interacciones.
-- "Procedimientos respaldados por evidencia": el autor sugiere que el modelo puede vincular respuestas a evidencia, aunque no se documenta el mecanismo.
-- Prediccion temporal de eventos en tiempo de inferencia, segun la model card.
-- Ajuste "uncensored": se espera una tasa de rechazo reducida ante peticiones sensibles, si bien no se cuantifica.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponibles de forma explicita; la memoria episodica podria habilitarlas, pero no se documenta.
-- Capacidades multilingues: no disponibles.
-- Modo "thinking", audio u otras modalidades: no disponibles.
+- Generación de texto conversacional multi-turno con memoria episódica persistente entre peticiones y reinicios del servicio.
+- Procesamiento image-text-to-text: conserva la torre de visión del checkpoint de origen.
+- Razonamiento con modo thinking, con parser de razonamiento qwen3-thinking en SGLang.
+- Tool calling y function calling, con parser qwen3_coder.
+- Memoria episódica direccionable: recuperación de observaciones por ID, distinción entre ocurrencias con texto idéntico y recuperación tras correcciones.
+- Procedimientos reutilizables con validación positiva y control negativo.
+- Pronóstico temporal sobre observaciones con marca de tiempo (probabilidades de siguiente estado y cuantiles de espera restante).
+- Decodificación especulativa EAGLE integrada en el perfil de servicio.
+- Capacidades multilingües en dieciséis idiomas, incluido el castellano.
+- Ajuste orientado a uso sin restricciones de contenido (etiqueta uncensored y heretic).
 
 ## Casos de uso
 
-- Asistentes con memoria de sesion prolongada: el modelo declara memoria episodica persistente, lo que permitiria mantener el hilo de conversaciones largas entre sesiones sin reenviar todo el historial; util en asistentes personales o de soporte interno.
-- Analisis de documentos con imagenes: al ser image-text-to-text, puede recibir capturas, diagramas o fotografias junto a instrucciones textuales y devolver descripciones o extracciones; adecuado para digitalizacion de formularios y revision de capturas de pantalla.
-- Prototipado de agentes con historial: la combinacion de memoria episodica y codigo personalizado permite experimentar con agentes que recuerdan acciones previas, aunque requeriria validacion propia del comportamiento real.
-- Generacion de contenido sin filtros estrictos: el ajuste "uncensored" lo hace atractivo para entornos de investigacion creativa o redaccion donde los rechazos del modelo base resultan obstructivos, siempre con supervision humana.
-- Prediccion y seguimiento de eventos: la funcion declarada de "event-time forecasting" podria aplicarse a resumenes cronologicos o alertas basadas en series de eventos descritos en texto.
-- Investigacion sobre memoria en LLM: sirve como objeto de estudio para comparar mecanismos de memoria episodica frente a modelos con contexto largo convencional.
-- Despliegue en infraestructura con FP8: al publicarse ya cuantizado en FP8, encaja en servidores con aceleradores que soportan FP8 nativo (H100, H200, L40S) para reducir huella de memoria frente a BF16.
+- Atención al cliente con memoria entre sesiones: el almacén episódico permite recuperar una corrección previa del cliente aunque el servidor se haya reiniciado, algo que una ventana de contexto convencional no cubre por sí sola.
+- Asistentes de mantenimiento industrial: una cadena confirmada como equipo → pieza de repuesto → ubicación en almacén puede registrarse como procedimiento reutilizable y aplicarse a un nuevo sujeto tras superar el ejemplo positivo y el control negativo.
+- Análisis de documentación con imágenes: al conservar la torre de visión y la pipeline image-text-to-text, sirve para extraer y relacionar información de capturas, planos o fichas escaneadas junto con texto.
+- Sistemas de seguimiento de incidencias con marcas temporales: los pronósticos de siguiente estado y espera restante permiten estimar cuándo se resolverá un caso a partir de observaciones fechadas.
+- Agentes multi-paso con tool calling: el parser qwen3_coder y la decodificación especulativa EAGLE encajan en pipelines de agentes que encadenan llamadas a funciones con latencia controlada.
+- Asistencia multilingüe en producción: con dieciséis idiomas declarados, puede desplegarse como servicio único para soporte en castellano, francés, alemán, portugués, árabe, chino, japonés y coreano, entre otros.
+- Investigación sobre memoria en LLM: la separación entre pesos congelados y capa de memoria episódica facilita experimentar con recuperación KV y estado recurrente sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 27,78 mil millones de parametros en FP8 (1 byte por parametro), los pesos ocupan aproximadamente 27,8 GB; a ello hay que sumar cache KV y overhead del runtime, por lo que conviene prever 32-40 GB para contexto moderado. En BF16 serian unos 55,6 GB solo de pesos.
-- GPU recomendadas: H100 80 GB, H200, L40S 48 GB o A100 80 GB para FP8 nativo; A100 40 GB queda muy justo y A100 80 GB en BF16 es viable.
-- GPU de consumo: una RTX 4090 de 24 GB no puede alojar los pesos FP8 completos en una sola tarjeta; seria necesario reparto en varias GPU o cuantizacion adicional a 4-6 bits, que el autor no publica.
-- Opciones de despliegue: transformers con `trust_remote_code=True` es la via documentada; vLLM, TGI, llama.cpp u Ollama no estan confirmados y el codigo personalizado puede impedir su uso directo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el checkpoint FP8 ocupa 30,9 GB en disco, por lo que la inferencia requiere al menos una GPU con más de 32 GB de memoria para pesos, más espacio para caché KV en FP8 E4M3 y caché Mamba.
+- GPU recomendadas: el perfil documentado es de una sola GPU; encajan A100 80 GB, H100 80 GB y tarjetas profesionales de 48 GB o más. En consumer, una RTX 4090 de 24 GB no es suficiente para el checkpoint FP8 completo.
+- Cabe en consumer GPU: no con este checkpoint; sería necesario recurrir a cuantizaciones adicionales no publicadas en la información disponible.
+- Despliegue: SGLang mediante la imagen Docker lovewin10/sglang-v17 (nightly-dev-cu13-20260924-ffac53d7-v17), con backend de atención flashinfer, backend de atención lineal triton, mamba-ssm-dtype float32, kv-cache-dtype fp8_e4m3, mem-fraction-static 0.78, max-running-requests 8, max-prefill-tokens 32768 y max-mamba-cache-size 16. También es compatible con transformers y trust-remote-code.
+- Latencia y throughput: no disponibles; la model card solo indica que las mediciones citadas provienen de la tarjeta anterior de TWIN TURBO y no aporta cifras en esta versión.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-...-v17-FP8 (este) | 27,78 B | no disponible | imagen-texto | Apache 2.0 | Hugging Face, transformers con codigo remoto |
-| Qwen3.5 (base de referencia) | no disponible | no disponible | texto (segun familia) | no disponible | Hugging Face |
-| Checkpoint V16 del mismo autor | no disponible | no disponible | imagen-texto | Apache 2.0 | Hugging Face |
+| LTM-Lab/Qwen3.8-27B-TWIN-TURBO-...-v17-FP8 | 27,8 B | 262.144 | Apache 2.0 | Hugging Face, 128 descargas | Memoria episódica V17, FP8, visión, MTP |
+| LTM-Lab/Qwen3.8-27B-TWIN-TURBO-...-v17 (BF16) | 27,8 B | no disponible | Apache 2.0 | Hugging Face | Misma arquitectura en precisión BF16 |
+| LTM-Lab/Qwen3.8-27B-TWIN-TURBO-...-v16-FP8 | 27,8 B | no disponible | Apache 2.0 | Hugging Face | Checkpoint de origen, sin capa de memoria V17 |
+| DavidAU/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored | no disponible | no disponible | no disponible | Hugging Face | Pesos TWIN TURBO originales de 64 capas |
 
-No se dispone de datos de rendimiento ni de contexto de los modelos comparables en la informacion proporcionada, por lo que la comparacion cuantitativa no es posible.
+No se dispone de datos de benchmarks que permitan comparar rendimiento entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Documentacion tecnica minima: no hay datos de entrenamiento, contexto, idiomas ni evaluaciones, lo que impide estimar su calidad real.
-- Requiere `trust_remote_code=True`: se ejecuta codigo Python del autor, con el riesgo de seguridad que ello implica en entornos de produccion.
-- Etiqueta "uncensored": puede generar contenido inapropiado o danino; necesita filtros y supervision propios.
-- Riesgo de alucinacion: sin benchmarks ni evaluaciones publicadas, no hay evidencia de fiabilidad factual.
-- Memoria episodica sin especificar: el mecanismo FORMAT 8 no esta documentado; su comportamiento, coste y persistencia son inciertos.
-- Idiomas no declarados: no se puede asumir buen rendimiento en castellano.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base y los checkpoints intermedios pueden arrastrar condiciones adicionales no verificadas aqui.
-- Cero descargas y cero likes en el momento del analisis: ausencia de validacion por la comunidad.
-- El nombre del modelo agrupa etiquetas promocionales sin respaldo tecnico publicado; conviene tratar las capacidades declaradas como hipotesis a validar.
+- El modelo está etiquetado como uncensored y heretic: cabe esperar una reducción de los rechazos ante contenido sensible, con el riesgo asociado en producción.
+- Riesgo de alucinación no cuantificado; no hay benchmarks publicados que permitan estimarlo.
+- La memoria episódica persiste en un volumen Docker (twin-turbo-27b-fp8-v17-memory); su gestión, retención y borrado son responsabilidad del operador.
+- El perfil de servicio está muy acoplado a una imagen SGLang concreta y a código remoto (trust-remote-code), lo que implica revisar configuration_qwen_dense_v17.py y modeling_qwen_dense_v17.py antes de desplegar.
+- La licencia Apache 2.0 permite uso comercial, pero el origen de los datos de ajuste fino y las etiquetas de contenido sin censura deben evaluarse conforme a la política de cada organización.
+- El contexto de 262.144 tokens es una configuración de servicio, no un valor verificado de ventana efectiva; el consumo de memoria crece con la caché KV y la caché Mamba.
+- El modelo tiene 128 descargas y 0 likes en el momento de la ficha, con una comunidad muy reducida y sin validación externa conocida.
+- No se especifican los tokens de entrenamiento ni la composición del dataset, lo que dificulta evaluar coberturas y sesgos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/LTM-Lab/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored-v17-FP8
-- Checkpoint base V16: https://huggingface.co/LTM-Lab/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored-v16-FP8
-- Arbol de ficheros del checkpoint V16 referenciado: https://huggingface.co/LTM-Lab/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored-v16-FP8/tree/8ef01aba95033586108609cd7f978b634a4670fa
+- Modelo en Hugging Face: https://huggingface.co/LTM-Lab/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored-v17-FP8
+- Edición BF16 v17: https://huggingface.co/LTM-Lab/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored-v17
+- Checkpoint de origen v16 FP8 (revisión fijada): https://huggingface.co/LTM-Lab/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored-v16-FP8/tree/8ef01aba95033586108609cd7f978b634a4670fa
+- Pesos TWIN TURBO originales: https://huggingface.co/DavidAU/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored
+- Imagen SGLang V17: https://hub.docker.com/r/lovewin10/sglang-v17
+- Dataset Polar-STRICT: https://huggingface.co/datasets/DavidAU/Polar-STRICT-Datasets
+- Dataset F451-STRICT: https://huggingface.co/datasets/DavidAU/F451-STRICT-Datasets
+- Dataset THE-DECKARD: https://huggingface.co/datasets/DavidAU/THE-DECKARD-Datasets

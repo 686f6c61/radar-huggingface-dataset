@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 144,
+  "downloads_30d": 149,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -49,11 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Cancel or pause your YouTube TV membership - Google Help",
-      "url": "https://support.google.com/youtubetv/answer/7129668?hl=en&co=GENIE.Platform%3DDesktop",
-      "snippet": "Cancel or pause your YouTube TV membership You can cancel or pause your YouTube TV membership at any time. When you …"
-    }
-  ]
+  "sources": []
 }

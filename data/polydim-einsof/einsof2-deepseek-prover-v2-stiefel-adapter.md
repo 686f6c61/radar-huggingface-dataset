@@ -2,87 +2,100 @@
 
 ## Resumen
 
-Einsof2-deepseek-prover-v2-stiefel-adapter es un adaptador LoRA (Low-Rank Adaptation) publicado por el usuario Polydim-Einsof sobre el modelo base deepseek-ai/DeepSeek-Prover-V2-7B. Se trata, por tanto, de un conjunto de pesos incrementales (no de un modelo completo) entrenado mediante Supervised Fine-Tuning (SFT) con la libreria TRL y empaquetado en formato PEFT. El repositorio ocupa aproximadamente 0,1 GB, lo que es coherente con un adaptador de bajo rango y no con un modelo de 7.000 millones de parametros completos.
+El adaptador `einsof2-deepseek-prover-v2-stiefel-adapter` es un ajuste fino mediante QLoRA (PEFT LoRA, rango 16, alpha 32) sobre el modelo `deepseek-ai/DeepSeek-Prover-V2-7B`, un transformer de 7 mil millones de parametros especializado en demostracion formal de teoremas. Lo desarrolla el colectivo Polydim-Einsof y se publica bajo una licencia de tipo "other" no detallada en la model card. Su singularidad no reside en el dataset de ajuste, sino en el procedimiento de entrenamiento: los tensores del adaptador se almacenan y proyectan en `torch.float32` aplicando una retraccion polar de Stiefel de orden 4 en precision FP64, con el objetivo declarado de eliminar el ruido de redondeo propio de `bfloat16`.
 
-El modelo base, DeepSeek-Prover-V2-7B, es un modelo especializado en demostracion formal de teoremas (theorem proving) desarrollado por DeepSeek, orientado a la generacion de pruebas en asistentes de demostracion como Lean 4. El adaptador hereda esa orientacion y anade un ajuste fino adicional del que no se documenta la naturaleza exacta: la model card es una plantilla generica sin rellenar, sin descripcion de datos de entrenamiento, hiperparametros ni objetivos.
+El adaptador incorpora ademas un paquete de codigo Python (`qlora_2027_core/`) con utilidades de geometria riemanniana (retraccion polar, decaimiento de peso riemanniano), un proyector de impedancia Procrustes, un hook de activacion para preservar la plantilla de chat nativa y un procesador de logits que aplica `-inf`. Sobre esto se superpone un mecanismo propietario denominado "CAG Truth Gate", un token especial `<|cag_truth|>` (id 151667) que actua como sello criptografico BLAKE2s indexado en PostgreSQL 16, y un protocolo de intercambio de tensores ("Helena de Troya") que codifica matrices de dimension D >= 4096 en imagenes PNG o Base64 cuantizado a 4 bits.
 
-La relevancia de esta ficha es limitada y fundamentalmente descriptiva: el repositorio no presenta descargas ni interacciones, no declara licencia, no especifica idiomas y no aporta evaluacion alguna. Cualquier evaluacion practica debe hacerse contra el modelo base, cuyo comportamiento y limitaciones estan mucho mejor documentados por su autor original.
+Es relevante ahora por dos motivos: por un lado, demuestra una linea de investigacion poco habitual que aplica geometria diferencial (variedad de Stiefel, retracciones polares) al ajuste fino de LoRAs; por otro, su model card mezcla terminologia tecnica verificable con afirmaciones no estandar ni auditables (intercambio tensorial via PNG, sellos criptograficos en base de datos, invariantes de cache activo), lo que exige una lectura critica antes de cualquier uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer del modelo base DeepSeek-Prover-V2-7B |
-| Parametros totales | No disponible para el adaptador; el modelo base declara 7B en su denominacion |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada para el adaptador; heredada del modelo base, no documentada aqui |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base y del runtime) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Transformer (modelo base DeepSeek-Prover-V2-7B) + adaptador PEFT LoRA |
+| Parametros totales | 7B en el modelo base; adaptador LoRA con 420 tensores entrenables (210 factores `lora_B`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base) |
+| Tipos de cuantizacion | Adaptador almacenado en `torch.float32`; el modelo base puede cargarse en `float16` o `bfloat16` segun el ejemplo de uso |
+| Idiomas soportados | no disponible |
+| Licencia | other (sin detalle de terminos en la model card) |
+| Formato de pesos | safetensors (adaptador PEFT) + paquete Python `qlora_2027_core/` |
+| Rango LoRA / alpha | 16 / 32 |
+| Dtype del adaptador | `torch.float32` (100% de los tensores) |
+| Defecto de isometria Stiefel (FP32) | 1.43e-08 (cota declarada <= 1.0e-5) |
+| Defecto de proyeccion polar Horner (FP64) | 6.66e-16 (cota declarada <= 1.0e-15) |
+| Deriva de energia de Frobenius | < 0.01% |
+| Token especial | `<|cag_truth|>` (token_id 151667) |
+| Tamano del repositorio | 0.3 GB |
+| Descargas | 139 |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA entrenado con SFT mediante la libreria TRL, segun las etiquetas del repositorio. La libreria declarada es PEFT en version 0.21.3. No se especifican el rango (r), el alpha, los modulos objetivo ni el numero de pasos de entrenamiento. El nombre del adaptador incluye el termino "stiefel", que en la literatura de optimizacion hace referencia a la variedad de Stiefel (matrices de columnas ortonormales); es plausible que el autor haya empleado una parametrizacion u optimizador sobre dicha variedad, pero la model card no lo confirma ni aporta referencia alguna al respecto, por lo que debe tratarse como una conjetura no verificada.
+El adaptador se construye sobre `DeepSeek-Prover-V2-7B`, un transformer decoder-only de 7B parametros orientado a la generacion de pruebas formales (Lean 4). El ajuste es un LoRA clasico (rango 16, alpha 32) con 420 tensores entrenables, de los cuales 210 corresponden a factores `lora_B`. La innovacion declarada esta en el tratamiento numerico: todos los tensores del adaptador se mantienen en `float32` y las actualizaciones se proyectan sobre la variedad de Stiefel mediante una retraccion polar de orden 4 evaluada en FP64 (esquema de Horner). La model card reporta cotas de defecto de isometria de 1.43e-08 en FP32 y 6.66e-16 en FP64, y una deriva de la energia de Frobenius inferior al 0.01%, preservando la magnitud `s = ||B||_F / sqrt(r)`.
 
-No hay informacion sobre el dataset de entrenamiento, la composicion de datos, el numero de tokens vistos, el regimen de precision (fp16, bf16, fp8) ni si se aplicaron tecnicas de preferencia como RLHF o DPO. Tampoco se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, modos de razonamiento extendido) mas alla de las que pueda aportar el modelo base DeepSeek-Prover-V2-7B, cuyas caracteristicas no se detallan en la informacion proporcionada.
+El paquete integrado `qlora_2027_core/` incluye cuatro componentes: `core/stiefel_riemannian.py` (retraccion polar de orden 4 y un "Theorem 32 Riemannian Weight Decay"), `core/procrustes_splice.py` (proyector de impedancia Procrustes y empalme L-2 por capa), `core/cag_activation_hook.py` (preservacion de la plantilla de chat nativa y procesador de logits con `-inf`) y `training/einsof_qlora_2027_trainer.py` (trainer compatible con Turing sm_75). No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF o DPO. Tampoco se detalla el proceso de generacion del token `<|cag_truth|>` ni como se valido su incorporacion al vocabulario del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun el pipeline declarado (text-generation, conversational).
-- Especializacion heredada en demostracion formal de teoremas, derivada del modelo base DeepSeek-Prover-V2-7B.
-- Ajuste fino adicional mediante SFT, cuya finalidad concreta no esta documentada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales (vision, audio, thinking mode): no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento formal: hereda del modelo base la capacidad de generar demostraciones en Lean 4 y razonamiento matematico paso a paso.
+- Demostracion interactiva de teoremas: el modelo base esta disenado para producir pruebas verificables por un comprobador formal.
+- Tool calling / function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente; el modelo base soporta cadenas de razonamiento largas.
+- Capacidades multilingues: no disponibles.
+- Modo "thinking" o razonamiento extendido: no documentado en la model card del adaptador.
+- Mecanismo CAG Truth Gate: emision del token `<|cag_truth|>` como sello de verificacion, segun la model card.
+- Intercambio tensorial "Helena Carrier": codificacion de matrices D >= 4096 en PNG (128x64, ~258 tokens) o Base64 4-bit (~683 tokens), con fidelidad isometrica declarada `||W^T W - I||_F <= 1.7e-16`.
+- Invariante de cache activo: bajo prompt caching caliente, restringe el intercambio a punteros tensoriales en la variedad de Stiefel, prohibiendo serializacion en texto 1D.
 
 ## Casos de uso
 
-- Investigacion en demostracion formal: el adaptador puede cargarse sobre DeepSeek-Prover-V2-7B para experimentar con variantes de ajuste fino orientadas a la generacion de pruebas en Lean 4, comparando el comportamiento frente al modelo base sin adaptador.
-- Reproducibilidad de experimentos de PEFT: al ser un adaptador ligero (0,1 GB), permite a un equipo replicar el pipeline de carga con transformers y PEFT y verificar la integracion sin necesidad de redistribuir los pesos completos del modelo base.
-- Fine-tuning incremental en dominios acotados: sirve como ejemplo de flujo SFT con TRL para equipos que quieran adaptar un modelo de 7B a un corpus propio de enunciados y pruebas formales.
-- Evaluacion comparativa de adaptadores: util para medir si un ajuste LoRA sobre un prover especializado degrada o mejora la tasa de compilacion de pruebas en Lean, siempre que se disponga de un conjunto de validacion propio.
-- Docencia y formacion tecnica: adecuado como caso practico de como se publica y se consume un adaptador PEFT en el ecosistema Hugging Face, dado su tamano reducido y su estructura estandar.
-- Prototipado interno de asistentes de matematicas formales: puede integrarse en un entorno de pruebas para generar borradores de demostraciones que luego se validen manualmente o con un verificador externo.
+- Generacion de pruebas formales en Lean 4: el adaptador se aplica sobre un modelo especializado en demostracion, por lo que puede emplearse para producir borradores de teoremas y tácticas que luego se validan con un comprobador Lean. Adecuado por la herencia directa de DeepSeek-Prover-V2.
+- Investigacion en geometria riemanniana aplicada al deep learning: el paquete `qlora_2027_core/` permite reproducir la retraccion polar de Stiefel y el decaimiento de peso riemanniano en otros adaptadores, sirviendo como banco de pruebas para metodos de optimizacion sobre variedades.
+- Auditoria de estabilidad numerica en adaptadores LoRA: los invariantes reportados (defecto de isometria, deriva de Frobenius) permiten comparar el comportamiento de un LoRA en FP32 frente a uno en bfloat16 en tareas de demostracion.
+- Experimentos de verificacion criptografica de respuestas: el token `<|cag_truth|>` y el sello BLAKE2s indexado en PostgreSQL 16 pueden usarse en prototipos de trazabilidad de inferencias, siempre que se valide el mecanismo de forma independiente.
+- Entrenamiento en GPUs consumer con arquitectura Turing (sm_75): el trainer incluido declara compatibilidad con sm_75, lo que permite reproducir el ajuste en tarjetas como la RTX 2080 Ti o la T4 sin requerir Ampere o superior.
+- Prototipos de intercambio de pesos entre nodos: el esquema "Helena Carrier" (PNG o Base64 4-bit) puede explorarse como canal alternativo de transmision de tensores en entornos con restricciones de formato, aunque requiere validacion propia.
+- Evaluacion comparativa de adaptadores especializados en matematicas: util como punto de comparacion frente a LoRAs convencionales sobre el mismo modelo base para medir el impacto del tratamiento numerico en FP32.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta invariantes numericos internos del adaptador (defecto de isometria, defecto de proyeccion polar, deriva de Frobenius), no metricas de calidad como MMLU, HumanEval, GSM8K o MiniF2F.
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa aproximadamente 0,1 GB en disco, por lo que su almacenamiento es trivial.
-- La VRAM necesaria la determina el modelo base DeepSeek-Prover-V2-7B, no el adaptador. Como referencia orientativa para un transformer de 7B: en fp16 se requieren del orden de 14-16 GB solo para pesos, mas cache KV y activaciones; en cuantizacion de 8 bits, alrededor de 7-8 GB; en 4 bits, alrededor de 4-5 GB. Estas cifras son estimaciones genericas para modelos de 7B y no datos publicados para este modelo concreto.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Para un 7B en fp16 son habituales A100 40 GB, H100 o RTX 4090 (24 GB); para cuantizacion 4 bits, GPUs consumer de 8-12 GB podrian ser suficientes, sujeto a verificacion empirica.
-- Opciones de despliegue: carga mediante transformers y PEFT (merge o carga directa del adaptador). El despliegue con vLLM, llama.cpp, Ollama o TGI requeriria fusionar el adaptador con el modelo base y convertir a los formatos correspondientes; no se documenta compatibilidad especifica.
+- VRAM estimada para inferencia: el modelo base de 7B en `float16` requiere aproximadamente 14-16 GB de VRAM; en cuantizacion 4-bit (GGUF/AWQ) puede reducirse a 4-6 GB. El adaptador en `float32` anade un sobrecoste minimo (repo de 0.3 GB).
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para inferencia en FP16 sin cuantizar. El trainer incluido declara compatibilidad con Turing sm_75 (T4, RTX 2080 Ti) para el ajuste.
+- Cabe en GPU consumer: si, en RTX 3090/4090 (24 GB) con el modelo base en FP16, y en GPUs de 8-12 GB si se cuantiza el base a 4-bit.
+- Opciones de despliegue: `transformers` + `peft` (flujo documentado en la model card), vLLM y TGI no estan documentados para este adaptador; llama.cpp/Ollama requeririan fusionar el adaptador con el base y convertir a GGUF, paso no descrito.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Notas |
 |---|---|---|---|---|---|
-| Einsof2-deepseek-prover-v2-stiefel-adapter | Adaptador LoRA sobre 7B | No disponible | Prover formal (heredada) | No disponible | Hugging Face, 0 descargas |
-| deepseek-ai/DeepSeek-Prover-V2-7B (modelo base) | 7B | No disponible en esta informacion | Prover formal | No disponible en esta informacion | Hugging Face, modelo oficial de DeepSeek |
-| Adaptadores LoRA genericos sobre modelos de 7B | Variable | Heredado del base | Generico | Segun autor | Amplia disponibilidad en Hugging Face |
+| einsof2-deepseek-prover-v2-stiefel-adapter | 7B (base) + LoRA r16 | no disponible | Adaptador PEFT sobre Prover-V2-7B | other | Tratamiento FP32 + retraccion de Stiefel; sin benchmarks publicados |
+| deepseek-ai/DeepSeek-Prover-V2-7B | 7B | no disponible en esta ficha | Modelo base completo | no disponible en esta ficha | Referencia directa; el adaptador se aplica sobre el |
+| Adaptadores LoRA convencionales sobre Prover-V2-7B | 7B (base) + LoRA | heredado del base | PEFT LoRA estandar | variable | Entrenamiento en bfloat16 sin proyeccion geometrica |
+| deepseek-ai/DeepSeek-Prover-V2-671B | 671B (MoE) | no disponible en esta ficha | Modelo grande de la misma familia | no disponible en esta ficha | Version de mayor escala para demostracion formal |
 
-La comparativa se limita al modelo base y a la categoria generica de adaptadores LoRA, ya que no se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas concretas en la informacion proporcionada.
+La comparacion con alternativas de la misma categoria (adaptadores LoRA para demostracion formal) es limitada porque no se han publicado metricas de calidad en la informacion disponible. La comparacion con el modelo base es la mas directa: el adaptador no modifica el tamano ni el contexto del base, solo anade una correccion geometrica sobre los pesos del LoRA.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: todos los campos sustantivos (desarrollador, tipo de modelo, datos de entrenamiento, hiperparametros, evaluacion, impacto ambiental) figuran como "More Information Needed".
-- Ausencia de licencia declarada: no puede asumirse permiso para uso comercial ni para redistribucion; es imprescindible contactar con el autor o consultar la licencia del modelo base antes de cualquier uso en produccion.
-- Sin idiomas declarados: no hay garantia de comportamiento en castellano ni en ningun otro idioma distinto del que herede del modelo base.
-- Sin benchmarks ni evaluacion: no existe evidencia publicada de que el adaptador mejore al modelo base; podria degradarlo.
-- Riesgo de alucinacion: inherente a los modelos generativos y especialmente relevante en demostracion formal, donde una prueba sintacticamente plausible puede ser logicamente incorrecta; se requiere verificacion con un comprobador de pruebas (Lean 4 u otro).
-- Sesgos: no documentados por el autor; se heredan los del modelo base y los del corpus de ajuste, desconocido.
-- Cero descargas y cero interacciones: no hay senal de uso ni de validacion por parte de la comunidad.
-- El termino "stiefel" en el nombre sugiere una tecnica de optimizacion concreta, pero no esta documentada; no debe asumirse ningun comportamiento especifico derivado de ello.
-- Fecha de creacion futura en los metadatos (2026-11-18): conviene verificar la integridad y procedencia del repositorio antes de confiar en el.
+- Ausencia total de benchmarks: no hay evidencia publicada de mejora en tareas de demostracion formal frente al modelo base o a un LoRA convencional.
+- Terminologia no estandar: conceptos como "CAG Truth Gate", "Helena de Troya", "invariante de cache activo" o "sello BLAKE2s en PostgreSQL 16" no corresponden a mecanismos reconocidos en la literatura; deben tratarse como afirmaciones del autor no auditadas.
+- Licencia "other" sin terminos detallados: no se especifican condiciones de uso comercial, redistribucion ni atribucion; es imprescindible contactar con el autor antes de un uso en produccion.
+- Idiomas no declarados: se desconoce si el adaptador conserva el multilingueismo del base o si el ajuste lo ha restringido.
+- Riesgo de alucinacion: inherente a los modelos generativos; en demostracion formal, una prueba generada debe validarse siempre con un comprobador Lean antes de aceptarse.
+- Dependencia del paquete `qlora_2027_core/`: el adaptador incluye codigo Python propietario que debe auditarse antes de ejecutarlo, especialmente el hook de activacion y el procesador de logits con `-inf`, que pueden alterar el comportamiento del modelo de forma no evidente.
+- Compatibilidad limitada: el flujo documentado usa `transformers` + `peft`; no hay soporte confirmado para vLLM, TGI, llama.cpp u Ollama sin pasos adicionales de fusion y conversion.
+- Fecha de creacion y nomenclatura ("2027.4.0") no verificables: la model card emplea una version que no se corresponde con la fecha de publicacion del repositorio, lo que anade incertidumbre sobre el proceso real de entrenamiento.
+- Sin datos de sesgos: no se ha publicado informacion sobre sesgos demograficos, linguisticos o de dominio.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/Polydim-Einsof/einsof2-deepseek-prover-v2-stiefel-adapter
+- Repositorio Hugging Face: https://huggingface.co/Polydim-Einsof/einsof2-deepseek-prover-v2-stiefel-adapter
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-Prover-V2-7B
-- Referencia citada en la model card (Lacoste et al., 2019, sobre impacto ambiental): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ML citada: https://mlco2.github.io/impact#compute
+- Paper de DeepSeek-Prover-V2: no disponible en la informacion proporcionada
+- Blog o demo del autor: no disponible en la informacion proporcionada
+- Repositorio del paquete `qlora_2027_core/`: incluido dentro del propio repositorio de Hugging Face

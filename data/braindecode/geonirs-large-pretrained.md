@@ -2,96 +2,88 @@
 
 ## Resumen
 
-GeoNIRS-Large es un codificador (*encoder*) preentrenado para señales de espectroscopia funcional del infrarrojo cercano (fNIRS), desarrollado por Zongsheng Li y colaboradores (Grupo de Quanying Liu) y publicado en arXiv con el identificador 2610.17845 en 2026. El modelo se distribuye a través de la librería Braindecode como `braindecode.models.GeoNIRS` y estos pesos corresponden únicamente al codificador del checkpoint original `geonirs_large.pt`, sin las cabeceras de decodificación usadas durante el preentrenamiento.
+GeoNIRS-Large es un codificador (*encoder*) preentrenado para señales de espectroscopía funcional del infrarrojo cercano (fNIRS), publicado por el grupo de investigación de Quanying Liu (Li et al., 2026) y redistribuido en Hugging Face por el proyecto braindecode. Se trata de un modelo fundacional específico de modalidad: no procesa texto ni imágenes, sino series temporales de concentración de hemoglobina oxigenada (HbO) y desoxigenada (HbR) medidas en el cuero cabelludo. Resuelve el problema de la escasez de datos etiquetados en neuroimagen funcional, ofreciendo una representación preentrenada que se puede afinar o sondear linealmente para tareas downstream como decodificación de estados cognitivos o clasificación de patologías.
 
-El problema que aborda es la falta de representaciones generalizables para fNIRS, una modalidad de neuroimagen heterogénea en montajes, canales y geometría de sensores. GeoNIRS introduce un preentrenamiento "consciente de la geometría" (*geometry-aware*) que incorpora las posiciones de fuentes y detectores, permitiendo transferir conocimiento entre 22 conjuntos de datos distintos (827,04 horas en total). Con 24.394.304 parámetros, `embed_dim=384`, `depth=6` y `num_heads=12`, es un transformer de tamano medio pensado como extractor de características para tareas posteriores de clasificación o regresión sobre series temporales de HbO y HbR.
+La arquitectura es un transformer con compresor de canales y condicionamiento geométrico: incorpora la posición física de cada par fuente-detector mediante un MLP sobre coordenadas 3D, lo que permite manejar montajes heterogéneos entre estudios. El modelo tiene 24.394.304 parámetros (aproximadamente 24,4 M), una dimensión de embedding de 384, 6 capas y 12 cabezas de atención. Se preentrenó sobre 22 conjuntos de datos públicos que suman 827,04 horas de registro.
 
-Su relevancia actual radica en que ofrece un modelo fundacional especifico de fNIRS listo para *fine-tuning* o *linear probing* dentro del ecosistema Braindecode, con conversión verificada bit a bit respecto al checkpoint original en CPU y float32. No es un modelo de lenguaje ni acepta texto: su entrada son ventanas de hasta 150 muestras (30 s a 5 Hz) con información de canales.
+La relevancia actual reside en que es uno de los primeros modelos fundacionales de fNIRS con pesos abiertos y una integración limpia en una librería consolidada (braindecode), lo que baja la barrera para reutilizar representaciones en lugar de entrenar desde cero con cohortes pequeñas. La release incluye solo el codificador: la cabeza de clasificación debe construirse y ajustarse para cada tarea.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con incorporacion de geometria de sensores (codificador GeoNIRS) |
+| Arquitectura | Transformer con compresor de canales y condicionamiento geometrico (MLP sobre posiciones fuente-detector) |
 | Parametros totales | 24.394.304 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | ventanas de hasta 150 muestras temporales (30 s a 5 Hz); 15 filas de embedding posicional temporal |
-| Tipos de cuantizacion | no disponible (pesos en safetensors float32) |
-| Idiomas soportados | no aplica (modelo sobre senales fNIRS, no textual) |
-| Licencia | other (el repositorio fuente no incluye fichero de licencia; pesos de los autores de GeoNIRS) |
-| Formato de pesos | safetensors (PyTorch) |
-| Dimension de embedding | 384 |
-| Profundidad | 6 capas |
-| Cabezas de atencion | 12 |
-| `feature_dim` | 128 |
-| `projection_dims` | (384, 192, 96, 128) |
-| Modalidad de entrada | HbO y HbR en µmol/L, remuestreados a 5 Hz, z-score por registro |
-| Libreria | braindecode |
+| Longitud de contexto | ventanas de hasta 150 muestras a 5 Hz (30 s); 15 filas de embedding posicional temporal |
+| Tipos de cuantizacion | no disponible (pesos en float32 safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible (no aplica; modalidad de senal fNIRS) |
+| Licencia | other (sin fichero de licencia en el repositorio original; pesos propiedad de los autores de GeoNIRS) |
+| Formato de pesos | safetensors (mas config.json y convert.py) |
 
 ## Arquitectura y entrenamiento
 
-GeoNIRS-Large es un transformer de 6 capas con 12 cabezas de atencion y dimension de embedding 384, disenado para procesar pares de cromoforos HbO/HbR. La innovacion central es el caracter "consciente de la geometria": cada par HbO/HbR recibe las posiciones de su fuente y su detector (extraidas de `chs_info`, en `loc[3:9]` segun el convenio de MNE), de modo que el modelo puede razonar sobre la disposicion espacial de los sensores y generalizar entre montajes heterogeneos. La arquitectura incluye un embedding posicional temporal de 15 filas, lo que fija la ventana maxima en 150 muestras (30 s a 5 Hz).
+El modelo sigue un diseno de transformer encoder con dos componentes distintivos. Primero, un compresor de canales que reduce la dimensionalidad de las senales multicanal mediante un bloque feed-forward con LayerNorm (`ffn_norm`) y proyecciones lineales, de modo que el modelo tolera montajes con distinto numero de canales. Segundo, un modulo de geometria que codifica la posicion 3D de cada par fuente-detector (almacenada en `loc[3:9]` de `chs_info` en MNE) a traves de un MLP con ratio 2.0 y una escala geometrica de 25,46 mm (`geometry_scale = 0.02546058255683924`). Las proyecciones de cromoforo recorren las dimensiones `(384, 192, 96, 128)`, con `feature_dim=128`.
 
-El preentrenamiento se realizo sobre 22 conjuntos de datos que suman 827,04 horas de senal fNIRS. Durante esa fase el modelo original contaba con dos decodificadores auxiliares (`hbo_to_hbr_decoder` y `hbr_to_hbo_decoder`), presumiblemente usados en una tarea auto-supervisada de reconstruccion cruzada entre cromoforos; estos decodificadores se han eliminado en esta release, que conserva solo el codificador. La conversion mediante `convert.py` desenvuelve el payload `{"model", "config"}`, reconstruye el modelo desde su `config` y guarda el codificador con `save_pretrained`, sin modificar ningun valor: el codificador reproduce las features del fichero original bit a bit en CPU y float32.
-
-La cabecera de clasificacion (`final_layer`) no forma parte de la release, ya que su dimension de entrada depende de `2 * n_latent_channels * n_patches * feature_dim`; `from_pretrained` la construye dinamicamente segun `n_times` y `n_outputs` del usuario. Por tanto, el modelo debe afinarse o usarse con *linear probing* antes de cualquier uso predictivo.
+El preentrenamiento se realizo sobre 22 conjuntos de datos (827,04 horas en total) con un objetivo de reconstruccion cruzada entre cromoforos: el checkpoint original incluye dos decodificadores (`hbo_to_hbr_decoder` y `hbr_to_hbo_decoder`) que se eliminan en esta release, dejando 259 tensores en el encoder. La entrada esperada son HbO y HbR en µmol/L remuestreadas a 5 Hz, con z-score por registro sobre canales y tiempos validos, en ventanas de como maximo 150 muestras; los valores NaN marcan muestras ausentes. No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa, algo esperable en un modelo de senal y no de lenguaje.
 
 ## Capacidades
 
-- Extraccion de representaciones latentes a partir de senales fNIRS de dos cromoforos (HbO y HbR).
-- Procesamiento de ventanas temporales de hasta 150 muestras (30 s a 5 Hz) con embedding posicional de 15 posiciones.
-- Incorporacion de la geometria de los sensores (posiciones de fuente y detector) para manejar montajes heterogeneos.
-- Manejo de canales ausentes mediante valores NaN en la entrada.
-- Generacion de features de dimension configurable (`return_features=True`) para tareas posteriores.
-- Construccion automatica de la cabecera de clasificacion segun `n_times` y `n_outputs` del usuario.
-- Soporte de *fine-tuning* supervisado o *linear probing* sobre las features extraidas.
-- No soporta generacion de texto, codigo, matematicas, vision, audio, tool calling ni agentes: es un modelo unimodal de senal neurofisiologica.
+- Extraccion de caracteristicas (`return_features=True`) de ventanas de fNIRS para usarlas como representacion en tareas downstream.
+- Clasificacion con cabeza configurable (`n_outputs`) tras fine-tuning o linear probing.
+- Manejo de montajes heterogeneos mediante `chs_info` y el modulo de geometria.
+- Tolerancia a canales ausentes o muestras corruptas mediante `ch_mask` y valores NaN.
+- Agregacion temporal configurable (por ejemplo, `pool="mean_std"`).
+- Procesamiento por lotes de ventanas de hasta 30 s a 5 Hz.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje.
+- No tiene capacidades multilingues, de vision ni de audio.
 
 ## Casos de uso
 
-- **Clasificacion de estados cognitivos o tareas experimentales**: usar las features del codificador como entrada a un clasificador lineal entrenado sobre un dataset propio de fNIRS, aprovechando el preentrenamiento en 827,04 h para reducir la cantidad de datos etiquetados necesarios.
-- **Deteccion de respuesta hemodinamica en paradigmas de neuroimagen**: afinar el modelo con `n_outputs` binario para distinguir condiciones experimentales (por ejemplo, tarea frente a reposo) en ventanas de 30 s.
-- **Transferencia entre montajes de sensores**: al incorporar la geometria de fuentes y detectores, el modelo puede reutilizarse en laboratorios con disposiciones optodas distintas sin reentrenar desde cero.
-- **Preentrenamiento de pipelines BCI**: emplear el codificador como extractor congelado en una interfaz cerebro-computador basada en fNIRS, sustituyendo extractores manuales de caracteristicas hemodinamicas.
-- **Investigacion en neurociencia cognitiva**: obtener representaciones latentes de 128 dimensiones por ventana para analisis de decodificacion, clustering de sujetos o comparacion entre poblaciones.
-- **Aumento de datos en estudios con pocos sujetos**: usar el modelo como inicializacion en regimen de *few-shot*, donde el coste de entrenar un transformer desde cero seria prohibitivo.
-- **Evaluacion comparativa de modelos fundacionales de neuroimagen**: servir como linea base reproducible dentro de Braindecode frente a otros codificadores de EEG/fNIRS.
+- Decodificacion de carga cognitiva: usar las features del encoder como entrada a un clasificador lineal para distinguir niveles de esfuerzo mental en tareas de memoria de trabajo, aprovechando que el modelo ya ha visto 827 horas de registros diversos.
+- Deteccion de estados hemodinamicos en neurorehabilitacion: afinar la cabeza sobre datos de pacientes para clasificar activacion cortical durante tareas motoras, con la ventaja de que el encoder maneja montajes distintos sin reentrenar desde cero.
+- Investigacion clinica en trastornos neurologicos: linear probing sobre las representaciones para discriminar sujetos sanos frente a patologicos en cohortes pequenas, donde entrenar un transformer desde cero seria inviable.
+- Armonizacion entre estudios: explotar el condicionamiento geometrico para transferir un modelo entrenado en un montaje a otro con distinta disposicion de optodos, reduciendo el coste de recalibracion.
+- Preprocesado y control de calidad: usar la reconstruccion cruzada HbO/HbR o las features para detectar segmentos con artefactos o canales degradados antes del analisis estadistico.
+- Prototipado rapido en interfaces cerebro-computador (BCI) basadas en fNIRS: sustituir el entrenamiento ad hoc por un fine-tuning corto del encoder, acelerando la puesta en marcha de clasificadores de intencion motora o cognitiva.
+- Docencia y reproducibilidad: servir como referencia abierta para comparar metodos de representacion en fNIRS dentro de pipelines braindecode/MNE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta verificaciones de equivalencia numerica tras la conversion (60 de 60 comparaciones bit a bit identicas, diferencia absoluta maxima 0.0) frente al checkpoint original, no metricas de tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en float32 (24,4 M de parametros, aproximadamente 98 MB de pesos mas activaciones para ventanas de 150 muestras).
-- GPU recomendadas: cualquier GPU moderna es suficiente; no requiere A100 ni H100. Una RTX 4090, RTX 3090, RTX 2080 Ti o incluso una GTX 1660 pueden ejecutar inferencia sin problemas.
-- Cabe holgadamente en GPU de consumo e incluso en CPU para inferencia y *linear probing*.
-- Opciones de despliegue: PyTorch nativo y Braindecode (`GeoNIRS.from_pretrained`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a esta modalidad.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en float32 para los 24,4 M de parametros; el cuello de botella es el tamano de lote y la longitud de ventana, no el modelo.
+- GPU recomendadas: cualquier GPU con al menos 2 GB, incluidas GTX 1650, RTX 3050 o superiores; para entrenamiento, RTX 4090 o A100 aceleran el barrido de hiperparametros.
+- Cabe holgadamente en GPU de consumo e incluso en CPU para inferencia por lotes pequenos.
+- Opciones de despliegue: PyTorch nativo y braindecode (`GeoNIRS.from_pretrained`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a esta modalidad.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GeoNIRS-Large | 24,4 M | 150 muestras (30 s a 5 Hz) | fNIRS (HbO/HbR) | other | Hugging Face (braindecode) |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| GeoNIRS-Large (este) | 24,4 M | 150 muestras (30 s a 5 Hz) | fNIRS (HbO/HbR) | other | Hugging Face via braindecode |
+| Alternativas fNIRS fundacionales | no disponible | no disponible | fNIRS | no disponible | no disponible |
+| Modelos EEG fundacionales (p. ej. braindecode) | no disponible | no disponible | EEG | no disponible | no disponible |
 
-No se dispone de informacion sobre otros modelos fundacionales de fNIRS comparables en la documentacion proporcionada.
+No se dispone en la informacion proporcionada de modelos comparables con especificaciones verificables de la misma categoria; la comparativa queda pendiente de datos publicos.
 
 ## Limitaciones y advertencias
 
-- El modelo es solo un codificador: no incluye la cabecera de clasificacion, por lo que no produce predicciones directamente sin *fine-tuning* o *linear probing*.
-- La licencia es "other" y el repositorio fuente no contiene fichero de licencia; es imprescindible contactar con los autores de GeoNIRS antes de cualquier uso comercial.
-- La ventana de entrada esta limitada a 150 muestras (30 s a 5 Hz); secuencias mas largas deben trocearse.
-- La entrada debe seguir estrictamente el preprocesado del paper: HbO y HbR en µmol/L, remuestreo a 5 Hz y z-score por registro sobre canales y tiempos validos; desviarse de este pipeline puede degradar gravemente las features.
-- Requiere `chs_info` con las posiciones de fuente y detector en `loc[3:9]`; sin esa informacion geometrica el modelo no puede explotar su principal innovacion.
-- Riesgo de sobreajuste a la distribucion de los 22 datasets de preentrenamiento; la generalizacion a poblaciones clinicas o montajes muy distintos no esta cuantificada en la informacion disponible.
-- No se han publicado resultados de benchmarks en la informacion disponible, por lo que no es posible comparar su rendimiento con alternativas.
-- Modelo de investigacion: no se documentan garantias de robustez, calibracion ni sesgos poblacionales.
+- Solo se distribuye el encoder: la cabeza de clasificacion (`final_layer`) no esta incluida y debe construirse y entrenarse; usar el modelo sin fine-tuning o linear probing no produce predicciones utiles.
+- La licencia es "other" y el repositorio original no contiene fichero de licencia, por lo que el uso comercial requiere contactar con los autores de GeoNIRS.
+- El modelo esta disenado exclusivamente para fNIRS; no procesa texto, imagen ni audio, y no debe evaluarse con benchmarks de lenguaje.
+- La ventana de entrada esta limitada a 150 muestras (30 s a 5 Hz); secuencias mas largas requieren troceado y agregacion externa.
+- La sensibilidad a la geometria depende de que `chs_info` contenga posiciones fuente-detector correctas; montajes mal documentados degradaran las representaciones.
+- Riesgo de sesgo por la composicion de los 22 datasets de preentrenamiento (poblaciones, paradigmas y equipos concretos); no se documenta analisis de sesgo ni de equidad.
+- Riesgo de sobreajuste en cohortes pequenas al afinar todas las capas; se recomienda linear probing o fine-tuning parcial como primera opcion.
+- No hay resultados de benchmarks publicados en la informacion disponible, por lo que el rendimiento real en tareas downstream debe validarse empiricamente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/braindecode/geonirs-large-pretrained
-- Repositorio fuente GeoNIRS (commit `81f8995`): https://github.com/GeoNIRS/GeoNIRS/tree/81f8995e5c3aa6b70e55812b194fc04e4e7ea5b7/checkpoint
+- Modelo en Hugging Face: https://huggingface.co/braindecode/geonirs-large-pretrained
+- Repositorio original GeoNIRS: https://github.com/GeoNIRS/GeoNIRS/tree/81f8995e5c3aa6b70e55812b194fc04e4e7ea5b7/checkpoint
 - Documentacion de `braindecode.models.GeoNIRS`: https://braindecode.org/stable/generated/braindecode.models.GeoNIRS.html
-- Paper: Li, Zongsheng et al. "GeoNIRS: Geometry-Aware Pretraining for Heterogeneous fNIRS Representation Learning", arXiv:2610.17845 (2026). https://arxiv.org/abs/2610.17845
+- Paper (arXiv): https://arxiv.org/abs/2610.17845

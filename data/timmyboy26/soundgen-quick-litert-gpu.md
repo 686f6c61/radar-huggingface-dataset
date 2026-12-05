@@ -2,90 +2,83 @@
 
 ## Resumen
 
-`timmyboy26/soundgen-quick-litert-gpu` no es un modelo entrenado desde cero, sino un conjunto de tres artefactos TFLite que reescriben el decodificador de audio de SoundGen Quick (`autoencoder_model.tflite`, procedente de `jegly/audio` en el commit `e50bf9d`) para que compile en la GPU con LiteRT 2.3.0. El problema que resuelve es concreto: en LiteRT 2.3.0 las convoluciones dilatadas de mayor tamaño del decodificador original caen al kernel de CPU de TFLite, cuyo buffer `im2col` dilatado desborda (`Dilated im2col buffer size overflowed`, nodo `CONV_2D` 367); en LiteRT 2.1.6 el decodificador completo se delegaba a OpenCL.
+SoundGen Quick LiteRT GPU es una reescritura del decodificador de audio SoundGen Quick (modelo `autoencoder_model.tflite` del repositorio `jegly/audio`, commit `e50bf9d`) realizada por el usuario timmyboy26 para que compile correctamente en la GPU con LiteRT 2.3.0. No es un modelo de lenguaje ni un generador de audio completo: es el componente decodificador (autoencoder) de un pipeline de síntesis de audio, empaquetado en formato TFLite para inferencia en dispositivos mediante la API GPU de LiteRT.
 
-La solución aplicada es una reparametrización exacta: cada `CONV_2D` con tamaño de kernel *k* y dilatación *d* se sustituye por una `CONV_2D` sin dilatación con kernel de tamaño (*k* − 1)·*d* + 1, cuyos taps quedan separados *d* posiciones con ceros intercalados. El resultado numérico es el mismo y no se modifica nada más del grafo ni de los pesos. Se publican tres variantes según cuántas convoluciones dilatadas se reescriben (2, 6 o las 10), con tamaños de 317 MB, 336 MB y 651 MB.
+El problema que resuelve es concreto y de ingeniería: LiteRT 2.3.0 no compilaba el decodificador original para GPU porque sus convoluciones dilatadas más grandes caían al kernel CPU integrado de TFLite, cuyo búfer `im2col` dilatado desbordaba (error `Dilated im2col buffer size overflowed` en el nodo `CONV_2D` 367). La versión anterior, LiteRT 2.1.6, delegaba todo el decodificador a OpenCL. La solución aplicada consiste en sustituir cada `CONV_2D` dilatada por una convolución sin dilatación de mayor tamaño de kernel que produce la misma salida.
 
-Su relevancia es de infraestructura más que de modelado: permite mantener la inferencia del decodificador en la GPU en lugar de degradar a CPU en versiones recientes de LiteRT, algo crítico en despliegues móviles y en el pipeline de LLM Hub, que es el consumidor declarado de estos artefactos. No hay información sobre parámetros, dataset de entrenamiento, licencia ni resultados de evaluación.
+El repositorio ocupa 1,3 GB e incluye tres variantes del modelo con distinto grado de reescritura (317 MB, 336 MB y 651 MB). Está pensado para integrarse en LLM Hub (aplicación de timmyy123) y su utilidad principal es el despliegue de decodificación de audio en GPU móvil o de bajo consumo mediante LiteRT. La información pública disponible es muy limitada: no hay datos de arquitectura completa, entrenamiento, benchmarks ni licencia explícita más allá de la remisión a la licencia del modelo original.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Decodificador de autoencoder convolucional con convoluciones dilatadas, exportado a TFLite y reescrito (reparametrización de las convoluciones dilatadas) para LiteRT |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje); no disponible para el códec |
-| Tipos de cuantización | no disponible en la información proporcionada (se distribuyen ficheros `.tflite`; no se especifica si son float32, float16 o int8) |
-| Idiomas soportados | no disponible; el artefacto procesa audio, no texto |
-| Licencia | no disponible; la model card indica que la licencia sigue la del modelo original (`jegly/audio`) |
-| Formato de pesos | TFLite (`.tflite`) para el runtime LiteRT; tres variantes en el repositorio |
-| Runtime objetivo | LiteRT 2.3.0 (delegado GPU / OpenCL) |
-| Tamaño del repositorio | 1,3 GB |
-| Variantes publicadas | `autoencoder_model_undilated_1g.tflite` (317 MB), `autoencoder_model_undilated_256m.tflite` (336 MB), `autoencoder_model_undilated_all.tflite` (651 MB) |
-| Consumidor declarado | LLM Hub |
+| Arquitectura | Autoencoder convolucional (decodificador de audio) con convoluciones dilatadas; formato TFLite/LiteRT |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de audio, no de texto) |
+| Tipos de cuantizacion | no disponible (los ficheros publicados son TFLite; no se detalla el esquema de cuantizacion) |
+| Idiomas soportados | no disponible (modelo de audio, no linguistico) |
+| Licencia | no disponible; la model card indica que se sigue la licencia del modelo original (`jegly/audio`) |
+| Formato de pesos | TFLite (`.tflite`), compilable con LiteRT 2.3.0 para GPU |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es la componente de decodificación de un autoencoder de audio: una pila de convoluciones, diez de ellas dilatadas, con 128–256 canales según la capa (los nodos afectados van del 207 al 390 del grafo). No se proporciona información sobre el entrenamiento original (número de tokens o de horas de audio, composición del dataset, ni si hubo ajuste con RLHF/DPO u objetivos perceptuales/adversariales). Tampoco se documenta la arquitectura del codificador acompañante ni la dimensionalidad del espacio latente.
+El modelo es un decodificador de audio basado en un autoencoder convolucional con convoluciones dilatadas, derivado del `autoencoder_model.tflite` de `jegly/audio` (commit `e50bf9d`, SHA-256 `e5483ee50915af1ac419fce5206f14b55572176fcb9cf327ef48432d4c5feba2`). No se ha reentrenado: los pesos y el grafo son los del modelo original salvo por la reescritura de las convoluciones dilatadas.
 
-La innovación técnica documentada es puramente de compatibilidad de despliegue. El decodificador original no compila para GPU en LiteRT 2.3.0 porque las convoluciones dilatadas grandes caen al kernel de CPU, que desborda el buffer `im2col` dilatado; en LiteRT 2.1.6 todo el decodificador se delegaba a OpenCL. La reescritura sustituye cada convolución dilatada por una convolución estándar de kernel expandido con ceros intercalados, matemáticamente equivalente, sin tocar pesos ni el resto del grafo. El coste implícito es que el kernel nominal crece hasta (*k* − 1)·*d* + 1, de modo que se ejecutan más taps (la mayoría contra ceros) a cambio de que el delegado GPU pueda compilar la operación. El autor no publica métricas de latencia ni verificación numérica de equivalencia más allá de la afirmación de que el resultado es el mismo.
+La innovación técnica es exclusivamente de compatibilidad con el runtime. Cada `CONV_2D` con tamaño de kernel k y dilatación d se sustituye por una `CONV_2D` sin dilatación con tamaño de kernel (k − 1)·d + 1, cuyos taps quedan separados por d posiciones con ceros intermedios, lo que computa la misma salida. Se publican tres variantes según cuántas convoluciones se reescriben: la de 1 GiB o más de búfer im2col (nodos 367 y 390, 128 canales, 317 MB), la de 256 MiB o más (nodos 207–390, 128–256 canales, 336 MB) y la que reescribe las 10 convoluciones dilatadas (651 MB). No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni fases de RLHF/DPO.
 
 ## Capacidades
 
-- Decodificación de audio a partir de representaciones latentes generadas por el codificador de SoundGen Quick (no se incluye el codificador).
-- Ejecución del grafo completo en GPU mediante el delegado OpenCL de LiteRT 2.3.0, evitando el fallback a CPU de las convoluciones dilatadas.
-- Tres perfiles de compatibilidad/tamaño: solo las 2 convoluciones con buffer `im2col` de 1 GiB o más, las 6 con 256 MiB o más, o las 10 dilatadas.
-- Despliegue en dispositivos con runtime LiteRT/TFLite, incluido el ecosistema móvil (Android) y plataformas de escritorio con OpenCL.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: no es un modelo de lenguaje.
-- No se documentan capacidades multilingües, de visión ni modos de razonamiento extendido.
+- Decodificación de audio: reconstruye la forma de onda o representación de audio a partir de la salida latente del codificador del pipeline SoundGen Quick.
+- Inferencia en GPU mediante LiteRT 2.3.0, evitando la caída al kernel CPU que provocaba el desbordamiento del búfer im2col.
+- Tres variantes de compromiso entre compatibilidad GPU y fidelidad al grafo original (1 GiB, 256 MiB y todas las convoluciones).
+- Integración con LLM Hub (aplicación de escritorio de timmyy123) como componente de generación de audio.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un componente de audio, no un modelo generativo de texto.
+- No dispone de modo thinking, visión ni audio de entrada; su función es la síntesis/decodificación de audio.
 
 ## Casos de uso
 
-- Síntesis de audio en el dispositivo: el decodificador convierte latentes en forma de onda dentro de una aplicación móvil, manteniendo la inferencia en la GPU mediante LiteRT y evitando el coste y el consumo del fallback a CPU.
-- Integración en LLM Hub: la model card indica que estos artefactos los consume LLM Hub, por lo que encajan como etapa de salida de audio en un pipeline multimodal que ya genera latentes con el codificador de SoundGen Quick.
-- Aplicaciones Android con aceleración OpenCL: la variante de 317 MB cubre el caso en el que solo las dos convoluciones problemáticas necesitan reescritura, minimizando el incremento de tamaño respecto al original.
-- Prototipado en dispositivos de gama media: la variante de 336 MB reescribe las seis convoluciones de 256 MiB o más y ofrece un equilibrio entre compatibilidad GPU y huella de almacenamiento.
-- Validación de la ruta GPU frente a CPU: sirve para medir en un dispositivo concreto si la reparametrización mantiene la inferencia en GPU y qué coste tiene el kernel expandido, comparando con el modelo original en LiteRT 2.1.6.
-- Distribución de audio offline: al no depender de servicios en la nube, el decodificador puede empaquetarse en aplicaciones que generan o reproducen audio sintetizado sin conexión.
-- Archivado de máxima compatibilidad: la variante `_all` (651 MB) reescribe las diez convoluciones dilatadas y maximiza la probabilidad de compilar en GPU en versiones de LiteRT distintas de 2.3.0.
+- Síntesis de voz y audio en aplicaciones de escritorio: integrado en LLM Hub, el decodificador convierte latentes en audio reproducible en la GPU del equipo, evitando el coste de CPU del kernel TFLite por defecto.
+- Inferencia en dispositivos móviles y edge: al compilar para la GPU de LiteRT, permite decodificar audio en teléfonos y SoC con OpenCL sin depender de un servidor.
+- Prototipado de pipelines de audio generativo: sirve como etapa de decodificación de un autoencoder de audio dentro de un sistema mayor de generación (texto a audio, música o efectos).
+- Evaluación de compatibilidad LiteRT: útil como caso de prueba reproducible de la reescritura de convoluciones dilatadas para GPU en LiteRT 2.3.0.
+- Aplicaciones de accesibilidad: generación local de audio para lectores de pantalla o interfaces habladas en dispositivos sin conectividad.
+- Investigación en compresión de audio neuronal: permite experimentar con el decodificador de SoundGen Quick en entornos GPU de bajo consumo sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de calidad de audio (PESQ, STOI, MUSHRA), latencia, throughput ni comparación numérica entre las tres variantes o frente al decodificador original.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta el error de compilación resuelto (`Dilated im2col buffer size overflowed`, nodo `CONV_2D` 367) y el hecho de que LiteRT 2.1.6 delegaba el decodificador completo a OpenCL, sin métricas de latencia, throughput ni calidad de audio.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el peso de los artefactos va de 317 MB a 651 MB; a ello hay que sumar el espacio de activaciones y buffers intermedios del grafo, que no se documenta. Como orden de magnitud, conviene reservar al menos el tamaño del fichero más un margen para activaciones.
-- GPU recomendadas: no hay lista publicada. El requisito funcional es una GPU con soporte OpenCL que el delegado GPU de LiteRT 2.3.0 pueda compilar; en móvil esto cubre habitualmente Adreno y Mali, y en escritorio GPU de Intel, AMD y Nvidia con driver OpenCL.
-- Viabilidad en GPU de consumo: sí, por tamaño (0,3–0,7 GB), siempre que el delegado GPU de LiteRT compile el grafo. No se especifican modelos concretos de tarjeta.
-- Opciones de despliegue: intérprete LiteRT/TFLite con delegado GPU; ecosistema Google AI Edge. No aplica vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo de texto ni un transformer de lenguaje.
-- Latencia y throughput: no disponibles. El autor no publica comparación entre la ruta GPU con kernels expandidos y la ruta CPU con convoluciones dilatadas.
+- VRAM estimada: no disponible. El tamaño de los ficheros (317 MB, 336 MB y 651 MB) da una cota inferior del peso en memoria, pero no se especifica el consumo real en GPU.
+- GPU recomendadas: no disponible. El modelo está pensado para la API GPU de LiteRT, que en la práctica cubre GPUs móviles e integradas con soporte OpenCL.
+- Compatibilidad con GPU de consumo: probable en GPUs integradas y móviles con OpenCL; no hay confirmación para RTX 4090, A100 o H100, ya que LiteRT GPU está orientado a dispositivos.
+- Opciones de despliegue: LiteRT 2.3.0 (runtime principal), LLM Hub y, potencialmente, cualquier runtime que cargue TFLite con delegado GPU.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Convoluciones dilatadas reescritas | Tamaño | Estado en LiteRT 2.3.0 | Notas |
-|---|---|---|---|---|
-| `autoencoder_model.tflite` (original, `jegly/audio` @ `e50bf9d`) | 0 | no disponible | Fallback a CPU en las convoluciones mayores; error `Dilated im2col buffer size overflowed` (nodo 367) | Referencia de la que derivan las tres variantes |
-| `autoencoder_model_undilated_1g.tflite` | 2 (nodos 367 y 390; 128 canales) | 317 MB | Compila para GPU | Variante más pequeña y próxima al original |
-| `autoencoder_model_undilated_256m.tflite` | 6 (nodos 207–390; 128–256 canales) | 336 MB | Compila para GPU | Compromiso entre compatibilidad y tamaño |
-| `autoencoder_model_undilated_all.tflite` | 10 (todas) | 651 MB | Compila para GPU | Máxima compatibilidad; duplica aproximadamente el tamaño del original |
+| Modelo | Tipo | Tamano | Runtime | Licencia | Notas |
+|---|---|---|---|---|---|
+| soundgen-quick-litert-gpu (este) | Decodificador de audio TFLite reescrito | 317–651 MB por variante | LiteRT 2.3.0 GPU | no disponible (hereda de `jegly/audio`) | Convoluciones dilatadas reescritas para GPU |
+| `jegly/audio` (original) | Decodificador de audio TFLite | no disponible | LiteRT (falla en GPU con 2.3.0) | no disponible | Referencia upstream; el original cae a CPU en LiteRT 2.3.0 |
+| LiteRT 2.1.6 (runtime anterior) | Runtime | no aplica | OpenCL | Apache 2.0 (LiteRT) | Delegaba todo el decodificador a OpenCL |
 
-No se han proporcionado datos de otros decodificadores neuronales de audio de la misma categoría (por ejemplo EnCodec o DAC), por lo que la comparación cuantitativa de parámetros, contexto, rendimiento y licencia no está disponible.
+No se dispone de información sobre otros decodificadores de audio comparables en formato TFLite con los que establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: la model card solo indica que «sigue la del modelo original» (`jegly/audio`), sin especificar cuál es. Verificar antes de cualquier uso comercial.
-- Es únicamente el decodificador: sin el codificador de SoundGen Quick no se pueden generar latentes de entrada, y no se documentan las formas ni el rango de los tensores de entrada y salida.
-- Equivalencia numérica no verificada: la sustitución de convoluciones dilatadas por convoluciones con ceros intercalados es equivalente en teoría, pero el autor no publica comparación de salidas ni métricas de calidad de audio.
-- Coste computacional añadido: los kernels expandidos ejecutan más taps (la mayoría contra ceros); no hay datos de latencia que confirmen que la ruta GPU compensa ese sobrecoste frente a la CPU.
-- Dependencia de versión del runtime: la reescritura está motivada por el comportamiento de LiteRT 2.3.0; en otras versiones el fallback a CPU o el reparto de operaciones puede diferir.
-- Requisito de OpenCL: en dispositivos sin GPU compatible o con drivers incompletos el grafo volverá a CPU y podría reproducirse el desbordamiento del buffer `im2col`.
-- Artefacto comunitario sin validación externa: 0 descargas y 0 «likes» en el momento de la consulta, sin benchmarks ni informes de terceros.
-- Riesgo de alucinación y sesgos: no aplica en el sentido habitual, al no ser un modelo de lenguaje; el riesgo análogo es la generación de audio con artefactos o degradación, no medida en la información disponible.
-- No es un modelo de propósito general: no procesa texto, no soporta tool calling ni agentes, y no debe evaluarse con benchmarks de LLM.
+- No es un modelo de propósito general: solo decodifica audio dentro del pipeline SoundGen Quick; no genera texto, código ni razonamiento.
+- La licencia no está declarada de forma explícita; la model card remite a la licencia del modelo original (`jegly/audio`), por lo que el uso comercial depende de verificar esa licencia upstream.
+- No hay información sobre sesgos, calidad de audio, métricas de fidelidad ni evaluación subjetiva (MOS).
+- Riesgo de diferencias numéricas respecto al modelo original: la reescritura de convoluciones con ceros intercalados es matemáticamente equivalente, pero puede introducir variaciones de precisión en GPU.
+- Las variantes parciales (1 GiB y 256 MiB) solo reescriben un subconjunto de convoluciones; las restantes podrían seguir cayendo a CPU según el dispositivo y la versión de LiteRT.
+- Dependencia estricta de LiteRT 2.3.0 y del soporte OpenCL del dispositivo; en hardware sin GPU compatible el modelo no aprovecha la aceleración.
+- Sin garantías de mantenimiento: el repositorio tiene 291 descargas y 0 likes, y no se documenta soporte ni issues resueltos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/timmyboy26/soundgen-quick-litert-gpu
-- Modelo original (`jegly/audio`, commit `e50bf9dff759c8622371a9c43ede989ea2d04b32`): https://huggingface.co/jegly/audio/tree/e50bf9dff759c8622371a9c43ede989ea2d04b32
+- Modelo original (upstream): https://huggingface.co/jegly/audio/tree/e50bf9dff759c8622371a9c43ede989ea2d04b32
+- LLM Hub (aplicación que lo usa): https://github.com/timmyy123/LLM-Hub

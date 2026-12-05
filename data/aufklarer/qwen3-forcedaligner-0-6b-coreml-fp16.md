@@ -2,108 +2,102 @@
 
 ## Resumen
 
-Qwen3-ForcedAligner-0.6B-CoreML-FP16 es una conversión a CoreML en precisión FP16 del modelo Qwen/Qwen3-ForcedAligner-0.6B, publicada por el usuario aufklarer. Se trata de un alineador forzado (forced aligner) de audio y texto que predice marcas temporales a nivel de palabra para pares formados por un clip de audio y su transcripción. El modelo está empaquetado específicamente para Apple Silicon y aprovecha el Neural Engine y la GPU mediante CoreML, lo que lo hace idóneo para aplicaciones nativas de macOS e iOS.
+Qwen3-ForcedAligner-0.6B-CoreML-FP16 es la conversion a CoreML en precision FP16 del modelo Qwen/Qwen3-ForcedAligner-0.6B, publicada por el usuario aufklarer. El modelo original, desarrollado por el equipo Qwen de Alibaba, es un alineador forzado (forced aligner) de audio y texto: dado un clip de audio y su transcripcion, predice las marcas temporales a nivel de palabra. Esta version concreta empaqueta el modelo para ejecutarse de forma nativa en Apple Silicon (macOS/iOS) mediante CoreML, aprovechando GPU y Neural Engine.
 
-El modelo resuelve el problema clásico de la alineación forzada: dado un audio y su transcripción, determinar en qué instante empieza y termina cada palabra. A diferencia de aproximaciones autoregresivas, esta implementación realiza una única pasada forward no autoregresiva sobre un prompt con plantilla de chat, aplica argmax en las posiciones de timestamp y corrige la monotonía mediante LIS (Longest Increasing Subsequence). El resultado son 22 fronteras de palabra validadas contra un fixture de referencia.
+La relevancia de esta conversion es practica: el modelo base es un transformer de aproximadamente 600 millones de parametros que en su forma original requiere PyTorch o infraestructura de servidor, mientras que esta variante permite ejecutar alineacion forzada en local, en un portatil o dispositivo movil Apple, con latencias del orden de cientos de milisegundos por clip de 20 segundos. La inferencia es no autorregresiva: una sola pasada forward sobre un prompt con plantilla de chat que contiene audio y texto, seguida de argmax en las posiciones de timestamp y una correccion de monotonicidad mediante LIS (Longest Increasing Subsequence).
 
-Con 0,6 mil millones de parámetros y un repositorio de 1,8 GB, es un modelo compacto orientado a inferencia local en dispositivos Apple. Su relevancia actual radica en que permite alineación de alta fidelidad con latencias de ~297 ms por clip de 20 segundos (RTF 0,015, 67× más rápido que tiempo real) en un M2 Max, sin depender de servicios en la nube.
+El modelo soporta nueve idiomas (ingles, chino, japones, coreano, aleman, frances, espanol, italiano y ruso) y se distribuye bajo licencia Apache 2.0. El repositorio ocupa 1,8 GB e incluye el encoder de audio, el decoder de texto, la tabla de embeddings en fp16 crudo y los ficheros del tokenizador BPE de Qwen3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder no autoregresivo (24 capas encoder + 28 capas decoder) |
-| Parametros totales | 0,6 mil millones (modelo base Qwen3-ForcedAligner-0.6B) |
+| Arquitectura | Transformer encoder-decoder no autorregresivo (encoder de audio de 24 capas con block-attention + decoder de texto de 28 capas con cabeza de clasificacion de 5000 clases) |
+| Parametros totales | ~0,6 mil millones (modelo base Qwen3-ForcedAligner-0.6B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Audio fijo de 30 s (mel); decoder con T=768 fijo |
-| Tipos de cuantizacion | FP16 (este repo); INT8 disponible en variante companion; 4bit/5bit/8bit/bf16 en MLX |
+| Longitud de contexto | no disponible; entrada de audio fija de 30 s de mel y longitud de texto fija T=768 tokens |
+| Tipos de cuantizacion | FP16 (este repo); INT8 paletizado k-means en variante companera; 4bit, 5bit, 8bit y bf16 en variantes MLX |
 | Idiomas soportados | en, zh, ja, ko, de, fr, es, it, ru |
 | Licencia | Apache 2.0 |
-| Formato de pesos | CoreML (.mlmodelc / .mlpackage) + tabla de embeddings fp16 binaria raw |
+| Formato de pesos | CoreML (.mlmodelc / .mlpackage) + tabla de embeddings fp16 binaria cruda (embed_tokens.fp16.bin) + tokenizador BPE (vocab.json, merges.txt) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura replica la del modelo upstream Qwen3-ForcedAligner-0.6B, pero exportada a CoreML. Se compone de dos subgrafos: un encoder de audio de 24 capas con block-attention que recibe una entrada mel fija de 30 segundos y devuelve `audio_embeddings` junto con la longitud real `output_length`; y un decoder de texto de 28 capas no autoregresivo con una cabeza de clasificación de 5000 clases y forma fija T=768. La tabla de embeddings de tokens se distribuye como binario fp16 little-endian de forma [152 064, 1024], que el runtime Swift mapea en memoria y recolecta filas con `vImageConvert_Planar16FtoPlanarF`, reduciendo el coste a ~0,5 ms por alineación frente a los ~70 ms de un round-trip por mlpackage.
+La arquitectura sigue el diseno del Qwen3-ForcedAligner original: un encoder de audio de 24 capas con atencion por bloques que procesa una entrada mel fija de 30 segundos y devuelve embeddings de audio junto con la longitud real de salida; y un decoder de texto de 28 capas no autorregresivo con una cabeza de clasificacion de 5000 clases que opera sobre una secuencia fija de T=768 tokens. La inferencia consiste en una unica pasada forward sobre un prompt con plantilla de chat (system + audio + assistant + slots de tipo word y etiquetas de timestamp), seguida de argmax en las posiciones de timestamp y una correccion de monotonicidad mediante LIS. La mascara causal se incrusta en el grafo exportado como constante con relleno finito de -1e4 (no -inf) para evitar NaN en la softmax fp16.
 
-La inferencia es no autoregresiva: una sola pasada forward sobre un prompt con plantilla de chat (system + audio + assistant + slots `word<timestamp><timestamp>`), seguida de argmax en las posiciones de timestamp y corrección de monotonía mediante LIS. La máscara causal se hornea en el grafo exportado como constante con relleno finito de -1e4 (no -inf) para evitar NaN en la softmax fp16. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO en la información proporcionada.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La conversion a CoreML preserva los pesos aprendidos y la precision FP16; las modificaciones introducidas son de compatibilidad de grafo: el decoder CPU-compatible usa Float32 en 113 calculos de normalizacion RMS, y el decoder compatible con Neural Engine sustituye pow(x, 2) por mul(x, x) en 113 cadenas de normalizacion RMS para corregir clases de timestamp incorrectas en runtimes antiguos. La tabla de embeddings se sirve como binario fp16 crudo mapeado en memoria por el runtime Swift (coste de ~0,5 ms por alineacion frente a los ~70 ms de un round-trip por mlpackage).
 
 ## Capacidades
 
-- Alineación forzada de audio y texto con marcas temporales a nivel de palabra en una sola pasada forward.
-- Predicción de fronteras de palabra validadas contra un fixture de referencia de 22 fronteras corregidas.
-- Soporte multilingüe para nueve idiomas: inglés, chino, japonés, coreano, alemán, francés, español, italiano y ruso.
-- Ejecución en Neural Engine (encoder por defecto `.cpuAndNeuralEngine`) y GPU (decoder por defecto `.cpuAndGPU`).
-- Variante CPU-compatible del decoder (`text_decoder_cpu_v1`) con normalizaciones RMS en Float32 para ejecución exclusiva en CPU.
-- Integración con la librería Swift `speech-swift` y CLI `speech align audio.wav --engine coreml`.
-- No se menciona soporte de tool calling, function calling, agentes ni multi-step reasoning; el modelo está especializado en alineación.
+- Alineacion forzada de audio y texto: predice marcas temporales a nivel de palabra en una sola pasada forward no autorregresiva.
+- Procesamiento de audio con entrada mel fija de 30 segundos y devolucion de la longitud real de salida.
+- Soporte multilingue en nueve idiomas: ingles, chino, japones, coreano, aleman, frances, espanol, italiano y ruso.
+- Salida de timestamps por palabra con correccion de monotonicidad mediante LIS.
+- Ejecucion en Apple Silicon con aceleracion por GPU y Neural Engine mediante CoreML.
+- Variantes de decoder para CPU exclusiva, GPU y Neural Engine, con bundles versionados.
+- Integracion con el runtime Swift speech-swift y CLI (`speech align audio.wav --engine coreml`).
+- No es un modelo generativo de texto libre ni un ASR: requiere que se le proporcione la transcripcion junto con el audio.
 
 ## Casos de uso
 
-- Subtitulado automático de vídeo: dado un audio y su transcripción, el modelo genera marcas temporales por palabra que permiten construir subtítulos sincronizados (SRT/VTT) con precisión de palabra, aprovechando la pasada única no autoregresiva.
-- Sincronización de audiolibros con texto: al alinear narración y texto fuente, se pueden generar karaokes o resaltados de lectura que siguen la locución palabra a palabra en aplicaciones de lectura asistida.
-- Anotación de corpus lingüísticos: investigadores pueden obtener timestamps por palabra para estudios fonéticos o de prosodia sin anotación manual, con soporte para nueve idiomas.
-- Transcripción con marcas temporales en apps nativas de macOS/iOS: integrado vía `speech-swift`, el modelo se ejecuta en Neural Engine con RTF 0,015, adecuado para procesamiento en tiempo real en dispositivo.
-- Control de calidad de doblaje: comparar la alineación de una transcripción con el audio doblado permite detectar desincronizaciones o palabras omitidas en la pista de voz.
-- Búsqueda y recuperación sobre archivos de audio: las marcas temporales por palabra permiten indexar y saltar a fragmentos concretos de una grabación a partir de una consulta textual.
-- Evaluación de sistemas ASR: la alineación forzada sirve para medir la precisión temporal de transcripciones producidas por otros modelos comparando fronteras de palabra.
+- Subtitulado automatico con sincronizacion precisa: dado un audio y su transcripcion, el modelo genera marcas de inicio y fin por palabra que se pueden exportar a formatos SRT o VTT con precision sub-100 ms, adecuado para pipelines de video bajo demanda.
+- Karaoke y resaltado de letras en tiempo real: los timestamps por palabra permiten resaltar la palabra que se esta pronunciando en una app movil iOS, ejecutando el modelo en el dispositivo sin enviar audio a la nube.
+- Edicion de audio basada en transcripcion: en herramientas de edicion de podcast o video, los timestamps por palabra permiten cortar, mover o eliminar segmentos seleccionando texto, con la ventaja de que el modelo corre localmente en un Mac.
+- Analisis de calidad de locucion y doblaje: comparar la duracion real de cada palabra con la esperada en una locucion para detectar desincronizaciones o ritmos anomalos en produccion audiovisual.
+- Datasets de habla para entrenamiento de ASR: alinear transcripciones con audio para generar corpus con etiquetas temporales a nivel de palabra, aprovechando el RTF de 0,015 (unas 67 veces mas rapido que tiempo real en un M2 Max) para procesar grandes volumenes en local.
+- Accesibilidad en dispositivos Apple: transcripcion sincronizada en apps de lectura o aprendizaje de idiomas que necesitan resaltar el texto a medida que se reproduce el audio, sin conexion y con baja latencia.
+- Investigacion en fonetica y prosodia: extraccion de duraciones por palabra y por idioma en corpus multilingues, con soporte para nueve lenguajes y ejecucion reproducible en hardware de consumo.
 
 ## Benchmarks y rendimiento
 
-Rendimiento histórico medido en M2 Max (64 GB, build debug, clip de 20 s):
+No se han publicado resultados de benchmarks de calidad de alineacion (por ejemplo, error medio de frontera en ms) en la informacion disponible. Los unicos datos de rendimiento publicados son mediciones de inferencia en un M2 Max (64 GB, build de debug, clip de 20 s):
 
 | Metrica | Valor |
 |---|---|
-| RTF | 0,015 (67× más rápido que tiempo real) |
-| Peak RSS | 1071 MB |
-| Tiempo mediano de alineación | ~297 ms |
+| RTF (real-time factor) | 0,015 (67x mas rapido que tiempo real) |
+| RSS pico | 1071 MB |
+| Tiempo mediano de alineacion | ~297 ms |
+| Desglose por etapa | mel=150 ms, encoder=90 ms, embedding=0,5 ms, splice=0 ms, decoder=44 ms, argmax=7 ms |
 
-Perfil por etapas (`COREML_ALIGN_PROFILE=1`):
-
-| Etapa | Tiempo |
-|---|---|
-| mel | 150 ms |
-| encoder | 90 ms |
-| embedding | 0,5 ms |
-| splice | 0 ms |
-| decoder | 44 ms |
-| argmax | 7 ms |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, WER) en la información disponible. Las cifras anteriores son de latencia y memoria, no de calidad de alineación.
+La validacion de release de los bundles CPU versionados (INT8 y FP16) coincide con las 22 fronteras de palabra corregidas en el fixture de referencia sobre macOS 15.8.2 (24H232), con logits finitos y no nulos.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: ~1,7 GB para FP16 (este repo); ~880 MB para la variante INT8 con ~35 % menos de pico de memoria.
-- GPU recomendadas: Apple Silicon (M-series) con Neural Engine y GPU; las cifras de referencia son de M2 Max. También validado en M5 Pro con macOS 26.6.2.
-- Cabe en hardware consumer: sí, en cualquier Mac con Apple Silicon; no está pensado para GPUs NVIDIA.
-- Opciones de despliegue: CoreML nativo vía `speech-swift` (Swift), CLI `speech align`; variantes MLX (4bit, 5bit, 8bit, bf16) para rutas sin CoreML.
-- Latencia y throughput: ~297 ms por clip de 20 s en M2 Max (RTF 0,015); el encoder por defecto usa `.cpuAndNeuralEngine` y el decoder `.cpuAndGPU`. La ejecución CPU-only requiere el bundle versionado `text_decoder_cpu_v1`.
+- VRAM/RAM estimada: el repo completo ocupa 1,8 GB; el encoder pesa ~605 MB, el decoder ~853 MB y la tabla de embeddings ~297 MB. El RSS pico medido en inferencia es de 1071 MB.
+- GPU recomendadas: Apple Silicon (M-series) con aceleracion CoreML; el decoder por defecto usa `.cpuAndGPU` y el encoder `.cpuAndNeuralEngine`.
+- Cabe en hardware de consumo: si, en cualquier Mac con Apple Silicon; tambien existen bundles para ejecucion exclusiva en CPU y para Neural Engine.
+- Opciones de despliegue: CoreML mediante el runtime Swift speech-swift (libreria Qwen3ASR) o la CLI `speech align audio.wav --engine coreml`; variantes MLX (4bit, 5bit, 8bit, bf16) para rutas sin CoreML.
+- Latencia y throughput: RTF de 0,015 y ~297 ms por clip de 20 s en M2 Max (build de debug); el desglose por etapa muestra que el mel (150 ms) y el encoder (90 ms) dominan el coste.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto/entrada | Idiomas | Licencia | Formato/plataforma |
 |---|---|---|---|---|---|
-| Qwen3-ForcedAligner-0.6B-CoreML-FP16 (este) | 0,6 B | Audio 30 s fijo | Apache 2.0 | CoreML FP16 | Alineación no autoregresiva, Apple Silicon |
-| Qwen3-ForcedAligner-0.6B-CoreML-INT8 | 0,6 B | Audio 30 s fijo | Apache 2.0 | CoreML INT8 | ~880 MB, RTF similar, ~35 % menos memoria |
-| Qwen/Qwen3-ForcedAligner-0.6B (upstream) | 0,6 B | no disponible | Apache 2.0 | safetensors (presumible) | Modelo base original, sin optimización CoreML |
-| Variantes MLX (4bit/5bit/8bit/bf16) | 0,6 B | Audio 30 s fijo | Apache 2.0 | MLX | Rutas sin CoreML para Apple Silicon |
+| Qwen3-ForcedAligner-0.6B-CoreML-FP16 (este) | ~0,6 B | audio 30 s fijo, texto T=768 | 9 | Apache 2.0 | CoreML (Apple Silicon) |
+| Qwen/Qwen3-ForcedAligner-0.6B (base) | ~0,6 B | audio 30 s fijo, texto T=768 | 9 | Apache 2.0 | PyTorch/safetensors |
+| Qwen3-ForcedAligner-0.6B-CoreML-INT8 (companero) | ~0,6 B | audio 30 s fijo, texto T=768 | 9 | Apache 2.0 | CoreML INT8 paletizado (~880 MB, ~35% menos memoria pico) |
+| Variantes MLX 4bit/5bit/8bit/bf16 (misma org) | ~0,6 B | audio 30 s fijo, texto T=768 | 9 | Apache 2.0 | MLX (Apple Silicon, sin CoreML) |
 
-No se dispone de datos de benchmarks comparativos de calidad de alineación frente a alternativas en la información proporcionada.
+No se dispone de datos de benchmarks comparativos de calidad de alineacion frente a alternativas como WhisperX o Montreal Forced Aligner en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en alineación forzada; no es un modelo generativo de texto ni un ASR completo, requiere transcripción previa.
-- Entrada de audio fija de 30 segundos (mel); clips más largos deben segmentarse.
-- Formato CoreML orientado a Apple Silicon; no es portable a GPUs NVIDIA ni a entornos Linux sin conversión.
-- El decoder legacy devuelve logits todo-cero con ejecución CPU-only en macOS 15.8.2; es necesario usar el bundle versionado `text_decoder_cpu_v1`.
-- La validación física en iPhone queda pendiente según la model card; la validación en otros dispositivos es independiente.
-- Las cifras de rendimiento histórico preceden a los bundles CPU y no describen la ejecución CPU-only.
-- No se dispone de información sobre sesgos, riesgo de alucinación o limitaciones idiomáticas específicas más allá de los nueve idiomas listados.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base upstream.
+- El modelo requiere la transcripcion como entrada; no realiza reconocimiento automatico del habla por si mismo.
+- La entrada de audio es fija de 30 segundos de mel y el texto tiene longitud fija de T=768 tokens; clips mas largos requieren segmentacion previa.
+- El decoder original puede producir clases de timestamp incorrectas en Neural Engine en runtimes antiguos de macOS; es necesario usar el bundle versionado `text_decoder_ane_v1` para ejecucion en `.cpuAndNeuralEngine` o `.all`.
+- El decoder legacy devuelve logits todos a cero con ejecucion exclusiva en CPU en macOS 15.8.2; hay que usar `text_decoder_cpu_v1` para `.cpuOnly`.
+- Los bundles versionados no deben modificarse in situ; cambios futuros del grafo requieren una nueva version del bundle.
+- La validacion fisica en iPhone queda pendiente y es independiente de las pruebas en macOS.
+- Las cifras de rendimiento historicas (RTF 0,015, RSS 1071 MB) son de un M2 Max con build de debug y no describen la ejecucion exclusiva en CPU.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion ni calidad de alineacion por idioma en la documentacion proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia y condiciones del modelo base Qwen3-ForcedAligner-0.6B.
+- El modelo esta disenado para Apple Silicon; en otras plataformas hay que recurrir al modelo base en PyTorch o a las variantes MLX.
 
 ## Enlaces
 
-- Hugging Face (este repo): https://huggingface.co/aufklarer/Qwen3-ForcedAligner-0.6B-CoreML-FP16
-- Variante INT8 companion: https://huggingface.co/aufklarer/Qwen3-ForcedAligner-0.6B-CoreML-INT8
-- Modelo base upstream: https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B
-- Librería speech-swift: https://github.com/soniqo/speech-swift
-- Verificación de release CPU: https://github.com/soniqo/speech-swift/actions/runs/42855833533
+- Repositorio Hugging Face: https://huggingface.co/aufklarer/Qwen3-ForcedAligner-0.6B-CoreML-FP16
+- Modelo base: https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B
+- Variante INT8 companera: https://huggingface.co/aufklarer/Qwen3-ForcedAligner-0.6B-CoreML-INT8
+- Runtime Swift speech-swift: https://github.com/soniqo/speech-swift
+- Pull request de reparacion de grafo para Neural Engine: https://github.com/soniqo/speech-swift/pull/553
+- Ejecucion de verificacion de release: https://github.com/soniqo/speech-swift/actions/runs/42855833533

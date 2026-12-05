@@ -2,11 +2,11 @@
 
 ## Resumen
 
-NGARi ngari-ft es un ajuste fino completo (full fine-tune) del modelo Qwen2.5-1.5B-Instruct, publicado por NGARiAI bajo el paraguas de su programa "Open Source Friday". El modelo se distribuye exclusivamente como GGUF cuantizado en Q4_K_M (0,99 GB), lo que lo sitúa en la categoría de modelos para edge computing y despliegue local con Ollama. La arquitectura subyacente es la del transformer decoder-only de Qwen2.5, con 1.543.714.304 parámetros totales y una ventana de contexto heredada del modelo base.
+NGARi ngari-ft es un ajuste fino completo (full fine-tune) del modelo Qwen2.5-1.5B-Instruct de Alibaba, publicado por NGARiAI como parte de su programa "Open Source Saturday". El modelo parte de la arquitectura transformer decoder-only de Qwen2.5, con 1.543.714.304 parametros, y se distribuye unicamente en formato GGUF cuantizado a Q4_K_M (0,99 GB) para inferencia en el borde (edge) y despliegue local con Ollama. La model card lo presenta explicitamente como un artefacto historico: el primer modelo de produccion de la linea, conservado porque el catalogo aun lo ofrece, pero no recomendado frente a sus sucesores v2 y v3.
 
-La relevancia de esta ficha no reside en el rendimiento del modelo, sino en su transparencia editorial: el autor declara explícitamente una puntuación media de evaluación conversacional de 0,3102 y lo describe como un checkpoint intermedio entre sus versiones v1 y v2, por debajo de la línea v3. La model card incluye una sección titulada "What this is not" que advierte de que no es el modelo recomendado del catálogo.
+La relevancia de esta ficha es doble. Por un lado, documenta un caso de ajuste fino completo sobre un modelo base pequeno, con datos de entrenamiento y receta publicados en el repositorio `NGARiAI/ngari-datasets`. Por otro, la propia model card es inusualmente transparente sobre el rendimiento: declara un promedio de 0,3102 en su evaluacion de chat, situandolo entre v1 y v2 y por debajo de v3, y advierte de que el checkpoint incluye sus fallos. Esa honestidad editorial es poco frecuente y conviene tenerla en cuenta al interpretar el resto de la informacion.
 
-Se trata, por tanto, de un artefacto de linaje y trazabilidad: el autor publica el registro de evaluación por ejemplo (`ngari-ft-q4_K_M_chat_eval.json`), los datos de entrenamiento en `NGARiAI/ngari-datasets` y la receta en `training/`. Es útil para quien quiera auditar el proceso de destilación y ajuste, no como modelo de producción.
+No hay datos publicados sobre la composicion del dataset de ajuste, el numero de tokens de entrenamiento ni innovaciones tecnicas mas alla del propio ajuste completo. La informacion disponible permite caracterizar el modelo, su licencia y su despliegue, pero no estimar capacidades mas alla de lo que hereda del base Qwen2.5-1.5B-Instruct.
 
 ## Especificaciones tecnicas
 
@@ -15,79 +15,82 @@ Se trata, por tanto, de un artefacto de linaje y trazabilidad: el autor publica 
 | Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct) |
 | Parametros totales | 1.543.714.304 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-1.5B-Instruct) |
-| Tipos de cuantizacion | Q4_K_M (unico fichero publicado) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF |
+| Longitud de contexto | no disponible en la informacion proporcionada (el base Qwen2.5-1.5B-Instruct soporta hasta 32.768 tokens, dato no confirmado para este ajuste) |
+| Tipos de cuantizacion | Q4_K_M (unico archivo publicado) |
+| Idiomas soportados | en (segun la model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (archivo `Qwen2.5-1.5B-NGARi-FT-q4_K_M.gguf`, 0,99 GB, sha256 prefijo `82e8ce2487ad83ad…`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only con atención completa estándar y 1.543.714.304 parámetros. Sobre esa base se aplicó un ajuste fino completo ("every weight moved, rather than a LoRA on a frozen base", según la model card), es decir, se actualizaron todos los pesos en lugar de entrenar un adaptador LoRA sobre una base congelada. El resultado se exportó directamente a GGUF Q4_K_M.
+El modelo es un ajuste fino completo sobre Qwen2.5-1.5B-Instruct, es decir, se actualizaron todos los pesos del base en lugar de aplicar un adaptador LoRA sobre una base congelada. La model card insiste en esta distincion como caracteristica definitoria del checkpoint. La arquitectura subyacente es la de Qwen2.5 para modelos pequenos: transformer decoder-only con atencion causal, normalizacion RMSNorm, activacion SwiGLU y embeddings de tokens compartidos con la cabeza de salida. No se documentan modificaciones estructurales respecto al base.
 
-La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. Sí indica que los datos están publicados en `NGARiAI/ngari-datasets` y que la receta de entrenamiento se encuentra en la carpeta `training/` del mismo repositorio. El autor etiqueta el modelo con `distillation` y `lineage`, lo que sugiere un proceso de destilación, aunque no se especifica el profesor ni la metodología en la información disponible. No se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.).
+La informacion sobre el entrenamiento es escasa. Se indica que los datos estan publicados en `NGARiAI/ngari-datasets` y que la receta se encuentra en el subdirectorio `training/` del mismo repositorio, pero no se detalla el numero de tokens, la composicion del dataset ni si hubo fases de RLHF o DPO. Tampoco se describen innovaciones tecnicas como decodificacion especulativa o atencion lineal. La unica metrica de calidad publicada es el promedio de la evaluacion de chat (0,3102), registrado por ejemplo en `ngari-ft-q4_K_M_chat_eval.json`, junto con la advertencia de que dos resultados del informe no se rederivan en la propia card.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada de la pipeline `text-generation` y del ajuste sobre Qwen2.5-1.5B-Instruct.
-- Conversación multi-turno (etiqueta `conversational` en Hugging Face).
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- Despliegue en Ollama y entornos edge (etiquetas `ollama`, `edge-ai`).
-- Capacidades de tool calling, agentes, matemáticas o código: no disponibles en la información proporcionada; no se documentan en la model card.
-- Capacidades multilingües: limitadas al inglés según el campo `language: en`.
+- Generacion de texto conversacional en ingles, heredada del ajuste de instrucciones de Qwen2.5-1.5B-Instruct.
+- Razonamiento basico y respuesta a instrucciones de complejidad moderada, limitado por el tamano de 1,5B parametros.
+- Generacion de codigo y resolucion de problemas matematicos sencillos, en linea con lo esperable del base Qwen2.5-1.5B-Instruct (no verificado para este ajuste).
+- Soporte de tool calling y function calling: no confirmado en la informacion proporcionada; el base Qwen2.5-Instruct lo soporta, pero no hay evidencia de que el ajuste lo preserve.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas.
+- Capacidades multilingues: la model card declara unicamente ingles (`en`).
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Auditoría de linaje de modelos: el repositorio incluye el registro de evaluación por ejemplo (`ngari-ft-q4_K_M_chat_eval.json`), lo que permite reproducir y verificar la puntuación declarada de 0,3102 en la evaluación conversacional.
-- Estudio de recetas de ajuste fino completo frente a LoRA: al publicarse la receta en `training/` y los datos en `ngari-datasets`, sirve como caso de referencia para comparar ambos enfoques sobre Qwen2.5-1.5B.
-- Despliegue en dispositivos de recursos muy limitados: el fichero GGUF Q4_K_M de 0,99 GB cabe en entornos con poca memoria y puede ejecutarse con Ollama en hardware de gama baja, aunque con calidad conversacional limitada.
-- Pruebas de integración de pipelines GGUF: útil para validar flujos de carga de modelos cuantizados en Q4_K_M y compatibilidad con endpoints antes de sustituir por un checkpoint superior del mismo catálogo.
-- Docencia y experimentación sobre cuantización: permite observar el efecto de Q4_K_M sobre un modelo de 1,5B ajustado, comparando la salida con el modelo base en precisión completa.
-- Referencia negativa en evaluaciones: dado que el propio autor lo sitúa por debajo de sus versiones v2 y v3, sirve como punto de control para calibrar evaluadores conversacionales y detectar mejoras entre checkpoints.
+- Prototipado local en el borde: el archivo GGUF Q4_K_M de 0,99 GB cabe en practicamente cualquier portatil y permite iterar sobre prompts sin conexion, usando Ollama como runtime. Es adecuado por su tamano y su licencia permisiva, no por su calidad absoluta.
+- Asistente conversacional de bajo coste: para tareas de chat simple en ingles donde la latencia y el coste importan mas que la precision, el modelo puede ejecutarse en CPU o en GPU integrada con un consumo de memoria minimo.
+- Evaluacion comparativa de linaje: util como referencia para reproducir la evaluacion de chat publicada (`chat_eval.json`) y comparar contra v1, v2 y v3 de la misma familia, dado que el autor publica los registros por ejemplo.
+- Generacion de texto auxiliar en pipelines: resumenes cortos, clasificacion de texto o reescritura de frases en ingles, integrados como paso barato dentro de un flujo mayor donde un modelo grande seria sobredimensionado.
+- Educacion e investigacion sobre ajuste fino: el par dataset + receta + checkpoint permite estudiar el efecto de un full fine-tune sobre un base pequeno y comparar con variantes LoRA de la misma linea.
+- Despliegue en dispositivos con restricciones de memoria: entornos embebidos o contenedores con poca RAM pueden cargar el GGUF Q4_K_M y servir respuestas de baja complejidad sin GPU dedicada.
+- Base para experimentos de destilacion: las etiquetas `distillation` y `lineage` sugieren su uso como punto de partida o referencia en experimentos de destilacion dentro del programa del autor, aunque la card no detalla el procedimiento.
 
 ## Benchmarks y rendimiento
 
-El único dato de evaluación disponible es la puntuación media de la evaluación conversacional declarada por el autor:
+La unica metrica publicada es el promedio de la evaluacion de chat propia del autor, que no equivale a un benchmark estandar y no es comparable directamente con MMLU, HumanEval o GSM8K.
 
-| Evaluación | Puntuación |
-|---|---|
-| Chat eval avg_score | 0,3102 |
+| Metrica | ngari-ft (Q4_K_M) | Notas |
+|---|---|---|
+| Chat eval avg_score | 0,3102 | Evaluacion propia del autor; situado entre v1 y v2, por debajo de v3 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor indica explícitamente que no presenta comparaciones de capacidad con modelos más grandes ni resultados de un solo tablero como si fueran de flota.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB para el fichero Q4_K_M (0,99 GB), más overhead de contexto y runtime; en la práctica, entre 1,5 y 2,5 GB según longitud de contexto y backend.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060); también ejecutable en CPU.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer moderna e incluso en sistemas integrados.
-- Opciones de despliegue: Ollama (etiqueta explícita), llama.cpp y otros runtimes compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa sin conversión.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1,0-1,5 GB con la cuantizacion Q4_K_M, incluyendo overhead de contexto; el archivo pesa 0,99 GB.
+- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM (GTX 1050 Ti, RTX 3050, RTX 4060, etc.); tambien funciona en CPU.
+- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas de los ultimos ocho anos, y en muchas integradas.
+- Opciones de despliegue: Ollama (el autor lo cataloga explicitamente para este runtime), llama.cpp, y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa sin conversion.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera un throughput alto en GPU consumer y aceptable en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| NGARi ngari-ft | 1.543.714.304 | no disponible | GGUF Q4_K_M | apache-2.0 | Chat eval avg_score 0,3102 |
-| Qwen2.5-1.5B-Instruct | 1.543.714.304 | no disponible en esta ficha | safetensors, GGUF | apache-2.0 | Modelo base sin ajuste |
-| Otros checkpoints del linaje NGARi (v2, v3) | no disponible | no disponible | no disponible | apache-2.0 (presumible) | Puntuaciones superiores según el autor |
+| NGARi ngari-ft | 1,54B | no disponible | Apache-2.0 | GGUF Q4_K_M | Full fine-tune de Qwen2.5-1.5B-Instruct; chat eval 0,3102 (metrica propia) |
+| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens (segun documentacion del base) | Apache-2.0 | safetensors, GGUF | Base sin ajuste; benchmarks estandar publicados por Alibaba |
+| Llama 3.2 1B Instruct | 1,24B | 128.000 tokens | Llama 3.2 Community License | safetensors, GGUF | Alternativa de tamano similar con contexto mucho mayor y licencia mas restrictiva |
+| SmolLM2-1.7B-Instruct | 1,71B | 8.192 tokens | Apache-2.0 | safetensors, GGUF | Alternativa open source de tamano comparable centrada en edge |
 
-La comparación con alternativas de otros autores no está disponible en la información proporcionada.
+La comparacion de rendimiento con benchmarks estandar no es posible porque ngari-ft no publica resultados en MMLU, HumanEval ni GSM8K. El chat eval de 0,3102 es una metrica interna del autor sin equivalente publico.
 
 ## Limitaciones y advertencias
 
-- Calidad conversacional limitada: el propio autor declara una puntuación media de 0,3102 y lo describe como no recomendado frente a sus versiones posteriores.
-- Solo inglés: el campo `language` restringe el modelo a `en`; no se documenta soporte multilingüe.
-- Única cuantización publicada: solo existe Q4_K_M, lo que impide evaluar el efecto de la cuantización frente a pesos en precisión completa.
-- Riesgo de alucinación: inherente a un modelo de 1,5B ajustado; no se documentan medidas de mitigación.
-- Sesgos conocidos: no documentados en la model card.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base Qwen2.5-1.5B-Instruct también es Apache-2.0, por lo que no hay conflicto conocido.
-- Trazabilidad parcial: aunque se publican datos y receta, no se detalla el número de tokens de entrenamiento ni la metodología de destilación.
-- Fecha de publicación futura (27 de noviembre de 2026) según la model card; verificar la vigencia del checkpoint antes de usarlo en producción.
+- La propia model card declara que el modelo no es el recomendado y que se conserva solo porque el catalogo lo sigue ofreciendo; sus sucesores v2 y v3 puntuan mejor en la evaluacion del autor.
+- El promedio de chat eval (0,3102) es bajo en terminos absolutos y corresponde a una metrica propia sin validacion externa; no debe interpretarse como rendimiento en benchmarks estandar.
+- Idioma limitado al ingles segun la model card; no hay evidencia de capacidades multilingues.
+- Riesgo de alucinacion inherente a un modelo de 1,5B parametros; adecuado para tareas de baja exigencia, no para aplicaciones donde la precision factual sea critica.
+- La longitud de contexto efectiva del ajuste no esta documentada; no se debe asumir que conserva los 32.768 tokens del base.
+- Solo se publica cuantizacion Q4_K_M; no hay safetensors ni otras cuantizaciones para inspeccionar o reentrenar los pesos.
+- El autor advierte que dos resultados del informe de evaluacion no se rederivan en la card, y que no reclama comparaciones de capacidad con modelos mayores ni resultados de benchmark presentados como agregados de flota.
+- Aunque la licencia es Apache-2.0 y permite uso comercial, la calidad del checkpoint y la falta de benchmarks estandar desaconsejan su uso en produccion sin evaluacion propia previa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NGARiAI/ngari-ft
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
 - Dataset de entrenamiento: https://huggingface.co/datasets/NGARiAI/ngari-datasets
-- Colección Open Source Friday: https://huggingface.co/collections/NGARiAI/open-source-friday-6b0a5e2732568212b40439a4
-- Programa y reglas: https://ngari.ai/open-source-friday
+- Coleccion Open Source Saturday: https://huggingface.co/collections/NGARiAI/open-source-saturday-6b0a5e2732568212b40439a4
+- Programa y reglas: https://ngari.ai/open-source-saturday

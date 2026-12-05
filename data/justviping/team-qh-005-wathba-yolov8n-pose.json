@@ -46,21 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "YOLOv8x Pose Model by Wasp Beaver - platform.ultralytics.com",
-      "url": "https://platform.ultralytics.com/wasp-beaver/yolov8/yolov8x-pose",
-      "snippet": "YOLOv8x Pose model from the YOLOv8 project by Wasp Beaver. View training metrics, predictions, and deploy on Ultralytics Platform."
-    },
-    {
-      "title": "YOLOv8s Pose Model by A Qaq - platform.ultralytics.com",
-      "url": "https://platform.ultralytics.com/a-qaq/yolov8/yolov8s-pose",
-      "snippet": "YOLOv8s Pose model from the YOLOv8 project by A Qaq. View training metrics, predictions, and deploy on Ultralytics Platform."
-    },
-    {
-      "title": "Doctoral project Carla Marina Baptista Ribeiro",
-      "url": "https://research.ugent.be/web/result/project/14a1c950-b736-11f1-94a9-01e29ca2d42c/team/en",
-      "snippet": "Research Explorer - Members of the research team for research project Doctoral project Carla Marina Baptista Ribeiro (DOCT/015783)."
-    }
-  ]
+  "sources": []
 }

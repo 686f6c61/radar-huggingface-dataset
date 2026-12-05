@@ -2,91 +2,98 @@
 
 ## Resumen
 
-erdem-asr-tr-baseline es un reconocedor automático de habla (ASR) de tamaño minúsculo para turco, entrenado desde cero por el usuario de Hugging Face "inviolus". Con solo 63.955 parámetros, está pensado como línea base de investigación para explorar hasta dónde llega un modelo de CTC a nivel de carácter con un tamaño apto para microcontroladores (tinyml), no como transcriptor utilizable en producción.
+DictarisASR (anteriormente Turkish Whisper-Command ASR) es un proyecto de reconocimiento de voz en turco orientado a TinyML, desarrollado por el usuario independiente inviolus. Su objetivo no es la transcripción general de voz, sino la clasificación fiable de un conjunto fijo de 12 comandos cortos en turco (incluyendo "hey flipper" como wake word, acciones de menú, ruido desconocido y silencio) en un dispositivo de clase microcontrolador, totalmente desconectado. El modelo está pensado como entrada de voz para el proyecto de firmware makeshift-flipper.
 
-La arquitectura es deliberadamente sencilla: una convolución 1D sobre espectrogramas log-mel de 40 bandas, una GRU bidireccional y una capa densa de salida con pérdida CTC a nivel de carácter y decodificación greedy. Se ha entrenado sobre 100.000 clips de Mozilla Common Voice (turco) y del ISSAI Turkish Speech Corpus.
+El repositorio contiene dos rutas de entrenamiento diferenciadas: un clasificador de comandos de etiqueta fija (objetivo de despliegue) y una línea de base de investigación CTC a nivel de carácter sobre Mozilla Common Voice (explícitamente no destinada a producción). La variante publicada como referencia, DictarisASR v2 Flagship, es una red convolucional 1D con cuello de botella y CTC, cuantizada a int8 completo, de 176,9 KB y 130.499 parámetros.
 
-Su relevancia es principalmente didáctica y de investigación: los propios autores advierten que alrededor de la mitad de los caracteres que emite son erróneos y que casi ninguna palabra sale bien (WER superior al 100 %). Publicar una línea base tan explícitamente limitada sirve como punto de referencia honesto para trabajos posteriores de ASR ultraligero en turco y, por extensión, en otras lenguas con recursos limitados.
+El interés actual del modelo radica en su extrema eficiencia: se ha verificado en un ESP32-P4 real con 630,46 ms por cada 4 segundos de audio (6,34× tiempo real) y un arena de 44,9 KB. Está liberado bajo licencia MIT y solo soporta turco.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conv1D(48, kernel 5, stride 2) → GRU bidireccional(64) → Dense(64) → Dense(35, softmax), con pérdida CTC |
-| Parametros totales | 63.955 |
+| Arquitectura | CNN 1D con cuello de botella y CTC (conv1d_ctc_turkish_asr_tinyml) |
+| Parametros totales | 130.499 (variante v2 Flagship) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa secuencias de frames de audio; salida = frames/2) |
-| Tipos de cuantizacion | no disponible (pesos en fp32 implícito vía Keras) |
+| Longitud de contexto | no disponible (procesa clips de 1 s para comandos; 4 s de audio en la variante CTC) |
+| Tipos de cuantizacion | float32 y full-int8 (TFLite) |
 | Idiomas soportados | turco (tr) |
 | Licencia | MIT |
-| Formato de pesos | `.keras` (Keras/TensorFlow) |
+| Formato de pesos | TFLite (Keras/TensorFlow) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ASR a nivel de carácter basado en CTC. El pipeline de entrada convierte audio mono a 16 kHz en un espectrograma log-mel de 40 bandas (`n_fft=640`, `hop_length=320`, `power=2.0`, conversión a dB con referencia al máximo, relleno con −80.0 para silencio). Sobre esas características aplica una Conv1D de 48 filtros con kernel 5 y stride 2 (que reduce la resolución temporal a la mitad), seguida de una GRU bidireccional de 64 unidades, una capa densa de 64 y una cabeza softmax de 35 clases: 34 símbolos del alfabeto turco (incluyendo espacio, apóstrofo y caracteres como ç, ğ, ı, ö, ş, ü) más el token blank de CTC. La decodificación es greedy CTC, sin modelo de lenguaje.
+La variante de referencia DictarisASR v2 Flagship emplea una arquitectura convolucional 1D con cuello de botella, activación ReLU6 y CTC intermedio de 0 bytes, con stride=2. El grafo de 130.499 parámetros se ha verificado en hardware real (ESP32-P4). Existen además variantes más pequeñas: v2 Slim (137,4 KB), Pico (84,7 KB) y una línea base legacy BiGRU v11 con 45,6% CER.
 
-El entrenamiento se realizó en varias ejecuciones encadenadas, cada una inicializada en caliente (warm-start) desde la anterior. La última (v11, 25 de octubre de 2026) entrenó 18 épocas sobre 100.000 clips procedentes de Common Voice turco (Scripted Speech 27.0, CC0) y del ISSAI Turkish Speech Corpus (MIT, ISSAI – Nazarbayev University), alcanzando una mejor pérdida de validación de 51,66. No hay indicios de uso de técnicas como RLHF, decodificación especulativa ni atención lineal; el interés del proyecto radica precisamente en su minimalismo extremo.
+El entrenamiento del clasificador de comandos utiliza clips de 1 segundo a 16 kHz con 12 etiquetas fijas (unknown, silence, wake, menu_open, back, wifi_scan, wifi_monitor, bluetooth_scan, rfid_read, ir_send, errors_show, cancel), con partición disjunta por hablante entre entrenamiento y validación. La ruta CTC de investigación se entrena sobre Mozilla Common Voice 17.0 y FLEURS en turco, con split oficial de Mozilla preservado. No se especifica en la información disponible el número de tokens de entrenamiento ni el uso de RLHF/DPO.
 
 ## Capacidades
 
-- Transcripción de habla en turco a nivel de carácter, con decodificación greedy CTC.
-- Procesamiento de audio mono a 16 kHz mediante espectrogramas log-mel de 40 bandas.
-- Tamaño extremadamente reducido (≈64.000 parámetros), potencialmente desplegable en entornos con recursos muy limitados (tinyml), aunque no hay evidencia publicada de cuantización ni de ejecución en microcontroladores.
-- Salida carácter a carácter sobre un alfabeto turco de 34 símbolos más blank.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales más allá del audio.
-- No es utilizable como transcriptor de palabras: los propios autores lo declaran experimental.
+- Clasificación de 12 comandos de voz fijos en turco, incluyendo susurros a volumen muy bajo.
+- Reconocimiento de wake word ("hey flipper").
+- Clases negativas obligatorias: unknown y silence para distinguir "no es un comando" de "comando no reconocido".
+- Transcripción CTC a nivel de carácter de vocabulario abierto (solo en la ruta de investigación, no desplegable).
+- Ejecución completamente offline en microcontroladores (ESP32-P4 verificado).
+- No soporta tool calling, function calling, agentes, visión ni audio más allá de la clasificación/transcripción descrita.
+- Capacidad multilingüe limitada exclusivamente al turco.
 
 ## Casos de uso
 
-- Punto de partida para investigación en ASR ultraligero: sirve como baseline reproducible sobre la que aplicar mejoras (arquitecturas mayores, modelos de lenguaje, data augmentation) y medir progresos con métricas CER/WER ya publicadas.
-- Docencia y formación: su tamaño y simplicidad lo hacen ideal para enseñar el pipeline completo de CTC (features mel, Conv1D, GRU, pérdida CTC, decodificación greedy) en un modelo que se entrena y depura en minutos.
-- Experimentación en tinyml: la huella de memoria es tan pequeña que puede usarse para prototipar pipelines de ASR en dispositivos con restricciones severas, previa cuantización (no documentada en el repo).
-- Benchmark de referencia para turco con datos públicos: al entrenarse solo con Common Voice e ISSAI (CC0/MIT), permite comparaciones limpias y sin problemas de licencia de datos.
-- Estudio de limitaciones del CTC puro sin modelo de lenguaje: el WER >100 % ilustra de forma práctica por qué la decodificación greedy a nivel de carácter es insuficiente en modelos diminutos.
-- Base para transferencia a otras lenguas túrquicas: la arquitectura y el alfabeto son fácilmente adaptables a lenguas vecinas, siguiendo la línea del corpus ISSAI para lenguas túrquicas.
+- Control por voz de menús en firmware: el clasificador mapea comandos como menu_open, back o cancel a acciones concretas del menú de makeshift-flipper, funcionando sin conexión en el propio dispositivo.
+- Activación por wake word en dispositivos de bajo consumo: la clase wake ("hey flipper") permite despertar el sistema sin mantener un ASR completo activo, reduciendo consumo energético en el ESP32.
+- Escaneo de redes y periféricos por voz: comandos wifi_scan, wifi_monitor, bluetooth_scan y rfid_read permiten lanzar operaciones de reconocimiento sin teclado ni pantalla.
+- Envío de infrarrojos por voz: el comando ir_send se traduce en la emisión de una señal IR, útil en dispositivos de automatización doméstica portátiles.
+- Diagnóstico y visualización de errores: el comando errors_show permite consultar el estado del dispositivo en escenarios sin interfaz gráfica.
+- Investigación en ASR de bajos recursos: la ruta CTC sobre Common Voice y FLEURS sirve como referencia reproducible de hasta dónde llega un modelo CTC desde cero en turco con datos públicos, útil para calibrar expectativas antes de confiar en las métricas del clasificador.
+- Reconocimiento en entornos ruidosos o con voz susurrada: el diseño contempla explícitamente susurros a volumen muy bajo, adecuado para uso discreto en wearables.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (decodificación greedy, 500 clips por conjunto, ejecución v11, 2026-10-25):
+Resultados de CER greedy publicados para DictarisASR v2 Flagship:
 
-| Test set | CER | Precisión de caracteres | WER |
-|---|---:|---:|---:|
-| Common Voice turco scripted (held-out) | 45,6 % | 54,4 % | 102,0 % |
-| ISSAI Turkish Speech Corpus (test) | 46,3 % | 53,7 % | 101,5 % |
+| Conjunto de evaluacion | FP32 | Full-int8 |
+|---|---|---|
+| FLEURS Turkish test | 28,42% | 31,03% |
+| Common Voice 17.0 (turco) | 33,15% | 34,69% |
+| MediaSpeech TR | 34,60% | 37,21% |
 
-Un WER superior al 100 % significa que el modelo inserta más palabras incorrectas de las que contiene la referencia; la salida a nivel de palabra no es utilizable. No hay comparaciones publicadas con otros modelos ASR.
+Línea base legacy BiGRU v11: 45,6% CER. Rendimiento en hardware: 630,46 ms por 4 s de audio en ESP32-P4 (6,34× tiempo real), arena de 44,9 KB.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: despreciable; con 63.955 parámetros en fp32 el modelo ocupa menos de 0,3 MB, por lo que funciona en CPU sin GPU dedicada.
-- GPU recomendadas: ninguna en concreto; cualquier GPU moderna es más que suficiente, y la inferencia en CPU es totalmente viable.
-- Consumer GPU: cabe con holgura en cualquier GPU, incluso integradas; el cuello de botella es el preprocesado de audio (librosa), no el modelo.
-- Opciones de despliegue: TensorFlow/Keras (código de ejemplo incluido en la model card); no hay pesos GGUF ni soporte documentado para vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles; dada la arquitectura (una convolución ligera y una GRU de 64 unidades), la latencia por clip corto debería ser de milisegundos en CPU, pero no hay mediciones publicadas.
+- VRAM estimada: prácticamente nula; el modelo está diseñado para microcontroladores, no para GPU.
+- GPU recomendadas: no aplica para inferencia; el entrenamiento puede realizarse en CPU o en cualquier GPU consumer (RTX 3060 o superior es más que suficiente dado el tamaño del modelo).
+- Cabe en consumer GPU: sí, con enorme holgura; también en microcontroladores (ESP32-P4 verificado).
+- Opciones de despliegue: TFLite Micro en ESP-IDF (objetivo principal), TensorFlow Lite en cualquier plataforma embebida; no está pensado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 630,46 ms por cada 4 s de audio en ESP32-P4 (6,34× tiempo real); footprint de 176,9 KB (int8) con arena de 44,9 KB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | Rendimiento (turco) | Licencia |
-|---|---|---|---|---|
-| erdem-asr-tr-baseline | 63.955 | CTC carácter, Conv1D + BiGRU, desde cero | CER ≈ 45,6–46,3 %; WER > 100 % | MIT |
-| Whisper (OpenAI) | desde 39 M (tiny) a 1.550 M (large) | Transformer encoder-decoder, multitarea multilingüe | CER/WER muy inferiores; estado del arte accesible en turco | MIT (código y pesos) |
-| Wav2Vec2 / MMS (Meta) | ~95–317 M según variante | Transformer auto-supervisado + fine-tuning CTC | WER sustancialmente menor en turco con fine-tuning | MIT / CC-BY-NC según variante |
+| Modelo | Parametros | Contexto/entrada | CER turco | Licencia | Despliegue |
+|---|---|---|---|---|---|
+| DictarisASR v2 Flagship | 130.499 | clips de 4 s (CTC) | 28,42% FP32 / 31,03% int8 (FLEURS) | MIT | ESP32, TFLite |
+| DictarisASR v2 Slim | no disponible | clips de 4 s | no disponible | MIT | ESP32, TFLite |
+| DictarisASR Pico | no disponible | clips de 4 s | no disponible | MIT | ESP32, TFLite |
+| BiGRU v11 (legacy) | no disponible | no disponible | 45,6% | MIT | TFLite |
 
-La comparación es asimétrica por diseño: erdem-asr es entre tres y cuatro órdenes de magnitud más pequeño que cualquier alternativa utilizable, y su rendimiento refleja ese compromiso. Su valor está en la línea base y la reproducibilidad, no en competir con Whisper o MMS.
+No se dispone en la información proporcionada de comparaciones con modelos ASR turcos de terceros (p. ej. Whisper turco o wav2vec2 turco), por lo que la comparativa externa se indica como no disponible.
 
 ## Limitaciones y advertencias
 
-- Calidad de salida muy baja: aproximadamente la mitad de los caracteres son incorrectos y el WER supera el 100 %; el modelo no sirve para transcripción real.
-- Decodificación greedy sin modelo de lenguaje ni beam search, lo que agrava los errores a nivel de palabra.
-- Restringido al turco; no hay soporte para otros idiomas ni para acentos no cubiertos por los datasets de entrenamiento.
-- Riesgo de alucinación alto en la práctica: la inserción masiva de palabras erróneas es un comportamiento documentado, no un caso extremo.
-- Sin cuantización ni validación en microcontroladores publicadas, pese a la etiqueta tinyml; cualquier despliegue embebido requiere trabajo adicional.
-- Sesgos heredados de Common Voice e ISSAI (distribución demográfica y acústica de los locutores de esos corpus), no evaluados por los autores.
-- Licencia MIT para los pesos, sin restricciones de uso comercial; el corpus ISSAI (MIT) requiere conservar su aviso de licencia y citar el artículo asociado; Common Voice es CC0.
+- El clasificador de comandos (objetivo de despliegue) aún no tiene dataset grabado ni ha superado la puerta de precisión; el estado del proyecto es pipeline definido pero sin modelo de comandos entrenado.
+- La ruta CTC es explícitamente una línea base de investigación, no apta para producción.
+- Solo soporta turco; no hay capacidades multilingües.
+- El CER es elevado (28-37%), lo que limita su uso como transcripción general; está pensado para comandos cortos y fijos.
+- El orden de etiquetas en commands.v1.json es crítico: cambiarlo tras desplegar un modelo rompe la correspondencia de índices de salida.
+- Los datos de audio (grabaciones personales, Common Voice importado) no se publican y están gitignored; la reproducibilidad depende de reconstruir el dataset localmente.
+- Posible riesgo de confusión entre comandos acústicamente próximos y con las clases unknown/silence si el entrenamiento no cubre suficiente variabilidad de hablante y ruido.
+- Licencia MIT permite uso comercial, pero la ausencia de benchmarks del clasificador de comandos impide garantizar precisión en producción.
+- La placa objetivo final no está decidida (el dispositivo original perdió el micrófono), lo que puede afectar a la latencia y al footprint reales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/inviolus/erdem-asr-tr-baseline
-- Dataset ISSAI Turkish Speech Corpus: https://huggingface.co/datasets/issai/Turkish_Speech_Corpus
-- Mozilla Common Voice (Data Collective): https://datacollective.mozillafoundation.org/
-- Artículo del corpus ISSAI (Mussakhojayeva et al., Information, 2023): https://www.mdpi.com/2078-2489/14/2/74
+- Hugging Face: https://huggingface.co/inviolus/erdem-asr-tr-baseline
+- DictarisASR (modelo principal): https://huggingface.co/inviolus/DictarisASR
+- Repositorio makeshift-flipper: https://github.com/ErdemWilkinson/makeshift-flipper
+- Dataset Common Voice 17.0: https://huggingface.co/datasets/mozilla-foundation/common_voice_17_0
+- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs

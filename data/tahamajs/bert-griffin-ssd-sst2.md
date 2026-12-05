@@ -2,95 +2,97 @@
 
 ## Resumen
 
-`tahamajs/bert-griffin-ssd-sst2` es un modelo de clasificación de sentimiento en inglés derivado de `google-bert/bert-base-uncased`, en el que las 12 capas de atención multi-cabeza (MHA) estándar han sido sustituidas por el mecanismo `griffin_ssd`, una atención subcuadrática implementada en la librería NeuralOps. El autor es Taha Majlesi (usuario `tahamajs`) y el modelo se publica bajo licencia MIT. El objetivo declarado es demostrar que un transformer BERT puede mantener su rendimiento de clasificación tras reemplazar la atención cuadrática por una alternativa lineal/subcuadrática, mediante destilación de conocimiento desde el profesor original.
+bert-griffin-ssd-sst2 es un checkpoint de clasificación de sentimiento derivado de google-bert/bert-base-uncased en el que el autor (Taha Majlesi, proyecto NeuralOps) ha sustituido los bloques de atención softmax cuadrática de las 12 capas del transformer por el mecanismo griffin_ssd, una atención subcuadrática con complejidad efectiva O(N) u O(N log N). El modelo se ha ajustado y destilado sobre la tarea SST-2 del benchmark GLUE y se distribuye como pesos modulares de solo atención en FP16 (unos 55 MB), que se recombinan en tiempo de carga con los pesos congelados del BERT base original.
 
-El modelo se ha destilado sobre la tarea SST-2 del benchmark GLUE (análisis de sentimiento binario) con el protocolo "2-Stage Cached Representation Distillation" de NeuralOps, que cachea representaciones del profesor fuera de línea para no requerir su VRAM durante el entrenamiento del alumno. Según la model card, el alumno destilado alcanza un 91,40 % de accuracy en la partición de validación de SST-2 (872 muestras), frente al 91,63 % del profesor BERT-base y el 88,99 % del alumno antes de la destilación.
+La relevancia del checkpoint es fundamentalmente metodológica: demuestra que es posible reemplazar la atención cuadrática de un transformer preentrenado por un mecanismo alternativo y recuperar prácticamente el rendimiento del profesor (91,40 % frente a 91,63 % de accuracy en SST-2) mediante un protocolo de destilación de representaciones en caché que no requiere mantener el profesor en VRAM. El entrenamiento completo se ejecutó en una única RTX 3090 en 49,6 segundos y 170 pasos de optimización.
 
-Es relevante ahora como ejemplo práctico de sustitución de atención en modelos preentrenados y de destilación eficiente en memoria: el proceso completo se ejecutó en una única RTX 3090 en 49,6 segundos y 170 pasos, con un pico de 10.859 MB de VRAM. No es un modelo generativo ni un LLM: es un clasificador de secuencias pequeño y especializado.
+Se trata de un modelo de nicho, orientado a investigación sobre mecanismos de atención eficientes y a la validación empírica del zoo de atención de NeuralOps, no a un uso generalista de generación de texto. Su ámbito es la clasificación binaria de sentimiento en inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer BERT-base con las 12 capas de atención sustituidas por `griffin_ssd` (atención subcuadrática) |
-| Parametros totales | no disponible (el modelo base BERT-base-uncased tiene 110 M; el recuento exacto del modelo destilado no se indica en la informacion proporcionada) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base BERT-base-uncased soporta 512 tokens; el valor efectivo con `griffin_ssd` no se especifica) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Transformer BERT-base con atención subcuadrática griffin_ssd en las 12 capas (sustituye a la MHA softmax cuadrática) |
+| Parametros totales | 110 M (base BERT-base-uncased); los pesos distribuidos son solo de atención y cabeza de clasificación (~55 MB en FP16) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada de bert-base-uncased, típicamente 512 tokens; no confirmado en la información proporcionada) |
+| Tipos de cuantizacion | No disponible (los pesos se publican en FP16; no se documentan variantes GGUF, INT8 ni INT4) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repo de 0,5 GB; requiere `trust_remote_code=True` y `custom_code`) |
+| Formato de pesos | safetensors (attention_weights.safetensors, FP16); requiere trust_remote_code y la librería neuralops |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `bert-base-uncased` y reemplaza cada uno de los 12 bloques de self-attention multi-cabeza por el mecanismo `griffin_ssd` de NeuralOps, etiquetado como atención subcuadrática. La arquitectura resultante conserva el codificador transformer de BERT pero con un coste de atención inferior al cuadrático, lo que la hace candidata para secuencias largas. El modelo requiere código personalizado (`custom_code`) y la librería `neuralops` para cargarse.
+El modelo parte de bert-base-uncased (12 capas, 110 M de parámetros, encoder bidireccional) y reemplaza en cada capa el bloque de multi-head attention estándar por el mecanismo griffin_ssd, que combina componentes de tipo Griffin (convolución y recurrencia lineal) con state space duality (SSD), logrando un escalado subcuadrático O(N) u O(N log N) frente al O(N²) de la atención softmax. El resto de la arquitectura (embeddings, feed-forward, normalizaciones) se mantiene congelado desde el modelo base.
 
-El entrenamiento consistió en destilación de conocimiento en dos etapas sobre GLUE SST-2: una primera etapa de alineación de representaciones (coseno sobre estados ocultos y MSE de subespacio) y una segunda de destilación de logits (KL sobre la secuencia de logits más entropía cruzada de la tarea). El protocolo cachea las representaciones del profesor fuera de línea ("Zero Teacher VRAM"), de modo que el profesor no ocupa memoria durante el entrenamiento del alumno. La destilación se ejecutó en una NVIDIA GeForce RTX 3090 de 24 GB (clúster HPC de Sharif), con 170 pasos, 49,6 s de duración, throughput de 28.051,6 tokens/s y pico de 10.859 MB de VRAM.
+El entrenamiento sigue el NeuralOps Cached Representation Distillation Protocol: primero una fase de alineamiento de subespacio oculto y después una fase de destilación de logits (KL) combinada con entropía cruzada de la tarea. Las representaciones del profesor se cachean offline, de modo que no se asigna VRAM al profesor durante el ajuste. Los datos de entrenamiento corresponden a la tarea SST-2 de GLUE. El proceso completo consumió 170 pasos, 49,6 segundos y un pico de 10.859 MB de VRAM en una RTX 3090, con un throughput efectivo de 28.051,6 tokens/s.
 
 ## Capacidades
 
-- Clasificación de sentimiento binaria (negativo/positivo) en inglés, tarea SST-2.
-- Clasificación de secuencias de texto en general mediante `AutoModelForSequenceClassification`.
-- Inferencia con atención subcuadrática (`griffin_ssd`), pensada para reducir el coste computacional frente a MHA estándar.
-- Carga vía Hugging Face Transformers con `trust_remote_code=True` y vía la API de alto nivel de NeuralOps (`load_pretrained_bert`).
-- No soporta generación de texto, tool calling, agentes, visión, audio ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
-- Capacidad multilingüe: no; solo inglés.
+- Clasificación binaria de sentimiento (positivo/negativo) en inglés, con una única etiqueta de salida por secuencia.
+- Comprensión de secuencias cortas y medias de texto en inglés, heredada del encoder BERT-base.
+- Inferencia eficiente en memoria y cómputo gracias a la atención subcuadrática, relevante en secuencias largas.
+- Carga modular: los pesos de atención se aplican sobre el BERT base congelado en tiempo de ejecución mediante el shim de código remoto.
+- No soporta generación de texto, tool calling, razonamiento multi-paso, agentes, visión ni audio.
+- No se documentan capacidades multilingües más allá del inglés.
+- No se documenta modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Análisis de sentimiento de reseñas de producto en inglés: el modelo clasifica cada reseña como positiva o negativa con una accuracy reportada del 91,40 % en SST-2, adecuado para pipelines de moderación o análisis de opinión a escala.
-- Monitorización de reputación en redes sociales: clasificación por lotes de menciones y comentarios en inglés para generar métricas de sentimiento agregadas.
-- Enrutamiento de tickets de soporte: usar el sentimiento predicho como señal auxiliar para priorizar quejas negativas en un sistema de atención al cliente.
-- Filtrado previo en pipelines de datos: descartar o etiquetar automáticamente texto con polaridad clara antes de pasarlo a un modelo mayor, reduciendo coste.
-- Investigación sobre atención eficiente: servir como referencia reproducible para comparar `griffin_ssd` frente a MHA estándar en una tarea downstream concreta, dado que la model card publica la comparación profesor/alumno.
-- Docencia y experimentación con destilación: el protocolo de dos etapas con caché de representaciones y su telemetría (170 pasos, 49,6 s en RTX 3090) sirven como ejemplo de destilación de bajo coste en una GPU de consumo.
-- Baseline ligero en evaluación de clasificadores: al ser un modelo pequeño (repo de 0,5 GB) y con licencia MIT, puede desplegarse como baseline en entornos con recursos limitados.
+- Análisis de sentimiento de reseñas de producto en inglés: el modelo clasifica cada reseña como positiva o negativa con un accuracy del 91,40 % en SST-2, suficiente para monitorización de opiniones a escala.
+- Moderación de comentarios y detección de toxicidad indirecta: como clasificador binario rápido, puede filtrar grandes volúmenes de texto en inglés antes de pasar a modelos más costosos.
+- Investigación en mecanismos de atención eficientes: sirve como referencia reproducible para comparar griffin_ssd frente a atención softmax en una tarea GLUE estándar, con el protocolo de destilación documentado.
+- Validación de pipelines de destilación sin VRAM de profesor: el protocolo de representaciones cacheadas permite reproducir el experimento en una sola GPU de consumo, útil para laboratorios con recursos limitados.
+- Clasificación en streaming o entornos de baja latencia: al sustituir la atención cuadrática por una lineal, el coste por token crece de forma más suave con la longitud, lo que favorece el procesamiento de lotes largos en CPU o GPU modestas.
+- Benchmark de referencia para el zoo de atención de NeuralOps: permite comparar otros mecanismos del zoo (por ejemplo, variantes lineales o híbridas) sobre la misma base BERT y la misma tarea SST-2.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre la partición de validación de GLUE SST-2 (872 muestras), según la model card:
+Evaluación sobre el split de validación de GLUE SST-2 (872 muestras de clasificación binaria):
 
-| Metrica | Profesor (BERT-base) | Alumno pre-destilacion | Modelo destilado | Delta vs pre-KD |
+| Metrica | Profesor (bert-base-uncased) | Estudiante pre-KD (griffin_ssd) | Modelo destilado | Delta |
 |---|---|---|---|---|
 | Accuracy SST-2 | 91,63 % | 88,99 % | 91,40 % | +2,41 % |
-| Validation loss | 0,2428 | no disponible | 0,2570 | no disponible |
+| Entropía cruzada de validación | 0,2428 | No calibrada | 0,2570 | No disponible |
 
-Telemetría de entrenamiento: 170 pasos, 49,6 s, 28.051,6 tokens/s, pico de 10.859 MB de VRAM en una RTX 3090.
+Telemetría de entrenamiento: 49,6 s, 170 pasos, 28.051,6 tokens/s, pico de 10.859 MB de VRAM en RTX 3090.
 
 No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el pico de entrenamiento reportado es de 10.859 MB en una RTX 3090, y el repositorio ocupa 0,5 GB, por lo que la inferencia debería caber holgadamente en GPUs de consumo con 8 GB o más.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para inferencia; el entrenamiento/destilación se validó en una RTX 3090 de 24 GB.
-- Cabe en GPU de consumo: sí, según los datos de entrenamiento en RTX 3090 y el tamaño del repositorio; no se especifican requisitos mínimos exactos.
-- Opciones de despliegue: Hugging Face Transformers con `trust_remote_code=True` y la librería `neuralops`; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: solo se reporta throughput de destilación (28.051,6 tokens/s); no hay datos de latencia o throughput de inferencia.
+- VRAM estimada para inferencia: el modelo completo en FP16 ocupa aproximadamente 220 MB (110 M de parámetros), más el overhead de activaciones y del tokenizador; en la práctica cabe en cualquier GPU con 2 GB o más.
+- GPU recomendadas: cualquier GPU moderna; el autor validó el entrenamiento en una RTX 3090 de 24 GB, pero la inferencia es viable en GTX 1650, RTX 3060, RTX 4090, A100 o H100 sin problema.
+- Cabe holgadamente en GPU de consumo, incluidas las de gama baja y media.
+- Opciones de despliegue: Hugging Face Transformers con trust_remote_code=True, la API neuralops.hub.load_surgeried_model o load_pretrained_bert del zoo de BERT. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que el modelo requiere código remoto personalizado para reconstruir la atención.
+- Latencia y throughput: no se publican cifras de inferencia; el throughput de entrenamiento reportado es de 28.051,6 tokens/s en RTX 3090.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Accuracy SST-2 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | SST-2 accuracy | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `tahamajs/bert-griffin-ssd-sst2` | no disponible (base BERT-base, 110 M) | no disponible | 91,40 % | MIT | Hugging Face |
-| `google-bert/bert-base-uncased` (profesor, fine-tuned SST-2) | 110 M | 512 tokens | 91,63 % | Apache 2.0 | Hugging Face |
-| Alumno pre-destilacion (misma arquitectura) | no disponible | no disponible | 88,99 % | MIT | no disponible |
+| bert-griffin-ssd-sst2 | 110 M (55 MB en pesos de atención) | No disponible | 91,40 % | MIT | Hugging Face, requiere neuralops |
+| bert-base-uncased (profesor) | 110 M | 512 tokens | 91,63 % | Apache 2.0 | Hugging Face, transformers estándar |
+| DistilBERT-base-uncased-finetuned-sst-2 | 66 M | 512 tokens | No disponible en esta información | Apache 2.0 | Hugging Face, transformers estándar |
 
-No se dispone de datos de otros clasificadores SST-2 comparables en la información proporcionada; la comparativa se limita al profesor y al alumno pre-destilación reportados en la model card.
+La comparación directa con DistilBERT no puede completarse porque no se dispone de su accuracy SST-2 en la información proporcionada. El modelo del autor iguala prácticamente al profesor BERT-base con un mecanismo de atención subcuadrático, lo que constituye su principal argumento frente a las alternativas estándar.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no soporta otros idiomas.
-- Especializado en clasificación binaria de sentimiento (SST-2); no es un modelo generativo ni sirve para tareas fuera de clasificación de secuencias.
-- Riesgo de alucinación no aplica como tal, pero sí de clasificaciones erróneas en dominios distintos de reseñas de cine (SST-2), donde no se ha evaluado.
-- Sesgos: no se documentan análisis de sesgo; al derivar de BERT-base-uncased, hereda los sesgos de su corpus de preentrenamiento.
-- Requiere `trust_remote_code=True` y la librería `neuralops`: aumenta la superficie de dependencias y el riesgo de incompatibilidades en producción.
-- El rendimiento reportado (91,40 %) procede de una única partición de validación de 872 muestras; no hay validación cruzada ni evaluación en otros conjuntos.
-- Licencia MIT permite uso comercial, pero conviene verificar la licencia del modelo base (Apache 2.0) y de las dependencias de NeuralOps.
-- No se especifican la longitud de contexto efectiva con `griffin_ssd` ni el recuento exacto de parámetros del modelo destilado.
+- Ámbito muy restringido: solo clasificación binaria de sentimiento en inglés; no es un modelo de propósito general.
+- Riesgo de alucinación bajo en la tarea de clasificación, pero el modelo puede asignar sentimiento erróneo en dominios distintos de SST-2 (por ejemplo, opiniones con ironía o vocabulario técnico).
+- Sesgos heredados de bert-base-uncased y de la distribución de SST-2 (reseñas de películas), lo que puede degradar el rendimiento en otros dominios.
+- Dependencia de código remoto (trust_remote_code=True) y de la librería neuralops: no funciona con un pipeline estándar de transformers sin ese shim, lo que complica el despliegue en producción y la auditoría de seguridad.
+- Los pesos publicados son solo de atención y cabeza de clasificación; es necesario descargar bert-base-uncased por separado para reconstruir el modelo, lo que añade una dependencia externa.
+- La licencia MIT permite uso comercial, pero el código remoto y la librería neuralops deben revisarse por separado antes de integrarlos en producción.
+- No se documentan límites de longitud de contexto específicos para griffin_ssd; conviene validar el comportamiento en secuencias cercanas al máximo de BERT (512 tokens).
+- Modelo de investigación con 123 descargas y 0 likes en el momento de la ficha: sin validación independiente por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tahamajs/bert-griffin-ssd-sst2
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Modelo base: https://huggingface.co/google-bert/bert-base-uncased
-- Dataset GLUE SST-2: https://huggingface.co/datasets/glue
+- Licencia NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Modelo base: https://huggingface.co/bert-base-uncased
+- Benchmark GLUE: https://gluebenchmark.com/
+- Dataset SST-2: https://huggingface.co/datasets/glue

@@ -45,9 +45,9 @@
   "is_conversational": true,
   "gated": false,
   "disabled": false,
-  "removed": false,
-  "removed_at": null,
-  "removal_pattern": null,
+  "removed": true,
+  "removed_at": "2026-12-05T06:53:48.815Z",
+  "removal_pattern": "short_lived",
   "renamed_to": "vox-foundation/vox-mens-qwen3.5-9b",
   "renamed_at": "2026-12-02T08:06:57.847Z",
   "benchmarks": [

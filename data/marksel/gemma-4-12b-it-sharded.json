@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "marksel/gemma-4-12B-it-sharded",
+  "slug": "marksel-gemma-4-12b-it-sharded",
+  "author": "marksel",
+  "url": "https://huggingface.co/marksel/gemma-4-12B-it-sharded",
+  "created_at": "2026-12-05T08:59:53.000Z",
+  "updated_at": "2026-12-05T09:02:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "gemma4_unified",
+    "base_model:google/gemma-4-12B-it",
+    "base_model:finetune:google/gemma-4-12B-it",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 11959730224,
+  "parameters_human": "11.96B",
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "google/gemma-4-12B-it",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Gemma 4 Technical Report",
+      "url": "http://go/v1/AefZ_GPKosDtaxPTCAG0N_yCBdUUqWveQm3DOzn0gHASnTejxaAEFYAQBSYpWG1DQFDx8ASzwJya8EBt0ZWuqnM-c-Sq8nF_Iu0c_kH6fmSahL3Wv0j1pwRJx8zxHMJY5p0U_IgSMzNlRcdqsGOlL2Qb0aOPkVTDQIh7EyBsI3tCSYpTlhwrlua4iTHmL4QnsB8cCg",
+      "snippet": "We introduce a unified encoder-free architecture for the 12B model, which projects raw 40ms audio chunks and image patches into the LLM embedding space, alleviating the need for separate…"
+    },
+    {
+      "title": "Gemma 4 Technical Report",
+      "url": "http://go/v1/AefZ_GPKosDtaxPTCAG0N_yCBdUUqWveQm3DOzn0gdKW6YDE89M5mbZV9GnkX_fC00Zh0lK-3zCz4-oXTqTo67rKpEF7Z1UfpAQaa94PjLFEBYCPcPTrncOOQtLd8sAIWss5wi7z5zGWadJPIaJ1NeV7iGJ5AjKkMRI9y782gl4PRSQf4o4its74oTmj1E8UwowC",
+      "snippet": "Alongside improved vision and audio encoders for all model sizes, we propose a unified, encoder-free architecture for our 12B model, which ingests raw audio and image patches."
+    }
+  ]
+}

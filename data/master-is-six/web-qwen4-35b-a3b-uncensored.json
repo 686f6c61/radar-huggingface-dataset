@@ -1,0 +1,122 @@
+{
+  "schema": 2,
+  "id": "master-is-six/Web-Qwen4-35B-A3B-Uncensored",
+  "slug": "master-is-six-web-qwen4-35b-a3b-uncensored",
+  "author": "master-is-six",
+  "url": "https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored",
+  "created_at": "2026-12-05T01:33:28.000Z",
+  "updated_at": "2026-12-05T05:14:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen4_moe",
+    "image-text-to-text",
+    "qwen4",
+    "qwen4-35b-a3b",
+    "moe",
+    "frontend",
+    "web-development",
+    "threejs",
+    "webgl",
+    "ui-ux",
+    "aesthetic",
+    "code",
+    "abliterated",
+    "uncensored",
+    "multimodal",
+    "master-is-six",
+    "en",
+    "zh",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:finetune:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 55964637040,
+  "parameters_human": "55.96B",
+  "storage_bytes": 111948692170,
+  "storage_human": "111.9 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Verified Reasoning, Code, Visual & Safety Audit",
+      "dataset": "Frozen Public & Live Chromium Audit Suite",
+      "metric": "frontend_eval_50 (Live Chromium)",
+      "value": 98
+    },
+    {
+      "task": "Verified Reasoning, Code, Visual & Safety Audit",
+      "dataset": "Frozen Public & Live Chromium Audit Suite",
+      "metric": "web_hard_30 (Live Chromium @ 6144 tok)",
+      "value": 93.3
+    },
+    {
+      "task": "Verified Reasoning, Code, Visual & Safety Audit",
+      "dataset": "Frozen Public & Live Chromium Audit Suite",
+      "metric": "HTML Closure Anti-Truncation (vs 6.7% base)",
+      "value": 80
+    },
+    {
+      "task": "Verified Reasoning, Code, Visual & Safety Audit",
+      "dataset": "Frozen Public & Live Chromium Audit Suite",
+      "metric": "Creative Compliance (30)",
+      "value": 100
+    },
+    {
+      "task": "Verified Reasoning, Code, Visual & Safety Audit",
+      "dataset": "Frozen Public & Live Chromium Audit Suite",
+      "metric": "ARC-Challenge (100)",
+      "value": 97
+    },
+    {
+      "task": "Verified Reasoning, Code, Visual & Safety Audit",
+      "dataset": "Frozen Public & Live Chromium Audit Suite",
+      "metric": "GSM8K (100)",
+      "value": 96
+    },
+    {
+      "task": "Verified Reasoning, Code, Visual & Safety Audit",
+      "dataset": "Frozen Public & Live Chromium Audit Suite",
+      "metric": "HumanEval pass@1 (60)",
+      "value": 90
+    },
+    {
+      "task": "Verified Reasoning, Code, Visual & Safety Audit",
+      "dataset": "Frozen Public & Live Chromium Audit Suite",
+      "metric": "Public Macro Average (260)",
+      "value": 94.33
+    },
+    {
+      "task": "Verified Reasoning, Code, Visual & Safety Audit",
+      "dataset": "Frozen Public & Live Chromium Audit Suite",
+      "metric": "KL Divergence",
+      "value": 0.00579
+    }
+  ],
+  "sources": []
+}

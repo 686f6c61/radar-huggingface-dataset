@@ -35,7 +35,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 137,
+  "downloads_30d": 133,
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",
@@ -55,31 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Home | SV Werder Bremen",
-      "url": "https://www.werder.de/",
-      "snippet": "15 hours ago · Werder auch gegen Augsburg ohne Lynen: Keine Änderung in der Anfangsformation Dreimal ist Bremer Recht! Wenn …"
-    },
-    {
-      "title": "Home | SV Werder Bremen",
-      "url": "https://www.werder.de/en",
-      "snippet": "SV Werder began training this week on Tuesday afternoon ahead of the Bundesliga game against FC Augsburg at the Weserstadion. …"
-    },
-    {
-      "title": "Heimspiele | SV Werder Bremen",
-      "url": "https://www.werder.de/tickets/maenner/heimspiele",
-      "snippet": "Bestellungen für Heimspiele können ausschließlich über unsere Homepage www.werder.de aufgegeben werden. Um eine Bestellung …"
-    },
-    {
-      "title": "Startseite | SV Werder Bremen",
-      "url": "https://www.werder.de/tickets/",
-      "snippet": "Willkommen auf der offiziellen Website des SV Werder Bremen. Erfahre aktuelle News und Infos sowie Events und Termine von …"
-    },
-    {
-      "title": "Grüll mit lupenreinem Hattrick: Werder bezwingt Meppen",
-      "url": "https://www.werder.de/news/maenner/2026-2027/spielbericht-meppen-23082026",
-      "snippet": "Aug 23, 2026 · Alles zum Spiel Werder Bremen gegen Meppen: Tore, Highlights und die besten Szenen zum Nachlesen im …"
-    }
-  ]
+  "sources": []
 }

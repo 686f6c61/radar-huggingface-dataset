@@ -2,98 +2,87 @@
 
 ## Resumen
 
-`eriwar/qwen2.5-coder-1.5b-solana-operator` es un ajuste fino (fine-tune) del modelo Qwen2.5-Coder-1.5B-Instruct de Alibaba, desarrollado por el usuario eriwar. El modelo recibe como entrada una peticion de operacion sobre la red Solana junto con una descripcion del entorno, y produce exactamente un script de bash que ejecuta dicha operacion contra un validador local de Solana. No es un asistente general de Solana, sino un modelo de tarea especifica: sus scripts invocan la CLI `solana` y diez comandos auxiliares que no forman parte de ninguna instalacion estandar.
+Qwen2.5-Coder-1.5B Solana operator (v2) es un ajuste fino supervisado (SFT) del modelo Qwen/Qwen2.5-Coder-1.5B-Instruct, publicado por el usuario eriwar en Hugging Face. No es un asistente general de Solana: es un modelo de tarea especifica entrenado para transformar una peticion de operacion multi-paso sobre Solana, junto con una descripcion del entorno, en exactamente un script bash que la ejecute contra un validador local e imprima evidencia etiquetada de cada paso.
 
-La relevancia del modelo reside en su enfoque de entrenamiento: combina SFT (supervised fine-tuning) sobre 85 scripts expertos verificados con GRPO (Group Relative Policy Optimization), un algoritmo de aprendizaje por refuerzo, donde cada rollout se ejecuto en un contenedor aislado con `solana-test-validator` y se puntuo mediante un verificador de estado de cadena. Esto lo convierte en un ejemplo practico de RL aplicado a generacion de scripts ejecutables con recompensa basada en ejecucion real.
+El modelo parte de la arquitectura transformer densa de Qwen2.5 con 1.543.714.304 parametros (aproximadamente 1,5 mil millones) y hereda la ventana de contexto de 32.768 tokens del modelo base. Su interes practico reside en el formato de salida: un unico bloque bash cercano, con un contrato explicito de codigos de salida, verificacion de errores esperados y derivacion determinista de claves, lo que lo hace util para automatizar pruebas de integracion sobre programas Anchor.
 
-Con 1.543.714.304 parametros (aproximadamente 1,5 mil millones), licencia Apache 2.0 y un tamano de repositorio de 3,1 GB en formato safetensors, el modelo esta pensado para despliegues ligeros y experimentacion en entornos de desarrollo blockchain. Su ventana de contexto heredada del modelo base y su naturaleza de tarea acotada lo hacen adecuado para pipelines de automatizacion, no para conversacion general.
+La revision v2 amplia el alcance respecto a v1: peticiones de 1.500 a 6.000 caracteres con varios casos etiquetados, entrenamiento sobre 24 programas Anchor generados con identificadores aleatorios y evaluacion sobre 7 programas no vistos. Se distribuye bajo licencia Apache 2.0 y solo declara soporte de ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-Coder-1.5B-Instruct) |
-| Parametros totales | 1.543.714.304 (aproximadamente 1,5 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el entrenamiento uso max length 2048) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 |
+| Arquitectura | Transformer denso (familia Qwen2), decoder-only |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5 soporta 32.768 tokens, dato no confirmado para este fine-tune) |
+| Tipos de cuantizacion | no disponible (el repo solo publica safetensors en el momento de la consulta) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura transformer decoder-only de Qwen2.5-Coder-1.5B-Instruct, sin modificaciones estructurales: el ajuste se realizo mediante LoRA (rank 16, alpha 32) en dos etapas, ambas fusionadas en los pesos publicados. La primera etapa fue un SFT sobre 85 scripts expertos verificados (17 tareas x 5 variantes de valor), durante 10 epocas con longitud maxima de 2048 tokens. La segunda etapa aplico GRPO partiendo del modelo SFT: 136 pasos, tamano de grupo 4, temperatura 0,9, learning rate 2e-5 y beta KL de 0,05.
+El modelo es un fine-tune SFT del checkpoint instruct de Qwen2.5-Coder-1.5B, que emplea una arquitectura transformer decoder-only con atencion causal estandar. No se documentan cambios estructurales sobre el modelo base: el ajuste se centra en el formato de salida y en el dominio (CLI de Solana, Anchor, helpers propios del entorno). El entrenamiento se realizo sobre 440 scripts de entrenamiento, segun se desprende de la medicion de comandos que reporta la model card, y se evaluo sobre 58 respuestas retenidas.
 
-La innovacion tecnica clave es el bucle de recompensa basado en ejecucion: cada rollout se ejecuto en un contenedor sandbox (sin red, 1 CPU, 2 GB de memoria) con `solana-test-validator` (Agave 2.3.13) y fue evaluado por un verificador que comprueba el estado de la cadena. La recompensa combina formato, exito de la tarea y un bonus de eficiencia condicionado al exito (scripts mas cortos puntuan mas alto). Se publico el checkpoint con mejor resultado en validacion held-out (paso 102). Las 17 tareas cubren consultas de balance, transferencias, creacion y fondeo de keypairs, despliegue de programas y cambios de autoridad de upgrade, llamadas a instrucciones Anchor (con argumentos struct y bytes, y PDAs), codificacion Borsh, lectura y simulacion de estado de cuentas, expectativa de errores de programa especificos, y flujos multi-paso que codifican ABI, aplican keccak y firman con secp256k1 antes de enviar.
+La innovacion principal no es arquitectonica sino de contrato de salida. Los scripts generados deben cumplir reglas estrictas: exactamente un bloque bash cercado y nada mas; cada paso etiquetado se ejecuta y su resultado se imprime bajo su etiqueta (valores solicitados, firma de transaccion y, en caso de error, nombre, codigo y programa que lo lanzo); una llamada que se espera que falle cuenta como resultado valido si falla dentro del programa con el error esperado; el codigo de salida es 0 solo si todas las llamadas esperadas como exitosas lo fueron y todas las esperadas como fallidas fallaron como se preveia; las claves se derivan de forma determinista mediante sha256 de una etiqueta fija como semilla ed25519 o secp256k1. Respecto a v1, se elimino el objetivo de brevedad y se cambiaron los valores por defecto de generacion a decodificacion greedy con repetition_penalty 1.0, ya que v1 usaba top_k 20 y repetition_penalty 1.1, lo que provocaba errores de ortografia en nombres.
 
 ## Capacidades
 
-- Generacion de scripts bash ejecutables para operaciones concretas sobre un validador local de Solana.
-- Consulta de balances mediante `solana balance <addr> --lamports`.
-- Transferencias de SOL con `solana transfer`, incluyendo `--allow-unfunded-recipient` y `--keypair`.
-- Creacion de keypairs con `solana-keygen new --no-bip39-passphrase -s -f -o` y extraccion de pubkey.
-- Despliegue de programas y cambios de autoridad de upgrade con `solana program set-upgrade-authority`.
-- Llamadas a instrucciones Anchor a traves de la CLI `sol-call` (construccion, firma, envio y simulacion).
-- Derivacion de PDAs con `sol-pda` usando semillas `str:`, `pubkey:`, `hex:`, `u8:`, `u16le:`, `u32le:`, `u64le:`.
-- Codificacion y decodificacion Borsh (`borsh-encode`, `borsh-decode`).
-- Codificacion ABI de Ethereum (`abi-encode`) y operaciones con claves secp256k1 (`eth-keygen`, `eth-address`, `eth-sign`).
-- Lectura y decodificacion de cuentas on-chain con IDL (`sol-account`).
-- Composicion de flujos multi-paso que combinan ABI encoding, keccak256 y firma secp256k1 antes del envio.
-- Extraccion de campos de salidas JSON con `jq` y de texto con `cut`.
-- No soporta tool calling generico, agentes conversacionales ni multi-step reasoning abierto: su salida es un unico script.
-- Capacidades multilingues limitadas al ingles en la practica (idioma declarado: en).
+- Generacion de scripts bash de un solo bloque para operaciones multi-paso sobre un validador local de Solana.
+- Manejo de peticiones largas de 1.500 a 6.000 caracteres con varios casos etiquetados.
+- Generalizacion a programas Anchor no vistos durante el entrenamiento (evaluado en 7 programas nuevos de 24 generados).
+- Uso de la CLI de Agave (`solana`, `solana-keygen`) y de utilidades estandar (`jq`, `curl`, `node` con `@solana/web3.js`, `sed`, `tail`, `grep`, `tr`, `base64`, `xxd`, `mkdir`, `dirname`).
+- Uso de helpers especificos del entorno (`sol-call`, `sol-account`, `sol-pda`, `sol-tx`, `sol-deploy`, `eth-sign`, `eth-recover`, `sha256`, `keccak256`) con argumentos y salida JSON documentados.
+- Verificacion de errores esperados: distingue fallos dentro del programa (con nombre, codigo y programa) de fallos en la construccion de la transaccion.
+- Derivacion determinista de claves a partir de etiquetas fijas, de modo que una segunda ejecucion en un entorno limpio produce las mismas direcciones.
+- No dispone de tool calling nativo, modo thinking, vision ni audio; su "herramienta" es la generacion de scripts que invocan comandos del sistema.
 
 ## Casos de uso
 
-- Automatizacion de pruebas de integracion en Solana: el modelo genera scripts que despliegan programas y ejecutan instrucciones contra `solana-test-validator`, lo que permite montar suites de pruebas reproducibles en CI sin escribir el bash a mano.
-- Aprovisionamiento de entornos de desarrollo: dado un entorno descrito, produce scripts que crean keypairs, los fondean y configuran autoridades de upgrade, acelerando la preparacion de entornos locales para equipos de desarrollo.
-- Generacion de scripts de transferencia y consulta de balance: util para tareas operativas repetitivas donde se requiere mover SOL entre cuentas conocidas y verificar el estado resultante con `solana balance --lamports`.
-- Ejecucion de llamadas Anchor complejas: el modelo construye invocaciones a `sol-call` con argumentos struct, bytes y PDAs derivadas, lo que simplifica la interaccion con programas Anchor desde scripts sin escribir codigo TypeScript.
-- Flujos criptograficos multi-paso: combinando `abi-encode`, `eth-sign` y el envio posterior, el modelo puede generar scripts que firman payloads con secp256k1 y los someten a un programa, util en puentes o verificadores on-chain.
-- Simulacion previa al envio: mediante `sol-call --simulate`, el modelo puede producir scripts que validan una instruccion antes de gastar lamports, adecuado para entornos de staging.
-- Verificacion de errores esperados: el modelo genera scripts que provocan un error de programa concreto y comprueban el resultado, util para tests de regresion de programas Solana.
-- No es adecuado para atencion al cliente, generacion de codigo general, razonamiento abierto ni tareas fuera del dominio Solana descrito.
+- Pruebas de integracion de programas Anchor: el modelo recibe la descripcion del entorno y una peticion con varios casos (exito y error esperado) y devuelve un script que despliega, invoca y verifica cada caso, imprimiendo la evidencia necesaria para revisar el resultado.
+- Automatizacion de smoke tests en CI: el script generado devuelve codigo de salida 0 solo si todos los casos se comportan como se espera, lo que permite integrarlo directamente como paso de un pipeline sin parsear la salida.
+- Validacion de errores personalizados: el modelo comprueba que una llamada falla dentro del programa con el error esperado (nombre, codigo y programa emisor, incluso a traves de CPI), lo que resulta util para verificar la logica de errores de un programa.
+- Reproduccion de entornos de prueba: gracias a la derivacion determinista de claves (sha256 de una etiqueta como semilla), un mismo script ejecutado en un entorno limpio recrea las mismas direcciones, lo que facilita la depuracion reproducible.
+- Verificacion de PDAs: las direcciones dadas por sus semillas se derivan con `sol-pda`, lo que permite comprobar que las cuentas PDA calculadas por el programa coinciden con las esperadas.
+- Consulta de estado on-chain en pruebas: el script puede leer cuentas (`solana account --output json`, `sol-account`), balances e historial de transacciones, y filtrar los campos con `jq` antes de imprimirlos.
+- Pruebas de firma y recuperacion con curvas alternativas: los helpers `eth-sign`, `eth-recover`, `sha256` y `keccak256` permiten cubrir flujos que combinan ed25519 y secp256k1 dentro del mismo script.
 
 ## Benchmarks y rendimiento
 
-La model card describe una evaluacion de 17 tareas held-out x 8 muestras (136 episodios), pero la informacion proporcionada se interrumpe antes de presentar los resultados numericos. No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 3,1 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, unos 4-6 GB.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 1,6 GB de pesos; en 4 bits, aproximadamente 0,8 GB.
-- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 3060, RTX 4060, RTX 4070, RTX 4090) es suficiente en FP16 o cuantizacion; A100 y H100 no son necesarias pero funcionan.
-- Cabe en GPU consumer: si, en practicamente todas las GPU con 8 GB o mas; en cuantizacion 4 bits cabe incluso en GPUs de 4 GB.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference`), vLLM y llama.cpp/Ollama si se generan pesos GGUF (no confirmado en la informacion).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
-- Nota: el modelo requiere en tiempo de ejecucion de los scripts un entorno con `solana` CLI (Agave 2.3.13), `solana-keygen`, `jq`, `cut` y los diez helpers descritos; el modelo en si solo genera el texto del script.
+- VRAM estimada para inferencia: con pesos en fp16 (aproximadamente 3,1 GB para 1.543.714.304 parametros) cabe holgadamente en GPUs de consumo; en cuantizacion de 8 bits o 4 bits el requisito baja a rangos de 1,6 GB y 0,8-1 GB respectivamente, aunque el repo solo publica safetensors en el momento de la consulta.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para fp16 con contexto moderado; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son validas, con mayor throughput en las de数据中心.
+- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 8 GB o mas en fp16 y en tarjetas de 4-6 GB con cuantizacion.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag endpoints_compatible), y previsiblemente llama.cpp, Ollama o vLLM si se generan pesos GGUF o se sirve el checkpoint safetensors, aunque estas ultimas no se citan en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| eriwar/qwen2.5-coder-1.5b-solana-operator | 1,5 B | no disponible | Generacion de scripts bash para Solana | Apache 2.0 | Hugging Face |
-| Qwen/Qwen2.5-Coder-1.5B-Instruct | 1,5 B | no disponible en la informacion | Codigo general e instrucciones | Apache 2.0 | Hugging Face |
-| Qwen2.5-Coder-7B-Instruct | 7 B | no disponible en la informacion | Codigo general | Apache 2.0 | Hugging Face |
-| Modelos generales tipo Llama 3.2 1B/3B | 1-3 B | no disponible en la informacion | Proposito general | Licencia Llama | Hugging Face / Meta |
+| eriwar/qwen2.5-coder-1.5b-solana-operator | 1.543.714.304 | no disponible | Scripts bash para operaciones Solana/Anchor | apache-2.0 | Hugging Face (125 descargas) |
+| Qwen/Qwen2.5-Coder-1.5B-Instruct | 1.500 millones (aprox.) | 32.768 tokens (modelo base) | Codigo general e instrucciones | apache-2.0 | Hugging Face |
+| Qwen/Qwen2.5-Coder-7B-Instruct | 7.000 millones (aprox.) | 32.768 tokens (modelo base) | Codigo general, mayor capacidad | apache-2.0 | Hugging Face |
 
-El modelo se distingue de los alternativas generales por su especializacion estrecha en un dominio (Solana) y una tarea (scripts bash), a costa de perder capacidades conversacionales y de razonamiento general. Frente a Qwen2.5-Coder-1.5B-Instruct, su base, gana en precision para el dominio pero no es un sustituto para generacion de codigo general.
+La comparacion con el modelo base es la mas directa: este fine-tune sacrifica generalidad (solo genera scripts para su contrato y su entorno de helpers) a cambio de adherencia al formato y cobertura de casos de error. Frente a un modelo de 7B, el de 1,5B ofrece menor capacidad de razonamiento general pero menor coste de inferencia y despliegue en hardware modesto.
 
 ## Limitaciones y advertencias
 
-- Modelo de tarea especifica: no es un asistente general de Solana ni de programacion; solo genera scripts para las 17 tareas cubiertas en entrenamiento.
-- Dependencia de diez helpers no estandar (`sol-deploy`, `sol-call`, `sol-account`, `sol-pda`, `borsh-encode`, `borsh-decode`, `abi-encode`, `eth-keygen`, `eth-address`, `eth-sign`): sin ellos, los scripts no se ejecutan tal cual. El autor indica que hay que proporcionar equivalentes con los mismos argumentos y campos JSON de salida.
-- Dependencia de convenciones de entorno concretas: RPC en `http://127.0.0.1:8899`, keypairs en `/keys/dev0.json` a `/keys/dev3.json`, artefactos en `/artifacts/target/deploy/` e IDLs en `/artifacts/target/idl/`, directorio `/work` escribible.
-- Idioma: solo ingles declarado; no se garantiza calidad en castellano ni en otros idiomas.
-- Riesgo de alucinacion: puede generar comandos o flags inexistentes, especialmente fuera de las tareas vistas; el autor no documenta tasas de fallo.
-- Entrenado con `solana-test-validator` (Agave 2.3.13); puede no funcionar contra versiones distintas de la CLI o de la red.
-- Sin resultados de benchmarks publicados en la informacion disponible; no hay evidencia cuantitativa de rendimiento frente a alternativas.
-- Uso comercial permitido por Apache 2.0, pero la responsabilidad de adaptar los helpers y validar los scripts en produccion recae en el usuario.
-- Cero descargas y cero likes en el momento de la consulta: modelo muy reciente y sin validacion comunitaria.
+- Modelo de tarea especifica: no es un asistente general de Solana ni de programacion; fuera de su formato de peticion y su contrato de salida su utilidad es limitada.
+- Dependencia de helpers no estandar: los scripts invocan `sol-call`, `sol-account`, `sol-pda`, `sol-tx`, `sol-deploy`, `eth-sign`, `eth-recover`, `sha256` y `keccak256`, que no forman parte de una instalacion estandar de Solana; para reutilizar el modelo en otro entorno hay que proporcionar equivalentes con los mismos argumentos y salida JSON.
+- Dependencia de convenciones de entorno concretas: RPC en `http://127.0.0.1:8899`, claves en `/keys/dev0.json` a `/keys/dev3.json`, artefactos en `/artifacts` y directorio de trabajo `/work`; desviarse de estas rutas puede degradar la calidad de los scripts.
+- Solo idioma ingles declarado; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
+- Riesgo de alucinacion en nombres de campos, instrucciones o errores de programas Anchor no vistos, aunque el entrenamiento con identificadores aleatorios busca mitigarlo.
+- Entrenado sobre 24 programas Anchor generados y evaluado en 7 no vistos; la transferencia a programas reales de mayor complejidad no esta documentada.
+- No se han publicado benchmarks cuantitativos, por lo que no hay evidencia publica de tasas de exito mas alla de la evaluacion cualitativa descrita en la model card.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre los scripts generados (que ejecutan comandos y transfieren fondos en un validador) recae en quien los despliega; conviene revisarlos antes de ejecutarlos en entornos con valor real.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/eriwar/qwen2.5-coder-1.5b-solana-operator
+- Modelo en Hugging Face: https://huggingface.co/eriwar/qwen2.5-coder-1.5b-solana-operator
+- Revision v1: https://huggingface.co/eriwar/qwen2.5-coder-1.5b-solana-operator/tree/v1
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

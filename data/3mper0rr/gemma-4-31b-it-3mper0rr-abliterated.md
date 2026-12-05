@@ -2,85 +2,89 @@
 
 ## Resumen
 
-El modelo `3MPER0RR/gemma-4-31b-it-3MPER0RR-abliterated` es una variante "abliterated" del modelo multimodal Gemma 4 31B IT desarrollado por Google DeepMind. El proceso de abliteración elimina o atenúa los mecanismos de rechazo y alineación del modelo original, permitiendo respuestas sin las restricciones habituales de seguridad. Este tipo de modificaciones se realiza sobre modelos abiertos para explorar sus capacidades sin censura, aunque con riesgos asociados.
+Gemma 4 31B IT abliterated es una variante experimental del modelo multimodal Gemma 4 31B instruct de Google, publicada por el usuario 3MPER0RR en Hugging Face. Se trata de un fine-tune derivado del checkpoint oficial `google/gemma-4-31B-it`, sometido a un proceso de "abliteration": una tecnica de edicion de pesos que busca eliminar o atenuar la direccion de rechazo aprendida durante el alineamiento, de modo que el modelo responda a peticiones que el modelo base tenderia a declinar.
 
-El modelo base Gemma 4 31B IT es un modelo denso de 31.273 millones de parámetros, con soporte de entrada de texto e imagen (image-text-to-text) y una ventana de contexto de hasta 256K tokens según la documentación oficial de Google. La versión abliterated conserva la misma arquitectura y pesos, pero con los ajustes de alineación modificados. El repositorio tiene un tamaño de 62.6 GB en formato safetensors y se distribuye bajo licencia Apache-2.0.
+El modelo conserva la arquitectura y el tamano del original, con 31.273.086.512 parametros segun los pesos en safetensors, y mantiene la pipeline `image-text-to-text`, por lo que sigue siendo un modelo capaz de procesar imagenes y texto. El repositorio ocupa 62,6 GB, lo que corresponde a los pesos en precision completa o semiprecision junto con los ficheros auxiliares.
 
-La relevancia de este modelo radica en que ofrece una alternativa sin restricciones de seguridad para desarrolladores que necesitan explorar comportamientos no alineados, aunque su uso en producción debe evaluarse cuidadosamente por los riesgos de contenido inapropiado o sesgos.
+Su relevancia es acotada y de caracter investigador: la model card se limita a indicar "Experimental modified / abliterated versions", con 200 intentos de prueba y estado "tested and saved", sin documentar metodologia, dataset de calibracion ni evaluaciones. Con 157 descargas y ningun "like" en el momento de la consulta, es un artefacto de experimentacion mas que un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (texto e imagen) |
+| Arquitectura | Transformer multimodal derivado de Gemma 4 (detalles no disponibles en la informacion proporcionada) |
 | Parametros totales | 31.273.086.512 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 256K tokens (según documentación del modelo base) |
-| Tipos de cuantizacion | no disponible (repo en safetensors, sin cuantizaciones publicadas) |
-| Idiomas soportados | más de 140 idiomas (según documentación del modelo base) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el repo contiene safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Gemma 4 31B IT es un transformer denso multimodal que procesa texto e imágenes, y puede manejar vídeo como secuencias de fotogramas. Según la documentación de Google, la familia Gemma 4 incluye arquitecturas densas y MoE, pero el modelo de 31B es denso. El entrenamiento del modelo base incluye datos multimodales y técnicas de alineación (RLHF/DPO), aunque no se especifican los detalles en la información disponible.
+La informacion disponible no detalla la arquitectura interna mas alla de su pertenencia a la familia Gemma 4 y su caracter multimodal (`image-text-to-text`). No se especifican el numero de capas, la dimension oculta, el tipo de atencion ni la ventana de contexto. Tampoco se documenta si el modelo base emplea mezcla de expertos; el recuento de parametros totales coincide con un modelo denso de 31B, pero esto no se confirma en la model card.
 
-La variante abliterated modifica los pesos del modelo base para eliminar los mecanismos de rechazo. El autor no proporciona detalles sobre el método exacto de abliteración ni sobre el proceso de entrenamiento adicional. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset o innovaciones técnicas específicas de esta variante.
+Respecto al entrenamiento, la unica informacion es que se trata de una version "abliterated" obtenida tras 200 intentos ("Trials: [200]") sobre el checkpoint instruct oficial. No se indica que tecnica concreta se aplico (por ejemplo, proyeccion ortogonal sobre la direccion de rechazo, edicion de capas especificas o ajuste con datos contrastivos), ni que datos se usaron, ni si hubo una fase posterior de recuperacion de capacidades. Tampoco se aportan datos sobre el entrenamiento original de Gemma 4 31B IT (numero de tokens, composicion del corpus, RLHF/DPO), por lo que esa parte queda como no disponible.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el modelo base es capaz de tareas de generación, razonamiento y codificación, según la documentación de Google.
-- Comprensión multimodal: acepta imágenes como entrada y genera texto, lo que permite tareas de descripción de imágenes, respuesta a preguntas visuales y análisis de vídeo por fotogramas.
-- Soporte de tool calling y function calling: no se especifica en la información disponible, aunque el modelo base Gemma 4 IT suele incluir estas capacidades.
-- Soporte de agentes y multi-step reasoning: el modelo base está diseñado para flujos de trabajo agénticos, según NVIDIA NIM.
-- Capacidades multilingües: más de 140 idiomas según la documentación del modelo base.
-- Capacidades especiales: al ser abliterated, no presenta los mecanismos de rechazo habituales, lo que permite respuestas sin restricciones de seguridad (con los riesgos asociados).
+- Generacion de texto conversacional multi-turno, heredada del modelo instruct base.
+- Procesamiento de imagen y texto combinados (pipeline `image-text-to-text`), incluyendo descripcion de imagenes y respuesta a preguntas visuales.
+- Respuesta a instrucciones con un filtro de rechazo presuntamente atenuado, que es el objetivo declarado de la abliteration.
+- Compatibilidad con la libreria `transformers` y con endpoints compatibles (tag `endpoints_compatible`).
+- Soporte de tool calling / function calling: no confirmado en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas en la informacion proporcionada.
+- Modo "thinking" explicito: no disponible.
+- Cobertura multilingue: no disponible.
 
 ## Casos de uso
 
-- Investigación en seguridad de IA: el modelo permite estudiar el comportamiento de modelos sin alineación, analizando sesgos, alucinaciones y riesgos de contenido dañino en entornos controlados.
-- Generación de contenido creativo sin restricciones: escritores y artistas pueden explorar narrativas o temas que los modelos alineados rechazarían, aunque deben verificar la legalidad y ética del contenido generado.
-- Evaluación de robustez: los equipos de seguridad pueden probar la eficacia de los mecanismos de alineación comparando el comportamiento del modelo abliterated con el original.
-- Desarrollo de sistemas de moderación: al conocer los tipos de respuestas que un modelo sin filtros puede generar, se pueden diseñar mejores sistemas de filtrado y moderación para modelos alineados.
-- Análisis de sesgos y estereotipos: el modelo sin alineación puede revelar sesgos latentes del entrenamiento base, útiles para auditorías de sesgo en modelos de producción.
-- Experimentación académica: investigadores en ética de IA y ciencias sociales pueden estudiar cómo la alineación afecta a la generación de lenguaje en diferentes dominios.
+- Investigacion sobre alineamiento y seguridad: el modelo sirve como objeto de estudio para medir cuanto rechazo se elimina con la abliteration y que capacidades se degradan en el proceso, comparandolo con el checkpoint oficial de Google.
+- Analisis de robustez de filtros: util para equipos que evaluan si sus capas de moderacion externas (clasificadores, reglas, prompts de sistema) resisten ante un modelo con el rechazo atenuado, en lugar de depender solo del alineamiento del modelo.
+- Red teaming controlado: empleo en entornos aislados para generar respuestas que un modelo alineado bloquearia y estudiar patrones de fallo, siempre con supervision humana y sin exposicion a usuarios finales.
+- Experimentacion multimodal: probar tareas de imagen-texto (captioning, VQA) para comprobar si la edicion de pesos afecta a la rama visual, dado que la abliteration suele aplicarse sobre capas de texto.
+- Evaluacion de degradacion cognitiva: comparar el modelo con `google/gemma-4-31B-it` en pruebas de razonamiento, matematicas y codigo para cuantificar el coste de la abliteration, un fenomeno documentado en la literatura.
+- Docencia y divulgacion: ilustrar en cursos o articulos como se modifica un checkpoint abierto y que implicaciones tiene para la licencia y el uso responsable, usando un modelo de 31B con licencia Apache 2.0.
+- Fine-tuning posterior: servir como punto de partida para experimentos que requieran un modelo base con menos sesgo de rechazo, aceptando el riesgo de calidad y asumiendo validacion propia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El modelo base Gemma 4 31B IT ha sido evaluado por Google en tareas de razonamiento, codificación y multimodalidad, pero no se proporcionan cifras concretas en los resultados de búsqueda. No se dispone de datos de rendimiento específicos para la variante abliterated.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 31.273 millones de parámetros en FP16, se necesitan aproximadamente 62.5 GB de VRAM solo para los pesos. Con cuantización a 8 bits, unos 31 GB; a 4 bits, unos 16 GB. Sin embargo, no se han publicado cuantizaciones para esta variante.
-- GPU recomendadas: para inferencia en FP16 se requieren GPUs de datacenter como A100 80GB, H100 80GB o A6000 48GB (con cuantización). En consumer, una RTX 4090 (24GB) solo podría ejecutar el modelo con cuantización a 4 bits, si estuviera disponible.
-- Si cabe en consumer GPU: solo con cuantización agresiva (4 bits) y posiblemente con offloading a CPU, pero no hay versiones GGUF publicadas.
-- Opciones de despliegue: al ser safetensors, se puede usar con vLLM, TGI o Transformers de Hugging Face. No se mencionan versiones para llama.cpp u Ollama.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: con 31,27 mil millones de parametros, en FP16 se requieren aproximadamente 62,5 GB solo para pesos, mas cache KV y activaciones; en BF16 el calculo es analogo. En cuantizacion de 8 bits, alrededor de 31-35 GB; en 4 bits, alrededor de 16-20 GB, sin contar overhead.
+- GPU recomendadas: para FP16/BF16, multiples A100 80 GB o H100 80 GB (dos GPUs como minimo, o una H200 de 141 GB); para 8 bits, una A100 80 GB o H100 80 GB con margen; para 4 bits, una RTX 4090 de 24 GB o una L40S de 48 GB.
+- Cabe en GPU de consumo: si, en cuantizaciones de 4 bits y con contexto moderado, en RTX 4090 (24 GB), RTX 3090 (24 GB) o RTX 5090 (32 GB). En 8 bits no cabe en GPUs de 24 GB.
+- Opciones de despliegue: `transformers` con `accelerate` o `device_map` para reparto multi-GPU; vLLM y TGI para serving de alto throughput si se generan pesos compatibles; llama.cpp u Ollama solo si se publican conversiones GGUF, que no constan en el repositorio. El tag `endpoints_compatible` sugiere compatibilidad con endpoints gestionados.
+- Latencia y throughput: no disponibles. Como referencia estructural, un modelo denso de 31B en FP16 requiere del orden de 62 GB de ancho de banda por token generado, por lo que el throughput dependera criticamente del numero de GPUs y del grado de tensor parallelism.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Multimodal | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Estado |
 |---|---|---|---|---|---|
-| google/gemma-4-31B (base) | 31.273M | 256K | Sí | Apache-2.0 | Hugging Face |
-| 3MPER0RR/gemma-4-31b-it-3MPER0RR-abliterated | 31.273M | 256K (según base) | Sí | Apache-2.0 | Hugging Face |
-| huihui-ai/Huihui-gemma-4-31B-it-abliterated-v2 | 31.273M (presumible) | no disponible | Sí (presumible) | no disponible | Hugging Face |
+| 3MPER0RR/gemma-4-31b-it-3MPER0RR-abliterated | 31,27B | no disponible | imagen-texto | apache-2.0 | Fine-tune experimental, 157 descargas |
+| google/gemma-4-31B-it (modelo base) | 31,27B | no disponible | imagen-texto | apache-2.0 (segun este repo) | Checkpoint oficial de Google |
+| Otras variantes abliterated de la familia Gemma | no disponible | no disponible | texto o multimodal | variable | No verificadas en la informacion proporcionada |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes. La principal diferencia entre el modelo base y las versiones abliterated es la eliminación de los mecanismos de rechazo, no el rendimiento técnico.
+La comparacion relevante es contra el modelo base: misma arquitectura y mismo numero de parametros, pero con pesos editados y sin evaluaciones publicadas. Cualquier otra alternativa de la misma categoria (abliterated de 30B) no se ha podido verificar con los datos disponibles.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al eliminar la alineación, el modelo puede reproducir sesgos y estereotipos presentes en los datos de entrenamiento sin filtro, lo que puede generar contenido discriminatorio u ofensivo.
-- Riesgo de alucinación: el modelo puede generar información falsa o inventada, especialmente en dominios donde no tiene datos suficientes. La abliteración no corrige este problema.
-- Limitaciones de contexto: aunque el modelo base soporta 256K tokens, la variante abliterated no ha sido probada en cuanto a la degradación del rendimiento con contextos largos.
-- Restricciones de licencia: la licencia Apache-2.0 permite uso comercial, pero el contenido generado puede violar leyes o políticas de uso aceptable en algunos países. El usuario es responsable del uso.
-- Caveat para producción: no se recomienda su uso en aplicaciones orientadas al público sin un sistema de moderación robusto, dado el alto riesgo de generar contenido inapropiado.
-- Falta de documentación: el autor no proporciona detalles sobre el proceso de abliteración, lo que dificulta evaluar la fiabilidad y reproducibilidad del modelo.
+- La model card no documenta la metodologia de abliteration, los datos de calibracion ni las pruebas realizadas mas alla de "Trials: [200]", lo que impide reproducir el proceso.
+- No hay benchmarks: se desconoce la degradacion en razonamiento, codigo, matematicas y capacidad multimodal respecto al modelo base.
+- La abliteration puede aumentar la probabilidad de contenido danino, sesgado o factualmente incorrecto, y reducir la utilidad del filtro de seguridad interno.
+- Riesgo de alucinacion no cuantificado; al ser un fine-tune no verificado, no hay garantia de que el comportamiento instruct original se mantenga.
+- Idiomas soportados y longitud de contexto no disponibles, lo que complica planificar despliegues multilingues o con documentos largos.
+- Licencia Apache 2.0 declarada en el repositorio, pero conviene verificar los terminos aplicables al modelo base de Google, ya que la licencia del derivado no puede ampliar los derechos del original.
+- Autor unico sin historial verificable en la informacion proporcionada; 157 descargas y 0 likes indican escasa validacion por la comunidad.
+- No apto para produccion sin una evaluacion propia exhaustiva y sin capas de moderacion externas.
+- El uso de un modelo abliterated puede contravenir politicas de plataformas de despliegue y acarrear responsabilidad legal segun la jurisdiccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/3MPER0RR/gemma-4-31b-it-3MPER0RR-abliterated
-- Modelo base de Google: https://huggingface.co/google/gemma-4-31B
-- Página oficial de Gemma 4: https://deepmind.google/models/gemma/gemma-4/
-- Guía de Gemma 4 31B: https://www.gemma4.wiki/models/gemma-4-31b
-- Variante abliterated de huihui-ai: https://huggingface.co/huihui-ai/Huihui-gemma-4-31B-it-abliterated-v2
-- Model card de NVIDIA NIM: https://build.nvidia.com/google/gemma-4-31b-it/modelcard
+- Modelo en Hugging Face: https://huggingface.co/3MPER0RR/gemma-4-31b-it-3MPER0RR-abliterated
+- Modelo base: https://huggingface.co/google/gemma-4-31B-it
+- Aviso de investigacion del autor: https://huggingface.co/3MPER0RR/gemma-4-31b-it-3MPER0RR-abliterated/blob/main/Disclaimer.md
+- Perfil del autor: https://huggingface.co/3MPER0RR

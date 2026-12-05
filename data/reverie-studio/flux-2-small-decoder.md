@@ -2,48 +2,48 @@
 
 ## Resumen
 
-FLUX.2-small-decoder es un componente de decodificacion (decoder) del ecosistema FLUX.2, desarrollado originalmente por Black Forest Labs. El repositorio analizado, `reverie-studio/FLUX.2-small-decoder`, no es un modelo entrenado por Reverie Studio, sino una copia espejo (mirror) sin modificaciones de los ficheros del repositorio original `black-forest-labs/FLUX.2-small-decoder`. Su proposito es centralizar las descargas del servicio Mirage de Reverie en un unico punto, segun declara el propio autor en la model card.
+FLUX.2-small-decoder es un componente de decodificacion (VAE/decoder) perteneciente a la familia FLUX.2 de Black Forest Labs, distribuido en este repositorio como espejo no oficial por reverie-studio. El modelo original forma parte de la arquitectura de difusion FLUX.2, donde este decoder se encarga de transformar las representaciones latentes generadas por el modelo de difusion en imagenes en el espacio de pixeles. Con 62.373.347 parametros, es un componente relativamente ligero dentro del pipeline completo.
 
-El repositorio contiene un unico fichero de pesos, `full_encoder_small_decoder.safetensors`, con un tamano total de repositorio de 0,2 GB. La nomenclatura sugiere que se trata del decoder de un autoencoder (VAE) que forma parte del pipeline de generacion de imagenes FLUX.2, no de un modelo de lenguaje ni de un modelo generativo completo por si mismo. No se dispone de informacion publica sobre parametros, contexto ni arquitectura detallada en la informacion proporcionada.
+Este repositorio concreto no introduce modificaciones: se trata de una copia byte a byte de los ficheros del modelo original, alojada para que el servicio Mirage de Reverie descargue todos sus modelos desde un unico punto. Los pesos se distribuyen en formato safetensors y son compatibles con la libreria diffusers. La licencia es Apache 2.0, heredada del modelo original.
 
-La relevancia de este repositorio es operativa, no cientifica: permite a los usuarios del servicio Mirage obtener el decoder desde un unico origen con checksums verificables (`SHA256SUMS`). Para cualquier evaluacion tecnica del modelo en si, debe consultarse el repositorio original de Black Forest Labs, ya que esta copia no anade ni modifica nada.
+Es relevante para desarrolladores que trabajen con pipelines de generacion de imagenes FLUX.2 y necesiten un decoder compatible con diffusers, o para quienes quieran verificar la integridad de los pesos mediante los checksums SHA256 incluidos. No es un modelo de lenguaje ni un modelo de difusion completo: es una pieza del pipeline.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (componente decoder de un autoencoder; arquitectura concreta no documentada en la informacion disponible) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Decoder de difusion (componente VAE/decoder de FLUX.2); arquitectura interna detallada no disponible |
+| Parametros totales | 62.373.347 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica, no es modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Idiomas soportados | no disponible (no aplica) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`full_encoder_small_decoder.safetensors`) |
+| Formato de pesos | safetensors (`full_encoder_small_decoder.safetensors`, `diffusion_pytorch_model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no documenta la arquitectura interna del modelo. El nombre del fichero de pesos (`full_encoder_small_decoder.safetensors`) y la pertenencia al ecosistema FLUX.2 indican que se trata de un decoder de un autoencoder, presumiblemente el componente que reconstruye imagenes a partir de representaciones latentes en el pipeline de generacion de imagenes FLUX.2. No se dispone de datos sobre numero de parametros, capas, dimensiones latentes ni sobre el proceso de entrenamiento (tokens, dataset, RLHF/DPO u otras tecnicas).
+La informacion disponible no detalla la arquitectura interna del decoder mas alla de su pertenencia al pipeline FLUX.2 y su compatibilidad con diffusers. Se distribuyen dos ficheros safetensors: uno correspondiente al encoder/decoder completo (`full_encoder_small_decoder.safetensors`) y otro con los pesos del modelo de difusion en formato PyTorch (`diffusion_pytorch_model.safetensors`). No se proporcionan datos sobre el numero de tokens de entrenamiento, composicion del dataset, ni tecnicas de alineacion como RLHF o DPO.
 
-El repositorio es una copia byte a byte del original, con checksums en `SHA256SUMS` y la model card original preservada como `ORIGINAL_README.md`. No hay innovaciones tecnicas atribuibles a este repositorio; cualquier detalle arquitectonico debe consultarse en la documentacion de Black Forest Labs.
+Este repositorio es un espejo sin cambios respecto al original de Black Forest Labs. No hay innovaciones tecnicas adicionales atribuibles a reverie-studio; cualquier detalle arquitectonico debe consultarse en la model card original, conservada como `ORIGINAL_README.md` dentro del repositorio.
 
 ## Capacidades
 
-- No es un modelo de lenguaje: no genera texto, no razona y no responde a instrucciones.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues en el sentido de procesamiento de lenguaje.
-- Su funcion esperada es la decodificacion de representaciones latentes a imagenes dentro del pipeline FLUX.2, segun la nomenclatura del fichero de pesos.
-- Cualquier otra capacidad (vision, audio, thinking mode) no esta documentada en la informacion disponible.
+- Decodificacion de representaciones latentes a imagenes en el pipeline FLUX.2.
+- Compatibilidad con la libreria diffusers para integracion en pipelines de generacion de imagenes.
+- Verificacion de integridad mediante checksums SHA256 incluidos en el repositorio.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni razonamiento multi-paso.
+- No dispone de capacidades multilingues, vision por comprension ni audio.
+- No dispone de modo thinking ni capacidades de agente.
 
 ## Casos de uso
 
-- Integracion en pipelines de generacion de imagenes FLUX.2: el decoder se usaria como etapa final que convierte los latentes generados por el modelo de difusion en imagenes RGB, siempre dentro del ecosistema FLUX.2.
-- Despliegue centralizado en el servicio Mirage: el proposito declarado del repositorio es que el servicio descargue todos los modelos desde un unico origen, simplificando la gestion de dependencias.
-- Verificacion de integridad en produccion: los checksums de `SHA256SUMS` permiten validar que los pesos descargados coinciden con el original antes de cargarlos en un pipeline.
-- Replicacion de entornos de inferencia: al ser una copia identica, permite reconstruir un entorno de inferencia FLUX.2 sin depender del repositorio original.
-- Archivado y espejo de dependencias: util para organizaciones que requieren un mirror interno de los pesos por politicas de red o de cumplimiento.
-- Auditoria de licencias: el repositorio incluye los ficheros de licencia originales sin modificar, lo que facilita la revision de cumplimiento Apache 2.0.
+- Generacion de imagenes con FLUX.2: el decoder se integra como componente final del pipeline de difusion para convertir los latentes en pixeles; es adecuado por su compatibilidad nativa con diffusers.
+- Replicacion de pipelines en entornos aislados: al ser un espejo con checksums, permite desplegar el pipeline FLUX.2 descargando todos los componentes desde un unico origen controlado, util en infraestructuras con acceso restringido a Hugging Face.
+- Verificacion de integridad de pesos: los ficheros `SHA256SUMS` permiten auditar que los pesos descargados coinciden byte a byte con los originales, util en pipelines de CI/CD que validan artefactos de modelos.
+- Investigacion sobre decodificadores de difusion: al ser un componente aislado de 62M de parametros, sirve para estudiar el comportamiento del decoder de FLUX.2 de forma independiente al modelo de difusion.
+- Desarrollo de servicios de inferencia gestionados: el servicio Mirage de Reverie lo utiliza como fuente unica de descarga; otros operadores pueden replicar este patron de espejo para sus propios servicios.
+- Fine-tuning o experimentacion sobre el decoder: al estar bajo Apache 2.0 y en formato safetensors, es posible cargarlo con diffusers y experimentar con el componente de decodificacion sin depender del repositorio original.
 
 ## Benchmarks y rendimiento
 
@@ -51,29 +51,27 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0,2 GB, pero el consumo real depende del pipeline FLUX.2 completo, no solo del decoder.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; depende del modelo FLUX.2 completo en el que se integra.
-- Opciones de despliegue: no disponible (no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; estos frameworks no aplican a un decoder de imagenes).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma especifica; con 62,3M de parametros, los pesos en precision completa (fp32) ocuparian aproximadamente 250 MB, y en fp16 unos 125 MB, aunque el pipeline FLUX.2 completo requiere mucha mas memoria.
+- GPU recomendadas: no disponible; depende del pipeline FLUX.2 completo en el que se integre el decoder.
+- Cabe en GPU de consumo: el decoder por si solo si, pero el pipeline completo de FLUX.2 requiere GPUs de gama alta o profesional.
+- Opciones de despliegue: diffusers (libreria declarada); otras opciones como vLLM, llama.cpp, Ollama o TGI no aplican a este tipo de componente.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparacion rigurosa. Al tratarse de un componente de decoder y no de un modelo completo, la comparacion deberia hacerse contra los decoders de otros pipelines de generacion de imagenes (por ejemplo, los VAE de otros sistemas de difusion), pero no se dispone de datos de estos en la informacion facilitada.
+No disponible. No se han proporcionado datos de modelos comparables en la informacion recibida.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin el resto del pipeline FLUX.2 (encoder, modelo de difusion, tokenizador de texto) no produce resultados utiles.
-- El repositorio es un mirror no oficial: el autor declara explicitamente que no esta afiliado ni respaldado por Black Forest Labs.
-- La model card original se conserva como `ORIGINAL_README.md`; cualquier dato tecnico debe verificarse alli, ya que esta ficha se basa en informacion limitada.
-- Ausencia de datos de benchmarks, sesgos y alucinacion: no aplica en el sentido habitual de modelos de lenguaje, pero tampoco hay evaluacion publicada sobre la calidad de reconstruccion del decoder.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero debe revisarse el texto completo de la licencia original incluida en el repositorio.
-- Riesgo de desactualizacion: al ser una copia estatica, no recibira actualizaciones del repositorio original salvo que el autor del mirror las sincronice manualmente.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni validacion comunitaria de este mirror concreto.
+- Este repositorio es un espejo no oficial: no esta afiliado ni respaldado por Black Forest Labs, y cualquier problema debe contrastarse con el repositorio original.
+- No es un modelo autonomo: requiere el resto de componentes del pipeline FLUX.2 para funcionar; no genera imagenes por si solo.
+- La model card original se conserva como `ORIGINAL_README.md`; la informacion tecnica detallada debe consultarse alli.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los terminos del modelo original por si hubiera condiciones adicionales no reflejadas en este espejo.
+- Al ser una copia byte a byte, no incorpora mejoras ni correcciones respecto al original; los checksums permiten verificar que no ha habido manipulacion.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion (no aplica a un decoder) ni limitaciones de idioma.
+- La fecha de creacion y actualizacion del repositorio (noviembre de 2026) y el bajo numero de descargas (215) sugieren un uso limitado; conviene validar la integridad antes de usarlo en produccion.
 
 ## Enlaces
 
-- Repositorio mirror en Hugging Face: https://huggingface.co/reverie-studio/FLUX.2-small-decoder
-- Repositorio original: https://huggingface.co/black-forest-labs/FLUX.2-small-decoder
-- Fichero de checksums: `SHA256SUMS` (incluido en el repositorio)
-- Model card original: `ORIGINAL_README.md` (incluido en el repositorio)
+- Repositorio Hugging Face: https://huggingface.co/reverie-studio/FLUX.2-small-decoder
+- Modelo original: https://huggingface.co/black-forest-labs/FLUX.2-small-decoder

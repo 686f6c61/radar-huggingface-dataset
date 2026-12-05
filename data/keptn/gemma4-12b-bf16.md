@@ -2,111 +2,118 @@
 
 ## Resumen
 
-Gemma 4 12B-it (bf16) es un empaquetado del modelo instruido Gemma 4 12B de Google, publicado por el usuario keptn en Hugging Face, preparado específicamente para el motor de inferencia radiance sobre GPU AMD RDNA4. No es un modelo nuevo: son los pesos originales de `google/gemma-4-12B-it` tal como los distribuye Google, convertidos a un único archivo de 24,95 GiB en formato `.rad`, con la cabecera auxiliar (assistant head) de Gemma 4 incorporada como modelo borrador para decodificación especulativa.
+keptn/gemma4-12b-bf16 es una distribucion empaquetada de Gemma 4 12B-it de Google, preparada especificamente para el motor de inferencia radiance sobre GPUs AMD RDNA4. No se trata de un fine-tuning ni de una modificacion de los pesos: el autor ha convertido el checkpoint original de Google en un unico fichero de 24,95 GiB en formato `.rad`, manteniendo los pesos en bf16 tal y como los publica Google, e incluyendo la cabeza asistente de Gemma 4 para decodificacion especulativa.
 
-El problema que resuelve es la falta de soporte directo de este checkpoint en entornos ROCm/RDNA4: radiance aún no incluye este modelo en sus versiones oficiales (requiere compilar desde el PR #338). La ficha destaca por su rigor en la verificación de calidad: compara las salidas con el original bf16 en HF transformers mediante KL divergence sobre 42.283 tokens de MT-Bench, obteniendo una desviación media de 0,00026 y un 99,6 % de coincidencia en el token top.
+El modelo resuelve un problema de despliegue: permite ejecutar un modelo multimodal de 12 mil millones de parametros (texto, imagen y audio) con 262.144 tokens de contexto sobre hardware AMD, un escenario historicamente dominado por CUDA. La relevancia actual radica en que radiance 2.0.0 explota la decodificacion especulativa con tres tokens de borrador y ofrece cifras medidas de rendimiento y de fidelidad numerica frente al original en transformers.
 
-Es relevante porque ofrece inferencia multimodal (texto, imagen y audio) con contexto de 262.144 tokens sobre hardware AMD, con mediciones de rendimiento publicadas (62,7 tokens/s en decode con una Radeon AI PRO R9700, hasta 182,8 con cuatro tarjetas). La arquitectura base es un transformer multimodal de Google con soporte de visión y audio, y la licencia del empaquetado es Apache 2.0.
+La ficha se centra en lo que la model card documenta: especificaciones de despliegue, calidad medida (KL, perplejidad, coincidencia de token top) y rendimiento en Radeon AI PRO R9700. Los datos de arquitectura interna, composicion del dataset de entrenamiento y benchmarks academicos no estan publicados en la informacion disponible y se indican como tales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto, imagen y audio) con cabecera auxiliar para decodificacion especulativa |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer multimodal (texto, vision y audio) segun el checkpoint base de Google; detalles internos no disponibles |
+| Parametros totales | 12 mil millones (segun el nombre del modelo base) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Ninguna: pesos bf16 tal cual el checkpoint original |
+| Tipos de cuantizacion | bf16 (este repositorio); existe una variante i8g del mismo autor (keptn/gemma4-12b-i8g) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.rad` (formato propio de radiance, un unico archivo de 24,95 GiB); sin calibracion de datos |
+| Formato de pesos | `.rad` (fichero unico de 24,95 GiB para el motor radiance); pesos bf16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `google/gemma-4-12B-it`, un modelo instruido multimodal de Google cuyo pipeline es image-text-to-text. Acepta entradas de texto, imagen y audio, e incorpora una torre de vision y un codificador de audio tal como vienen en el checkpoint original. La innovacion principal de este empaquetado no esta en la arquitectura del modelo sino en el despliegue: se anade la assistant head de `google/gemma-4-12B-it-assistant` como modelo borrador para decodificacion especulativa con 3 draft tokens, lo que acelera el decode sin alterar la distribucion de salida.
+La arquitectura subyacente es la de Gemma 4 12B-it de Google, un modelo multimodal que acepta texto, imagen y audio como entradas. La model card de esta distribucion no detalla la arquitectura interna (tipo de atencion, capas, dimensiones ocultas) ni el proceso de entrenamiento, el numero de tokens vistos o si hubo fases de RLHF o DPO; esos datos corresponden a la model card oficial de google/gemma-4-12B-it, que no forma parte de la informacion proporcionada.
 
-La conversion se realizo con la receta `gemma4-12b-bf16` mediante la herramienta `rad-convert`, verificando que se leen los 725 tensores del checkpoint. Todos los pesos permanecen en bf16; la unica modificacion tecnica es que la tabla de posiciones de la torre de vision se almacena como dos taps. No se aplico ninguna cuantizacion ni calibracion con datos. No hay informacion sobre el proceso de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO), que corresponde a Google y no esta detallada en esta ficha.
+La innovacion tecnica de este empaquetado es doble. Por un lado, la integracion de la cabeza asistente de Google (gemma-4-12B-it-assistant) para decodificacion especulativa con tres tokens de borrador, que acelera la generacion sin alterar los pesos del modelo principal. Por otro, el formato `.rad` y el soporte de tensor parallelism con comunicacion p2p en radiance 2.0.0, que permite repartir el modelo entre una, dos o cuatro GPUs AMD. El autor documenta ademas que los pesos son exactamente los de Google, sin recuantizacion ni fusion de capas.
 
 ## Capacidades
 
-- Generacion de texto con modo thinking opcional, activable por peticion mediante `chat_template_kwargs: {"enable_thinking": true}`.
-- Comprension de imagenes: validada sobre DocVQA y AI2D con 20 casos, replicando las respuestas del original en el 20/20 (KL media 0,00184).
-- Transcripcion y comprension de audio: probado con 12 clips de LibriSpeech test-clean, con un word error rate del 6,81 % frente al 6,68 % del original en HF transformers.
-- Pipeline multimodal image-text-to-text completo.
-- Decodificacion especulativa con 3 draft tokens usando la assistant head de Google.
-- Contexto largo de hasta 262.144 tokens por secuencia.
-- Despliegue multi-GPU con tensor parallelism (1, 2 o 4 tarjetas de 32 GB) y P2P activable.
-
-No hay informacion en la ficha sobre tool calling, capacidades agenticas ni soporte multilingue explicito.
+- Generacion de texto y razonamiento conversacional multi-turno, con plantilla de chat compatible con el modelo base.
+- Entrada de imagenes: la model card reporta evaluacion sobre DocVQA y AI2D con 20 de 20 respuestas identicas al original en transformers.
+- Entrada de audio: transcripcion y comprension de audio, evaluada sobre 12 clips de LibriSpeech test-clean con una tasa de error de palabra del 6,81% frente al 6,68% del original.
+- Modo thinking opcional, activable por peticion mediante `chat_template_kwargs` con `enable_thinking: true`; desactivado por defecto en la configuracion de ejemplo.
+- Decodificacion especulativa con la cabeza asistente de Google y tres tokens de borrador, configurable o desactivable (`num-speculative-tokens: 0`).
+- Soporte de contexto largo de hasta 262.144 tokens, con una piscina de KV cache compartida entre secuencias.
+- Soporte de multiples secuencias concurrentes (hasta 8 en la configuracion de ejemplo) con batching continuo.
+- Tool calling y capacidades de agente: no documentadas en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue multimodal en infraestructura AMD: el formato `.rad` y el soporte ROCm/RDNA4 lo hacen idoneo para organizaciones con parc de GPU AMD (Radeon AI PRO R9700) que quieren servir modelos multimodales sin pasar por CUDA.
-- Analisis y pregunta-respuesta sobre documentos: el rendimiento validado en DocVQA permite construir pipelines de extraccion de informacion de documentos escaneados o capturas, con respuestas identicas al modelo original en los 20 casos probados.
-- Transcripcion de audio con contexto visual: el codificador de audio (WER del 6,81 % en LibriSpeech) permite transcribir clips de voz combinandolos con instrucciones de texto en una sola peticion.
-- Procesamiento de contextos muy largos: con 262.144 tokens de ventana y pools de KV que alcanzan hasta 1.610.544 tokens compartidos con 4 tarjetas y 8 secuencias, es adecuado para resumir o consultar documentos extensos, repositorios de codigo o historiales largos de conversacion.
-- Servicios de inferencia con alta concurrencia: con 4 tarjetas se alcanzan 474 tokens/s agregados en 4 flujos y 6.191 tokens/s de prefill a 24k tokens, suficiente para servir varios usuarios simultaneos con latencias razonables.
-- Comparacion y validacion de cuantizaciones: la ficha incluye mediciones KL contra el original bf16 y contra la version i8g del mismo autor, util como referencia para decidir entre precision completa y cuantizada segun el caso.
+- Procesamiento de documentos extensos con contexto largo: con 262.144 tokens de ventana, el modelo puede ingerir contratos, informes o expedientes completos en una sola peticion y responder preguntas sobre ellos sin trocear el texto. La piscina de KV cache documentada (hasta 1.610.544 tokens agregados con 4 tarjetas y 8 secuencias) permite atender varias consultas simultaneas sobre documentos distintos.
+- Digitalizacion y extraccion de datos de formularios e imagenes: la entrada de vision, validada sobre DocVQA y AI2D con coincidencia total de respuesta frente al original, lo hace adecuado para pipelines de captura de documentos escaneados donde se requiere fidelidad alta respecto al modelo de referencia.
+- Transcripcion y analisis de audio: con una tasa de error de palabra del 6,81% en LibriSpeech test-clean, sirve para generar actas de reuniones o transcribir notas de voz dentro de un flujo multimodal que combine audio y texto en la misma conversacion.
+- Despliegue on-premise sobre hardware AMD: organizaciones con infraestructura RDNA4 (por ejemplo, Radeon AI PRO R9700) pueden servir el modelo sin depender de CUDA, usando radiance en Docker y repartiendo el modelo entre 1, 2 o 4 tarjetas segun la concurrencia requerida.
+- Asistentes conversacionales de baja latencia: con 62,7 tokens por segundo en decodificacion de un solo flujo en una tarjeta y 182,8 con cuatro, el modelo es viable para chat interactivo; el modo thinking puede desactivarse para reducir latencia en respuestas simples y activarse por peticion en consultas complejas.
+- Evaluacion y validacion de motores de inferencia: el repositorio incluye mediciones de KL y perplejidad frente al original en transformers, lo que lo convierte en una referencia util para equipos que comparan la fidelidad numerica de distintos backends o cuantizaciones (el propio autor compara contra su variante i8g).
+- Servicio multi-tenant con batching: la configuracion con 8 secuencias y batching continuo permite atender varias conversaciones concurrentes por instancia, con un throughput agregado de 474 tokens por segundo en 4 tarjetas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La ficha si publica mediciones propias de rendimiento y fidelidad:
+La model card no incluye benchmarks academicos (MMLU, HumanEval, GSM8K). Si incluye mediciones de fidelidad frente al original bf16 en transformers y de velocidad en Radeon AI PRO R9700.
 
-Velocidad (Radeon AI PRO R9700 a 215 W, bf16 KV, 3 draft tokens, thinking off, temperatura 0,7; tokens por segundo, mediana):
+Fidelidad (80 preguntas de MT-Bench, ambos turnos, 42.283 tokens de respuesta):
+
+| Metrica | Este fichero (bf16) | keptn/gemma4-12b-i8g |
+|---|---|---|
+| KL media | 0,00026 | 0,00416 |
+| KL percentil 99 | 0,00325 | 0,0535 |
+| Token top coincidente | 99,6% | 98,1% |
+| Ratio de perplejidad | x1,000 | x1,004 |
+
+Fidelidad multimodal:
+
+| Entrada | Casos | Respuesta identica | KL media | Token top coincidente |
+|---|---|---|---|---|
+| Imagenes (DocVQA y AI2D) | 20 | 20/20 | 0,00184 | 149/149 |
+| Audio (LibriSpeech test-clean) | 12 | 11/12 | 0,00068 | 350/351 |
+
+Velocidad (Radeon AI PRO R9700 a 215 W, bf16 KV, 3 tokens de borrador, thinking desactivado):
 
 | Metrica | 1 tarjeta | 2 tarjetas | 4 tarjetas |
 |---|---|---|---|
-| Decode, un flujo | 62,7 | 113,3 | 182,8 |
-| Prefill a 24k tokens | 2.743 | 4.620 | 6.191 |
-| 4 flujos, total | 163 | 300 | 474 |
-
-Fidelidad respecto al original bf16 en HF transformers (80 preguntas de MT-Bench, ambas rondas, 42.283 tokens de respuesta):
-
-| | KL media | KL percentil 99 | Token top identico | Ratio de perplejidad |
-|---|---|---|---|---|
-| Este archivo | 0,00026 | 0,00325 | 99,6 % | x1,000 |
-| keptn/gemma4-12b-i8g | 0,00416 | 0,0535 | 98,1 % | x1,004 |
+| Decodificacion, un flujo (tok/s) | 62,7 | 113,3 | 182,8 |
+| Prefill a 24k tokens (tok/s) | 2.743 | 4.620 | 6.191 |
+| 4 flujos, total (tok/s) | 163 | 300 | 474 |
 
 ## Requisitos de hardware
 
-- VRAM: el archivo pesa 24,95 GiB, por lo que no cabe en una sola GPU de 24 GB; se requieren tarjetas de 32 GB (probado en Radeon AI PRO R9700), en configuraciones de 1, 2 o 4 tarjetas.
-- GPU recomendadas: Radeon AI PRO R9700 (RDNA4, gfx1201) como unico hardware probado; radiance solo funciona en AMD RDNA4.
-- No cabe en GPUs consumer tipicas de 24 GB (RTX 3090/4090) ni en una sola tarjeta de 32 GB con contextos maximos y multiples secuencias: el pool de KV a 262.144 tokens reduce los tokens disponibles segun el numero de secuencias (322.928 tokens totales con 8 secuencias en 1 tarjeta).
-- Despliegue: exclusivamente mediante el motor radiance con soporte de este modelo en el PR #338 (aun sin release oficial). Se distribuye via Docker (`docker/build.sh` o `docker run`), con compose files del repositorio, o ejecucion directa con `--tp 1/2/4`, P2P y KV cache en bf16. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Rendimiento medido: 62,7 tokens/s de decode con 1 tarjeta y 182,8 con 4; prefill de hasta 6.191 tokens/s a 24k tokens con 4 tarjetas.
+- El fichero de pesos ocupa 24,95 GiB; una sola tarjeta de 32 GB lo aloja junto con la KV cache para 451.184 tokens con 2 secuencias.
+- GPUs probadas: Radeon AI PRO R9700 (RDNA4, 32 GB). La model card indica 1, 2 o 4 tarjetas de 32 GB.
+- No se documenta compatibilidad con GPUs de consumo ni con CUDA; el motor radiance esta orientado a AMD RDNA4.
+- Memoria de contexto agregada por configuracion: 1 tarjeta soporta 451.184 tokens con 2 secuencias, 408.752 con 4 y 322.928 con 8; 2 tarjetas soportan 524.336, 1.048.624 y 1.184.112 respectivamente; 4 tarjetas soportan 524.336, 1.048.624 y 1.610.544.
+- Despliegue mediante radiance 2.0.0 o superior, con imagen Docker `stilldeadcode/radiance:2.0.0`; radiance 1.17.0 tambien lee el fichero con flags de linea de comandos.
+- Tensor parallelism configurable con `tp: 1`, `tp: 2` o `tp: 4`, con `p2p: on` para comunicacion entre tarjetas.
+- Throughput y latencia medidos: 62,7 tok/s de decodificacion en una tarjeta y 2.743 tok/s de prefill a 24k tokens; 182,8 tok/s y 6.191 tok/s respectivamente con cuatro tarjetas.
+- No se documentan opciones de despliegue con vLLM, llama.cpp, Ollama o TGI para este fichero.
 
 ## Comparativa con modelos similares
 
-| | keptn/gemma4-12b-bf16 | keptn/gemma4-12b-i8g | google/gemma-4-12B-it |
-|---|---|---|---|
-| Precision | bf16 (sin cuantizar) | Cuantizado i8g | bf16 (checkpoint original) |
-| Tamano | 24,95 GiB (archivo .rad) | no disponible | no disponible |
-| Contexto | 262.144 tokens | no disponible | no disponible |
-| Decodificacion especulativa | Si (assistant head, 3 draft tokens) | no disponible | No (requiere motor que la soporte) |
-| KL media vs original | 0,00026 | 0,00416 | Referencia |
-| Motor | radiance (ROCm, RDNA4) | radiance (ROCm, RDNA4) | HF transformers y motores estandar |
-| Licencia | Apache 2.0 | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Formato | Licencia | Hardware |
+|---|---|---|---|---|---|
+| keptn/gemma4-12b-bf16 | 12B | 262.144 | `.rad` (bf16) | Apache 2.0 | AMD RDNA4, radiance |
+| google/gemma-4-12B-it | 12B | no disponible en la informacion | safetensors (presumible, no confirmado) | Apache 2.0 | multiplataforma (transformers) |
+| keptn/gemma4-12b-i8g | 12B | 262.144 (misma base) | `.rad` (int8) | Apache 2.0 | AMD RDNA4, radiance |
 
-La alternativa cuantizada i8g del mismo autor ofrece menor footprint a costa de una fidelidad ligeramente inferior (98,1 % de coincidencia en token top frente al 99,6 %). El checkpoint original de Google es la referencia de calidad pero carece del empaquetado optimizado para radiance.
+La comparacion con modelos de otros fabricantes (por ejemplo, Llama o Qwen de tamano similar) no esta disponible en la informacion proporcionada. La diferencia medible mas relevante entre las tres variantes es la fidelidad: este fichero bf16 presenta una KL media de 0,00026 frente a 0,00416 de la variante i8g, con un coste de almacenamiento mayor (24,95 GiB frente al formato cuantizado).
 
 ## Limitaciones y advertencias
 
-- Compatibilidad de hardware restringida: radiance solo funciona en GPU AMD RDNA4; no hay soporte para NVIDIA ni para generaciones anteriores de AMD.
-- Sin release estable: el soporte de este modelo requiere compilar radiance desde el PR #338, con el riesgo asociado a codigo no fusionado.
-- Requiere al menos una GPU de 32 GB: el archivo de 24,95 GiB en bf16 excluye a la mayoria de GPUs consumer.
-- El pool de KV es compartido entre secuencias: con 8 secuencias en 1 tarjeta solo hay 322.928 tokens de contexto agregados, muy por debajo del teorico maximo.
-- No hay informacion publicada sobre idiomas soportados, sesgos, tasas de alucinacion ni limitaciones del modelo base; para eso habria que consultar la model card de `google/gemma-4-12B-it`.
-- El word error rate en audio (6,81 %) es ligeramente superior al del original en HF transformers (6,68 %), senal de pequenas desviaciones numericas en el motor de inferencia.
-- La licencia Apache 2.0 aplica al empaquetado; conviene verificar los terminos de uso de Gemma de Google para el modelo base en despliegues comerciales.
-- Cero descargas registradas en el momento de la ficha: proyecto muy nuevo y con comunidad minima, sin soporte consolidado.
+- La distribucion esta atada al motor radiance y al hardware AMD RDNA4; no se documenta su uso con otros backends ni con GPUs NVIDIA.
+- La evaluacion de audio se limita a 12 clips de LibriSpeech test-clean; la cobertura de idiomas, acentos y condiciones acusticas es muy reducida.
+- No se publican datos de sesgos, alucinacion ni evaluaciones de seguridad en la informacion disponible; deben consultarse en la model card oficial de Gemma 4 12B-it.
+- Los idiomas soportados no estan indicados en esta distribucion.
+- El contexto maximo efectivo depende del numero de tarjetas y de secuencias concurrentes: con una sola tarjeta y 8 secuencias la piscina de KV cache baja a 322.928 tokens agregados, insuficiente para 8 conversaciones a contexto completo.
+- El modo thinking esta desactivado por defecto en la configuracion de ejemplo; su activacion cambia el perfil de latencia y no esta cubierta por las mediciones de velocidad publicadas.
+- La licencia Apache 2.0 corresponde al modelo base; conviene revisar el fichero LICENSE del repositorio y los terminos de uso de Gemma de Google para produccion.
+- El repositorio tiene un volumen de adopcion bajo (131 descargas, 1 like) y una unica fuente de validacion (el propio autor); no hay validacion independiente de las cifras publicadas.
 
 ## Enlaces
 
-- Modelo: https://huggingface.co/keptn/gemma4-12b-bf16
+- Repositorio en Hugging Face: https://huggingface.co/keptn/gemma4-12b-bf16
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Modelo base (assistant head): https://huggingface.co/google/gemma-4-12B-it-assistant
-- Version cuantizada del mismo autor: https://huggingface.co/keptn/gemma4-12b-i8g
-- Motor de inferencia radiance: https://codeberg.org/StillDeadcode/radiance
-- PR con soporte de este modelo: https://codeberg.org/StillDeadcode/radiance/pulls/338
-- Framework de model cards: https://codeberg.org/keptn42/radiance-model-cards-framework
-- Dataset de referencia de calidad: https://huggingface.co/datasets/lmsys/mt_bench_human_judgments
+- Variante cuantizada del mismo autor: https://huggingface.co/keptn/gemma4-12b-i8g
+- Motor radiance: https://codeberg.org/StillDeadcode/radiance
+- Guia Docker de radiance: https://codeberg.org/StillDeadcode/radiance/src/branch/main/docs/DOCKER.md#run-it
+- Dataset MT-Bench: https://huggingface.co/datasets/lmsys/mt_bench_human_judgments
+- Dataset LibriSpeech: https://huggingface.co/datasets/openslr/librispeech_asr

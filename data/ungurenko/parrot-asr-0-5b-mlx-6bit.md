@@ -2,98 +2,106 @@
 
 ## Resumen
 
-Parrot-ASR-0.5B-MLX-6bit es una compilación cuantizada del modelo de reconocimiento automático del habla Rumble-2-Flash de Reson8, adaptada por Aleksandr Ungurenko para su ejecución local en Mac con chips de la serie M mediante la librería MLX. El modelo resuelve la transcripción de audio a texto en ruso sin enviar datos a servidores externos, lo que lo hace adecuado para escenarios con requisitos de privacidad. La arquitectura subyacente se etiqueta como `qwen3_asr`, con unos 508,6 millones de parámetros totales y un peso de repositorio de aproximadamente 635 MB.
+Parrot ASR es una compilación cuantizada a 6 bits en formato MLX del modelo de reconocimiento automático del habla Reson8 Rumble-2-Flash, empaquetada por Alexander Ungurenko para su ejecución local en Macs con chips de Apple Silicon. El modelo resuelve el problema de la transcripción de voz a texto en ruso sin conexión, manteniendo el audio íntegramente en el dispositivo del usuario. Se distribuye como un repositorio autónomo con un script de transcripción (`transcribe.py`) y dependencias fijadas para Python 3.12.
 
-La relevancia de esta compilación radica en su optimización para Apple Silicon: el autor reporta que una grabación de 46 minutos y 32 segundos se procesó en unos 45 segundos en un Mac M4 con 16 GB de memoria, con un pico de memoria MLX de 3,79 GB. Se trata de una versión experimental (0.1.0) pensada para ejecución por terminal mediante Python 3.12, no integrada aún en la aplicación Parrot. No se realizó entrenamiento adicional: los conocimientos del modelo base permanecen intactos y solo se modificó el formato y la cuantización de los pesos.
+El modelo base pertenece a la familia Qwen3-ASR (según los tags del repositorio) y cuenta con 508.631.552 parámetros totales, lo que lo sitúa en la categoría de 0,5 mil millones de parámetros. Los pesos cuantizados ocupan aproximadamente 635 MB en disco y el repositorio completo 0,6 GB. La compilación no incluye entrenamiento adicional: los conocimientos del modelo son los originales de Reson8 Rumble-2-Flash.
 
-## Especificaciones técnicas
+Esta versión 0.1.1 es experimental y está orientada exclusivamente a la transcripción de ruso. Su relevancia radica en ofrecer una alternativa de ASR offline, privada y ligera para el ecosistema Apple Silicon, con un rendimiento medido de 46 minutos de audio procesados en 45 segundos en un M4 con 16 GB de memoria y una tasa de error de palabra del 7,30% sobre 100 enunciados del conjunto Google FLEURS.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_asr (transformer para ASR, según etiqueta del modelo) |
-| Parámetros totales | 508.631.552 (≈0,5B) |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Qwen3-ASR (transformer de reconocimiento del habla, según tags del repositorio) |
+| Parametros totales | 508.631.552 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 6 bits en la parte textual (grupos de 64 valores); audio en BF16 |
-| Idiomas soportados | ruso (ru); otros idiomas del modelo base no verificados |
+| Tipos de cuantizacion | 6 bits (MLX) |
+| Idiomas soportados | ruso (ru) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (MLX) |
+| Tamano de pesos | ~635 MB |
+| Tamano del repositorio | 0,6 GB |
+| Libreria | mlx-audio |
+| Modelo base | Reson8/Rumble-2-Flash |
+| Version | 0.1.1 (experimental) |
+| Requisito de ejecucion | Python 3.12, Apple Silicon |
 
 ## Arquitectura y entrenamiento
 
-La compilación parte de Reson8/Rumble-2-Flash y conserva su arquitectura ASR etiquetada como `qwen3_asr`. El autor no aporta detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original. Lo que sí documenta es el proceso de cuantización: los pesos de la parte textual se almacenan a 6 bits con grupos de 64 valores, mientras que la parte de audio permanece en BF16. Todos los pesos necesarios para la inferencia están incluidos en `model.safetensors`, por lo que no es necesario descargar el modelo base por separado.
+La arquitectura corresponde a Qwen3-ASR, un modelo de reconocimiento automático del habla basado en transformer, según los tags del repositorio. El modelo original es Reson8 Rumble-2-Flash, desarrollado por Reson8. Esta compilación concreta no ha sido entrenada ni ajustada por el empaquetador: se trata de una conversión de pesos a 6 bits para el framework MLX de Apple, sin cambios en el conocimiento del modelo. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si el modelo base empleó RLHF, DPO u otras técnicas de alineación.
 
-No se realizó ningún entrenamiento adicional para esta compilación. La innovación técnica principal es la optimización del pipeline de inferencia en MLX para Apple Silicon, que según el autor redujo el tiempo de procesamiento un 30,83% respecto al modo anterior (de 65,05 s a 44,99 s de mediana en la misma grabación). El autor también validó que el archivo de pesos guardado produce exactamente el mismo texto que la versión previa al guardado, con el protocolo recogido en `package-validation.json`.
+La innovación técnica principal de esta compilación es la cuantización a 6 bits en MLX, que reduce el peso a aproximadamente 635 MB y permite la inferencia en Apple Silicon. El empaquetado incluye un script de transcripción con dependencias fijadas (`requirements-lock.txt`) y un protocolo de validación (`package-validation.json`) que verifica que los pesos cuantizados producen transcripciones idénticas a las de la versión previa al guardado. No se documentan técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Transcripción de voz a texto en ruso, con procesamiento completamente local en el dispositivo.
-- Funcionamiento sin conexión a internet una vez descargado el modelo y las dependencias.
-- Procesamiento de grabaciones largas: se documenta una prueba con audio de 46 minutos y 32 segundos.
-- Conversión de formatos de audio mediante ffmpeg (por ejemplo, MP3 a WAV mono a 16 kHz PCM s16).
-- Ejecución mediante script de terminal (`transcribe.py`) con salida a stdout o a archivo.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio más allá de la transcripción.
-- No se documenta un modo "thinking" ni funcionalidades especiales adicionales.
+- Transcripción de voz a texto en ruso, con soporte para audio de larga duración (se probó con una grabación de 46 minutos).
+- Procesamiento offline: el audio no se envía a ningún servidor; la red solo se necesita para la descarga inicial y la instalación de dependencias.
+- Ejecución local en Macs con chips de Apple Silicon mediante MLX.
+- Entrada de audio en formato WAV mono PCM de 16 kHz y 16 bits; otros formatos requieren conversión previa con FFmpeg.
+- Salida de transcripción por terminal, con opción de redirección a archivo.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio más allá del ASR.
+- Capacidad multilingüe limitada al ruso; el rendimiento en otros idiomas no se ha medido.
 
 ## Casos de uso
 
-- Transcripción privada de reuniones: el modelo procesa el audio íntegramente en el Mac, sin enviar la grabación a ningún servidor, lo que resulta adecuado para conversaciones confidenciales. Con una grabación de 46 minutos procesada en unos 45 segundos en un M4, encaja en flujos de trabajo donde la privacidad es prioritaria.
-- Generación de actas y notas de entrevistas: el script permite volcar el texto a `transcript.txt` mediante redirección de salida, lo que facilita su integración en un pipeline posterior de resumen o edición.
-- Subtitulado de contenido audiovisual en ruso: la conversión previa con ffmpeg a WAV mono de 16 kHz permite alimentar el modelo con material de vídeo y obtener la transcripción base para subtítulos, sujeta a revisión humana por posibles errores en nombres y cifras.
-- Investigación lingüística y creación de corpus: al ejecutarse sin conexión, permite transcribir lotes de grabaciones de forma controlada y reproducible en un entorno local.
-- Archivado y búsqueda de grabaciones históricas: transcripción de material de audio almacenado para hacerlo indexable y consultable por texto.
-- Prototipado y evaluación de ASR en Apple Silicon: desarrolladores que quieran medir el rendimiento de MLX Audio con un modelo compacto de 0,5B antes de escalar a otros tamaños o idiomas.
-- Uso educativo y experimentación: al ser una compilación ligera (unos 635 MB) con licencia Apache 2.0, sirve para aprender a desplegar modelos ASR cuantizados en hardware de consumo Apple.
+- Transcripción de reuniones y entrevistas: el modelo procesa grabaciones de casi una hora en menos de un minuto en un M4, lo que permite transcribir reuniones completas localmente sin subir audio a servicios en la nube, preservando la confidencialidad.
+- Notas de voz personales: un usuario puede convertir grabaciones de voz en texto directamente en su Mac, sin conexión, útil en entornos con conectividad limitada o para contenido sensible.
+- Subtitulado de contenido en ruso: la transcripción de audio a texto sirve como paso previo para generar subtítulos en vídeos o pódcasts en ruso, con la ventaja de que el audio permanece en el dispositivo.
+- Investigación en lingüística o análisis de discurso: investigadores que trabajan con corpus orales en ruso pueden transcribir grandes volúmenes de audio localmente, con un coste marginal nulo tras la instalación y sin depender de APIs externas.
+- Archivado y búsqueda de material audiovisual: la transcripción permite indexar y buscar dentro de archivos de audio o vídeo en ruso, al convertir el contenido hablado en texto consultable.
+- Desarrollo de aplicaciones de dictado: el script y la librería MLX permiten integrar la transcripción en flujos de trabajo de escritorio en macOS, por ejemplo para dictado en editores de texto o herramientas de productividad.
+- Transcripción de diarios personales o entrevistas periodísticas: periodistas que trabajan con fuentes en ruso pueden transcribir entrevistas sin exponer el material a terceros, cumpliendo con requisitos de protección de fuentes.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados por el autor son de su propia validación, no de benchmarks estándar de la comunidad.
-
-| Métrica | Modo previo | Modo acelerado |
+| Metrica | Resultado | Condiciones |
 |---|---|---|
-| Tiempo de procesamiento (audio de 46:31,66, M4 16 GB) | 65,05 s | 44,99 s (mediana de 3 pasadas) |
-| Pico de memoria MLX | 2,97 GB | 3,79 GB |
-| Errores en 100 frases FLEURS (2.068 palabras) | 150 (7,25%) | 151 (7,30%) |
+| Tasa de error de palabra (WER) | 7,30% | 100 enunciados en ruso de Google FLEURS |
+| Tiempo de transcripcion | 44,99 s (mediana de 3 ejecuciones) | Audio de 46 min 32 s, M4 con 16 GB |
+| Tiempo de transcripcion (modo previo) | 65,05 s (mediana de 3 ejecuciones) | Mismo audio y hardware |
+| Mejora de velocidad | 30,83% | Respecto al modo previo de la misma compilacion |
+| Pico de memoria MLX | 3,79 GB (frente a 2,97 GB del modo previo) | Memoria de computo MLX, no consumo total del proceso |
 
-El autor advierte que la prueba FLEURS se realizó sobre una concatenación de 20:51,42 s con pausas de medio segundo, que no es una evaluación sobre el conjunto completo ni equivale a una posición en un ranking público. No se publicaron resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de propósito general, ya que el modelo es específico de ASR.
+No se han publicado resultados de benchmarks comparativos con otros modelos ASR en la información disponible. Los datos anteriores corresponden exclusivamente a las mediciones del autor sobre esta compilación.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Mac con chip de la serie M. La validación se realizó en un M4 con 16 GB de memoria; en otros equipos la velocidad no está medida.
-- VRAM/memoria: pico de memoria MLX de 3,79 GB en el modo acelerado (el consumo total del proceso no se midió). El archivo del modelo ocupa unos 635 MB.
-- GPU recomendadas: Apple Silicon (M4 validado). No se documenta soporte para GPU NVIDIA, AMD ni CPU x86.
-- ¿Cabe en GPU de consumo? Está diseñado para Apple Silicon; no se indica compatibilidad con GPU de consumo tipo RTX.
-- Despliegue: MLX Audio como librería de carga, con script `transcribe.py` y entorno Python 3.12 gestionado mediante `requirements-lock.txt`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 45 s para 46,5 minutos de audio en M4 con 16 GB (incluye lectura del WAV y todo el reconocimiento, sin contar descarga, preparación, carga del modelo, calentamiento ni guardado del texto).
+- VRAM estimada: no aplica directamente; se ejecuta en memoria unificada de Apple Silicon. El pico de memoria MLX medido es de 3,79 GB durante la transcripción.
+- Hardware probado: Mac con chip M4 y 16 GB de memoria unificada.
+- No se ha medido el rendimiento en otros modelos de Mac (M1, M2, M3, M4 Pro/Max, etc.).
+- No es compatible con GPUs NVIDIA ni con hardware x86; requiere Apple Silicon.
+- Opciones de despliegue: script `transcribe.py` incluido en el repositorio, con entorno Python 3.12 y dependencias fijadas en `requirements-lock.txt`. También se integra en el proyecto Parrot (repositorio GitHub del autor).
+- Throughput medido: aproximadamente 62 segundos de audio transcritos por segundo de cómputo en M4 (46 min 32 s en 44,99 s), excluyendo carga del modelo, conversión de audio y guardado.
+- Formatos de entrada: WAV mono, 16 kHz, PCM 16 bits. Otros formatos requieren FFmpeg.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con otros modelos ASR en la información proporcionada. A continuación se comparan únicamente características declaradas frente al modelo base del que deriva.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Parrot ASR 0.5B MLX 6bit | 508.631.552 | no disponible | ruso | Apache 2.0 | safetensors MLX | Hugging Face |
+| Whisper (variantes pequenas) | no disponible en la informacion | no disponible | multilingue | MIT (tipicamente) | multiples | amplia |
+| Reson8 Rumble-2-Flash (base) | no disponible | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| Parrot-ASR-0.5B-MLX-6bit | ≈508,6 M | no disponible | ru | Apache 2.0 | safetensors (MLX, 6 bits) |
-| Reson8/Rumble-2-Flash (base) | no disponible | no disponible | no disponible (el autor indica que soporta otros idiomas no verificados) | no disponible en la información | no disponible |
-
-No se han identificado en la información proporcionada otros modelos comparables de la misma categoría (ASR en ruso optimizado para Apple Silicon) con datos verificables.
+No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento. La comparativa se limita a aspectos de licencia, formato y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Versión experimental 0.1.0: el autor la califica como tal y no está integrada en la aplicación Parrot.
-- Solo se ha verificado ruso en un único equipo (M4, 16 GB); la velocidad en archivos cortos y en otros Mac no está confirmada.
-- Los demás idiomas que soporta el modelo base no se han probado en esta compilación.
-- Tasa de error del 7,30% en la prueba propia sobre 100 frases FLEURS; nombres propios, números y palabras poco frecuentes pueden reconocerse mal.
-- La división de grabaciones largas en fragmentos puede alterar el texto en las uniones entre segmentos.
-- No hay transcripción de referencia del vídeo completo de YouTube utilizado, por lo que no se determinó su porcentaje de error.
-- El autor recomienda revisión humana en grabaciones cuyo contenido sea importante.
-- Riesgo de alucinación y sesgos: no documentado específicamente en la información disponible; aplican los riesgos habituales de los modelos ASR.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Reson8/Rumble-2-Flash, cuya licencia no se detalla en la información proporcionada.
-- Requiere Python 3.12 y ffmpeg para convertir formatos distintos de WAV mono a 16 kHz PCM s16.
-- Dependencia exclusiva de Apple Silicon y MLX; no hay ruta de despliegue documentada para otros aceleradores.
+- Modelo experimental (versión 0.1.1): no está pensado para producción sin validación adicional.
+- Solo soporta ruso; el rendimiento en otros idiomas no se ha medido y probablemente sea deficiente.
+- Requiere hardware Apple Silicon; no funciona en GPUs NVIDIA, AMD ni en CPUs x86 convencionales.
+- El rendimiento solo se ha medido en un M4 con 16 GB; en otros chips Apple (M1, M2, M3, variantes Pro/Max) el comportamiento es desconocido.
+- Riesgo de alucinación inherente a los modelos ASR: pueden generar texto plausible pero incorrecto en audio con ruido, acentos marcados o solapamiento de hablantes.
+- No se documentan sesgos específicos, pero al estar entrenado principalmente para ruso, puede presentar sesgos dialectales o de registro.
+- La licencia Apache 2.0 permite uso comercial, pero se debe consultar el archivo NOTICE para los términos de atribución del modelo base.
+- No se dispone de información sobre la longitud máxima de audio soportada ni sobre el manejo de audio con múltiples hablantes.
+- El script requiere Python 3.12 y dependencias fijadas; la instalación en otros entornos puede fallar.
+- Los formatos de audio distintos de WAV mono 16 kHz PCM requieren conversión previa con FFmpeg.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ungurenko/Parrot-ASR-0.5B-MLX-6bit
-- Modelo base Reson8/Rumble-2-Flash: https://huggingface.co/Reson8/Rumble-2-Flash
+- Repositorio Hugging Face: https://huggingface.co/ungurenko/Parrot-ASR-0.5B-MLX-6bit
+- Modelo base Reson8 Rumble-2-Flash: https://huggingface.co/Reson8/Rumble-2-Flash
+- Proyecto Parrot en GitHub: https://github.com/ungurenko/parrot
 - Dataset Google FLEURS: https://huggingface.co/datasets/google/fleurs
-- Grabación utilizada en la prueba de velocidad: https://youtu.be/kRFgwlrAoNQ
+- Grabación de prueba utilizada en el benchmark: https://youtu.be/kRFgwlrAoNQ

@@ -32,8 +32,8 @@
     "model-index",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 119,
+  "likes": 1,
+  "downloads_30d": 174,
   "trending_score": 0,
   "parameters": 914643008,
   "parameters_human": "914.6M",
@@ -57,13 +57,13 @@
       "task": null,
       "dataset": "Armenian TTS eval set (112 sentences per voice)",
       "metric": "WER (ASR round-trip, female voice)",
-      "value": 4.89
+      "value": 4.91
     },
     {
       "task": null,
       "dataset": "Armenian TTS eval set (112 sentences per voice)",
       "metric": "WER (ASR round-trip, male voice)",
-      "value": 5.03
+      "value": 4.27
     }
   ],
   "sources": []

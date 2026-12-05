@@ -2,153 +2,104 @@
 
 ## Resumen
 
-LiteHRNet es un modelo de estimación de pose humana publicado por Qualcomm en Hugging Face, con el identificador `qualcomm/LiteHRNet`. Detecta la postura de una persona y devuelve la posición y la confianza de cada una de las 17 articulaciones (keypoints). No es un modelo de lenguaje: es un modelo de visión por computador orientado a la detección de puntos clave, con una resolución de entrada fija de 256x192 píxeles.
+LiteHRNet es un modelo de estimación de pose humana (keypoint detection) optimizado por Qualcomm para su despliegue en dispositivos con aceleración NPU de la familia Snapdragon y Dragonwing. Se trata de una implementación ligera de la familia HRNet, publicada originalmente en el artículo arXiv:2104.06403, que estima la posición y confianza de 17 articulaciones corporales a partir de una imagen de una sola persona recortada y redimensionada a una resolución de entrada de 256x192 píxeles.
 
-El modelo es una implementación de Lite-HRNet, la variante ligera de la familia HRNet (High-Resolution Network), y se distribuye ya exportado y optimizado para ejecutarse en dispositivos Qualcomm, concretamente sobre la NPU de chipsets Snapdragon y Dragonwing. Qualcomm proporciona artefactos listos para desplegar en tres runtimes (ONNX, QNN_DLC y TFLite) y una librería (Qualcomm AI Hub Models) para reexportar el modelo con pesos, formas de entrada y configuraciones de dispositivo propias.
+El modelo es relevante porque demuestra que la estimación de pose de alta calidad puede ejecutarse en tiempo real en hardware móvil y embebido: con solo 1,11 millones de parámetros y un tamaño en coma flotante de 4,49 MB, alcanza latencias inferiores a 2 ms en los chipsets Snapdragon más recientes (8 Elite Gen 5, 8 Elite Extreme Gen 6) cuando se ejecuta sobre la NPU. Qualcomm distribuye pesos pre-exportados en formato ONNX, QNN_DLC y TFLITE, listos para integrarse en aplicaciones Android y en plataformas de cómputo en el borde.
 
-Su relevancia práctica está en el binomio tamaño/latencia: con solo 1,11 millones de parámetros y 4,49 MB en precisión float, alcanza tiempos de inferencia de entre 0,9 ms y 6,3 ms según chipset, lo que lo hace apto para aplicaciones en tiempo real en móvil, vehículo y dispositivos embebidos, incluyendo escenarios en los que la inferencia debe ocurrir en el propio dispositivo por privacidad o por falta de conectividad.
+La ficha describe un modelo de visión por computador, no un modelo de lenguaje: no genera texto ni mantiene conversaciones, sino que produce coordenadas y puntuaciones de confianza para 17 keypoints. Esta distinción es importante para evaluar su idoneidad en pipelines de visión artificial, análisis deportivo, realidad aumentada o interfaces gestuales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Lite-HRNet (familia HRNet de red de alta resolucion, variante ligera); red convolucional de estimacion de pose |
-| Parametros totales | 1,11 M |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision; la entrada es una imagen de 256x192 pixeles) |
-| Tipos de cuantizacion | solo float en los artefactos publicados (ONNX float, QNN_DLC float, TFLITE float); no se publican variantes int8 en la informacion disponible |
-| Idiomas soportados | no aplica / no disponible (modelo de vision, no procesa texto) |
+| Arquitectura | LiteHRNet (variante ligera de High-Resolution Network, HRNet) |
+| Parámetros totales | 1,11 M |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada 256x192 píxeles) |
+| Tipos de cuantización | float (los assets publicados son de precisión float; no se documentan variantes cuantizadas en la información disponible) |
+| Idiomas soportados | no aplica (modelo de visión, independiente del idioma) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch en el repositorio; exportaciones pregeneradas en ONNX, QNN_DLC y TFLite |
-| Tarea | keypoint-detection (estimacion de pose humana) |
-| Numero de keypoints | 17 articulaciones, con posicion y confianza por articulacion |
-| Resolucion de entrada | 256x192 |
-| Tamano del modelo (float) | 4,49 MB |
-| Tamano del repositorio | 0,2 GB |
-| Autor | qualcomm |
-| Fecha de creacion | 2024-02-25 |
-| Ultima actualizacion | 2026-09-10 |
-| Descargas / likes en Hugging Face | 264 / 16 |
-| Runtime de referencia | QAIRT 2.45; ONNX Runtime 1.27.1 para el artefacto ONNX |
-| Unidad de computo objetivo | NPU de chipsets Qualcomm Snapdragon y Dragonwing |
+| Formato de pesos | ONNX, QNN_DLC, TFLITE (pre-exportados); PyTorch para exportación personalizada |
 
 ## Arquitectura y entrenamiento
 
-LiteHRNet pertenece a la familia HRNet, caracterizada por mantener representaciones de alta resolución a lo largo de toda la red mediante ramas paralelas a distintas resoluciones que se fusionan de forma repetida, en lugar de reducir la resolución y recuperarla después mediante decodificadores. Lite-HRNet es la variante ligera de esa familia, pensada para reducir el coste computacional manteniendo la precisión en la localizacion de articulaciones. El modelo card remite a la implementación de referencia en el repositorio `HRNet/Lite-HRNet` y cita el paper con identificador arXiv:2104.06403.
+LiteHRNet es una variante compacta de HRNet que mantiene representaciones de alta resolución a lo largo de toda la red mediante ramas paralelas conectadas por fusiones repetidas, en lugar de recurrir a un encoder-decoder con downsampleo agresivo. Esta elección preserva la precisión espacial de los keypoints, algo crítico en estimación de pose. La versión distribuida por Qualcomm corresponde a la implementación del repositorio oficial HRNet/Lite-HRNet y está pensada para ejecutarse sobre la NPU de chipsets Snapdragon y Dragonwing mediante el runtime QAIRT.
 
-La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens o imagenes usadas, ni si hubo etapas de ajuste fino con datos adicionales. Tampoco especifica el esquema de datos ni el conjunto sobre el que se midio la precision. La innovacion destacable que documenta el autor no esta en la arquitectura en si, sino en el proceso de despliegue: los pesos se exportan y compilan con Qualcomm AI Hub Workbench para ejecutarse sobre la NPU, con artefactos pregenerados para tres runtimes y soporte para reexportar con pesos ajustados, formas de entrada personalizadas y configuraciones de dispositivo y runtime propias.
+La información disponible no detalla el número de tokens de entrenamiento ni la composición exacta del dataset (habitualmente COCO en este tipo de modelos), ni si se aplicaron técnicas de refinamiento posteriores. El modelo espera una imagen de una sola persona pre-recortada y redimensionada a 256x192; no incluye el detector de personas, que debe aportarse externamente y no forma parte de las métricas de rendimiento reportadas. La innovación principal no está en el algoritmo sino en la exportación y optimización para NPU: Qualcomm AI Hub Workbench compila, perfila y evalúa el modelo para cada chipset, generando assets específicos por dispositivo.
 
 ## Capacidades
 
-- Deteccion de pose humana con 17 articulaciones, devolviendo para cada una su posicion y un valor de confianza.
-- Inferencia sobre imagen individual de 256x192 pixeles; no se documenta soporte de video ni de procesamiento por lotes en la informacion disponible.
-- Ejecucion acelerada por hardware sobre la NPU de chipsets Qualcomm, con los tres runtimes soportados (ONNX, QNN_DLC y TFLite).
-- Exportacion con configuraciones personalizadas mediante la libreria Qualcomm AI Hub Models: pesos ajustados, formas de entrada propias y seleccion de dispositivo y runtime objetivo.
-- Perfilado y evaluacion en dispositivos Qualcomm alojados a traves de Qualcomm AI Hub Workbench.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling, agentes ni multilingueismo: son capacidades no aplicables o no disponibles para este modelo.
+- Estimación de pose humana con 17 keypoints (articulaciones corporales), cada uno con coordenada y puntuación de confianza.
+- Entrada de imagen de una sola persona recortada y redimensionada a 256x192 píxeles.
+- Ejecución en NPU de chipsets Snapdragon y Dragonwing con latencias de milisegundos.
+- Exportación a ONNX, QNN_DLC y TFLITE para distintos runtimes.
+- Posibilidad de reexportar con pesos personalizados (fine-tuning) y formas de entrada personalizadas mediante la librería Qualcomm AI Hub Models.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente perceptivo de visión.
 
 ## Casos de uso
 
-- Seguimiento de ejercicio fisico en aplicaciones moviles: el modelo puede contar repeticiones y analizar la forma del movimiento en el dispositivo, sin enviar video a la nube, gracias a latencias de 0,9 a 3 ms en chipsets como Snapdragon 8 Elite o Snapdragon 8 Gen 3 sobre QNN_DLC.
-- Rehabilitacion y fisioterapia remota: la estimacion de las 17 articulaciones permite comparar la postura del paciente con una postura de referencia y generar avisos en tiempo real dentro de una aplicacion Android.
-- Realidad aumentada y avatares: el modelo alimenta sistemas de captura de movimiento para controlar avatares o aplicar efectos que siguen el cuerpo del usuario, con un coste de memoria pico de 1 a 5 MB en varios chipsets.
-- Automocion: los chipsets de la serie SA (SA7255P, SA8255P, SA8650P, SA8775P, SA8295P) aparecen en la tabla de rendimiento, lo que situa al modelo como candidato para monitorizacion de ocupantes o deteccion de posturas dentro del vehiculo, con tiempos de 2,6 a 5,0 ms.
-- Videovigilancia y analitica en el borde: deteccion de caidas o de posturas anomalas en camaras conectadas, procesando localmente y evitando el envio de imagenes personales a servidores externos.
-- Analisis deportivo: extraccion de trayectorias articulares para estudio biomecanico de gestos tecnicos (por ejemplo, saques o lanzamientos) en movil o en estaciones de captura de bajo coste.
-- Interaccion sin contacto: control gestual de interfaces en quioscos, paneles industriales o dispositivos de accesibilidad, donde interesa una latencia inferior a 10 ms y no se dispone de GPU.
-- Robotica e interaccion persona-robot: percepcion de la postura humana como senal de entrada para sistemas de seguridad o de colaboracion en entornos industriales con hardware embebido.
+- Análisis deportivo en tiempo real: el modelo estima la pose de un atleta a partir de fotogramas recortados y permite calcular ángulos articulares y detectar posturas incorrectas con latencias de 2-5 ms por fotograma en chipsets móviles.
+- Realidad aumentada y filtros corporales: al ejecutarse en la NPU con un consumo mínimo, puede integrarse en apps Android que superponen elementos gráficos sobre el cuerpo del usuario en vídeo en directo.
+- Interfaces gestuales y control por movimiento: los 17 keypoints permiten reconocer gestos de brazos y manos para controlar dispositivos sin contacto, adecuado para entornos industriales o sanitarios.
+- Seguridad y ergonomía laboral: monitorización de posturas de trabajadores en puestos de riesgo mediante cámaras fijas, detectando posturas forzadas con un modelo de 4,49 MB que cabe en dispositivos de borde.
+- Domótica y robótica de asistencia: detección de presencia y posición de personas para ajustar iluminación, activar avisos de caída o guiar robots colaborativos en interiores.
+- Aplicaciones de fitness en el móvil: corrección de ejercicios (sentadillas, flexiones) en el propio dispositivo, sin enviar vídeo a la nube, lo que reduce latencia y preserva la privacidad.
+- Visión embebida en vehículos y kioscos: integración en plataformas Dragonwing (QCS8550, QCS8450, SA8295P) para análisis de ocupantes o interacción con usuarios en pantallas táctiles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de precision (AP sobre COCO, PCKh sobre MPII u otras metricas de exactitud) en la informacion disponible. Los unicos datos de rendimiento que acompanan al modelo son medidas de latencia y memoria pico por chipset y runtime, obtenidas con Qualcomm AI Hub Workbench.
+No se han publicado resultados de benchmarks de precisión (AP, PCK, etc.) en la información disponible. La model card únicamente reporta latencias de inferencia por chipset y runtime. Se recogen a continuación las más representativas:
 
-| Runtime | Precision | Chipset | Inferencia (ms) | Memoria pico (MB) | Unidad principal |
+| Chipset | Runtime | Precisión | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de cómputo |
 |---|---|---|---|---|---|
-| ONNX | float | Snapdragon X2 Elite | 2,876 | 2 - 2 | NPU |
-| ONNX | float | Snapdragon X Elite | 5,727 | 5 - 5 | NPU |
-| ONNX | float | Snapdragon 8 Gen 3 Mobile | 3,101 | 0 - 121 | NPU |
-| ONNX | float | Snapdragon 8 Gen 1 Mobile | 6,297 | 1 - 121 | NPU |
-| ONNX | float | Dragonwing IQ-8275 | 4,485 | 1 - 5 | NPU |
-| ONNX | float | Dragonwing QCS8550 (proxy) | 5,427 | 1 - 3 | NPU |
-| ONNX | float | QCS8450 | 6,297 | 1 - 121 | NPU |
-| ONNX | float | Dragonwing IQ-9075 | 5,763 | 1 - 4 | NPU |
-| ONNX | float | Dragonwing IQ-X7181 | 5,727 | 5 - 5 | NPU |
-| ONNX | float | Dragonwing Q-8750 | 2,887 | 0 - 98 | NPU |
-| ONNX | float | Snapdragon 8 Elite Mobile | 2,887 | 0 - 98 | NPU |
-| ONNX | float | Snapdragon 8 Elite Gen 5 Mobile | 2,778 | 1 - 99 | NPU |
-| QNN_DLC | float | Snapdragon X2 Elite | 1,298 | 1 - 1 | NPU |
-| QNN_DLC | float | Snapdragon X Elite | 2,458 | 1 - 1 | NPU |
-| QNN_DLC | float | Snapdragon 8 Gen 3 Mobile | 1,390 | 0 - 103 | NPU |
-| QNN_DLC | float | Snapdragon 8 Gen 1 Mobile | 2,954 | 0 - 101 | NPU |
-| QNN_DLC | float | Dragonwing IQ-8275 | 2,189 | 1 - 4 | NPU |
-| QNN_DLC | float | Dragonwing QCS8550 (proxy) | 2,110 | 1 - 2 | NPU |
-| QNN_DLC | float | SA8775P | 2,675 | 0 - 80 | NPU |
-| QNN_DLC | float | SA8650P | 2,675 | 0 - 80 | NPU |
-| QNN_DLC | float | SA8255P | 2,675 | 0 - 80 | NPU |
-| QNN_DLC | float | QCS8450 | 2,954 | 0 - 101 | NPU |
-| QNN_DLC | float | Dragonwing IQ-9075 | 2,503 | 3 - 5 | NPU |
-| QNN_DLC | float | Dragonwing IQ-X7181 | 2,458 | 1 - 1 | NPU |
-| QNN_DLC | float | Dragonwing Q-8750 | 1,080 | 1 - 82 | NPU |
-| QNN_DLC | float | SA7255P | 5,028 | 1 - 78 | NPU |
-| QNN_DLC | float | SA8295P | 3,477 | 0 - 81 | NPU |
-| QNN_DLC | float | Snapdragon 8 Elite Mobile | 1,080 | 1 - 82 | NPU |
-| QNN_DLC | float | Snapdragon 8 Elite Gen 5 Mobile | 0,908 | 1 - 84 | NPU |
-| TFLITE | float | Snapdragon 8 Gen 3 Mobile | 2,675 | 0 - 147 | NPU |
-| TFLITE | float | Snapdragon 8 Gen 1 Mobile | 5,345 | 1 - 138 | NPU |
-| TFLITE | float | Dragonwing IQ-8275 | 4,223 | 1 - 12 | NPU |
-| TFLITE | float | Dragonwing QCS8550 (proxy) | 4,230 | 0 - 3 | NPU |
-| TFLITE | float | SA8775P | 5,391 | 1 - 116 | NPU |
+| Snapdragon 8 Elite Extreme Gen 6 Mobile | ONNX | float | 1,776 | 1 - 102 | NPU |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | float | 1,967 | 1 - 106 | NPU |
+| Snapdragon 8 Elite Gen 6 Mobile | ONNX | float | 2,099 | 1 - 101 | NPU |
+| Snapdragon 8 Gen 3 Mobile | ONNX | float | 2,986 | 0 - 125 | NPU |
+| Snapdragon 8 Gen 1 Mobile | ONNX | float | 5,172 | 1 - 128 | NPU |
+| Snapdragon X Elite | ONNX | float | 4,471 | 5 - 5 | NPU |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | QNN_DLC | float | 1,821 | 0 - 88 | NPU |
+| Snapdragon 8 Gen 3 Mobile | QNN_DLC | float | 1,395 | 0 - 100 | NPU |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | TFLITE | float | 1,529 | 1 - 83 | NPU |
 
-La tabla de la model card original es mas extensa; el listado de TFLITE aparece truncado en la informacion proporcionada. El runtime QNN_DLC es sistematicamente el mas rapido, con una mejora de aproximadamente 2x a 3x frente a ONNX sobre el mismo chipset.
+El patrón general muestra latencias de 1,4 a 5,2 ms según chipset y runtime, con la NPU como unidad de cómputo en todos los casos. No se dispone de datos de throughput agregado ni de precisión del modelo en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: minima. El modelo ocupa 4,49 MB en float y 1,11 M de parametros; en GPU discreta o integrada el cuello de botella no es la memoria, sino el coste de lanzamiento de kernels.
-- GPU recomendadas: no aplica en el escenario objetivo. El modelo esta disenado y perfilado para NPU de Qualcomm (Snapdragon X2 Elite, X Elite, 8 Gen 1, 8 Gen 3, 8 Elite, 8 Elite Gen 5, Dragonwing IQ-8275, IQ-9075, IQ-X7181, Q-8750, QCS8450, QCS8550, SA7255P, SA8255P, SA8650P, SA8775P, SA8295P).
-- Cabe en cualquier GPU de consumo: si, sin dificultad (por ejemplo, RTX 3060 o superiores, o incluso GPUs integradas), aunque sin la aceleracion de NPU el tiempo de inferencia por fotograma sera mayor que los 0,9 a 6,3 ms reportados.
-- Opciones de despliegue: ONNX Runtime 1.27.1 para el artefacto ONNX; QAIRT 2.45 para QNN_DLC; TFLite para el artefacto TFLITE; PyTorch para el modelo original; libreria Qualcomm AI Hub Models para reexportar; Qualcomm AI Hub Workbench para compilar, perfilar y evaluar en dispositivo alojado.
-- No aplican los runtimes tipicos de modelos de lenguaje (vLLM, TGI, llama.cpp, Ollama), ya que no es un modelo generativo de texto.
-- Latencia: de 0,908 ms (Snapdragon 8 Elite Gen 5, QNN_DLC) a 6,297 ms (Snapdragon 8 Gen 1 / QCS8450, ONNX).
-- Memoria pico reportada: desde 1 MB en varios chipsets con QNN_DLC hasta 147 MB en Snapdragon 8 Gen 3 con TFLITE.
-- Throughput: no disponible en la informacion proporcionada (solo se publican tiempos de inferencia por ejecucion).
+- VRAM estimada para inferencia: no aplica en el sentido tradicional; el modelo pesa 4,49 MB en float y se ejecuta en NPU de dispositivos móviles y embebidos con memoria compartida.
+- GPU recomendadas: no se documentan; el diseño está orientado a NPU Qualcomm (Hexagon) mediante QAIRT.
+- ¿Cabe en GPU de consumo? El modelo es tan pequeño que cabría en cualquier GPU de consumo, pero la información disponible no reporta rendimiento en GPU de escritorio; el soporte oficial es para chipsets Snapdragon y Dragonwing.
+- Opciones de despliegue: ONNX Runtime (con QAIRT 2.51), QNN_DLC mediante QAIRT, TFLITE; exportación personalizada con la librería Qualcomm AI Hub Models.
+- Latencia: entre 1,4 y 5,2 ms por inferencia en los chipsets listados; memoria pico en el rango de 0 a 128 MB según dispositivo y runtime.
+- Throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se incluyen datos comparativos de otros modelos en la informacion proporcionada. La siguiente tabla recoge alternativas de la misma categoria, con los campos que no estan documentados en el material de partida marcados como no disponibles. Los datos de licencia y formatos de esas alternativas proceden de conocimiento general y no del material proporcionado, por lo que conviene verificarlos antes de usarlos en produccion.
+| Modelo | Parámetros | Entrada | Licencia | Enfoque | Disponibilidad |
+|---|---|---|---|---|---|
+| LiteHRNet (Qualcomm) | 1,11 M | 256x192 | Apache 2.0 | Pose 2D, optimizado para NPU Qualcomm | Hugging Face + Qualcomm AI Hub |
+| HRNet-W32 (original) | ~28,5 M | 256x192 | MIT (repo HRNet) | Pose 2D de alta precisión, orientado a servidor | Repositorio oficial HRNet |
+| MoveNet (TensorFlow) | no disponible | 192x192 / 256x256 | Apache 2.0 | Pose 2D ligera para móvil y navegador | TensorFlow Hub |
+| MediaPipe Pose | no disponible | variable | Apache 2.0 | Pose 2D/3D con pipeline completo | MediaPipe |
 
-| Modelo | Desarrollador | Parametros | Keypoints | Licencia | Formatos de despliegue | Notas |
-|---|---|---|---|---|---|---|
-| LiteHRNet (este modelo) | Qualcomm | 1,11 M | 17 | Apache 2.0 | PyTorch, ONNX, QNN_DLC, TFLite | Optimizado y perfilado para NPU Qualcomm; dataset de entrenamiento no documentado |
-| MoveNet | Google | no disponible | 17 | Apache 2.0 (segun conocimiento general, verificar) | TFLite | Orientado a movil; datos de precision y parametros no incluidos en la informacion proporcionada |
-| MediaPipe Pose (BlazePose) | Google | no disponible | no disponible | Apache 2.0 (segun conocimiento general, verificar) | TFLite, solucion completa con detector | Incluye pipeline de deteccion y seguimiento, no solo el modelo de pose |
-| RTMPose | OpenMMLab | no disponible | 17 | Apache 2.0 (segun conocimiento general, verificar) | PyTorch, ONNX, TensorRT y otros | Ecosistema orientado a servidor y benchmarking; datos no incluidos en la informacion proporcionada |
-| YOLOv8-pose / YOLO11-pose | Ultralytics | no disponible | 17 | AGPL-3.0 (segun conocimiento general, verificar) | PyTorch, ONNX, TensorRT, TFLite | Licencia copyleft que condiciona su uso comercial; datos no incluidos en la informacion proporcionada |
+La comparativa se basa en características generales de la familia; no se dispone de datos de precisión comparables en la información proporcionada, por lo que no se puede establecer una clasificación de rendimiento relativo.
 
 ## Limitaciones y advertencias
 
-- No se publican metricas de precision (AP, PCKh ni equivalentes) en la informacion disponible, por lo que no es posible evaluar la exactitud del modelo ni compararla con alternativas antes de desplegarlo.
-- La model card no especifica el dataset de entrenamiento, su composicion demografica ni el proceso de anotacion. Esto impide valorar sesgos conocidos por genero, tono de piel, complexidad corporal, ropa o condicion fisica, un riesgo relevante en estimacion de pose.
-- La resolucion de entrada esta fijada en 256x192 pixeles. Escenas con personas pequenas en el encuadre, oclusiones parciales o posturas poco frecuentes pueden degradar la deteccion de articulaciones.
-- No se documenta si el modelo soporta multiples personas en la misma imagen ni si incorpora un detector de personas previo. En el material proporcionado solo se describe la salida de 17 articulaciones por inferencia.
-- Riesgo de alucinacion en sentido estricto no aplica, pero si existe el fenomeno equivalente: articulaciones fuera de posicion con una confianza alta cuando la persona esta parcialmente fuera del encuadre o muy ocluida. Conviene aplicar un umbral de confianza y validacion geometrica (por ejemplo, coherencia de esqueleto) antes de usar la salida en produccion.
-- Solo se publican artefactos en precision float. No hay variantes cuantizadas en la informacion disponible, lo que limita la reduccion adicional de memoria o latencia en dispositivos muy restringidos.
-- La latencia reportada depende del chipset y del runtime; los valores de referencia no se trasladan a hardware no Qualcomm. En CPU o GPU generica el rendimiento puede ser muy distinto.
-- La licencia Apache 2.0 permite uso comercial, pero se aplica al artefacto publicado por Qualcomm. La implementacion original de Lite-HRNet en el repositorio `HRNet/Lite-HRNet` y el paper asociado deben verificarse por separado.
-- El modelo esta atado a un pipeline de despliegue concreto (Qualcomm AI Hub Models, QAIRT, AI Hub Workbench). Reexportar con pesos ajustados requiere pasar por esa libreria y, para ejecutar en dispositivo alojado, por una cuenta de Qualcomm.
-- El repositorio ocupa 0,2 GB, principalmente por los artefactos exportados de los tres runtimes, algo a tener en cuenta en pipelines de integracion continua que descarguen el modelo completo.
-- Los datos de descargas y likes del repositorio (264 y 16 respectivamente) reflejan una adopcion limitada dentro de Hugging Face y no deben tomarse como indicador de calidad.
+- El modelo estima la pose de una sola persona por imagen; no realiza detección de múltiples personas ni seguimiento temporal.
+- Requiere un detector de personas externo que recorte y redimensione la imagen a 256x192; ese detector no está incluido y no se contabiliza en las métricas de rendimiento.
+- No se documentan sesgos específicos, pero al ser un modelo de visión entrenado probablemente sobre COCO, puede presentar menor precisión en posturas extremas, oclusiones severas o personas con proporciones corporales atípicas.
+- No se han publicado métricas de precisión (AP, PCK) en la información disponible, lo que dificulta evaluar su calidad frente a alternativas.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los assets pre-exportados y del runtime QAIRT de Qualcomm.
+- El rendimiento reportado está medido en chipsets Qualcomm concretos; extrapolar latencias a otros hardware no es fiable.
+- No es un modelo generativo: no produce texto, no razona y no admite instrucciones en lenguaje natural.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/qualcomm/LiteHRNet
-- Pagina del modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/litehrnet
-- Implementacion en Qualcomm AI Hub Models (GitHub): https://github.com/qualcomm/ai-hub-models/blob/v0.62.0/src/qai_hub_models/models/litehrnet
-- Repositorio Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models
-- Implementacion original de Lite-HRNet: https://github.com/HRNet/Lite-HRNet
-- Paper citado (arXiv:2104.06403): https://arxiv.org/abs/2104.06403
+- Página en Qualcomm AI Hub: https://aihub.qualcomm.com/models/litehrnet
+- Repositorio Qualcomm AI Hub Models (LiteHRNet): https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/litehrnet
+- Implementación original Lite-HRNet: https://github.com/HRNet/Lite-HRNet
+- Artículo arXiv: https://arxiv.org/abs/2104.06403
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Registro de cuenta Qualcomm: https://myaccount.qualcomm.com/signup
-- Descarga ONNX float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/litehrnet/releases/v0.62.0/litehrnet-onnx-float.zip
-- Descarga QNN_DLC float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/litehrnet/releases/v0.62.0/litehrnet-qnn_dlc-float.zip
-- Descarga TFLITE float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/litehrnet/releases/v0.62.0/litehrnet-tflite-float.zip
-- Sitio corporativo de Qualcomm: https://www.qualcomm.com/
+- Web de Qualcomm: https://www.qualcomm.com/

@@ -2,90 +2,87 @@
 
 ## Resumen
 
-Step-3.5-Flash_gpuep_1.0_gpu_128 es una versión cuantizada y convertida a ONNX del modelo stepfun-ai/Step-3.5-Flash, publicada por AMD. El modelo original es un transformer de tipo Mixture of Experts (MoE) desarrollado por StepFun y orientado a generación de texto conversacional. Esta variante concreta ha sido optimizada por AMD mediante la herramienta Olive Mobius Builder para su despliegue sobre hardware AMD usando ONNX Runtime GenAI y particionado de expertos por GPU (hip-ep).
+Step-3.5-Flash_gpuep_1.0_gpu_128 es una version cuantizada y convertida a ONNX del modelo Step-3.5-Flash desarrollado por StepFun, publicada por AMD para su despliegue optimizado sobre hardware AMD mediante la libreria onnxruntime-genai. El modelo base es un transformer de arquitectura Mixture-of-Experts (MoE), segun indican las etiquetas del repositorio, disenado para generacion de texto y conversacion. AMD ha aplicado una estrategia de cuantizacion agresiva orientada a reducir el peso en memoria y acelerar la inferencia en GPUs AMD, manteniendo las activaciones y el router en FP16.
 
-La relevancia de esta ficha radica en que se trata de un artefacto de despliegue, no de un modelo nuevo: el interés está en la estrategia de cuantización agresiva aplicada a los expertos MoE (INT2 asimétrico en grupo 64) combinada con INT8 para atención y capas densas, lo que reduce drásticamente el peso del repositorio (62,6 GB) frente a los pesos originales. Está pensado para inferencia eficiente en clústeres de GPU AMD con reparto de expertos entre dispositivos.
+La relevancia de esta publicacion es doble: por un lado, ofrece una ruta de despliegue lista para produccion del modelo Step-3.5-Flash sobre el stack ONNX Runtime GenAI con particionado de expertos (etiqueta hip-ep), lo que facilita la ejecucion distribuida de modelos MoE en GPUs AMD; por otro lado, demuestra la viabilidad de cuantizar los expertos MoE a INT2 con ponderacion por imatrix, una tecnica que reduce drasticamente el footprint del modelo a costa de una perdida de precision controlada.
 
-No se dispone de información publicada sobre el número de parámetros totales o activos, la longitud de contexto efectiva ni los datos de entrenamiento del modelo base en la documentación proporcionada. La model card se limita a describir la estrategia de cuantización y la licencia.
+El repositorio ocupa 122,3 GB y esta distribuido bajo licencia Apache 2.0, la misma que el modelo fuente. El idioma declarado es unicamente ingles. No se dispone de informacion publica sobre el numero exacto de parametros totales o activos del modelo base en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), decoder solo texto |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Activaciones FP16; expertos MoE INT2 asimétrico (grupo 64, GPTQ search); atención, MLP densa y expertos compartidos INT8 simétrico (grupo 128); LM head INT4 MatMulNBits (grupo 32) |
-| Idiomas soportados | en |
+| Tipos de cuantizacion | Activaciones FP16; expertos MoE INT2 asimetrico (grupo 64, RTN ponderado por imatrix); lineales densos INT4 asimetrico (grupo 128, RTN ponderado por imatrix); lm_head INT4 simetrico (grupo 32, RTN); router FP16 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (ONNX Runtime GenAI) |
-| Tamano del repositorio | 62,6 GB |
-| Vision encoder | no (decoder solo texto) |
-| Runtime de despliegue | onnxruntime-genai con hip-ep (reparto de expertos por GPU) |
+| Formato de pesos | ONNX (onnxruntime-genai) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer MoE de tipo decoder, según indican las etiquetas del repositorio (`moe`) y la descripción de la estrategia de cuantización, que distingue entre expertos MoE, expertos compartidos y MLP densa. El modelo es exclusivamente de texto: la model card especifica explícitamente "No vision encoder (text-only decoder)".
+El modelo base Step-3.5-Flash emplea una arquitectura Mixture-of-Experts, tal como reflejan las etiquetas del repositorio (moe) y la propia estrategia de cuantizacion, que distingue entre expertos MoE y lineales densos. La publicacion de AMD no documenta el numero de capas, la dimension oculta, el numero de expertos ni el numero de tokens de entrenamiento del modelo original; esa informacion debe consultarse en la model card del modelo fuente stepfun-ai/Step-3.5-Flash.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras etapas de alineación en el modelo base Step-3.5-Flash. La innovación técnica documentada en este repositorio es la pipeline de cuantización de AMD: búsqueda GPTQ específica para los expertos MoE con pesos INT2 asimétricos en grupos de 64, INT8 simétrico en grupos de 128 para atención y capas densas, e INT4 MatMulNBits para el LM head, todo ello empaquetado en ONNX para ejecución con ONNX Runtime GenAI y paralelismo de expertos por GPU (hip-ep).
+La innovacion tecnica principal de esta version es el pipeline de cuantizacion aplicado con Olive Mobius Builder: los expertos MoE se comprimen a INT2 asimetrico con tamano de grupo 64 y cuantizacion RTN ponderada por imatrix, mientras que las capas densas se mantienen en INT4 asimetrico (grupo 128) y el lm_head en INT4 simetrico (grupo 32). Las activaciones y el router permanecen en FP16 para preservar la calidad del enrutamiento entre expertos. Ademas, la etiqueta hip-ep sugiere soporte de paralelismo de expertos sobre ROCm/HIP, lo que permite repartir los expertos entre varias GPUs AMD. No se dispone de informacion sobre el proceso de alineacion (RLHF/DPO) del modelo base en la documentacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y generación de contenido textual propio de un modelo de lenguaje de gran escala, aunque no se detallan capacidades específicas en la documentación disponible.
-- No soporta visión: el encoder visual ha sido eliminado explícitamente.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según el campo `language: en`.
-- Capacidades especiales (thinking mode, audio, visión): no disponibles.
+- Generacion de texto y conversacion multi-turno (pipeline text-generation, etiqueta conversational).
+- Razonamiento y generacion de codigo, heredados del modelo base Step-3.5-Flash (no detallados en la model card de AMD).
+- Ejecucion de modelos MoE con paralelismo de expertos sobre GPUs AMD mediante el backend onnxruntime-genai.
+- Inferencia optimizada en hardware AMD gracias a la conversion a ONNX y a la cuantizacion mixta INT2/INT4.
+- Soporte de tool calling, agentes o modos de razonamiento extendido: no disponible en la informacion proporcionada.
+- Capacidades multilingues limitadas al ingles segun la etiqueta de idioma del repositorio.
+- Capacidades de vision o audio: no disponible.
 
 ## Casos de uso
 
-- Despliegue de inferencia de un LLM MoE sobre clústeres de GPU AMD: el formato ONNX con hip-ep permite repartir los expertos entre varias GPU, lo que resulta adecuado para servir el modelo en infraestructura AMD Instinct con ONNX Runtime GenAI.
-- Servicio de chat en inglés con bajo coste de memoria: la cuantización INT2 de los expertos reduce la huella del modelo, permitiendo alojar un MoE grande en menos VRAM total a cambio de cierta pérdida de precisión.
-- Evaluación comparativa de estrategias de cuantización: el repositorio sirve como referencia para estudiar el impacto de INT2 asimétrico en expertos MoE frente a alternativas INT4/INT8 en tareas de generación de texto.
-- Integración en pipelines de ONNX Runtime GenAI: al usar la librería `onnxruntime-genai`, puede embeberse en aplicaciones .NET, Python o C++ que ya utilicen este runtime.
-- Prototipado de asistentes conversacionales en inglés sobre hardware AMD: útil para equipos que desarrollan sobre ROCm/HIP y necesitan un modelo de referencia ya optimizado para su stack.
-- Benchmarking de throughput en hardware AMD: el particionado de expertos por GPU permite medir escalado de latencia y throughput al aumentar el número de dispositivos.
+- Despliegue de un modelo MoE de gran tamano en clústeres de GPUs AMD: la version ONNX con particionado de expertos (hip-ep) permite servir el modelo repartiendo expertos entre varias GPUs, lo que resulta adecuado para entornos con hardware AMD Instinct y requisitos de alta concurrencia.
+- Generacion de texto en produccion con onnxruntime-genai: al estar empaquetado como ONNX, el modelo se integra directamente en aplicaciones que ya usan el runtime de Microsoft, sin necesidad de convertir pesos adicionales.
+- Prototipado rapido en entornos con memoria limitada: la cuantizacion INT2 de los expertos reduce el footprint del repositorio a 122,3 GB, lo que facilita su despliegue en configuraciones multi-GPU que de otro modo no podrian alojar el modelo en FP16.
+- Asistentes conversacionales en ingles: la etiqueta conversational y el pipeline text-generation lo hacen apto para chatbots de soporte y asistentes internos donde el idioma de trabajo sea el ingles.
+- Evaluacion comparativa de tecnicas de cuantizacion: investigadores pueden usar esta publicacion como referencia para medir el impacto de INT2 con imatrix en la calidad de un MoE frente a otras estrategias de compresion.
+- Integracion en pipelines de inferencia existentes basados en ONNX Runtime: equipos que ya operan con ONNX Runtime GenAI pueden incorporar el modelo sin cambiar de stack, aprovechando la optimizacion especifica para AMD.
+- Benchmarking de hardware AMD frente a NVIDIA: al ser una publicacion oficial de AMD, sirve para comparar throughput y latencia de un mismo modelo cuantizado en distintas plataformas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 62,6 GB en disco; la VRAM necesaria para inferencia es del mismo orden, ya que los pesos cuantizados se cargan completos (MoE con todos los expertos residentes). No se dispone de cifra oficial de VRAM pico.
-- GPU recomendadas: hardware AMD compatible con hip-ep y ONNX Runtime GenAI (serie AMD Instinct). No se especifican modelos concretos en la documentación.
-- Compatibilidad con GPU de consumo: no confirmada; el tamaño de 62,6 GB y el uso de hip-ep sugieren despliegue multi-GPU en hardware profesional, no en una única GPU de consumo.
-- Opciones de despliegue: ONNX Runtime GenAI con el execution provider hip-ep. No se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repositorio ocupa 122,3 GB, por lo que se requiere un conjunto de GPUs cuya memoria agregada supere ese tamano mas el espacio para activaciones FP16 y cache KV. No se dispone de una cifra oficial de VRAM minima.
+- GPU recomendadas: GPUs AMD con soporte ROCm/HIP, dado que la publicacion esta optimizada para hardware AMD y emplea paralelismo de expertos (hip-ep). No se especifican modelos concretos en la model card.
+- Cabe en GPU de consumo: no disponible; el tamano del repositorio (122,3 GB) excede la VRAM de las GPUs de consumo habituales, por lo que se anticipa un despliegue multi-GPU o en hardware de centro de datos.
+- Opciones de despliegue: onnxruntime-genai es el runtime declarado; no se mencionan vLLM, llama.cpp, Ollama ni TGI como alternativas soportadas para estos pesos ONNX.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| amd/Step-3.5-Flash_gpuep_1.0_gpu_128 | no disponible (MoE) | no disponible | ONNX (INT2/INT8/INT4) | Apache 2.0 | Cuantizado por AMD para hip-ep |
-| stepfun-ai/Step-3.5-Flash | no disponible (MoE) | no disponible | safetensors (original) | Apache 2.0 | Modelo base sin cuantizar |
-| Otros MoE abiertos (p. ej. familia Mixtral, Qwen-MoE) | variable | variable | safetensors/GGUF | variable | No se dispone de comparación directa documentada |
+| amd/Step-3.5-Flash_gpuep_1.0_gpu_128 | no disponible (MoE) | no disponible | INT2/INT4/FP16 mixta, ONNX | Apache 2.0 | Hugging Face (AMD) |
+| stepfun-ai/Step-3.5-Flash | no disponible (MoE) | no disponible | pesos originales | Apache 2.0 | Hugging Face (StepFun) |
+| Alternativas MoE cuantizadas para AMD | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento que permitan una comparación cuantitativa con alternativas.
+La unica comparacion directa posible con la informacion disponible es frente al modelo fuente Step-3.5-Flash, del que esta publicacion es una derivada cuantizada. No se dispone de datos de rendimiento ni de especificaciones detalladas de terceros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización INT2 de los expertos MoE puede degradar la calidad respecto al modelo original; no se han publicado evaluaciones que cuantifiquen esa pérdida.
-- Modelo solo en inglés: no apto para producción en castellano u otros idiomas sin evaluación adicional.
-- Sin encoder de visión: no puede procesar imágenes.
-- Riesgo de alucinación inherente a los LLM; no se documentan medidas de mitigación específicas.
-- Sesgos: no disponibles en la información proporcionada.
-- Licencia Apache 2.0 permite uso comercial, pero al ser un derivado cuantizado conviene conservar los avisos de copyright de AMD y de StepFun.
-- El despliegue depende de ONNX Runtime GenAI y del execution provider hip-ep; no es portable directamente a otros runtimes sin reconversión.
-- No se especifican límites de contexto ni comportamiento en conversaciones largas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: poca validación comunitaria.
+- La cuantizacion INT2 de los expertos MoE y INT4 de las capas densas introduce perdida de precision respecto al modelo original en FP16/BF16; la calidad en tareas sensibles puede degradarse y no se han publicado evaluaciones que lo cuantifiquen.
+- El modelo solo declara soporte de ingles; el uso en castellano u otros idiomas no esta garantizado.
+- No se documentan en la model card los sesgos, la tasa de alucinacion ni las limitaciones de contexto del modelo base; deben consultarse en la documentacion de stepfun-ai/Step-3.5-Flash.
+- Aunque la licencia es Apache 2.0, AMD anade avisos de copyright sobre las modificaciones (cuantizacion y conversion a ONNX); conviene revisar el fichero LICENSE del repositorio antes de un uso comercial.
+- El despliegue esta orientado al stack onnxruntime-genai sobre hardware AMD; el rendimiento en otras plataformas o runtimes no esta garantizado.
+- El modelo se distribuye "AS IS", sin garantias, segun los terminos de la licencia Apache 2.0.
+- El repositorio tiene un numero muy bajo de descargas (148) y ningun "like", lo que sugiere una validacion comunitaria limitada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/amd/Step-3.5-Flash_gpuep_1.0_gpu_128
-- Modelo base: https://huggingface.co/stepfun-ai/Step-3.5-Flash
+- Modelo base Step-3.5-Flash: https://huggingface.co/stepfun-ai/Step-3.5-Flash
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
 - ONNX Runtime GenAI: https://github.com/microsoft/onnxruntime-genai
-- Herramienta Olive (Mobius Builder): https://github.com/microsoft/Olive
+- Olive (herramienta de optimizacion de modelos): https://github.com/microsoft/Olive

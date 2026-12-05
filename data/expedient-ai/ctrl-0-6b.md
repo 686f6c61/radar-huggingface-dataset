@@ -2,102 +2,99 @@
 
 ## Resumen
 
-CTRL-0.6B es un ajuste fino mediante QLoRA sobre Qwen/Qwen3-0.6B desarrollado por expedient-ai, concebido como la variante "in-browser" de su agente Expedient para soporte empresarial. El modelo no pretende competir en conocimiento factual con modelos mayores: su razon objetivo es caber en una pestaña del navegador. Frente a los 1,45 GB del GGUF de CTRL-2B, la cuantización Q4_K_M de CTRL-0.6B ocupa 378 MB, y la arquitectura Qwen es compatible con las compilaciones WASM de llama.cpp, lo que permite ejecución completamente en cliente sin servidor.
+CTRL-0.6B es un modelo de generacion de texto especializado en soporte empresarial con recuperacion aumentada (RAG), desarrollado por expedient-ai. Se construye como un fine-tuning QLoRA sobre Qwen3-0.6B, con cerca de 596 millones de parametros, y su proposito es responder preguntas de atencion al cliente fundamentando las respuestas en pasajes recuperados de una base de conocimiento revisada de 939 pasajes. Su relevancia radica en que demuestra que un modelo de menos de 600 millones de parametros puede alcanzar una fidelidad numerica alta cuando recibe contexto recuperado, y que puede ejecutarse integramente en el navegador con un GGUF Q4_K_M de 378 MB.
 
-El modelo parte de un transformer denso de 596.049.920 parámetros (aproximadamente 0,6B) y se entrena con supervisión únicamente sobre el turno del asistente, en formato Qwen ChatML con bloque de pensamiento vacío. La innovación no está en la arquitectura sino en el diseño del sistema: el adaptador aprende voz y formato, mientras que toda la fiabilidad factual se delega en recuperación (RAG) con pasajes precalculados mediante BAAI/bge-small-en-v1.5.
+El modelo forma parteES de una familia mas amplia: existe una version mayor, CTRL-2B, con una compuerta de abstencion calibrada, mientras que esta version de 0.6B depende unicamente de una instruccion en el prompt para abstenerse. La model card documenta de forma exhaustiva el origen de cada metrica mediante ficheros de linaje y mediciones con hashes.
 
-Es relevante ahora porque demuestra un patrón práctico para despliegues de agentes de soporte en el borde: un adaptador pequeño, un índice de recuperación empaquetado y un runtime WASM. Los resultados medidos por el autor muestran que en modo open-book alcanza un recall de 0,962 y una precisión de 1,000 sobre 26 preguntas retenidas, sin inventar cifras cuando dispone de extractos.
+La propuesta encaja en escenarios de despliegue en el borde (edge) y de privacidad: al ejecutarse en el cliente, no requiere enviar consultas a un servidor. El modelo no es un asistente generalista, sino una pieza de un pipeline de soporte con recuperacion, y su evaluacion se centra en la recuperacion de cifras y datos exactos mas que en capacidades generales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen3-0.6B) con adaptador QLoRA (r16, α32) |
-| Parámetros totales | 596.049.920 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only (Qwen3), fine-tuning QLoRA sobre Qwen3-0.6B |
+| Parametros totales | 596.049.920 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_K_M (GGUF); adaptador en safetensors (NF4 double-quant en entrenamiento) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (modelo base y adaptador) |
-| Formato de pesos | safetensors (adaptador LoRA), GGUF (Q4_K_M) |
+| Tipos de cuantizacion | Q4_K_M (GGUF de 378 MB); adaptador LoRA en safetensors; NF4 double-quant durante el entrenamiento |
+| Idiomas soportados | no disponible en la model card (el corpus y las herramientas de recuperacion son en ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA), GGUF (Q4_K_M para navegador) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning por adaptadores de bajo rango sobre Qwen3-0.6B, un transformer denso de 0,6B parámetros. El entrenamiento emplea QLoRA con rango 16, alpha 32, learning rate 2e-4 con decaimiento coseno, batch efectivo de 16 y 4 épocas, totalizando 211 pasos (aproximadamente 14 minutos en una RTX 4050 Laptop con 6 GB de VRAM). Se usa cuantización NF4 double-quant con cómputo en bf16. La supervisión se aplica solo al turno del asistente, y el formato de entrenamiento es Qwen ChatML con un bloque de pensamiento vacío: `<|im_start|>assistant\n<think>\n\n</think>\n\n{answer}`.
+El modelo parte de Qwen3-0.6B, un transformer decoder-only, y se adapta mediante QLoRA con rango 16 y alpha 32, learning rate 2e-4 con decaimiento coseno, batch efectivo de 16 y 4 epocas, lo que supone 211 pasos de entrenamiento (unos 14 minutos en una RTX 4050 Laptop de 6 GB). Se usa cuantizacion NF4 con doble cuantizacion y computo en bf16. La supervision es solo sobre turnos del asistente, en formato Qwen ChatML con un bloque think vacio, es decir, el modelo no genera razonamiento explicito.
 
-El corpus de entrenamiento consta de 939 filas de QA: 258 revisadas por primera parte y 681 promovidas mediante verificación automatizada contra páginas fuente. El método de triaje se documenta en CTRL-2B. El paquete de recuperación que acompaña al modelo incluye `kb_corpus.jsonl` (939 pasajes), `kb_emb.json` (vectores de pasajes) y `q_emb.json` (vectores de consulta para las preguntas curadas). Los vectores se precalculan con BAAI/bge-small-en-v1.5 (pooling CLS, normalización L2), de modo que el navegador solo ejecuta un producto escalar, sin descargar un embedder ni realizar pasadas de embedding en cliente.
+El corpus de entrenamiento consta de 939 filas de pregunta-respuesta: 257 revisadas por el equipo y 682 promovidas mediante verificacion automatica de paginas fuente. La recuperacion del demo usa embeddings precalculados con BAAI/bge-small-en-v1.5 (pooling CLS, normalizacion L2), de modo que el navegador solo ejecuta un producto escalar. La model card documenta tambien dos estudios de inyeccion de conocimiento: un sidecar de memoria condicional tipo Engram (arXiv:2601.07372), que no alcanzo el umbral de mejora fijado y degradaba capacidades generales, y un reentrenamiento IAR (arXiv:2608.20281).
 
 ## Capacidades
 
-- Generación de texto conversacional orientada a soporte empresarial, con formato de respuesta entrenado sobre la base de conocimiento de Expedient.
-- Respuestas ancladas en recuperación (retrieval-grounded): con extractos recuperados delante, el modelo responde citando cifras presentes en el contexto.
-- Formato ChatML de Qwen con bloque de pensamiento vacío, lo que simplifica el parseo en producción.
-- Ejecución en navegador mediante llama.cpp WASM y `@wllama/wllama` 2.3.1.
-- Compatibilidad con endpoints estándar de generación de texto (etiqueta `endpoints_compatible`).
-- Capacidad multilingüe: no disponible en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente multi-paso autónomas: no disponible; el diseño es de recuperación más respuesta.
-- Visión o audio: no soportado según la información disponible.
+- Generacion de texto conversacional orientada a soporte, con respuestas fundamentadas en pasajes recuperados.
+- Recuperacion de cifras y datos exactos cuando recibe contexto: 96,2% de recall y 100% de precision en el conjunto de 26 preguntas con pasajes recuperados.
+- Abstencion mediante instruccion en el prompt del sistema (sin compuerta calibrada en esta version).
+- Ejecucion en navegador mediante llama.cpp WASM (wllama 2.3.1) con el GGUF Q4_K_M.
+- Integracion con un pipeline de recuperacion basado en bge-small-en-v1.5 y un indice de 939 pasajes.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Soporte técnico en el navegador sin backend: el modelo se ejecuta en cliente con el GGUF Q4_K_M de 378 MB y un índice de recuperación precalculado, de modo que la consulta del usuario y los pasajes no salen del dispositivo. Adecuado para entornos con requisitos de privacidad o despliegues en campo sin conectividad fiable.
-- Asistente de documentación de producto embebido en una web: con los 939 pasajes del corpus empaquetado y los vectores de consulta precargados, el navegador solo calcula un producto escalar y pasa los extractos al modelo, que responde con cifras verificadas (precisión 1,000 en el conjunto de evaluación).
-- Demo pública de bajo coste: el Space de demostración se sirve sin GPU de servidor, lo que reduce el coste operativo y la latencia de arranque frente a una instancia con CTRL-2B.
-- Triaje de primera línea en mesas de ayuda: el adaptador reproduce la voz y el formato de la base de conocimiento de Expedient, por lo que puede redactar borradores de respuesta que un agente humano revisa antes de enviar.
-- Clasificación y respuesta sobre FAQ internas: con el corpus de 939 pasajes y la recuperación hit@3 de 26/26, encaja en flujos de preguntas frecuentes donde la respuesta correcta está en la documentación y no requiere razonamiento abierto.
-- Validación de pipelines RAG en CI: al ser un adaptador pequeño entrenable en 14 minutos en una GPU de portátil de 6 GB, sirve para iterar sobre formato, recuperación y prompts antes de escalar a CTRL-2B o a un modelo mayor.
-- Prototipado de agentes en el borde con `@wllama/wllama`: permite validar la integración de llama.cpp WASM y el formato ChatML en la aplicación real antes de comprometer infraestructura.
+- Atencion al cliente en el navegador: el modelo se ejecuta en la pestana del usuario con el GGUF de 378 MB, de modo que las consultas no salen del dispositivo; adecuado para entornos con requisitos de privacidad o sin backend.
+- Preguntas frecuentes con datos exactos: en escenarios donde la respuesta correcta depende de cifras (precios, plazos, numeros de referencia), el modelo con pasajes recuperados recupera el 96,2% de las cifras de referencia, lo que lo hace apto para respuestas factuales acotadas.
+- Asistente de soporte de primer nivel: con el pipeline de recuperacion sobre la base de 939 pasajes, puede resolver consultas cubiertas por el corpus sin escalar a un humano.
+- Demo y prototipado rapido: su tamano permite iterar en una GPU de consumo (RTX 4050 de 6 GB) y desplegar una demo web sin infraestructura dedicada.
+- Filtrado y derivacion con abstencion: mediante la instruccion ABSTAIN del prompt, puede declinar responder cuando la pregunta queda fuera del corpus, aunque sin garantia calibrada.
+- Despliegue en entornos con recursos limitados: cualquier build de llama.cpp ejecuta el GGUF, lo que permite integrarlo en dispositivos de borde o en aplicaciones de escritorio.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor sobre 26 preguntas retenidas con decodificación greedy. Recall = cifras gold presentes en la respuesta; precisión = cifras de la respuesta presentes en el gold (las cifras inventadas son la señal de alucinación).
-
-| Configuración | Recall | Precisión |
+| Prueba | Recall | Precision |
 |---|---|---|
-| Qwen3-0.6B base, closed-book | 0,692 | no disponible |
-| CTRL-0.6B, closed-book | 0,692 | 0,846 |
-| CTRL-0.6B, open-book (extractos recuperados) | 0,962 | 1,000 |
+| Qwen3-0.6B base, closed-book (26 preguntas) | 0,692 | no disponible |
+| CTRL-0.6B, closed-book (26 preguntas) | 0,692 | 0,846 |
+| Qwen3-0.6B base, closed-book (94 preguntas) | 0,713 | 0,776 |
+| CTRL-0.6B, closed-book (94 preguntas) | 0,713 | 0,776 |
+| CTRL-0.6B, open-book con pasajes (26 preguntas) | 0,962 | 1,000 |
 
-Datos adicionales aportados por el autor: hit@3 de recuperación de 26/26 con rango gold medio 0,0; comprobación de 94 filas en forma de producción sobre el índice completo de 939 pasajes con 94/94 aciertos. Como referencia, CTRL-2B alcanza 0,772 de recall closed-book y 0,865 de precisión con 2,5B parámetros.
+Otras metricas documentadas: hit@3 de recuperacion de 26/26 (rango medio del gold 0,0) y 94/94 sobre el indice completo de 939 pasajes; tasa de acierto en una sonda de 40 items de 0,775; perplejidad en WikiText-2 de 26,92; tasa de numeros inventados fuera de dominio de 0,278. La decodificacion fue greedy. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el GGUF Q4_K_M ocupa 378 MB en disco y el adaptador en safetensors se distribuye en un repo de 0,4 GB.
-- Entrenamiento: 14 minutos y 211 pasos en una RTX 4050 Laptop con 6 GB de VRAM (QLoRA NF4, bf16).
-- GPU recomendadas para servir el adaptador: cualquier GPU consumer con al menos 6 GB para el adaptador; para el modelo base completo en precisión nativa se requiere más memoria, no cuantificada en la información disponible.
-- Cabe en GPU consumer: sí, en el rango de 6 GB en adelante para el adaptador; el GGUF Q4_K_M está pensado para ejecución en CPU y navegador.
-- Opciones de despliegue: llama.cpp (cualquier build que soporte la arquitectura Qwen), `@wllama/wllama` 2.3.1 en navegador, y endpoints compatibles de generación de texto. vLLM, TGI u Ollama: no confirmado en la información disponible.
-- Latencia y throughput: no disponibles. El autor señala que wllama 2.x incluye una versión antigua de llama.cpp que carga GGUFs de arquitectura Qwen pero no algunas arquitecturas más recientes.
+- Inferencia en navegador: GGUF Q4_K_M de 378 MB, ejecutable con llama.cpp WASM (wllama 2.3.1).
+- Inferencia en GPU: el modelo completo en bf16 ocupa aproximadamente 1,2 GB de VRAM; en Q4_K_M, unos 0,4 GB.
+- Entrenamiento: QLoRA completado en unos 14 minutos en una RTX 4050 Laptop de 6 GB.
+- Cabe en cualquier GPU de consumo moderna e incluso en CPU; no requiere A100 ni H100.
+- Opciones de despliegue: llama.cpp, wllama (navegador), y cualquier runtime compatible con GGUF; el adaptador PEFT puede cargarse con transformers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Recall closed-book | Precisión open-book | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| CTRL-0.6B | 596 M | no disponible | 0,692 | 1,000 | Apache-2.0 | Hugging Face, GGUF y Space |
-| CTRL-2B | ~2,5 B | no disponible | 0,772 | no disponible (0,865 precisión closed-book) | no disponible | Hugging Face |
-| Qwen3-0.6B (base) | 596 M | no disponible | 0,692 | no aplica | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| CTRL-0.6B | 596 M | no disponible | Soporte RAG, navegador | Apache 2.0 |
+| CTRL-2B | no disponible | no disponible | Soporte RAG con compuerta de abstencion calibrada (umbral Lens 0,74) | no disponible |
+| Qwen3-0.6B | 0,6 B | no disponible | Modelo base generalista | no disponible |
 
-La comparación interna del autor es explícita: CTRL-0.6B no sustituye a CTRL-2B. A igual recall closed-book que el modelo base, el adaptador de 0,6B no almacena hechos; su ventaja aparece solo con recuperación. La elección entre ambos es una decisión de despliegue (cliente frente a servidor) más que de calidad.
+CTRL-2B supera a esta version en el conjunto de 26 preguntas closed-book (recall 0,772 y precision 0,865 frente a 0,692 y 0,846) y anade una compuerta de abstencion calibrada. Qwen3-0.6B es el modelo base, con el mismo recall closed-book que CTRL-0.6B pero sin la adaptacion al dominio de soporte.
 
 ## Limitaciones y advertencias
 
-- El adaptador no almacena conocimiento factual: el recall closed-book es idéntico al del modelo base (0,692). Sin recuperación, la fiabilidad factual es la de un modelo de 0,6B.
-- Toda la fiabilidad depende del pipeline de recuperación y de la calidad del índice de 939 pasajes. Un fallo de recuperación degrada directamente la respuesta.
-- Riesgo de alucinación de cifras en modo closed-book: la precisión medida es 0,846, es decir, aproximadamente un 15% de las cifras de la respuesta no están en el gold.
-- El conjunto de evaluación es pequeño (26 preguntas retenidas) y está construido por el propio autor; los intervalos de confianza son amplios y no hay validación externa.
-- Idiomas soportados no declarados; el corpus y los vectores se generan con un embedder en inglés (bge-small-en-v1.5), lo que sugiere un sesgo hacia contenido en inglés.
-- Restricciones de licencia: el adaptador y el modelo base son Apache-2.0, pero los derechos sobre el contenido de proveedores subyacente permanecen con sus editores, y la release está pensada para uso interno de soporte de Expedient. Revisar antes de uso comercial con el corpus empaquetado.
-- Dependencia de versiones concretas de runtime: wllama 2.x incorpora un llama.cpp antiguo; la compatibilidad con arquitecturas distintas de Qwen no está garantizada.
-- Sin datos publicados sobre tool calling, agentes multi-paso, contexto máximo ni rendimiento multilingüe; no asumir estas capacidades en producción.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, sin validación por parte de la comunidad.
+- El modelo no supera a su base en closed-book: la mejora depende de recibir pasajes recuperados; sin recuperacion, el recall es identico al de Qwen3-0.6B.
+- La abstencion es solo por instruccion en el prompt; no hay compuerta de confianza calibrada para esta version, y el umbral documentado para CTRL-2B no es transferible.
+- Tasa de numeros inventados fuera de dominio de 0,278, lo que indica riesgo de alucinacion factual fuera del corpus.
+- El corpus y las herramientas de recuperacion estan en ingles; no se documentan idiomas soportados.
+- El estudio de memoria condicional Engram mostro degradacion de capacidades generales y corrupcion de conocimiento previo en variantes agresivas.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo se distribuye sin garantias y su uso en produccion exige validacion propia del pipeline de recuperacion.
+- No dispone de tool calling ni de razonamiento multi-paso documentados; no es adecuado como agente generalista.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/expedient-ai/CTRL-0.6B
-- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- CTRL-2B (variante de mayor calidad): https://huggingface.co/expedient-ai/CTRL-2B
-- Demo Space: https://huggingface.co/spaces/expedient-ai/ctrl-0.6b-demo
-- Embedder de recuperación: https://huggingface.co/BAAI/bge-small-en-v1.5
-- Runtime en navegador: `@wllama/wllama` 2.3.1 (no se proporciona URL en la información disponible)
-- Paper, blog o repositorio adicionales: no disponibles en la información proporcionada.
+- Demo en navegador: https://huggingface.co/spaces/expedient-ai/ctrl-0.6b-demo
+- GGUF Q4_K_M: https://huggingface.co/expedient-ai/CTRL-0.6B/resolve/main/ctrl-06b-v1-q4_k_m.gguf
+- CTRL-2B: https://huggingface.co/expedient-ai/CTRL-2B
+- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Fichero de linaje: https://huggingface.co/expedient-ai/CTRL-0.6B/blob/main/LINEAGE.json
+- Mediciones: https://huggingface.co/expedient-ai/CTRL-0.6B/blob/main/MEASUREMENTS.md
+- Estudio Engram: https://huggingface.co/expedient-ai/CTRL-0.6B/blob/main/ENGRAM.md
+- Paper Engram (arXiv:2601.07372): https://arxiv.org/abs/2601.07372
+- Paper IAR (arXiv:2608.20281): https://arxiv.org/abs/2608.20281

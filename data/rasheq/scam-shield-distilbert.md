@@ -2,106 +2,113 @@
 
 ## Resumen
 
-Scam Shield DistilBERT es un clasificador binario de mensajes SMS (etiquetas `safe` y `scam`) desarrollado por el usuario rasheq y publicado en Hugging Face. Se trata de un ajuste fino de `distilbert-base-uncased`, un transformer encoder de 6 capas y 66.958.082 parámetros, sobre un corpus de 17.199 mensajes reales (8.527 fraudulentos y 8.672 seguros) procedente de reportes públicos de smishing, SMS cotidianos y mensajes sintéticos de servicios. El modelo resuelve el problema del filtrado de phishing y fraude por SMS en inglés con un coste computacional muy bajo: cabe en CPU de portátil y se ejecuta en milisegundos por mensaje.
+Scam Shield DistilBERT es un modelo de clasificación de texto en inglés desarrollado por el usuario independiente rasheq (Mohamedrasheq), pensado para detectar mensajes fraudulentos en SMS, correo electrónico y chats. Se trata de un ajuste fino de DistilBERT base uncased (66,9 millones de parámetros) que clasifica cada mensaje en una de tres categorías: `safe` (mensaje legítimo), `spam` (publicidad no deseada que vende algo real) o `scam` (intento de robar dinero, datos o acceso). La versión 2.0.0 del modelo, publicada en noviembre de 2026, sustituye el enfoque binario scam/safe de la versión 1.1.0 por una clasificación de tres clases y mejora sustancialmente la tasa de falsos positivos.
 
-Su relevancia radica en la combinación de un tamaño reducido (0,3 GB de repositorio en safetensors) con métricas declaradas altas en su conjunto de test: 97,8 % de accuracy, 98,7 % de precisión, 98,2 % de recall y 98,4 % de F1 sobre 1.531 mensajes reales no vistos. No obstante, el propio autor advierte que el conjunto de test contiene solo chats personales como clase segura, y que en un conjunto manual más difícil de 60 mensajes el acierto cae a 51 de 60, con 7 de 28 alertas legítimas de servicio marcadas erróneamente como fraude.
+El modelo resulta relevante porque aborda un problema de seguridad cotidiano con un coste computacional mínimo: cabe en cualquier portátil y puede ejecutarse en el navegador mediante ONNX y transformers.js, con una versión cuantizada a 8 bits de solo 67 MB. Frente a alternativas basadas en LLM con prompting, el autor reporta una reducción drástica de falsos positivos (3,0 % de mensajes seguros marcados como estafa, frente al 26,9 % de la versión anterior) manteniendo una tasa de detección del 96,0 %.
 
-El modelo está pensado como una primera capa de filtrado, no como una garantía: la propia model card lo describe como "un ayudante, no una garantía". Es relevante ahora porque el smishing es un vector de ataque masivo y de bajo coste, y un clasificador de 67 M de parámetros con licencia Apache-2.0 permite desplegar filtrado en el propio dispositivo o en un backend modesto sin dependencias de API de terceros.
+La arquitectura es un transformer encoder destilado, con una longitud máxima de secuencia de 256 tokens y un pipeline de preprocesado específico que normaliza teléfonos, correos, números y enlaces antes de la inferencia. El modelo está entrenado exclusivamente en inglés y se distribuye con licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DistilBERT, 6 capas, destilado de BERT-base) |
-| Parametros totales | 66.958.082 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 128 tokens (longitud máxima de entrenamiento) |
-| Tipos de cuantizacion | no disponible (el autor no publica variantes cuantizadas; al ser un modelo de 67 M es viable en fp32/fp16 sin cuantizar) |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (repositorio de 0,3 GB), compatible con transformers |
+| Arquitectura | Transformer encoder (DistilBERT, destilado de BERT) |
+| Parametros totales | 66.958.851 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens (longitud máxima de entrenamiento) |
+| Tipos de cuantizacion | float32 (ONNX, 268 MB) y 8 bits (ONNX cuantizado, 67 MB); safetensors en precisión completa |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, ONNX (`model.onnx`, `model_quantized.onnx`) |
+| Pipeline | text-classification |
+| Etiquetas | `safe` (0), `spam` (1), `scam` (2) |
+| Modelo base | distilbert/distilbert-base-uncased |
+| Version | 2.0.0 |
+| Tamano del repositorio | 1,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un DistilBERT estándar: un transformer encoder de 6 capas con atención multi-cabeza completa, destilado de `bert-base-uncased` según Sanh et al. (2019). El autor añade cuatro tokens especiales al vocabulario: `<URL>`, `<PHONE_NUMBER>`, `<EMAIL_ADDRESS>` y `<NUMBER>`, de modo que el modelo aprende patrones estructurales del mensaje (presencia de enlaces, números de teléfono, importes) en lugar de memorizar cadenas concretas. El preprocesado de enmascarado se distribuye junto al modelo en el fichero `text_utils.py`, y es obligatorio aplicarlo en inferencia para replicar la distribución de entrenamiento.
+El modelo es un ajuste fino supervisado de DistilBERT base uncased, un transformer encoder de 6 capas y 66,9 millones de parámetros obtenido por destilación de BERT base. La cabeza de clasificación se reconfigura para tres etiquetas (`safe`, `spam`, `scam`) y se añaden cuatro tokens especiales al vocabulario: `<URL>`, `<PHONE_NUMBER>`, `<EMAIL_ADDRESS>` y `<NUMBER>`. El preprocesado es parte integral del modelo: los teléfonos, correos y números largos se sustituyen por esos tokens, y los enlaces se reducen a su dominio (por ejemplo, `https://www.usps-redeliver.top/track?id=1` pasa a `usps-redeliver.top`). El código de limpieza se distribuye junto al modelo como `text_utils.py` (Python) y `clean.js` (JavaScript), y debe aplicarse de forma idéntica en producción.
 
-El ajuste fino se realizó sobre 17.199 mensajes (8.527 scam, 8.672 safe) con longitud máxima de 128 tokens, batch de 16, learning rate 2e-5, warm-up del 10 %, decay lineal, optimizador AdamW con weight decay 0,01 y hasta 4 épocas con early stopping sobre la pérdida de validación (mejor época: la 2). El entrenamiento se ejecutó en una Apple M3 Pro vía MPS, a unos 3 minutos por época. No se menciona RLHF, DPO ni ninguna fase de alineación; es un ajuste supervisado de clasificación puro. Las fuentes de datos son los reportes de smishing del IMC 2025 (Agarwal, Papasavva, Suarez-Tangil, Vasek, CC BY 4.0), el SMS Phishing Dataset de Mishra y Soni (Mendeley Data, 2022, CC BY 4.0) y mensajes sintéticos de servicios seguros generados con un modelo de IA y revisados manualmente (CC BY 4.0).
+El entrenamiento utilizó 44.130 mensajes (18.343 seguros, 4.247 spam y 21.540 estafa), compuestos por 29.269 SMS, 9.313 correos electrónicos y 5.548 mensajes de chat. La configuración fue: longitud máxima de 256 tokens, tamaño de lote 32, tasa de aprendizaje 3e-5 con AdamW, calentamiento del 6 % y decaimiento lineal. Los mensajes de menos de tres palabras se excluyeron por no ser evaluables de forma fiable. Para mensajes que superan los 256 tokens, la model card indica conservar los primeros 255 tokens y añadir `[SEP]` al final, replicando el tratamiento del entrenamiento. No se menciona el uso de RLHF ni DPO; es un ajuste fino supervisado clásico de clasificación.
 
 ## Capacidades
 
-- Clasificación binaria de texto en dos etiquetas: `safe` (0) y `scam` (1), con umbral de decisión en 0,5 sobre la puntuación de scam.
-- Detección de smishing y phishing por SMS: mensajes de entrega de paquetes con enlace, suplantación de familiar ("Hi Mum"), alertas de cuenta bloqueada, premios y sorteos.
-- Reconocimiento de patrones estructurales mediante tokens enmascarados: presencia de URL, teléfonos, correos y números largos.
-- Inferencia en CPU sin GPU, con latencia de milisegundos por mensaje al ser un modelo de 67 M de parámetros.
-- Integración directa con el pipeline `text-classification` de Hugging Face Transformers y compatibilidad con Text Embeddings Inference (tag `text-embeddings-inference`).
-- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo thinking: es exclusivamente un clasificador de secuencia.
-- Capacidad multilingüe: únicamente inglés; no se ha entrenado con otros idiomas.
+- Clasificación de texto en tres clases (`safe`, `spam`, `scam`) con puntuaciones de probabilidad por etiqueta.
+- Detección de estafas por SMS (smishing), correo electrónico (phishing) y mensajes de chat.
+- Distinción entre publicidad no deseada pero legítima (`spam`) y fraude real (`scam`), lo que reduce falsos positivos frente a un enfoque binario.
+- Normalización integrada de entidades sensibles (teléfonos, correos, números, dominios de enlaces) mediante código auxiliar incluido en el repositorio.
+- Ejecución en CPU de portátil y en navegador mediante ONNX y transformers.js, sin necesidad de GPU.
+- Capacidad de responder a la pregunta derivada "¿es una estafa?" agrupando `spam` y `safe` como "no estafa".
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento; es un clasificador discriminativo, no un modelo generativo.
+- Capacidades multilingües: no disponibles; solo inglés.
 
 ## Casos de uso
 
-- Filtrado en tiempo real de SMS entrantes en aplicaciones de mensajería: el modelo clasifica cada mensaje en milisegundos en CPU, por lo que puede ejecutarse en el propio dispositivo del usuario o en el backend de un operador sin infraestructura GPU.
-- Pasarela de seguridad para operadores y agregadores SMS: preprocesar con `text_utils.prepare()` y descartar o marcar los mensajes con score de scam superior a 0,5 antes de entregarlos al usuario final, reduciendo la exposición a smishing.
-- Módulo de aviso en apps bancarias: integrar el clasificador en el flujo de notificaciones para señalar mensajes sospechosos que suplantan alertas de fraude o de cuenta bloqueada, con la advertencia de que el modelo tiende a marcar en exceso alertas legítimas y requiere revisión humana.
-- Enriquecimiento de datasets de fraude: usar las puntuaciones del modelo como señal auxiliar para priorizar la revisión manual de reportes de usuarios en plataformas de denuncia o en un SOC.
-- Prototipado rápido y pruebas de concepto: al ser un modelo de 0,3 GB con licencia Apache-2.0 y API estándar de Transformers, sirve para validar una idea de producto de detección de fraude en horas, sin entrenamiento propio.
-- Filtro previo en pipelines de moderación de contenido: primera etapa barata que descarta mensajes claramente seguros y deja pasar a un modelo mayor o a un revisor humano solo los casos dudosos, reduciendo coste por mensaje.
-- Investigación académica sobre detección de smishing: línea base reproducible (código, datos y pesos públicos) para comparar técnicas de detección en inglés.
+- Filtrado de SMS en aplicaciones de mensajería: el modelo clasifica cada mensaje entrante en el dispositivo (con la versión ONNX de 67 MB) y puede mover automáticamente los mensajes `scam` a una carpeta de cuarentena, sin enviar datos a servidores externos.
+- Pasarela de correo electrónico: integrado en un pipeline de preprocesado que normaliza enlaces y remitentes, el modelo actúa como primera capa de triaje antes de filtros más costosos, etiquetando correos sospechosos para revisión humana.
+- Protección en navegador o extensión web: gracias a transformers.js y al modelo cuantizado de 8 bits, puede ejecutarse del lado del cliente para advertir al usuario antes de que pulse un enlace de phishing en un correo web.
+- Moderación de chats y foros: clasificación de mensajes en plataformas de mensajería para detectar intentos de fraude (por ejemplo, la estafa del "hi mum" o falsos soportes técnicos) y activar avisos automáticos.
+- Análisis de fraude en atención al cliente: preclasificar los mensajes recibidos por un equipo de soporte para priorizar los casos de estafa reportados y separar el spam comercial de las amenazas reales.
+- Investigación y generación de datasets: servir como etiquetador automático de grandes volúmenes de mensajes para construir corpus de fraude o para evaluar la calidad de otros sistemas de detección.
+- Aplicaciones móviles sin conectividad: al caber en CPU y en formato ONNX cuantizado, permite clasificación offline en dispositivos de gama baja.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (`model-index`), no verificados de forma independiente (`verified: false`). Evaluación única sobre el split de test de `rasheq/scam-shield-sms`, con 1.531 mensajes reales no usados en entrenamiento ni en selección de época:
+Resultados declarados por el autor en el model-index (no verificados de forma independiente). Conjunto de test: 2.126 mensajes reales (740 seguros, 240 spam, 1.146 estafa; 1.558 SMS y 568 correos), nunca usados en entrenamiento ni ajuste.
 
-| Metrica | Valor |
-|---|---|
-| Accuracy | 0,978 |
-| Precision | 0,987 |
-| Recall | 0,982 (1.047 de 1.066 scams detectados) |
-| F1 | 0,984 |
-| Tasa de falsa alarma | 3,0 % (14 de 465 mensajes seguros) |
+| Etiqueta | Precisión | Recall | F1 |
+|---|---|---|---|
+| safe | 95,2 % | 96,1 % | 95,6 % |
+| spam | 88,9 % | 86,7 % | 87,8 % |
+| scam | 96,1 % | 96,0 % | 96,0 % |
+| Global | accuracy 95,0 % | | macro-F1 93,1 % |
 
-El autor advierte que las clases seguras del test son solo chats personales. En un conjunto manual adicional de 60 mensajes más difíciles (alertas bancarias realistas, avisos largos, fraudes silenciosos) el modelo acertó 51 de 60 y marcó como scam 7 de 28 mensajes legítimos de servicio. No se han publicado comparaciones con otros modelos en la información disponible.
+Evaluación de la pregunta "¿es una estafa?" (spam y safe cuentan como "no estafa"), según la model card:
+
+| Modelo | Estafas detectadas | Seguros marcados como estafa | Spam marcado como estafa |
+|---|---|---|---|
+| v1.1.0 | 99,3 % | 26,9 % | 90,0 % |
+| gpt-6-luna (sin entrenamiento, reglas como prompt) | 80,0 % | 0,5 % | 10,8 % |
+| v2.0.0 | 96,0 % | 3,0 % | 9,6 % |
+
+En los 466 SMS de test que la versión 1.1.0 nunca vio, la precisión en "¿es una estafa?" pasa del 79,4 % (v1.1.0) al 93,1 % (v2.0.0). El autor advierte que el conjunto de test no contiene mensajes de chat, que los correos seguros son de 2000-2002 mientras que los de phishing son de 2015-2025, y que algunos informes públicos de estafa son en realidad mensajes bancarios legítimos reportados por usuarios; por tanto, el rendimiento en el mundo real será inferior.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en fp32 (67 M de parámetros, ~268 MB de pesos) y unos 134 MB en fp16. Cabe holgadamente en cualquier GPU.
-- GPU recomendadas: no requiere GPU. Cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) o incluso iGPU es suficiente; el autor entrenó en una Apple M3 Pro vía MPS.
-- Cabe en CPU de portátil: el autor lo describe explícitamente como ejecutable en "un portátil normal" y el entrenamiento completo ocupó unos 3 minutos por época en M3 Pro.
-- Opciones de despliegue: pipeline `text-classification` de Transformers, Text Embeddings Inference (tag `text-embeddings-inference`), y exportación a ONNX o a llama.cpp/GGUF no documentada por el autor (no disponible).
-- Latencia y throughput: no se publican cifras medidas. Por tamaño (67 M de parámetros, secuencias de 128 tokens) se espera latencia de milisegundos por mensaje en CPU, pero es una estimación, no un dato del autor.
+- VRAM estimada: no requiere GPU; el modelo en float32 ocupa unos 268 MB y la versión ONNX cuantizada a 8 bits unos 67 MB.
+- GPU recomendadas: ninguna imprescindible; cualquier GPU consumer (GTX 1060 o superior, RTX 3060, RTX 4090) acelera la inferencia, pero el modelo está diseñado para CPU.
+- Cabe en cualquier GPU consumer y en CPU de portátil; también en el navegador mediante WebAssembly/WebGPU con transformers.js.
+- Opciones de despliegue: transformers (pipeline de PyTorch), ONNX Runtime, transformers.js, Text Embeddings Inference (el tag `text-embeddings-inference` y `endpoints_compatible` indica compatibilidad con Inference Endpoints de Hugging Face); llama.cpp y Ollama no aplican porque no es un modelo generativo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño (67M parámetros) se espera inferencia en decenas de milisegundos en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos alternativos en la información proporcionada, por lo que la comparación cuantitativa de rendimiento no está disponible. Comparación estructural:
-
-| Modelo | Parametros | Contexto | Idioma | Licencia | Tarea |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| rasheq/scam-shield-distilbert | 66,9 M | 128 tokens | en | Apache-2.0 | Clasificación scam/safe |
-| distilbert-base-uncased (modelo base) | 66,9 M | 512 tokens | en | Apache-2.0 | Modelo de lenguaje enmascarado (requiere ajuste para clasificar) |
-| BERT-base-uncased | 110 M | 512 tokens | en | Apache-2.0 | Modelo de lenguaje enmascarado (requiere ajuste para clasificar) |
+| scam-shield-distilbert v2.0.0 | 66,9 M | 256 tokens | Clasificación tri-clase (safe/spam/scam), inglés | Apache 2.0 | Hugging Face, ONNX, demo en Space |
+| scam-shield-distilbert v1.1.0 | 66,9 M | 256 tokens | Clasificación binaria (scam/safe), inglés | Apache 2.0 | Hugging Face (revision v1.1.0) |
+| gpt-6-luna (referencia del autor, sin entrenamiento) | no disponible | no disponible | Clasificación por prompt | no disponible | no disponible |
 
-Frente a su modelo base, Scam Shield aporta el ajuste específico, los cuatro tokens de enmascarado y el código de preprocesado; frente a BERT-base, ofrece un 40 % menos de parámetros a costa de una ventana de contexto menor (128 frente a 512 tokens). No se han identificado en la información disponible otros clasificadores de smishing comparables con métricas publicadas.
+No se dispone de datos de otros modelos comparables de detección de estafa en la información proporcionada; la comparativa se limita a las versiones del mismo modelo y a la referencia de gpt-6-luna citada por el autor.
 
 ## Limitaciones y advertencias
 
-- Solo inglés y predominantemente mensajes de estilo SMS; correos electrónicos y conversaciones largas quedan fuera de su distribución de entrenamiento.
-- Falso positivo elevado con alertas legítimas: alertas reales de fraude, restablecimientos de contraseña, facturas pendientes, abonos de nómina y avisos bancarios largos pueden marcarse como scam (7 de 28 en el conjunto manual del autor).
-- Los mensajes largos de varias líneas tienden a clasificarse como scam.
-- Se escapan fraudes lentos de tipo romance y mensajes cortos de "cuenta bloqueada, llame a este número" sin enlace.
-- Alta sensibilidad a la redacción: una reformulación menor puede invertir la predicción.
-- Ruido de etiquetas: entre el 10 % y el 20 % de los reportes públicos de scam usados en entrenamiento son mensajes reales sobre los que los usuarios tenían dudas.
-- El modelo solo es fiable con mensajes de al menos 3 palabras; los más cortos no pueden juzgarse de forma fiable.
-- El enmascarado previo con `text_utils.prepare()` es obligatorio; usarlo sin enmascarar degrada las predicciones de forma no documentada.
-- Un resultado "safe" no es prueba de que el mensaje sea seguro; el autor lo describe como un ayudante, no una garantía.
-- Riesgo de alucinación no aplica en sentido estricto (es un clasificador, no un generador), pero sí existe riesgo de clasificación errónea con confianza alta.
-- Licencia Apache-2.0: permite uso comercial y modificación con atribución; no se documentan restricciones adicionales.
-- Sesgos conocidos: no documentados explícitamente por el autor; la composición del dataset (reportes públicos y mensajes sintéticos) puede introducir sesgos de dominio y de estilo no medidos.
+- Solo inglés: no se ha entrenado ni evaluado en otros idiomas, por lo que su uso en castellano u otras lenguas no está respaldado.
+- Mensajes de menos de tres palabras no son evaluables de forma fiable; el modelo fue entrenado excluyendo esos casos.
+- El preprocesado es obligatorio: si no se aplica la limpieza de `text_utils.py`/`clean.js` (normalización de teléfonos, correos, números y dominios), el rendimiento se degrada.
+- Longitud máxima de 256 tokens; los mensajes más largos deben truncarse siguiendo la regla indicada (primeros 255 tokens más `[SEP]`).
+- El conjunto de test tiene sesgos documentados por el autor: sin mensajes de chat, correos seguros mucho más antiguos que los de phishing y algunos falsos positivos en informes públicos; el rendimiento real será inferior al reportado.
+- Riesgo de falsos positivos en mensajes legítimos de bancos, entregas u OTP, que pueden parecerse a estafas; se recomienda revisión humana en decisiones de bloqueo.
+- Riesgo de falsos negativos ante campañas de fraude nuevas o redactadas de forma atípica, al ser un clasificador entrenado sobre datos históricos.
+- Licencia Apache 2.0: permite uso comercial, pero no hay garantías ni soporte del autor; los benchmarks son declarados por el autor y no verificados de forma independiente.
+- No es un modelo generativo: no puede explicar sus decisiones ni mantener conversaciones; solo devuelve etiquetas y puntuaciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rasheq/scam-shield-distilbert
-- Dataset de entrenamiento: https://huggingface.co/datasets/rasheq/scam-shield-sms
-- Código, entrenamiento y pipeline de datos: https://github.com/Mohamedrasheq/scam-shield
+- Dataset: https://huggingface.co/datasets/rasheq/scam-shield-sms
+- Repositorio de código, entrenamiento y pipeline de datos: https://github.com/Mohamedrasheq/scam-shield
+- Demo en vivo (navegador): https://huggingface.co/spaces/rasheq/scam-shield
 - Modelo base DistilBERT: https://huggingface.co/distilbert/distilbert-base-uncased
-- Paper de DistilBERT (Sanh et al., 2019): no disponible como enlace directo en la información proporcionada
-- Paper IMC 2025 sobre smishing: https://doi.org/10.1145/3730567.3764431
-- Dataset SMS Phishing (Mishra y Soni, Mendeley Data, 2022): https://doi.org/10.17632/f45bkkt8pr.1
+- Librería transformers.js: https://github.com/huggingface/transformers.js

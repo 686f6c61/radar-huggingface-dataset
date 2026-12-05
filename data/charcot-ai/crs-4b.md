@@ -2,105 +2,101 @@
 
 ## Resumen
 
-CRS-4B es un modelo de lenguaje multimodal especializado en uso de herramientas clínicas dentro de un entorno de historia clínica electrónica (EHR) sintética. Lo desarrolla Charcot AI como modelo de referencia de su plataforma de evaluación, y se obtiene mediante fine-tuning supervisado de Qwen/Qwen3.5-4B sobre episodios públicos del dataset sintético Charcot Gym. El resultado es un modelo que lee contexto clínico, invoca herramientas y escribe registros estructurados en formato FHIR, con codificación clínica y gestión de reclamaciones (claims).
+CRS-4B es un modelo de 4.660 millones de parámetros desarrollado por Charcot AI, obtenido mediante ajuste fino supervisado (SFT) sobre Qwen3.5-4B. Su propósito específico es el uso de herramientas en entornos clínicos: leer contexto de historia clínica electrónica (EHR), invocar herramientas y escribir registros estructurados en formato FHIR R5. Se entrena sobre episodios sintéticos públicos del entorno Charcot Gym, un sandbox de EHR donde agentes ejecutan tareas verificables de forma determinista.
 
-El interés del modelo no reside en su tamaño, sino en su especialización: el autor reporta una puntuación media de tarea de 0,86 frente a 0,16 del modelo base Qwen3.5-4B en 99 tareas privadas, con tres intentos por tarea, dentro del rango de 0,76–0,89 que obtienen modelos frontera en las mismas tareas. Es, por tanto, un caso de estudio de cómo un modelo de 4.660 millones de parámetros puede igualar a modelos mucho mayores en un dominio estrecho y verificado de forma determinista, sin juez LLM.
+La relevancia del modelo radica en su especialización estrecha: frente a un 0,16 de puntuación media del Qwen3.5-4B base en 99 tareas privadas de Charcot Gym, el ajuste fino eleva el resultado a 0,86, situándose en el rango de modelos frontera (0,76–0,89) con un coste de inferencia mucho menor. Es, por tanto, un caso de destilación de comportamiento agéntico clínico en un modelo pequeño.
 
-La relevancia actual es doble: por un lado, demuestra la viabilidad de agentes clínicos pequeños y desplegables en local para tareas de documentación estructurada; por otro, introduce un protocolo de evaluación con verificador offline determinista que comprueba identidad del paciente y preservación de recursos existentes. La información pública disponible es limitada: no se detallan la licencia, los idiomas soportados ni los datos de entrenamiento más allá de su procedencia sintética.
+Arquitectura heredada de Qwen3.5-4B (familia Qwen3.5, multimodal image-text-to-text), licencia Apache 2.0, pesos en safetensors BF16 y un adaptador LoRA de rango 32 incluido en el repositorio. El modelo está pensado exclusivamente para investigación y evaluación de uso de herramientas clínicas, no para atención al paciente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) derivada de Qwen3.5-4B; detalles internos no disponibles |
-| Parametros totales | 4.659.865.088 (4,66 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (image-text-to-text), familia Qwen3.5 |
+| Parámetros totales | 4.659.865.088 (4,66B) |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repo en safetensors sin variantes GGUF publicadas) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (librería transformers) |
-| Modelo base | Qwen/Qwen3.5-4B (fine-tune) |
-| Pipeline | image-text-to-text |
-| Tamano del repo | 9,5 GB |
-| Dataset de entrenamiento | charcot-ai/gym (episodios sintéticos públicos) |
+| Tipos de cuantización | no disponible (pesos publicados en BF16; el adaptador LoRA es de rango 32) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (BF16) + adaptador LoRA en `adapter/` |
 
 ## Arquitectura y entrenamiento
 
-CRS-4B parte de Qwen3.5-4B, un transformer multimodal de 4,66 mil millones de parámetros que procesa entradas de imagen y texto. El autor no publica detalles sobre la arquitectura interna del modelo base (número de capas, dimensiones, mecanismo de atención, tokenizador) ni sobre modificaciones estructurales durante el fine-tuning, por lo que esos datos deben consultarse en la model card de Qwen3.5-4B. La única adaptación documentada es el ajuste fino supervisado sobre episodios del entorno Charcot Gym.
+El modelo parte de Qwen3.5-4B, un transformer multimodal de la familia Qwen3.5 con pipeline `image-text-to-text`, lo que implica que el processor acepta entradas de imagen y texto. Sobre esa base se aplica un ajuste fino supervisado con un adaptador LoRA de rango 32, cuyos pesos se publican por separado en el directorio `adapter/`; el repositorio también incluye los pesos fusionados (`model.safetensors-*`) listos para cargar con `AutoModelForImageTextToText`.
 
-El entrenamiento se realizó exclusivamente sobre episodios sintéticos públicos del dataset Charcot Gym. No se menciona el número de tokens, la composición exacta del dataset, ni si hubo etapas de RLHF, DPO u optimización por preferencias. La evaluación se hizo sobre un split privado retenido de 99 tareas, con tres intentos por tarea, y un verificador offline determinista que comprueba el estado final del registro clínico y las restricciones de la tarea, incluyendo la identidad del paciente y la preservación de recursos FHIR preexistentes. No se emplea un juez LLM en la puntuación, lo que reduce la variabilidad y el sesgo de evaluación, aunque limita la evaluación a tareas formalizables como comprobaciones de estado.
+Los datos de entrenamiento son exclusivamente episodios sintéticos públicos de Charcot Gym, un entorno de EHR donde el agente lee contexto clínico, invoca herramientas y escribe recursos FHIR. Las trayectorias SFT publicadas como `charcot-ai/gym-sft` están verificadas por replay. No se documenta en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de RLHF o DPO; la model card solo indica SFT. La evaluación se realiza sobre 99 tareas privadas retenidas, con 3 intentos por tarea y un verificador offline determinista que comprueba el registro final y las restricciones de la tarea, sin juez LLM. Se aplican comprobaciones de integridad sobre identidad del paciente y preservación de recursos existentes.
 
 ## Capacidades
 
-- Generación de texto y razonamiento clínico sobre contexto estructurado y no estructurado.
-- Procesamiento de entradas imagen-texto (pipeline image-text-to-text), útil para documentos clínicos escaneados.
-- Uso de herramientas (tool calling / function calling) dentro de un entorno de agentes.
-- Razonamiento multi-paso orientado a completar tareas de varios turnos.
-- Conversión de documentos clínicos a recursos FHIR (Document → FHIR).
-- Codificación clínica (asignación de códigos a diagnósticos y procedimientos).
-- Gestión de reclamaciones (claims) dentro del flujo administrativo simulado.
-- Escritura de registros estructurados verificables por un validador determinista.
-- Capacidades multilingües: no disponibles en la información publicada.
+- Generación de texto y razonamiento clínico estructurado, con bloque de razonamiento previo a la llamada a herramientas (etiquetas think en el chat template).
+- Llamada a herramientas (tool calling / function calling) en el formato nativo de Qwen3.5: `<tool_call>`, `<function=NAME>` y `<parameter=KEY>` con valores JSON cuando el esquema es un objeto.
+- Razonamiento multi-paso y comportamiento agéntico: el bucle consiste en generar, ejecutar la herramienta, añadir el resultado como mensaje `role: tool` y volver a generar hasta que el modelo responde sin llamada.
+- Conversión de documentos clínicos a recursos FHIR R5 (familia de tareas "Document → FHIR").
+- Codificación clínica (clinical coding) y procesamiento de reclamaciones (claims).
+- Capacidad multimodal de entrada imagen-texto heredada del modelo base (pipeline `image-text-to-text`).
+- Multilingüe: limitado a inglés según la model card.
 
 ## Casos de uso
 
-- Documentación clínica automatizada: el modelo recibe notas o documentos clínicos y genera recursos FHIR estructurados, lo que permite integrar la salida directamente en un servidor FHIR de pruebas sin post-procesado manual.
-- Codificación clínica asistida: a partir de la descripción de un episodio, el modelo asigna códigos de diagnóstico y procedimiento, una tarea repetitiva y propensa a errores que se beneficia de un agente entrenado en el dominio.
-- Gestión de reclamaciones: el modelo puede recorrer el flujo de claims dentro del entorno Gym, consultando recursos existentes y generando las entradas administrativas correspondientes.
-- Investigación en agentes clínicos: sirve como referencia reproducible para comparar estrategias de prompting, tool calling y planificación multi-paso en tareas verificables.
-- Evaluación de pipelines de IA sanitaria: al tener un verificador determinista y un split privado, es útil para montar pruebas de regresión de agentes antes de desplegarlos en entornos reales.
-- Prototipado de asistentes sobre EHR sintética: permite desarrollar y depurar integraciones (APIs FHIR, orquestadores de herramientas) sin exponer datos de pacientes reales.
-- Docencia y formación técnica: ejemplo práctico de fine-tuning de un modelo de 4,66 B para un dominio estrecho con métricas objetivas de tarea.
+- Extracción de datos de laboratorio a FHIR: dado un informe de analíticas en texto o imagen, el modelo invoca `fhir_create` con un recurso Observation R5 estructurado. El ejemplo del Quickstart (ALT 49 U/L para el paciente avery-1) ilustra exactamente este flujo.
+- Codificación clínica automatizada: asignar códigos a diagnósticos y procedimientos a partir de notas, usando herramientas de búsqueda en terminologías y escritura del recurso codificado en la historia.
+- Procesamiento de reclamaciones: leer documentación de un siniestro, consultar recursos del paciente y generar los recursos Claim/Coverage correspondientes con validación determinista del resultado.
+- Agente de mantenimiento de historia clínica: preservar recursos existentes y añadir nuevos registros respetando la identidad del paciente, aprovechando las comprobaciones de integridad del entorno de entrenamiento.
+- Evaluación de pipelines agénticos clínicos: servir el modelo tras un endpoint compatible con OpenAI y ejecutar `charcot-gym eval` para medir regresiones en las tres familias de tareas.
+- Prototipado de asistentes de documentación clínica en investigación: generar borradores de recursos FHIR que un humano revisa antes de cualquier uso, dado el carácter sintético de los datos de entrenamiento.
+- Investigación sobre destilación de comportamiento agéntico: usar el par base/ajustado y el adaptador LoRA para estudiar cómo el SFT sobre entornos verificables transfiere capacidades de tool use a modelos de 4B.
 
 ## Benchmarks y rendimiento
 
 | Modelo | Puntuación media de tarea |
 |---|---|
 | Qwen3.5-4B (base) | 0,16 |
-| CRS-4B (fine-tuned) | 0,86 |
-| Modelos frontera (rango en las mismas tareas) | 0,76–0,89 |
+| CRS-4B (ajuste fino) | 0,86 |
+| Modelos frontera en las mismas tareas | 0,76–0,89 |
 
-Evaluación sobre 99 tareas privadas, tres intentos por tarea, noviembre de 2026. El autor advierte que estas puntuaciones describen el rendimiento en las tareas evaluadas y no establecen una clasificación general fuera de esa evaluación. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Evaluación sobre 99 tareas privadas de Charcot Gym, 3 intentos por tarea, noviembre de 2026, con verificador offline determinista y sin juez LLM. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 9,3 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, 12–16 GB para contextos moderados.
-- Cuantización a 8 bits: en torno a 5 GB de pesos; a 4 bits, en torno a 2,5–3 GB, aunque no se publican variantes GGUF oficiales.
-- GPU recomendadas: A100 40 GB, H100, L40S o RTX 6000 Ada para despliegue en FP16 con contexto amplio; RTX 4090 (24 GB) suficiente para FP16 con contexto moderado.
-- GPU de consumo: cabe en RTX 3090/4090 (24 GB) en FP16 y en GPUs de 8–12 GB si se cuantiza, siempre que se generen los pesos cuantizados.
-- Opciones de despliegue: transformers (soporte nativo declarado), vLLM y TGI para serving; llama.cpp/Ollama requerirían conversión a GGUF, no publicada.
+- VRAM estimada para inferencia en BF16: aproximadamente 9,3 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, 12–16 GB para contexto moderado.
+- Cuantización: no se documentan cuantizaciones oficiales; al ser safetensors BF16, sería necesario convertir a GGUF/AWQ/GPTQ por cuenta propia para reducir huella.
+- GPU recomendadas: A100 40 GB, H100, L40S para servicio concurrente; RTX 4090 (24 GB) y RTX 3090 (24 GB) para inferencia en BF16 con margen; GPUs de 16 GB (RTX 4080, A4000) posibles con contexto reducido o cuantización.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 en BF16 y en GPUs de 8–12 GB solo con cuantización de 4–8 bits.
+- Opciones de despliegue: `transformers>=5.17` con `AutoModelForImageTextToText` y `AutoProcessor` (requisito explícito de la model card); servicio tras endpoint compatible con OpenAI para usar `charcot-gym eval`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Puntuación Charcot Gym | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CRS-4B | 4,66 B | no disponible | Tool use clínico, FHIR, claims | no disponible | Hugging Face (charcot-ai/crs-4b) |
-| Qwen3.5-4B | ~4 B | no disponible | Modelo general multimodal | no disponible | Hugging Face (Qwen) |
-| Modelos frontera evaluados | no disponible | no disponible | Generalistas | variable | APIs comerciales |
+| CRS-4B | 4,66B | no disponible | 0,86 | Apache 2.0 | Hugging Face |
+| Qwen3.5-4B (base) | ~4B | no disponible | 0,16 | según modelo base | Hugging Face |
+| Charcot-27B | 27B | no disponible | no disponible | no disponible | Hugging Face |
+| Modelos frontera (sin especificar) | no disponible | no disponible | 0,76–0,89 | no disponible | no disponible |
 
-La comparación relevante es con su propio modelo base: CRS-4B pasa de 0,16 a 0,86 en la misma evaluación, lo que cuantifica la ganancia del fine-tuning de dominio. Frente a modelos frontera, el rango reportado (0,76–0,89) sitúa a CRS-4B en la parte alta, pero el autor no identifica qué modelos concretos componen ese rango ni sus parámetros. No se dispone de comparativas con otros modelos clínicos especializados en la información proporcionada.
+La comparativa con modelos de propósito general de tamaño similar no está disponible en la información proporcionada; la única métrica publicada es la puntuación en Charcot Gym, que mide finalización de tareas sintéticas y no constituye un ranking general.
 
 ## Limitaciones y advertencias
 
-- El propio autor indica que el resultado mide finalización de tareas sintéticas, no rendimiento en atención al paciente; no debe usarse como sistema de decisión clínica.
-- Entrenado solo con datos sintéticos: el dominio cubierto es el del entorno Charcot Gym y puede no transferir a EHR reales con vocabularios, codificaciones o flujos distintos.
-- Evaluación limitada a 99 tareas privadas; el tamaño reducido del conjunto implica alta incertidumbre en la estimación.
-- No se publican datos sobre sesgos demográficos, de idioma o culturales; el modelo podría heredar sesgos de Qwen3.5-4B.
-- Riesgo de alucinación en la generación de códigos clínicos y recursos FHIR; el verificador determinista mitiga el problema en evaluación, pero no en producción.
-- Licencia no disponible: no puede confirmarse si se permite uso comercial; es un bloqueo para cualquier despliegue productivo.
-- Idiomas soportados no documentados; no hay garantía de calidad en castellano.
-- Longitud de contexto no publicada, lo que impide planificar despliegues con historiales clínicos largos.
-- Sin variantes cuantizadas oficiales (GGUF, AWQ, GPTQ), lo que complica el despliegue en hardware de consumo.
-- Repositorio con muy pocas descargas (6) y ningún like en el momento de la consulta: ecosistema de validación externa prácticamente inexistente.
+- El resultado de 0,86 mide finalización de tareas sintéticas, no desempeño en atención al paciente; la model card prohíbe explícitamente su uso para decisiones clínicas.
+- Entrenamiento y evaluación con datos sintéticos y en inglés; el comportamiento en datos reales o en otros idiomas no está caracterizado.
+- Las puntuaciones cubren solo tres familias de tareas (Document → FHIR, codificación clínica y reclamaciones); otras familias de Charcot Gym no se reportan.
+- Riesgo de alucinación en recursos FHIR: el verificador determinista del entorno mitiga errores en evaluación, pero en producción no hay garantía equivalente.
+- Sesgos: no se documentan análisis de sesgo; al entrenar sobre datos sintéticos, los sesgos del generador de datos pueden propagarse.
+- Limitaciones de contexto: la longitud de contexto no está publicada, lo que impide planificar cargas de historiales largos.
+- Licencia Apache 2.0 permite uso comercial, pero la finalidad declarada es investigación y evaluación; cualquier uso clínico real exige validación regulatoria independiente.
+- Dependencia de `transformers>=5.17`; versiones anteriores pueden no cargar los pesos correctamente.
+- El adaptador LoRA se publica por separado del modelo fusionado; mezclar ambos sin criterio puede duplicar el ajuste.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/charcot-ai/crs-4b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Dataset Charcot Gym: https://huggingface.co/datasets/charcot-ai/gym
-- Repositorio Gym en GitHub: https://github.com/Charcot-AI/gym
-- Web de Charcot AI: https://charcot.ai
+- Dataset público de tareas: https://huggingface.co/datasets/charcot-ai/gym
+- Dataset de trayectorias SFT: https://huggingface.co/datasets/charcot-ai/gym-sft
+- Modelo Charcot-27B: https://huggingface.co/charcot-ai/charcot-27b
+- Repositorio Charcot Gym: https://github.com/Charcot-AI/gym
+- Instrucciones de evaluación: https://github.com/Charcot-AI/gym#run-an-evaluation
 - Metodología de evaluación: https://charcot.ai/methodology
-- Contacto: solano@charcot.ai
+- Sitio del desarrollador: https://charcot.ai

@@ -2,93 +2,94 @@
 
 ## Resumen
 
-VIGOR-mini (Vision Intelligence and Guardrail Oriented Reasoning) es un modelo multimodal de clasificación de contenido visual de 4.659.865.088 parámetros (aproximadamente 4,66 mil millones), desarrollado por prithivMLmods sobre la arquitectura Qwen/Qwen3.5-4B. Su propósito es el análisis de seguridad de contenido en imágenes: clasificación binaria Safe / NSFW con un umbral conservador orientado a control parental y protección de menores. El modelo analiza ropa, códigos de vestimenta, exposición corporal, poses, encuadre y contexto de la escena para emitir una decisión estructurada en JSON.
+VIGOR-mini (Vision Intelligence and Guardrail Oriented Reasoning) es un modelo multimodal denso de 4.660 millones de parametros desarrollado por prithivMLmods, construido como ajuste fino sobre Qwen/Qwen3.5-4B. Su proposito es la clasificacion de seguridad de contenido visual: analiza imagenes y determina si son seguras o NSFW, con especial atencion a contenido sugestivo, ropa reveladora, exposicion corporal, poses y contexto. Devuelve la decision en JSON estructurado con descripcion de escena y justificacion.
 
-Se trata de un modelo denso (no MoE) pensado para inferencia local en hardware de consumo, con soporte de decodificación especulativa mediante la preservación de tensores MTP (Multi-Token Prediction). La salida está diseñada para ser consumida por sistemas de moderación automatizados, con campos como `scene_description`, `is_nsfw`, `classification_reason`, `nsfw` y `safe`, lo que facilita su integración en pipelines de guardrail.
+El modelo resuelve un problema concreto en pipelines de moderacion: convertir un juicio visual difuso en una salida parseable y auditable. Al estar basado en un transformer multimodal de 4B, cabe en una sola GPU de consumo con cuantizacion, lo que permite desplegar guardrails locales sin depender de APIs externas. Conserva los tensores de Multi-Token Prediction (MTP) del modelo base, lo que habilita decodificacion especulativa.
 
-Es relevante ahora porque los filtros de contenido multimodal siguen siendo un cuello de botella en plataformas con contenido generado por usuarios, y un modelo compacto de 4B con licencia Apache 2.0 y salida JSON estructurada reduce la barrera de despliegue frente a clasificadores propietarios o modelos de mayor tamaño. No obstante, el propio autor lo etiqueta como experimental y advierte de que sus predicciones no deben tratarse como juicios definitivos.
+Es relevante ahora porque la moderacion de imagenes generadas y subidas a plataformas exige clasificadores pequenos, rapidos y desplegables en el borde. VIGOR-mini se presenta como experimental y con licencia Apache 2.0, lo que facilita su evaluacion e integracion, aunque el autor advierte explicitamente que sus predicciones no deben tratarse como juicios definitivos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal denso basado en Qwen/Qwen3.5-4B (clase `Qwen3_5ForConditionalGeneration`) |
-| Parámetros totales | 4.659.865.088 (~4,66 B) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer multimodal denso (Qwen3.5), con vision encoder y conservacion de tensores MTP |
+| Parametros totales | 4.659.865.088 (~4,66B) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible en la información proporcionada (se mencionan flujos GGUF, sin detallar tipos) |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (se mencionan flujos GGUF) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (librería transformers); se mencionan flujos GGUF sin especificar artefactos |
+| Formato de pesos | Safetensors (repo de 9,3 GB); se mencionan variantes GGUF en la model card |
+| Modelo base | Qwen/Qwen3.5-4B |
+| Pipeline | image-text-to-text |
+| Libreria | transformers |
 
 ## Arquitectura y entrenamiento
 
-VIGOR-mini parte de Qwen/Qwen3.5-4B, un modelo multimodal de tipo image-text-to-text, y se presenta como un ajuste fino (finetune) sobre dicha base. La arquitectura es un transformer denso de aproximadamente 4,66 mil millones de parámetros que combina un codificador visual con un decodificador de lenguaje, capaz de procesar entradas de imagen y texto y generar respuestas en formato JSON. El autor denomina a este enfoque "VIGOR Architecture" (Vision Intelligence and Guardrail Oriented Reasoning), aunque la model card no detalla cambios estructurales respecto a la base.
+VIGOR-mini es un ajuste fino del modelo multimodal Qwen3.5-4B, que combina un encoder de vision con un decoder de lenguaje transformer denso. El autor lo describe como arquitectura VIGOR (Vision Intelligence and Guardrail Oriented Reasoning), orientada a clasificacion de imagenes con razonamiento estructurado. El modelo conserva los tensores de Multi-Token Prediction (MTP), lo que permite decodificacion especulativa y reduce la latencia de generacion.
 
-Un aspecto técnico destacable es la preservación de los tensores MTP (Multi-Token Prediction), que habilitan decodificación especulativa y pueden mejorar el throughput en inferencia. La model card menciona dos modos de plantilla: "Best" con thinking desactivado y "Reasoning" con thinking activado. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO; tampoco se detalla el proceso de anotación de las etiquetas Safe / NSFW.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card indica que el modelo opera con dos modos de plantilla: modo "Best" con thinking desactivado y modo "Reasoning" con thinking activado (etiquetas think). El prompt estandar impone un umbral estricto de tolerancia cero y una salida JSON con claves fijas (`scene_description`, `is_nsfw`, `classification_reason`, `nsfw`, `safe`), con restricciones de tipo para booleanos e enteros complementarios.
 
 ## Capacidades
 
-- Clasificación binaria de seguridad de contenido visual (Safe / NSFW) con umbral conservador y regla explícita de "ante la duda, NSFW".
-- Generación de descripciones visuales detalladas y objetivas de sujeto, ropa, exposición y pose.
-- Detección de contenido sensual, sugestivo, explícito y sensible, incluyendo ilustraciones 2D/3D, anime, ecchi y hentai.
-- Análisis de código de vestimenta, niveles de exposición, ropa interior, lencería, bañadores sugestivos y transparencias.
-- Evaluación de poses y presentación visual, así como del contexto y entorno de la escena.
-- Salida estructurada en JSON con claves fijas y restricciones de tipo (booleanos e enteros complementarios).
-- Soporte de decodificación especulativa mediante tensores MTP.
-- Procesamiento multimodal image-text-to-text a través de `AutoProcessor` y `Qwen3_5ForConditionalGeneration`.
-- Modo de razonamiento opcional (thinking on/off) según la plantilla usada.
-- Capacidad conversacional básica heredada del modelo base, aunque el ajuste está orientado a clasificación.
-- No se documenta soporte de tool calling, function calling ni capacidades de agente multi-paso.
+- Clasificacion binaria Safe / NSFW de imagenes con umbral conservador ("ante la duda, NSFW").
+- Descripcion visual detallada y objetiva de sujeto, ropa, exposicion y pose.
+- Deteccion de contenido sensual, sugestivo, desnudos parciales, lenceria, trajes de bano reveladores y ropa transparente.
+- Deteccion de contenido anime/2D/3D adulto, ecchi, hentai y poses sexualizadas.
+- Analisis de codigo de vestimenta y niveles de exposicion corporal.
+- Analisis de poses y encuadre, considerando el contexto y el escenario.
+- Salida JSON estructurada y parseable, con indicadores complementarios `nsfw` y `safe`.
+- Soporte de decodificacion especulativa mediante tensores MTP.
+- Capacidad conversacional multimodal (image-text-to-text).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado.
 
 ## Casos de uso
 
-- Moderación de contenido en plataformas UGC: el modelo recibe cada imagen subida y devuelve un JSON con `is_nsfw`, `nsfw` y `safe`, que el backend puede usar para bloquear, marcar para revisión humana o publicar automáticamente según la política interna.
-- Control parental en aplicaciones infantiles: integrado como guardrail previo a la renderización de imágenes, con umbral estricto y clasificación conservadora adecuada para entornos con menores.
-- Filtrado previo en datasets de entrenamiento: procesamiento por lotes de corpus de imágenes para eliminar muestras NSFW antes de usarlas en el entrenamiento de modelos generativos o de visión.
-- Revisión de contenido en redes sociales y foros: clasificación automática de imágenes reportadas por usuarios, usando `classification_reason` para priorizar la cola de revisión humana.
-- Cumplimiento y auditoría de catálogos: análisis de imágenes de producto o anuncios para detectar contenido sugestivo o no conforme con políticas de publicidad, aprovechando el análisis de ropa y exposición.
-- Pre-filtro en pipelines de generación de imágenes: comprobación de salidas de modelos text-to-image antes de mostrarlas al usuario, con la ventaja de que un modelo de 4B cabe en GPU de consumo.
-- Investigación en seguridad multimodal: uso como baseline reproducible con licencia Apache 2.0 para experimentos de clasificación NSFW y evaluación de guardrails.
+- Moderacion de subidas de imagenes en plataformas: el modelo clasifica cada imagen entrante y devuelve JSON con `is_nsfw`, `nsfw` y `safe`, que el backend puede parsear directamente para bloquear, marcar o enviar a revision humana.
+- Control parental: integrado en un filtro local, analiza imagenes antes de mostrarlas a menores y aplica el umbral conservador del prompt estandar para minimizar falsos negativos.
+- Pre-filtro en pipelines de anotacion: descarta o prioriza imagenes para revision humana, reduciendo el volumen que llega a moderadores y aportando `classification_reason` como justificacion auditable.
+- Moderacion de contenido generado por IA: clasifica salidas de modelos de imagen antes de publicarlas, detectando desnudos, contenido sugestivo o estilos anime/hentai.
+- Filtrado en foros y comunidades: analiza imagenes adjuntas en publicaciones y comentarios, con despliegue local en una GPU de consumo para evitar enviar contenido sensible a terceros.
+- Auditoria de catalogos y datasets: recorre lotes de imagenes y genera un registro JSON estructurado con descripcion de escena y clasificacion, util para limpiar datasets de entrenamiento.
+- Guardrail en aplicaciones de chat multimodal: intercepta imagenes enviadas por el usuario y bloquea las que superan el umbral antes de que lleguen al modelo principal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bf16, los ~4,66 B de parámetros ocupan aproximadamente 9,3 GB solo en pesos, por lo que se recomiendan 12-16 GB de VRAM considerando activaciones y el codificador visual. En cuantización de 8 bits cabría en torno a 5-6 GB y en 4 bits alrededor de 3-4 GB, aunque los tipos de cuantización concretos no están documentados.
-- GPU recomendadas: A100, H100 o L40S para despliegues de alto throughput; RTX 4090, RTX 4080 o RTX 3090 para inferencia local en bf16.
-- GPU de consumo: sí cabe en GPUs consumer de gama alta (RTX 4090/3090 con 24 GB) en bf16, y en GPUs de 8-12 GB si se cuantiza, si bien el autor no publica artefactos GGUF verificados en la información disponible.
-- Opciones de despliegue: transformers con `device_map="auto"` y `dtype="auto"`; se recomienda Flash Attention 2 para eficiencia de memoria en escenarios multi-imagen. La model card menciona flujos GGUF y compatibilidad con text-generation-inference y endpoints, pero no detalla comandos ni recetas de vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles. La decodificación especulativa vía MTP puede reducir la latencia de generación, pero no se aportan cifras.
+- VRAM estimada: los pesos en safetensors ocupan aproximadamente 9,3 GB en el repo; en bfloat16 la inferencia requiere del orden de 10-12 GB de VRAM, mas el coste del encoder de vision y del contexto. Con cuantizacion de 8 bits o 4 bits (flujos GGUF mencionados) el requisito baja sustancialmente, aunque no se publican cifras exactas.
+- GPU recomendadas: A100 o H100 para despliegue de alta concurrencia; RTX 4090 (24 GB) para inferencia comoda en bfloat16; RTX 3090/4080 (16-24 GB) como opcion viable.
+- GPU de consumo: cabe en tarjetas de 16 GB o mas en bfloat16; en cuantizacion de 4 bits podria ejecutarse en GPUs de 8-12 GB, si bien no se confirman cifras en la informacion disponible.
+- Opciones de despliegue: transformers (con `Qwen3_5ForConditionalGeneration` y `AutoProcessor`), text-generation-inference (tag del modelo), y flujos GGUF mencionados en la model card (compatibles con llama.cpp/Ollama, aunque no se detallan). Se recomienda Flash Attention 2 para eficiencia de memoria en escenarios multi-imagen.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La decodificacion especulativa via MTP deberia reducir la latencia frente a generacion autoregresiva estandar, pero no se aportan mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VIGOR-mini | ~4,66 B | No disponible | Clasificación Safe/NSFW multimodal | Apache 2.0 | Hugging Face (prithivMLmods) |
-| Qwen/Qwen3.5-4B (base) | ~4 B | No disponible | Modelo multimodal generalista | No disponible en la información | Hugging Face (Qwen) |
-| Alternativas de clasificación NSFW de propósito específico | No disponible | No disponible | Clasificadores visuales dedicados | No disponible | No disponible en la información |
+| VIGOR-mini | ~4,66B | No disponible | Clasificacion Safe/NSFW multimodal con JSON | Apache 2.0 | Hugging Face (transformers) |
+| Qwen/Qwen3.5-4B | ~4B | No disponible | Modelo base multimodal generalista | No disponible | Hugging Face |
+| Clasificadores de moderacion de imagen dedicados (p. ej. detectores NSFW especializados) | Variable (a menudo <1B) | No aplica | Clasificacion binaria de imagen | Variable | Variable |
 
-La información proporcionada no incluye resultados de benchmarks ni especificaciones de modelos competidores, por lo que no es posible establecer una comparación cuantitativa de rendimiento. La comparación más directa disponible es con el modelo base Qwen/Qwen3.5-4B, del que VIGOR-mini hereda arquitectura y capacidades generales, especializándose mediante ajuste fino en clasificación de seguridad.
+La comparacion con alternativas especificas de la misma categoria no esta disponible en la informacion proporcionada. Frente a clasificadores NSFW ligeros, VIGOR-mini aporta salida JSON con justificacion y descripcion de escena, a costa de un mayor coste computacional por imagen.
 
 ## Limitaciones y advertencias
 
-- Modelo etiquetado explícitamente como experimental por el autor: las predicciones no deben tratarse como juicios definitivos y requieren revisión antes de usarse en flujos críticos de moderación o control parental.
-- Riesgo de falsos positivos por el umbral conservador ("ante la duda, NSFW"), que puede clasificar como inseguras imágenes legítimas de playa, arte, lactancia o contenido médico.
-- Riesgo de falsos negativos en contenido sutil o generado adversarialmente, así como en dominios visuales poco representados en el ajuste fino.
-- Sesgos potenciales derivados de los datos de ajuste fino y del modelo base, no documentados en la información disponible.
-- Riesgo de alucinación en el campo `scene_description`, que puede describir elementos no presentes en la imagen.
-- Soporte idiomático limitado al inglés; las instrucciones y salidas en otros idiomas no están garantizadas.
-- Longitud de contexto no documentada, lo que dificulta planificar escenarios con muchas imágenes o prompts largos.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, la ausencia de benchmarks y de documentación sobre el dataset de entrenamiento limita la evaluación de riesgos para producción.
-- No se documentan salvaguardas adicionales ni filtros de salida más allá del formato JSON esperado; la validación del JSON debe hacerse en el cliente.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
+- Modelo experimental: el autor advierte que las predicciones no deben tratarse como juicios definitivos y deben revisarse antes de usarse en moderacion, control parental o flujos criticos de seguridad.
+- Umbral conservador: el prompt estandar fuerza "ante la duda, NSFW", lo que previsiblemente incrementa los falsos positivos en imagenes ambiguas (playa, gimnasio, arte).
+- Riesgo de alucinacion en la descripcion de escena: el campo `scene_description` puede contener detalles inexactos, aunque la clasificacion se base en la imagen.
+- Sesgos conocidos: no documentados en la informacion proporcionada; al ser un ajuste fino sobre Qwen3.5-4B, puede heredar sesgos del modelo base y del dataset de ajuste.
+- Idioma: solo se declara soporte de ingles; el prompt y las salidas estan pensados para ese idioma.
+- Longitud de contexto: no disponible, lo que limita planificar lotes de imagenes o conversaciones largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la condicion experimental y la ausencia de garantias desaconsejan su uso como unico mecanismo de moderacion en produccion.
+- Formato de salida: exige JSON estricto; conviene validar la respuesta con un parser y un esquema antes de consumirla, ya que el modelo podria emitir texto adicional.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/prithivMLmods/VIGOR-mini
+- Hugging Face: https://huggingface.co/prithivMLmods/VIGOR-mini
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Perfil del autor: https://huggingface.co/prithivMLmods
-- Imagen de portada de la model card: https://cdn-uploads.huggingface.co/production/uploads/65bb837dbfb878f46c77de4c/tvF1AcUq4ldMWqDxA4NHS.png
+- Imagen de cabecera de la model card: https://cdn-uploads.huggingface.co/production/uploads/65bb837dbfb878f46c77de4c/tvF1AcUq4ldMWqDxA4NHS.png

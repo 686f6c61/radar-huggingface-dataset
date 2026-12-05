@@ -2,54 +2,53 @@
 
 ## Resumen
 
-zils-lite-decision-v9 es un modelo de extracción de características (feature-extraction) desarrollado por el usuario malkolm777, afinado a partir del modelo base vllm-sr/d3-lite, que a su vez pertenece a la familia Qwen/Qwen3.5-0.8B. Con 852.985.920 parámetros, está diseñado específicamente como "cuerpo de decisión" para el pool lite de la subred Zils 127, un entorno orientado a tareas de clasificación y decisión sobre entradas textuales.
+zils-lite-decision-v9 es un modelo de decisión de tipo feature-extraction desarrollado por el usuario malkolm777 para el pool lite de la subnet 127 de Zils. Se trata de un ajuste fino mediante LoRA sobre el modelo base vllm-sr/d3-lite, que a su vez pertenece a la familia Qwen3.5-0.8B, y está pensado para producir distribuciones de respuesta suaves sobre tareas de clasificación y decisión, no para generación de texto libre.
 
-El modelo se ha entrenado mediante destilación sobre las particiones de entrenamiento de un conjunto de datasets públicos (MMLU, BoolQ, GSM8K, ANLI, GLUE, Banking77, CLINC150, When2Call, entre otros) convertidos al formato de decisión Zils. Los objetivos de entrenamiento son suaves: una mezcla ponderada del 70% de la distribución de respuestas de una media de semillas de mini fine-tunes propios y el 30% de la etiqueta gold. El ajuste se realizó con LoRA de rango 16, optimizador AdamW con tasa de aprendizaje 5e-5 y una sola época.
+El modelo resuelve el problema de obtener una cabeza de decisión ligera y reutilizable que asigne probabilidades calibradas a opciones discretas en tareas heterogéneas (comprensión lectora, análisis de sentimiento, intención conversacional, function calling, etc.). Para ello se destila sobre una mezcla de datasets públicos convertidos al formato de decisión de Zils, con objetivos suaves que combinan la distribución de un promedio de modelos semilla y la etiqueta gold.
 
-Es relevante ahora porque ejemplifica el patrón de modelos pequeños y especializados para tareas de decisión dentro de subredes descentralizadas, con licencia Apache-2.0 y compatibilidad con endpoints, lo que facilita su despliegue en pipelines de clasificación y enrutamiento. Su tamaño contenido (aproximadamente 853 millones de parámetros, repo de 1,7 GB en safetensors) lo hace apto para inferencia en hardware modesto, aunque su naturaleza de modelo de decisión limita su uso a tareas acotadas de clasificación y selección.
+Con 852.985.920 parámetros (aproximadamente 0,85 mil millones), licencia Apache-2.0 y pesos en safetensors, es relevante ahora por su tamaño reducido, su compatibilidad con endpoints y su enfoque en calibración probabilística en lugar de generación, lo que lo hace adecuado para pipelines de enrutamiento y clasificación de bajo coste.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen/Qwen3.5-0.8B, según model card) |
+| Arquitectura | Transformer decoder (familia Qwen3.5-0.8B), ajuste LoRA sobre vllm-sr/d3-lite |
 | Parametros totales | 852.985.920 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF no publicadas) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del cuerpo base vllm-sr/d3-lite, que la model card identifica como perteneciente a la familia Qwen/Qwen3.5-0.8B, por lo que se trata de un transformer de aproximadamente 853 millones de parámetros. El ajuste se realizó mediante LoRA de rango 16 con optimizador AdamW, tasa de aprendizaje 5e-5 y una única época, sobre el cuerpo base congelado y adaptadores entrenados.
+El modelo parte del cuerpo d3-lite de la familia Qwen3.5-0.8B, un transformer decoder de aproximadamente 0,85 mil millones de parámetros. Sobre ese cuerpo se aplicó un ajuste fino con LoRA de rango 16, optimizador AdamW con tasa de aprendizaje 5e-5 y una única época. El pipeline declarado es feature-extraction y el modelo está etiquetado como decision-model, lo que indica que su salida esperada es una distribución de probabilidad sobre opciones, no texto generado.
 
-El entrenamiento es de destilación sobre las particiones de train de un conjunto amplio de datasets públicos convertidos al formato de decisión Zils: mmlu, boolq, gsm8k, anli, glue, banking77, clinc150, When2Call, poem_sentiment, iSarcasm, sarcasm headlines, SVAMP, commonsense_qa, tweet_eval, 20newsgroups y glaive function calling. Los objetivos son suaves: 0,7 veces la distribución de respuestas de una media de semillas de mini fine-tunes propios (misma receta que malkolm777/zils-mini-decision-v5) más 0,3 veces la etiqueta gold. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+El entrenamiento se realizó por destilación sobre el split de entrenamiento de datasets públicos convertidos al formato de decisión de Zils: mmlu, boolq, gsm8k, anli, glue, banking77, clinc150, When2Call, poem_sentiment, iSarcasm, titulares de sarcasmo, SVAMP, commonsense_qa, tweet_eval, 20newsgroups y glaive function calling. Los objetivos son suaves: 0,7 veces la distribución de respuesta de un promedio de modelos semilla propios (misma receta que malkolm777/zils-mini-decision-v5) más 0,3 veces la etiqueta gold. Esta mezcla busca preservar la calibración del ensemble semilla mientras se ancla la señal supervisada. El modelo se recommiteó como nueva revisión el 2026-11-14 sin cambios en los pesos.
 
 ## Capacidades
 
-- Extracción de características y representaciones para tareas de decisión y clasificación (pipeline declarado: feature-extraction).
-- Clasificación de opción múltiple y decisión sobre distribuciones de respuesta, derivada de datasets como MMLU, ANLI, GLUE y commonsense_qa.
-- Razonamiento aritmético básico y resolución de problemas verbales, por entrenamiento sobre GSM8K y SVAMP.
-- Clasificación de intenciones y diálogo, por entrenamiento sobre Banking77 y CLINC150.
-- Detección de necesidad de llamada a herramientas (function calling), por entrenamiento sobre When2Call y glaive function calling.
-- Análisis de sentimiento y sarcasmo, por entrenamiento sobre poem_sentiment, iSarcasm y sarcasm headlines.
-- Clasificación temática de documentos, por entrenamiento sobre 20newsgroups y tweet_eval.
-- Soporte de tool calling / function calling: sí, según la composición del dataset de entrenamiento.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad documentada explícitamente.
-- Capacidades multilingües: no disponibles (no se documenta el conjunto de idiomas).
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Clasificación y decisión sobre opciones discretas mediante distribución de probabilidad suave.
+- Extracción de características (pipeline feature-extraction) para tareas downstream.
+- Soporte de tareas de comprensión lectora y conocimiento general (entrenado sobre mmlu, boolq, commonsense_qa).
+- Razonamiento aritmético básico y problemas de palabras (gsm8k, SVAMP).
+- Inferencia de lenguaje natural (anli, glue).
+- Clasificación de intención conversacional y dominios de banca (banking77, clinc150).
+- Detección de llamadas a funciones y tool calling (When2Call, glaive function calling).
+- Análisis de sentimiento y sarcasmo (poem_sentiment, iSarcasm, titulares de sarcasmo).
+- Clasificación temática de documentos (20newsgroups, tweet_eval).
+- No se documentan capacidades de generación de texto libre, visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Enrutamiento de decisiones en la subred Zils 127: el modelo actúa como cuerpo de decisión del pool lite, seleccionando la respuesta o acción más probable sobre entradas en formato Zils, gracias a su ajuste específico con objetivos suaves de destilación.
-- Clasificación de intenciones en asistentes conversacionales: su entrenamiento sobre Banking77 y CLINC150 permite mapear consultas de usuario a intenciones predefinidas en dominios bancarios y de atención al cliente.
-- Detección de llamadas a herramientas en pipelines de agentes: al haberse entrenado con When2Call y glaive function calling, puede decidir si una consulta requiere invocar una función externa, integrándose como paso previo en un orquestador de herramientas.
-- Moderación y análisis de sentimiento en redes sociales: el entrenamiento sobre tweet_eval, iSarcasm y sarcasm headlines lo hace adecuado para clasificar tono, sarcasmo y sentimiento en textos cortos y ruidosos.
-- Filtrado y priorización de documentos: con datos de 20newsgroups y GLUE, puede clasificar temáticamente documentos y resolver tareas de inferencia textual y similitud semántica en pipelines de curación de contenido.
-- Evaluación automática de respuestas en entornos educativos o de QA: su exposición a MMLU, BoolQ y commonsense_qa permite puntuar opciones de respuesta y detectar inconsistencias en cuestionarios de conocimiento general.
-- Verificación de razonamiento aritmético elemental: gracias a GSM8K y SVAMP, puede clasificar o validar soluciones numéricas en problemas verbales sencillos dentro de flujos de corrección automática.
+- Enrutamiento de intenciones en asistentes conversacionales: el modelo asigna probabilidades a intenciones predefinidas (entrenado con clinc150 y banking77), lo que permite dirigir cada turno al flujo adecuado sin generar texto.
+- Detección de function calling en pipelines de agentes: gracias al entrenamiento con When2Call y glaive, puede decidir si una consulta requiere invocar una herramienta y con qué opción, actuando como clasificador previo al orquestador.
+- Filtrado y moderación de contenido basada en sentimiento y sarcasmo: las señales de poem_sentiment, iSarcasm y titulares permiten puntuar textos y priorizar revisiones humanas.
+- Clasificación temática de documentos y noticias: el entrenamiento con 20newsgroups y tweet_eval lo hace útil para etiquetar grandes volúmenes de texto en categorías fijas.
+- Evaluación automática de respuestas en benchmarks de razonamiento: al producir distribuciones calibradas sobre opciones de mmlu, boolq o commonsense_qa, sirve como componente de scoring en pipelines de evaluación.
+- Verificación de coherencia en tareas de NLI: con anli y glue puede puntuar pares de premisa e hipótesis para detectar contradicciones en sistemas de extracción de conocimiento.
+- Componente de decisión en la subnet 127 de Zils: su propósito declarado es operar en el pool lite de la subnet, tomando decisiones dentro de ese protocolo.
 
 ## Benchmarks y rendimiento
 
@@ -57,36 +56,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; como referencia orientativa, un modelo de 853 millones de parámetros en fp16 requiere aproximadamente 1,7 GB de pesos, y en cuantización de 8 bits alrededor de 0,9 GB, sin contar memoria para activaciones y contexto.
-- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, cabría en GPUs consumer con al menos 4-6 GB de VRAM en fp16, aunque no se documenta soporte ni rendimiento.
-- ¿Cabe en consumer GPU?: previsiblemente sí por tamaño (por ejemplo, RTX 3060, RTX 4060 o superiores), aunque no hay validación oficial en la model card.
-- Opciones de despliegue: la librería declarada es transformers; el tag endpoints_compatible sugiere compatibilidad con endpoints gestionados. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia en fp16: aproximadamente 1,7 GB solo para pesos (0,85 mil millones de parámetros), más overhead de activaciones y contexto.
+- VRAM estimada en cuantización de 8 bits: alrededor de 0,9 GB para pesos; en 4 bits, alrededor de 0,5 GB (estimaciones teóricas, no verificadas con el modelo).
+- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM debería poder alojar los pesos en fp16; para lotes grandes se recomienda RTX 3090, RTX 4090, A100 o H100.
+- Cabe en GPU consumer: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4070 y superiores.
+- Opciones de despliegue: transformers (librería declarada), con posibilidad de servir mediante TGI o vLLM; llama.cpp y Ollama requerirían conversión a GGUF, no publicada.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| zils-lite-decision-v9 | 852.985.920 | no disponible | Apache-2.0 | Fine-tune LoRA de decisión sobre vllm-sr/d3-lite |
-| vllm-sr/d3-lite (modelo base) | no disponible | no disponible | Apache-2.0 | Cuerpo base de la familia Qwen/Qwen3.5-0.8B |
-| malkolm777/zils-mini-decision-v5 | no disponible | no disponible | Apache-2.0 | Mini fine-tune con la misma receta, usado como semilla en la destilación |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| zils-lite-decision-v9 | 852.985.920 | no disponible | Decision / feature-extraction | Apache-2.0 | Hugging Face |
+| vllm-sr/d3-lite (base) | ~0,8B (familia Qwen3.5-0.8B) | no disponible | Modelo base | Apache-2.0 | Hugging Face |
+| malkolm777/zils-mini-decision-v5 | no disponible | no disponible | Decision (receta semilla) | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+La comparación con alternativas de propósito general no está disponible en la información proporcionada; los únicos modelos comparables documentados son el base y el modelo semilla de la misma familia.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en decisión y extracción de características: no está diseñado como modelo generativo general y su uso fuera del formato Zils puede degradar gravemente la calidad.
-- Objetivos de entrenamiento suaves: al mezclar 70% de distribuciones de semillas propias con 30% de etiqueta gold, el modelo puede heredar sesgos y errores de las mini fine-tunes semilla.
-- Riesgo de alucinación y calibración: no se documentan métricas de calibración ni evaluación de fiabilidad de las distribuciones de salida.
-- Idiomas soportados no documentados: se desconoce el alcance multilingüe real, lo que desaconseja su uso en producción con idiomas distintos del inglés sin validación previa.
-- Longitud de contexto no disponible: no se puede garantizar el comportamiento con entradas largas.
-- Licencia Apache-2.0: permite uso comercial, pero se debe consultar LICENSE y NOTICE del repositorio para cumplir los requisitos de atribución.
-- Sin descargas ni likes en el momento de la ficha y creado en 2026: ecosistema de validación prácticamente inexistente, sin evidencia de uso en producción.
-- Dependencia de código personalizado (tag custom_code): puede requerir revisar el código del repositorio para una carga correcta con transformers.
+- Modelo especializado en decisión y feature-extraction: no está diseñado para generación de texto libre ni para conversación abierta.
+- Objetivos de entrenamiento suaves y destilados: las probabilidades pueden heredar sesgos del ensemble semilla y de los datasets públicos utilizados.
+- Riesgo de alucinación en la asignación de opciones cuando la entrada queda fuera de la distribución de los datasets de entrenamiento.
+- Idiomas soportados no documentados; la cobertura multilingüe es incierta y probablemente limitada a los idiomas presentes en los datasets.
+- Longitud de contexto no disponible, lo que impide garantizar el comportamiento en entradas largas.
+- Entrenamiento con una sola época y LoRA de rango 16: capacidad de ajuste limitada, con posible infraajuste en tareas poco representadas.
+- Licencia Apache-2.0 permite uso comercial, pero se recomienda revisar LICENSE y NOTICE del repositorio por posibles atribuciones adicionales.
+- El modelo se recommiteó el 2026-11-14; conviene fijar la revisión concreta en producción para garantizar reproducibilidad.
+- Sin datos de benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/malkolm777/zils-lite-decision-v9
+- Modelo en Hugging Face: https://huggingface.co/malkolm777/zils-lite-decision-v9
 - Modelo base: https://huggingface.co/vllm-sr/d3-lite
-- Mini fine-tune de referencia: https://huggingface.co/malkolm777/zils-mini-decision-v5
-- Familia Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Modelo semilla de la receta: https://huggingface.co/malkolm777/zils-mini-decision-v5

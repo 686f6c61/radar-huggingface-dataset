@@ -2,100 +2,105 @@
 
 ## Resumen
 
-Parakeet TDT 0.6B v3 para anira es una redistribución del modelo de reconocimiento automático del habla (ASR) Parakeet TDT 0.6B v3 de NVIDIA, empaquetado por el proyecto anira para su uso como motor de transcripción en su stack de modelos fundacionales. El modelo original es un sistema ASR de tipo token-and-duration transducer (TDT) con encoder FastConformer, entrenado para transcribir voz en 25 idiomas europeos con detección automática de idioma. Esta ficha cubre la variante publicada por anira-project, que incluye exportaciones en ONNX (int8), ExecuTorch y Core ML.
+Parakeet TDT 0.6B v3 para anira es una distribución optimizada del modelo de reconocimiento automático del habla (ASR) Parakeet TDT 0.6B v3 de NVIDIA, publicada por el proyecto anira. El modelo original es un sistema de transcripción de extremo a extremo basado en FastConformer con decodificación TDT (Token-and-Duration Transducer) y 0,6 mil millones de parámetros, entrenado para 25 idiomas europeos con detección automática de idioma. Esta versión concreta no es un reentrenamiento, sino un empaquetado de pesos en múltiples formatos de despliegue: ONNX (float32, int8 y un encoder cuantizado a 4 bits reproducible), ExecuTorch y Core ML.
 
-El interés de esta versión no reside en el modelo en sí (idéntico en pesos al checkpoint de NVIDIA), sino en el trabajo de exportación y cuantización que permite ejecutarlo en entornos sin GPU, como navegadores, dispositivos móviles o Macs con Apple Silicon. El encoder int8 en ONNX ocupa 652 MB, y la exportación a Core ML alcanza 111 ms por ventana de 31 segundos en un Mac con chip de la serie M, lo que lo hace viable para transcripción en tiempo real en hardware de consumo.
+La relevancia de esta ficha radica en la ingeniería de despliegue: el encoder cuantizado a 4 bits reduce el peso de 2,4 GB (float32) a 434 MB, es decir, una sexta parte, con una degradación de solo el 2,5 % de WER respecto al modelo en float32 sobre 45 segmentos de prueba. Además, el autor documenta que su exportación int8 dinámica falla en algunas longitudes de audio (produce únicamente tokens en blanco), lo que convierte al q4 en la opción robusta del catálogo. Se incluyen también exportaciones ExecuTorch y Core ML para una ventana fija de 31 segundos, pensadas para ejecución local en dispositivos.
 
-El modelo está pensado para integrarse en pipelines ASR con detección de actividad de voz (VAD): transcribe cada segmento de habla tras una pausa, con una ventana máxima fija de 31 segundos (30 s de voz más 0,4 s de padding a cada lado). La licencia es CC BY 4.0, lo que permite uso comercial con atribución.
+El modelo se integra en anira foundation models, un motor de voz a texto que transcribe cada segmento de habla tras una pausa, precedido por un detector de actividad de voz (VAD). El idioma de destino es el castellano de España para esta ficha, aunque el modelo cubre 25 lenguas europeas, incluido el español.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | FastConformer encoder + TDT (token-and-duration transducer) decoder y joint network |
-| Parametros totales | 0,6 mil millones (600 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | ventana fija de 31 s de audio (30 s de voz + 0,4 s de padding por lado); no es contexto de texto |
-| Tipos de cuantizacion | int8 (ONNX); float16 en el encoder de las exportaciones Core ML; float32 en ExecuTorch CPU |
-| Idiomas soportados | 25 idiomas europeos: en, es, fr, de, bg, hr, cs, da, nl, et, fi, el, hu, it, lv, lt, mt, pl, pt, ro, sk, sl, sv, ru, uk; con detección automática de idioma |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX (int8), ExecuTorch (.pte), Core ML (.mlpackage); vocabulario SentencePiece en vocab.txt |
+| Arquitectura | FastConformer (encoder) + TDT (Token-and-Duration Transducer) decoder-joint; frontend log-mel de 128 bandas |
+| Parámetros totales | 0,6 mil millones (0.6B) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | ventana fija de 31 s por segmento en las exportaciones ExecuTorch/Core ML (30 s de habla + 0,4 s de padding a cada lado); en ONNX la longitud depende del export de istupakov |
+| Tipos de cuantización | float32, int8 dinámico (encoder, descartado del catálogo por fallos), 4 bits (MatMulNBits, bloques de 32, asimétrico), float16 para encoder en Core ML |
+| Idiomas soportados | 25 idiomas europeos: en, es, fr, de, bg, hr, cs, da, nl, et, fi, el, hu, it, lv, lt, mt, pl, pt, ro, sk, sl, sv, ru, uk; con detección de idioma |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | ONNX (encoder q4/int8/float32, decoder_joint int8, frontend nemo128), ExecuTorch (.pte), Core ML (.mlpackage), vocabulario SentencePiece (vocab.txt) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura TDT (token-and-duration transducer) de NVIDIA, que combina un encoder FastConformer con un decoder y una red joint que predicen conjuntamente tokens y duraciones. El encoder procesa características log-mel de 128 bandas y produce representaciones de 1024 dimensiones; el decoder_joint emite logits sobre un vocabulario de 8192 tokens más el token blank y cinco duraciones posibles. La inferencia se realiza mediante búsqueda greedy sobre los pasos del TDT, realimentando el estado de la red de predicción en cada paso.
+La arquitectura subyacente es la de NVIDIA Parakeet TDT 0.6B v3: un encoder FastConformer que procesa características log-mel de 128 bandas y un decodificador TDT que predice conjuntamente tokens y duraciones, lo que permite saltos de tiempo variables durante la decodificación y reduce el número de pasos frente a un transducer clásico. El frontend de características es el de NeMo, con su STFT implementada como convolución sobre una base DFT en las exportaciones Core ML (Core ML no admite tensores complejos). El vocabulario contiene 8192 tokens más el token en blanco, y la salida del decoder_joint incluye 5 duraciones posibles.
 
-La información disponible no detalla el volumen de datos de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO (no aplicables habitualmente en ASR). El checkpoint original es de NVIDIA (`nvidia/parakeet-tdt-0.6b-v3`, revisión `541d1f9`). La exportación int8 en ONNX es obra de istupakov (`istupakov/parakeet-tdt-0.6b-v3-onnx` en `8f23f0c`) y se incluye sin cambios; las exportaciones ExecuTorch y Core ML se generaron desde el checkpoint de NVIDIA con el script `export/` del repositorio, con el STFT del preprocesador reescrito como una convolución sobre una base DFT para evitar tensores complejos que Core ML no admite.
-
-La innovación técnica destacable es la exportación a formatos ligeros con ventana fija de 31 s: el audio más corto se rellena con ceros y una máscara de longitudes enmascara el padding. Las desviaciones numéricas respecto a NeMo son mínimas: 1,6e-5 en features, 3,1e-6 en encoder y 3,1e-7 en decoder_joint para ExecuTorch CPU; 8,7e-3 en encoder para Core ML (float16); y 1,3e-1, 9,7e-2 y 1,2e-1 para el ONNX int8. Todas las exportaciones transcriben el audio de prueba exactamente igual que NeMo, salvo el ONNX int8, que difiere en un signo de puntuación.
+Esta distribución no aporta información sobre el dataset de entrenamiento original (número de tokens, composición, uso de RLHF o DPO); esos datos pertenecen a la model card de NVIDIA y no se detallan aquí. La innovación técnica documentada es la cuantización reproducible del encoder a 4 bits: las convoluciones pointwise se reescriben como MatMul y los pesos de cada MatMul se cuantizan con `MatMulNBits` de ONNX Runtime (bloques de 32, asimétrico), generando `encoder-model.q4.onnx` a partir del export float32 con onnxruntime 1.32.0. Las exportaciones ExecuTorch y Core ML se generan desde el checkpoint NeMo con nombres de tensor idénticos a los del export ONNX, para una ventana fija de 31 s, con audio más corto rellenado con ceros y longitudes que enmascaran el padding.
 
 ## Capacidades
 
-- Transcripción de voz a texto en 25 idiomas europeos con detección automática del idioma.
-- Reconocimiento de habla con puntuación y formato de texto (el modelo original de NVIDIA produce texto con mayúsculas y puntuación).
-- Procesamiento por segmentos tras detección de actividad de voz (VAD), con ventana máxima de 31 s por segmento.
-- Ejecución en CPU sin GPU: exportaciones ExecuTorch (XNNPACK), Core ML (Apple) y ONNX Runtime.
-- Integración con el runtime de anira (`anira-project/backends` v2.4.0) para las exportaciones ExecuTorch.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente ASR.
-- No soporta visión ni audio más allá de la transcripción de voz.
-- No dispone de modo "thinking" ni capacidades generativas de texto libre.
+- Transcripción de voz a texto (ASR) de extremo a extremo en 25 idiomas europeos, con detección automática de idioma.
+- Procesamiento por segmentos: transcribe cada segmento de habla tras una pausa, coordinado con un detector de actividad de voz.
+- Frontend de características log-mel de 128 bandas integrado (`nemo128.onnx` en ONNX; preprocessor en ExecuTorch y Core ML).
+- Decodificación TDT con predicción conjunta de token y duración, que permite avanzar varios frames por paso.
+- Ejecución local en CPU mediante ExecuTorch (XNNPACK) y aceleración en Apple Silicon mediante Core ML.
+- No se documentan capacidades de traducción, diarización de hablantes, timestamps por palabra ni tool calling; el modelo es exclusivamente ASR.
 
 ## Casos de uso
 
-- Transcripción en tiempo real en aplicaciones de escritorio: el encoder Core ML procesa una ventana de 31 s en 111 ms en un Mac con chip de la serie M, lo que permite transcripción continua por segmentos VAD sin GPU dedicada.
-- Subtitulado automático de vídeo en 25 idiomas europeos: el modelo detecta el idioma y transcribe cada segmento; la ventana de 31 s encaja con la segmentación típica de subtítulos.
-- Aplicaciones móviles de dictado: las exportaciones ExecuTorch y Core ML están pensadas para iOS y Android, con tamaños de encoder de 1,2 GB (Core ML float16) y 2,5 GB (ExecuTorch CPU float32).
-- Transcripción de reuniones y notas de voz: el pipeline VAD + segmento de 31 s permite procesar conversaciones largas en trozos manejables, con latencia baja en CPU.
-- Procesamiento por lotes en servidores sin GPU: el ONNX int8 (652 MB de encoder) se ejecuta en ONNX Runtime en CPU, adecuado para transcripciones offline de archivos de audio.
-- Integración en asistentes de voz locales: al no requerir GPU ni conexión, se puede incrustar en aplicaciones de privacidad estricta donde el audio no debe salir del dispositivo.
-- Investigación en ASR multilingüe: sirve como referencia reproducible para comparar exportaciones (ONNX, ExecuTorch, Core ML) frente a NeMo con desviaciones numéricas documentadas.
+- Transcripción de reuniones y notas de voz en local: el modelo procesa segmentos de hasta 31 s tras cada pausa detectada por el VAD, lo que encaja con el flujo natural de una conversación y permite ejecutar todo en el dispositivo sin enviar audio a la nube.
+- Subtitulado de contenido audiovisual multilingüe: al cubrir 25 idiomas europeos con detección automática, un mismo pipeline puede transcribir vídeos en español, francés, alemán o polaco sin cambiar de modelo.
+- Asistentes de voz y dictado en aplicaciones de escritorio: la exportación Core ML con encoder en float16 ejecuta una ventana de 31 s en 111 ms en un Mac con chip de la serie M, adecuada para dictado interactivo.
+- Aplicaciones móviles y de borde: los paquetes ExecuTorch (encoder de 2,47 GB en float32 CPU, o 1,21 GB en Core ML) permiten integrar ASR en apps sin depender de servidores, con la variante Core ML como opción más ligera en Apple.
+- Servicios de transcripción por lotes en servidor: el encoder q4 ONNX de 434 MB reduce el uso de memoria y el ancho de banda de carga frente al float32 de 2,4 GB, lo que abarata el despliegue en contenedores y permite más instancias por GPU o CPU.
+- Investigación en ASR multilingüe: los exports reproducibles y los scripts de cuantización del repositorio de anira permiten estudiar el impacto de la cuantización a 4 bits en el WER y comparar formatos de despliegue (ONNX, ExecuTorch, Core ML) sobre el mismo checkpoint.
+- Accesibilidad: transcripción en tiempo real de conversaciones para personas con discapacidad auditiva, ejecutada localmente para preservar la privacidad del audio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (WER, MMLU, etc.) en la información disponible. Los únicos datos de rendimiento son de latencia y desviación numérica de las exportaciones:
+Los únicos datos publicados en la información disponible son métricas de fidelidad y latencia de las exportaciones, no benchmarks estándar de ASR (WER sobre LibriSpeech, Common Voice, etc.):
 
-| Formato | Precisión | Encoder por ventana de 31 s (Mac serie M) | Desviación máx. features / encoder / decoder_joint |
-|---|---|---|---|
-| ExecuTorch CPU (XNNPACK) | float32 | 0,9 a 1,8 s | 1,6e-5 / 3,1e-6 / 3,1e-7 |
-| ExecuTorch Core ML | encoder float16, resto float32 | 111 ms | 1,6e-5 / 8,7e-3 / 4,9e-7 |
-| Core ML ML program (macOS 13, iOS 16) | encoder float16, resto float32 | 113 ms | 1,6e-5 / 8,7e-3 / 4,9e-7 |
-| ONNX Runtime (int8) | int8 | no disponible | 1,3e-1 / 9,7e-2 / 1,2e-1 |
+| Métrica | Valor |
+|---|---|
+| WER del encoder q4 frente a float32 | 2,5 % (45 segmentos de prueba) |
+| Segmentos vacíos con encoder q4 | 0 de 45 |
+| Segmentos vacíos con encoder int8 | falla en algunas longitudes (solo tokens en blanco) |
+| Latencia ExecuTorch CPU (XNNPACK), float32, ventana de 31 s | 0,9 a 1,8 s (Mac serie M) |
+| Latencia ExecuTorch Core ML, encoder float16, ventana de 31 s | 111 ms (Mac serie M) |
+| Desviación máxima frente a NeMo (features) | 1,6e-5 |
+| Desviación máxima frente a NeMo (encoder) | 3,1e-6 (CPU) / 8,7e-3 (Core ML) |
+| Desviación máxima frente a NeMo (decoder_joint) | 3,1e-7 (CPU) / 4 (Core ML, dato truncado en la información) |
+
+No se han publicado resultados de benchmarks estándar de ASR (MMLU, HumanEval, GSM8K no aplican; WER por idioma no disponible) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para las exportaciones CPU (ONNX int8, ExecuTorch, Core ML); no se proporcionan requisitos de GPU.
-- GPU recomendadas: no disponible; las exportaciones documentadas son para CPU y Apple Neural Engine vía Core ML.
-- Cabe en hardware de consumo: sí. El encoder ONNX int8 ocupa 652 MB en disco; el encoder Core ML (float16) 1,2 GB; el encoder ExecuTorch CPU (float32) 2,5 GB. La memoria en ejecución no se detalla.
-- Opciones de despliegue: ONNX Runtime (int8), ExecuTorch 1.3.1 (XNNPACK o Core ML), Core ML nativo (macOS 13, iOS 16), runtime de anira (`anira-project/backends` v2.4.0).
-- Latencia: 111-113 ms por ventana de 31 s en Mac serie M con Core ML; 0,9-1,8 s con ExecuTorch CPU. Throughput no disponible.
+- VRAM/RAM para el encoder q4 ONNX: aproximadamente 434 MB de pesos más overhead de activaciones; el decoder_joint int8 añade unos 18 MB y el frontend 140 KB.
+- Encoder float32 ONNX: 2,4 GB de pesos (`encoder-model.onnx.data`), más el grafo de 42 MB.
+- ExecuTorch CPU: encoder de 2,47 GB en float32; ExecuTorch Core ML: encoder de 1,21 GB con encoder en float16.
+- Core ML nativo: encoder de 1,21 GB, decoder_joint de 72,5 MB y preprocessor de 4,8 MB.
+- GPU recomendadas: no se especifican; el modelo está pensado para CPU (XNNPACK) y para el Neural Engine/GPU de Apple vía Core ML. En servidor con GPU no se documenta soporte de CUDA ni de vLLM.
+- Cabe en GPU de consumo: el encoder q4 (434 MB) y el decoder int8 (18 MB) caben holgadamente en cualquier GPU de consumo, aunque la ruta de ejecución documentada es ONNX Runtime en CPU.
+- Opciones de despliegue: ONNX Runtime (versión de referencia 1.32.0 para la cuantización), ExecuTorch 1.3.1 con backends XNNPACK y Core ML, Core ML nativo en Apple, y el motor anira foundation models.
+- Latencia y throughput: 111 ms por ventana de 31 s con Core ML en Mac serie M; 0,9 a 1,8 s con ExecuTorch CPU. No se documenta throughput agregado ni latencia en otras plataformas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Contexto de audio | Licencia | Formatos |
+| Modelo | Parámetros | Idiomas | Contexto/ventana | Licencia | Formatos |
 |---|---|---|---|---|---|
-| anira-project/parakeet-tdt-0.6b-v3 | 0,6 B | 25 europeos | 31 s por ventana | CC BY 4.0 | ONNX int8, ExecuTorch, Core ML |
-| nvidia/parakeet-tdt-0.6b-v3 | 0,6 B | 25 europeos | no disponible en la información | CC BY 4.0 | NeMo (.nemo) |
-| istupakov/parakeet-tdt-0.6b-v3-onnx | 0,6 B | 25 europeos | no disponible en la información | CC BY 4.0 | ONNX int8 |
+| anira-project/parakeet-tdt-0.6b-v3 (esta ficha) | 0,6B | 25 europeos | 31 s por segmento (ExecuTorch/Core ML) | cc-by-4.0 | ONNX q4/int8/float32, ExecuTorch, Core ML |
+| nvidia/parakeet-tdt-0.6b-v3 (modelo base) | 0,6B | 25 europeos | no disponible en esta información | no disponible en esta información | NeMo (.nemo) |
+| Export ONNX de istupakov (referencia del autor) | 0,6B | 25 europeos | según export | no disponible en esta información | ONNX |
+| Whisper large-v3 (referencia de la categoría) | 1,55B | ~99 idiomas | 30 s por ventana | MIT | PyTorch, ONNX, GGML, etc. |
 
-No se dispone de datos de benchmarks para comparar la precisión (WER) frente a alternativas como Whisper large-v3 o Canary; no se incluyen por no estar en la información proporcionada.
+La comparación con Whisper large-v3 se incluye como referencia de categoría; los datos de Whisper no provienen de la información proporcionada y deben verificarse en su model card. No se dispone de comparativas de WER entre estos modelos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Es un modelo exclusivamente ASR: no genera texto libre, no razona, no soporta tool calling ni agentes.
-- Ventana fija de 31 s por segmento; segmentos más largos deben dividirse mediante VAD. El padding con ceros y la máscara de longitudes son parte del contrato de entrada.
-- Solo cubre 25 idiomas europeos; no soporta otras lenguas ni code-switching más allá de la detección automática documentada.
-- El ONNX int8 presenta desviaciones numéricas superiores a las demás exportaciones (hasta 1,3e-1 relativo a NeMo) y puede diferir en puntuación respecto al modelo original.
-- Riesgo de alucinación: no documentado en la información disponible, pero es un riesgo inherente a los modelos ASR en audio con ruido o silencios.
-- Sesgos: no documentados en la información disponible; dependen del dataset de entrenamiento de NVIDIA, no detallado.
-- Licencia CC BY 4.0: permite uso comercial con atribución a NVIDIA (modelo original), a istupakov (exportación ONNX int8) y a anira-project (exportaciones ExecuTorch/Core ML, Apache-2.0 para el código de exportación).
-- Verificar el SHA256 de cada archivo al descargar y fijar una revisión, según recomienda el autor.
-- El modelo base es de NVIDIA; los pesos no han sido modificados en la exportación ONNX, pero las exportaciones ExecuTorch/Core ML introducen cambios numéricos (float16 en el encoder Core ML).
+- El encoder int8 dinámico incluido en el repositorio produce únicamente tokens en blanco para algunas longitudes de audio; el autor lo excluye del catálogo. No debe usarse en producción.
+- La cuantización q4 introduce un 2,5 % de WER adicional frente a float32, medido sobre solo 45 segmentos; la muestra es pequeña y no cubre todos los idiomas ni condiciones acústicas.
+- Las exportaciones ExecuTorch y Core ML están fijadas a una ventana de 31 s; audio más largo debe segmentarse y audio más corto se rellena con ceros, lo que puede afectar a la eficiencia en clips muy breves.
+- El decoder_joint en Core ML muestra una desviación máxima de 4 frente a NeMo en la información disponible (dato truncado), muy superior a la de CPU; conviene validar la calidad de transcripción en esa ruta antes de desplegar.
+- No se documentan sesgos conocidos, tasas de alucinación ni comportamiento en audio con ruido, acentos marcados o habla solapada; deben evaluarse empíricamente.
+- El modelo es exclusivamente ASR: no traduce, no diariza hablantes y no genera timestamps por palabra según la información disponible.
+- La licencia cc-by-4.0 permite uso comercial con atribución; debe conservarse la atribución a NVIDIA (modelo base) y al proyecto anira (exportaciones y cuantización).
+- El repo ocupa 9,4 GB por incluir todos los formatos; en producción conviene descargar solo los archivos necesarios (por ejemplo, el encoder q4, el decoder int8, nemo128 y vocab.txt).
+- El modelo base es de NVIDIA; esta distribución no documenta el dataset de entrenamiento ni los procedimientos de alineación del original, por lo que las garantías de calidad dependen de la model card de NVIDIA.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/anira-project/parakeet-tdt-0.6b-v3
-- Modelo base NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Exportación ONNX de istupakov: https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx
-- Repositorio anira: https://github.com/anira-project/anira
-- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-- Runtime de backends de anira: anira-project/backends v2.4.0 (referenciado en la model card, sin URL directa en la información disponible)
+- Modelo base: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Repositorio del proyecto anira: https://github.com/anira-project/anira
+- Exportaciones y scripts: https://github.com/anira-project/models/tree/main/models/parakeet-tdt/export
+- Script de cuantización: https://github.com/anira-project/models/blob/main/models/parakeet-tdt/export/quantize_encoder.py

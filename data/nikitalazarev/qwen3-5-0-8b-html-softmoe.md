@@ -2,87 +2,89 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-HTML-SoftMoE es un derivado de la familia Qwen3.5 de Alibaba, publicado por el usuario NikitaLazarev. No se trata de un modelo entrenado de forma convencional, sino de una variante obtenida mediante *weight-space steering* sobre el modelo denso base Qwen/Qwen3.5-0.8B: se extrae una dirección de dominio en el espacio de activaciones y se incrusta en las matrices de salida de determinadas capas, sin aplicar gradientes ni fine-tuning. El resultado se presenta como un "experto Soft MoE" especializado en autoría HTML (corpus WHATWG/MDN).
+Qwen3.5-0.8B-HTML-SoftMoE es una variante del modelo denso Qwen/Qwen3.5-0.8B (873 millones de parametros) publicada por el usuario NikitaLazarev, que introduce un experto de dominio especializado en autoría HTML (corpus WHATWG/MDN) sin llevar a cabo ningun entrenamiento adicional. La tecnica empleada es el "weight-space steering": se extrae una direccion de dominio mediante escaneo de activaciones (diferencia de medias de estados ocultos entre prompts del dominio y prompts de contraste) y se incrusta en los pesos mediante un parche de rango uno sobre las matrices de salida de un conjunto seleccionado de capas.
 
-El modelo conserva la arquitectura y el tamaño del base (873.438.784 parámetros reales según los pesos safetensors) y añade un router en espacio de embeddings que decide cuándo usar esta variante frente al modelo original. La propuesta es relevante porque demuestra una vía de especialización de coste muy bajo (sin entrenamiento) y despliegue directo con `transformers`, aunque su alcance es experimental y la documentación pública es mínima.
+El modelo se presenta como un "soft MoE": un router en espacio de embeddings (con margen por coseno) decide si esta variante debe responder en lugar del modelo base cuando la consulta pertenece al dominio HTML. El parche opera en modo `steer` con alpha = 0.2 sobre las capas 15, 16, 17, 18, 20, 21, 22 y 23, y el autor reporta un AUC de 1.0 en la compuerta de escaneo.
 
-La ficha se basa únicamente en la model card del autor y en los metadatos de Hugging Face; no hay datos de benchmarks, licencia ni idiomas declarados, por lo que muchos campos se marcan como no disponibles.
+Es relevante como ejemplo practico de especializacion sin gradientes: permite obtener un comportamiento de experto de dominio sin reentrenar, con un coste de almacenamiento minimo (2.6 GB de repo) y manteniendo la arquitectura y el pipeline del modelo base (image-text-to-text). No obstante, se trata de un piloto end-to-end con muy poca traccion (124 descargas, 0 likes) y sin datos publicos de evaluacion mas alla del AUC del escaneo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3.5) con parche de steering rank-one sobre capas seleccionadas; variante "Soft MoE" con router en espacio de embeddings |
+| Arquitectura | Transformer denso (Qwen3.5) con parche de steering de rango uno; variante "soft MoE" con router en espacio de embeddings |
 | Parametros totales | 873.438.784 |
-| Parametros activos | No aplica (no es un MoE disperso real; el "Soft MoE" es una denominación del autor para el enrutado entre variantes) |
-| Longitud de contexto | No disponible (heredada del base Qwen/Qwen3.5-0.8B; no declarada en la model card) |
-| Tipos de cuantizacion | No disponible (solo se publican pesos safetensors; no se documentan GGUF ni otras cuantizaciones) |
-| Idiomas soportados | No disponible (el dominio de especialización es HTML en inglés) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors |
+| Parametros activos | no disponible (no es un MoE disperso real; el termino "soft MoE" se refiere al enrutado entre variantes) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0 (GGUF, en repositorio hermano); pesos originales en safetensors |
+| Idiomas soportados | no disponible (el dominio del parche es HTML en ingles, segun el autor) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (transformers); GGUF Q8_0 en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B, un transformer denso de unos 873 millones de parámetros. Sobre él se aplica un procedimiento de *weight-space programming* inspirado en Takeyama et al. (MIT CSAIL, 2026): mediante un escaneo de activaciones se calcula la diferencia de medias de hidden states entre prompts del dominio HTML y prompts de contraste, obteniendo una dirección de dominio d̂. Esa dirección se incrusta como un parche de steering de rango uno en las matrices de salida `down_proj`, `o_proj` y `out_proj` de las capas [15, 16, 17, 18, 20, 21, 22, 23], con un factor α = 0,2 y modo `steer`.
+El modelo parte de Qwen/Qwen3.5-0.8B, un transformer denso de 873 millones de parametros con pipeline image-text-to-text. Sobre esa base no se aplica ningun tipo de entrenamiento supervisado, RLHF ni DPO: la especializacion se logra exclusivamente mediante edicion de pesos. El procedimiento, inspirado en Weight-Space Programming (Takeyama et al., MIT CSAIL, 2026) y extendido por el laboratorio Ivanna, consiste en (1) ejecutar un escaneo de activaciones sobre prompts del dominio HTML y prompts de contraste para calcular la direccion de dominio como diferencia de medias de estados ocultos, y (2) aplicar un parche de steering de rango uno sobre las matrices `down_proj`, `o_proj` y `out_proj` de las capas 15, 16, 17, 18, 20, 21, 22 y 23, con intensidad alpha = 0.2.
 
-No hay entrenamiento ni ajuste por gradientes: la modificación es puramente algebraica sobre los pesos. El autor reporta una puerta de validación del escaneo con AUC = 1,0, lo que indica separación perfecta entre prompts del dominio y de contraste en el conjunto de validación empleado. Además, un router basado en embeddings y margen coseno selecciona esta variante frente al modelo base para consultas del tema. La herramienta utilizada es Ivanna Lab, un laboratorio de modelos autoalojado.
+La innovacion tecnica destacable es que el steering queda incrustado en los pesos (no en hooks de inferencia), por lo que funciona en entornos donde no es posible interceptar activaciones en tiempo de ejecucion. El enrutado se resuelve con un router de embeddings y margen por coseno que selecciona esta variante frente al modelo base para consultas del dominio HTML. El autor reporta un AUC de 1.0 en la compuerta del escaneo, lo que indica separabilidad perfecta entre prompts del dominio y de contraste en el conjunto de evaluacion, aunque no se detalla el tamano ni la composicion de dicho conjunto.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada del modelo base Qwen3.5-0.8B.
-- Especialización en autoría HTML: marcado, elementos, atributos y formularios según el dominio WHATWG/MDN.
-- Procesamiento image-text-to-text según el pipeline declarado en Hugging Face (capacidad multimodal heredada del base, no verificada en la model card).
-- Enrutado condicional: un router en espacio de embeddings decide si se usa esta variante o el modelo base según la consulta.
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags).
-- No se documentan tool calling, function calling, agentes, modo thinking ni capacidades multilingües específicas.
+- Generacion de texto y autoría HTML: el parche refuerza la direccion asociada a marcado HTML, elementos, atributos y formularios segun el corpus WHATWG/MDN.
+- Razonamiento y generacion general: hereda las capacidades del modelo base Qwen3.5-0.8B, aunque el parche puede alterar ligeramente el comportamiento fuera del dominio.
+- Procesamiento image-text-to-text: mantiene el pipeline multimodal del modelo base.
+- Enrutado por dominio: el router en espacio de embeddings decide si responde la variante especializada o el modelo base.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; el dominio del parche esta descrito en ingles.
+- Modo thinking, vision o audio especificos: no disponible mas alla del pipeline image-text-to-text heredado.
 
 ## Casos de uso
 
-- Asistencia a desarrolladores web: generación y corrección de fragmentos HTML (formularios, tablas, elementos semánticos) aprovechando el steering hacia el dominio WHATWG/MDN.
-- Documentación técnica: redacción de ejemplos de marcado y explicaciones de atributos HTML coherentes con las especificaciones.
-- Enseñanza de HTML: respuestas guiadas sobre estructura de documentos, accesibilidad y buenas prácticas de autoría.
-- Prototipado de plantillas: generación rápida de esqueletos HTML para maquetación previa a la integración en un framework.
-- Enrutado de consultas en un sistema mayor: usar el router para derivar peticiones de temática HTML a esta variante y el resto al modelo base, reduciendo interferencias de dominio.
-- Investigación en weight-space steering: caso de estudio reproducible para evaluar la eficacia de parches de dirección de dominio sin entrenamiento en modelos pequeños.
-- Experimentos de bajo coste en hardware de consumo: al ser un modelo de menos de mil millones de parámetros, permite probar variantes especializadas en una sola GPU.
+- Generacion de plantillas HTML: el modelo puede producir estructuras de marcado (formularios, tablas, secciones semanticas) alineadas con las convenciones de WHATWG/MDN, aprovechando la direccion de dominio incrustada en los pesos.
+- Asistente de documentacion web: util para redactar fragmentos de referencia sobre elementos y atributos HTML, ya que el parche refuerza el vocabulario y los patrones del corpus de referencia.
+- Correccion y completado de marcado en editores: integrable como modelo de autocompletado en entornos de edicion donde no se dispone de hooks de inferencia, gracias a que el steering vive en los pesos.
+- Prototipado de pipelines de enrutado por dominio: sirve como ejemplo reproducible de router + variante especializada para experimentar con arquitecturas "soft MoE" sin reentrenamiento.
+- Investigacion en edicion de pesos: caso de estudio para comparar tecnicas de weight-space steering frente a fine-tuning clasico en tareas de dominio acotado.
+- Despliegue ligero en CPU o GPU de gama baja: con 873 millones de parametros y una version GGUF Q8_0, puede ejecutarse en entornos con recursos limitados para tareas de generacion HTML de baja latencia.
+- Evaluacion de tecnicas de especializacion sin datos: util para equipos que quieran medir el impacto de parches de rango uno en la calidad de salida dentro y fuera del dominio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El único dato de evaluación es la puerta del escaneo de activaciones (AUC = 1,0), que mide la separabilidad del dominio en el conjunto de validación del autor y no el rendimiento generativo.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de evaluacion reportado por el autor es el AUC de la compuerta de escaneo (AUC = 1.0), que mide la separabilidad de prompts del dominio frente a prompts de contraste, no la calidad generativa del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: en torno a 1,7-2 GB solo para pesos, más overhead de activaciones y caché KV; aproximadamente 3-4 GB en total para contextos moderados.
-- En cuantización de 8 bits: alrededor de 1 GB de pesos; en 4 bits, en torno a 0,5 GB, aunque el autor no publica versiones cuantizadas.
-- GPU recomendadas: cualquier GPU consumer con 6 GB o más (RTX 3060, RTX 4060, RTX 4090) es suficiente; también cabe en GPUs de datacenter (A100, H100) sin problema, aunque están sobredimensionadas para este tamaño.
-- Despliegue: `transformers` es la vía documentada; al ser safetensors estándar, es compatible con vLLM, TGI y llama.cpp/Ollama previa conversión a GGUF (no publicada).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 1,8 GB en FP16/BF16 para los 873 millones de parametros; alrededor de 1 GB en la cuantizacion GGUF Q8_0.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (RTX 3050, RTX 4060, RTX 4090) es suficiente; en entornos de servidor, A100 o H100 no son necesarias pero funcionan.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU dedicada moderna e incluso en iGPU con memoria unificada suficiente.
+- Opciones de despliegue: transformers (libreria declarada), llama.cpp u Ollama mediante el GGUF Q8_0 del repositorio hermano, y servidores compatibles con endpoints (tag `endpoints_compatible`).
+- Latencia y throughput estimados: no disponibles; por el tamano del modelo se espera un throughput alto en GPU consumer, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-0.8B-HTML-SoftMoE | 873 M | No disponible | HTML (steering sin entrenamiento) | No disponible | safetensors |
-| Qwen/Qwen3.5-0.8B (base) | ~0,8 B | No disponible | Generalista | No disponible | safetensors |
-| Qwen2.5-0.5B / 1.5B (generación previa) | 0,5-1,5 B | 32 K (según versión) | Generalista | Apache 2.0 (versiones previas) | safetensors, GGUF |
+| Qwen3.5-0.8B-HTML-SoftMoE | 873 M | no disponible | HTML (parche de pesos, sin entrenamiento) | no disponible | Hugging Face (124 descargas) |
+| Qwen/Qwen3.5-0.8B (base) | 873 M | no disponible | Generalista multimodal | no disponible | Hugging Face (modelo base) |
+| Qwen3.5-0.8B-HTML-SoftMoE-GGUF | 873 M | no disponible | HTML, cuantizado Q8_0 | no disponible | Hugging Face (repositorio hermano) |
 
-La comparación con alternativas de la misma categoría (modelos densos de menos de mil millones de parámetros) es limitada porque no hay benchmarks publicados para esta variante ni datos de licencia. El base Qwen3.5-0.8B es el referente directo; las versiones Qwen2.5 de tamaño similar sirven como orientación de mercado, pero no son equivalentes generacionales.
+No se dispone de informacion sobre otros modelos comparables de la misma categoria (especializacion HTML mediante edicion de pesos) en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental con 0 descargas y 0 likes en el momento de la consulta; no hay validación independiente.
-- El steering de rango uno puede degradar capacidades generales fuera del dominio HTML; el autor no documenta evaluaciones de regresión.
-- Riesgo de alucinación inherente a un modelo de 0,8 B, especialmente en especificaciones HTML poco frecuentes.
-- El AUC = 1,0 corresponde al conjunto de validación del autor y no garantiza generalización.
-- Licencia no declarada: no se puede confirmar el uso comercial; conviene contactar con el autor o consultar la licencia del base Qwen3.5-0.8B.
-- Idiomas no declarados; el dominio de especialización está en inglés, por lo que el rendimiento en castellano no está verificado.
-- Contexto máximo no documentado en la model card; debe consultarse la del modelo base.
-- La denominación "Soft MoE" no implica una arquitectura MoE dispersa: es un enrutado entre variantes de pesos, no expertos entrenados en paralelo.
-- Sin versiones cuantizadas publicadas (GGUF, AWQ, GPTQ), lo que limita el despliegue en entornos de bajos recursos sin conversión manual.
+- Modelo piloto con muy poca validacion externa: 124 descargas y 0 likes en el momento de la consulta; no hay evaluaciones independientes publicadas.
+- El AUC = 1.0 corresponde unicamente a la compuerta de escaneo, no a la calidad de las respuestas generadas; no debe interpretarse como rendimiento generativo.
+- El parche de steering puede degradar el comportamiento fuera del dominio HTML, ya que no hay datos sobre el impacto en tareas generales del modelo base.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; conviene verificar la licencia del modelo base Qwen3.5-0.8B antes de cualquier despliegue en produccion.
+- Idiomas soportados no documentados; el dominio del parche esta descrito en ingles, por lo que el rendimiento en castellano es incierto.
+- Longitud de contexto no documentada; no se puede garantizar el manejo de conversaciones o documentos largos.
+- Riesgo de alucinacion inherente a un modelo de 873 millones de parametros, potencialmente amplificado por la especializacion forzada en HTML.
+- El termino "soft MoE" no implica un MoE disperso real: es un enrutado entre variantes, lo que puede generar confusion en la seleccion de arquitecturas.
+- Al no haber entrenamiento, el modelo no incorpora conocimiento nuevo del dominio; solo reorienta representaciones existentes, lo que limita la profundidad de la especializacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NikitaLazarev/Qwen3.5-0.8B-HTML-SoftMoE
+- Repositorio GGUF Q8_0: https://huggingface.co/NikitaLazarev/Qwen3.5-0.8B-HTML-SoftMoE-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Ivanna Lab (herramienta del autor): https://github.com/wiskeone/ivanna-lab
-- Referencia metodológica citada: Weight-Space Programming (Takeyama et al., MIT CSAIL, 2026); no se proporciona URL directa en la información disponible.
+- Ivanna Lab (herramienta de creacion): https://github.com/wiskeone/ivanna-lab

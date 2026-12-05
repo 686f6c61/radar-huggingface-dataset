@@ -2,101 +2,105 @@
 
 ## Resumen
 
-Dhara reranker es un cross-encoder para reordenamiento (reranking) de pasajes legales, especializado en derecho penal indio. Desarrollado por AravArun, se trata de un ajuste fino de BAAI/bge-reranker-base (278 millones de parametros) entrenado sobre pares pregunta-pasaje extraidos del corpus Dhara, que comprende sentencias penales del Tribunal Supremo de la India y secciones de los codigos penales (BNS, BNSS y BSA, que sustituyeron a IPC, CrPC y Evidence Act el 1 de julio de 2024).
+Dhara reranker es un cross-encoder de 22,7 millones de parámetros especializado en el dominio del derecho penal indio, desarrollado por AravArun. Su función es puntuar la relevancia de un pasaje legal (un fragmento de una sentencia del Tribunal Supremo de India o el texto de una sección de los códigos penales) respecto a una pregunta jurídica formulada en lenguaje natural. Se distribuye bajo licencia Apache 2.0 y forma parte de la herramienta de investigación Dhara, disponible públicamente en dhara.aravarun.in.
 
-El problema que resuelve es muy concreto: las preguntas se formulan con numeros de seccion del nuevo codigo, pero la mayoria de sentencias citan los codigos antiguos, por lo que el modelo debe evaluar la relevancia de un pasaje por su contenido semantico, no por el numero de seccion que cita. Esto lo hace especialmente util en sistemas RAG juridicos donde la terminologia legal cambia con el tiempo.
+El modelo parte de MiniLM-L6 (cross-encoder/ms-marco-MiniLM-L-6-v2) y se destila a partir de bge-reranker-v2-m3, afinado sobre pares pregunta-pasaje extraídos del corpus Dhara. Resuelve un problema concreto: la sustitución, el 1 de julio de 2024, del Código Penal indio (IPC), el Código Procesal Penal (CrPC) y la Ley de Pruebas por el BNS, el BNSS y la BSA. Las preguntas se formulan con la numeración nueva, pero la mayoría de las sentencias citan la antigua, de modo que el modelo debe evaluar el contenido del pasaje y no el número de sección que cita.
 
-El modelo forma parte de la herramienta de investigacion Dhara (disponible en GitHub y con demo publica), donde reordena los 50 pasajes principales resultantes de una fusion de rangos (rank fusion) de BM25, un retriever basado en grafos de citas y busqueda densa y dispersa con bge-m3. Es relevante como ejemplo documentado de reranker especializado en un dominio vertical, con una metodologia de entrenamiento bien explicada (seleccion cuidadosa de negativos duros).
+Su relevancia práctica radica en que ofrece un rendimiento comparable a rerankers de tamaño base (decenas o cientos de millones de parámetros) con un coste de inferencia mucho menor: procesa 50 pasajes en aproximadamente 0,7 segundos sobre la CPU de un portátil, lo que lo hace viable en servidores sin GPU.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder (XLM-RoBERTa) para text-ranking |
-| Parametros totales | 278.044.417 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (max_length usado en inferencia y entrenamiento) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles |
-| Licencia | MIT |
-| Formato de pesos | safetensors |
+| Arquitectura | Cross-encoder basado en BERT (MiniLM-L6), destilado de bge-reranker-v2-m3 |
+| Parámetros totales | 22.713.601 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (max_length configurado) |
+| Tipos de cuantización | No disponible (pesos en safetensors; compatible con cuantización estándar de sentence-transformers) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (librería sentence-transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder basado en bge-reranker-base, que a su vez utiliza XLM-RoBERTa como backbone. A diferencia de los bi-encoders, un cross-encoder procesa pregunta y pasaje conjuntamente en una sola pasada, lo que permite interacciones de atencion mas finas entre ambos textos a costa de mayor coste computacional; por eso se emplea tipicamente como segunda etapa de reranking sobre un conjunto reducido de candidatos.
+Se trata de un cross-encoder de tipo transformer encoder con 6 capas y 22,7 millones de parámetros, derivado de la arquitectura MiniLM-L6. A diferencia de un bi-encoder, procesa conjuntamente la pregunta y el pasaje para producir una puntuación de relevancia, lo que permite capturar interacciones léxicas y semánticas finas entre ambos. El modelo se destila de bge-reranker-v2-m3, un reranker considerablemente mayor.
 
-El entrenamiento se realizo sobre 1.596 preguntas y 9.235 pares (aproximadamente 4,8 negativos por pregunta), generados exclusivamente a partir de sentencias y secciones del split de entrenamiento. Los positivos son pasajes de la sentencia fuente que citan las disposiciones relevantes, o el texto propio de la norma en preguntas sobre estatutos. Los negativos duros proceden del retriever en produccion, con una decision metodologica clave: nunca se usan como negativos pasajes de otras sentencias que citan la misma ley (suelen ser respuestas correctas) ni el equivalente antiguo/nuevo de una norma. Se entreno con binary cross-entropy con positivos ponderados por la ratio de negativos, 2 epocas, learning rate 2e-5, batch efectivo de 16 y 512 tokens. El autor documenta que una primera version con negativos de misma ley y una epoca a 320 tokens rendia peor que el propio retriever; eliminar esos negativos fue la mejora decisiva.
+El proceso de entrenamiento empleó 3.188 preguntas generadas para sentencias y secciones del split de entrenamiento (2.756 con pares utilizables, unos 14.200 pares en total), formuladas del mismo modo que las del benchmark DharaBench para evitar fugas entre splits. Los positivos son pasajes de la sentencia fuente que citan las provisiones detrás de la pregunta, o el texto de la propia provisión en preguntas normativas. Los negativos duros se obtuvieron de los mejores resultados del recuperador en producción que no eran la respuesta, junto con pasajes que citan una sección vecina del mismo código (por ejemplo, homicidio frente a homicidio culposo). El profesor (bge-reranker-v2-m3) se afinó con entropía cruzada binaria durante una época, learning rate 2e-5, batch efectivo 16, 512 tokens y precisión mixta sobre una T4. El estudiante (este modelo) se entrenó para reproducir las puntuaciones del profesor mediante error cuadrático medio sobre sus logits, durante dos épocas, learning rate 5e-5, batch 32 y 512 tokens.
 
 ## Capacidades
 
-- Puntuacion de relevancia pregunta-pasaje (text-ranking) mediante `CrossEncoder.predict()`, con puntuaciones donde un valor mas alto indica mayor relevancia.
-- Reranking de pasajes juridicos: sentencias penales del Tribunal Supremo de la India y secciones de los codigos penales (BNS, BNSS, BSA y sus predecesores IPC, CrPC, Evidence Act).
-- Correspondencia semantica entre numeracion de secciones nueva y antigua: evalua el contenido del pasaje, no el numero de seccion citado.
-- Filtrado de ambito (scope): en Dhara, la puntuacion maxima sobre las secciones recuperadas se usa para rechazar preguntas ajenas al derecho penal; con un umbral ajustado para responder al 95% de las preguntas in-scope, rechaza cerca de la mitad de las fuera de ambito (derecho civil, fiscal, familiar).
-- Integracion con la libreria sentence-transformers y compatibilidad con text-embeddings-inference.
-
-No soporta generacion de texto, tool calling, agentes ni capacidades multimodales: es un modelo discriminativo de ranking.
+- Puntuación de relevancia pregunta-pasaje en el dominio del derecho penal indio (text-ranking).
+- Manejo de la transición de códigos: evalúa el contenido del pasaje aunque cite la numeración antigua (IPC, CrPC, Evidence Act) frente a preguntas formuladas con la nueva (BNS, BNSS, BSA).
+- Discriminación entre secciones vecinas del mismo código mediante negativos duros.
+- Recuperación de precedentes: identificación de la sentencia del Tribunal Supremo que responde a una pregunta jurídica.
+- Filtrado fuera de dominio: la puntuación máxima sobre las secciones recuperadas permite rechazar preguntas ajenas al derecho penal (civil, fiscal, familiar) mediante un umbral ajustado.
+- Integración en pipelines de recuperación híbrida (fusión de rangos de BM25, grafo de citas y búsqueda densa/dispersa bge-m3).
+- Ejecución en CPU, apta para entornos sin GPU.
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento; es un componente de ranking, no un modelo generativo.
 
 ## Casos de uso
 
-- Reranking en sistemas RAG juridicos sobre derecho penal indio: como segunda etapa tras BM25, busqueda densa o fusion de rangos, reordena los candidatos (en Dhara, los 50 primeros) para mejorar la precision del contexto entregado al LLM.
-- Busqueda de jurisprudencia con codigos actualizados: permite formular consultas con secciones del BNS/BNSS/BSA y encontrar sentencias que citan las normas antiguas equivalentes (IPC, CrPC, Evidence Act).
-- Investigacion academica en NLP juridico: el dataset, el benchmark DharaBench y la metodologia de negativos duros documentados sirven de referencia para entrenar rerankers de dominio vertical.
-- Filtrado de consultas fuera de dominio en asistentes legales: la puntuacion del cross-encoder puede actuar como clasificador de ambito para rechazar preguntas no penales antes de generar respuesta.
-- Analisis de corpus de sentencias: puntuacion automatica de la relevancia de pasajes de sentencias respecto a cuestiones juridicas concretas, util para revision de literatura o preparacion de casos.
-- Construccion de pipelines de recuperacion hibrida: se integra facilmente con sentence-transformers junto a retrievers densos (bge-m3), dispersos y de grafos de citas.
+- Búsqueda de precedentes en derecho penal indio: dado un caso concreto, el modelo reordena los 50 pasajes recuperados por la fusión de rangos para situar arriba la sentencia del Tribunal Supremo que lo responde, incluso si esta cita la numeración antigua del código.
+- Herramientas de investigación jurídica para abogados y estudiantes: integrado en un asistente tipo Dhara, permite consultar jurisprudencia penal con preguntas en lenguaje natural y obtener referencias relevantes con baja latencia en CPU.
+- Filtrado de candidatos en pipelines RAG legales: actúa como segunda etapa de reranking tras un recuperador denso o léxico, mejorando la precisión del contexto que se pasa a un LLM generador.
+- Asistencia a la transición normativa: ayuda a localizar sentencias bajo el IPC que siguen siendo relevantes para preguntas formuladas con secciones del BNS, gracias a su evaluación por contenido y no por número de sección.
+- Despliegue en servidores modestos: al ejecutarse en CPU en torno a 0,7 segundos para 50 pasajes, es adecuado para servicios con presupuesto de infraestructura limitado o entornos on-premise.
+- Moderación de alcance en asistentes legales: usando el umbral calibrado sobre la puntuación máxima, el sistema puede declinar preguntas de derecho civil, fiscal o familiar y derivarlas a otro recurso.
+- Evaluación y anotación de corpus jurídicos: puntuar pares pregunta-pasaje para priorizar revisiones humanas en la construcción de datasets de derecho penal.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en DharaBench (split de test: 150 preguntas formuladas con numeros del nuevo codigo cuya respuesta es una sentencia que cita solo el codigo antiguo). Metrica: Recall@10 de la sentencia correcta.
+DharaBench, 450 preguntas de precedentes por split, cada una respondida por una sentencia conocida del Tribunal Supremo; métrica: sentencia correcta en el top 10 tras reordenar el top 50 de la fusión de rangos.
 
-| Setup | Recall@10 |
-|---|---|
-| BM25, pregunta tal cual | 0,27 |
-| Denso solo (bge-m3) | 0,31 |
-| BM25 + grafo de citas + bge-m3, rank fusion (grafo x2) | 0,38 |
-| Reranker LLM sobre la fusion | 0,37 |
-| Primera version fine-tuned sobre la fusion | 0,36 |
-| Este modelo sobre la fusion | 0,43 |
+| Configuración | Dev | Test |
+|---|---|---|
+| Fusión de rangos, sin reranker | 0,37 | 0,36 |
+| bge-reranker-base, sin ajuste | 0,41 | No disponible |
+| bge-reranker-v2-m3, sin ajuste | 0,47 | No disponible |
+| bge-reranker-base, ajustado | 0,38 | 0,42 |
+| bge-reranker-v2-m3, ajustado (el profesor) | 0,38 | 0,41 |
+| Reranker basado en LLM | 0,40 | 0,40 |
+| Este modelo | 0,40 | 0,45 |
+| Este modelo, orden fusionado con el de recuperación (como se sirve) | 0,43 | 0,44 |
 
-En el split de desarrollo alcanza 0,49 frente a 0,47 de la fusion ponderada. Con 150 preguntas por split, las cifras tienen un ruido aproximado de ±0,04. El autor senala que rinde mejor desde la fusion simple que desde la ponderada con grafo de citas, y que no mejora el ranking de estatutos.
+Con 450 preguntas, cada cifra conlleva un ruido aproximado de ±0,023. En dev, el modelo empata con los rerankers de tamaño base y queda por detrás de bge-reranker-v2-m3 sin ajuste, que es 25 veces mayor y demasiado lento para un servidor en CPU. Se eligió sobre dev por igualar en precisión a los modelos de tamaño base con una quinta parte de su coste; el test se evaluó a posteriori.
+
+En 40 preguntas formuladas como las haría un usuario (mayoritariamente sin número de sección y respondidas por sentencias emblemáticas ausentes del entrenamiento), la configuración servida de Dhara sitúa la sentencia emblemática en el top 10 en 33 casos (0,83), frente a 26 del orden de este modelo por sí solo y 27 de la búsqueda densa sola.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 278 millones de parametros en fp32, alrededor de 1,1 GB de pesos (tamano del repo); en fp16, aproximadamente 0,6 GB. Cualquier GPU moderna con 4 GB de VRAM o mas es suficiente; tambien funciona en CPU para lotes pequenos.
-- GPU recomendadas: no requiere GPU dedicada; una RTX 3060/4060 o superior sobra ampliamente. Para reranking de alto throughput (miles de pares por segundo), GPUs tipo A10G, A100 o T4 en servicion.
-- Cabe con holgura en GPUs de consumo; incluso es viable su ejecucion en portatiles y CPU gracias a su tamano contenido.
-- Opciones de despliegue: sentence-transformers (CrossEncoder), text-embeddings-inference (TEI, marcado como compatible), y de forma indirecta cualquier stack que sirva cross-encoders (por ejemplo, integrandolo en LangChain, LlamaIndex o pipelines RAG propios). No hay evidencia de soporte directo en llama.cpp u Ollama al no ser un LLM generativo.
-- Latencia y throughput estimados: no disponible. Como referencia general, un cross-encoder de 278M procesa del orden de decenas a cientos de pares por segundo en GPU de consumo con 512 tokens por par.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (22,7 millones de parámetros); en la práctica funciona en CPU sin GPU.
+- GPU recomendadas: no requiere GPU; puede ejecutarse en cualquier GPU consumer (RTX 3060, RTX 4090) si se desea mayor throughput.
+- Cabe holgadamente en cualquier GPU consumer e incluso en dispositivos de gama baja.
+- Opciones de despliegue: sentence-transformers (CrossEncoder), Text Embeddings Inference (TEI), endpoints compatibles indicados en los tags del repositorio.
+- Latencia y throughput: aproximadamente 0,7 segundos para reordenar 50 pasajes sobre la CPU de un portátil, según la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia |
-|---|---|---|---|---|
-| AravArun/dhara-reranker | 278M | 512 tokens | Derecho penal indio (fine-tune de bge-reranker-base) | MIT |
-| BAAI/bge-reranker-base (base) | 278M | 512 tokens | Generalista, multilingue | Apache 2.0 |
-| BAAI/bge-reranker-large | 560M | 512 tokens | Generalista, multilingue | Apache 2.0 |
-| jinaai/jina-reranker-v2-base-multilingual | 278M | 8.192 tokens | Generalista, multilingue | CC-BY-NC 4.0 |
-
-Frente a su modelo base, dhara-reranker ofrece la misma arquitectura y tamano pero con rendimiento superior en su dominio (0,43 frente a 0,38 de Recall@10 en DharaBench con el mismo retriever, segun los datos publicados). Frente a bge-reranker-large, es la mitad de grande y, por tanto, mas barato de servir, aunque no hay comparativa directa publicada. Frente a jina-reranker-v2, pierde en longitud de contexto y multilingüidad, y la licencia de este ultimo restringe el uso comercial.
+| Modelo | Parámetros | Contexto | Licencia | Rendimiento (DharaBench dev) | Disponibilidad |
+|---|---|---|---|---|---|
+| Dhara reranker (este modelo) | 22,7 M | 512 tokens | Apache 2.0 | 0,40 (0,43 fusionado) | Hugging Face |
+| bge-reranker-base | No disponible | No disponible | No disponible | 0,41 sin ajuste; 0,38 ajustado | Hugging Face |
+| bge-reranker-v2-m3 | No disponible (unas 25 veces mayor) | No disponible | No disponible | 0,47 sin ajuste; 0,38 ajustado | Hugging Face |
+| cross-encoder/ms-marco-MiniLM-L6-v2 (base) | 22,7 M | 512 tokens | Apache 2.0 | No evaluado en DharaBench | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: entrenado solo con sentencias penales del Tribunal Supremo de la India y los seis codigos penales. Otros tribunales y otras areas del derecho quedan fuera de su ambito y su rendimiento en ellos no esta evaluado.
-- Solo ingles: no hay soporte para otras lenguas, incluidas las lenguas oficiales de la India.
-- Las preguntas de entrenamiento se generaron a partir de headnotes, por lo que son mas limpias y estructuradas que las consultas reales de usuarios; el rendimiento con consultas informales podria degradarse.
-- No mejora el ranking de estatutos (secciones de ley), solo el de jurisprudencia, segun los datos de evaluacion.
-- Margen de error alto en la evaluacion: 150 preguntas por split implican un ruido de aproximadamente ±0,04 en Recall@10.
-- Riesgo de alucinacion: no aplicable directamente al no ser generativo, pero las puntuaciones de relevancia no garantizan correccion juridica.
-- Uso en produccion: el autor lo define explicitamente como ayuda de investigacion, no como asesoramiento legal; no debe usarse para tomar decisiones juridicas reales.
-- Licencia MIT: sin restricciones para uso comercial, aunque los datos de entrenamiento proceden de un corpus especifico cuya procedencia conviene revisar en usos sensibles.
-- Adopcion muy temprana: 26 descargas y 1 like en Hugging Face, sin comunidad de revision externa; conviene validar en el propio caso de uso antes de producir.
+- Entrenado únicamente con sentencias penales del Tribunal Supremo de India y los seis códigos penales; otros tribunales y áreas del derecho quedan fuera de su dominio.
+- Solo inglés; no soporta consultas en otros idiomas.
+- Las preguntas de entrenamiento se generaron a partir de sumarios (headnotes), por lo que son más limpias que las consultas reales de los usuarios.
+- Es una ayuda de ranking para investigación, no asesoramiento jurídico; no debe usarse como fuente de decisiones legales.
+- Riesgo de alucinación no aplica en sentido generativo (no produce texto), pero puede ordenar mal pasajes ambiguos o de secciones vecinas del código.
+- El filtrado fuera de dominio solo rechaza 9 de 20 preguntas ajenas (civil, fiscal, familiar) con un umbral calibrado para responder el 95 % de las consultas dentro de alcance.
+- Las cifras de benchmark conllevan un ruido de ±0,023 con 450 preguntas por split.
+- Licencia Apache 2.0 permite uso comercial, pero la precisión en dominios distintos al penal indio no está garantizada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AravArun/dhara-reranker
-- Dataset de entrenamiento (Dhara corpus): https://huggingface.co/datasets/AravArun/dhara-indian-criminal-law
-- Modelo base: https://huggingface.co/BAAI/bge-reranker-base
-- Repositorio de la herramienta Dhara: https://github.com/Arav-Arun/Dhara
-- Demo en linea: https://dhara.aravarun.in
-- Tablas completas de evaluacion: https://github.com/Arav-Arun/Dhara/tree/main/eval/results
+- Dataset Dhara: https://huggingface.co/datasets/AravArun/dhara-indian-criminal-law
+- Repositorio del proyecto Dhara: https://github.com/Arav-Arun/Dhara
+- Resultados de evaluación: https://github.com/Arav-Arun/Dhara/tree/main/eval/results
+- Demo en producción: https://dhara.aravarun.in
+- Modelo base: https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-6-v2
+- Modelo profesor: https://huggingface.co/BAAI/bge-reranker-v2-m3

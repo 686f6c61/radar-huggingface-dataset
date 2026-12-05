@@ -5,7 +5,7 @@
   "author": "iaac-maai",
   "url": "https://huggingface.co/iaac-maai/group3-day2-mumbairental",
   "created_at": "2026-10-26T20:48:51.000Z",
-  "updated_at": "2026-10-29T14:41:08.000Z",
+  "updated_at": "2026-12-03T13:42:26.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "tabular-regression",
@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "iaac-maai/2627-t1-aim1-g03-mumbai-rent-regressor",
+  "renamed_at": "2026-12-05T08:25:23.999Z",
   "benchmarks": [],
   "sources": []
 }

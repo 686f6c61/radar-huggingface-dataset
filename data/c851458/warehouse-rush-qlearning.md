@@ -2,99 +2,91 @@
 
 ## Resumen
 
-Warehouse Rush · Q-learning es un agente de aprendizaje por refuerzo que resuelve una tarea de logística de almacén en el entorno `WarehouseRush-v1` (Gymnasium). Lo publica el usuario c851458 en Hugging Face y no es una red neuronal: es una tabla Q tabular de tipo `float32` con forma `[11, 15, 5, 2, 3, 40, 7]`, es decir, un array NumPy de 1.386.000 entradas que indexa cada combinación de observación discreta (posición del robot, nivel de batería, paquete transportado, tipo del paquete y objetivo) con las siete acciones posibles. El modelo entrenado se distribuye como un único fichero `q_table.npy` de tamaño despreciable (el repositorio ocupa 0,0 GB).
+Warehouse Rush · Q-learning es un agente de aprendizaje por refuerzo tabular que controla un robot de bodega en el entorno `WarehouseRush-v1`, desarrollado sobre Gymnasium. No es un modelo de lenguaje ni una red neuronal: se trata de una tabla Q de tipo `float32` con forma `[11, 15, 5, 2, 3, 40, 7]` que indexa la observación del entorno (posición, nivel de batería, estado de carga, tipo de paquete y objetivo) contra siete acciones discretas (movimiento en cuatro direcciones, recoger, entregar y cargar).
 
-El problema que aborda es el control de un robot de bodega que debe recoger tres paquetes de las estanterías y entregarlos en orden en la zona de su color, gestionando paquetes normales, pesados (consumen el doble de batería) y frágiles (se rompen al chocar), además de recargar en la estación de carga. Es relevante como referencia reproducible de Q-learning clásico aplicado a un entorno Gymnasium con estado discreto, útil para comparar con aproximaciones basadas en redes (DQN, PPO) sobre el mismo entorno y para validar pipelines de RL tabular.
+El problema que resuelve es la logística interna de un almacén simulado: cada episodio es un pedido de tres paquetes que el robot debe recoger de las estanterías y entregar en orden en la zona de su color, gestionando paquetes normales, pesados (consumen el doble de batería) y frágiles (se rompen con los choques), además de recargar en la estación de carga cuando sea necesario.
 
-La evaluación declarada por el autor sobre 500 pedidos no vistos en entrenamiento arroja una tasa de éxito del 98,6 % (2,980 paquetes entregados por pedido), 68,066 pasos por pedido, recompensa media de 62,592, 0,168 rescates por batería agotada, 0,000 paquetes frágiles rotos, 0,174 cargas de batería y 0,014 choques.
+Su relevancia es acotada y muy específica: sirve como referencia reproducible de un agente Q-learning tabular bien entrenado (40.000 episodios) sobre un entorno concreto, con una tasa de éxito declarada del 98,6 % sobre 500 pedidos de evaluación no vistos durante el entrenamiento. No tiene aplicación fuera de `WarehouseRush-v1` ni capacidades de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Q-learning tabular (tabla Q discreta, sin red neuronal) |
-| Parametros totales | 1.386.000 entradas en la tabla Q (forma `[11, 15, 5, 2, 3, 40, 7]`, `float32`) |
+| Arquitectura | Q-learning tabular (tabla Q, sin red neuronal) |
+| Parametros totales | 11 × 15 × 5 × 2 × 3 × 40 × 7 celdas (tabla Q discreta) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (el estado es una observación discreta de 6 componentes) |
-| Tipos de cuantizacion | no aplica; pesos en `float32` |
-| Idiomas soportados | no disponible (el agente no procesa lenguaje) |
+| Longitud de contexto | no disponible (no aplica; observación discreta del entorno) |
+| Tipos de cuantizacion | no disponible (pesos en `float32` sin cuantización) |
+| Idiomas soportados | no disponible (no procesa lenguaje) |
 | Licencia | no disponible |
 | Formato de pesos | `q_table.npy` (NumPy, `float32`) |
 
 ## Arquitectura y entrenamiento
 
-El agente es una tabla Q tabular indexada por la tupla de observación `[fila, columna, nivel de batería, lleva paquete, tipo del paquete que lleva, objetivo]` y por la acción (0 arriba, 1 abajo, 2 izquierda, 3 derecha, 4 recoger, 5 entregar, 6 cargar). La política en inferencia es codiciosa pura: `argmax` sobre la fila Q correspondiente al estado. No hay función de aproximación, red neuronal, atención ni decodificación especulativa; toda la capacidad del agente reside en la cobertura y calidad de la tabla.
+La "arquitectura" es una tabla Q clásica de Q-learning tabular, sin aproximación funcional. La tabla tiene forma `[11, 15, 5, 2, 3, 40, 7]`, indexada por la observación `[fila, columna, nivel de batería, lleva paquete, tipo del paquete que lleva, objetivo]` y por la acción (0 arriba, 1 abajo, 2 izquierda, 3 derecha, 4 recoger, 5 entregar, 6 cargar). La política en inferencia es greedy puro: `argmax` sobre la fila de la tabla correspondiente a la observación.
 
-El entrenamiento consistió en 40.000 episodios con tasa de aprendizaje α = 0,1, factor de descuento γ = 0,99 y una exploración ε-greedy que decae hasta un mínimo de 0,05, alcanzado al 70 % del entrenamiento. La batería máxima es de 100 unidades y el límite es de 400 pasos por pedido. El autor documenta el run de MLflow `5cb6f867b34b4a57bce0d49436c42f07` y el commit de git `faa34d6` del pipeline, lo que facilita la reproducibilidad.
+El entrenamiento se realizó durante 40.000 episodios con tasa de aprendizaje α = 0,1, factor de descuento γ = 0,99 y un ε mínimo de 0,05 alcanzado al 70 % del entrenamiento. El entorno tiene batería máxima de 100 y un límite de 400 pasos por pedido. El autor referencia un run de MLflow (`5cb6f867b34b4a57bce0d49436c42f07`) y un commit de git (`faa34d6`) como trazabilidad del pipeline.
 
 ## Capacidades
 
-- Control de política en el entorno `WarehouseRush-v1`: selección de acción entre siete posibles (movimiento, recogida, entrega y carga).
-- Planificación implícita de rutas cortas en una rejilla de 11 × 15 con objetivos de color.
-- Gestión de recursos: recarga en la estación de carga cuando la batería lo requiere.
-- Manejo de tipos de paquete: normales, pesados (doble consumo de batería) y frágiles (evita choques para no romperlos).
-- Ejecución de pedidos de tres paquetes con entrega en orden.
-- Inferencia determinista y de coste O(1) por paso (una indexación de array y un `argmax`).
-- No soporta tool calling, function calling, agentes multi-paso fuera del entorno, ni capacidades multilingües, de visión o de audio.
+- Control de un robot de bodega en el entorno `WarehouseRush-v1` (Gymnasium).
+- Recogida y entrega ordenada de paquetes de tres tipos: normales, pesados y frágiles.
+- Gestión de batería: planificación de recargas en la estación de carga.
+- Evitación de choques (los paquetes frágiles se rompen al colisionar).
+- Política determinista greedy (`argmax` sobre la tabla Q).
+- No soporta tool calling, agentes multi-paso genéricos, ni capacidades multilingües.
+- No dispone de modo de razonamiento, visión ni audio.
 
 ## Casos de uso
 
-- Control de referencia en bodega simulada: usar la tabla como política base en `WarehouseRush-v1` para generar trayectorias de demostración y comparar contra agentes neuronales (DQN, PPO) en el mismo entorno.
-- Baseline de evaluación en investigación en RL: servir de suelo de rendimiento (98,6 % de pedidos completos) frente al que medir la muestra-eficiencia de métodos con aproximación de función.
-- Docencia de Q-learning tabular: el fichero `q_table.npy` y los hiperparámetros documentados permiten reproducir el experimento completo en un portátil sin GPU.
-- Pruebas de integración de pipelines de RL: el run de MLflow y el commit de git permiten validar sistemas de tracking y versionado de experimentos con un artefacto pequeño y determinista.
-- Simulación de logística para análisis operativo: medir métricas derivadas (pasos por pedido, cargas de batería, choques) para estudiar políticas de recarga y gestión de paquetes frágiles antes de trasladar el diseño a un simulador mayor.
-- Demo 3D interactiva: ejecutar `./train3d.py --demo-only --modelo hf:c851458/warehouse-rush-qlearning` para visualizar la política en un visor tridimensional, útil en presentaciones y validación cualitativa.
-- Verificación de robustez ante condiciones no vistas: al ser tabular, permite inspeccionar directamente qué estados tienen valores Q poco entrenados y detectar zonas de riesgo antes de desplegar el agente en variantes del entorno.
+- Simulación y docencia de Q-learning tabular: el agente sirve como ejemplo reproducible y funcional de un pipeline completo de RL clásico, útil para comparar contra variantes con aproximación funcional (DQN, etc.).
+- Baseline en investigación de entornos logísticos: puede usarse como referencia de rendimiento (98,6 % de pedidos completos) frente a nuevos algoritmos sobre `WarehouseRush-v1`.
+- Validación de entornos Gymnasium: sirve para comprobar que un entorno de bodega recién implementado o modificado se comporta de forma coherente con un agente conocido.
+- Demostraciones visuales en 3D: mediante `./train3d.py --demo-only --modelo hf:c851458/warehouse-rush-qlearning` se puede reproducir el comportamiento del agente en una visualización tridimensional.
+- Pruebas de integración de pipelines de RL: el run de MLflow y el commit de git permiten auditar la reproducibilidad del entrenamiento en un flujo MLOps.
+- Estudio del efecto de la exploración: al estar documentados α, γ y el decaimiento de ε, permite analizar empíricamente cómo afectan estos hiperparámetros a la tasa de éxito en tareas de planificación con recursos limitados (batería).
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente), sobre 500 pedidos de evaluación no usados en entrenamiento:
+Datos declarados por el autor en la model card (no verificados por un tercero), evaluados sin exploración sobre 500 pedidos no usados en entrenamiento:
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| Pedidos completos (tasa de exito) | 98,6 % |
+| Pedidos completos | 98,6 % |
 | Paquetes entregados por pedido | 2,980 |
 | Pasos por pedido | 68,066 |
 | Recompensa media | 62,592 |
-| Rescates por bateria agotada | 0,168 |
-| Paquetes fragiles rotos | 0,000 |
-| Cargas de bateria | 0,174 |
+| Rescates por batería agotada | 0,168 |
+| Paquetes frágiles rotos | 0,000 |
+| Cargas de batería | 0,174 |
 | Choques | 0,014 |
-
-No se han publicado resultados comparativos con otros agentes sobre `WarehouseRush-v1` en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; la tabla Q ocupa aproximadamente 5,5 MB en `float32` (1.386.000 × 4 bytes) y cabe en memoria RAM de cualquier equipo.
-- GPU recomendadas: ninguna; la inferencia es una indexación de array y un `argmax` en CPU.
-- Cabe en cualquier GPU consumer y en CPU de gama baja; no hay requisito de aceleración.
-- Despliegue: carga directa con NumPy y `huggingface_hub` (`hf_hub_download` + `np.load`). No aplica a vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles de forma medida; por la naturaleza de la operación (una indexación y un `argmax` sobre 7 valores) la latencia por paso es del orden de microsegundos en CPU, muy por debajo del coste de la simulación del entorno.
+- VRAM: no aplica; la inferencia es una consulta `argmax` sobre un array NumPy en CPU.
+- GPU: no se requiere GPU; cualquier CPU moderna es suficiente.
+- Cabe en cualquier equipo: la tabla Q es de tamaño reducido (forma `[11, 15, 5, 2, 3, 40, 7]` en `float32`, del orden de cientos de KB).
+- Despliegue: carga directa con `numpy` y `huggingface_hub` (`hf_hub_download`), sin necesidad de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; por la naturaleza de la operación (una indexación y un `argmax`), la latencia es despreciable frente a la simulación del entorno.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre otros agentes publicados para `WarehouseRush-v1` ni sobre alternativas tabulares comparables en la información proporcionada. Como referencia conceptual de la misma categoría (control en entornos Gymnasium discretos) cabría considerar agentes DQN o PPO, pero no se dispone de sus parámetros, contexto, rendimiento ni licencia para esta tarea concreta, por lo que la comparación cuantitativa se marca como no disponible.
-
-| Modelo | Parametros | Contexto | Rendimiento en WarehouseRush-v1 | Licencia |
-|---|---|---|---|---|
-| warehouse-rush-qlearning | 1.386.000 entradas Q | no aplica | 98,6 % pedidos completos (autor) | no disponible |
-| Alternativas DQN/PPO | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se han proporcionado datos de otros agentes entrenados sobre `WarehouseRush-v1` ni sobre entornos comparables que permitan una comparación rigurosa de parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- La política es tabular y específica del entorno `WarehouseRush-v1`; no generaliza a otros mapas, tamaños de rejilla u observaciones continuas sin reentrenar.
-- El estado está discretizado (11 × 15 posiciones, 5 niveles de batería, 2 estados de carga, 3 tipos de paquete, 40 objetivos); cambios en la definición del entorno invalidan la tabla.
-- Los resultados (98,6 % de éxito) son declarados por el autor y no han sido verificados de forma independiente.
-- La licencia no está disponible, por lo que el uso comercial queda sin marco legal explícito hasta consultar al autor.
-- No hay información sobre sesgos, alucinación ni comportamiento fuera de distribución más allá de las métricas de evaluación publicadas.
-- El agente no procesa lenguaje ni modalidades distintas de la observación del entorno; no es adecuado para tareas de NLP, visión o diálogo.
-- El 1,4 % de pedidos no completados y los 0,168 rescates por batería agotada indican que persisten fallos de política en estados poco visitados; conviene auditar la cobertura de la tabla antes de usar el agente como referencia de producción.
-- El repositorio ocupa 0,0 GB y contiene únicamente la tabla Q; no se distribuyen el código de entrenamiento ni el entorno, que deben obtenerse del proyecto del autor.
+- La licencia no está declarada, por lo que no se puede confirmar el uso comercial ni la redistribución.
+- El agente está acoplado al entorno `WarehouseRush-v1`: la tabla Q solo es válida para esa definición exacta de observación y acciones.
+- La política es una tabla discreta; no generaliza a variaciones del entorno (nuevos tamaños de rejilla, tipos de paquete o niveles de batería) sin reentrenar.
+- La tasa de éxito del 98,6 % es un dato declarado por el autor y marcado como no verificado (`verified: false`).
+- No procesa lenguaje, por lo que no aplican consideraciones de sesgo lingüístico ni de alucinación textual; el riesgo de comportamiento erróneo se limita a decisiones subóptimas en el entorno.
+- El repositorio tiene un tamaño de 0,0 GB declarado, coherente con un único archivo `q_table.npy`, lo que descarta artefactos adicionales de entrenamiento.
+- Para producción en un almacén real sería necesario validar el agente en simulaciones con mayor fidelidad física y ruido, ya que el entorno actual es determinista en su definición.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/c851458/warehouse-rush-qlearning
-- Run de MLflow documentado en la model card: `5cb6f867b34b4a57bce0d49436c42f07`
-- Commit de git documentado en la model card: `faa34d6`
-- No se han encontrado en la búsqueda web papers, blogs, repositorios ni demos adicionales.
+- Entorno Gymnasium `WarehouseRush-v1`: no disponible (no se proporciona enlace)
+- Repositorio del proyecto (`train3d.py`): no disponible (no se proporciona enlace)
+- Run de MLflow `5cb6f867b34b4a57bce0d49436c42f07`: no disponible (identificador sin URL)
+- Commit de git `faa34d6`: no disponible (identificador sin URL)

@@ -2,97 +2,97 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next es un modelo experimental de lenguaje y visión desarrollado por el equipo Qwen (Alibaba). Se presenta como el primer lanzamiento open-weight de la arquitectura que sustentará la futura familia Qwen4, y combina atención híbrida, Mixture-of-Experts (MoE) y un esquema novedoso de embeddings por n-gramas. El checkpoint aquí descrito es una cuantización FP8 del modelo base, publicada por el usuario foxAIengineer bajo el identificador `Qwen3.8-Flash-Next-125b-colibri-i4-gs64`.
+Qwen3.8-Flash-Next-125b-colibri-i4-gs64 es una conversión del modelo Qwen/Qwen3.8-Flash-Next (125B parámetros totales, 6B activos por token) al runtime Colibri, publicada por el usuario foxAIengineer. La conversión cuantiza los expertos enrutados de las 48 capas de texto a int4 con tamaño de grupo 64, mientras que el resto de pesos (capas densas, torre de visión y cabeza MTP) se mantienen en el snapshot original en BF16 y FP8 (E4M3). El objetivo es hacer viable la inferencia de un MoE de gran tamaño en hardware de consumo mediante una caché de expertos en RAM y lectura desde disco.
 
-El modelo declara 125.000 millones de parámetros con solo 6.000 millones activos por token, a los que se suman 51.000 millones de parámetros en embeddings n-grama y 4.000 millones en una cabeza MTP (multi-token prediction). El repositorio de safetensors reporta 179.999.981.459 parámetros totales, coherente con la suma de lenguaje, n-gramas y MTP. La longitud de contexto nativa es de 262.144 tokens, extensible hasta 1.000.000.
+El modelo base emplea una arquitectura híbrida: Gated DeltaNet combinada con Qwen Sparse Attention (QSA) en una de cada cuatro capas (12 en total), mezcla de expertos, flujos residuales con compuerta, cabeza MTP y torre de visión. El contexto nativo es de 262.144 tokens. La relevancia de esta ficha radica en que demuestra un patrón de despliegue poco habitual: cuantización selectiva de expertos y gestión de caché por capas para reducir los requisitos de VRAM.
 
-Su relevancia actual radica en la propuesta arquitectónica: sustituye la atención dispersa a nivel de token por Qwen Sparse Attention (QSA) a nivel de micro-bloque, reduce la latencia en contextos largos y emplea Gated Residual para estabilizar el entrenamiento en profundidad. Es, por tanto, un modelo orientado a cargas agénticas y de contexto masivo, no tanto a inferencia de bajo coste en hardware de consumo.
+El repositorio ocupa unos 254 GB y el autor lo marca explícitamente como "smoke-tested only": el modelo carga y responde en conversaciones cortas, pero no se ha comparado la calidad con el modelo fuente ni se ha ejecutado ningún benchmark. Los pesos int4 viven en la carpeta `experts-int4g64/`, fuera de los archivos safetensors, por lo que la librería de Hugging Face solo lista tensores BF16, F8_E4M3 e I64.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Causal LM con encoder de visión; híbrido Gated DeltaNet + Qwen Sparse Attention (QSA) con MoE y Gated Residual |
-| Parametros totales | 179.999.981.459 (125B LM + 51B n-gram embedding + 4B MTP) |
-| Parametros activos | 6B (10 expertos enrutados + 1 compartido de 512) |
-| Longitud de contexto | 262.144 nativo; extensible a 1.000.000 |
-| Tipos de cuantizacion | FP8 fine-grained con block size 128 (este checkpoint); se desconoce si el autor publica otras |
+| Arquitectura | Transformer híbrido MoE con Gated DeltaNet + Qwen Sparse Attention (QSA), flujos residuales con compuerta, cabeza MTP y torre de visión |
+| Parametros totales | 179.999.981.459 (según safetensors); 125B anunciados en la model card |
+| Parametros activos | 6B por token (el modelo fuente suma además 51B de n-gram embedding y una cabeza MTP de 4B) |
+| Longitud de contexto | 262.144 tokens (`max_position_embeddings`) |
+| Tipos de cuantizacion | Expertos enrutados en int4 con grupo 64; capas densas, torre de visión y cabeza MTP en BF16 y FP8 (E4M3) |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | safetensors (transformers) |
+| Licencia | other (ver LICENSE del repo y licencia del modelo fuente) |
+| Formato de pesos | safetensors (131 shards) + carpeta `experts-int4g64/` con expertos int4 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer causal híbrido con encoder de visión. El layout oculto se organiza en 12 bloques, cada uno compuesto por 3 subcapas de Gated DeltaNet seguidas de 1 subcapa de Qwen Sparse Attention, todas ellas intercaladas con capas MoE. La dimensión oculta es 2560, con 48 capas y un vocabulario de 248.320 tokens (padded). Gated DeltaNet emplea 48 cabezas de atención lineal para V y 16 para QK, con dimensión de cabeza 128. QSA usa 24 cabezas de query y 2 de KV con dimensión 256, RoPE de 64 dimensiones y un indexador MQA (4 cabezas de query, 1 de clave compartida, dimensión 128) con un presupuesto de 512 bloques o 2048 tokens.
+El modelo base es un MoE de 48 capas que alterna Gated DeltaNet con capas de Qwen Sparse Attention: una capa QSA cada cuatro, 12 en total. Incorpora mezcla de expertos, flujos residuales con compuerta, una cabeza MTP (multi-token prediction) y una torre de visión, lo que explica el pipeline `image-text-to-text`. Los nombres de tensor usan el prefijo `model.language_model` (por ejemplo `model.language_model.layers.{i}.linear_attn.in_proj_qkv` y `model.language_model.layers.{i}.self_attn.indexer.index_qk_proj`); la cabeza MTP está bajo `mtp.*` y la torre de visión bajo `model.visual.*`.
 
-El MoE cuenta con 512 expertos, de los que se activan 10 enrutados más 1 compartido, con dimensión intermedia de experto 640. Gated Residual incorpora 4 ramas con rango de cuello de botella 320 y modula el flujo residual mediante una compuerta de lectura dependiente de datos y una compuerta escalar de escritura por rama. Los N-gram Embedding indexan bigramas y trigramas en la capa 2 con 20.000.000 de entradas, lo que permite escalar parámetros con menor coste computacional y facilita el offloading en aceleradores con memoria limitada. La cabeza MTP consta de 1 capa entrenada con múltiples pasos.
-
-El entrenamiento combina pre-entrenamiento y post-entrenamiento. La receta aplica Muon y AdamW a categorías de pesos específicas, elimina los warmups tradicionales de batch size comenzando directamente en el tamaño objetivo y utiliza learning rates más altos, guiándose por scaling laws reajustadas. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO explícitos.
+Esta conversión no aporta información sobre el entrenamiento del modelo fuente: no se detallan el número de tokens, la composición del dataset ni si hubo RLHF o DPO. La innovación técnica del repositorio es la cuantización selectiva: solo los expertos enrutados se reducen a int4 (2,64 MiB por experto frente a 4,69 MiB del original en FP8), mientras el resto se preserva. Colibri usa la cabeza MTP para decodificación especulativa y mantiene una caché de expertos en RAM por capa, con lectura desde disco de los expertos no cacheados.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de propósito general en un modelo causal con encoder de visión.
-- Procesamiento de imagen y texto combinados (pipeline `image-text-to-text`), incluyendo preguntas sobre imágenes.
-- Conversación multi-turno con contexto muy largo (262K nativo, hasta 1M extendido).
-- Razonamiento multi-paso y cargas agénticas: la arquitectura QSA está explícitamente optimizada para reducir latencia en contextos largos típicos de agentes.
-- Decodificación multi-token mediante la cabeza MTP, que puede acelerar la generación.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no confirmado explícitamente en la model card; la versión oficial Qwen3.8-Flash en Qwen Cloud sí incluye herramientas integradas, pero este checkpoint no lo detalla.
-- Modo "thinking": no disponible en la información.
+- Generación de texto y razonamiento multi-turno, heredados del modelo fuente.
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`) gracias a la torre de visión incluida.
+- Decodificación especulativa mediante la cabeza MTP, gestionada por el runtime Colibri.
+- Conversaciones con contexto largo: el modelo declara 262.144 tokens nativos, aunque el autor solo ha probado contextos de hasta 20k tokens.
+- Servidor compatible con la API de OpenAI en `http://127.0.0.1:8000/v1` mediante `python coli web`.
+- Soporte de tool calling, function calling y comportamiento de agente: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Modo thinking explícito: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Agentes autónomos con memoria larga: el modelo puede mantener 262K tokens de historial de acciones, observaciones y documentos, y su atención QSA reduce la latencia en cada paso del bucle agéntico, lo que lo hace adecuado para tareas de varias horas con muchas iteraciones.
-- Análisis de documentos extensos con imágenes: informes financieros, contratos o papers con figuras y tablas pueden procesarse en una sola ventana, combinando el encoder de visión con el contexto largo.
-- Asistencia técnica sobre bases de código: con contexto de hasta 1M tokens extendido, es viable cargar repositorios completos y responder preguntas de arquitectura o depuración cruzando múltiples ficheros.
-- Automatización de soporte con capturas de pantalla: al ser image-text-to-text, puede interpretar tickets que incluyan imágenes de error y responder con contexto conversacional multi-turno.
-- Generación de código asistida en pipelines: aunque el tool calling no está confirmado, el modelo puede integrarse vía vLLM o SGLang en flujos de revisión y generación de parches, aprovechando la decodificación MTP para throughput.
-- Investigación sobre arquitecturas híbridas: al ser un preview experimental de Qwen4, sirve como banco de pruebas para estudiar Gated DeltaNet, QSA y n-gram embeddings en cargas reales.
-- Extracción de información de corpus largos: resúmenes y Q&A sobre miles de páginas con contexto de 1M tokens, útil en dominios legal, médico o académico.
+- Despliegue local de un MoE de gran tamaño en estaciones de trabajo con mucha RAM: con `--cap 512` la caché de expertos completa necesita unos 63 GiB (2,64 MiB x 512 x 48), de modo que un equipo con 64 GB de RAM puede servir el modelo sin GPU de datacenter.
+- Experimentación con decodificación especulativa: la cabeza MTP incluida permite probar técnicas de aceleración de inferencia dentro del runtime Colibri, comparando latencia con y sin especulación.
+- Prototipado de asistentes multimodales: la torre de visión y el pipeline image-text-to-text permiten construir demos de descripción de imágenes y conversación sobre capturas o documentos escaneados.
+- Investigación sobre cuantización de MoE: la separación entre expertos int4 y pesos densos en BF16/FP8 sirve para estudiar el impacto de la cuantización selectiva en calidad y uso de memoria.
+- Servicio de chat con contexto medio en hardware de consumo: con `--ctx 20000` y `--cap` ajustado a la RAM disponible, se puede levantar una API compatible con OpenAI para pruebas de integración de aplicaciones.
+- Evaluación de runtimes alternativos: útil para comparar Colibri con vLLM o llama.cpp en términos de gestión de expertos, uso de RAM y comportamiento del KV cache en GPU de 8 GB.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una sección de resultados de benchmarks, pero en la información proporcionada solo aparece el encabezado y estilos de tabla, sin los valores numéricos. Por tanto:
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que no ha medido perplejidad, calidad frente al modelo fuente ni tokens por segundo.
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Datos operativos reportados en el equipo de prueba (portátil Windows, Intel i9, 64 GB de RAM, NVIDIA RTX 5060 Laptop de 8 GB VRAM, build release de Colibri con Vulkan):
+
+| Metrica | Valor |
+|---|---|
+| RSS tras la carga | ~11,8 GB |
+| Expertos en caché con `--cap 512` y 49 GB de RAM libres | 369 expertos por capa |
+| Prompt de 3,7k tokens con `--ctx 60000` en 8 GB VRAM | 775 s (lectura fila a fila del KV cache) |
+| Throughput (tokens/s) | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint FP8 ocupa 253,5 GB en disco; en FP8 la inferencia requiere aproximadamente 180 GB de VRAM solo para pesos, más overhead de KV cache y activaciones. En BF16 serían unos 360 GB.
-- GPU recomendadas: para FP8 en un solo nodo, 2× H100 80GB o 4× A100 80GB como mínimo; para el modelo completo en BF16, 8× H100 80GB. El tamaño de 253,5 GB del repo sugiere despliegue multi-GPU obligatorio.
-- No cabe en GPU de consumo (RTX 4090, 24 GB) ni en configuraciones multi-GPU de consumo razonables, dado el volumen de pesos.
-- Opciones de despliegue: transformers, vLLM, SGLang y TokenSpeed, según la model card. No se menciona soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La model card afirma que las métricas de rendimiento del FP8 son "casi idénticas" a las del modelo original, pero sin cifras.
+- VRAM: no se especifica un mínimo; en la prueba se usó una RTX 5060 Laptop con 8 GB. Con `--ctx` alto el KV cache se reparte entre GPU y RAM.
+- RAM: determinante. La caché completa de expertos a 512 por capa requiere ~63 GiB; con menos RAM hay que bajar `--cap` y los expertos restantes se leen de disco, con la consiguiente penalización de latencia. En la prueba, con 49 GB libres, se cachearon 369 expertos por capa.
+- Almacenamiento: ~254 GB para el repositorio completo (131 shards más la carpeta de expertos int4).
+- GPU recomendadas: no disponibles más allá de la RTX 5060 Laptop empleada; el autor no ha probado otro hardware.
+- ¿Cabe en GPU de consumo? Los pesos no caben en VRAM de consumo; el diseño se apoya en caché de expertos en RAM y lectura desde disco, con la GPU gestionando el KV cache y el cómputo.
+- Opciones de despliegue: runtime Colibri (`python coli web --model <ruta> --cap <n> --ctx <n>`), con backend Vulkan en la prueba. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este repositorio.
+- Latencia y throughput: no medidos de extremo a extremo. El único dato es el prompt de 3,7k tokens procesado en 775 s con `--ctx 60000` en 8 GB VRAM; el autor señala que `COLI_VK_KV_DEVICE_ROWS=20000` restauró el procesamiento por bloques multi-fila, pero no midió el tiempo resultante.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next (este) | 180B totales (125B LM) | 6B | 262K / 1M | qwen-community-1.0 | Open weights en HF |
-| Qwen3.8-Flash (oficial, Qwen Cloud) | no disponible | no disponible | 1M por defecto | propietaria (API) | Solo API gestionada |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no incluye datos de rendimiento del modelo fuente Qwen/Qwen3.8-Flash-Next ni de alternativas comparables, por lo que no es posible establecer una comparación cuantitativa fiable.
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Qwen3.8-Flash-Next-125b-colibri-i4-gs64 | 125B (6B activos) | 262.144 | other | safetensors + expertos int4 |
+| Qwen/Qwen3.8-Flash-Next (fuente) | 125B (6B activos) | 262.144 | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: la propia model card lo describe como un preview de la arquitectura Qwen4, sin garantías de estabilidad ni de soporte a largo plazo.
-- Licencia qwen-community-1.0: es necesario revisar el fichero LICENSE del repositorio antes de cualquier uso comercial; no se detallan aquí las restricciones concretas.
-- Repositorio de cuantización de terceros: el checkpoint lo publica el usuario foxAIengineer, no el equipo oficial de Qwen, por lo que la calidad de la cuantización FP8 no está avalada por el autor original.
-- Sin datos de benchmarks verificables en la información disponible: no se puede confirmar la degradación real respecto al modelo base.
-- Idiomas soportados no especificados: riesgo de comportamiento desigual fuera del inglés y el chino.
-- Riesgo de alucinación inherente a los LLM, agravado en contextos muy largos donde la atención puede diluirse.
-- Tool calling no confirmado: no asumir soporte nativo de function calling sin validación empírica.
-- Requisitos de hardware muy elevados: 253,5 GB de pesos FP8 excluyen el despliegue en infraestructura modesta.
-- El contexto extendido a 1M tokens puede degradar la calidad y aumentar la latencia y el consumo de KV cache de forma no lineal.
-- Fecha de creación del repositorio (2026-11-12) y ausencia de descargas o likes: no hay evidencia de uso en producción ni de validación comunitaria.
+- Estado "smoke-tested only": no hay comparación de calidad con el modelo fuente, ni perplejidad, ni benchmarks, ni tokens por segundo publicados.
+- Contextos reales por encima de 20k tokens sin probar; con `--ctx 60000` en 8 GB VRAM el rendimiento se degrada gravemente (775 s para un prompt de 3,7k tokens) salvo que se ajuste `COLI_VK_KV_DEVICE_ROWS`.
+- Solo se ha validado en una máquina concreta (portátil Windows, i9, 64 GB de RAM, RTX 5060 Laptop); otros hardware y backends están sin verificar.
+- La licencia es "other": hay que revisar el archivo LICENSE del repositorio y la licencia del modelo fuente antes de cualquier uso comercial.
+- Idiomas soportados no documentados; no se puede garantizar calidad multilingüe.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible, pero aplicables al tratarse de un modelo generativo sin evaluación publicada.
+- Dependencia estricta del runtime Colibri y del layout de directorios: `experts-int4g64/` debe permanecer junto a los shards; los formatos GGUF o los motores convencionales no pueden consumir esta conversión tal cual.
+- El tamaño de 254 GB y la necesidad de caché en RAM limitan el despliegue a equipos con almacenamiento y memoria abundantes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/foxAIengineer/Qwen3.8-Flash-Next-125b-colibri-i4-gs64
+- Repositorio Hugging Face: https://huggingface.co/foxAIengineer/Qwen3.8-Flash-Next-125b-colibri-i4-gs64
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Blog oficial: https://qwen.ai/blog?id=qwen3.8-flash-next
-- Informe técnico: https://github.com/QwenLM/Qwen3.8-Flash-Next/blob/main/tech_report.pdf
-- Repositorio GitHub: https://github.com/QwenLM/Qwen3.8-Flash-Next
-- Qwen Cloud (Qwen3.8-Flash oficial): https://www.qwencloud.com/models/qwen3.8-flash
-- Qwen Cloud: https://www.qwencloud.com
+- Runtime Colibri: https://github.com/JustVugg/colibri
+- Documentación de entorno de Colibri (`ENVIRONMENT.md`): https://github.com/JustVugg/colibri/blob/main/ENVIRONMENT.md (ruta inferida a partir de la referencia de la model card; no verificada)

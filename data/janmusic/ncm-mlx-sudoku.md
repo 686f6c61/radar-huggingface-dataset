@@ -2,102 +2,100 @@
 
 ## Resumen
 
-ncm-mlx-sudoku es una implementación independiente en MLX del método Next-Concept Modeling (NCM), descrito por Kumbong et al. en el artículo arXiv:2610.14162. El modelo es un generador no autorregresivo de 6,44 millones de parámetros que resuelve tableros de Sudoku en 12 pasos paralelos de refinamiento grueso-a-fino (coarse-to-fine), apoyándose en un códec residual-VQ multiescala congelado que traduce entre la representación latente y las 81 celdas del tablero. Lo desarrolla janmusic como proyecto personal, sin afiliación con Stanford ni con HazyResearch, y no es compatible con los checkpoints oficiales del método original.
+NCM-Sudoku-6.4M-MLX es un generador de Sudoku de 6,44 millones de parámetros entrenado desde cero con Next-Concept Modeling (NCM), un método no autorregresivo y de refinamiento grueso-a-fino descrito por Kumbong et al. (arXiv:2610.14162). Lo desarrolla el autor independiente janmusic mediante `ncm-mlx`, una implementación propia en MLX del método, y no está afiliado a HazyResearch ni a Stanford. El modelo resuelve tableros de Sudoku en 12 pasadas paralelas: cada nivel predice de golpe todos los códigos de esa jerarquía y un decodificador de codec residual-VQ reconstruye las 81 celdas finales.
 
-El problema que aborda es demostrar que la generación no autorregresiva por conceptos puede resolver una tarea combinatoria estructurada con un presupuesto de cómputo muy reducido: cada uno de los 12 niveles requiere una única pasada forward del generador que predice simultáneamente todos los códigos de ese nivel, y una decodificación final del códec produce el tablero completo. Frente a la generación token a token, esto elimina la acumulación de errores y permite paralelismo total dentro de cada nivel.
+El problema que aborda es acotado pero técnicamente interesante: demostrar que una arquitectura no autorregresiva con decodificación paralela puede resolver una tarea de restricciones combinatorias con un presupuesto de parámetros muy reducido (6,4M en el generador, más un codec congelado de 13,9M valores guardados). No es un solucionador fiable: acierta el 98,1% de tableros fáciles pero solo el 40,3% de los difíciles, frente al 86,1% del modelo de referencia de 25M del mismo autor.
 
-Es relevante ahora por dos motivos: primero, porque reproduce de forma independiente un método de investigación reciente y publica pesos, semillas y registros de entrenamiento verificables (hashes SHA-256, presupuesto exacto de actualizaciones); segundo, porque está implementado en MLX, lo que lo convierte en un ejemplo práctico de entrenamiento e inferencia en Apple Silicon (y en Linux con backend CUDA). El resultado es un artefacto de investigación pequeño y auditable, no un modelo de propósito general.
+Es relevante ahora como pieza de investigación reproducible: pesos en float32 safetensors, licencia MIT, código abierto y dos semillas publicadas (E19 y E20) que permiten estudiar la varianza del entrenamiento. Su utilidad práctica es la de un banco de pruebas para decodificación paralela y modelado de conceptos, no la de un componente de producción.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer no autorregresivo con Next-Concept Modeling (NCM); atención block-diagonal; condicionamiento por prefijo de pistas; códec residual-VQ multiescala |
-| Parámetros totales | 6.440.128 (generador); códec: 13.915.200 valores guardados (incluye estado EMA, no equivale a parámetros entrenables de inferencia) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (condicionamiento sobre una rejilla de pistas de 81 celdas) |
-| Tipos de cuantización | No disponible (pesos en safetensors, presumiblemente fp32/bf16 según el tamaño de 25,8 MB) |
-| Idiomas soportados | No disponible (el modelo no procesa lenguaje natural; opera sobre tableros de Sudoku) |
+| Arquitectura | Transformer no autorregresivo con Next-Concept Modeling (NCM), atención block-diagonal, condicionamiento por prefijo de pistas y decodificación paralela grueso-a-fino sobre codec residual-VQ |
+| Parámetros totales | 6.440.128 (generador); codec congelado con 13.915.200 valores guardados (incluye estado EMA, no es recuento de parámetros de inferencia) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible como ventana de tokens; jerarquía de 12 niveles con 1, 2, 4, 6, 9, 13, 18, 26, 37, 50, 67 y 81 posiciones |
+| Tipos de cuantización | no disponible (pesos publicados en float32) |
+| Idiomas soportados | no disponible (modelo específico de Sudoku, sin capacidades de lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`generator.safetensors`, `codec/codec.safetensors`), con `generator.json`, `config.json` y `codec.json` |
+| Formato de pesos | safetensors float32, cargados por `ncm_mlx` |
 
 ## Arquitectura y entrenamiento
 
-El generador es un transformer de 8 capas, anchura 256 y 8 cabezas, con atención block-diagonal y condicionamiento mediante prefijo de tokens que codifica las pistas del tablero. La generación es jerárquica: 12 niveles con 1, 2, 4, 6, 9, 13, 18, 26, 37, 50, 67 y 81 posiciones respectivamente, y codebooks de 16 entradas. En cada nivel, una sola pasada forward predice todos los códigos de ese nivel a la vez; un códec residual-VQ multiescala congelado (entrenado aparte durante 3.000 pasos, 531 s, en Apple Silicon) decodifica finalmente las 81 celdas. La reconstrucción del códec es del 100% en validación, un dato independiente de la calidad del generador.
+El generador es un transformer de 8 capas, anchura 256 y 8 cabezas de atención, con atención block-diagonal y condicionamiento sobre el prefijo de tokens que codifica la rejilla de pistas. La generación no es autorregresiva token a token: la jerarquía tiene 12 niveles con 1, 2, 4, 6, 9, 13, 18, 26, 37, 50, 67 y 81 posiciones, y cada nivel se resuelve en una única llamada al generador que predice simultáneamente todos los códigos de ese nivel sobre codebooks de 16 entradas. Un decodificador de codec multiescala con cuantización vectorial residual (residual-VQ), congelado y compartido por ambas semillas, transforma la representación final en las 81 celdas del tablero.
 
-Los datos de entrenamiento son sintéticos y generados por el propio repositorio: 200.000 puzles base más 8 millones de puzles únicos cacheados con entre 28 y 45 pistas. Los tableros publicados del benchmark NCM se usan exclusivamente para evaluación. El presupuesto fue de 128.000 actualizaciones con batch 128 (16,384 millones de presentaciones), learning rate 6e-4 y corrupción del condicionamiento decreciente de 0,50 a 0,10. El entrenamiento del generador consumió aproximadamente 54.420 s (E19-funded, seed 0) y 54.122 s (E20, seed 1) en una única NVIDIA A40 con MLX 0.32.3 (backend CUDA) y Python 3.12.3. No se registraron reinicios del optimizador ni truncamientos. Los hashes SHA-256 del generador son `843a8929c43ae8a976e7a71402d18d9a5ce7172ebfc3b3870cfe74fc3c8293b9` (E19) y `b6ddadb7278e7f1c5542eecef676840f39cb829e802d189b65f2dadd645c2b3d` (E20).
+El entrenamiento se hizo desde cero sobre puzles sintéticos generados por el propio repositorio, con 128.000 actualizaciones a batch 128 (16,384 millones de presentaciones). No se documenta en la información disponible el uso de RLHF, DPO ni ajuste por preferencias, ni el número de tokens de un corpus lingüístico, ya que el dominio es exclusivamente de Sudoku. La innovación destacable es la decodificación paralela grueso-a-fino: 12 pasadas en lugar de una secuencia autorregresiva de 81 tokens, lo que reduce la latencia y hace explícita la estructura jerárquica del problema.
 
 ## Capacidades
 
-- Resolución de Sudoku completa: dado un tablero parcial con pistas, genera una rejilla de 81 celdas válida que preserva todas las pistas.
-- Generación no autorregresiva: produce todos los códigos de un nivel en una sola pasada, con 12 pasos totales en lugar de una secuencia token a token.
-- Refinamiento grueso-a-fino: la representación pasa de 1 posición en el primer nivel a 81 en el último, lo que permite corregir globalmente antes de fijar el detalle.
-- Decodificación greedy (temperatura 0) como modo de evaluación declarado.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso en lenguaje natural.
-- No tiene capacidades multilingües: no procesa texto libre.
-- No dispone de modo thinking, visión ni audio.
-- Ejecución en Apple Silicon vía MLX y en Linux con MLX sobre CUDA.
+- Resolución de tableros de Sudoku condicionada a las pistas, con salida de una rejilla completa de 81 celdas.
+- Decodificación paralela en 12 niveles con refinamiento iterativo grueso-a-fino.
+- Decodificación voraz (temperatura 0) verificada en los benchmarks publicados.
+- Reconstrucción mediante codec residual-VQ multiescala con codebooks de 16 entradas.
+- Ejecución en Apple Silicon vía MLX y en Linux con MLX CUDA.
+- Dos semillas publicadas (E19 y E20) para estudios de reproducibilidad.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso genérico, visión, audio ni capacidades multilingües: el modelo está especializado exclusivamente en Sudoku.
 
 ## Casos de uso
 
-- Investigación en generación no autorregresiva: sirve como banco de pruebas reproducible para comparar NCM frente a decodificación autorregresiva en una tarea con solución verificable, gracias a que el repositorio incluye configuración, semillas y registros de entrenamiento.
-- Validación de implementaciones de MLX: al ser una implementación independiente con hashes publicados, permite comprobar la corrección de un port o de una versión de MLX comparando la salida del generador con los resultados declarados.
-- Docencia sobre modelos generativos estructurados: el tamaño reducido (6,44 M de parámetros, repo de 0,1 GB) y la separación limpia entre generador y códec lo hacen adecuado para explicar decodificación jerárquica y códecs discretos en un portátil.
-- Pruebas de pipelines de evaluación de restricciones: el criterio "resuelto = rejilla completa válida que preserva todas las pistas" es una métrica objetiva y barata de implementar, útil para validar arneses de evaluación propios.
-- Generación de datos sintéticos de Sudoku: el repositorio que acompaña al modelo genera puzles con 28-45 pistas, reutilizable para construir datasets de entrenamiento o de test en tareas de constraint satisfaction.
-- Estudio de robustez ante dificultad: los tres niveles de dificultad (40/35/30 pistas) con precisión muy dispar (98,1% / 83,4% / 40,3%) permiten analizar cómo degrada un modelo no autorregresivo a medida que disminuye la información de condicionamiento.
-- Benchmark de hardware para MLX: con 12 pasadas forward por tablero y un modelo de 6,44 M de parámetros, es una carga ligera útil para medir latencia de MLX en distintos equipos Apple Silicon.
+- Investigación en decodificación no autorregresiva: sirve para medir empíricamente cómo se comporta el refinamiento grueso-a-fino frente a la generación token a token en una tarea con restricciones duras, usando los tableros publicados y las dos semillas.
+- Reproducción de resultados académicos: permite replicar el método NCM de Kumbong et al. con una implementación independiente en MLX, comparando la curva de precisión por dificultad (fácil, medio, difícil) con la reportada en el paper.
+- Estudio de varianza entre semillas: los checkpoints E19 y E20 permiten cuantificar la sensibilidad del entrenamiento a la inicialización (98,1% frente a 97,25% en fáciles; 40,3% frente a 33,25% en difíciles).
+- Docencia y divulgación: el repositorio incluye un comando `demo` que imprime el refinamiento nivel a nivel de puzles de validación, útil para explicar visualmente cómo un modelo paralelo construye una solución.
+- Pruebas de infraestructura MLX: al ser un modelo de 6,4M parámetros en float32, sirve como banco de pruebas ligero para validar pipelines de MLX, carga de safetensors y evaluación en CPU o GPU Metal.
+- Generación de datos sintéticos de Sudoku: el propio repositorio genera el corpus de 8M de puzles usado en el entrenamiento, reutilizable para otros experimentos de aprendizaje supervisado en tareas de restricciones.
+- Benchmarking de codecs residual-VQ: el codec congelado y compartido permite aislar el efecto del decodificador del efecto del generador en experimentos controlados.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (generación greedy, temperatura 0; resuelto = rejilla completa válida que preserva todas las pistas; 2.000 tableros de test publicados del benchmark NCM por dificultad, con 40/35/30 pistas). Son agregados registrados en el log de experimentos del repositorio, no re-puntuados de forma independiente.
+Resultados declarados por el autor (no verificados de forma independiente), decodificación voraz con temperatura 0 sobre 2.000 tableros de test por dificultad del dataset `hazyresearch/ncm-datasets`. Se considera resuelto un tablero si la rejilla es válida y completa y respeta todas las pistas.
 
-| Modelo | Fácil | Medio | Difícil |
-|---|---:|---:|---:|
-| E19-funded, seed 0 (raíz del repo) | 98,10% | 83,40% | 40,30% |
-| E20, seed 1 (`seed1/`) | 97,25% | 79,60% | 33,25% |
-| NCM original (Kumbong et al., modelo y receta distintos, citado) | 99,5% | 96,5% | 86,1% |
+| Modelo | Fácil (%) | Medio (%) | Difícil (%) |
+|---|---|---|---|
+| NCM-Sudoku-6.4M-MLX (E19, seed 0) | 98,10 | 83,40 | 40,30 |
+| NCM-Sudoku-6.4M-MLX (E20, seed 1) | 97,25 | 79,60 | 33,25 |
+| NCM-Sudoku-25M-Upstream-MLX (referencia del autor) | no disponible | no disponible | 86,10 |
 
-Advertencias del propio autor: la reconstrucción del códec (100% en validación) y la calidad del generador son métricas separadas; el resultado del NCM original emplea un generador de 25,46 M de parámetros, checkpoints específicos por dificultad y 51,2 millones de presentaciones de entrenamiento (esta ejecución: 16,384 M), por lo que la comparación no aísla ningún factor concreto; y las dos semillas usan los mismos tableros, de modo que no deben agruparse como 4.000 tableros independientes.
+Los tableros publicados tienen 40, 35 y 30 pistas para fácil, medio y difícil respectivamente, según la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; el generador ocupa 25,8 MB y el códec 55,7 MB en safetensors, por lo que el modelo completo cabe holgadamente en cualquier GPU con más de 1 GB de memoria.
-- GPU recomendadas: no se requieren GPU de datacenter; el entrenamiento se hizo en una NVIDIA A40, pero la inferencia es trivial para cualquier acelerador compatible con MLX.
-- Cabe en GPU de consumo: sí, en cualquier GPU Apple Silicon (requisito del stack MLX) y en GPUs NVIDIA de consumo bajo Linux con el backend CUDA de MLX.
-- Opciones de despliegue: MLX (Apple Silicon o Linux con CUDA) mediante el repositorio `ncm-mlx`; el autor no documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y el formato de pesos y el código de inferencia son específicos del proyecto.
-- Latencia y throughput: no disponibles de forma publicada; estructuralmente la inferencia son 12 pasadas forward del generador más una decodificación del códec por tablero, con paralelismo dentro de cada nivel.
-- Nota de reproducibilidad: el código lee los pesos desde rutas relativas fijas, por lo que los ficheros deben colocarse en la estructura de directorios indicada en la model card (`artifacts/sudoku-e6`, `artifacts/sudoku-e19-funded`, `artifacts/sudoku-e20-seed1`).
+- VRAM estimada para inferencia: no disponible de forma explícita; con 6,44M parámetros en float32 el generador ocupa aproximadamente 26 MB, y el codec añade espacio adicional por sus 13,9M valores guardados.
+- GPU recomendadas: no se especifican; el autor indica Apple Silicon (Metal) o Linux con MLX CUDA.
+- Cabe en GPU de consumo: sí, con enorme holgura; el propio autor señala que la comprobación rápida funciona en CPU (`--device cpu`) y que la evaluación completa requiere GPU.
+- Opciones de despliegue: MLX mediante la librería `ncm_mlx` y el repositorio `janmus1c/ncm-mlx`, con `uv` como gestor de entorno. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La ventaja estructural es que resuelve cada tablero en 12 llamadas al generador en lugar de una secuencia autorregresiva de 81 pasos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / condicionamiento | Precisión en Sudoku (fácil/medio/difícil) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / jerarquía | Difícil (%) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ncm-mlx-sudoku (E19-funded) | 6,44 M (generador) | Rejilla de pistas de 81 celdas; 12 niveles | 98,10% / 83,40% / 40,30% | MIT | Pesos en Hugging Face, código en GitHub |
-| NCM original (Kumbong et al.) | 25,46 M (generador) | Misma formulación NCM; checkpoints por dificultad | 99,5% / 96,5% / 86,1% | No disponible en la información proporcionada | No disponible en la información proporcionada |
-| ncm-mlx-sudoku (E20, seed 1) | 6,44 M (generador) | Idéntico al E19, distinta semilla | 97,25% / 79,60% / 33,25% | MIT | Incluido en `seed1/` del mismo repo |
+| NCM-Sudoku-6.4M-MLX | 6,44M (generador) | 12 niveles, hasta 81 posiciones | 40,30 | MIT | Hugging Face, MLX |
+| NCM-Sudoku-25M-Upstream-MLX | 25M (según nombre) | no disponible | 86,10 | no disponible | Hugging Face, MLX |
+| NCM original (Kumbong et al.) | no disponible | no disponible | no disponible | no disponible | paper arXiv:2610.14162 |
 
-No se dispone de datos sobre otras alternativas comparables (por ejemplo, solvers neuronales autorregresivos o solvers clásicos de constraint propagation) en la información proporcionada.
+La comparación directa más informativa es con el checkpoint de 25M del mismo autor, que cuadruplica aproximadamente el tamaño y mejora en más de 45 puntos la resolución de tableros difíciles. No se dispone de datos de otros solucionadores de Sudoku neuronales en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ámbito estrictamente limitado: el modelo solo resuelve Sudoku; no es un modelo de lenguaje y no debe presentarse como tal pese a la etiqueta `text-generation` del model-index.
-- Rendimiento muy dependiente de la dificultad: en tableros difíciles (30 pistas) la precisión cae al 40,3% (seed 0) y al 33,25% (seed 1), lejos del 86,1% citado para el NCM original.
-- Brecha frente al método original no aislada: la comparación mezcla tamaño del generador, checkpoints por dificultad y 3,1 veces más presentaciones de entrenamiento, de modo que no permite atribuir la diferencia a un solo factor.
-- Métricas no verificadas de forma independiente: los resultados proceden del log de experimentos del autor y están marcados como `verified: false`; no han sido re-puntuados por terceros.
-- Las dos semillas comparten tableros de test: no deben agregarse como si fueran 4.000 tableros independientes, y la varianza entre semillas en dificultad media y difícil es notable (83,4% frente a 79,6%; 40,3% frente a 33,25%).
-- Sin datos de sesgo lingüístico ni de alucinación en el sentido habitual, pero sí riesgo de salidas inválidas: una rejilla generada puede violar las reglas del Sudoku o contradecir pistas, y el criterio de éxito exige validación explícita.
-- Licencia MIT: permite uso comercial y modificación, pero el autor declara que es una implementación independiente no afiliada a Stanford/HazyResearch y no compatible con los checkpoints oficiales del método.
-- Dependencia de MLX: el despliegue requiere Apple Silicon o Linux con MLX y CUDA; no hay pesos en GGUF ni integración con runtimes de inferencia convencionales.
-- El estado del optimizador no se incluye en el repo, por lo que no es posible reanudar el entrenamiento tal cual desde los ficheros publicados.
-- Idiomas soportados: no aplica ni está documentado; no hay soporte de texto en ningún idioma.
+- No es un solucionador fiable: falla el 59,7% de los tableros difíciles y el 16,6% de los medios en la mejor semilla.
+- Alta varianza entre semillas: la semilla 1 pierde entre 0,85 y 7,05 puntos según dificultad respecto a la semilla 0, lo que indica un entrenamiento sensible a la inicialización.
+- Los resultados son declarados por el autor y están marcados como no verificados; no hay evaluación independiente.
+- El modelo está especializado exclusivamente en Sudoku: no procesa lenguaje natural, no responde preguntas generales y no admite instrucciones libres.
+- No es compatible con los checkpoints NCM publicados por HazyResearch ni está afiliado a ellos.
+- El codec incluye estado de entrenamiento EMA en los valores guardados, lo que puede confundir el recuento real de parámetros de inferencia.
+- El pipeline de evaluación completo exige reconstruir el corpus de 8M de puzles para obtener el tokenizador y la partición de validación, lo que resulta lento sin caché.
+- La licencia MIT permite uso comercial, pero la ausencia de garantías y la baja precisión en tableros difíciles desaconsejan cualquier despliegue en producción sin validación adicional.
+- Riesgo de alucinación en el sentido de rejillas inválidas o que violan pistas: es precisamente el modo de fallo dominante en los niveles de dificultad altos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/janmusic/ncm-mlx-sudoku
-- Repositorio de la implementación: https://github.com/janmus1c/ncm-mlx
-- Artículo de Next-Concept Modeling: https://arxiv.org/abs/2610.14162
-- Dataset de evaluación NCM: https://huggingface.co/datasets/hazyresearch/ncm-datasets
-- Documentación de MLX: https://mlx-framework.org/
-- Gestor de entornos uv: https://docs.astral.sh/uv/
+- Modelo en Hugging Face: https://huggingface.co/janmusic/NCM-Sudoku-6.4M-MLX
+- Nombre anterior (redirige): https://huggingface.co/janmusic/ncm-mlx-sudoku
+- Repositorio GitHub: https://github.com/janmus1c/ncm-mlx
+- Documentación: https://janmus1c.github.io/ncm-mlx/
+- Working paper (Zenodo): https://doi.org/10.5281/zenodo.23953213
+- Paper NCM (arXiv): https://arxiv.org/abs/2610.14162
+- Checkpoints de Sudoku en MLX (25M): https://huggingface.co/janmusic/NCM-Sudoku-25M-Upstream-MLX
+- Dataset de referencia: https://huggingface.co/datasets/hazyresearch/ncm-datasets

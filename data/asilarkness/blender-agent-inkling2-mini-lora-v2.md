@@ -2,77 +2,84 @@
 
 ## Resumen
 
-Blender-agent-inkling2-mini-lora-v2 es un adaptador LoRA (PEFT) publicado por el usuario Asilarkness sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Su proposito declarado es especializar dicho modelo en tareas de agente relacionadas con Blender, el conocido software de modelado y animacion 3D. El adaptador se distribuye en formato safetensors bajo licencia Apache 2.0.
+El modelo `Asilarkness/blender-agent-inkling2-mini-lora-v2` es un adaptador LoRA (Low-Rank Adaptation) publicado por el usuario Asilarkness sobre el modelo base `thinkingmachines/Inkling-2-Mini`. No se trata de un modelo completo, sino de un conjunto de pesos de adaptacion en formato PEFT que modifica el comportamiento del modelo base para especializarlo en tareas relacionadas con Blender, el conocido software de modelado 3D, animacion y renderizado. El repositorio ocupa 0,9 GB y se distribuye bajo licencia Apache 2.0.
 
-El repositorio es un checkpoint de entrenamiento interrumpido ("Training checkpoint (interrupted); evaluation pending"), segun indica el propio autor en la model card. Esto implica que no existe una version final validada del adaptador ni resultados de evaluacion publicados. El dataset de ajuste supervisado asociado se referencia como `Asilarkness/blender-agent-sft`, aunque no se aportan detalles sobre su composicion, tamano o calidad.
+El adaptador se ha entrenado sobre el dataset `Asilarkness/blender-agent-sft`, presumiblemente un conjunto de datos de instrucciones o trayectorias orientadas a la automatizacion de tareas dentro de Blender mediante un agente. La model card es extremadamente escueta y califica el artefacto como "checkpoint de entrenamiento (epoch 1); evaluacion pendiente", lo que indica que se trata de una publicacion temprana y no validada, sin metricas de rendimiento ni detalles sobre hiperparametros, rango del LoRA o composicion del dataset.
 
-La relevancia de esta ficha es limitada: se trata de un artefacto experimental con cero descargas y cero likes en el momento de la consulta, sin model card tecnica sustantiva. Resulta util unicamente como referencia para quienes sigan el ecosistema de agentes aplicados a herramientas 3D, no como componente listo para produccion. El tamano del repositorio es de 0,1 GB, coherente con un adaptador LoRA de dimensiones reducidas.
+La relevancia de esta ficha es limitada pero concreta: sirve como referencia para quienes exploran el fine-tuning de agentes especializados en herramientas de creacion 3D, y como ejemplo de adaptadores PEFT de bajo coste que se pueden cargar sobre un modelo base Mini para tareas de dominio muy especifico. No hay informacion publica sobre el modelo base Inkling-2-Mini en la informacion proporcionada, por lo que muchos campos tecnicos quedan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre el modelo base thinkingmachines/Inkling-2-Mini; arquitectura del modelo base no disponible |
-| Parametros totales | No disponible (adaptador LoRA; el tamano del repo es 0,1 GB) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (depende del modelo base) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | LoRA (PEFT) sobre modelo base transformer `thinkingmachines/Inkling-2-Mini`; arquitectura del base no disponible |
+| Parametros totales | no disponible (adaptador LoRA; el repo pesa 0,9 GB) |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible (heredada del modelo base, sin especificar) |
+| Tipos de cuantizacion | no disponible (los adaptadores LoRA suelen combinarse con el base en fp16/bf16, 8-bit o 4-bit, pero no se documenta) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (PEFT adapter) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de bajo rango entrenado con la libreria PEFT sobre el modelo `thinkingmachines/Inkling-2-Mini`. No se proporciona informacion sobre el rango (rank), el alpha, las capas objetivo ni la configuracion exacta del adaptador. Tampoco se detalla la arquitectura del modelo base, por lo que no es posible confirmar si se trata de un transformer denso, un modelo MoE o una arquitectura hibrida.
+El artefacto es un adaptador LoRA, una tecnica de fine-tuning parametrizado eficiente que congela los pesos del modelo base e inserta matrices de bajo rango en determinadas capas. El modelo base es `thinkingmachines/Inkling-2-Mini`, del cual no se dispone de detalles arquitectonicos en la informacion proporcionada (numero de parametros, numero de capas, dimension oculta, mecanismo de atencion, etc.). El adaptador se distribuye en formato PEFT con pesos safetensors y se carga mediante la libreria `peft`.
 
-El entrenamiento se realizo mediante ajuste supervisado (SFT) sobre el dataset `Asilarkness/blender-agent-sft`, segun la referencia de la model card. El autor indica explicitamente que el checkpoint esta interrumpido y que la evaluacion esta pendiente, de modo que no consta que el proceso de entrenamiento haya concluido ni que se hayan aplicado fases de RLHF o DPO. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni posibles innovaciones tecnicas.
+El entrenamiento se realizo sobre el dataset `Asilarkness/blender-agent-sft`, del que solo se conoce el nombre y el enlace. La model card indica que se trata de un checkpoint de la epoca 1 y que la evaluacion esta pendiente, lo que sugiere un entrenamiento corto o preliminar. No se documentan hiperparametros del LoRA (rango, alpha, dropout), la composicion del dataset, el numero de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF, DPO o similares. Tampoco se describe ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
 
-- Especializacion declarada en tareas de agente para Blender (interaccion con el software 3D mediante el modelo base).
-- Generacion de texto y razonamiento heredados del modelo base `Inkling-2-Mini`; el alcance concreto no esta documentado.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes multi-paso: inferido del nombre y del dataset de SFT, pero no verificado ni documentado.
+- Generacion de texto y razonamiento heredados del modelo base `Inkling-2-Mini` (capacidades exactas no documentadas).
+- Especializacion en tareas de Blender: el adaptador se ha entrenado sobre un dataset SFT orientado a un agente de Blender, por lo que se espera que mejore el comportamiento del base en instrucciones relacionadas con modelado, scripting en Python para Blender, automatizacion de escenas y flujos de trabajo 3D.
+- Soporte de tool calling / function calling: no disponible de forma explicita; depende del modelo base y no se documenta.
+- Soporte de agentes y razonamiento multi-paso: presumiblemente orientado a agentes (el nombre del dataset es "blender-agent-sft"), pero sin evaluacion publicada.
 - Capacidades multilingues: no disponibles.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Prototipado de agentes para Blender: el adaptador puede emplearse para experimentar con la automatizacion de tareas de modelado o scripting en Blender, aunque al ser un checkpoint interrumpido requiere validacion previa.
-- Investigacion sobre ajuste fino de agentes de herramientas: sirve como ejemplo de pipeline LoRA + SFT aplicado a un dominio de software de escritorio.
-- Reproduccion de experimentos: util para replicar el entrenamiento a partir del dataset `Asilarkness/blender-agent-sft` y comparar resultados con el modelo base sin adaptar.
-- Base para continuar el entrenamiento: al tratarse de un checkpoint interrumpido, puede retomarse el ajuste desde este punto si se dispone del dataset y la configuracion.
-- Evaluacion comparativa de adaptadores: permite medir el impacto del ajuste LoRA frente al modelo base en tareas de agente 3D.
-- Docencia y formacion: ejemplo didactico de como se estructura un repositorio PEFT con licencia permisiva.
+- Automatizacion de tareas repetitivas en Blender: el adaptador puede generar scripts de Python (bpy) para crear objetos, aplicar materiales o configurar la escena, aprovechando el entrenamiento especifico sobre instrucciones de Blender.
+- Asistente para scripting de addons: un desarrollador puede consultar al modelo para redactar fragmentos de codigo de addons de Blender, con la ventaja de que el LoRA ha visto ejemplos del dominio.
+- Generacion de procedimientos de modelado: el agente puede describir paso a paso como realizar operaciones de modelado, UV mapping o rigging, orientado a usuarios noveles.
+- Pipeline de renderizado automatizado: integrado en un flujo de CI o batch, el modelo puede producir comandos y scripts para lanzar renders con parametros concretos.
+- Educacion y documentacion: generar explicaciones o tutoriales sobre funciones de Blender a partir de prompts, con un tono y terminologia alineados con el dataset de entrenamiento.
+- Prototipado de agentes 3D: servir como base para experimentar con agentes que interactuen con la API de Blender, dado su bajo coste de despliegue (adaptador de 0,9 GB sobre un modelo Mini).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que la evaluacion esta pendiente.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente "evaluation pending" y no incluye metricas de ningun tipo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; depende del modelo base `Inkling-2-Mini`, cuyas especificaciones no constan en la informacion proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el modelo base.
-- Opciones de despliegue: al ser un adaptador PEFT en safetensors, es compatible con frameworks que soporten PEFT (por ejemplo, transformers con PEFT, vLLM con adaptadores, o TGI con soporte de LoRA), sujeto a las capacidades del modelo base.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible con precision. El adaptador pesa 0,9 GB; el consumo total dependera del modelo base `Inkling-2-Mini` y de la cuantizacion elegida. Como referencia, un modelo Mini en fp16 suele requerir entre 4 y 16 GB de VRAM, pero no se dispone del dato exacto del base.
+- GPU recomendadas: no disponibles. Al tratarse de un modelo Mini, es probable que quepa en GPUs consumer (RTX 3060, 4060, 4090) si el base no supera los 7-8B de parametros, pero esto es una estimacion no confirmada.
+- Cabe en GPU consumer: probablemente si, segun el tamano del base (no confirmado).
+- Opciones de despliegue: carga mediante `peft` + `transformers` (merge del adaptador o carga en caliente). Para inferencia optimizada se podria convertir a GGUF y usar llama.cpp u Ollama, o servir con vLLM/TGI si el base lo soporta, pero no hay documentacion al respecto.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen en la informacion proporcionada otros adaptadores LoRA comparables para Blender ni las especificaciones del modelo base `Inkling-2-Mini` que permitan una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| `Asilarkness/blender-agent-inkling2-mini-lora-v2` | no disponible (adaptador LoRA) | no disponible | Apache 2.0 | Hugging Face, 127 descargas | Checkpoint epoch 1, sin evaluacion |
+| `thinkingmachines/Inkling-2-Mini` (base) | no disponible | no disponible | no disponible | Hugging Face | Modelo base sin especializar |
+| Otros adaptadores LoRA de dominio | variable | variable | variable | Hugging Face | No se dispone de comparables directos en la informacion proporcionada |
+
+No se dispone de informacion suficiente para establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de entrenamiento interrumpido: el autor confirma que el entrenamiento no ha finalizado y que la evaluacion esta pendiente; no debe considerarse un artefacto estable.
-- Ausencia de model card tecnica: no se documentan hiperparametros, composicion del dataset ni metricas, lo que impide reproducir o validar el ajuste.
-- Riesgo de alucinacion y comportamiento impredecible: sin evaluacion, no hay garantias sobre la calidad de las respuestas ni sobre la fiabilidad del agente en Blender.
-- Sesgos desconocidos: al no documentarse el dataset de SFT, no es posible evaluar sesgos de dominio, idioma o contenido.
-- Licencia Apache 2.0: permisiva para uso comercial, pero el modelo base `thinkingmachines/Inkling-2-Mini` puede tener sus propias condiciones que deben verificarse por separado.
-- Cero descargas y cero likes: sin evidencia de uso comunitario ni de validacion externa.
-- Idiomas no declarados: no se puede asumir soporte multilingue sin comprobacion empirica.
+- Modelo no evaluado: la model card indica "evaluation pending"; no hay metricas que respalden su calidad.
+- Checkpoint temprano (epoch 1): puede estar infraentrenado y mostrar comportamientos inconsistentes.
+- Sesgos: no documentados; al heredar el modelo base, podria reproducir sesgos presentes en el base y en el dataset SFT, pero no hay analisis publicado.
+- Riesgo de alucinacion: inherente a los modelos generativos; sin evaluacion no se puede cuantificar. En el dominio de Blender, podria generar APIs o funciones inexistentes.
+- Limitaciones de contexto e idioma: no documentadas; se desconoce si el adaptador degrada capacidades multilingues del base.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base `Inkling-2-Mini`, que no se detalla en la informacion proporcionada.
+- Uso en produccion: no recomendado sin una evaluacion previa propia, dado el estado preliminar del artefacto.
+- Dependencia del base: el adaptador no funciona de forma autonoma; requiere cargar `thinkingmachines/Inkling-2-Mini`.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Asilarkness/blender-agent-inkling2-mini-lora-v2
-- Dataset de SFT referenciado: https://huggingface.co/datasets/Asilarkness/blender-agent-sft
+- Hugging Face del adaptador: https://huggingface.co/Asilarkness/blender-agent-inkling2-mini-lora-v2
+- Dataset de entrenamiento: https://huggingface.co/datasets/Asilarkness/blender-agent-sft
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini

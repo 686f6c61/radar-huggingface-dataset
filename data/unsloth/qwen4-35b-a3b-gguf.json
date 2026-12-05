@@ -24,13 +24,13 @@
     "region:us",
     "conversational"
   ],
-  "likes": 1487,
-  "downloads_30d": 3578373,
-  "trending_score": 1362,
+  "likes": 1603,
+  "downloads_30d": 7423061,
+  "trending_score": 1460,
   "parameters": 56376690560,
   "parameters_human": "56.38B",
-  "storage_bytes": 870423277854,
-  "storage_human": "870.4 GB",
+  "storage_bytes": 734878548000,
+  "storage_human": "734.9 GB",
   "context_length": 1048576,
   "base_model": "Qwen/Qwen4-35B-A3B",
   "formats": [

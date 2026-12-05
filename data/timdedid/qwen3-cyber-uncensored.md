@@ -2,52 +2,51 @@
 
 ## Resumen
 
-qwen3-cyber-UNCENSORED es un fine-tune comunitario del modelo Qwen3-1.7B de Alibaba, publicado por el usuario timdedid en Hugging Face. Se trata de una variante "abliterated" (es decir, con las capas de rechazo eliminadas mediante tecnicas de ablation de direcciones de activacion) empaquetada en formato GGUF con cuantizacion Q4_K_M, pensada para su uso con llama.cpp y Ollama. El modelo hereda la arquitectura transformer densa de Qwen3 y su ventana de contexto de 40.960 tokens.
+timdedid/qwen3-cyber-UNCENSORED es una cuantizacion en formato GGUF del modelo Qwen3-1.7B de Alibaba, publicada por el usuario timdedid. Se trata de una variante "abliterated" (sin censura), una tecnica de edicion de pesos que elimina o atenua los mecanismos de rechazo aprendidos durante el alineamiento, de modo que el modelo responde a peticiones que el modelo original declinaria. El modelo base es Qwen3-1.7B, un transformer denso de 2.031.739.904 parametros con ventana de contexto nativa de 32.768 tokens (extensible hasta 131.072 mediante YaRN segun la documentacion de Qwen3).
 
-El modelo resuelve un nicho concreto: ofrecer una version sin filtros de seguridad de un modelo pequeno (1.700 millones de parametros) para experimentacion local en hardware de consumo. No incluye safety tuning y el propio autor advierte de que puede generar contenido ofensivo, inexacto o danino. Su relevancia es limitada y muy especifica: sirve como banco de pruebas para investigacion sobre alineacion, para estudios de comportamiento de modelos abliterated y para despliegues locales donde se requiera el menor consumo de recursos posible.
+La relevancia de esta publicacion es limitada y muy especifica: se distribuye unicamente en GGUF para su uso con llama.cpp y Ollama, esta pensada para inferencia en CPU o GPU de gama baja, y su proposito declarado es la generacion de texto sin restricciones de contenido. No se documentan datos de entrenamiento adicionales, proceso de abliteration, ni evaluaciones de rendimiento en la model card. El repositorio acumula 148 descargas y ningun "like", lo que sugiere una adopcion marginal.
 
-Es importante senalar que el repositorio no incluye pesos en safetensors ni documentacion sobre el proceso de fine-tune, los datos utilizados o evaluaciones. La model card es minima y se limita a instrucciones de uso. El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una publicacion reciente y sin validacion comunitaria.
+Para cualquier uso en produccion conviene tener presente que se trata de una modificacion no oficial del modelo original, sin garantias de calidad ni de comportamiento, y que la licencia Apache 2.0 del modelo base no exime al usuario de responsabilidad sobre el contenido generado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3) |
-| Parametros totales | 2.031.739.904 (~2,03 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 40.960 tokens |
-| Tipos de cuantizacion | Q4_K_M (unico archivo publicado) |
-| Idiomas soportados | en (ingles) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer denso (Qwen3), decodificador causal con atencion por grupos de consultas (GQA) |
+| Parametros totales | 2.031.739.904 (2,03 mil millones) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens nativos en Qwen3-1.7B (no verificado en esta cuantizacion); extension a 131.072 con YaRN segun el modelo base |
+| Tipos de cuantizacion | GGUF (el repositorio ocupa 1,4 GB, lo que sugiere cuantizaciones de 4-8 bits, aunque no se detallan los ficheros) |
+| Idiomas soportados | Ingles (etiqueta `en`); el modelo base Qwen3 es multilingue, pero esta ficha solo declara ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (libreria `gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3-1.7B, un transformer denso de la familia Qwen3 con atencion por grupos (GQA), normalizacion RMSNorm y embeddings rotatorios (RoPE). La ventana de contexto nativa es de 40.960 tokens. Sobre esta base, el autor ha aplicado una tecnica de abliteration: la eliminacion de las direcciones de activacion asociadas al rechazo de peticiones, un procedimiento que modifica los pesos para suprimir el comportamiento de negativa sin reentrenar desde cero.
+El modelo subyacente es Qwen3-1.7B, un transformer denso con decodificador causal que emplea atencion por grupos de consultas (GQA) y normalizacion RMSNorm, siguiendo la linea de la familia Qwen3 publicada por Alibaba. Qwen3-1.7B incorpora en su diseno original un modo de razonamiento explicito (etiquetas think) que puede activarse o desactivarse por peticion, y fue entrenado con un pipeline que combina preentrenamiento en gran escala, ajuste supervisado y optimizacion por preferencias. No se dispone de datos concretos sobre el numero de tokens de entrenamiento ni la composicion del dataset en la informacion proporcionada.
 
-No se dispone de informacion sobre el dataset de abliteration, el numero de tokens empleados, si hubo fases de SFT o DPO adicionales, ni sobre hiperparametros de entrenamiento. La model card no documenta el pipeline de fine-tune. Tampoco se indica si se preservaron las capacidades de razonamiento extendido (thinking mode) del Qwen3 original ni como afecto la abliteration a las capacidades generales del modelo. El unico artefacto publicado es un GGUF Q4_K_M de aproximadamente 1,36 GB, con la plantilla de chat ChatML de Qwen3 embebida y un Modelfile para Ollama que fija `num_ctx` a 16.384 tokens (la mitad del contexto nativo), temperatura 0,6, top_k 20 y top_p 0,95.
+La modificacion introducida por timdedid consiste en una abliteration: una intervencion sobre los pesos que identifica la direccion de activacion asociada al comportamiento de rechazo y la proyecta fuera de las matrices de pesos, reduciendo la tendencia del modelo a negarse a responder. No se documenta la metodologia exacta, el conjunto de datos de calibracion empleado ni si se realizo un ajuste posterior para preservar capacidades. Tampoco se especifica el proceso de cuantizacion a GGUF (herramienta, niveles, ficheros incluidos), lo que impide reproducir la build.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con plantilla de chat ChatML embebida en el GGUF.
-- Razonamiento basico y respuesta a preguntas, limitado por el tamano del modelo (1,7 B).
-- Generacion de codigo y matematicas simples, con fiabilidad limitada por la escala.
-- Sin filtros de rechazo: responde a peticiones que el Qwen3 original rechazaria.
-- Soporte de tool calling: no documentado en la model card; no disponible como capacidad verificada.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Capacidades multilingues: solo ingles declarado; el Qwen3 base es multilingue, pero este fine-tune no lo garantiza.
-- Vision y audio: no disponibles (modelo solo texto).
-- Thinking mode: no se documenta si se preserva el modo de razonamiento extendido del Qwen3 original.
+- Generacion de texto en ingles con un modelo de 2 mil millones de parametros, adecuado para tareas ligeras de redaccion y continuacion.
+- Razonamiento basico y resolucion de problemas sencillos, con soporte del modo de razonamiento del Qwen3 original (etiquetas think) segun la configuracion de inferencia.
+- Generacion de codigo a nivel basico, limitada por el tamano del modelo.
+- Aritmetica y matematicas elementales, sin garantias en problemas de varios pasos.
+- Respuestas a peticiones que el modelo base rechazaria, como consecuencia de la abliteration.
+- Sin soporte documentado de tool calling ni function calling en esta variante.
+- Sin capacidades multimodales (texto unicamente).
+- Capacidades multilingues no garantizadas: la ficha solo declara ingles, aunque el modelo base Qwen3 soporta varios idiomas.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y abliteration: el modelo permite estudiar como la eliminacion de direcciones de rechazo afecta al comportamiento, la coherencia y la calidad de las respuestas en un modelo pequeno, con un coste computacional minimo.
-- Despliegue local en hardware de consumo: con 1,36 GB en Q4_K_M, cabe en cualquier GPU con 4 GB o mas de VRAM (o incluso en CPU), lo que permite experimentar con un LLM en portatiles y mini-PC sin GPU dedicada.
-- Prototipado rapido de pipelines conversacionales: sirve para validar plantillas de chat, formatos de prompt y flujos de integracion con Ollama o llama.cpp antes de migrar a modelos mayores.
-- Generacion de texto creativo sin restricciones: para proyectos de escritura donde se requiera explorar contenido que los modelos alineados rechazan, siempre dentro de un marco legal.
-- Pruebas de robustez y red teaming: util como baseline "sin alinear" para comparar respuestas frente a modelos con safety tuning en evaluaciones de seguridad.
-- Educacion y demostraciones: ejemplo didactico de cuantizacion GGUF, abliteration y despliegue con Ollama en un taller o clase sobre modelos open source.
-- Generacion de datos sinteticos en ingles: para aumentar datasets de entrenamiento en tareas donde se necesita diversidad de respuestas sin filtros, con revision posterior.
+- Experimentacion con tecnicas de abliteration: util para investigadores que estudian como la eliminacion de la direccion de rechazo afecta al comportamiento del modelo, comparando respuestas con Qwen3-1.7B original en el mismo prompt.
+- Inferencia en hardware de gama baja: con 2 mil millones de parametros y formato GGUF, el modelo cabe en CPU y en GPUs consumer con poca VRAM, lo que permite desplegarlo en portatiles o equipos sin acelerador dedicado.
+- Prototipado rapido de aplicaciones de texto: sirve para validar pipelines de generacion (chat, resumen, continuacion) antes de escalar a modelos mayores, gracias a su bajo coste de inferencia.
+- Generacion de ficcion y contenido creativo sin filtros: el modelo puede producir narrativa o dialogos que el modelo base declinaria, util en entornos controlados de escritura creativa.
+- Pruebas de robustez y red teaming: permite evaluar como responde un modelo sin alineamiento ante prompts adversarios, como referencia para disenar filtros y salvaguardas en sistemas propios.
+- Educacion sobre alineamiento: sirve como ejemplo practico de las diferencias entre un modelo alineado y uno abliterated, para cursos o talleres sobre seguridad en IA.
+- Despliegue local con Ollama o llama.cpp: al ser GGUF, se integra directamente en flujos de trabajo locales sin necesidad de infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
@@ -55,41 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,5-2 GB con Q4_K_M (el archivo pesa 1,36 GB mas overhead de contexto KV).
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.); tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente todas las GPU modernas, incluidas las integradas con memoria unificada.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama (via Modelfile incluido). No se ha publicado version para vLLM ni TGI (solo existe GGUF, no safetensors).
-- Latencia y throughput estimados: no disponibles; al ser un modelo de 1,7 B en Q4_K_M, se espera un throughput alto en GPU consumer, pero no hay mediciones publicadas.
-- Nota: el Modelfile de Ollama fija `num_ctx` a 16.384 tokens, la mitad del contexto nativo de 40.960; para usar el contexto completo hay que modificar ese parametro.
+- VRAM estimada: aproximadamente 1,5-2 GB para cuantizacion de 4 bits; en torno a 2,5-3 GB para 8 bits; el repositorio completo ocupa 1,4 GB, lo que sugiere que las cuantizaciones incluidas son de 4-6 bits.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060); en GPUs profesionales, A100 o H100 no aportan ventaja significativa por el reducido tamano del modelo.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU dedicada moderna e incluso en iGPU con memoria compartida suficiente.
+- Opciones de despliegue: llama.cpp, Ollama (formato GGUF nativo), y servidores compatibles con GGUF como llama-cpp-python o text-generation-webui. vLLM y TGI no soportan GGUF de forma nativa para este caso sin conversion.
+- Latencia y throughput: no disponibles. Por el tamano, se espera una generacion de decenas de tokens por segundo en CPU moderna y de centenares en GPU consumer, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| qwen3-cyber-UNCENSORED | ~2,03 B | 40.960 | Apache-2.0 | GGUF (Q4_K_M) | Abliterated, solo ingles, sin benchmarks |
-| Qwen/Qwen3-1.7B | ~2,03 B | 40.960 | Apache-2.0 | safetensors, GGUF | Modelo base oficial, con safety tuning y benchmarks publicados |
-| Llama 3.2 1B | ~1,2 B | 128.000 | Llama 3.2 Community License | safetensors, GGUF | Alternativa de Meta, multilingue, con restricciones de licencia |
-| Gemma 3 1B | ~1 B | 32.000 | Gemma Terms of Use | safetensors, GGUF | Alternativa de Google, multilingue, con restricciones de licencia |
+| timdedid/qwen3-cyber-UNCENSORED | 2,03 B | 32.768 (base) | Apache 2.0 | GGUF | Abliterated, solo ingles declarado, 148 descargas |
+| Qwen/Qwen3-1.7B | 2,03 B | 32.768 (base) | Apache 2.0 | safetensors | Modelo original alineado, multilingue, con modo de razonamiento |
+| Llama 3.2 1B | 1,24 B | 128.000 | Llama 3.2 Community License | safetensors, GGUF | Alternativa de Meta, contexto mayor, licencia con restricciones |
+| Gemma 2 2B | 2,6 B | 8.192 | Gemma Terms of Use | safetensors, GGUF | Alternativa de Google, contexto menor, licencia con restricciones |
 
-La comparacion directa mas relevante es con el Qwen3-1.7B original, del que este modelo es una derivacion: comparte arquitectura, tamano y contexto, pero pierde el safety tuning y no aporta evaluaciones. Frente a Llama 3.2 1B y Gemma 3 1B, la ventaja principal es la licencia Apache-2.0 (mas permisiva) y la desventaja es el soporte exclusivo de ingles y la ausencia de datos de rendimiento.
+La comparacion directa mas relevante es con Qwen3-1.7B original: misma arquitectura y parametros, pero sin abliteration y con soporte multilingue documentado. Frente a Llama 3.2 1B y Gemma 2 2B, esta variante ofrece la ventaja de una licencia Apache 2.0 plenamente permisiva, a cambio de un contexto menor que Llama 3.2 1B y de capacidades no evaluadas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de safety tuning: el modelo puede generar contenido ofensivo, ilegal o danino; el autor lo advierte explicitamente.
-- Riesgo elevado de alucinacion: con 1,7 B de parametros, la fiabilidad factual es baja, especialmente en tareas de conocimiento.
-- Solo ingles declarado: no se garantiza el rendimiento multilingue del Qwen3 base.
-- Sin benchmarks ni evaluacion: no hay datos que permitan comparar su calidad con el modelo base ni con alternativas.
-- Proceso de abliteration no documentado: se desconoce que datos o metodos se usaron y como afecta a las capacidades generales.
-- Licencia Apache-2.0: permite uso comercial, pero el contenido generado puede infringir otras normativas; la responsabilidad recae en el usuario.
-- Sin soporte de vLLM ni TGI: al publicarse solo en GGUF, no se puede servir con los frameworks de alta concurrencia habituales sin conversion previa.
-- Contexto efectivo reducido en Ollama: el Modelfile fija 16.384 tokens, la mitad del maximo nativo.
-- Modelo sin validacion comunitaria: 0 descargas y 0 likes; no hay evidencia de uso en produccion.
-- Proyecto no afiliado a Qwen ni Alibaba: es una redistribucion no oficial.
+- La abliteration puede degradar capacidades generales del modelo (razonamiento, coherencia, seguimiento de instrucciones) al eliminar direcciones de activacion que tambien participan en otras funciones; no hay evaluaciones que cuantifiquen este efecto.
+- Riesgo elevado de alucinacion, agravado por el reducido tamano del modelo (2 mil millones de parametros) y por la falta de datos de evaluacion.
+- El modelo puede generar contenido danino, ofensivo o ilegal al haberse eliminado los mecanismos de rechazo; el usuario es responsable del uso y del filtrado posterior.
+- Solo se declara soporte de ingles; el comportamiento en castellano no esta verificado y probablemente sea deficiente.
+- La licencia Apache 2.0 del modelo base se mantiene, pero la modificacion no esta avalada por Alibaba; no hay garantias de ningun tipo por parte del autor de la cuantizacion.
+- No se documenta la metodologia de abliteration ni los ficheros GGUF incluidos, lo que impide auditar la build o reproducirla.
+- Adopcion muy baja (148 descargas, 0 likes) y publicacion reciente; no hay comunidad ni soporte.
+- No apta para produccion sin una evaluacion exhaustiva previa y sin capas de moderacion externas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/timdedid/qwen3-cyber-UNCENSORED
+- Repositorio Hugging Face: https://huggingface.co/timdedid/qwen3-cyber-UNCENSORED
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Documentacion de Qwen3 (blog de Alibaba): https://qwenlm.github.io/blog/qwen3/
+- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
 - Ollama: https://ollama.com
-- Pagina del modelo en Ollama: https://ollama.com/timdedid/qwen3-1.7b-cyber

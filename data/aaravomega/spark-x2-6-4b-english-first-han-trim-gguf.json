@@ -45,5 +45,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "PTTS: Zero-knowledge proof-based private token transfer system on ...",
+      "url": "https://www.sciencedirect.com/science/article/pii/S1084804524002224",
+      "snippet": "Jan 1, 2025 · In this paper, we have followed the first approach where our private token transfer system has been integrated to the …Read more"
+    }
+  ]
 }

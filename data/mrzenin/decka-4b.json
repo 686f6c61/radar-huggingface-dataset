@@ -41,7 +41,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 86,
+  "downloads_30d": 125,
   "trending_score": 0,
   "parameters": 4539265536,
   "parameters_human": "4.54B",
@@ -61,31 +61,5 @@
   "renamed_to": "mrzenin/Qwen3.8-4B-Uncensored",
   "renamed_at": "2026-11-19T09:22:14.601Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "mrzenin/Cortana-4B-GGUF · Hugging Face",
-      "url": "https://huggingface.co/mrzenin/Cortana-4B-GGUF",
-      "snippet": "mrzenin / Cortana-4B-GGUF like 2 GGUF conversational Model card FilesFiles and versions xet Community Deploy Copy to bucket new Use this model"
-    },
-    {
-      "title": "mrzenin (none) - Hugging Face",
-      "url": "https://huggingface.co/mrzenin/models",
-      "snippet": "User profile of none on Hugging Face Recent Activity updated a modelabout 9 hours ago mrzenin/Cortana-4B-GGUF updated a modelabout 11 hours ago mrzenin/Cortana-4B published a modelabout 11 hours ago mrzenin/Cortana-4B View all activity"
-    },
-    {
-      "title": "Cortana 4B by mrzenin — VRAM 9.1GB | LLM Explorer",
-      "url": "https://llm-explorer.com/model/mrzenin%2FCortana-4B,4KjV9lVTk5m9gNbCAJXfSw",
-      "snippet": "Cortana 4B is an open-source 4b LLM by mrzenin. VRAM 9.1GB. Compare benchmarks, capabilities, and deployment details on LLM Explorer."
-    },
-    {
-      "title": "Cortana 4b Gguf - AI Model Insights & Benchmarks",
-      "url": "https://free2aitools.com/model/mrzenin/cortana-4b-gguf",
-      "snippet": "🆔 Identity & Source id hf-model--mrzenin--cortana-4b-gguf slug mrzenin--cortana-4b-gguf source huggingface author mrzenin license tags gguf, endpoints_compatible, region:us, conversational"
-    },
-    {
-      "title": "LLM Leaderboard 2026: Compare 300+ Top AI Models by Intelligence, Speed ...",
-      "url": "https://llm-stats.com/leaderboards/llm-leaderboard",
-      "snippet": "The LLM Leaderboard — independent ranking of GPT, Claude, Gemini, Llama, DeepSeek and 300+ AI models by intelligence, speed and price. Filter by provider, license, modality and context window; sort by every benchmark. Composite LLM Stats Score updated continuously from public benchmarks and live API metrics."
-    }
-  ]
+  "sources": []
 }

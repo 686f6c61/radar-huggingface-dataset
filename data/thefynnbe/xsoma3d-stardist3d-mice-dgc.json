@@ -5,7 +5,7 @@
   "author": "thefynnbe",
   "url": "https://huggingface.co/thefynnbe/xsoma3d-stardist3d-mice-dgc",
   "created_at": "2026-12-01T09:59:49.000Z",
-  "updated_at": "2026-12-01T10:27:39.000Z",
+  "updated_at": "2026-12-04T12:55:39.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -29,6 +29,8 @@
     "dodt-gradient-contrast",
     "en",
     "arxiv:1810.03993",
+    "base_model:Podtyazhki1337/3d-neurons-segmentation",
+    "base_model:quantized:Podtyazhki1337/3d-neurons-segmentation",
     "license:mit",
     "region:us"
   ],
@@ -40,7 +42,7 @@
   "storage_bytes": 29779342,
   "storage_human": "30 MB",
   "context_length": null,
-  "base_model": null,
+  "base_model": "Podtyazhki1337/3d-neurons-segmentation",
   "formats": [
     "onnx"
   ],

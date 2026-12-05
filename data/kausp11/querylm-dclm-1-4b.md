@@ -2,92 +2,90 @@
 
 ## Resumen
 
-QueryLM 1.4B (DCLM-Edu) es un modelo de lenguaje base de tipo decoder-only desarrollado por el usuario Kausp11, entrenado desde cero sobre texto web del corpus DCLM-Edu. Su particularidad es que durante el preentrenamiento se insertaron bloques de búsqueda en el texto: en los puntos donde una consulta externa ayudaría a predecir lo siguiente, el texto de entrenamiento contiene una consulta de búsqueda seguida de un pasaje recuperado. El modelo aprendió a formular esas consultas y a utilizar los pasajes, aunque los pasajes nunca fueron objetivo de predicción.
+QueryLM 1.4B (DCLM-Edu) es un modelo de lenguaje base desarrollado por Kausp11, entrenado desde cero sobre texto web del corpus DCLM-Edu en el que se insertaron bloques de busqueda durante el preentrenamiento. En los puntos donde una consulta externa ayudaria a predecir el texto siguiente, el corpus de entrenamiento contiene una consulta de busqueda seguida de un pasaje recuperado. El modelo aprendio a formular las consultas y a utilizar los pasajes, aunque los pasajes nunca fueron objetivo de prediccion: los aporta el llamador en tiempo de inferencia.
 
-La arquitectura sigue el estilo nanochat: 24 capas, anchura 2.048, 16 cabezas, feed-forward de 8.192, dimensión de cabeza 128 y una longitud de contexto de 4.095 tokens. El autor reporta 1.409,6 millones de parámetros, aunque el repositorio almacena 2.619,1 millones en safetensors, incluyendo las *value embeddings*. La ventana de contexto es notablemente corta para los estándares actuales.
+Tecnicamente es un decoder estilo nanochat de 24 capas, anchura 2.048, 16 cabezas, feed-forward de 8.192 y dimension de cabeza 128, con una longitud de contexto de 4.095 tokens. El autor reporta 1.409,6M de parametros, aunque el repositorio almacena 2.619,1M en safetensors (la diferencia corresponde a los value embeddings). El vocabulario es el del tokenizador de SmolLM2 ampliado con cuatro tokens especiales para los bloques de busqueda, hasta 49.156 entradas.
 
-Este modelo es relevante como experimento de investigación sobre *retrieval* integrado en el preentrenamiento: en lugar de añadir un módulo RAG en tiempo de inferencia, el modelo aprende a invocar la búsqueda mediante tokens especiales (`<WEB_QUERY>`, `</WEB_QUERY>`, `<WEB_RESPONSE>`, `</WEB_RESPONSE>`). Es un modelo base sin formato de chat; existe una versión con ajuste supervisado (`Kausp11/querylm-dclm-1.4b-sft-search`) publicada por el mismo autor.
+La relevancia del modelo es metodologica: demuestra a escala reducida como un modelo puede aprender a decidir cuando buscar, que consulta formular y como integrar el pasaje recuperado en la generacion, con un coste de preentrenamiento de 44,0B tokens procesados (28,2B tokens de documento) y 4,51e20 FLOPs. Se distribuye bajo licencia Apache 2.0 y requiere `trust_remote_code=True` porque el repositorio incluye su propio `modeling_nanochat.py`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only estilo nanochat (transformer) |
-| Parametros totales | 1.409,6 M reportados; 2.619,1 M almacenados (incluye value embeddings) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Decoder transformer estilo nanochat (24 capas, anchura 2.048, 16 cabezas, FFN 8.192, head dim 128) |
+| Parametros totales | 1.409,6M reportados (2.619,1M almacenados, incluyendo value embeddings) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 4.095 tokens |
-| Tipos de cuantizacion | No disponible (solo se documenta bfloat16 en el ejemplo de uso) |
+| Tipos de cuantizacion | No disponible (pesos publicados en bfloat16; no se documentan cuantizaciones oficiales) |
 | Idiomas soportados | Ingles (en) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (2 shards), con `modeling_nanochat.py` en el repo |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (dos shards), tokenizador de SmolLM2 ampliado a 49.156 tokens |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con 24 capas, anchura 2.048, 16 cabezas de atención, feed-forward de 8.192 y dimensión de cabeza 128. El tokenizador es el de SmolLM2 ampliado con cuatro tokens especiales para los bloques de búsqueda, hasta un vocabulario de 49.156. La disposición en el texto de entrenamiento es `…texto<WEB_QUERY>consulta</WEB_QUERY> <WEB_RESPONSE>pasaje</WEB_RESPONSE> texto continúa…`. La pérdida cubre el texto, la consulta y las etiquetas de consulta, pero no las etiquetas de respuesta ni el pasaje: el modelo no genera pasajes, los aporta el llamante.
+El modelo sigue la arquitectura nanochat (commit upstream `92d63d4`), un decoder transformer denso con 24 capas, anchura 2.048, 16 cabezas de atencion con dimension 128 y feed-forward de 8.192. El tokenizador parte del de SmolLM2 y anade cuatro tokens especiales: `<WEB_QUERY>` (id 49152), `</WEB_QUERY>` (49153), `<WEB_RESPONSE>` (49154) y `</WEB_RESPONSE>` (49155). El preentrenamiento se realizo desde cero con el optimizador Muon para pesos matriciales (LR pico 0,02828) y AdamW para embeddings y cabeza de salida, con batches de 256 secuencias de 4.095 tokens (1.048.320 tokens por actualizacion), 40 pasos de warmup, LR constante y decaimiento lineal hasta el 5% del pico. El presupuesto total fue de 41.936 actualizaciones, 44,0B tokens procesados (28,2B de documento) y 4,51e20 FLOPs en bf16.
 
-El preentrenamiento usó DCLM-Edu anotado con bloques de búsqueda por un modelo anotador (Gemma 4 E4B-it con un adaptador LoRA). El anotador marca posiciones donde una búsqueda ayudaría (probabilidad de inserción mínima de 0,05, separación mínima de 40 caracteres) y escribe una consulta de hasta 24 tokens. Los pasajes provienen de recuperación BM25 sobre el corpus web público Sphere y se acortan mediante limpieza extractiva; una inserción se conserva solo si el pasaje solapa el texto posterior (ROUGE-1 F1 mínimo de 0,1 contra los siguientes 260 caracteres). El optimizador fue Muon para pesos matriciales (LR pico 0,02828) y AdamW para embeddings y cabeza de salida. El lote fue de 256 secuencias × 4.095 tokens = 1.048.320 tokens por actualización, con 40 pasos de calentamiento, programación constante y decaimiento lineal hasta el 5 % del pico. El presupuesto total fue de 41.936 actualizaciones, 44,0B tokens procesados (28,2B tokens de documento), 4,51e20 FLOPs y cómputo en bf16. El modelo se inicializó desde cero y el checkpoint corresponde al paso final de la última segmentación de entrenamiento.
+La innovacion clave es la anotacion del corpus con bloques de busqueda. Un modelo anotador (Gemma 4 E4B-it con un adaptador LoRA) marca posiciones donde una busqueda ayudaria (probabilidad de insercion de al menos 0,05, separacion minima de 40 caracteres) y redacta una consulta de hasta 24 tokens. Los pasajes provienen de recuperacion BM25 sobre el corpus web publico Sphere, con limpieza extractiva, y solo se conserva una insercion si el pasaje solapa con el texto posterior (ROUGE-1 F1 de al menos 0,1 contra los siguientes 260 caracteres). La perdida cubre el texto, la consulta y las etiquetas de consulta; las etiquetas de respuesta y el pasaje no contribuyen a la perdida, de modo que el modelo no genera pasajes, solo los consume.
 
 ## Capacidades
 
-- Generación de texto causal en inglés, sin formato de chat (modelo base).
-- Formulación de consultas de búsqueda mediante el token `<WEB_QUERY>` y cierre con `</WEB_QUERY>`.
-- Uso de pasajes externos insertados por el llamante entre `<WEB_RESPONSE>` y `</WEB_RESPONSE>` para continuar la generación.
-- Aprendizaje de formato *few-shot* a partir de ejemplos en el prompt (pregunta-respuesta).
-- No soporta *tool calling* genérico ni *function calling* más allá del mecanismo de bloques de búsqueda.
-- No dispone de modo de razonamiento explícito (*thinking*), visión, audio ni otras modalidades.
-- Capacidades multilingües limitadas al inglés según la model card.
+- Generacion de texto causal en ingles, utilizable como modelo de lenguaje convencional sin busqueda.
+- Formulacion de consultas de busqueda: el modelo abre un bloque `<WEB_QUERY>`, escribe la consulta y cierra con `</WEB_QUERY>`.
+- Integracion de pasajes recuperados: dado un bloque `<WEB_RESPONSE>...</WEB_RESPONSE>` insertado por el llamador, el modelo continua la generacion condicionada al pasaje.
+- Aprendizaje en contexto mediante few-shot: el formato pregunta-respuesta se establece con ejemplos en el prompt, ya que es un modelo base sin formato de chat.
+- Control de la busqueda en inferencia: se puede desactivar la generacion de consultas con `bad_words_ids` sobre el token de apertura.
+- No soporta tool calling generico, agentes multi-paso ni vision; sus unicas capacidades especiales son los bloques de busqueda y el uso de pasajes.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Investigación sobre RAG integrado en preentrenamiento: permite estudiar cómo un modelo aprende a decidir cuándo buscar y a redactar consultas, comparándolo con un *baseline* de cómputo equivalente (el autor menciona uno no publicado).
-- Experimentos de *retrieval-augmented generation* controlados: el investigador conecta su propio recuperador (BM25, API de búsqueda web) y mide la calidad de las consultas generadas y del uso del pasaje.
-- Evaluación de mecánicas de búsqueda en dominios educativos: al entrenarse sobre DCLM-Edu, puede emplearse para estudiar preguntas de conocimiento factual con pasajes recuperados de un corpus propio.
-- Prototipado de asistentes de pregunta-respuesta con recuperación externa: dado su tamaño reducido, sirve para validar pipelines de consulta-recuperación-respuesta antes de escalar a modelos mayores.
-- Docencia y demostraciones: su contexto de 4.095 tokens y su naturaleza base lo hacen adecuado para ilustrar el funcionamiento de los tokens especiales de búsqueda en un cuaderno interactivo.
-- Comparación de estrategias de inserción de pasajes: permite medir el efecto de distintos recuperadores o longitudes de pasaje sobre la continuación generada, manteniendo fijo el modelo.
-- Estudio de formatos de anotación automática: el pipeline de anotación con Gemma 4 E4B-it + LoRA y el filtro por ROUGE-1 puede reproducirse y evaluarse con este checkpoint como referencia.
+- Respuesta a preguntas con recuperacion aumentada (RAG) controlada por el modelo: en lugar de recuperar siempre antes de generar, se deja que el modelo decida cuando emitir una consulta, se ejecuta el retriever sobre el indice propio y se reinyecta el pasaje. Es adecuado porque el entrenamiento enseno exactamente ese bucle.
+- Investigacion sobre politicas de busqueda: sirve como banco de pruebas a escala 1.4B para estudiar cuando un modelo decide buscar, que consultas formula y como usa el pasaje, comparandolo con la baseline estandar del autor.
+- Generacion de consultas para motores de busqueda: el modelo puede producir consultas cortas (hasta 24 tokens) a partir de contexto textual, reutilizables en pipelines de busqueda web o indices BM25.
+- Experimentos de destilacion y ablacion: su tamano y su receta documentada (optimizadores, schedule, datos) permiten reproducir y modificar el setup en una sola GPU de gama alta.
+- Prototipado de asistentes con conocimiento externo: con un retriever ligero (BM25 o API de busqueda) se puede montar un asistente de dominio que solo consulta cuando el contexto no basta.
+- Docencia y formacion: el script de la model card ilustra de forma minima y ejecutable el ciclo consulta-recuperacion-respuesta, util para explicar RAG con busqueda aprendida.
+- Evaluacion de retrievers: al fijar el modelo y variar el retriever, se puede medir el impacto de la calidad de los pasajes en la respuesta final.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente muestra la salida de un script de ejemplo (consulta "capital of Australia" y respuesta "Canberra" con un pasaje fijo), que el propio autor advierte que ilustra la mecánica y no la precisión del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye la salida de un script de ejemplo (consulta "capital of Australia", respuesta "Canberra") que, segun el propio autor, demuestra la mecanica y no la precision del modelo. El autor menciona una baseline estandar con el mismo computo, pero no esta publicada en este conjunto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 5,2 GB solo para pesos (tamaño del repo), más memoria para el grafo de activaciones y la caché KV; en la práctica se recomienda al menos 8 GB.
-- En cuantización de 8 bits cabría en GPUs consumer de 6-8 GB; en 4 bits, en torno a 1,5-2 GB de pesos, aunque el autor no documenta cuantizaciones oficiales.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bf16 (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100, H100). El ejemplo de la model card se ejecutó en CPU con bfloat16.
-- Cabe en GPU consumer: sí, en modelos con 8 GB o más en bf16 y en GPUs de 6 GB con cuantización.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (obligatorio, ya que el repo incluye `modeling_nanochat.py`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; al tratarse de una arquitectura personalizada, la compatibilidad con esos motores no está garantizada.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 5,2 GB solo para pesos (2.619,1M parametros almacenados), mas overhead de activaciones y cache KV; en la practica, entre 6 y 8 GB para contextos cortos.
+- En cuantizacion de 8 bits cabria en torno a 3 GB de pesos; en 4 bits, alrededor de 1,5 GB, aunque no se documentan cuantizaciones oficiales ni se garantiza compatibilidad con llama.cpp por el `custom_code`.
+- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 4090) para bfloat16; A100 o H100 no son necesarias para inferencia, solo para reentrenamiento.
+- Despliegue: `transformers` con `trust_remote_code=True` es la via documentada; vLLM, TGI, llama.cpp u Ollama no estan verificados en la informacion disponible.
+- Latencia y throughput estimados: no disponibles. El autor ejecuto el ejemplo en CPU con bfloat16 y torch 2.8.0 / transformers 4.56.0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| QueryLM 1.4B (DCLM-Edu) | 1.409,6 M reportados (2.619,1 M almacenados) | 4.095 | No disponible | Hugging Face, requiere `trust_remote_code` | Búsqueda integrada en preentrenamiento |
-| SmolLM2 (familia) | 135M / 360M / 1.7B | 8.192 (en la variante de 1.7B) | Apache 2.0 (segun la familia SmolLM2) | Hugging Face, transformers | Tokenizador base del que deriva QueryLM; sin búsqueda integrada |
-| Gemma 2 2B | 2.6B | 8.192 | Términos de uso de Gemma | Hugging Face, transformers | Modelo denso de tamaño similar; sin búsqueda integrada |
+| QueryLM 1.4B (DCLM-Edu) | 1.409,6M reportados (2.619,1M almacenados) | 4.095 | Preentrenamiento con bloques de busqueda aprendidos | Apache 2.0 | Hugging Face, requiere `trust_remote_code` |
+| Baseline estandar del autor (mismo computo) | Misma arquitectura | 4.095 | Texto plano sin bloques de busqueda | No disponible | No publicada en este conjunto |
+| QueryLM 1.4B SFT (variante chat) | Misma base | 4.095 | Fine-tuning conversacional con busqueda | Apache 2.0 | Hugging Face (`Kausp11/querylm-dclm-1.4b-sft-search`) |
 
-La comparación con SmolLM2 y Gemma 2 2B se ofrece como referencia de categoría (modelos densos de 1-3B parámetros); no se dispone de datos de rendimiento comparativo para QueryLM 1.4B en la información proporcionada.
+No se dispone de datos de benchmarks para establecer comparaciones cuantitativas con modelos de tamano similar; la comparativa se limita a la familia del propio autor.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin ajuste de instrucciones ni formato de chat: no debe usarse directamente como asistente conversacional sin la versión SFT.
-- Contexto muy corto (4.095 tokens), inferior al de modelos contemporáneos de tamaño similar.
-- Entrenado únicamente en inglés; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
-- Licencia no especificada: no se puede confirmar el uso comercial; conviene contactar con el autor antes de cualquier despliegue en producción.
-- Requiere `trust_remote_code=True`, lo que ejecuta código del repositorio; se recomienda fijar `revision=` a un commit auditado.
-- Riesgo de alucinación inherente a un modelo base de 1,4B parámetros; el uso de pasajes recuperados no garantiza corrección factual.
-- El modelo no genera pasajes: la calidad de la respuesta depende del recuperador externo que aporte el llamante.
-- El pipeline de anotación automática (Gemma 4 E4B-it + LoRA, BM25 sobre Sphere, filtro ROUGE-1) puede introducir sesgos y errores heredados del anotador y del corpus.
-- Sin datos publicados de benchmarks, evaluación de sesgos ni estudios de seguridad.
-- El *baseline* de cómputo equivalente mencionado por el autor no está publicado, lo que dificulta la comparación rigurosa del efecto de la búsqueda integrada.
+- Es un modelo base sin formato de chat: sin ejemplos few-shot no sigue instrucciones de forma fiable.
+- Solo ingles; el rendimiento en otros idiomas no esta documentado y previsiblemente sera deficiente.
+- Contexto corto (4.095 tokens), insuficiente para documentos largos o conversaciones extensas.
+- Riesgo de alucinacion: el modelo puede generar consultas o respuestas incorrectas, y los pasajes los aporta el llamador, por lo que la calidad final depende del retriever.
+- El modelo no genera pasajes: si no se inserta un bloque de respuesta, la utilidad de la busqueda se pierde.
+- Requiere `trust_remote_code=True`, lo que ejecuta codigo del repositorio; conviene fijar `revision=` a un commit revisado.
+- No hay cuantizaciones oficiales ni soporte verificado en motores de inferencia de alto rendimiento.
+- El corpus de anotacion depende de un modelo anotador (Gemma 4 E4B-it con LoRA) y de BM25 sobre Sphere, lo que puede introducir sesgos en el tipo de consultas y pasajes aprendidos.
+- La discrepancia entre parametros reportados (1.409,6M) y almacenados (2.619,1M) debe tenerse en cuenta al estimar memoria.
+- Licencia Apache 2.0 permite uso comercial, pero no se ofrecen garantias ni evaluaciones de seguridad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Kausp11/querylm-dclm-1.4b
-- Versión con ajuste supervisado: https://huggingface.co/Kausp11/querylm-dclm-1.4b-sft-search
+- Variante SFT: https://huggingface.co/Kausp11/querylm-dclm-1.4b-sft-search
 - Dataset DCLM-Edu: https://huggingface.co/datasets/HuggingFaceTB/dclm-edu
 - Corpus Sphere: https://github.com/facebookresearch/Sphere
-- Código nanochat (upstream): commit `92d63d4` (referenciado en la model card; no se proporciona URL directa en la información disponible)
-- Paper, blog o demo: no disponibles en la información proporcionada
+- Paper referenciado en los tags: arxiv:2611.26809 (no verificado en la informacion disponible)

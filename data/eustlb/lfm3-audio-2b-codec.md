@@ -2,84 +2,98 @@
 
 ## Resumen
 
-LFM3-Audio-2B-codec es el códec de voz (audio tokenizer) del modelo LFM3-Audio-2B de Liquid AI, publicado como repositorio independiente por el usuario eustlb. No se trata de un modelo generativo completo, sino del componente de tokenización de audio que el procesador de LFM3-Audio necesita para funcionar. El repositorio es una copia temporal extraída del directorio `audio_tokenizer/` del modelo original (revisión `2d6c1f99`), con los pesos sin modificar, y existe únicamente para que el procesador de LFM3-Audio pueda referenciarlo mientras la integración en transformers está en revisión (PR huggingface/transformers#50393).
+LiquidCodec (publicado en Hugging Face como `eustlb/LFM3-Audio-2B-codec`) es un códec de audio compacto y orientado a streaming desarrollado por Liquid AI. Comprime voz en tokens discretos y los reconstruye de vuelta a audio, actuando como tokenizador de audio de los modelos LFM3-Audio-2B y LFM3-Omni-2B. No es un modelo generativo de texto, sino un componente de infraestructura para pipelines de voz.
 
-El modelo usa la arquitectura `liquid_codec`, etiquetada dentro del ecosistema transformers, y contiene 73.559.090 parámetros en formato safetensors, con un tamaño de repositorio de 0,1 GB. Está pensado para convertir audio en tokens discretos que un modelo de lenguaje pueda procesar, no para generar audio ni texto por sí mismo.
+Su innovación principal es la cuantización escalar finita agrupada (GFSQ), que produce codebooks sin dependencias secuenciales, permitiendo que los modelos de voz predigan todos los codebooks de una trama en paralelo. Es extremadamente rápido: en FP32 y un solo hilo de CPU de un Apple M4 Max codifica a unas 361 veces tiempo real y decodifica a unas 87 veces tiempo real.
 
-Su relevancia es operativa más que de investigación: es una pieza de infraestructura que permite probar y desplegar el pipeline de audio de LFM3-Audio antes de que la integración oficial en transformers se fusione. Dado que es una copia temporal, no debe considerarse una versión estable ni un modelo autónomo.
+Con unos 74 millones de parámetros y un repositorio de 0,3 GB, está pensado para despliegue en el borde (edge). Su decodificador admite cuantización Q4_0 con un footprint 3,5 veces menor y pérdida de calidad mínima, lo que lo hace relevante para aplicaciones de voz en tiempo real en hardware limitado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | liquid_codec (codec de audio) |
-| Parametros totales | 73.559.090 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | lfm1.0 (license: other) |
+| Arquitectura | Encoder y decoder LFM3 simetricos y totalmente causales con cuantizacion escalar finita agrupada (GFSQ) |
+| Parametros totales | ~74M (73.559.090 segun safetensors) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_0 para el decoder (quantization-aware training); FP32 |
+| Idiomas soportados | en, zh, de, fr, ja, ko |
+| Licencia | LFM1.0 (lfm1.0, license: other) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es `liquid_codec`, un codec de audio integrado en el ecosistema transformers. El repositorio no documenta la estructura interna (capas, tipo de cuantizador residual, tasa de bits, frecuencia de muestreo ni tamaño de vocabulario de tokens de audio). Tampoco se detallan los datos de entrenamiento, el número de horas de audio utilizadas, la composición del dataset ni si hubo etapas de ajuste fino o alineación.
+LiquidCodec emplea un encoder y un decoder LFM3 simétricos y totalmente causales, lo que habilita el procesamiento en streaming. La cuantización se realiza mediante GFSQ (grouped finite scalar quantization), que genera codebooks sin dependencias secuenciales entre sí. Esto contrasta con los esquemas de cuantización residual típicos, donde cada codebook depende del anterior, y permite que los modelos de voz predigan todos los codebooks de una trama de forma paralela.
 
-La innovación técnica relevante en este contexto no está en el codec en sí, sino en su empaquetado: se publica como repositorio independiente para que el procesador de LFM3-Audio pueda apuntar a él mientras se resuelve la integración en transformers. Los pesos son idénticos a los del modelo original; no se ha aplicado ningún cambio ni reentrenamiento.
+El decoder incorpora entrenamiento consciente de cuantización (quantization-aware training) específicamente para el decoder, de modo que puede ejecutarse en Q4_0 con un footprint 3,5 veces menor y una pérdida de calidad mínima. La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset. El modelo alcanza el mejor ViSQOL y la menor distancia mel entre los códecs comparados en ocho conjuntos de prueba de reconstrucción.
 
 ## Capacidades
 
-- Tokenización de audio: convierte señales de voz en tokens discretos consumibles por un modelo de lenguaje.
-- Reconstrucción de audio: como codec, se presupone la capacidad inversa de decodificar tokens a audio, aunque la model card no lo detalla explícitamente.
-- Integración con el procesador de LFM3-Audio: diseñado para ser referenciado por el pipeline de transformers del modelo principal.
-- No soporta generación de texto, razonamiento, código, matemáticas ni visión.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Capacidades especiales: no disponibles.
+- Compresión de voz a tokens discretos y reconstrucción de audio a partir de ellos.
+- Codificación y decodificación en streaming gracias a su arquitectura totalmente causal.
+- Predicción paralela de todos los codebooks de una trama (sin dependencias secuenciales).
+- Alta fidelidad de reconstrucción: mejor ViSQOL y menor distancia mel en ocho conjuntos de prueba.
+- Generación de voz mejorada: en experimentos TTS emparejados, los modelos entrenados con tokens de LiquidCodec alcanzan el mayor UTMOSv2 en los ocho conjuntos de prueba.
+- Soporte multilingüe (en, zh, de, fr, ja, ko).
+- Despliegue en el borde gracias a la cuantización Q4_0 del decoder.
+- No soporta tool calling, agentes ni generación de texto: es un tokenizador de audio, no un LLM.
 
 ## Casos de uso
 
-- Pruebas de integración de transformers: permite validar el pipeline de audio de LFM3-Audio con la versión en revisión del PR #50393 antes de que se fusione en la librería.
-- Desarrollo de aplicaciones de voz sobre LFM3-Audio: sirve como dependencia del procesador para construir asistentes de voz, transcripción o comprensión de audio con el modelo principal.
-- Reproducibilidad de experimentos: al ser una copia con pesos sin modificar de la revisión `2d6c1f99`, permite fijar una versión concreta del codec en entornos de investigación.
-- Evaluación comparativa de codecs de audio: útil para medir la calidad de tokenización y reconstrucción frente a otros codecs en tareas de compresión de voz.
-- Integración en pipelines de audio a texto: combinado con el modelo LFM3-Audio completo, habilita tareas de comprensión de audio en producción.
-- Entornos con requisitos de trazabilidad: al estar separado del modelo principal, facilita auditar y versionar el componente de audio de forma aislada.
+- Tokenización de voz para modelos de audio: se usa como componente previo a LFM3-Audio-2B o LFM3-Omni-2B para convertir audio en tokens discretos que el modelo de voz puede procesar.
+- Asistentes de voz en tiempo real: su naturaleza causal y su velocidad (361× tiempo real en codificación) permiten procesar flujos de audio continuos con baja latencia.
+- Síntesis de voz (TTS): los tokens de LiquidCodec producen la mayor naturalidad (UTMOSv2) en los experimentos emparejados, por lo que es adecuado como representación intermedia en pipelines TTS.
+- Despliegue en dispositivos de borde: la cuantización Q4_0 del decoder reduce el footprint 3,5 veces, permitiendo ejecutar la decodificación en hardware con recursos limitados.
+- Transmisión y almacenamiento eficiente de voz: la compresión a tokens discretos reduce el ancho de banda necesario para transmitir o archivar audio.
+- Investigación en modelos de voz: sirve como tokenizador reproducible para experimentos de modelado de habla con predicción paralela de codebooks.
+- Evaluación de calidad de códecs: sus métricas ViSQOL y distancia mel lo convierten en referencia para comparar esquemas de cuantización de audio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card no presenta una tabla numérica de benchmarks con valores concretos de ViSQOL, distancia mel o UTMOSv2. Indica de forma cualitativa que LiquidCodec obtiene el mejor ViSQOL y la menor distancia mel de todos los códecs comparados en ocho conjuntos de prueba de reconstrucción, y el mayor UTMOSv2 en experimentos TTS emparejados en esos mismos ocho conjuntos. Los únicos datos numéricos disponibles son de velocidad:
+
+| Metrica | Valor |
+|---|---|
+| Velocidad de codificacion (FP32, 1 hilo CPU Apple M4 Max) | ~361x tiempo real |
+| Velocidad de decodificacion (FP32, 1 hilo CPU Apple M4 Max) | ~87x tiempo real |
+| Reduccion de footprint del decoder en Q4_0 | 3,5x menor |
+
+No se han publicado resultados de benchmarks numericos detallados en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,15 GB en fp32 (73,5 M de parámetros), alrededor de 0,08 GB en fp16 y menos de 0,05 GB en int8. Cálculo orientativo, no confirmado por el autor.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente por tamaño; el cuello de botella real será el modelo LFM3-Audio completo al que acompaña.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en CPU para inferencia del codec aislado.
-- Opciones de despliegue: transformers (librería declarada). No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI para este componente.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: muy baja; con ~74M parámetros, los pesos en FP32 ocupan del orden de 0,3 GB y en Q4_0 el decoder se reduce 3,5 veces.
+- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU consumer (por ejemplo, RTX 4090) es sobradamente suficiente.
+- Cabe en cualquier GPU consumer e incluso en CPU de un solo hilo.
+- Opciones de despliegue: transformers (librería indicada), con código personalizado (`custom_code`); el decoder admite Q4_0.
+- Latencia y throughput: codificación a ~361× tiempo real y decodificación a ~87× tiempo real en FP32 con un hilo de CPU de Apple M4 Max.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LFM3-Audio-2B-codec | 73,5 M | no disponible | lfm1.0 | Hugging Face (repo temporal) |
-| Codecs de audio de referencia (p. ej. EnCodec, SoundStream) | no disponible en esta ficha | no disponible | varía | varía |
+No se dispone de datos numéricos de modelos comparables en la información proporcionada. La model card menciona comparaciones con otros códecs en ocho conjuntos de prueba, pero no identifica sus nombres ni ofrece sus cifras. Por tanto, la comparativa cuantitativa se marca como no disponible.
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas en la información proporcionada para establecer una comparación cuantitativa fiable.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LiquidCodec (LFM3-Audio-2B-codec) | ~74M | no disponible | mejor ViSQOL y menor distancia mel segun model card | LFM1.0 | Hugging Face |
+| Alternativas de codec de audio | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Repositorio temporal: el autor lo describe explícitamente como copia temporal sujeta a la fusión del PR de transformers; puede quedar obsoleto o desaparecer.
-- No es un modelo autónomo: no genera texto ni audio por sí mismo; requiere el modelo LFM3-Audio-2B y su procesador.
-- Sin documentación técnica: no se detallan arquitectura interna, datos de entrenamiento, idiomas ni cuantizaciones.
-- Licencia lfm1.0 (license: other): es necesario revisar el archivo LICENSE del repositorio antes de cualquier uso comercial; las condiciones no están resumidas en la model card.
-- Riesgo de alucinación: no aplica directamente al codec, pero sí al modelo principal que lo utilice.
-- Sesgos: no documentados; al ser un codec de voz, podría heredar sesgos acústicos y lingüísticos del corpus de entrenamiento original, que no se especifica.
-- Sin garantías de mantenimiento ni de compatibilidad futura con versiones de transformers.
+- Es un códec de audio, no un modelo de lenguaje: no genera texto, no razona ni soporta tool calling.
+- La model card no detalla sesgos conocidos; al operar sobre voz, puede heredar sesgos acústicos y lingüísticos de los datos de entrenamiento.
+- Riesgo de artefactos de reconstrucción en audio fuera de dominio o con ruido, aunque la model card reporta alta fidelidad en sus conjuntos de prueba.
+- Idiomas soportados limitados a en, zh, de, fr, ja y ko; el rendimiento en otras lenguas no está documentado.
+- Licencia LFM1.0 (license: other): es necesario revisar los términos del archivo LICENSE antes de uso comercial.
+- La cuantización Q4_0 del decoder introduce una pérdida de calidad mínima pero no nula.
+- No se documentan la longitud de contexto ni el número de tokens de entrenamiento, lo que dificulta evaluar su comportamiento en secuencias muy largas.
+- El repositorio tiene pocas descargas (161) y ningún like, lo que sugiere adopción temprana y poca validación comunitaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/eustlb/LFM3-Audio-2B-codec
-- Modelo original: https://huggingface.co/LiquidAI/LFM3-Audio-2B
-- Pull request de integración en transformers: https://github.com/huggingface/transformers/pull/50393
+- Hugging Face: https://huggingface.co/eustlb/LFM3-Audio-2B-codec
+- Blog de LiquidCodec: https://www.liquid.ai/blog/liquidcodec
+- Modelo LFM3-Audio-2B: https://huggingface.co/LiquidAI/LFM3-Audio-2B
+- Modelo LFM3-Omni-2B: https://huggingface.co/LiquidAI/LFM3-Omni-2B
+- Documentación de Liquid AI: https://docs.liquid.ai/lfm/getting-started/welcome
+- Consola/API: https://console.liquid.ai/dashboard
+- Playground: https://playground.liquid.ai/talk

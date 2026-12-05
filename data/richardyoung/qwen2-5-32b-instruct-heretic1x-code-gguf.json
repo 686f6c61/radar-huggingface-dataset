@@ -52,11 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Use map layers - Computer - My Maps Help - Google Help",
-      "url": "https://support.google.com/mymaps/answer/3024933?hl=en&co=GENIE.Platform%3DDesktop",
-      "snippet": "You can organize your map features with map layers. For example, you can put color-coded restaurants on one layer and coffee …"
-    }
-  ]
+  "sources": []
 }

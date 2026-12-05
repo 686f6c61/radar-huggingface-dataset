@@ -2,108 +2,102 @@
 
 ## Resumen
 
-1bit-MONSTER/MiniCPM5-2B-GGUF es un repositorio de pesos cuantizados en formato GGUF del modelo openbmb/MiniCPM5-2B, publicado por el usuario 1bit-MONSTER. No se trata de un entrenamiento nuevo ni de un fine-tuning: es una redistribución del GGUF oficial Q4_K_M de OpenBMB, acompañada de mediciones de rendimiento obtenidas con el motor de inferencia propio del autor, denominado 1bit engine, sobre hardware Strix Halo y backend Vulkan. El peso real del modelo base es de 2.516.756.480 parámetros (aproximadamente 2,52 mil millones).
+MiniCPM5-2B es un modelo de lenguaje de 2.516.756.480 parametros desarrollado por OpenBMB, distribuido bajo licencia Apache 2.0. Esta ficha concreta corresponde al repositorio `1bit-MONSTER/MiniCPM5-2B-GGUF`, un espejo del GGUF oficial de OpenBMB en cuantizacion Q4_K_M, rehospedado sin modificaciones por el usuario 1bit-MONSTER junto con mediciones de rendimiento en hardware AMD Strix Halo.
 
-La relevancia de este repositorio es acotada y muy específica: sirve como referencia de rendimiento reproducible para el motor 1bit en GPUs integradas AMD de la familia Strix Halo (APUs con memoria unificada), un escenario de despliegue local donde las alternativas habituales basadas en CUDA no están disponibles. El autor reporta 4179 tok/s de prefill (pp512) y 106 tok/s de decodificación (tg128) con Vulkan, cifras que permiten evaluar si el modelo es viable en ese tipo de hardware.
+El modelo base se enmarca en la familia MiniCPM de OpenBMB, orientada a modelos compactos con capacidades conversacionales. El repositorio analizado no aporta informacion sobre arquitectura interna, datos de entrenamiento ni benchmarks de calidad del modelo original; solo documenta el proceso de rehospedaje y las metricas de inferencia del archivo GGUF.
 
-Se trata, por tanto, de un artefacto de despliegue más que de un modelo con contribuciones técnicas propias. El repositorio no documenta arquitectura interna, datos de entrenamiento ni capacidades específicas más allá de la etiqueta `conversational` heredada del modelo base. La licencia es Apache 2.0, heredada de openbmb/MiniCPM5-2B, lo que permite uso comercial sin restricciones adicionales. A fecha de los metadatos proporcionados, el repositorio registra 0 descargas y 0 likes.
+La relevancia de este repositorio es practica: ofrece un archivo GGUF listo para ejecutar en llama.cpp y en el motor propietario 1bit engine sobre GPU integrada AMD, con datos medidos de throughput. El propio autor advierte que la cuantizacion Q4_K_M queda por debajo de su umbral de calidad interno (85,7 % de coincidencia top-1 frente a BF16), por lo que recomienda Q8_0 o superior para uso en produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible en la información proporcionada (corresponde al modelo base openbmb/MiniCPM5-2B) |
-| Parámetros totales | 2.516.756.480 (≈2,52 B), dato de safetensors del modelo base |
-| Parámetros activos | no aplica (no hay indicios de arquitectura MoE en la información disponible) |
+| Arquitectura | no disponible |
+| Parametros totales | 2.516.756.480 |
+| Parametros activos | no aplica (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_K_M (única incluida en el repositorio: `MiniCPM5-2B-Q4_K_M.gguf`) |
+| Tipos de cuantizacion | Q4_K_M (unico archivo incluido); el autor recomienda Q8_0 o superior para calidad |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (heredada del modelo base) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
-| Tamaño del repositorio | 1,6 GB |
-| Modelo base | openbmb/MiniCPM5-2B |
-| Etiquetas | gguf, base_model:openbmb/MiniCPM5-2B, base_model:quantized:openbmb/MiniCPM5-2B, license:apache-2.0, endpoints_compatible, region:us, conversational |
-| Fecha de creación (metadatos) | 2026-09-26 |
-| Última actualización (metadatos) | 2026-09-26 |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no incluye ninguna descripción de la arquitectura del modelo base openbmb/MiniCPM5-2B, ni del proceso de entrenamiento (número de tokens, composición del dataset, uso de RLHF, DPO u otras técnicas de alineamiento). Lo único que puede afirmarse con certeza es que se trata de un modelo conversacional de aproximadamente 2,52 mil millones de parámetros, distribuido originalmente por OpenBMB y redistribuido aquí en formato GGUF cuantizado a Q4_K_M.
+No se dispone de informacion sobre la arquitectura del modelo base MiniCPM5-2B en la documentacion proporcionada: no se especifica si es un transformer denso, MoE o hibrido, ni el numero de capas, dimensiones ocultas o mecanismo de atencion. Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
 
-Tampoco hay datos sobre innovaciones técnicas de la familia MiniCPM aplicables a esta variante. El trabajo técnico documentado en este repositorio concreto se limita a dos elementos: la cuantización Q4_K_M realizada por OpenBMB y las mediciones de rendimiento del motor 1bit sobre Vulkan en Strix Halo. Cualquier afirmación sobre mecanismos de atención, decodificación especulativa, atención lineal o esquemas híbridos sería especulativa y no está respaldada por la información disponible.
+El repositorio es exclusivamente un espejo del GGUF oficial de OpenBMB en revision `8ad02b786ab81e33d465e1c80562640c55ab2877`. El autor declara explicitamente que no ha cuantizado, convertido ni reescrito la model card original: los bytes son identicos a los publicados por OpenBMB. La unica aportacion tecnica del repositorio son las mediciones de rendimiento del archivo en el motor 1bit engine con backend llama.cpp sobre GPU AMD.
 
 ## Capacidades
 
-- Generación de texto conversacional: el modelo base está etiquetado como `conversational` en el repositorio, lo que indica que está orientado a diálogo multi-turno.
-- Inferencia local en formato GGUF: compatible con el ecosistema estándar de llama.cpp y derivados, sin necesidad de GPU dedicada.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere que puede servirse a través de APIs compatibles con el formato de endpoints estándar.
-- Razonamiento, generación de código, matemáticas, visión, audio, tool calling y function calling: no disponibles en la información proporcionada. No hay ninguna declaración del autor al respecto.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles. El repositorio no declara idiomas soportados.
-- Modo de pensamiento explícito (thinking mode), visión o audio: no disponible en la información proporcionada.
+- Generacion de texto conversacional: el tag `conversational` del repositorio indica uso previsto para dialogo multi-turno.
+- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere integracion con APIs de inferencia tipo OpenAI.
+- Ejecucion en llama.cpp: el formato GGUF permite desplegarlo en el ecosistema estandar de inferencia local.
+- Soporte en 1bit engine: el autor documenta el comando `1bit serve -m MiniCPM5-2B-Q4_K_M.gguf --device hrx` para ejecucion en GPU HRX.
+- Tool calling, agentes, vision, audio, modo thinking y capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en APUs Strix Halo: el escenario para el que el autor publica mediciones. El modelo se sirve con el motor 1bit sobre backend Vulkan, obteniendo 106 tok/s de decodificación, lo que permite uso interactivo en un equipo sin GPU dedicada.
-- Prototipado de aplicaciones conversacionales en portátiles modestos: con un archivo de aproximadamente 1,6 GB en Q4_K_M, el modelo puede cargarse en equipos con 4-6 GB de VRAM o memoria unificada, lo que lo hace adecuado para desarrolladores que quieren validar un flujo de chat antes de escalar a modelos mayores.
-- Asistentes de texto embebidos o de escritorio: al ser un GGUF de 2,5 B, puede integrarse en aplicaciones de escritorio mediante llama.cpp u Ollama para tareas de resumen, reformulación o respuesta a preguntas sobre documentos cortos, siempre que la ventana de contexto (no documentada) sea suficiente.
-- Evaluación comparativa de motores de inferencia: el repositorio aporta cifras de prefill y decodificación en un hardware concreto, útiles como referencia para comparar el motor 1bit con llama.cpp, Ollama u otras implementaciones Vulkan sobre la misma máquina.
-- Clasificación y extracción de información: modelos de este tamaño se emplean habitualmente para tareas de etiquetado, categorización y extracción de campos en pipelines por lotes donde el coste por token importa más que la calidad punta.
-- Generación de texto en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 permite incorporar los pesos en productos comerciales sin obligaciones de atribución más allá de las habituales, algo relevante en integraciones de software propietario.
-- Pruebas de estrés de cuantización Q4_K_M: útil para medir la pérdida de calidad frente a pesos sin cuantizar del modelo base en tareas concretas del dominio propio.
+- Prototipado de asistentes conversacionales en local: con 2,5 mil millones de parametros y cuantizacion Q4_K_M, el modelo cabe en equipos de gama media y permite iterar sobre prompts sin coste de API, aunque para calidad final conviene Q8_0.
+- Inferencia en GPU integrada AMD: las mediciones del autor (112 tok/s de generacion en Ryzen AI Max+ 395) lo hacen viable para aplicaciones interactivas en portatiles o mini-PC con Strix Halo.
+- Pruebas de integracion con el motor 1bit engine: el repositorio sirve como referencia reproducible para validar el backend llama.cpp y el flag `--device hrx` en despliegues HRX.
+- Evaluacion comparativa de cuantizaciones: el dato de 85,7 % de coincidencia top-1 frente a BF16 permite usar este archivo como caso de estudio del impacto de Q4_K_M en modelos de ~2,5 B.
+- Generacion de texto por lotes en CPU: el autor midio pp512 en CPU (2.777 tok/s de prefill), adecuado para tareas de procesamiento por lotes donde la latencia de generacion no es critica.
+- Entornos con requisitos de licencia permisiva: Apache 2.0 permite uso comercial y modificacion sin restricciones adicionales, util para integrar en productos propietarios.
+- Base para fine-tuning ligero: al ser un modelo de 2,5 B, es candidato para ajuste en una sola GPU consumer, aunque esta ficha no aporta datos sobre su calidad base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye MMLU, HumanEval, GSM8K ni ninguna otra métrica de calidad. Lo único publicado son mediciones de velocidad del motor de inferencia:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible. Las unicas metricas son de inferencia, medidas por el autor del repositorio:
 
-| Medición | Valor | Condiciones |
+| Metrica | Valor | Entorno |
 |---|---|---|
-| Prefill (pp512) | 4179 tok/s | Strix Halo, backend Vulkan, motor 1bit |
-| Decodificación (tg128) | 106 tok/s | Strix Halo, backend Vulkan, motor 1bit |
+| Coincidencia top-1 vs BF16 | 85,7 % (KLD medio 0,0843) | 16 x 512 wikitext-2, CPU, 2026-11-29 |
+| Prefill pp512 | 2.777 ± 312 tok/s | Ryzen AI Max+ 395, Radeon 8060S, llama.cpp build 5776842df, `-ngl 99` |
+| Generacion tg128 | 112 ± 1,1 tok/s | Mismo entorno, `llama-bench -p 512 -n 128 -r 3` |
+| Prefill pp512 (medicion anterior) | 4.179 tok/s | Backend Vulkan del motor 1bit (retirado), 2026-09 |
+| Generacion tg128 (medicion anterior) | 106 tok/s | Mismo entorno anterior |
 
-Estas cifras corresponden exclusivamente al rendimiento del motor sobre el hardware indicado y no dicen nada sobre la calidad de las respuestas del modelo.
+El umbral de calidad declarado por el autor para una cuantizacion publicitable es del 95 % de coincidencia top-1; este archivo Q4_K_M no lo alcanza.
 
 ## Requisitos de hardware
 
-- VRAM estimada para Q4_K_M: en torno a 1,6 GB solo para los pesos, más la caché KV y el overhead del runtime. En la práctica, entre 2,5 y 3,5 GB según la longitud de contexto utilizada. Estimación propia a partir del tamaño del repositorio, no confirmada por el autor.
-- Estimaciones para otras cuantizaciones (no incluidas en el repositorio, calculadas a partir de los 2,52 B de parámetros): F16 ≈ 5,0 GB, Q8_0 ≈ 2,7 GB, F32 ≈ 10 GB. Son estimaciones de orden de magnitud, no mediciones.
-- GPU recomendadas: el autor valida el escenario sobre Strix Halo con Vulkan. Cualquier GPU con soporte Vulkan y 4 GB o más de memoria dedicada debería poder ejecutar la cuantización Q4_K_M; no hay validaciones publicadas para A100, H100 o RTX 4090 en este repositorio.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 4 GB o más de VRAM (gama GTX 1650, RTX 3050 y superiores) y en APUs con memoria unificada. Sin verificación publicada por el autor.
-- Opciones de despliegue: motor 1bit (`1bit serve -m MiniCPM5-2B-Q4_K_M.gguf --device vulkan`), llama.cpp, Ollama, LM Studio, llama-cpp-python y cualquier runtime compatible con GGUF. Para vLLM o TGI sería preferible partir de los pesos safetensors del modelo base, ya que estos servidores no están optimizados para GGUF.
-- Latencia y throughput medidos: 4179 tok/s en prefill y 106 tok/s en decodificación sobre Strix Halo con Vulkan. Son los únicos datos de rendimiento disponibles.
+- VRAM estimada: el repo pesa 1,6 GB, por lo que la inferencia en Q4_K_M requiere aproximadamente 2-3 GB de memoria considerando el contexto y overhead del runtime.
+- GPU validadas: AMD Ryzen AI Max+ 395 con Radeon 8060S (Strix Halo) mediante el backend llama.cpp del motor 1bit; el autor no documenta pruebas en NVIDIA.
+- GPU consumer: por tamano, cabe en cualquier GPU con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.), aunque no hay mediciones publicadas en estas.
+- Despliegue: llama.cpp (ruta documentada), 1bit engine (`1bit serve --device hrx`); vLLM, TGI y Ollama no estan documentados en la informacion disponible, aunque el formato GGUF es compatible con Ollama y llama.cpp estandar.
+- Throughput medido: 112 tok/s de generacion y 2.777 tok/s de prefill en Strix Halo con `-ngl 99`.
+- CPU: el autor midio la calidad de la cuantizacion en CPU, lo que confirma viabilidad de ejecucion sin GPU, aunque sin datos de velocidad.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de benchmarks que permitan una comparación de rendimiento. La siguiente tabla contrasta características verificables; los datos de los modelos alternativos proceden de su documentación pública y deben confirmarse en sus fichas oficiales antes de tomar decisiones.
+No se dispone de datos de benchmarks del modelo base que permitan una comparacion rigurosa con alternativas de tamano similar (Qwen2.5-3B, Llama-3.2-3B, Gemma-2-2B, Phi-3.5-mini). La comparacion se limita a aspectos verificables del repositorio:
 
-| Modelo | Parámetros | Contexto | Licencia | Formatos | Rendimiento comparado |
-|---|---|---|---|---|---|
-| MiniCPM5-2B-GGUF (este repositorio) | ≈2,52 B | no disponible | Apache 2.0 | GGUF (Q4_K_M) | sin benchmarks publicados |
-| openbmb/MiniCPM5-2B (base) | ≈2,52 B | no disponible | Apache 2.0 | safetensors y GGUF | sin benchmarks en la información disponible |
-| Qwen2.5-3B-Instruct | ≈3,09 B | 32 768 tokens | Apache 2.0 | safetensors, GGUF | comparación directa no disponible |
-| Llama-3.2-3B-Instruct | ≈3,21 B | 128 000 tokens | Llama 3.2 Community License | safetensors, GGUF | comparación directa no disponible |
-| Gemma-2-2B-it | ≈2,61 B | 8192 tokens | Gemma Terms of Use | safetensors, GGUF | comparación directa no disponible |
-
-La diferencia práctica más relevante frente a las alternativas es la licencia: Apache 2.0 sin cláusulas adicionales, frente a las licencias con condiciones de uso de Meta y Google. A cambio, no hay ninguna evidencia publicada de que el rendimiento de MiniCPM5-2B sea comparable al de esos modelos.
+| Aspecto | MiniCPM5-2B-GGUF (este repo) | Alternativas de ~2-3 B |
+|---|---|---|
+| Parametros | 2.516.756.480 | 2-3 B tipicamente |
+| Formato | GGUF Q4_K_M | GGUF, safetensors |
+| Licencia | Apache 2.0 | variable (Apache 2.0, Llama, Gemma) |
+| Contexto | no disponible | no disponible |
+| Benchmarks publicados | no disponible | no disponible en esta ficha |
+| Calidad de cuantizacion medida | 85,7 % top-1 vs BF16 | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles. No hay evaluación de sesgos ni de seguridad publicada para este repositorio.
-- Riesgo de alucinación: no cuantificado. Un modelo de 2,5 B de parámetros tiene, por escala, una propensión a la confabulación mayor que modelos de mayor tamaño; no hay datos que lo confirmen o desmientan en este caso.
-- Longitud de contexto: no documentada. Es un dato crítico para valorar casos de uso con documentos largos o conversaciones multi-turno, y no puede asumirse ninguna cifra.
-- Idiomas: no declarados. No debe asumirse soporte de castellano ni de otros idiomas sin verificarlo empíricamente.
-- Repositorio sin adopción: 0 descargas y 0 likes en los metadatos, lo que implica ausencia de validación comunitaria sobre la integridad de los archivos o la reproducibilidad de las mediciones.
-- Redistribución, no desarrollo: el autor no ha entrenado ni ajustado el modelo. Cualquier problema de calidad es atribuible al modelo base de OpenBMB y a la cuantización Q4_K_M, no a este repositorio.
-- Pérdida por cuantización: Q4_K_M introduce degradación respecto a los pesos en precisión completa (o BF16). No se ha publicado ninguna evaluación del impacto en este caso concreto.
-- Licencia: Apache 2.0 permite uso comercial, modificación y redistribución, con obligación de conservar el aviso de licencia y el archivo de atribución. No hay cláusulas de uso aceptable adicionales conocidas.
-- Atribución obligatoria en la práctica: aunque la licencia no lo exija formalmente, el autor solicita atribuir el modelo y la cuantización a openbmb/MiniCPM5-2B-GGUF.
-- Advertencia de producción: las mediciones de velocidad publicadas corresponden a un único hardware (Strix Halo) y a un único motor (1bit engine sobre Vulkan). No son extrapolables a otras configuraciones.
+- Calidad de cuantizacion insuficiente segun el propio autor: 85,7 % de coincidencia top-1 frente a BF16, por debajo de su umbral del 95 %. Para produccion recomienda Q8_0 o superior.
+- Sin informacion sobre sesgos: la model card no documenta sesgos conocidos ni evaluaciones de seguridad.
+- Riesgo de alucinacion: no cuantificado; al ser un modelo de 2,5 B, la tasa de alucinacion esperable es superior a la de modelos grandes, aunque no hay datos.
+- Idiomas: no se especifica que idiomas soporta; no se puede asumir buen rendimiento en castellano sin evaluacion previa.
+- Contexto: se desconoce la longitud maxima de contexto, lo que impide planificar aplicaciones con documentos largos.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base puede tener terminos adicionales no reflejados en este repositorio; conviene verificar la model card de `openbmb/MiniCPM5-2B`.
+- Repositorio de terceros: este es un espejo no oficial; la fuente autoritativa es `openbmb/MiniCPM5-2B-GGUF`.
+- Motor propietario: las mediciones de rendimiento se obtuvieron con el motor 1bit engine; el rendimiento en llama.cpp estandar puede diferir.
+- Fecha de creacion futura (2026-09-26): el repositorio presenta metadatos con fechas posteriores a la redaccion habitual de fichas; conviene verificar su vigencia antes de usarlo.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/1bit-MONSTER/MiniCPM5-2B-GGUF
+- Repositorio analizado: https://huggingface.co/1bit-MONSTER/MiniCPM5-2B-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
-- GGUF original de OpenBMB: https://huggingface.co/openbmb/MiniCPM5-2B-GGUF
-- Motor 1bit: https://github.com/1bit-MONSTER/engine
-
-Nota: los resultados de la búsqueda web proporcionados no contienen enlaces relevantes sobre este modelo; únicamente devuelven páginas genéricas sobre el concepto de bit y sobre una plataforma comercial no relacionada. No se han encontrado papers, blogs ni demos adicionales en la información disponible.
+- GGUF oficial de OpenBMB: https://huggingface.co/openbmb/MiniCPM5-2B-GGUF
+- Motor 1bit engine: https://github.com/1bit-MONSTER/engine
+- Familia 1bit-MONSTER: https://huggingface.co/1bit-MONSTER#families
+- Punto de entrada 1bit-MONSTER: https://huggingface.co/1bit-MONSTER#start-here

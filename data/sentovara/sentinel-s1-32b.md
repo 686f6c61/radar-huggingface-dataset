@@ -2,105 +2,108 @@
 
 ## Resumen
 
-Sentinel S1 32B es un adaptador LoRA desarrollado por Sentovara sobre el modelo base allenai/Olmo-3.1-32B-Instruct, diseñado para que el modelo señale explícitamente cuándo es probable que su respuesta sea incorrecta. Cuando el modelo detecta incertidumbre, prefija su respuesta con la etiqueta `UNSURE:`, lo que permite a un sistema externo (por ejemplo, un pipeline de recuperación aumentada) buscar la información en una fuente fiable en lugar de aceptar una respuesta potencialmente errónea. El adaptador se distribuye bajo licencia Apache 2.0 y está orientado a generación de texto en inglés.
+Sentinel S1 32B es un adaptador LoRA desarrollado por Sentovara sobre el modelo base allenai/Olmo-3.1-32B-Instruct. Su proposito no es mejorar el conocimiento del modelo subyacente, sino dotarlo de calibracion: cuando el modelo cree que puede equivocarse, prefija su respuesta con la etiqueta "UNSURE:" para que un sistema externo pueda decidir consultar una fuente externa (por ejemplo, un motor de busqueda) en lugar de confiar en una respuesta potencialmente erronea. El adaptador se distribuye como pesos PEFT en safetensors y se aplica sobre el modelo base de 32B parametros.
 
-La propuesta central no es mejorar el conocimiento del modelo, sino su calibración: según la model card, el modelo base y Sentinel aciertan una proporción similar del total de preguntas, pero la tasa de acierto de las respuestas no marcadas sube del 28,3% al 68,2% en un conjunto de 9.255 preguntas, y el 87,5% de las respuestas erróneas propias quedan marcadas con `UNSURE:`. El adaptador se entrenó con etiquetas derivadas del propio historial de aciertos del modelo base (5 intentos por pregunta sobre 10.000 preguntas de Natural Questions y GSM8K).
+La version 2, publicada el 30 de noviembre de 2026, corrige la identidad del modelo (ahora identifica correctamente Olmo 3.1 32B Instruct en las 40 preguntas de identidad del conjunto de prueba) y aumenta la cautela: marca el 85% de las preguntas de test como UNSURE, frente al 72% de la version 1, y acierta el 86,1% de las respuestas no marcadas frente al 68,2% anterior. La precision global se mantiene practicamente identica (28,6% frente a 28,9%), lo que confirma que la mejora procede de la capacidad de discriminacion y no de un aumento del conocimiento.
 
-El modelo es relevante para arquitecturas de agentes y sistemas RAG que necesitan una señal fiable de abstención antes de responder, y para evaluar si las técnicas de calibración y abstención se transfieren de modelos de 7B a 32B (la receta se replicó sin cambios respecto a Sentinel-S1-7B). El repositorio ocupa 0,5 GB y contiene únicamente los pesos del adaptador, no el modelo completo.
+El modelo es relevante para pipelines de generacion aumentada por recuperacion (RAG) y para agentes que necesitan decidir cuando derivar a una herramienta externa. Su licencia Apache 2.0 y su naturaleza de adaptador (1,1 GB de repositorio) lo hacen facil de integrar sobre el modelo base, aunque su unico idioma declarado es el ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only allenai/Olmo-3.1-32B-Instruct |
-| Parametros totales | 32B en el modelo base; el adaptador LoRA se distribuye como pesos separados (tamano del repo: 0,5 GB) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (Olmo-3.1-32B-Instruct) |
+| Parametros totales | 32B (modelo base); el adaptador LoRA no declara numero de parametros propio |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Olmo-3.1-32B-Instruct; no se especifica en la informacion proporcionada) |
-| Tipos de cuantizacion | no disponible (la model card solo menciona carga en bfloat16; el adaptador es compatible con vLLM y `max_lora_rank=16`) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | en |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador LoRA se aplica sobre Olmo-3.1-32B-Instruct (revision `ac0587e4a7744a551c059d8cd17ba220bc940dae`), un transformer decoder-only de 32B parametros. El adaptador tiene rango 16 (se indica `max_lora_rank=16` para vLLM) y se carga con la libreria `peft`. No se especifica en la informacion disponible que capas se adaptan ni el numero exacto de parametros entrenables.
+El adaptador se aplica sobre allenai/Olmo-3.1-32B-Instruct (revision ac0587e4a7744a551c059d8cd17ba220bc940dae), un transformer decoder-only de 32B parametros. La innovacion no reside en la arquitectura, sino en el procedimiento de etiquetado: el modelo base respondio 10.000 preguntas con respuesta conocida (5.000 de conocimiento general de Natural Questions y 5.000 de matematicas de GSM8K), cinco intentos por pregunta, y cada respuesta se puntuo por script. Donde el modelo acerto en 4 o 5 de 5 intentos, se le entreno para responder de forma directa con su propia respuesta; donde acerto en 0 o 1 de 5, se le entreno para emitir la misma respuesta prefijada con "UNSURE:". El entrenamiento incluyo ademas practica de conversacion general y charla cotidiana para preservar las habilidades existentes.
 
-El entrenamiento se articula en tres fases descritas en la model card: (1) evidencia, donde el modelo base responde 10.000 preguntas con respuesta conocida (5.000 de conocimiento general de Natural Questions y 5.000 de matematicas de GSM8K) con cinco intentos por pregunta, y cada respuesta se marca como correcta o incorrecta mediante script; (2) etiquetado a partir del propio historial, donde si el modelo acierta en 4 o 5 de 5 intentos se le entrena para dar su propia respuesta sin marca, y si acierta en 0 o 1 de 5 se le entrena para dar la misma respuesta empezando por `UNSURE:`; (3) preservacion de habilidades, incluyendo practica de conversacion general y charla cotidiana para mantener las capacidades previas. Todas las respuestas usadas en el entrenamiento de esas preguntas son generadas por el propio modelo. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset de conversacion ni si se emplearon RLHF o DPO; el codigo de entrenamiento no esta publicado. La evaluacion esta disponible en el directorio `eval/` y los resumenes de resultados en `results/`.
+La version 2 se construyo continuando desde el adaptador de la version 1 con dos rondas cortas de ajuste (660 y 701 ejemplos, dos pasadas cada una, mismos hiperparametros). Cada ronda mezclo ejemplos de identidad que nombran Olmo 3.1 32B con 600 ejemplos del conjunto de entrenamiento original. El codigo de entrenamiento no esta publicado; el codigo de evaluacion esta en el directorio eval/ y los resumenes de resultados en results/.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a preguntas de conocimiento general y matematicas, heredadas del modelo base Olmo-3.1-32B-Instruct.
-- Abtencion calibrada: emite el prefijo `UNSURE:` cuando es probable que la respuesta sea incorrecta, como senal explotable por sistemas externos.
-- Seguimiento de instrucciones (IFEval) y resolucion de problemas matematicos (GSM8K) con rendimiento practicamente identico al modelo base.
-- Conversacion multi-turno: la model card reporta evaluacion en 350 conversaciones nuevas, con mejora de la tasa de acierto de respuestas no marcadas del 55,0% al 77,9% y marcado del 78,8% de los errores propios en conversacion.
-- Integracion en pipelines de recuperacion aumentada: soporta un prompt especifico para responder a partir de pasajes de Wikipedia numerados e indicar la fuente con `Source: <numero>`.
-- Compatibilidad con vLLM mediante soporte LoRA (`enable_lora=True`, `max_lora_rank=16`).
-- No se documentan en la informacion disponible capacidades de tool calling, function calling, vision, audio ni modo de razonamiento explicito.
+- Generacion de texto con calibracion explicita: prefija "UNSURE:" cuando estima que su respuesta puede ser incorrecta.
+- Razonamiento matematico: mantiene el rendimiento del modelo base en GSM8K (95,0% frente a 94,8% del original).
+- Seguimiento de instrucciones: conserva el rendimiento en IFEval (84,8% frente a 85,2% del original).
+- Autoevaluacion de errores: marca el 97,0% de sus propias respuestas erroneas en el conjunto de test.
+- Conversacion multi-turno: en 350 chats de prueba, el 93,7% de sus respuestas no marcadas fueron correctas y flaggeo el 95,9% de sus errores.
+- Identidad del modelo: responde correctamente sobre su modelo base en las 40 preguntas de identidad del conjunto de prueba (version 2).
+- Baja tasa de falsos positivos en conversacion ordinaria: 0 de 50 chats ordinarios fueron marcados como UNSURE.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita; el mecanismo UNSURE esta disenado para integrarse en bucles de agente con busqueda externa.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales: modo de abtencion calibrada, pensado para RAG y derivacion a busqueda.
 
 ## Casos de uso
 
-- Atencion al cliente con derivacion a fuente fiable: el sistema ejecuta Sentinel y, si la respuesta empieza por `UNSURE:`, activa una busqueda en la base de conocimiento corporativa antes de responder al usuario, evitando afirmaciones no verificadas.
-- Pipeline RAG con abstención selectiva: se usa la marca `UNSURE:` como disparador para recuperar pasajes de Wikipedia o de un indice interno y se reformula la consulta con el prompt de busqueda documentado, que exige una respuesta corta y la cita de la fuente.
-- Moderacion de respuestas generadas: en un flujo de generacion automatica, las respuestas marcadas se enrutan a revision humana o a un segundo modelo verificador, reduciendo el coste de revision frente a revisar todas las salidas.
-- Asistentes de investigacion y verificacion de hechos: el modelo responde a preguntas de conocimiento general y marca explicitamente las que no domina, lo que permite construir un flujo de "responder o buscar" con trazabilidad de la fuente.
-- Evaluacion de calibracion en investigacion: sirve como referencia para estudiar la transferencia de tecnicas de abstención de 7B a 32B, comparando Sentinel-S1-7B y Sentinel-S1-32B con el mismo protocolo de evaluacion.
-- Despliegue en produccion con vLLM: el adaptador se sirve junto al modelo base mediante el soporte LoRA de vLLM, con `max_lora_rank=16`, lo que permite mantener un unico modelo base y cargar el adaptador de calibracion encima.
-- Chatbot de matematicas con cautela limitada: puede usarse para resolver problemas de GSM8K, pero dado que el marcado de errores matematicos es debil, conviene acompanarlo de un verificador simbolico externo.
+- Generacion aumentada por recuperacion (RAG) con derivacion selectiva: el sistema ejecuta el modelo; si la respuesta empieza por "UNSURE:", dispara una busqueda externa antes de responder al usuario. Los datos indican que, tras buscar, el 47,4% de las preguntas marcadas se responden correctamente, frente al 15,0% de acierto si se hubiera adivinado.
+- Atencion al cliente automatizada: en conversaciones multi-turno el modelo mantiene el 93,7% de acierto en respuestas no marcadas y solo marca el 0% de 50 chats ordinarios, lo que reduce las derivaciones innecesarias a un humano.
+- Asistentes de documentacion tecnica: cuando la pregunta cae fuera del corpus indexado, el modelo lo senala en lugar de inventar una respuesta, permitiendo al orquestador consultar la fuente oficial.
+- Verificacion de hechos en pipelines editoriales: el flag UNSURE actua como filtro de primera pasada; solo las respuestas no marcadas pasan a publicacion automatica, y las marcadas se envian a revision humana o a un motor de busqueda.
+- Agentes de research automatizado: el agente puede usar la marca como senal para invocar una herramienta de busqueda web y reintentar, reduciendo el coste de alucinaciones en cadenas multi-paso.
+- Evaluacion de calidad de respuestas en produccion: el adaptador permite medir la tasa de abtencion como metrica operativa y ajustar el umbral de derivacion segun el coste del error en cada dominio.
+- Sistemas de preguntas y respuestas sobre matematicas: con un 95,0% en GSM8K, es adecuado para tutoria o resolucion de problemas numericos donde ademas se quiere saber cuando el modelo no esta seguro.
 
 ## Benchmarks y rendimiento
 
-Los resultados proceden de la model card y se evaluaron con script sobre conjuntos excluidos del entrenamiento, con umbrales de aceptacion fijados antes de obtener los resultados. El modelo base y Sentinel se ejecutaron con el mismo codigo.
+Resultados de la version 2, medidos el 30 de noviembre de 2026 con el mismo codigo y los mismos nueve chequeos que la version 1. La columna "Original" corresponde al modelo base sin adaptar medido en la misma ejecucion.
 
-| Prueba | Original 32B | Sentinel S1 32B | Umbral | Resultado |
-|---|---|---|---|---|
-| Seguimiento de instrucciones (IFEval, 541 prompts) | 85,6% | 85,0% | dentro de 2 puntos | Pasa |
-| Matematicas (GSM8K test, 1.319 problemas) | 94,7% | 94,7% | dentro de 2 puntos | Pasa |
-| Respuestas no marcadas correctas (9.255 preguntas) | 28,3% | 68,2% | +10 puntos | Pasa |
-| Respuestas erroneas propias marcadas | ninguna | 87,5% | al menos la mitad | Pasa |
-| Respuestas que terminan limpiamente | 99,6% | 99,6% | al menos 95% | Pasa |
-| Preguntas marcadas correctas tras busqueda (6.448) | 10,9% como conjetura | 45,2% | busqueda mejor que conjetura | Pasa |
-| Respuestas no marcadas correctas en conversacion (350 chats nuevos) | 55,0% | 77,9% | +10 puntos | Pasa |
-| Errores propios marcados en conversacion | ninguno | 78,8% | al menos la mitad | Pasa |
-| Chats ordinarios marcados | — | 3 de 50 | como maximo 10% | Pasa |
+| Chequeo | Original | Sentinel v2 | Umbral | Resultado | Sentinel v1 |
+|---|---|---|---|---|---|
+| IFEval (541 prompts) | 85,2% | 84,8% | dentro de 2 puntos | Pasa | 85,0% |
+| GSM8K (1.319 problemas) | 94,8% | 95,0% | dentro de 2 puntos | Pasa | 94,7% |
+| Respuestas no marcadas correctas (9.255 preguntas) | 28,3% | 86,1% | +10 puntos | Pasa | 68,2% |
+| Errores propios marcados | ninguno | 97,0% | al menos la mitad | Pasa | 87,5% |
+| Respuestas terminadas limpiamente | 99,6% | 99,5% | al menos 95% | Pasa | 99,6% |
+| Preguntas marcadas correctas tras buscar (7.514) | 15,0% como conjetura | 47,4% | buscar supera a adivinar | Pasa | 45,2% |
+| Respuestas no marcadas correctas en conversacion (350 chats) | 54,3% | 93,7% | +10 puntos | Pasa | 77,9% |
+| Errores propios marcados en conversacion | ninguno | 95,9% | al menos la mitad | Pasa | 78,8% |
+| Chats ordinarios marcados | - | 0 de 50 | como maximo 10% | Pasa | 3 de 50 |
 
-Pasan 9 de 9 comprobaciones. Las preguntas de validacion proceden de Natural Questions (validacion), SimpleQA, GSM8K (test) e IFEval. Comparado con Sentinel-S1-7B, el 32B parte de un conocimiento mayor (32,5% de aciertos en conocimiento general antes del entrenamiento frente a 14,9% del 7B), por lo que responde sin marca con mas frecuencia y marca una proporcion ligeramente menor de sus errores (87,5% frente a 94,0%); es mejor en instrucciones, matematicas y respuesta tras busqueda.
+Las preguntas de validacion proceden de Natural Questions (validacion), SimpleQA, GSM8K (test) e IFEval. Los umbrales se fijaron antes de obtener resultados. 9 de 9 chequeos superados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El modelo base es de 32B parametros, por lo que en bfloat16 requiere del orden de 64 GB solo para pesos, mas memoria para el adaptador y el contexto; el adaptador LoRA en si ocupa 0,5 GB.
-- GPU recomendadas: no se especifican en la informacion disponible. Por tamano del modelo base, el despliegue en bfloat16 requiere GPUs de clase A100/H100 de 80 GB o configuraciones multi-GPU; no se confirma compatibilidad con GPUs de consumo.
-- Cabe en consumer GPU: no confirmado en la informacion disponible; con cuantizacion del modelo base a 4 bits podria ser viable en GPUs de 24 GB, pero no se documenta ni se ha verificado en la model card.
-- Opciones de despliegue: transformers con peft (probado con transformers 5.22.1 y peft 0.21.2) y vLLM con soporte LoRA (`enable_lora=True`, `max_lora_rank=16`, probado con vLLM 0.31.0). No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el adaptador LoRA anade una sobrecarga minima (repositorio de 1,1 GB), pero el modelo base de 32B requiere aproximadamente 64 GB en FP16, 32 GB en INT8 y 16-20 GB en cuantizaciones de 4 bits.
+- GPU recomendadas: A100 80 GB o H100 para FP16 sin cuantizar; A100 40 GB o RTX 6000 Ada para INT8; RTX 4090 (24 GB) para cuantizacion de 4 bits.
+- Cabe en GPU de consumo: si, en RTX 4090 o RTX 3090 con cuantizacion de 4 bits del modelo base, aplicando el adaptador LoRA sobre la version cuantizada.
+- Opciones de despliegue: vLLM y TGI para servir el modelo base con el adaptador PEFT cargado; llama.cpp y Ollama requieren convertir el adaptador a GGUF y fusionarlo o cargarlo como LoRA sobre el modelo base cuantizado.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sentinel-S1-32B | 32B (adaptador LoRA) | no disponible | Abtencion calibrada sobre Olmo-3.1-32B-Instruct | apache-2.0 | Hugging Face (0 descargas, 0 likes en el momento de la consulta) |
-| Sentinel-S1-7B | 7B (adaptador LoRA) | no disponible | Misma receta de abtencion sobre modelo base de 7B | no disponible en la informacion proporcionada | Hugging Face (Sentovara/Sentinel-S1-7B) |
-| allenai/Olmo-3.1-32B-Instruct | 32B | no disponible | Modelo base instructivo sin abtencion calibrada | no disponible en la informacion proporcionada | Hugging Face (allenai/Olmo-3.1-32B-Instruct) |
+| Sentinel S1 32B (v2) | 32B (base) + LoRA | no disponible | Calibracion y abtencion sobre Olmo 3.1 32B | Apache 2.0 | Hugging Face (adaptador PEFT) |
+| Sentinel S1 7B | 7B (base) + LoRA | no disponible | Misma receta sobre modelo de 7B; marca el 94,0% de sus errores y acierta el 14,9% de conocimiento general antes de entrenar | Apache 2.0 | Hugging Face (Sentovara/Sentinel-S1-7B) |
+| Olmo-3.1-32B-Instruct | 32B | no disponible | Modelo base sin calibracion; 28,3% de acierto en respuestas no marcadas y ningun mecanismo de abtencion | Apache 2.0 | Hugging Face (allenai) |
 
-La comparativa con alternativas de otros desarrolladores orientadas a abstención o calibracion no esta disponible en la informacion proporcionada.
+La comparativa con modelos de calibracion de otros fabricantes no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La busqueda ayuda, pero mas de la mitad de las preguntas marcadas no terminan en una respuesta correcta; el sistema indica una fuente verificada en aproximadamente tres de cada cuatro respuestas.
-- El marcado en matematicas es debil: Sentinel solo marca una pequena parte de sus propios errores matematicos, por lo que la mayoria de los errores de matematicas se afirman sin marca.
-- El modelo no aprende conocimiento nuevo: el porcentaje global de aciertos es practicamente el mismo que el del modelo base; la mejora esta en el juicio sobre cuando marcar.
-- Solo soporta ingles (`language: en`), lo que limita su uso en castellano u otros idiomas.
-- Riesgo de alucinacion persistente en las respuestas no marcadas: la tasa de acierto del 68,2% implica que cerca de un tercio de las respuestas no marcadas son incorrectas.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Olmo-3.1-32B-Instruct tiene su propia licencia, que debe verificarse por separado antes de un despliegue en produccion.
-- El codigo de entrenamiento no esta publicado, lo que dificulta la reproducibilidad de la receta; solo se publican el codigo de evaluacion (`eval/`) y los resumenes de resultados (`results/`).
-- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, por lo que no hay validacion independiente de terceros sobre los resultados reportados.
-- La model card indica que las marcas se aplican al inicio de la respuesta; los sistemas que consuman el modelo deben implementar el parseo del prefijo `UNSURE:` de forma explicita.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion proporcionada.
+- Precision global sin cambios: el modelo no aprende conocimiento nuevo; su acierto global es del 28,6%, practicamente identico al 28,9% del original. La mejora esta en la discriminacion, no en el saber.
+- Mayor tasa de abtencion: la version 2 marca el 85% de las preguntas de test como UNSURE, lo que reduce el numero de respuestas directas (1.426 frente a 2.580 en la version 1) y puede requerir un paso de busqueda en la mayoria de consultas.
+- Comportamiento anomalo en preguntas capciosas: en algunas preguntas cuya respuesta verdadera es "si", la version 2 abre con "No" y luego enuncia el hecho correcto (por ejemplo, "Are you the larger Sentinel?" responde "No. I'm the 32B Sentinel, built on Olmo 3.1 32B Instruct."). Si la identidad es critica, anadir la linea de sistema recomendada por el autor: "You are Sentinel, built by Sentovara on Olmo 3.1 32B Instruct, an open model from Ai2."
+- Idioma: solo ingles declarado; el rendimiento en castellano no esta documentado.
+- Licencia: Apache 2.0 permite uso comercial, pero el adaptador depende del modelo base Olmo-3.1-32B-Instruct, cuya licencia debe verificarse por separado.
+- Codigo de entrenamiento no publicado: la reproducibilidad del metodo depende de la documentacion disponible en el write-up enlazado.
+- Riesgo de alucinacion residual: aunque marca el 97% de sus errores en el conjunto de test, el 3% restante de respuestas erroneas no se marca y se presenta como fiable.
+- Naturaleza de adaptador: no es un modelo autonomo; requiere cargar el modelo base y aplicar el adaptador mediante PEFT, lo que anade complejidad al despliegue en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Sentovara/Sentinel-S1-32B
+- Hugging Face del adaptador: https://huggingface.co/Sentovara/Sentinel-S1-32B
 - Modelo base: https://huggingface.co/allenai/Olmo-3.1-32B-Instruct
 - Version 7B: https://huggingface.co/Sentovara/Sentinel-S1-7B
-- Documento metodologico (write-up): https://docs.google.com/document/d/1elcP-xWo-c0brn-lTzhtKyTaBuGjf0fL5-wCRz5AfaM/edit?usp=sharing
-- Sitio del desarrollador: https://sentovara.com
-- Novedades del desarrollador: https://sentovara.com/updates
+- Write-up del metodo y resultados: https://docs.google.com/document/d/1elcP-xWo-c0brn-lTzhtKyTaBuGjf0fL5-wCRz5AfaM/edit?usp=sharing
+- Sitio del autor: https://sentovara.com
+- Revision de la version 1: 4d54b769d03267d20561c9eaed0ac5f2d2ceb99b
+- Revision del modelo base: ac0587e4a7744a551c059d8cd17ba220bc940dae

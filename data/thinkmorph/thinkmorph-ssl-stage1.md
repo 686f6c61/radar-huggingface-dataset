@@ -2,92 +2,91 @@
 
 ## Resumen
 
-ThinkMorph-SSL-Stage1 es un checkpoint intermedio del modelo multimodal any-to-any ThinkMorph-SSL, desarrollado por ThinkMorph. Se trata de los pesos EMA (media móvil exponencial) en el paso 5.500 de la fase de preentrenamiento auto-supervisado de la receta PRIMER, partiendo de BAGEL-7B-MoT. Su función es servir de inicialización para la segunda fase (Stage 2) del modelo final ThinkMorph-SSL, no la de responder preguntas de forma directa.
+ThinkMorph-SSL-Stage1 es un ajuste fino (finetune) del modelo multimodal BAGEL-7B-MoT de ByteDance-Seed, desarrollado por el equipo ThinkMorph. Se trata de un checkpoint intermedio de la familia ThinkMorph-SSL, obtenido tras aplicar razonamiento autosupervisado (self-supervised) sobre el dataset Pretext-270K. Dado un par imagen-texto, el modelo genera una descripcion, produce una imagen restaurada y vuelve a describir el resultado, sin que haya preguntas ni respuestas supervisadas de por medio.
 
-El modelo hereda la arquitectura Mixture-of-Transformers (MoT) de BAGEL-7B-MoT, con aproximadamente 7.000 millones de parámetros y un pipeline any-to-any que combina comprensión y generación de texto e imagen. La innovación principal de PRIMER es el uso de tareas pretexto auto-supervisadas sobre el dataset Pretext-270K (270.896 filas de entrenamiento): el modelo recibe una imagen corrupta y produce una descripción, una imagen restaurada y una segunda descripción.
+El modelo hereda la arquitectura Mixture-of-Transformers (MoT) de BAGEL-7B-MoT, con aproximadamente 7.000 millones de parametros totales y capacidad any-to-any (texto e imagen de entrada y salida). Este Stage1 es el punto de partida del modelo posterior ThinkMorph-SSL-Instruct, que anade la fase de instrucciones. Su interes radica en que demuestra una estrategia de escalado del razonamiento multimodal intercalado mediante tareas pretexto, sin necesidad de anotaciones manuales.
 
-Es relevante ahora porque documenta una etapa poco habitual en la literatura abierta: el preentrenamiento multimodal sin supervisión de pares pregunta-respuesta, con pérdidas conjuntas de entropía cruzada de texto y flow matching de imagen. El propio autor advierte que este checkpoint rinde en torno al 40 % en V* y MMMU, por lo que no está pensado para uso en producción como modelo de respuesta a preguntas.
+La relevancia actual del modelo es principalmente de investigacion: es un artefacto intermedio que documenta el proceso de entrenamiento autosupervisado de la familia ThinkMorph-SSL, publicado bajo licencia Apache 2.0 y con el mismo formato de pesos y codigo que BAGEL. No esta pensado como modelo de produccion, sino como base reproducible para estudiar el razonamiento multimodal intercalado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Transformers (MoT) multimodal, basada en BAGEL-7B-MoT; incluye ViT (SigLIP) y VAE |
-| Parametros totales | no disponible (repo de 29,5 GB; 1.451 tensores bfloat16 en `ema.safetensors`) |
+| Arquitectura | Mixture-of-Transformers (MoT), heredada de BAGEL-7B-MoT |
+| Parametros totales | aproximadamente 7.000 millones (heredados de BAGEL-7B-MoT) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`ema.safetensors`, `ae.safetensors`) en bfloat16 |
+| Licencia | Apache 2.0 |
+| Formato de pesos | mismo layout que BAGEL-7B-MoT (safetensors, segun el repositorio base); tamano del repo 29,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de BAGEL-7B-MoT, un transformer multimodal con arquitectura Mixture-of-Transformers que procesa conjuntamente tokens de texto e imagen. La inicialización usa el layout y el VAE de `lmms-lab/BAGEL-7B-MoT-ver.LE`. El checkpoint incluye un codificador visual SigLIP (se omite la capa 26 de SigLIP, no utilizada) y un VAE congelado durante todo el entrenamiento. Los pesos se distribuyen en 1.451 tensores bfloat16 con los mismos nombres y formas que el modelo final ThinkMorph-SSL.
+El modelo parte de BAGEL-7B-MoT, un transformer multimodal con arquitectura Mixture-of-Transformers que combina expertos para el procesamiento de texto y de imagen dentro de un mismo modelo any-to-any. ThinkMorph-SSL-Stage1 conserva exactamente el mismo layout de pesos y se carga con el codigo oficial de BAGEL, por lo que la arquitectura subyacente no se modifica respecto al modelo base.
 
-El entrenamiento corresponde a la ejecución `0503_stage0_270k_32gpu`, sobre 32 GPU (4 nodos × 8), con tasa de aprendizaje 2,83e-5 y 1.000 pasos de warmup, horizonte configurado de 10.000 pasos y publicación del guardado EMA en el paso 5.500 (decaimiento 0,9998 desde el paso 1.000, sombra en fp32). Los datos son Pretext-270K (270.896 filas de entrenamiento, sin usar los ficheros de validación). Las pérdidas combinan entropía cruzada de texto y flow matching de imagen con pesos 1 y 1. No hay supervisión de pares pregunta-respuesta en esta etapa. El proceso de construcción del fichero consistió en fusionar el estado EMA de 32 shards `.distcp` (117.699.388.909 bytes en fp32) con `scripts/merge_checkpoint.py --checkpoint-type ema`, y convertir después los 1.451 tensores a bfloat16 sin otros cambios.
+El entrenamiento consiste en una fase de razonamiento autosupervisado sobre el dataset Pretext-270K: ante una imagen corrupta, el modelo aprende a describirla, generar la version restaurada y describir el resultado. No se utilizaron preguntas ni respuestas etiquetadas. La salida sigue el formato de etiquetas think, una imagen generada y de nuevo etiquetas think. Se empleo el mismo system prompt que el modelo posterior ThinkMorph-SSL-Instruct. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de descripciones de imagen a partir de entradas visuales corruptas, como parte de la tarea pretexto.
-- Restauración de imagen: produce una imagen restaurada a partir de la entrada corrupta.
-- Generación de una segunda descripción sobre la imagen restaurada.
-- Procesamiento multimodal any-to-any (texto e imagen en entrada y salida), heredado de BAGEL-7B-MoT.
-- No incluye soporte entrenado de tool calling ni function calling en esta etapa.
-- No incluye capacidades de agente ni razonamiento multi-paso supervisado.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- No dispone de modo thinking ni de supervisión de respuesta a preguntas; el autor indica explícitamente que no está pensado para responder preguntas directamente.
+- Generacion de texto descriptivo a partir de imagenes, incluyendo imagenes corruptas o degradadas.
+- Generacion de imagenes (restauracion de la imagen de entrada).
+- Razonamiento multimodal intercalado: texto, imagen y texto en una misma secuencia de salida.
+- Descripcion de imagenes restauradas tras la generacion.
+- Capacidad any-to-any heredada de BAGEL-7B-MoT (entrada y salida de texto e imagen).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso mas alla del bucle describir-generar-describir.
+- Capacidades multilingues: no disponibles.
+- Modo thinking mediante etiquetas think en la salida.
 
 ## Casos de uso
 
-- Investigación sobre preentrenamiento auto-supervisado multimodal: sirve como punto de partida reproducible para estudiar la receta PRIMER y comparar el efecto del preentrenamiento pretexto frente a la supervisión directa.
-- Inicialización de la fase 2: es el checkpoint desde el que arranca el entrenamiento de Stage 2 de ThinkMorph-SSL, por lo que resulta adecuado para replicar o extender ese pipeline.
-- Experimentos de restauración de imagen: la tarea pretexto de reconstrucción permite evaluar la calidad de reconstrucción del VAE y del decodificador visual en entradas degradadas.
-- Estudio de flow matching en modelos multimodales: la pérdida de flow matching de imagen con peso 1 permite analizar la dinámica de entrenamiento conjunto texto-imagen.
-- Ablaciones de EMA: al publicarse los pesos EMA del paso 5.500, es útil para medir el impacto del promediado exponencial en la estabilidad del preentrenamiento.
-- Base para fine-tuning con datos de pregunta-respuesta: aunque no está entrenado para ello, puede emplearse como inicialización en experimentos controlados de ajuste supervisado, siempre comparando contra ThinkMorph-SSL.
-- Referencia para auditoría de checkpoints intermedios: permite verificar la equivalencia de configurador y tokenizador con el modelo final, útil en pipelines de validación de releases.
+- Investigacion sobre razonamiento multimodal autosupervisado: el checkpoint sirve para reproducir y estudiar la fase pretext del entrenamiento de ThinkMorph-SSL, comparando el comportamiento antes y despues de la fase de instrucciones.
+- Restauracion de imagenes degradadas: dado un par imagen-texto con una imagen corrupta, el modelo genera una version restaurada y la describe, lo que permite evaluar pipelines de restauracion guiados por lenguaje.
+- Generacion de datos sinteticos de entrenamiento: las descripciones y restauraciones producidas pueden emplearse como material para construir datasets de razonamiento multimodal intercalado.
+- Punto de partida para ajuste fino: al compartir layout con BAGEL-7B-MoT, se puede continuar el entrenamiento con el codigo oficial de BAGEL para tareas especificas de vision-lenguaje.
+- Analisis de robustez ante ruido visual: el modelo esta entrenado explicitamente con imagenes corruptas, por lo que es util para estudiar como un modelo multimodal describe y corrige entradas degradadas.
+- Base para el desarrollo de ThinkMorph-SSL-Instruct: sirve como referencia para medir la ganancia que aporta la fase de instrucciones sobre la fase autosupervisada.
 
 ## Benchmarks y rendimiento
 
-El autor indica en la model card que el apéndice del paper reporta aproximadamente un 40 % en V* y MMMU para este checkpoint. No se han publicado resultados adicionales de benchmarks en la información disponible.
-
-| Benchmark | Resultado |
-|---|---|
-| V* | ~40 % (según apéndice del paper, citado en la model card) |
-| MMMU | ~40 % (según apéndice del paper, citado en la model card) |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero `ema.safetensors` ocupa 29.351.872.574 bytes en bfloat16, por lo que se necesita al menos ese espacio en memoria más el VAE (`ae.safetensors`, 167.664.678 bytes) y overhead de activaciones; una estimación conservadora sitúa el mínimo en torno a 32-40 GB en bfloat16.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB o GPUs con al menos 40 GB de VRAM para carga completa en bfloat16.
-- GPU de consumo: no cabe en GPUs de consumo de 24 GB en bfloat16 sin cuantización; no se dispone de información sobre variantes cuantizadas publicadas.
-- Opciones de despliegue: el autor indica que la carga se realiza con el código oficial de inferencia de BAGEL o con el release de código PRIMER, apuntando `model_path` a una copia local. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio ocupa 29,5 GB, lo que sugiere pesos en precision completa o media y requisitos de memoria en el rango de una GPU de 40-80 GB para inferencia sin cuantizar.
+- GPU recomendadas: no disponible; por tamano del modelo base (7B) y del repositorio, serian necesarias GPUs de clase A100 o H100 para inferencia sin cuantizar.
+- Cabe en GPU de consumo: no disponible; con cuantizacion a 8 o 4 bits podria ser viable en GPUs de 24 GB, pero no se confirma en la informacion disponible.
+- Opciones de despliegue: el modelo se carga con el codigo oficial de BAGEL (github.com/ByteDance-Seed/Bagel); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ThinkMorph-SSL-Stage1 | no disponible (repo 29,5 GB) | no disponible | ~40 % en V* y MMMU | Apache-2.0 | Hugging Face |
-| ThinkMorph-SSL | no disponible | no disponible | no disponible en la información | Apache-2.0 | Hugging Face |
-| BAGEL-7B-MoT | 7B (MoT) | no disponible | no disponible en la información | no disponible en la información | Hugging Face |
+| ThinkMorph-SSL-Stage1 | aproximadamente 7B | no disponible | Apache 2.0 | Hugging Face (124 descargas) | Checkpoint intermedio autosupervisado |
+| BAGEL-7B-MoT (ByteDance-Seed) | aproximadamente 7B | no disponible | no disponible en la informacion | Hugging Face | Modelo base any-to-any |
+| ThinkMorph-SSL-Instruct | aproximadamente 7B | no disponible | no disponible en la informacion | Hugging Face | Version posterior con fase de instrucciones |
+
+No se dispone de datos de rendimiento comparado entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Checkpoint intermedio: solo ha recibido entrenamiento pretexto, sin supervisión de pares pregunta-respuesta; el autor desaconseja su uso para responder preguntas directamente.
-- Rendimiento bajo en tareas de razonamiento visual y conocimiento multimodal (en torno al 40 % en V* y MMMU según el paper), muy por debajo de lo esperable en un modelo final ajustado.
-- Riesgo de alucinación: no cuantificado en la información disponible, pero elevado en un modelo sin ajuste supervisado de respuestas.
-- Sesgos conocidos: no documentados en la información proporcionada; hereda los del corpus Pretext-270K y de BAGEL-7B-MoT.
-- Idiomas soportados: no disponibles; no se garantiza cobertura multilingüe.
-- Restricciones de licencia: los pesos son Apache-2.0, pero Pretext-270K tiene sus propios términos por fuente, que deben revisarse en la ficha del dataset antes de un uso comercial.
-- Para producción debe utilizarse ThinkMorph-SSL, no este checkpoint.
-- El tokenizador y los ficheros de configuración son idénticos a los de ThinkMorph-SSL, lo que facilita la sustitución, pero no implica equivalencia funcional.
+- Es un checkpoint intermedio de investigacion: fue entrenado sin preguntas ni respuestas, por lo que no esta optimizado para seguir instrucciones del usuario.
+- Riesgo de alucinacion en las descripciones generadas, especialmente ante imagenes muy degradadas o ambiguas.
+- No se documentan sesgos conocidos, pero al derivar de BAGEL-7B-MoT puede heredar los sesgos de su dataset de entrenamiento original.
+- Limitaciones de contexto e idioma: no disponibles en la informacion proporcionada.
+- Licencia Apache 2.0, que permite uso comercial, pero el modelo no esta disenado ni validado para produccion.
+- El formato de salida esperado (etiquetas think, imagen generada, etiquetas think) requiere respetar el system prompt de entrenamiento; desviarse de el puede degradar los resultados.
+- Dependencia del codigo oficial de BAGEL para la carga e inferencia; no hay soporte documentado en frameworks de inferencia habituales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ThinkMorph/ThinkMorph-SSL-Stage1
-- Modelo final ThinkMorph-SSL: https://huggingface.co/ThinkMorph/ThinkMorph-SSL
-- Dataset Pretext-270K: https://huggingface.co/datasets/ThinkMorph/Pretext-270K
 - Modelo base BAGEL-7B-MoT: https://huggingface.co/ByteDance-Seed/BAGEL-7B-MoT
-- Paper, blog y repositorio de código PRIMER: no disponibles en la información proporcionada.
+- Dataset Pretext-270K: https://huggingface.co/datasets/ThinkMorph/Pretext-270K
+- Modelo ThinkMorph-SSL-Instruct: https://huggingface.co/ThinkMorph/ThinkMorph-SSL-Instruct
+- Paper (arXiv 2611.32183): https://arxiv.org/abs/2611.32183
+- Codigo en GitHub: https://github.com/ThinkMorph/ThinkMorph-SSL
+- Pagina del proyecto: https://thinkmorph.github.io/ssl/
+- Codigo de BAGEL: https://github.com/ByteDance-Seed/Bagel

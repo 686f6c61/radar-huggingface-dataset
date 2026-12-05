@@ -2,104 +2,107 @@
 
 ## Resumen
 
-CTRL-2B es un adaptador QLoRA de tipo PEFT publicado por expedient-ai sobre el modelo base openbmb/MiniCPM5-2B (arquitectura LlamaForCausalLM, licencia Apache-2.0). No es un modelo de propósito general: está diseñado específicamente como agente de soporte con recuperación aumentada (RAG) para la base de conocimiento de infraestructura cloud de Expedient, cubriendo documentación de Nutanix, VMware VCF9, Zerto, Cohesity y material propio de la empresa. El principio de diseño es explícito: el adaptador aporta el tono y el formato de respuesta, mientras que la recuperación aporta los hechos; el modo cerrado (sin contexto) no está soportado.
+CTRL-2B es un adaptador QLoRA publicado por expedient-ai sobre el modelo base openbmb/MiniCPM5-2B, orientado a responder preguntas de soporte sobre la infraestructura cloud de Expedient. No es un modelo de propósito general: es un ajuste fino especializado en un corpus documental concreto (documentación de Nutanix, VMware VCF9, Zerto, Cohesity y la base de conocimiento interna de Expedient) que se usa junto a un runtime de recuperación y un mecanismo de abstención. El repositorio contiene los pesos del adaptador PEFT (596.049.920 parámetros reportados en safetensors) y una exportación GGUF Q8_0, con licencia Apache 2.0.
 
-El modelo se distribuye como adaptador PEFT en safetensors (596.049.920 parámetros declarados en el repo) y también como export GGUF Q8_0 para llama-server. Su relevancia radica en el enfoque de ingeniería medido: incluye una compuerta de abstención calibrada (lens 0.74) para rechazar preguntas fuera de dominio, y publica métricas de recuperación y precisión numérica sobre conjuntos de validación acotados (94 filas en la forma de producción). Es un caso de estudio de ajuste fino pequeño, reproducible y orientado a un dominio vertical muy concreto.
+La propuesta técnica es un pipeline retrieval-grounded: ante una pregunta, el runtime recupera y reordena pasajes de la base de conocimiento, entrega los tres mejores al modelo y aplica una compuerta de confianza antes de responder o abstenerse. El autor reporta 94,3 % de recuperación de cifras de referencia con 94,5 % de precisión sobre una evaluación de 94 preguntas contra 939 pasajes, y una compuerta que detecta 15 de 15 preguntas fuera de dominio.
 
-El entrenamiento se completó en unos 54 minutos sobre una GPU de portátil (RTX 4050, 6 GB), lo que sitúa el coste de reproducción al alcance de un equipo individual. Existe un modelo hermano, CTRL-0.6B, basado en Qwen3-0.6B y empaquetado como GGUF Q4_K_M de 378 MB para ejecución en navegador vía llama.cpp WASM.
+Su relevancia práctica está en el tamaño: el adaptador se entrenó en unos 54 minutos sobre una RTX 4050 Laptop de 6 GB y el modelo final cabe en hardware de consumo, lo que lo convierte en una alternativa viable para despliegues de soporte técnico con requisitos de privacidad y coste bajos. El autor descarta explícitamente una variante de 4B por no aportar ganancia clara de calidad.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (LlamaForCausalLM) con adaptador QLoRA (PEFT) |
-| Parámetros totales | 596.049.920 (adaptador + base según safetensors); base MiniCPM5-2B de 2B |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only (base MiniCPM5-2B) con adaptador QLoRA (PEFT) |
+| Parametros totales | 596.049.920 (pesos safetensors del adaptador); tamano nominal del base 2B |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | QLoRA NF4 double-quant en entrenamiento; export GGUF Q8_0 publicado |
-| Idiomas soportados | no disponible (corpus y evaluación en inglés) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (PEFT), GGUF Q8_0 |
+| Tipos de cuantizacion | NF4 double-quant en entrenamiento; exportacion GGUF Q8_0 |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PEFT), GGUF (Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre MiniCPM5-2B, un transformer decoder-only estándar de tipo Llama. El ajuste es QLoRA con r=16, alpha=32, learning rate 2e-4 con schedule coseno, batch efectivo de 16, 4 épocas y 211 pasos, con cómputo en bf16 y base cuantizada en NF4 double-quant. La supervisión es solo sobre turnos del asistente mediante enmascaramiento por prefijo de cadena con fallo explícito (fail-loud), lo que evita que el modelo aprenda a generar los turnos del usuario.
+El modelo es un adaptador QLoRA de rango 16 y alpha 32 sobre MiniCPM5-2B, con base cuantizada en NF4 double-quant y cómputo en bf16. El entrenamiento usó learning rate 2e-4 con schedule coseno, batch efectivo de 16, 4 épocas y 211 pasos, en aproximadamente 54 minutos sobre una RTX 4050 Laptop de 6 GB. La supervisión se aplica solo a los turnos del asistente mediante enmascaramiento por prefijo de cadena con fallo ruidoso (fail-loud), de modo que el modelo aprende a responder y no a reproducir el contexto recuperado.
 
-El corpus v2 consta de 939 filas (845 de entrenamiento / 94 de validación) tras revisión y deduplicación, compuestas por 258 filas propias revisadas manualmente más 681 promovidas mediante verificación automática de páginas fuente. Las fuentes originales suman 1.377 filas de cinco conjuntos (Nutanix 522, VMware VCF9 504, Expedient KB 218, Zerto 71, Cohesity 62); de las 1.005 filas de proveedor no revisadas se aceptaron 682, se rechazaron 207 y se retuvieron 116 para revisión humana. No se menciona RLHF ni DPO. Una ejecución de control con un modelo de 4B no aportó ganancia clara de calidad a cambio del doble de tamaño (19,9 s por paso frente a 15,4 s), por lo que se optó por la variante de 2B.
+El corpus v2 consta de 939 filas (845 de entrenamiento, 94 de validación) tras revisión y deduplicación, derivadas de cinco conjuntos fuente: Nutanix (522 filas), VMware VCF9 (504), base de conocimiento de Expedient (218), Zerto (71) y Cohesity (62), con 1.377 filas brutas antes de la revisión. De las 1.005 filas de proveedor no revisadas, 682 se aceptaron, 207 se rechazaron y 116 quedaron pendientes de revisión humana. El autor reporta un control con un modelo de 4B que no aportó ganancia clara de calidad a cambio del doble de tamaño (19,9 s por paso frente a 15,4 s). No se documenta RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional orientada a soporte técnico de infraestructura cloud.
-- Respuestas ancladas a contexto recuperado (top-3 fragmentos inyectados desde un índice con bge-small-en-v1.5 y reranking con cross-encoder).
-- Recuperación de hechos numéricos exactos (versiones, cifras, configuraciones) cuando el dato está en el contexto.
-- Abstención calibrada ante preguntas fuera de dominio mediante una compuerta compuesta (lens 0.74).
-- Robustez ante parafraseo de preguntas (reescritura manual del conjunto de validación).
-- Export GGUF con paridad de comportamiento verificada en llama-server.
-- No dispone de tool calling, function calling, visión, audio ni modo de razonamiento extendido según la información disponible.
+- Generación de texto conversacional orientada a preguntas y respuestas de soporte técnico sobre infraestructura cloud.
+- Respuesta anclada a contexto recuperado (retrieval-grounded): el runtime inyecta los tres mejores pasajes y el modelo responde sobre ellos.
+- Recuperación de cifras y versiones exactas (RPO, footprint de centros de datos, vCPUs por nodo, etc.) con métricas de recall y precisión reportadas por el autor.
+- Abstención ante preguntas fuera de dominio mediante una compuerta de confianza compuesta (umbral de lente 0,74), no solo por instrucción en el prompt.
+- Robustez ante parafraseo de preguntas: recall 0,962 y precisión 0,962 con hit@3 26/26 en el conjunto parafraseado a mano.
+- Exportación GGUF Q8_0 con paridad de comportamiento verificada en llama-server (open-book 1,000 / 0,981 en 26 filas).
+- Soporte de tool calling, agentes multi-paso, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Soporte técnico de primer nivel en infraestructura cloud: el modelo responde consultas sobre Nutanix, VMware VCF9, Zerto y Cohesity usando fragmentos recuperados de la KB, con abstención cuando la pregunta cae fuera del corpus.
-- Asistente interno para el equipo de soporte de Expedient: acelera la localización de cifras exactas (RPO recomendados, footprint de centros de datos, límites de vCPU por nodo) sin que el operador tenga que navegar la documentación de proveedor.
-- Despliegue en el borde o en local: el adaptador se entrenó en una RTX 4050 de 6 GB y el export GGUF Q8_0 se ejecuta en llama-server, lo que permite montar el asistente en hardware modesto o en entornos con requisitos de privacidad.
-- Demo interactiva en navegador mediante el modelo hermano CTRL-0.6B (GGUF Q4_K_M de 378 MB con llama.cpp WASM), útil para validar el flujo de recuperación y abstención sin infraestructura de servidor.
-- Base para ajuste vertical en otros dominios: la receta (QLoRA r16, corpus pequeño revisado, compuerta de abstención calibrada) es reproducible en menos de una hora y sirve de plantilla para KBs corporativas de tamaño similar.
-- Filtrado y moderación de consultas entrantes: la compuerta de abstención puede reutilizarse como clasificador de consultas fuera de alcance antes de enrutarlas a un humano o a otro sistema.
-- Evaluación de pipelines RAG: las métricas publicadas (hit@3, recall y precisión numérica) permiten usar el modelo como referencia para comparar configuraciones de recuperación y reranking.
+- Mesa de soporte de primer nivel sobre infraestructura cloud: el modelo responde consultas sobre Nutanix, VMware VCF9, Zerto y Cohesity usando los pasajes recuperados de la base de conocimiento, con abstención cuando la pregunta cae fuera del corpus.
+- Asistente interno para ingenieros de preventa: consultas sobre RPO recomendado en DR de Nutanix (Async 1 hora, NearSync 1-15 min, síncrono no soportado) o sobre el footprint agregado de centros de datos (35 MW, 472K pies cuadrados, 247K de suelo elevado), con cifras verificables.
+- Automatización de triaje de tickets: el modelo puede clasificar y responder consultas frecuentes y derivar al humano cuando la compuerta de confianza no supera el umbral, reduciendo falsas respuestas.
+- Despliegue en entorno privado: al caber en una GPU de consumo y publicarse con licencia Apache 2.0, permite ejecutar el asistente en infraestructura propia sin enviar documentación sensible a terceros.
+- Generación de documentación de soporte asistida: redactar borradores de respuestas a partir de pasajes verificados y marcar los que requieren revisión humana.
+- Demo en navegador o entorno embebido: la variante hermana CTRL-0.6B en GGUF Q4_K_M (378 MB) permite inferencia cliente con llama.cpp WASM para demos, mientras CTRL-2B se reserva para producción donde prima la calidad.
+- Evaluación de pipelines RAG: sirve como componente de referencia para medir recall y precisión de recuperación con una compuerta de abstención calibrada.
 
 ## Benchmarks y rendimiento
 
-Métricas publicadas por el autor: recall de hechos numéricos (números del gold presentes en la respuesta) y precisión (números de la respuesta presentes en el gold, señal de invención).
+Datos reportados por el autor en MEASUREMENTS.md y LINEAGE.json. Las métricas son recall de cifras (números de referencia presentes en la respuesta) y precisión (números de la respuesta presentes en la referencia, usada como señal de alucinación).
 
-| Evaluación | Filas | Índice | Hit@3 | Recall | Precisión |
+Closed-book, preguntas retenidas (26 filas):
+
+| Arm | Recall | Precision |
+|---|---|---|
+| MiniCPM5-2B base | 0,692 | no disponible |
+| Este adaptador | 0,772 | 0,865 |
+
+Open-book (adaptador + extractos recuperados):
+
+| Eval | Filas | Índice | Hit@3 | Recall | Precision |
 |---|---|---|---|---|---|
-| Cerrado, held-out (base MiniCPM5-2B) | 26 | — | — | 0.692 | — |
-| Cerrado, held-out (adaptador) | 26 | — | — | 0.772 | 0.865 |
-| Abierto, validación held-out | 26 | 257 | 26/26 (rank 0.0) | 0.962 | 0.962 |
-| Abierto, forma de producción | 94 | 939 | 94/94 (rank 0.0) | 0.943 | 0.945 |
-| GGUF Q8_0, llama-server (abierto) | 26 | — | — | 1.000 | 0.981 |
-| GGUF Q8_0, llama-server (global) | 26 | — | — | — | 0.889 |
-| Parafraseo manual (abierto) | 26 | — | 26/26 | 0.962 | 0.962 |
-| Fuera de dominio (compuerta) | 15 | — | — | 15/15 bloqueadas | — |
+| Validación retenida | 26 | 257 | 26/26 (rank 0,0) | 0,962 | 0,962 |
+| Forma de producción | 94 | 939 | 94/94 (rank 0,0) | 0,943 | 0,945 |
 
-La abstención solo por prompt alcanza un 20 %; la compuerta compuesta es necesaria. Umbral medido: máximo OOD 0.723, compuerta en 0.740, percentil 25 de paráfrasis en 0.748. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Otros resultados: paridad GGUF Q8_0 en llama-server (26 filas) con open-book 1,000 / 0,981 y global 0,889; preguntas parafraseadas con recall 0,962, precisión 0,962 y hit@3 26/26; compuerta de abstención con 15/15 preguntas fuera de dominio detectadas (máximo OOD 0,723, umbral 0,740, percentil 25 de paráfrasis 0,748). La abstención solo por prompt alcanza el 20 %, por lo que el autor considera la compuerta imprescindible. Comparación con la variante 0.6B: 0,772 / 0,865 frente a 0,692 / 0,846 en closed-book; ambas alcanzan ~0,96 de recall con recuperación.
 
 ## Requisitos de hardware
 
-- Entrenamiento: RTX 4050 Laptop de 6 GB, ~54 minutos, 211 pasos, bf16 con base NF4 double-quant.
-- Inferencia del adaptador sobre base 2B: cabe en GPUs consumer de 6-8 GB en cuantización de 4 bits; en bf16 requiere aproximadamente 4-5 GB solo para pesos, más overhead de contexto.
-- Export GGUF Q8_0: ejecutable en llama-server; el modelo hermano de 0.6B en Q4_K_M ocupa 378 MB y corre en navegador vía llama.cpp WASM.
-- GPUs recomendadas: RTX 4050/4060/4090 para inferencia local; A100/H100 no son necesarias para este tamaño, pero permitirían mayor throughput en serving concurrente.
-- Opciones de despliegue: llama.cpp / llama-server (GGUF verificado), PEFT sobre transformers, y previsiblemente vLLM o TGI con el modelo base fusionado (no verificado en la información disponible).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el adaptador se entrenó con base NF4 en una GPU de 6 GB; la inferencia del adaptador sobre el base en bf16 requiere del orden de 4-6 GB, y la exportación GGUF Q8_0 ocupa aproximadamente 2 GB de pesos más overhead de contexto.
+- GPU recomendadas: RTX 4050 Laptop (6 GB) validada por el autor para entrenamiento; RTX 3060/4060/4090, A100 y H100 son sobredimensionadas para este tamaño y quedan limitadas por latencia, no por memoria.
+- Cabe en GPU de consumo: sí, en tarjetas de 6 GB o más con cuantización; la variante 0.6B en Q4_K_M (378 MB) cabe incluso en inferencia WASM en navegador.
+- Opciones de despliegue: llama.cpp / llama-server (paridad Q8_0 verificada), PEFT sobre transformers para el adaptador, y presumiblemente vLLM y TGI con el base y el adaptador, aunque no se documenta en la información disponible.
+- Latencia y throughput: no disponibles; el autor solo reporta tiempos de entrenamiento (15,4 s por paso para 2B y 19,9 s para el control de 4B en una RTX 4050 Laptop).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CTRL-2B | 2B (base) + adaptador | no disponible | RAG vertical sobre KB de Expedient | Apache-2.0 | Hugging Face, GGUF Q8_0 |
-| CTRL-0.6B | 0.6B (Qwen3-0.6B) | no disponible | Mismo corpus y receta, orientado a navegador | Apache-2.0 (según base) | Hugging Face, GGUF Q4_K_M 378 MB |
-| MiniCPM5-2B (base) | 2B | no disponible | Modelo generalista | Apache-2.0 | Hugging Face |
-| Modelos generalistas de 2B (p. ej. Qwen, Llama pequeños) | 1-3B | variable | Uso general, sin grounding | variable | Hugging Face |
+| CTRL-2B | 596 M (adaptador sobre base 2B) | no disponible | Closed-book 0,772 / 0,865; open-book 0,943 / 0,945 | Apache 2.0 | Hugging Face (PEFT + GGUF) |
+| CTRL-0.6B | ~0,6B (adaptador sobre Qwen3-0.6B) | no disponible | Closed-book 0,692 / 0,846; open-book ~0,96 recall | Apache 2.0 (presumible, no confirmado) | Hugging Face (GGUF Q4_K_M, 378 MB) |
+| MiniCPM5-2B base | 2B | no disponible | Closed-book 0,692 recall | no disponible | Hugging Face |
 
-Frente a la base MiniCPM5-2B, el adaptador mejora el recall cerrado de 0.692 a 0.772 y añade precisión de 0.865, además de la compuerta de abstención. Frente a CTRL-0.6B, gana en calidad cerrada (0.772/0.865 frente a 0.692/0.846) pero pierde la capacidad de ejecutarse en una pestaña del navegador. Ambos convergen en torno a 0.96 de recall con recuperación.
+La comparación con modelos de propósito general de tamaño similar no está disponible en la información proporcionada, ya que las métricas del autor son específicas de su corpus y su instrumento de evaluación.
 
 ## Limitaciones y advertencias
 
-- El modo cerrado (sin contexto recuperado) no está soportado; usarlo así produce respuestas no fiables y mayor tasa de invención de cifras.
-- La abstención depende de una compuerta externa calibrada (lens 0.74); el prompt por sí solo solo bloquea el 20 % de las consultas fuera de dominio.
-- El corpus es pequeño (939 filas tras revisión) y cubre únicamente cinco fuentes de infraestructura; cualquier tema fuera de ese ámbito debe rechazarse.
-- La evaluación se basa en 26 y 94 filas, con métricas de recall y precisión numérica, no en benchmarks estándar; la significación estadística es limitada.
-- El corpus y la evaluación están en inglés; el soporte multilingüe no está documentado.
-- Riesgo de alucinación en cifras y versiones cuando el fragmento recuperado no contiene el dato exacto; la precisión de 0.945 implica que una fracción de los números generados no está respaldada por el gold.
-- Licencia Apache-2.0 permite uso comercial, pero el contenido de la KB de Expedient y de los proveedores puede tener restricciones propias que no cubre la licencia del modelo.
-- El modelo está ajustado para una marca y un producto concretos (familia AI CTRL); reutilizarlo fuera de ese contexto requiere reentrenamiento del adaptador.
-- No hay datos publicados de latencia, throughput ni longitud de contexto.
+- Especialización estrecha: el modelo está entrenado para el corpus de soporte de Expedient; fuera de ese dominio su utilidad es limitada y el autor exige una compuerta de abstención externa.
+- La abstención solo por prompt falla (20 % de detección), por lo que en producción es obligatorio implementar la compuerta de confianza con umbral calibrado (0,74) para este vehículo concreto.
+- Riesgo de alucinación de cifras: la precisión se mide como señal de números inventados; en closed-book la precisión es 0,865, lo que implica que una fracción no trivial de respuestas contiene cifras no respaldadas.
+- Las métricas provienen de evaluaciones internas del autor con instrumentos fijados por hash; no hay validación independiente ni comparación con benchmarks estándar (MMLU, HumanEval, GSM8K).
+- Idiomas soportados no documentados; el corpus es en inglés y no se garantiza calidad en castellano.
+- La licencia Apache 2.0 cubre el adaptador, pero conviene verificar la licencia del modelo base MiniCPM5-2B antes de uso comercial.
+- El repositorio tiene 487 descargas y 1 like en el momento de la consulta, con adopción comunitaria muy baja.
+- El contexto máximo no está documentado, lo que impide planificar el tamaño de los pasajes recuperados con precisión.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/expedient-ai/CTRL-2B
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
+- Model card interactiva: https://huggingface.co/spaces/expedient-ai/ctrl-2b-info
+- Demo en navegador de la variante 0.6B: https://huggingface.co/spaces/expedient-ai/ctrl-0.6b-demo
 - Modelo hermano CTRL-0.6B: https://huggingface.co/expedient-ai/CTRL-0.6B
-- Demo Space: https://huggingface.co/spaces/expedient-ai/ctrl-0.6b-demo
-- Space informativo de la model card: https://huggingface.co/spaces/chadstthomas/ctrl-2b-info
+- LINEAGE.json: https://huggingface.co/expedient-ai/CTRL-2B/blob/main/LINEAGE.json
+- MEASUREMENTS.md: https://huggingface.co/expedient-ai/CTRL-2B/blob/main/MEASUREMENTS.md
+- INSTRUMENTS.sha256: https://huggingface.co/expedient-ai/CTRL-2B/blob/main/INSTRUMENTS.sha256

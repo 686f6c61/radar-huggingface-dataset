@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 100,
+  "downloads_30d": 122,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -45,6 +45,55 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "GSM8K (zero-shot CoT)",
+      "metric": "exact_match (base + adapter, lm-eval gsm8k_cot_zeroshot)",
+      "value": 88.48
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K (zero-shot CoT)",
+      "metric": "exact_match (unedited base, same setup)",
+      "value": 86.05
+    },
+    {
+      "task": null,
+      "dataset": "MMLU-Pro (5-shot CoT)",
+      "metric": "exact_match (base + adapter, lm-eval mmlu_pro)",
+      "value": 77.83
+    },
+    {
+      "task": null,
+      "dataset": "MMLU-Pro (5-shot CoT)",
+      "metric": "exact_match (unedited base, same setup)",
+      "value": 78.08
+    },
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "prompt_level_strict_acc (base + adapter, lm-eval ifeval)",
+      "value": 84.1
+    },
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "prompt_level_strict_acc (unedited base, same setup)",
+      "value": 82.07
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge",
+      "metric": "exact_match (base + adapter, lm-eval arc_challenge_chat)",
+      "value": 90.36
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge",
+      "metric": "exact_match (unedited base, same setup)",
+      "value": 92.66
+    }
+  ],
   "sources": []
 }

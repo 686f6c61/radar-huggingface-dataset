@@ -2,112 +2,115 @@
 
 ## Resumen
 
-Geode-Qwen3.5-2B es un paquete de pesos cuantizados del modelo Qwen3.5-2B, publicado por el desarrollador Maximilian228 para su uso dentro de Geode, una aplicacion Android que ejecuta modelos de lenguaje integramente en el dispositivo, sin nube ni cuenta de usuario. El modelo base es un transformer denso de 2.000 millones de parametros de la familia Qwen3.5, con el mismo diseno hibrido Gated DeltaNet mas atencion y el mismo vocabulario que el modelo principal de Geode (Qwen3.6-35B-A3B), pero con un coste computacional y de memoria mucho menor.
+Geode-Qwen3.5-2B es un paquete de pesos cuantizados del modelo Qwen/Qwen3.5-2B, empaquetado por Maximilian228 para Geode, una aplicacion Android que ejecuta modelos de lenguaje completamente en el dispositivo, sin nube ni cuenta de usuario. El modelo base es un modelo denso pequeno de la familia Qwen3.5 que comparte con el Qwen3.6-35B-A3B la misma arquitectura hibrida Gated DeltaNet + atencion, el mismo vocabulario y capacidad de comprension de imagenes, pero con un coste de memoria y computo mucho menor.
 
-El paquete incluye el codificador de vision, por lo que el pipeline declarado es image-text-to-text: el modelo entiende imagenes ademas de texto. La cuantizacion se ha realizado con GPTQ capa a capa, dejando las matrices en 4 bits, los embeddings y el codificador de vision en 8 bits y la capa MTP (multi-token prediction) en 4 bits, con un tamano total de 2,0 GB (1,86 GiB).
+El paquete esta disenado especificamente para telefonos de 64 bits con 4-6 GB de RAM o mas, y aprovecha la NPU Hexagon de los Snapdragon 8 Gen 2 y posteriores para leer el prompt. Incluye un unico pack Q4 de 2,0 GB (1,86 GiB) con todas las matrices en 4 bits (GPTQ), embeddings y codificador de vision en 8 bits, y un add-on opcional de decodificacion especulativa (MTP) integrado en el propio pack.
 
-Su relevancia radica en que demuestra un flujo de despliegue de IA generativa multimodal en telefonos de gama media, con un formato propio de pesos (no GGUF) y optimizaciones especificas para NPU de Qualcomm. No obstante, el repositorio no registra descargas ni interacciones y la documentacion tecnica disponible es la de la propia model card.
+La relevancia actual del modelo radica en su enfoque de despliegue local en movil: no es un modelo nuevo, sino una distribucion optimizada de un modelo existente, con cuantizacion calibrada por capas, soporte multimodal (image-text-to-text) y un formato propio de Geode que no es GGUF ni carga en otros runtimes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso hibrido Gated DeltaNet + atencion (misma familia que Qwen3.6-35B-A3B) |
-| Parametros totales | 2B (segun el modelo base Qwen3.5-2B) |
-| Parametros activos | no aplica (modelo denso) |
+| Arquitectura | Hibrida Gated DeltaNet + atencion (familia Qwen3.5) |
+| Parametros totales | 24.576 (dato de safetensors del repo) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GPTQ 4 bits en todas las matrices, embeddings 8 bits, codificador de vision 8 bits, capa MTP 4 bits |
-| Idiomas soportados | 30 idiomas segun la evaluacion de calidad; lista concreta no disponible |
+| Tipos de cuantizacion | Q4: matrices 4-bit GPTQ, embeddings 8-bit, codificador de vision 8-bit, capa MTP 4-bit |
+| Idiomas soportados | no disponible (la model card menciona calibracion en 30 idiomas y pruebas en ingles y ucraniano) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | Formato propio de Geode (`geode.json` describe los ficheros); no es GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-2B emplea una arquitectura hibrida que combina capas Gated DeltaNet (una variante de atencion lineal con estado recurrente) con capas de atencion clasica, un diseno compartido con el modelo mayor Qwen3.6-35B-A3B de la misma familia. El paquete incluye ademas una capa MTP (multi-token prediction) que se usa para decodificacion especulativa en el dispositivo: el modelo genera borradores que luego se verifican, de modo que la respuesta final es la misma que sin MTP.
+El modelo base Qwen3.5-2B emplea una arquitectura hibrida que combina capas Gated DeltaNet con capas de atencion, un diseno compartido con el Qwen3.6-35B-A3B de la misma familia. El paquete Geode no introduce cambios en la arquitectura: es una cuantizacion del modelo original en BF16. La cuantizacion se realizo con GPTQ capa por capa, donde cada capa se calibra sobre la salida que producen las capas cuantizadas anteriores, usando un dataset de calibracion compuesto por chat, codigo, texto en ingles y ucraniano, conversaciones de agente con tool calls, el propio razonamiento del modelo y 30 idiomas.
 
-El proceso de cuantizacion es GPTQ capa a capa, donde cada capa se calibra sobre las salidas que producen las capas ya cuantizadas anteriores. El conjunto de calibracion incluye texto de chat, codigo, ingles y ucraniano, conversaciones de agente con llamadas a herramientas, el propio razonamiento del modelo y texto en 30 idiomas. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base ni sobre si se aplicaron tecnicas de RLHF o DPO en esta derivacion.
+El pack incluye una capa MTP (multi-token prediction) cuantizada a 4 bits que actua como drafter de decodificacion especulativa: propone borradores que el modelo verifica en un solo lote, manteniendo la misma respuesta final y acelerando la generacion. Ademas, se ofrece un add-on opcional de DFlash2 (263 MB) basado en rasyosef/Qwen3.5-2B-DFlash2, con seis taps que leen las capas 0, 4, 8, 12, 16 y 20, y un vocabulario de borrador de 49.152 token ids. No se menciona en la informacion disponible si hubo RLHF, DPO u otras fases de alineamiento en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en un modelo de 2B, con calidad inferior al modelo de 35B de la misma familia.
-- Comprension de imagenes mediante el codificador de vision incluido en el paquete (pipeline image-text-to-text); la lectura de texto pequeno en imagenes es peor que en el modelo de 35B.
-- Uso de herramientas y function calling, con calibracion especifica para sesiones de agente y tool use.
-- Razonamiento multi-paso y sesiones de agente, aunque con mayor divergencia respecto al modelo BF16 en este tipo de tareas (KL 0,158).
-- Soporte multilingue: la evaluacion cubre 30 idiomas.
-- Decodificacion especulativa mediante la capa MTP incluida.
-- Ejecucion integra en el dispositivo, sin conexion a la nube.
+- Generacion de texto y razonamiento en modo normal y con modo thinking (etiquetas think).
+- Comprension de imagenes (pipeline image-text-to-text), con lectura de texto pequeno en imagenes inferior a la del modelo de 35B.
+- Soporte de tool calling y function calling, con calibracion especifica para sesiones de agente.
+- Razonamiento multi-paso y sesiones de agente.
+- Capacidades multilingues: calibracion y evaluacion en 30 idiomas, con pruebas documentadas en ingles y ucraniano.
+- Decodificacion especulativa integrada (capa MTP) y opcional (DFlash2).
+- Add-on opcional de "menos rechazos" (refusal) que modifica las activaciones en las capas 10-21 para reducir negativas del modelo.
+- API local de Geode con opcion `fewer_refusals`.
 
 ## Casos de uso
 
-- Asistente personal offline en Android: el modelo se ejecuta dentro de la app Geode sin cuenta ni conexion, adecuado para consultas de texto y razonamiento cotidiano en un telefono con 4-6 GB de RAM.
-- Descripcion y analisis de imagenes en el dispositivo: gracias al codificador de vision integrado, se pueden procesar capturas o fotos localmente, util en contextos de privacidad donde no se quiere enviar imagenes a un servidor.
-- Agente local con llamadas a herramientas: la calibracion incluye conversaciones de agente con tool calls, lo que permite encadenar acciones multi-paso dentro de la app (por ejemplo, consultar datos locales y componer respuestas).
-- Asistencia de escritura y resumen de documentos: el paquete mantiene buena fidelidad en documentos (KL 0,038, top-1 87,5%) y en codigo (KL 0,023, top-1 93,6%), adecuado para resumir notas o revisar fragmentos de codigo en movilidad.
-- Traduccion y uso multilingue ligero: con cobertura de 30 idiomas y una divergencia contenida en lenguas distintas del ingles (KL 0,034, top-1 92,5%), sirve para traducciones y respuestas en varios idiomas sin conexion.
-- Prototipado de aplicaciones moviles con IA: desarrolladores que quieran integrar un modelo multimodal en una app Android pueden usar este paquete como referencia de despliegue con NPU en Snapdragon 8 Gen 2 y posteriores.
-- Educacion y consultas sin conectividad: en entornos sin red (zonas rurales, aviones, aulas), el modelo ofrece respuestas de texto e imagen con latencia de decodificacion de unos 36 tokens/s en hardware de gama alta.
+- Asistente personal offline en Android: el modelo se ejecuta integramente en el telefono sin conexion ni cuenta, adecuado para consultas de texto y razonamiento general con 4-6 GB de RAM.
+- Descripcion y analisis de imagenes en el dispositivo: gracias al codificador de vision incluido en el pack, se pueden procesar fotos y capturas sin enviar datos a la nube, util para accesibilidad o extraccion de informacion de documentos fotografiados.
+- Automatizacion de tareas con tool calling en movil: el modelo soporta function calling y sesiones de agente, lo que permite integrarlo en flujos locales que invoquen APIs del sistema o aplicaciones.
+- Traduccion y asistencia multilingue ligera: la calibracion en 30 idiomas y las pruebas en ucraniano e ingles lo hacen util para traduccion basica en despliegues moviles.
+- Prototipado de agentes locales: con la decodificacion especulativa MTP y la opcion de DFlash2, se pueden probar pipelines de agente con latencias de 42-54 tokens/s en Snapdragon 8 Elite.
+- Investigacion sobre cuantizacion y alineacion: el add-on de refusal, con direccion calculada a partir de 320 prompts daninos y 320 inofensivos, sirve para estudiar la modificacion de comportamiento por activaciones (formato control-vector de llama.cpp).
+- Uso en dispositivos de gama alta como banco de pruebas: modos NPU + GPU y NPU + CPU alcanzan ~734 y ~701 tokens/s de prompt en un RedMagic 10 Pro, lo que permite evaluar latencia de lectura de contexto largo en movil.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K). En su lugar proporciona metricas de fidelidad de la cuantizacion frente al modelo BF16: divergencia KL y coincidencia del token top-1, por tipo de texto.
+Calidad del pack Q4 frente al modelo BF16 (divergencia KL / coincidencia del token top-1):
 
 | Tipo de texto | KL vs BF16 | Top-1 |
 |---|---|---|
-| Codigo | 0,023 | 93,6% |
-| Documentos | 0,038 | 87,5% |
-| Ingles | 0,042 | 87,0% |
-| Otras lenguas | 0,034 | 92,5% |
-| Sesion de agente | 0,158 | 89,9% |
-| Uso de herramientas | 0,055 | 88,9% |
-| Razonamiento | 0,035 | 90,3% |
-| 30 idiomas | 0,058 | 90,6% |
-| Global | 0,055 | 90,0% |
+| Codigo | 0.023 | 93.6% |
+| Documentos | 0.038 | 87.5% |
+| Ingles | 0.042 | 87.0% |
+| Otros idiomas | 0.034 | 92.5% |
+| Sesion de agente | 0.158 | 89.9% |
+| Tool use | 0.055 | 88.9% |
+| Razonamiento | 0.035 | 90.3% |
+| 30 idiomas | 0.058 | 90.6% |
 
-Rendimiento medido en un Snapdragon 8 Elite (RedMagic 10 Pro):
+Rendimiento en RedMagic 10 Pro (Snapdragon 8 Elite, 16 GB), prompt de 1.300 tokens y respuesta de 48 tokens con borradores MTP, una ejecucion por modo:
 
-| Metrica | Valor |
-|---|---|
-| Decodificacion | ~36 tokens/s (~54 con borradores MTP) |
-| Prompt de 2.500 tokens en CPU | ~140 tokens/s |
-| Prompt de 2.500 tokens con NPU | ~460 tokens/s |
+| Modo de ejecucion | Prompt (tokens/s) | Respuesta (tokens/s) |
+|---|---|---|
+| CPU | 159 | 53.1 |
+| GPU | 225 | 48.6 |
+| NPU | 366 | 44.0 |
+| CPU + GPU | 228 | 50.4 |
+| NPU + GPU | 734 | 53.0 |
+| NPU + CPU | 701 | 54.5 |
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el paquete ocupa 2,0 GB (1,86 GiB); la model card indica que funciona en cualquier telefono de 64 bits con 4-6 GB de RAM o mas.
-- Procesador: Android 11 o superior, ARM de 64 bits con instrucciones de producto escalar (ARMv8.2).
-- Aceleracion: en Snapdragon 8 Gen 2 y posteriores la NPU procesa los prompts; en el resto se usa la CPU.
-- GPU de escritorio: no disponible; el paquete esta pensado para movil y no se documenta su uso en GPU de PC.
-- Despliegue: exclusivamente mediante la app Geode (Google Play beta); el formato propio no carga en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~36 tokens/s de decodificacion y ~460 tokens/s de prefill con NPU en Snapdragon 8 Elite.
+- VRAM/RAM estimada: el pack Q4 ocupa 2,0 GB (1,86 GiB); se recomienda un telefono de 64 bits con 4-6 GB de RAM o mas.
+- Aceleracion: NPU Hexagon en Snapdragon 8 Gen 2 y posteriores para lectura de prompt; GPU Adreno 7xx+ para escritura de respuesta; otros telefonos ejecutan en CPU.
+- No cabe en GPU de consumidor de escritorio en el sentido habitual: el formato es propio de Geode y no carga en otros runtimes.
+- Despliegue: exclusivamente mediante la aplicacion Geode para Android; no es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 42-54 tokens/s de respuesta y 155-734 tokens/s de prompt segun modo en Snapdragon 8 Elite; los numeros varian ~15% con la temperatura del telefono.
+- Add-ons opcionales: refusal (108 KB) y DFlash2 (263 MB), no incluidos en la descarga base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Geode-Qwen3.5-2B | 2B denso | no disponible | Apache-2.0 | Formato Geode, solo app Android | Multimodal, cuantizado GPTQ 4/8 bits, 2,0 GB |
-| Qwen3.5-2B (base) | 2B denso | no disponible | Apache-2.0 | Safetensors, ecosistema estandar | Modelo original sin cuantizar; referencia BF16 |
-| Qwen3.6-35B-A3B (Geode) | 35B totales, MoE | no disponible | no disponible | Formato Geode, app Android | Modelo principal de Geode; mas capaz pero mucho mas pesado |
+| Geode-Qwen3.5-2B (este) | 24.576 | no disponible | Apache-2.0 | Solo Geode Android | Pack Q4 de 2,0 GB, multimodal, formato propio |
+| Qwen/Qwen3.5-2B (base) | 2B (dato de safetensors no disponible en la informacion) | no disponible | Apache-2.0 | Hugging Face, BF16 | Modelo original sin cuantizar |
+| Geode-Qwen3.6-35B-A3B | 35B (A3B) | no disponible | Apache-2.0 | Solo Geode Android | Misma familia, mayor calidad y memoria |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento absoluto con otras alternativas de 2B.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de 2B: la propia model card advierte que sabe y razona mucho menos que el modelo de 35B de la misma familia.
-- Mayor degradacion en sesiones de agente (KL 0,158 frente a 0,055 global), por lo que las tareas multi-paso son el punto mas debil de la cuantizacion.
-- Lectura de texto pequeno en imagenes peor que en el modelo de 35B.
-- Formato propietario: no es GGUF y no se puede cargar en otros runtimes, lo que limita la portabilidad y el despliegue fuera de Android.
-- Requiere Android 11+ y ARMv8.2; no funciona en telefonos antiguos ni en arquitecturas x86.
-- Riesgo de alucinacion: la model card indica explicitamente que las respuestas provienen de un modelo de IA y pueden ser erroneas.
-- Sesgos conocidos: no disponibles.
-- Longitud de contexto: no disponible, lo que impide planificar casos de uso con documentos largos.
-- Licencia Apache-2.0, permisiva para uso comercial, pero el modelo base y sus condiciones deben verificarse en el repositorio de Qwen.
+- El modelo base es pequeno (2B) y "sabe y razona mucho menos" que el Qwen3.6-35B-A3B, segun la propia model card.
+- La lectura de texto pequeno en imagenes es peor que la del modelo de 35B.
+- El pack esta en formato propio de Geode: no es GGUF y no carga en otros runtimes, lo que limita su portabilidad.
+- El add-on de refusal elimina un comportamiento de seguridad del modelo; el usuario es responsable del contenido generado con el interruptor activado.
+- La calibracion de cuantizacion incluye ucraniano e ingles, pero no se detalla la cobertura completa de los 30 idiomas ni el rendimiento por idioma.
+- No se han publicado resultados de benchmarks estandar en la informacion disponible, por lo que la evaluacion de capacidades se basa en metricas de fidelidad de cuantizacion.
+- Las velocidades medidas corresponden a un unico dispositivo (RedMagic 10 Pro) y varian con la temperatura.
+- No se especifica la longitud de contexto soportada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Maximilian228/Geode-Qwen3.5-2B
+- Hugging Face: https://huggingface.co/Maximilian228/Geode-Qwen3.5-2B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-2B/blob/main/LICENSE
-- Modelo principal de Geode: https://huggingface.co/Maximilian228/Geode-Qwen3.6-35B-A3B
 - Aplicacion Geode: https://geode.tifu.xyz
+- Modelo hermano Geode-Qwen3.6-35B-A3B: https://huggingface.co/Maximilian228/Geode-Qwen3.6-35B-A3B
+- Drafter DFlash2: https://huggingface.co/rasyosef/Qwen3.5-2B-DFlash2

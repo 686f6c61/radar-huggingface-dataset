@@ -2,48 +2,54 @@
 
 ## Resumen
 
-`vits-hf_community_srxz_sage-voice-pt-br` es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, distribuido por el usuario Phoonnx como un subconjunto extraído del repositorio agregador `Phoonnx/phoonnx-vits`. El modelo se publica en formato ONNX y está pensado para su uso con la librería `phoonnx`, un runtime de inferencia TTS del ecosistema de TigreGotico. El nombre del directorio de origen (`hf_community__srxz__sage-voice-pt-br`) sugiere que se trata de una voz en portugués de Brasil derivada de una contribución de la comunidad, aunque la model card no lo confirma explícitamente.
+vits-hf_community_srxz_sage-voice-pt-br es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado por Phoonnx para su uso con la libreria ONNX homonima. El modelo original procede de srxz/sage-voice-pt-br, desarrollado por el autor srxz, y esta orientado a la sintesis de voz en portugues de Brasil (pt-BR). Phoonnx se encarga de la conversion a ONNX y de la integracion con su ecosistema de inferencia, que incluye el plugin ovos-tts-plugin-phoonnx para asistentes OVOS.
 
-El modelo resuelve un problema muy acotado: proporcionar una voz concreta en formato ONNX lista para ser consumida por un motor TTS ligero, sin necesidad de entrenar ni convertir el modelo. Su relevancia es limitada y muy específica: no es un modelo fundacional ni un sistema TTS general, sino un artefacto de distribución dentro de un catálogo de voces. No se documentan parámetros, contexto ni datos de entrenamiento en la información disponible.
+El modelo resuelve el problema de la sintesis de voz local y ligera en portugues brasileno, con un tamano de repositorio de aproximadamente 0,1 GB, lo que lo hace adecuado para despliegues en entornos con recursos limitados. La entrada de texto se convierte a fonemas espeak en alfabeto IPA antes de la sintesis, lo que exige la presencia de espeak-ng o del port espyak en el sistema.
 
-El repositorio es de tamaño reducido (0,1 GB) y no registra descargas ni interacciones en el momento de la consulta. La licencia declarada es MIT, heredada del repositorio fuente según la propia model card, aunque esta misma advierte que las licencias siguen a los originales por subcarpeta y que algunas voces del repositorio padre carecen de licencia explícita.
+La relevancia actual radica en su licencia MIT, su formato ONNX listo para produccion y su integracion con el ecosistema OVOS/Mycroft, lo que facilita su uso en asistentes de voz de codigo abierto sin depender de servicios en la nube. No se dispone de informacion sobre el numero de parametros ni sobre la longitud de contexto, ya que se trata de un modelo TTS y no de un modelo de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference text-to-speech, extremo a extremo) |
+| Arquitectura | VITS |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a TTS) |
-| Tipos de cuantizacion | no disponible; pesos distribuidos en ONNX |
-| Idiomas soportados | no disponible oficialmente; el identificador sugiere portugues de Brasil (`pt-br`) |
-| Licencia | MIT (segun la model card; el repositorio fuente indica que las licencias siguen a los originales por subcarpeta) |
+| Longitud de contexto | no aplica (modelo TTS) |
+| Tipos de cuantizacion | no disponible (pesos en ONNX) |
+| Idiomas soportados | portugues de Brasil (pt-BR) |
+| Licencia | MIT |
 | Formato de pesos | ONNX |
+| Entrada de texto | fonemas espeak (alfabeto IPA) |
+| Tamano del repositorio | 0,1 GB |
+| Libreria | phoonnx |
+| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz extremo a extremo que combina un codificador de texto, un prior variacional condicionado por texto, un decodificador basado en flujos normalizadores y un discriminador adversarial en entrenamiento, junto con un decoder de dominio de tiempo (HiFi-GAN) para generar la forma de onda. Este diseño permite síntesis de alta calidad sin necesidad de un vocoder externo en inferencia y con alineamiento aprendido de forma implícita, sin supervisión fonética explícita.
+El modelo emplea la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un modelo generativo end-to-end que combina un encoder de texto, un prior variacional, un decoder basado en flujos normalizadores y un discriminador adversarial para el entrenamiento. VITS sintetiza forma de onda directamente a partir de fonemas, sin necesidad de un vocoder separado, lo que reduce la latencia y simplifica el despliegue.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el idioma exacto de entrenamiento ni si se aplicaron técnicas de ajuste como RLHF o DPO (no aplicables habitualmente en TTS). La model card únicamente indica que el modelo es una copia de una carpeta del repositorio `Phoonnx/phoonnx-vits` y que conserva las rutas de ficheros del repositorio original. No se documentan innovaciones técnicas adicionales.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas adicionales mas alla de las propias de VITS. El modelo fue empaquetado por Phoonnx a partir del release original de srxz, y la unica transformacion documentada es la conversion a ONNX para su ejecucion con la libreria phoonnx. La entrada de texto se procesa mediante scriptconv, que normaliza el texto y lo convierte a fonemas espeak en alfabeto IPA.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto (text-to-speech) en formato ONNX.
-- Integración con la librería `phoonnx` para inferencia.
-- Presumiblemente orientado a portugués de Brasil por el identificador del directorio, aunque no confirmado en la documentación.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso (no aplica a un modelo TTS).
-- No se documentan capacidades multilingües más allá del posible portugués.
-- No se documentan modos especiales como clonación de voz, control de prosodia o emociones.
+- Sintesis de voz (text-to-speech) en portugues de Brasil a partir de texto plano.
+- Conversion de texto a fonemas espeak en alfabeto IPA como paso previo a la sintesis.
+- Generacion de audio en formato WAV mediante la API de phoonnx.
+- Integracion con el asistente OVOS/Mycroft a traves del plugin ovos-tts-plugin-phoonnx.
+- Ejecucion en navegador mediante phoonnx.js, con entrada espeak o unicode.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-step (no es un modelo de lenguaje).
+- No dispone de capacidades de vision, audio de entrada ni modo thinking.
 
 ## Casos de uso
 
-- Síntesis de voz para aplicaciones en portugués de Brasil: el modelo podría emplearse para generar audio a partir de texto en un pipeline TTS ligero, siempre que se confirme el idioma real de la voz antes de producción.
-- Lectura de contenido en aplicaciones de accesibilidad: integrado mediante `phoonnx`, podría narrar texto de interfaz o documentos para usuarios con discapacidad visual en entornos de habla portuguesa.
-- Generación de audio para asistentes conversacionales locales: al ser un modelo ONNX de pequeño tamaño (0,1 GB), es candidato a despliegues en dispositivos con recursos limitados, aunque no se dispone de datos de latencia.
-- Prototipado rápido de interfaces de voz: útil para desarrolladores que ya trabajan con el ecosistema `phoonnx` y necesitan una voz adicional sin entrenar un modelo propio.
-- Pruebas de integración en pipelines de TTS: sirve como artefacto de prueba para validar el soporte de voces VITS en ONNX dentro de una aplicación.
-- Generación de avisos o locuciones pregrabadas en sistemas embebidos: el tamaño reducido del repositorio facilita su empaquetado en imágenes de contenedor o firmware, sujeto a verificación de calidad y licencia.
+- Asistentes de voz locales en OVOS/Mycroft: el modelo se selecciona mediante el plugin ovos-tts-plugin-phoonnx en mycroft.conf, permitiendo sintesis de voz en portugues de Brasil sin conexion a servicios en la nube.
+- Lectura de notificaciones y avisos en portugues: integrado en pipelines de domotica o sistemas de alertas, el modelo convierte mensajes de texto en audio WAV para su reproduccion en altavoces.
+- Accesibilidad para personas con discapacidad visual: sintesis de contenido textual en portugues brasileno con un modelo ligero de 0,1 GB que puede ejecutarse en hardware modesto.
+- Generacion de audiolibros o podcasts en pt-BR: el modelo permite convertir grandes volumenes de texto en audio de forma local, sin costes por peticion.
+- Pruebas de integracion continua de sistemas TTS: al ser ONNX y MIT, puede incluirse en pipelines de CI/CD para validar la sintesis de voz en portugues sin dependencias externas.
+- Prototipado de interfaces conversacionales en portugues: desarrolladores que necesiten un TTS rapido y local para demos o pruebas de concepto pueden usar phoonnx con este modelo sin infraestructura GPU dedicada.
+- Aplicaciones web con phoonnx.js: el modelo puede ejecutarse en el navegador mediante phoonnx.js, habilitando sintesis de voz en cliente para aplicaciones web en portugues.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +57,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; por el tamaño del repositorio (0,1 GB), es probable que quepa en GPU de gama baja, pero no se confirma.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; el formato ONNX permite ejecución en CPU y en GPU compatibles con ONNX Runtime.
-- Opciones de despliegue: `phoonnx` (runtime indicado por la librería); ONNX Runtime de forma genérica; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el tamano del repositorio (0,1 GB) sugiere que el modelo es muy ligero y probablemente puede ejecutarse en CPU.
+- GPU recomendadas: no disponible; por el tamano, no requiere GPU dedicada y deberia funcionar en CPU.
+- Cabe en GPU consumer: previsiblemente si, dado el tamano reducido del modelo, aunque no se confirma en la documentacion.
+- Opciones de despliegue: libreria phoonnx (Python), plugin ovos-tts-plugin-phoonnx para OVOS/Mycroft, y phoonnx.js en navegador.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| vits-hf_community_srxz_sage-voice-pt-br | VITS | ONNX | MIT (segun card) | Hugging Face, 0 descargas |
-| Piper (voces comunitarias) | VITS | ONNX | variable por voz | Hugging Face, amplia comunidad |
-| Coqui TTS (voces VITS) | VITS | PyTorch / ONNX | variable por modelo | Hugging Face / GitHub |
-| MMS-TTS (Meta) | VITS | PyTorch | CC-BY-NC | Hugging Face |
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Tamano |
+|---|---|---|---|---|---|
+| vits-hf_community_srxz_sage-voice-pt-br | VITS | pt-BR | MIT | ONNX | 0,1 GB |
+| srxz/sage-voice-pt-br (upstream) | VITS | pt-BR | MIT (segun upstream) | no disponible | no disponible |
+| Otros modelos VITS de la coleccion Phoonnx | VITS | varios | MIT | ONNX | variable |
 
-No se dispone de datos de rendimiento comparativo (MOS, latencia, WER) para este modelo, por lo que la comparativa se limita a arquitectura, formato y licencia.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no confirma el idioma real de la voz; el identificador sugiere portugués de Brasil, pero debe verificarse antes de usar en producción.
-- La licencia MIT se declara en la card, pero el repositorio fuente advierte que algunas voces del catálogo carecen de licencia explícita y llevan `license: other`; conviene revisar el README de la carpeta original antes de un uso comercial.
-- No hay información sobre sesgos de género, acento o calidad de la voz.
-- Riesgo de alucinación no aplica en el sentido de texto generado, pero sí de artefactos acústicos o pronunciación incorrecta, no documentados.
-- No se documentan limitaciones de longitud de texto de entrada ni de contexto.
-- Modelo sin descargas ni validación comunitaria en el momento de la consulta; no hay evidencia de calidad publicada.
-- El repositorio es una copia de una carpeta de otro repositorio; la trazabilidad del entrenamiento original no está documentada.
+- El modelo solo soporta portugues de Brasil (pt-BR); no se ha documentado soporte para otros idiomas.
+- La entrada debe pasar por fonemizacion espeak; si se usa espyak en lugar de espeak-ng, algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras.
+- No es un modelo de lenguaje: no soporta razonamiento, codigo, tool calling ni agentes.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion (aplicable a TTS como artefactos o pronunciaciones incorrectas) ni limitaciones de contexto.
+- La licencia MIT permite uso comercial, pero se recomienda verificar los terminos del release upstream (srxz/sage-voice-pt-br) antes de su explotacion.
+- Requiere instalar espeak-ng en el sistema o el extra phoonnx[espeak] para el port espyak; sin esta dependencia el modelo no puede procesar texto.
+- No se han publicado benchmarks ni metricas objetivas de calidad de sintesis (MOS, WER) en la informacion disponible.
 
 ## Enlaces
 
-- [Hugging Face: Phoonnx/vits-hf_community_srxz_sage-voice-pt-br](https://huggingface.co/Phoonnx/vits-hf_community_srxz_sage-voice-pt-br)
-- [Repositorio fuente: Phoonnx/phoonnx-vits](https://huggingface.co/Phoonnx/phoonnx-vits)
-- [Repositorio GitHub de phoonnx](https://github.com/TigreGotico/phoonnx)
-- [Repositorio GitHub de kasanoma (referenciado en la card)](https://github.com/michsethowusu/kasanoma)
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-hf_community_srxz_sage-voice-pt-br
+- Modelo upstream: https://huggingface.co/srxz/sage-voice-pt-br
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Demo en vivo: https://tigregotico.pt/demo
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

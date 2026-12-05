@@ -2,115 +2,89 @@
 
 ## Resumen
 
-JiRack Precision 72B es un modelo de lenguaje de 72.149.574.656 parametros desarrollado por CMSManhattan (Konstantin Grabko) a partir de un modelo de DeepSeek, reconstruido con la arquitectura propietaria JiRack. El modelo esta orientado a generacion de texto, codigo, matematicas y tool calling, y se distingue por responder de forma directa y breve, sin una fase de razonamiento separada, lo que lo posiciona como la variante mas rapida de la linea JiRack 70B.
+JiRackPrecision_72b es un modelo de lenguaje de 72.149.574.656 parámetros publicado por el usuario CMSManhattan en Hugging Face. Está construido sobre la arquitectura Qwen2, según indican sus etiquetas, y se distribuye con pesos en safetensors y GGUF. El modelo se presenta como especializado en tool calling, generación de código y matemáticas, además de generación de texto conversacional. Su acceso está restringido (gated): es necesario aceptar condiciones en la plataforma antes de poder descargarlo.
 
-Segun la model card, la arquitectura consta de 132 capas, un tamano oculto de 5.120, 40 cabezas de atencion de consulta y 8 cabezas de clave/valor con tamano de cabeza 128, un contexto de 16.384 tokens y un vocabulario de 152.064 tokens. Los pesos se distribuyen en formato safetensors y GGUF, con cuantizaciones Q8_0 (76,7 GB) y Q4_K_M (43,6 GB).
+La relevancia de este lanzamiento es limitada y conviene tratarla con cautela. El autor es un perfil de usuario individual, no un laboratorio con historial público de entrenamiento de modelos, y la información disponible es muy escasa: no se publican idiomas soportados, no hay model card detallada en los datos proporcionados, no se han divulgado resultados de benchmarks y la licencia es propietaria ("jirack-proprietary"), lo que restringe el uso comercial sin un acuerdo explícito.
 
-El modelo resulta relevante para desarrolladores que buscan un LLM de gran tamano con soporte nativo de tool calling (llamadas simples y paralelas) y buen rendimiento reportado en tareas de codigo y matematicas (87,2% en HumanEval pass@1 y 93,5% en GSM8K, medidos en Q4_K_M con llama.cpp). Su principal advertencia es la licencia propietaria JiRack, que condiciona el uso comercial.
+El nombre y las etiquetas sugieren un ajuste fino orientado a precisión en tareas de código y matemáticas sobre una base Qwen2 de 72B, pero no se dispone de evidencia técnica verificable sobre el proceso de entrenamiento, los datos utilizados ni las mejoras reales frente al modelo base. Cualquier evaluación en producción debería hacerse con validación empírica propia antes de adoptarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de DeepSeek, reconstruido en arquitectura JiRack; 132 capas, hidden size 5.120, 40 cabezas de consulta, 8 cabezas KV, head size 128 |
-| Parametros totales | 72.149.574.656 (72,1B) |
+| Arquitectura | Transformer basada en Qwen2 (según etiquetas del repo) |
+| Parametros totales | 72.149.574.656 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 16.384 tokens |
-| Tipos de cuantizacion | Q8_0 (76,7 GB), Q4_K_M (43,6 GB) en GGUF; pesos safetensors en el repo |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | safetensors (precisión completa) y GGUF (cuantizaciones no especificadas) |
 | Idiomas soportados | no disponible |
-| Licencia | jirack-proprietary (licencia propietaria JiRack; el modelo base DeepSeek es MIT y el Qwen subyacente es Apache 2.0) |
-| Formato de pesos | safetensors y GGUF |
-| Vocabulario | 152.064 tokens |
-| Tamano del repo | 264,5 GB |
-| Pipeline | text-generation |
-| Fecha de creacion | 2026-11-18 |
-| Fecha de actualizacion | 2026-11-20 |
+| Licencia | jirack-proprietary (licencia propietaria, acceso gated) |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card describe JiRack Precision 72B como una version modificada de un modelo de DeepSeek, que a su vez deriva de un modelo de Qwen de Alibaba Cloud. CMSManhattan modifico la arquitectura y los pesos y realizo un fine-tuning posterior. La arquitectura concreta es un transformer con 132 capas, hidden size de 5.120, 40 cabezas de consulta y 8 cabezas de clave/valor con tamano de cabeza 128, y un vocabulario de 152.064 tokens. No se especifica en la informacion disponible si emplea atencion lineal, decodificacion especulativa u otras innovaciones de eficiencia.
+La arquitectura es un transformer decoder-only de la familia Qwen2, según las etiquetas del repositorio (`qwen2`). Con 72.149.574.656 parámetros, se sitúa en la escala de los modelos de 72B, lo que implica un coste de inferencia elevado en precisión completa y la necesidad de cuantización para despliegues en hardware limitado. No se dispone de información sobre el número de capas, dimensión oculta, número de cabezas de atención ni longitud de contexto nativa.
 
-El modelo esta disenado para responder de forma directa, sin una fase de razonamiento separada, lo que segun el autor lo convierte en el mas rapido de la linea JiRack 70B. No se detallan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card incluye mediciones de estabilidad numerica: en todas las 132 capas, los valores maximos de activacion se mantienen mas de 1.000 veces (Q8_0) y 170 veces (Q4_K_M) por debajo de los limites de float16 de llama.cpp, y no se observaron salidas NaN en las pruebas realizadas.
+No hay datos publicados sobre el proceso de entrenamiento: ni volumen de tokens, ni composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. Las etiquetas `jirack`, `tool-calling`, `code` y `math` sugieren un ajuste fino orientado a estas capacidades, pero no se aporta ninguna evidencia técnica (curvas de entrenamiento, ablaciones, configuración de hiperparámetros) que lo respalde. Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento explícito.
 
 ## Capacidades
 
-- Generacion de texto conversacional con respuestas directas y breves, sin fase de razonamiento separada.
-- Generacion de codigo: 87,2% de pass@1 en HumanEval (164 problemas) en Q4_K_M.
-- Resolucion de problemas matematicos: 93,5% en GSM8K (1.319 problemas) en Q4_K_M.
-- Tool calling o function calling, con soporte de llamadas simples y llamadas paralelas.
-- Deteccion de ausencia de herramienta adecuada: el modelo no realiza llamada cuando ninguna herramienta encaja con la pregunta.
-- Integracion con la API de chat de OpenAI a traves de llama-server, incluyendo tool calls.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo thinking, vision o audio: no disponibles; el modelo es solo texto.
+- Generación de texto conversacional multi-turno, según la etiqueta `conversational`.
+- Tool calling / function calling, indicado explícitamente en las etiquetas del repositorio.
+- Generación de código, según la etiqueta `code`.
+- Razonamiento matemático, según la etiqueta `math`.
+- Compatibilidad con endpoints (`endpoints_compatible`), lo que sugiere integración con infraestructura de inferencia gestionada.
+- Capacidades multilingües: no disponible (no se declaran idiomas).
+- Modo de razonamiento extendido, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Generacion de codigo en produccion: con 87,2% de pass@1 en HumanEval y soporte de tool calling, puede integrarse en pipelines de CI/CD para autocompletar funciones, generar tests o resolver incidencias acotadas, siempre con revision humana.
-- Asistentes de resolucion de matematicas: el 93,5% en GSM8K lo hace adecuado para tutoria o verificacion de calculos en entornos educativos, con la cautela de que con decodificacion greedy puede repetirse en soluciones largas.
-- Agentes con herramientas: las llamadas simples y paralelas permiten construir agentes que consulten APIs, bases de datos o servicios externos en un solo turno, reduciendo latencia frente a esquemas secuenciales.
-- Automatizacion de atencion al cliente: su contexto de 16.384 tokens permite gestionar conversaciones multi-turno con historial extenso y responder de forma directa y breve.
-- Despliegue en una sola GPU de 96 GB: la cuantizacion Q8_0 (76,7 GB) y el KV cache de aproximadamente 8,9 GB para 16.384 tokens permiten servir el modelo en una unica GPU de gama alta, simplificando la infraestructura.
-- Procesamiento por lotes de tareas de codigo y matematicas: con 46/46 respuestas completas en las pruebas del autor sobre 46 prompts de codigo, matematicas y generales de hasta 4.096 tokens, es viable para pipelines batch de generacion.
-- Prototipado local con Q4_K_M: los 43,6 GB del GGUF Q4_K_M permiten ejecucion en estaciones de trabajo con GPUs consumer de gran VRAM, facilitando pruebas sin infraestructura de datacenter.
+- Asistente de código en IDE: el modelo puede integrarse en extensiones de editor para autocompletado y generación de funciones, aprovechando su ajuste declarado en código; requiere validación previa de calidad frente al Qwen2 base.
+- Automatización de pipelines con tool calling: puede conectarse a APIs externas y orquestar llamadas a funciones en flujos de automatización, si bien la ausencia de documentación sobre el formato de tool calling obliga a probarlo empíricamente.
+- Resolución asistida de problemas matemáticos: útil como apoyo en entornos educativos o de análisis cuantitativo, con verificación humana de los resultados dado el riesgo de alucinación.
+- Generación de documentación técnica: puede redactar docstrings, READMEs y comentarios de código a partir de fragmentos fuente en conversaciones multi-turno.
+- Prototipado de agentes conversacionales: sirve como backend de chatbots internos con capacidad de invocar herramientas, siempre que se despliegue en infraestructura con GPU suficiente.
+- Experimentación e investigación: como base para estudiar ajustes finos sobre Qwen2 en tareas de código y matemáticas, comparando su comportamiento con el modelo original.
+- Despliegue en local con GGUF: los pesos cuantizados permiten probar el modelo en estaciones de trabajo con GPU de consumo, útil para evaluación interna antes de comprometerse con la licencia propietaria.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card, medidos en GGUF Q4_K_M con llama.cpp, decodificacion greedy, 0-shot y limite de 8.192 tokens por respuesta:
-
-| Benchmark | Resultado |
-|---|---|
-| GSM8K (1.319 problemas) | 93,5% |
-| HumanEval pass@1 (164 problemas) | 87,2% |
-
-Longitud media de respuesta: 545 tokens en GSM8K y 171 tokens en HumanEval.
-
-Pruebas funcionales del autor con llama.cpp, decodificacion greedy y una GPU de 96 GB:
-
-| Prueba | Q8_0 | Q4_K_M |
-|---|---|---|
-| 46 prompts (codigo, matematicas, general), hasta 4.096 tokens | 46/46 respuestas completas | 46/46 respuestas completas |
-| Los mismos 46 prompts via API de chat | no ejecutado | 46/46 respuestas completas |
-| Tool calling: una llamada y dos llamadas paralelas | correcto | correcto |
-| Tool calling: ninguna herramienta encaja | no realiza llamada | no realiza llamada |
-| Estabilidad numerica | sin salidas NaN | sin salidas NaN |
-
-No se han publicado en la informacion disponible resultados de MMLU ni comparaciones directas con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q8_0 requiere 76,7 GB solo para pesos; Q4_K_M requiere 43,6 GB. El KV cache anade 0,54 MB por token de contexto, aproximadamente 8,9 GB para 16.384 tokens.
-- GPU recomendadas: una GPU de 96 GB (por ejemplo, A100 80 GB no es suficiente para Q8_0 con contexto completo; se indica una GPU de 96 GB como la H100 96 GB o similar) para Q8_0. Para Q4_K_M, una GPU de 48 GB o superior permite margen para el KV cache.
-- Cabe en GPU consumer: Q4_K_M (43,6 GB) puede caber en GPUs consumer de gran VRAM, como RTX 4090 (24 GB) solo con cuantizaciones adicionales no documentadas o descarga parcial a CPU; no se confirma en la informacion disponible que quepa integramente en una RTX 4090.
-- Opciones de despliegue: llama.cpp mediante llama-server, con soporte de la API de chat de OpenAI y tool calls. No se mencionan vLLM, TGI u Ollama en la informacion disponible.
-- Latencia y throughput: no disponibles. El autor afirma que es el modelo mas rapido de la linea JiRack 70B por responder sin fase de razonamiento separada, pero no se aportan cifras de tokens por segundo.
-- Parametros de muestreo recomendados: temperatura 0,6 y top-p 0,95 (almacenados en los ficheros GGUF).
+- VRAM estimada en precisión completa (fp16/bf16): aproximadamente 144 GB solo para pesos, más overhead de activaciones y KV cache; requiere múltiples GPU.
+- VRAM estimada en cuantización de 8 bits: en torno a 72-80 GB, viable en una A100 80 GB o H100 80 GB.
+- VRAM estimada en cuantización de 4 bits: en torno a 40-45 GB, viable en dos RTX 4090 (24 GB cada una) o en una A6000 48 GB.
+- GPU recomendadas: A100 80 GB, H100 80 GB, H200 para servicio en producción; configuraciones multi-GPU con tensor parallelism para precisión completa.
+- GPU de consumo: posible con GGUF en 4 bits repartido entre dos o más RTX 4090 o 3090; no cabe en una única GPU de consumo de 24 GB en cuantizaciones altas.
+- Opciones de despliegue: llama.cpp y Ollama para GGUF; vLLM o TGI para safetensors con tensor parallelism, sujeto a compatibilidad con la arquitectura Qwen2.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de benchmarks ni especificaciones de modelos comparables de la misma categoria (72B, tool calling, codigo y matematicas). La model card no incluye comparaciones con alternativas. Por tanto, la comparativa se marca como no disponible.
-
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| JiRack Precision 72B | 72,1B | 16.384 | jirack-proprietary | Hugging Face (5 descargas) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| JiRackPrecision_72b | 72,1B | no disponible | jirack-proprietary (gated) | Hugging Face, acceso restringido |
+| Qwen2-72B | 72,7B | 128K (versión Instruct, según documentación pública de Qwen) | Apache 2.0 / Qwen license según variante | Hugging Face, acceso abierto |
+| Llama 3.1 70B | 70,6B | 128K | Llama 3.1 Community License | Hugging Face, acceso abierto con aceptación |
+| DeepSeek-Coder-V2 (variante 236B MoE) | 236B totales, 21B activos | 128K | DeepSeek License | Hugging Face, acceso abierto |
+
+La comparación con Qwen2-72B es la más directa por compartir familia arquitectónica, pero no se dispone de datos de rendimiento de JiRackPrecision_72b que permitan establecer diferencias cuantitativas. Frente a alternativas abiertas como Llama 3.1 70B o DeepSeek-Coder-V2, la principal desventaja es la licencia propietaria y la falta de documentación técnica.
 
 ## Limitaciones y advertencias
 
-- El modelo puede cometer errores; el autor recomienda verificar sus salidas en pipelines automatizados.
-- Cuando falta un argumento obligatorio de una herramienta, el modelo puede rellenar un valor de relleno en lugar de solicitarlo.
-- Cuando ninguna herramienta encaja con la pregunta, el modelo puede indicarlo en lugar de responder directamente a la pregunta.
-- Con decodificacion greedy, las soluciones matematicas largas pueden empezar a repetirse; los ajustes de muestreo recomendados (temperatura 0,6, top-p 0,95) reducen este problema.
-- El modelo es solo texto; no procesa imagenes ni audio.
-- No debe usarse para asesoramiento medico, legal o financiero.
-- Licencia propietaria JiRack: el uso comercial esta sujeto a los terminos de la licencia, que no se detallan en la informacion disponible; es necesario revisar el fichero LICENSE del repositorio.
-- El modelo deriva de un modelo DeepSeek (MIT) y de un modelo Qwen (Apache 2.0), pero la version modificada se distribuye bajo licencia propietaria, lo que puede condicionar su redistribucion.
-- No se dispone de informacion sobre sesgos conocidos ni sobre cobertura idiomatica.
-- El modelo tiene muy poca traccion en Hugging Face (5 descargas, 0 likes) y fue creado y actualizado en noviembre de 2026, por lo que la validacion externa es practicamente inexistente.
+- Licencia propietaria (`jirack-proprietary`): el uso comercial requiere presumiblemente un acuerdo con el autor; no se detallan condiciones, lo que supone un riesgo legal para producción.
+- Acceso gated: la descarga exige aceptar condiciones en Hugging Face, lo que añade fricción a la automatización de pipelines.
+- Ausencia total de benchmarks publicados: no hay evidencia verificable de que supere al Qwen2 base en código, matemáticas o tool calling.
+- Idiomas no declarados: no se puede garantizar un rendimiento adecuado en castellano ni en otros idiomas distintos del inglés.
+- Longitud de contexto desconocida: impide planificar casos de uso con documentos largos o conversaciones extensas.
+- Riesgo de alucinación inherente a los modelos de 72B sin documentación de alineación; especialmente crítico en matemáticas y código generado para producción.
+- Procedencia del autor: perfil individual sin historial público de entrenamiento, lo que dificulta auditar la calidad de los datos y el proceso de ajuste.
+- Sesgos: no documentados; al desconocerse la composición del dataset, no se pueden evaluar sesgos de género, raza o idioma.
+- Fecha de creación futura en los metadatos (2026-11-18): conviene verificar la integridad y procedencia del repositorio antes de confiar en él.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/CMSManhattan/JiRackPrecision_72b
-- Demo de chat (JiRack DeltaNet-180B): https://huggingface.co/spaces/CMSManhattan/JiRackDeltaNet-180B-demo
-- Contacto del autor: grabko@cmsmanhattan.com
-- Telefono: +1 (516) 777-0945
-- Ubicacion: Nueva York, EE. UU.
+- Hugging Face: https://huggingface.co/CMSManhattan/JiRackPrecision_72b
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

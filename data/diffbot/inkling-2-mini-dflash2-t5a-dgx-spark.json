@@ -5,7 +5,7 @@
   "author": "diffbot",
   "url": "https://huggingface.co/diffbot/Inkling-2-Mini-DFlash2-t5a-DGX-Spark",
   "created_at": "2026-12-03T03:33:53.000Z",
-  "updated_at": "2026-12-03T03:34:30.000Z",
+  "updated_at": "2026-12-04T23:37:49.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "diffbot/Inkling-2-Mini-DFlash2-DGX-Spark",
+  "renamed_at": "2026-12-05T07:27:12.993Z",
   "benchmarks": [],
   "sources": []
 }

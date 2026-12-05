@@ -5,7 +5,7 @@
   "author": "aidendle94",
   "url": "https://huggingface.co/aidendle94/Inkling-2-Small-DGX-Spark",
   "created_at": "2026-11-16T02:07:27.000Z",
-  "updated_at": "2026-11-23T09:58:45.000Z",
+  "updated_at": "2026-12-04T09:10:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -16,6 +16,10 @@
   "tags": [
     "safetensors",
     "inkling-2-small",
+    "recurrent-depth",
+    "loop-adapter",
+    "preview",
+    "experimental",
     "nvfp4",
     "moe",
     "dgx-spark",
@@ -29,13 +33,13 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 3,
   "downloads_30d": 178,
   "trending_score": 0,
   "parameters": 383072987216,
   "parameters_human": "383.07B",
-  "storage_bytes": 788138518221,
-  "storage_human": "788.1 GB",
+  "storage_bytes": 788756204383,
+  "storage_human": "788.8 GB",
   "context_length": null,
   "base_model": "thinkingmachines/Inkling-2-Small",
   "formats": [
@@ -47,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "aidendle94/Inkling-2-Small-Looped-DGX-Spark",
+  "renamed_at": "2026-12-05T06:15:21.074Z",
   "benchmarks": [],
   "sources": []
 }

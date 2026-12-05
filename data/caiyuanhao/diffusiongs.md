@@ -2,93 +2,89 @@
 
 ## Resumen
 
-DiffusionGS es un modelo de generación y reconstrucción 3D a partir de una sola imagen (image-to-3D), presentado en ICCV 2025 por Yuanhao Cai y colaboradores. A diferencia de los pipelines en varias etapas habituales (que primero estiman una representación intermedia y luego optimizan una malla o un campo de radiancia), DiffusionGS integra las Gaussian Splatting directamente en el proceso de denoising de un modelo de difusión, de modo que la salida del denoiser ya es una nube de puntos gaussianos 3D utilizable. El repositorio de Hugging Face contiene tres checkpoints entrenados para generación a nivel de objeto y de escena, con resoluciones espaciales de 256x256 y 512x512.
+DiffusionGS es un modelo de generación y reconstrucción 3D a partir de una única imagen (image-to-3D) presentado en ICCV 2025. Lo desarrolla Cai Yuanhao y propone "hornear" Gaussian Splatting dentro del denoiser de un modelo de difusión, de modo que la generación 3D se realiza en una sola etapa, de forma rápida y escalable, sin necesidad de pipelines multi-etapa de optimización por instancia. El modelo cubre tanto generación a nivel de objeto como a nivel de escena, con resoluciones espaciales de 256x256 y 512x512, y permite exportar mallas en el caso de objetos.
 
-El modelo aborda dos problemas prácticos: la lentitud de los pipelines multi-etapa y la dificultad de escalar la generación 3D más allá de objetos aislados. Al producir Gaussian Splatting en una sola etapa, permite previsualizar y exportar geometría (malla en el caso de objeto) con un coste computacional menor que el de enfoques de optimización por instancia. La model card incluye comparaciones cualitativas frente a Hunyuan3D-v2.5, en las que el autor afirma obtener mejores resultados.
+A diferencia de enfoques como LRM o métodos basados en SDS, DiffusionGS integra la representación de Gaussian Splatting directamente en el proceso de difusión, lo que reduce la latencia y mejora la escalabilidad. Se publican tres modelos entrenados para distintas tareas (objeto y escena) y se ofrece demo online en Hugging Face Spaces, además del código en GitHub.
 
-La relevancia actual reside en la madurez de las Gaussian Splatting como representación 3D eficiente y en la consolidación de los modelos de difusión como generadores 3D. DiffusionGS se publica bajo licencia Apache 2.0, con demos online para objeto y escena, lo que facilita su evaluación sin instalación local. El repo ocupa 11,3 GB y no registra descargas en el momento de la consulta.
+El repositorio en Hugging Face ocupa 11,3 GB, tiene licencia Apache 2.0, está etiquetado únicamente para inglés y acumula 157 descargas y 2 likes en el momento de la consulta. Es relevante ahora porque combina dos líneas de investigación activas (difusión y Gaussian Splatting) en un pipeline de una sola etapa con salida directa utilizable (nube de puntos gaussianos y malla).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión con denoiser que predice Gaussian Splatting (integración de 3DGS en el proceso de denoising); detalles de backbone no disponibles |
+| Arquitectura | Modelo de difusión con Gaussian Splatting integrado en el denoiser (single-stage image-to-3D) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen a 3D, no de texto) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés, según metadatos de la model card) |
+| Idiomas soportados | en (etiqueta de idioma del repo; la entrada es imagen) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repo de 11,3 GB; la model card no detalla safetensors, GGUF ni checkpoint binario) |
+| Formato de pesos | no disponible (repo de 11,3 GB; la model card no detalla formatos) |
 
 ## Arquitectura y entrenamiento
 
-DiffusionGS plantea un generador de difusión de una sola etapa en el que el denoiser opera directamente sobre representaciones de Gaussian Splatting, en lugar de sobre un espacio latente intermedio que luego se decodifica a malla o a campo de radiancia. La model card describe el resultado como "baking Gaussian Splatting into Diffusion Denoiser", es decir, la red aprende a predecir los parámetros de las gaussianas (posición, covarianza, opacidad y color) durante el proceso de denoising condicionado por la imagen de entrada. Se ofrecen tres checkpoints: objeto a 256x256, objeto a 512x512 y escena a 512x512; el pipeline de objeto admite además exportación a malla.
+DiffusionGS es un modelo de difusión para image-to-3D que "hornea" Gaussian Splatting en el denoiser, de forma que cada paso de difusión predice directamente parámetros de gaussianas 3D en lugar de operar en un espacio latente intermedio que requiera una etapa posterior de optimización. Esto permite una generación de una sola etapa, rápida y escalable, frente a pipelines que combinan generación multivista y reconstrucción o que optimizan representaciones por instancia.
 
-No se han publicado en la información disponible el número de parámetros, la composición exacta del dataset de entrenamiento, el número de tokens o imágenes vistas, ni si se emplearon etapas de RLHF/DPO (no aplicables en este dominio) o fine-tuning con preferencias. La comparación cualitativa con Hunyuan3D-v2.5 sugiere entrenamiento sobre datos de objetos (ABO, GSO) y escenas, pero los detalles cuantitativos del corpus no están disponibles. La innovación técnica principal es la unificación de generación y representación en una sola pasada de difusión, lo que evita la optimización por instancia típica de los pipelines basados en NeRF o en 3DGS optimizado.
+La model card indica tres modelos entrenados para generación image-to-3D a nivel de objeto y de escena, con resoluciones espaciales de 256x256 y 512x512. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se emplearon RLHF/DPO (no aplicables en este dominio). Tampoco se especifican innovaciones adicionales como decodificación especulativa o atención lineal. El modelo está asociado al paper arXiv:2411.14384 y aceptado en ICCV 2025.
 
 ## Capacidades
 
-- Generación 3D a partir de una única imagen de referencia, a nivel de objeto y de escena.
-- Salida en nube de puntos gaussianos (Gaussian Splatting) directamente previsualizable y descargable.
-- Exportación a malla en el caso de generación de objetos.
-- Renderizado de vídeo para escenas generadas (según la demo de escena).
-- Dos resoluciones espaciales: 256x256 y 512x512.
-- Acepta imágenes de entrada reales y también imágenes sintéticas generadas por modelos de difusión 2D (la model card muestra ejemplos con Stable Diffusion y FLUX).
-- No dispone de tool calling, function calling, razonamiento multi-paso textual ni capacidades de agente; no es un modelo de lenguaje.
-- Capacidades multilingües no aplicables: la model card declara únicamente inglés como idioma asociado a los metadatos.
+- Generación 3D a partir de una única imagen de referencia (image-to-3D).
+- Generación a nivel de objeto con exportación de malla (mesh exportation).
+- Generación a nivel de escena (scene-level generation) con salida de vídeo renderizado en la demo.
+- Producción de nubes de puntos gaussianos (Gaussian point clouds) descargables.
+- Salida multimodal: imagen de entrada, nubes de puntos y malla.
+- Resoluciones espaciales de 256x256 y 512x512 según el modelo.
+- Generación en una sola etapa (single-stage), sin optimización por instancia.
+- No soporta tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Prototipado rápido de assets 3D para videojuegos: a partir de una foto o un render 2D se obtiene una nube gaussiana y, en el caso de objeto, una malla exportable que puede importarse en motores como Unity o Unreal para blockouts y pruebas de escala.
-- Reconstrucción de objetos para comercio electrónico: generar una representación 3D visualizable a partir de la imagen de catálogo de un producto, con la ventaja de que la inferencia en una sola etapa reduce el tiempo frente a pipelines de optimización por instancia.
-- Generación de escenas para previsualización arquitectónica: el checkpoint de escena a 512x512 permite obtener una representación gaussiana navegable de un entorno a partir de una sola vista, útil para revisiones tempranas de diseño.
-- Enriquecimiento de datasets 3D: usar el modelo para generar variaciones gaussianas de objetos a partir de imágenes 2D existentes y ampliar corpus de entrenamiento para otras tareas de visión 3D.
-- Creación de contenido para realidad aumentada y virtual: exportar mallas de objeto para visores o visores web que consuman glTF, aprovechando la licencia Apache 2.0 para integración comercial.
-- Investigación en generación 3D: servir como baseline reproducible de difusión de una etapa frente a enfoques multi-etapa, con demos públicas para comparación cualitativa.
-- Automatización de catalogación 3D en pipelines internos: integrar el modelo como servicio de image-to-3D detrás de una API para procesar lotes de imágenes y devolver nubes gaussianas o mallas.
+- Prototipado rápido de activos 3D para videojuegos: a partir de una imagen conceptual se obtiene una nube gaussiana y, en el caso de objetos, una malla exportable, lo que acelera la creación de borradores de assets antes del modelado final.
+- Reconstrucción de objetos para comercio electrónico: generar representaciones 3D de productos desde una foto para visores interactivos o fichas de producto con vista 360 grados.
+- Digitalización de escenas para realidad aumentada y virtual: el modelo de escena permite obtener una representación 3D navegable desde una imagen, útil para previsualizaciones de interiorismo o montajes.
+- Generación de assets para impresión 3D: la exportación de malla en el modelo de objeto facilita obtener geometría lista para slicers, previa limpieza y reparación.
+- Creación de contenido para pipelines de VFX y animación: nubes gaussianas como base para renderizado volumétrico o como referencia de bloqueo (blocking) en preproducción.
+- Investigación en visión 3D: reproducción de experimentos de image-to-3D single-stage con Gaussian Splatting, comparación con métodos multi-etapa y evaluación de la calidad geométrica.
+- Demos interactivas sin instalación: uso de los Spaces de objeto y escena para validar la calidad del modelo antes de desplegarlo localmente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente incluye comparaciones cualitativas con Hunyuan3D-v2.5, sin tablas de métricas (PSNR, LPIPS, Chamfer Distance, F-Score u otras).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El tamaño del repo (11,3 GB) sugiere que los pesos completos de los tres checkpoints requieren al menos esa magnitud de almacenamiento, pero no se detalla la VRAM por checkpoint ni por resolución.
-- GPU recomendadas: no disponible. No se especifican modelos concretos (A100, H100, RTX 4090, etc.) en la model card.
-- Viabilidad en GPU de consumo: no confirmada. Las demos online de Hugging Face Spaces permiten probar el modelo sin hardware local, lo que sugiere que el autor ha desplegado la inferencia en infraestructura propia, pero no se indica qué GPU utiliza.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de difusión 3D). El código está disponible en el repositorio de GitHub Open-DiffusionGS; los detalles de instalación y dependencias deben consultarse allí.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el repo pesa 11,3 GB, lo que da una referencia del tamaño de los pesos, pero no se detalla el consumo en GPU.
+- GPU recomendadas: no disponible.
+- ¿Cabe en GPU consumer? no disponible; sin datos de VRAM no se puede confirmar.
+- Opciones de despliegue: se ofrece demo online en Hugging Face Spaces (objeto y escena) y código en GitHub (Open-DiffusionGS); no se detallan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Salida | Resolución | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| DiffusionGS | Difusión de una etapa con 3DGS integrado | Imagen única | Gaussian Splatting (+ malla en objeto) | 256x256 y 512x512 | Apache 2.0 | Pesos en HF, código en GitHub, demos online |
-| Hunyuan3D-v2.5 | Pipeline image-to-3D de Tencent | Imagen única | Malla texturizada | no disponible | no disponible en esta ficha | Pesos y demo públicos |
-| TripoSR | Reconstrucción feed-forward (triplano) | Imagen única | Malla | no disponible | MIT (según conocimiento público, no verificado aquí) | Pesos en HF |
-| TRELLIS | Generación 3D estructurada (SLAT) | Imagen única | Malla y radiancia | no disponible | MIT (según conocimiento público, no verificado aquí) | Pesos en HF |
+| Modelo | Parametros | Contexto / resolucion | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DiffusionGS | no disponible | 256x256 y 512x512 | Difusión single-stage con Gaussian Splatting | Apache 2.0 | Hugging Face + GitHub + Spaces |
+| Alternativas image-to-3D (p. ej. LRM, TripoSR, TRELLIS) | no disponible en esta ficha | no disponible | Mayoritariamente transformer/multi-etapa | varía | varía |
 
-La comparación cuantitativa con Hunyuan3D-v2.5, TripoSR o TRELLIS no está disponible en la información proporcionada; la model card solo ofrece una comparación visual cualitativa frente a Hunyuan3D-v2.5.
+No se dispone de datos de benchmarks ni de especificaciones de los modelos alternativos en la información proporcionada, por lo que la comparación cuantitativa no está disponible.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos específicos; al tratarse de un modelo de imagen a 3D, puede heredar sesgos de los datasets de objetos y escenas empleados en el entrenamiento (categorías sobrerrepresentadas, sesgos geográficos o de iluminación).
-- Riesgo de alucinación geométrica: al generar 3D desde una sola vista, las partes no visibles del objeto o escena se infieren y pueden no corresponder con la realidad física.
-- Limitaciones de resolución: los checkpoints están entrenados a 256x256 y 512x512; no se documenta el comportamiento con entradas de mayor resolución ni con relaciones de aspecto extremas.
-- Idioma: los metadatos declaran únicamente inglés; no hay soporte multilingüe ni de texto en la generación.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero se recomienda revisar las licencias de los datasets de entrenamiento (no detalladas en la model card) antes de un despliegue comercial.
-- Sin benchmarks publicados: no es posible validar cuantitativamente la calidad frente a alternativas; la única evidencia es cualitativa.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema de usuarios muy reducido, lo que implica menor soporte comunitario y menos reportes de errores.
-- No se detallan requisitos de hardware ni latencias, lo que dificulta la planificación de capacidad en producción.
+- Sesgos conocidos: no documentados en la información disponible; al entrenarse con datasets 3D concretos puede heredar sesgos de categoría y estilo de dichos datos.
+- Riesgo de alucinación geométrica: como modelo generativo, puede producir geometría plausible pero incorrecta en zonas ocluidas o poco representadas en la imagen de entrada.
+- Limitaciones de idioma: el repo está etiquetado solo para inglés; la entrada es una imagen, por lo que el idioma afecta principalmente a la documentación y a posibles prompts asociados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben revisarse las licencias de los datasets y pesos de terceros que pudieran haberse utilizado.
+- Caveats para producción: no se han publicado latencias, requisitos de VRAM ni métricas de calidad; el repo de 11,3 GB implica un coste de almacenamiento y despliegue considerable; la exportación de malla puede requerir post-procesado (reparación topológica, decimación) antes de su uso industrial.
+- La información disponible no detalla el pipeline de cuantización ni formatos de pesos alternativos, lo que limita la planificación de despliegues optimizados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/CaiYuanhao/DiffusionGS
-- Paper (arXiv 2411.14384): https://arxiv.org/abs/2411.14384
-- Código en GitHub: https://github.com/caiyuanhao1998/Open-DiffusionGS
+- Hugging Face: https://huggingface.co/CaiYuanhao/DiffusionGS
+- Dataset: https://huggingface.co/datasets/CaiYuanhao/DiffusionGS
+- Demo objeto: https://huggingface.co/spaces/CaiYuanhao/DiffusionGS-Object
+- Demo escena: https://huggingface.co/spaces/CaiYuanhao/DiffusionGS-Scene
+- Paper (arXiv): https://arxiv.org/abs/2411.14384
+- GitHub: https://github.com/caiyuanhao1998/Open-DiffusionGS
 - Página del proyecto: https://caiyuanhao1998.github.io/project/DiffusionGS/
-- Dataset en Hugging Face: https://huggingface.co/datasets/CaiYuanhao/DiffusionGS
-- Demo de objeto: https://huggingface.co/spaces/CaiYuanhao/DiffusionGS-Object
-- Demo de escena: https://huggingface.co/spaces/CaiYuanhao/DiffusionGS-Scene
-- Artículo divulgativo en Zhihu: https://zhuanlan.zhihu.com/p/1962623398749372601
+- Artículo en Zhihu: https://zhuanlan.zhihu.com/p/1962623398749372601

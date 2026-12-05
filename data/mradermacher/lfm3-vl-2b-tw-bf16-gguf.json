@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "mradermacher/LFM3-VL-2B-TW-BF16-GGUF",
+  "slug": "mradermacher-lfm3-vl-2b-tw-bf16-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/LFM3-VL-2B-TW-BF16-GGUF",
+  "created_at": "2026-12-05T09:41:30.000Z",
+  "updated_at": "2026-12-05T09:41:58.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 189380352,
+  "parameters_human": "189.4M",
+  "storage_bytes": 582027904,
+  "storage_human": "582 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

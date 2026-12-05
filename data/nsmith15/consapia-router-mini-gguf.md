@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Consapia router (mini) es un modelo de lenguaje de 361,8 millones de parametros, afinado a partir de HuggingFaceTB/SmolLM2-360M-Instruct y publicado por el usuario Nsmith15 en formato GGUF para llama.cpp y wllama. Su funcion es muy concreta: recibe una pregunta del usuario y la transforma en un plan JSON compuesto por entre 2 y 6 sub-tareas tipadas, es decir, actua como enrutador/planificador ligero dentro de una arquitectura mayor denominada Consapia.
+Consapia router mini es un modelo de lenguaje especializado en enrutamiento de consultas, desarrollado por Nsmith15 y publicado como fine-tune de HuggingFaceTB/SmolLM2-360M-Instruct. Su funcion concreta es transformar una pregunta del usuario en un plan JSON compuesto por entre 2 y 6 sub-tareas tipadas, lo que lo convierte en un componente de orquestacion para sistemas de agentes y pipelines multi-paso mas que en un modelo de proposito general.
 
-El modelo es relevante por su planteamiento de especializacion extrema en un tamano minimo: en lugar de competir en capacidades generales, se limita a una tarea estructurada de descomposicion de consultas en pasos. Esto permite ejecutarlo en entornos con recursos muy limitados, incluidos navegadores mediante wllama, y encadenarlo a otros modelos mas grandes que resuelvan cada sub-tarea.
+El modelo parte de la arquitectura transformer decoder-only de SmolLM2, con 361.821.120 parametros totales y un tamano de repositorio de 0,5 GB. Se distribuye exclusivamente en formato GGUF, cuantizado en Q4_K_M con calibracion mediante importance matrix (imatrix), lo que reduce la perdida de calidad en un modelo de este tamano. La publicacion esta troceada en partes de 64 MB para permitir descargas paralelas desde navegador, un detalle pensado para su uso con wllama (motor de llama.cpp compilado a WebAssembly).
 
-La informacion publicada es escasa: la model card se limita a describir el proposito, el modelo base y el formato de distribucion (Q4_K_M calibrado con importance matrix, dividido en partes de 512 MB). No se detallan idiomas, datos de entrenamiento ni resultados de evaluacion.
+La relevancia de este modelo es acotada pero clara: en lugar de competir en capacidades generales, ocupa un nicho de infraestructura, la descomposicion de consultas en sub-tareas estructuradas, con un coste computacional minimo que permite ejecutarlo en el cliente o en hardware muy modesto. La licencia Apache 2.0 facilita su integracion comercial, aunque hereda las condiciones del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de SmolLM2-360M-Instruct) |
+| Arquitectura | Transformer decoder-only (derivada de SmolLM2-360M-Instruct) |
 | Parametros totales | 361.821.120 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (calibrada con importance matrix); otras no disponibles |
+| Tipos de cuantizacion | Q4_K_M con importance matrix (imatrix); unica variante publicada |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (partido en fragmentos de 512 MB) |
+| Formato de pesos | GGUF (troceado en partes de 64 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de SmolLM2-360M-Instruct, un transformer decoder-only de 361,8 millones de parametros desarrollado originalmente por Hugging Face. Sobre esa base se ha realizado un ajuste fino orientado a una unica tarea: la conversion de una pregunta en un plan JSON de 2 a 6 sub-tareas tipadas. No se ha publicado informacion sobre el volumen de datos de ajuste, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO.
+El modelo hereda la arquitectura de SmolLM2-360M-Instruct, un transformer decoder-only denso de 361,8 millones de parametros. Sobre esa base, el autor ha realizado un fine-tune orientado a una tarea unica: dado un texto de entrada (una pregunta), generar un objeto JSON con un plan de entre 2 y 6 sub-tareas tipadas. La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset de ajuste ni si se emplearon tecnicas de RLHF o DPO; esa informacion no esta disponible.
 
-La innovacion tecnica destacable no esta en la arquitectura sino en el empaquetado: la cuantizacion Q4_K_M se ha calibrado con una importance matrix (imatrix), lo que suele mejorar la calidad de la cuantizacion en modelos pequenos, y el archivo GGUF se ha dividido en fragmentos de 512 MB para permitir su carga en wllama (entorno de inferencia en navegador). El consumo debe realizarse cargando todas las partes listadas en el manifiesto `consapia-gguf.json`.
+La innovacion tecnica destacable no reside en la arquitectura, sino en el proceso de cuantizacion y empaquetado. La cuantizacion Q4_K_M se ha calibrado con una importance matrix, un metodo que pondera los pesos segun su relevancia para el dataset de calibracion y que resulta especialmente util en modelos pequenos, donde una cuantizacion agresiva sin calibracion degrada la fidelidad del formato de salida. Ademas, el repositorio divide los pesos en fragmentos de 64 MB para que un navegador pueda descargarlos en paralelo, con un manifiesto `consapia-gguf.json` que enumera todas las partes necesarias para cargar el modelo con llama.cpp o wllama.
 
 ## Capacidades
 
-- Generacion de planes estructurados en JSON a partir de una pregunta, con 2 a 6 sub-tareas tipadas.
-- Enrutamiento y descomposicion de consultas para pipelines multi-modelo o multi-agente.
-- Salida en formato conversacional, segun la etiqueta `conversational` del repositorio.
-- Compatibilidad con endpoints (`endpoints_compatible`), lo que facilita su integracion como servicio.
-- Ejecucion en llama.cpp y wllama, incluido el entorno del navegador.
-- No se ha documentado soporte de tool calling, vision, audio, modo de razonamiento explicito ni capacidades multilingues especificas.
+- Generacion de planes JSON estructurados: convierte una pregunta en 2-6 sub-tareas con tipado, que es su funcion principal y practicamente exclusiva.
+- Salida en formato JSON consumible por programas, adecuada para encadenarse con un orquestador o un planificador de agentes.
+- Conversacion basica heredada del modelo base SmolLM2-360M-Instruct, aunque no es el objetivo del fine-tune.
+- Inferencia en navegador mediante wllama y en local mediante llama.cpp, gracias al formato GGUF troceado.
+- Compatibilidad con endpoints (tag `endpoints_compatible` en el repositorio).
+- No se documenta soporte de tool calling nativo, vision, audio, modo thinking ni capacidades multilingues explicitas.
 
 ## Casos de uso
 
-- Enrutamiento de consultas en asistentes multi-modelo: el modelo recibe la pregunta del usuario y genera un plan JSON con sub-tareas que un orquestador deriva a modelos especializados, aprovechando su bajo coste computacional.
-- Descomposicion de tareas en agentes: dentro de un pipeline agentico, actua como primer eslabon que estructura la peticion en pasos tipados antes de la ejecucion por parte de herramientas o LLM mayores.
-- Clasificacion y etiquetado de intenciones: el esquema de sub-tareas tipadas permite usar la salida como taxonomia de intenciones para telemetria, analitica o enrutado de tickets.
-- Inferencia en navegador con wllama: al estar dividido en fragmentos de 512 MB y cuantizado en Q4_K_M, puede cargarse en aplicaciones web sin backend, lo que habilita planificacion local y privada en el cliente.
-- Prototipado rapido de pipelines: su tamano reducido permite iterar sobre el diseno de planes y esquemas JSON en local con llama.cpp sin infraestructura GPU.
-- Preprocesado de bajo coste en produccion: como paso previo a modelos grandes, reduce el numero de llamadas costosas al estructurar la consulta antes de invocar al modelo principal.
-- Sistemas con restricciones de hardware: despliegue en dispositivos de borde o contenedores sin GPU, donde un modelo de 0,36 mil millones de parametros cuantizado a 4 bits ocupa unos cientos de MB.
+- Orquestacion de agentes en el cliente: el modelo recibe la pregunta del usuario y devuelve un plan de sub-tareas que un agente mayor ejecuta despues; su tamano permite correrlo en el navegador con wllama sin enviar la consulta a un servidor.
+- Enrutamiento de consultas en pipelines RAG: clasificar y descomponer una pregunta en sub-consultas tipadas (busqueda, calculo, sintesis) antes de lanzarlas contra indices o APIs distintas.
+- Preprocesado de bajo coste en produccion: al ocupar unos 0,5 GB en Q4_K_M, puede desplegarse en instancias CPU pequenas o en el edge para reducir la carga sobre el modelo principal.
+- Descomposicion de tareas en asistentes conversacionales: dividir una peticion compuesta ("compara X e Y y redacta un resumen") en pasos discretos que cada herramienta del sistema pueda resolver por separado.
+- Demo educativa de enrutamiento LLM: util para ensenar como funciona un planificador de agentes sin requerir GPU, dado que el modelo cabe en memoria de cualquier portatil.
+- Prototipado rapido de sistemas multi-agente: usar el router como capa de planificacion barata mientras se evalua la viabilidad de una arquitectura antes de invertir en modelos mayores.
+- Aplicaciones web offline-first: integrado via WebAssembly, permite planificar consultas sin conexion ni backend.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en Q4_K_M, aproximadamente 0,2-0,3 GB de pesos, mas overhead de contexto y runtime; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Cualquier GPU con 2 GB o mas de VRAM (GTX 1050, RTX 3050, RTX 4090, A100, H100) es sobrada.
-- Cabe en GPU consumer: si, en practicamente todas, incluidas integradas con memoria compartida suficiente.
-- Opciones de despliegue: llama.cpp, wllama (navegador), y cualquier runtime compatible con GGUF; Ollama o vLLM no estan confirmados en la informacion disponible.
-- Latencia y throughput estimados: no disponibles; por tamano, la generacion en CPU deberia ser interactiva para salidas cortas de JSON, aunque no se aportan cifras.
+- VRAM estimada: inferior a 1 GB en Q4_K_M (repositorio de 0,5 GB); cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Cualquier GPU con 2 GB o mas (GTX 1050, RTX 3050, RTX 4090, A100, H100) es mas que suficiente.
+- Cabe en consumer GPU y en practicamente cualquier dispositivo: moviles de gama media, Raspberry Pi y navegadores via WebAssembly.
+- Opciones de despliegue: llama.cpp, wllama (navegador), Ollama (previa conversion o importacion del GGUF), servidores compatibles con endpoints.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera inferencia en decenas de milisegundos en CPU moderna, aunque no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| Consapia router mini (este) | 361,8 M | no disponible | Apache 2.0 | GGUF Q4_K_M | Especializado en planes JSON de sub-tareas |
-| HuggingFaceTB/SmolLM2-360M-Instruct | 361,8 M | no disponible | Apache 2.0 | safetensors, GGUF | Modelo base generalista de instrucciones |
-| SmolLM2-135M-Instruct | 135 M | no disponible | Apache 2.0 | safetensors, GGUF | Alternativa aun mas ligera del mismo linaje |
-| Qwen2.5-0.5B-Instruct | 0,5 B | no disponible | Apache 2.0 | safetensors, GGUF | Modelo generalista pequeno con soporte multilingue |
+| Consapia router mini | 361,8 M | no disponible | GGUF Q4_K_M | Apache 2.0 | Enrutamiento JSON de consultas |
+| HuggingFaceTB/SmolLM2-360M-Instruct | 361,8 M | 8.192 tokens (modelo base) | safetensors, GGUF | Apache 2.0 | Instrucciones generales |
+| SmolLM2-135M-Instruct | 135 M | 8.192 tokens (modelo base) | safetensors, GGUF | Apache 2.0 | Instrucciones generales, menor huella |
+| Qwen2.5-0.5B-Instruct | 494 M | 32.768 tokens | safetensors, GGUF | Apache 2.0 | Instrucciones generales multilingues |
 
-La comparativa se limita a datos estructurales; no se dispone de resultados de rendimiento del modelo evaluado frente a estas alternativas.
+La comparacion con el modelo base es la mas directa: Consapia router mini sacrifica generalidad a cambio de una salida JSON de planificacion mas fiable. Frente a alternativas de tamano similar, su ventaja es el empaquetado para navegador y la especializacion; su desventaja, la ausencia de benchmarks publicados que permitan verificar la calidad del enrutamiento.
 
 ## Limitaciones y advertencias
 
-- Modelo altamente especializado: fuera de la generacion de planes JSON de sub-tareas, su calidad como asistente general sera inferior a la de su modelo base.
-- Riesgo de alucinacion en la estructura de salida: puede generar sub-tareas no tipadas, JSON malformado o planes incoherentes; se recomienda validacion de esquema en produccion.
-- Idiomas soportados no documentados; el comportamiento multilingue es incierto y probablemente limitado por el modelo base.
-- Longitud de contexto no documentada; planes con muchas sub-tareas o preguntas largas pueden degradar la salida.
-- Sesgos: no se ha publicado informacion sobre evaluaciones de sesgo; al derivar de SmolLM2, hereda los sesgos de sus datos de preentrenamiento.
-- Licencia Apache 2.0 permite uso comercial, pero la model card remite a los archivos LICENSE y NOTICE del modelo base para sus terminos.
-- Repositorio sin descargas ni likes y creado recientemente: no hay evidencia de comunidad, mantenimiento ni validacion externa.
-- El uso requiere cargar todas las partes del GGUF listadas en `consapia-gguf.json`; una carga parcial producira errores.
+- Modelo de nicho: fuera de la generacion de planes JSON, su calidad como asistente general es la de un modelo de 360 M de parametros, notablemente inferior a modelos mayores.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de la precision del enrutamiento ni de la validez del JSON generado; conviene validar la salida con un parser estricto en produccion.
+- Riesgo de alucinacion y de JSON malformado: en modelos de este tamano es frecuente que la estructura de salida se rompa; se recomienda esquema de validacion y reintentos.
+- Idiomas no declarados: la model card no especifica cobertura linguistica; el modelo base SmolLM2 esta entrenado mayoritariamente en ingles, por lo que el rendimiento en castellano es incierto.
+- Contexto no documentado: se desconoce la ventana efectiva tras el fine-tune; no asumir la del modelo base sin verificacion.
+- Licencia Apache 2.0 en el fine-tune, pero la model card remite a los archivos LICENSE y NOTICE del modelo base; conviene revisarlos antes de un uso comercial.
+- Repositorio con 130 descargas y 0 likes: ecosistema minimo, sin garantias de mantenimiento ni soporte de la comunidad.
+- Distribucion exclusiva en GGUF Q4_K_M: no hay pesos en precision completa ni otras cuantizaciones, lo que limita el reajuste fino posterior.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Nsmith15/consapia-router-mini-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Nsmith15/consapia-router-mini-GGUF
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- wllama: https://github.com/ngxson/wllama

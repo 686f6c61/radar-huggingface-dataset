@@ -2,124 +2,126 @@
 
 ## Resumen
 
-Zitra-Core-v3 es un modelo fundacional de series temporales de 256 millones de parámetros (255.614.293 exactos según los pesos en safetensors) desarrollado por el autor independiente tomcupr. Está diseñado específicamente para forecasting probabilístico multivariante con covariables, es decir, para predecir la evolución futura de series temporales y devolver distribuciones (mediana y cuantiles) en lugar de una única estimación puntual. Se distribuye con licencia Apache-2.0, lo que lo convierte en una de las pocas alternativas completamente abiertas para uso comercial en esta categoría.
+Zitra-Core-v3 es un modelo fundacional de predicción de series temporales desarrollado por tomcupr (Tomáš Cupr), distribuido bajo licencia Apache-2.0. Se trata de un modelo compacto de 255,6 millones de parámetros, destilado del modelo insignia del mismo autor, Zitra-Titan-v3, y diseñado para ofrecer predicción probabilística multivariante con covariables en entornos de producción con recursos limitados. Su relevancia radica en que compite con modelos notablemente más grandes y con licencias más restrictivas manteniendo un rendimiento cercano en los benchmarks de referencia del sector (GIFT-Eval y fev-bench), a una fracción del coste computacional.
 
-El modelo es un destilado del modelo insignia del mismo autor, Zitra-Titan-v3 (1.06B parámetros), y se presenta como la opción "compacta" de la familia: mantiene un rendimiento cercano al modelo grande a una fracción del coste computacional. Según la model card, alcanza 17,5 ms por forecast en GPU y 87 ms en CPU, con un consumo estimado de 1,07 GB de VRAM, y afirma superar a alternativas como t0-gamma, TimesFM-3, Chronos-2 y Toto-2.0-2.5B en los benchmarks GIFT-Eval y fev-bench.
+La propuesta de valor del modelo se centra en la eficiencia: según la model card, ofrece un throughput 8,8 veces superior a t0-gamma (28 ms en GPU, 86 ms en CPU por petición de referencia) y requiere aproximadamente 1,0 GB de VRAM para inferencia. Incorpora de serie calendarios de días festivos públicos para más de 240 países y subdivisiones, lo que simplifica su uso en casos de negocio reales como previsión de demanda minorista o planificación logística.
 
-Su relevancia actual radica en que combina tres factores poco habituales en modelos fundacionales de series temporales: licencia permisiva, tamaño reducido que permite despliegue en hardware modesto y soporte nativo de calendarios de días festivos para más de 240 países y subdivisiones. La librería de inferencia es `zitra-forecast`, distribuida vía GitHub, y el modelo se publicó en Hugging Face el 26 de noviembre de 2026.
+El modelo se publica con la librería propia `zitra-forecast`, un SDK en Python que expone una API de alto nivel (`ZitraForecaster`) para generar predicciones puntuales y por cuantiles, así como para trabajar directamente con DataFrames de pandas. Con 128 descargas y 4 likes en el momento de la consulta, es un proyecto de nicho pero con benchmarks declarados que lo sitúan en el puesto 11 de 56 modelos en fev-bench.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo fundacional de series temporales, destilado; la model card no detalla la arquitectura interna) |
+| Arquitectura | no disponible (modelo fundacional de series temporales, destilado) |
 | Parametros totales | 255.614.293 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el ejemplo de la model card usa contextos de 512 pasos y horizontes de predicción de 96) |
+| Longitud de contexto | no disponible (el ejemplo de la model card usa 512 pasos de contexto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo numérico de series temporales; no procesa texto) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje; los identificadores de país para festivos cubren 240+ países) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-La model card no especifica la arquitectura interna del modelo (transformer, SSM, híbrido u otra). Lo que sí se documenta es que Zitra-Core-v3 es un modelo destilado a partir de Zitra-Titan-v3, el modelo insignia de 1.06B parámetros del mismo autor. El modelo está etiquetado como "foundation-model", "multivariate" y "covariates", lo que indica que acepta múltiples series temporales simultáneas y variables exógenas (covariables) además de la serie objetivo.
+La información pública no detalla la arquitectura interna del modelo más allá de que se trata de un modelo fundacional de series temporales destilado de Zitra-Titan-v3. La model card indica que soporta predicción multivariante con covariables y predicción probabilística (salida por cuantiles, con `median`, `quantile(0.1)`, `quantile(0.9)` en la API). No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o ajuste por preferencias, ya que estos conceptos no aplican de forma directa a un modelo de forecasting.
 
-En cuanto a evaluación, la model card afirma que todos los resultados provienen de un único checkpoint congelado, con evaluación estrictamente causal y sin fuga de datos de test (0,0% de solapamiento con fev-bench). No se detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO (poco habituales en este dominio). Tampoco se documentan innovaciones como decodificación especulativa o atención lineal. El modelo incorpora de forma nativa calendarios de días festivos públicos para más de 240 países y subdivisiones (por ejemplo "CZ", "DE-BY", "US-CA"), lo que constituye una funcionalidad diferencial frente a otros modelos de forecasting.
+La innovación técnica destacable es el proceso de destilación desde un modelo mayor (Titan-v3) que preserva prácticamente el rendimiento del profesor (diferencia de +0,4 % en MASE y +1,2 % en CRPS en GIFT-Eval según la tabla del autor) con un tamaño de 256M de parámetros. Además, la integración nativa de calendarios de festivos por país y subdivisión (`country="CZ"`, `"DE-BY"`, `"US-CA"`) es una funcionalidad poco habitual en modelos fundacionales de series temporales y orientada a casos de negocio reales.
 
 ## Capacidades
 
-- Forecasting probabilístico: devuelve mediana y cuantiles (por ejemplo q10, q90) además de la predicción puntual, lo que permite construir intervalos de confianza.
-- Forecasting multivariante: acepta múltiples series simultáneas identificadas por columna de ID.
-- Uso de covariables: integra variables exógenas junto a la serie objetivo.
-- Calendarios de días festivos: incorpora festivos públicos de más de 240 países y subdivisiones directamente en la API de predicción.
-- Predicción zero-shot: según la model card, funciona sin entrenamiento específico sobre el dominio (el ejemplo de empresa Rohlik se etiqueta como "100% Zero-Shot").
-- Integración con Pandas: el método `predict_df` acepta DataFrames con columnas de identificador, timestamp y objetivo.
-- Horizontes configurables: el ejemplo de la model card usa `prediction_length=96` y `prediction_length=14`.
-- No soporta tool calling, agentes, razonamiento multi-step ni generación de texto: es un modelo numérico especializado, no un LLM.
+- Predicción de series temporales univariantes y multivariantes con covariables.
+- Predicción probabilística mediante cuantiles configurables (por ejemplo, 0.1, 0.5, 0.9).
+- Predicción de horizonte múltiple mediante el parámetro `prediction_length`.
+- Integración con DataFrames de pandas a través de `predict_df`, con columnas de identificador, marca temporal y variable objetivo.
+- Soporte nativo de días festivos públicos para más de 240 países y subdivisiones administrativas.
+- Inferencia rápida en CPU y GPU (28 ms GPU, 86 ms CPU según la model card).
+- Capacidad de procesar lotes de alta frecuencia: 1.265 SKUs por segundo en el caso de prueba del autor (10.000 SKUs diarios en 7,9 s).
+- No soporta generación de texto, código, visión ni tool calling, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Previsión de demanda minorista: el modelo puede predecir la demanda diaria de miles de SKU con covariables como promociones o festivos; la model card cita el caso de Rohlik con 10.000 SKU diarios en 7,9 s (1.265 SKU/s en GPU B300), lo que lo hace adecuado para planificación de inventario a gran escala.
-- Planificación de plantillas y operaciones horarias: con horizontes cortos y contexto de 512 pasos, puede generar previsiones horarias para turnos de personal, con intervalos de confianza que permiten dimensionar escenarios pesimistas y optimistas.
-- Gestión energética y previsión de carga: la capacidad multivariante y el uso de covariables (temperatura, calendario) permiten modelar consumo eléctrico por edificio o por región y anticipar picos.
-- Previsión financiera de series de ventas o tráfico: la salida probabilística (cuantiles) es útil para presupuestación con escenarios, ya que permite calcular el valor en riesgo o el percentil 90 de ingresos.
-- Monitorización de métricas de infraestructura: predicción de latencia, tráfico o uso de recursos con detección temprana de anomalías al comparar el valor real con el intervalo de predicción.
-- Planificación de cadena de suministro multi-almacén: el soporte de `id_column` permite generar previsiones por tienda o almacén en una sola llamada, con festivos locales aplicados automáticamente por país o subdivisión.
-- Previsión meteorológica o de afluencia: cualquier serie temporal con estacionalidad semanal y efecto de festivos se beneficia del calendario integrado sin ingeniería de features adicional.
+- Previsión de demanda minorista: el modelo puede generar predicciones diarias o semanales de pedidos y ventas por SKU y por tienda, incorporando festivos locales mediante el parámetro `country=`. La velocidad declarada (más de 1.200 SKUs por segundo) permite reforecastar catálogos completos en segundos.
+- Planificación de inventario y aprovisionamiento: con salidas por cuantiles (por ejemplo, q10/q90) se pueden dimensionar stocks de seguridad y puntos de reorden según el riesgo asumido, en lugar de usar solo la mediana.
+- Gestión de capacidad logística: predicción de volumen de pedidos por centro de fulfillment a horizonte de 7 o 28 días, incorporando el efecto de semanas festivas, para ajustar turnos y capacidad de almacén.
+- Previsión de series financieras o de negocio: cualquier serie temporal numérica (ingresos, tráfico, consumo) con covariables exógenas puede modelarse con la API `forecast` o `predict_df`.
+- Monitorización y alerta de anomalías por desviación: comparar el valor observado con el intervalo de predicción (q10–q90) permite señalizar desviaciones significativas en métricas operativas.
+- Previsión energética o de consumo de servicios: series horarias o diarias de consumo con estacionalidad semanal y festivos pueden beneficiarse de la ventana de contexto de la que dispone el modelo (el ejemplo usa 512 pasos).
+- Sustitución de modelos estadísticos clásicos en pipelines existentes: al ser Apache-2.0 y de tamaño reducido, se puede desplegar en el mismo clúster que un ARIMA o Prophet, con menor latencia por predicción.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente, marcados como `verified: false` en el model-index).
+Resultados declarados por el autor (no verificados de forma independiente, `verified: false` en el model-index).
 
 GIFT-Eval (menor es mejor):
 
 | Modelo | Licencia | MASE ↓ | CRPS ↓ |
 |---|---|---:|---:|
-| Zitra-Titan-v3 (1.06B) | Apache-2.0 | 0.6522 | 0.4422 |
-| **Zitra-Core-v3 (256M)** | **Apache-2.0** | **0.6551** | **0.4473** |
+| Zitra-Titan-v3 | Apache-2.0 | 0.6523 | 0.4420 |
+| Zitra-Core-v3 | Apache-2.0 | 0.6551 | 0.4473 |
 | Timestral-209M | No comercial | 0.6575 | 0.4460 |
 | Timestral-123M | No comercial | 0.6589 | 0.4476 |
-| t0-gamma (256M) | Apache-2.0 | 0.6608 | 0.4520 |
+| t0-gamma | Apache-2.0 | 0.6608 | 0.4520 |
 | TimesFM-3 | No comercial | 0.6668 | 0.4557 |
-| iAmTime (302M) | Apache-2.0 | 0.6795 | 0.4647 |
-| Toto-2.0-2.5B (2.5B) | Apache-2.0 | 0.6956 | 0.4759 |
-| Chronos-2 (120M) | Apache-2.0 | 0.6978 | 0.4854 |
+| iAmTime | Apache-2.0 | 0.6795 | 0.4647 |
+| Toto-2.0-2.5B | Apache-2.0 | 0.6956 | 0.4759 |
+| Chronos-2 | Apache-2.0 | 0.6978 | 0.4854 |
 
-fev-bench (mayor skill es mejor, menor tiempo es mejor):
+fev-bench (mayor es mejor; runtime menor es mejor):
 
-| Modelo | Licencia | SQL win ↑ | SQL skill ↑ | MASE skill ↑ | Runtime ↓ | Speedup |
-|---|---|---:|---:|---:|---:|---:|
-| Zitra-Titan-v3 (1.06B) | Apache-2.0 | 79,7% | 50,18% | 39,05% | 6.764 s | 3,7× más lento |
-| Timestral-209M | No comercial | 78,8% | 50,39% | 39,49% | 3.827 s | 2,1× más lento |
-| **Zitra-Core-v3 (256M)** | **Apache-2.0** | **75,5%** | **49,69%** | **38,39%** | **1.807 s** | **1,0× (baseline)** |
-| t0-gamma (256M) | Apache-2.0 | 72,9% | 49,42% | 37,99% | 15.862 s | 8,8× más lento |
-| TimesFM-3 | No comercial | 66,9% | 48,99% | 37,82% | 8.673 s | 4,8× más lento |
-| iAmTime (302M) | Apache-2.0 | 60,5% | 46,78% | 35,36% | 599 s | 3,0× más rápido |
-| Chronos-2 (120M) | Apache-2.0 | 56,9% | 47,28% | 35,50% | 2.738 s | 1,5× más lento |
-| Toto-2.0-2.5B (2.5B) | Apache-2.0 | 55,9% | 44,42% | 32,54% | 13.835 s | 7,7× más lento |
+| Puesto | Modelo | Licencia | Win rate ↑ | SQL ↑ | Runtime ↓ |
+|---:|---|---|---:|---:|---:|
+| 6 | Zitra-Titan-v3 | Apache-2.0 | 80,1 % | 50,30 % | 5.719 s (3,2×) |
+| 7 | Timestral-209M | No comercial | 78,7 % | 50,39 % | 3.827 s (2,1×) |
+| 11 | Zitra-Core-v3 | Apache-2.0 | 75,4 % | 49,69 % | 1.807 s (1,0×) |
+| 13 | t0-gamma | Apache-2.0 | 72,9 % | 49,42 % | 15.862 s (8,8×) |
+| 18 | TimesFM-3 | No comercial | 66,8 % | 48,99 % | 8.673 s (4,8×) |
+| 22 | iAmTime | Apache-2.0 | 60,5 % | 46,78 % | 599 s (0,3×) |
+| 24 | Chronos-2 | Apache-2.0 | 56,9 % | 47,28 % | 2.738 s (1,5×) |
+| 25 | Toto-2.0-2.5B | Apache-2.0 | 55,9 % | 44,42 % | 13.835 s (7,7×) |
 
-Según la model card, Zitra-Core-v3 evalúa 100 tareas en fev-bench (53,76% WQL skill, 73,5% MASE win rate, puesto 11 de 56 modelos) y 97 configuraciones en GIFT-Eval. El autor afirma que supera a t0-gamma en 63 de 100 tareas con 8,8× más throughput (4,91 s frente a 16,25 s de mediana).
+Métricas adicionales en fev-bench: WQL skill 53,76 % y MASE skill 38,39 %. El autor declara además un caso de prueba sobre datos de Rohlik (retail) en el que el modelo supera a Timestral-209M en las cuatro tareas de pedidos y ventas por SKU, y un MASE a 28 días de 1,260 frente a 1,306 y 1,284 de Timestral-209M y Zitra-Titan-v3 respectivamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 1,07 GB según la model card, lo que corresponde a los pesos en precisión nativa (255M parámetros a ~4 bytes ≈ 1,02 GB más overhead).
-- GPU recomendadas: la model card menciona explícitamente una GPU B300 para el benchmark de throughput empresarial; por tamaño, cualquier GPU con al menos 2 GB de VRAM es suficiente (RTX 3060, RTX 4090, A100, H100).
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna con 2 GB o más de VRAM; también es viable en CPU.
-- Opciones de despliegue: la librería oficial `zitra-forecast` (instalable vía `pip install "zitra-forecast @ git+https://github.com/tomascupr/zitra-forecast.git"`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un LLM.
-- Latencia: 17,5 ms por forecast en GPU y 87 ms en CPU según la model card. Throughput citado: 1.265 SKU/s en B300 para forecasting de 10.000 SKU diarios en 7,9 s.
+- VRAM estimada: aproximadamente 1,0 GB para inferencia según la model card (pesos en safetensors, 0,5 GB de repositorio).
+- GPU recomendadas: no se especifican modelos concretos; por el tamaño del modelo cabe en cualquier GPU consumer moderna (RTX 3060 o superior) e incluso en iGPU o CPU.
+- CPU: la model card declara 86 ms por predicción de referencia, lo que permite despliegue sin GPU.
+- Cabe en GPU consumer: sí, con amplio margen.
+- Opciones de despliegue: la vía oficial es la librería `zitra-forecast` (instalable desde GitHub). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput declarados: 28 ms GPU y 86 ms CPU por predicción; 1.265 SKUs/s en el caso de prueba del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Licencia | GIFT-Eval MASE ↓ | fev-bench SQL skill ↑ | Despliegue |
-|---|---|---:|---:|---:|---|
-| **Zitra-Core-v3** | 256M | Apache-2.0 | 0.6551 | 49,69% | zitra-forecast |
-| t0-gamma | 256M | Apache-2.0 | 0.6608 | 49,42% | no disponible |
-| Chronos-2 | 120M | Apache-2.0 | 0.6978 | 47,28% | no disponible |
-| TimesFM-3 | no disponible | No comercial | 0.6668 | 48,99% | no disponible |
-| Toto-2.0-2.5B | 2,5B | Apache-2.0 | 0.6956 | 44,42% | no disponible |
+| Modelo | Parámetros | Licencia | MASE (GIFT-Eval) ↓ | CRPS ↓ | Posición fev-bench |
+|---|---|---:|---|---:|---:|---:|
+| Zitra-Core-v3 | 256M | Apache-2.0 | 0.6551 | 0.4473 | 11 |
+| Timestral-209M | 209M | No comercial | 0.6575 | 0.4460 | 7 |
+| t0-gamma | no disponible | Apache-2.0 | 0.6608 | 0.4520 | 13 |
+| TimesFM-3 | no disponible | No comercial | 0.6668 | 0.4557 | 18 |
+| Chronos-2 | no disponible | Apache-2.0 | 0.6978 | 0.4854 | 24 |
+| Toto-2.0-2.5B | 2,5B | Apache-2.0 | 0.6956 | 0.4759 | 25 |
 
-Frente a t0-gamma (mismo tamaño, misma licencia), Zitra-Core-v3 mejora MASE en GIFT-Eval (0.6551 frente a 0.6608) y es 8,8× más rápido en fev-bench. Frente a Chronos-2 (120M, Apache-2.0), mejora ambos benchmarks pese a tener el doble de parámetros. Frente a TimesFM-3, mejora rendimiento y además ofrece licencia comercial. La principal desventaja relativa es iAmTime, que es 3× más rápido aunque con peor precisión.
+Zitra-Core-v3 se posiciona como la mejor opción Apache-2.0 de terceros en GIFT-Eval según los datos del autor, con la salvedad de que Timestral-209M obtiene mejor CRPS y mejor puesto en fev-bench pero bajo licencia no comercial.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks están declarados por el autor y marcados como `verified: false` en el model-index; no han sido verificados de forma independiente.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- La arquitectura interna no está documentada en la model card, lo que dificulta evaluar sus fundamentos técnicos.
-- No se especifican los datos de entrenamiento, el volumen de tokens ni la composición del dataset, por lo que no se pueden evaluar sesgos de dominio.
-- Al ser un modelo numérico, no procesa texto ni idiomas; no es adecuado para tareas de NLP.
-- Riesgo de alucinación no aplica en el sentido habitual, pero sí existe riesgo de predicciones mal calibradas en series con distribución distinta a la de entrenamiento.
-- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte.
-- La dependencia de la librería `zitra-forecast` instalada desde GitHub (no desde PyPI) implica que la API puede cambiar sin versionado estable.
-- El modelo está destilado de Zitra-Titan-v3, por lo que hereda las limitaciones del modelo profesor sin que estas se documenten.
+- Los benchmarks son declarados por el autor y figuran como no verificados (`verified: false`) en el model-index; no hay validación independiente en el momento de la consulta.
+- No es un modelo de lenguaje: no genera texto, código ni mantiene conversaciones; cualquier expectativa en ese sentido es un error de uso.
+- No se documentan sesgos específicos, pero al ser un modelo entrenado sobre datos de series temporales reales puede heredar sesgos de representación (por ejemplo, mayor cobertura de dominios retail o energéticos frente a otros).
+- Riesgo de alucinación no aplica en el sentido habitual; el riesgo equivalente es una predicción mal calibrada en series con régimen distinto al de entrenamiento, especialmente en horizontes largos.
+- No se especifican la longitud máxima de contexto ni el número máximo de covariables soportadas; el ejemplo de la model card usa 512 pasos, pero el límite real no está documentado.
+- La licencia Apache-2.0 permite uso comercial sin restricciones adicionales conocidas, pero conviene revisar los términos de los datasets de evaluación citados (GIFT-Eval, fev-bench) si se redistribuyen resultados.
+- Depende de una librería propia (`zitra-forecast`) instalada desde GitHub, no desde PyPI, lo que añade riesgo de mantenimiento y de compatibilidad de versiones en producción.
+- El proyecto tiene una adopción muy baja (128 descargas, 4 likes), por lo que la comunidad y el soporte son limitados.
+- La información sobre arquitectura, datos de entrenamiento y cuantizaciones es inexistente en la documentación pública, lo que dificulta auditorías técnicas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tomcupr/Zitra-Core-v3
 - Modelo insignia Zitra-Titan-v3: https://huggingface.co/tomcupr/Zitra-Titan-v3
 - Demo en vivo: https://huggingface.co/spaces/tomcupr/zitra-v3-demo
-- Repositorio GitHub del SDK: https://github.com/tomascupr/zitra-forecast
+- SDK en GitHub: https://github.com/tomascupr/zitra-forecast
+- Resultados GIFT-Eval (CSV): https://huggingface.co/tomcupr/Zitra-Core-v3/blob/main/gift_eval_results.csv
+- Resultados fev-bench (CSV): https://huggingface.co/tomcupr/Zitra-Core-v3/blob/main/fev_bench_results.csv
 - Leaderboard GIFT-Eval: https://huggingface.co/spaces/Salesforce/GIFT-Eval
 - Leaderboard fev-bench: https://huggingface.co/spaces/autogluon/fev-bench
-- CSV de resultados GIFT-Eval: gift_eval_results.csv (enlazado desde la model card)
-- CSV de resultados fev-bench: fev_bench_results.csv (enlazado desde la model card)

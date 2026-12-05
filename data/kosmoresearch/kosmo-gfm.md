@@ -2,98 +2,84 @@
 
 ## Resumen
 
-Kosmo-GFM es un modelo fundacional de geometría (Geometry Foundation Model) desarrollado por Kosmo Research, orientado a la reconstrucción 3D multi-vista, la estimación de poses de cámara, el seguimiento de puntos, el scene flow y el emparejamiento de imágenes (image matching). A diferencia de los modelos de lenguaje, se trata de un modelo de visión por computador que predice parámetros de cámara, mapas de profundidad, correspondencias entre vistas y puntos 3D dinámicos a partir de imágenes y vídeos, usando un codificador multi-vista compartido con decodificadores específicos por tarea.
+Kosmo-GFM es un modelo fundacional de geometría (geometry foundation model) desarrollado por Kosmo Research, orientado a tareas de visión por computador 3D: reconstrucción multi-vista, estimación de pose de cámara, seguimiento de puntos, scene flow y emparejamiento de imágenes. A diferencia de los modelos de lenguaje, su entrada son imágenes o fotogramas de vídeo y su salida son parámetros de cámara, mapas de profundidad, correspondencias entre vistas y nubes de puntos 3D.
 
-La familia se compone de cuatro configuraciones de inferencia sobre un backbone ViT-g: GFM (1,66B parámetros, profundidad, cámaras y nubes de puntos), Camera Condition GFM (1,77B, acepta extrínsecos e intrínsecos de cámara), GFM 4D (1,65B, geometría y movimiento entre fotogramas) y GFM + MVLoMA (1,73B, añade una cabeza de matching de 75,9M parámetros). El repositorio de Hugging Face ocupa 20,6 GB y distribuye los pesos como checkpoints PyTorch (`.pth`).
+El modelo se construye sobre un backbone ViT-g compartido (aproximadamente 1.66B de parámetros en la configuración base) del que cuelgan decodificadores específicos por tarea para geometría, movimiento y matching. La familia incluye cuatro configuraciones de inferencia: GFM (profundidad, cámaras y nubes de puntos), Camera Condition GFM (reconstrucción con poses conocidas), GFM 4D (geometría y movimiento entre fotogramas) y GFM + MVLoMA (emparejamiento de imágenes mediante una cabeza adicional de 75.9M de parámetros).
 
-Su relevancia radica en unificar en un solo modelo tareas que tradicionalmente se resolvían con pipelines separados (SfM, MVS, estimación monocular de profundidad, tracking), con licencia Apache 2.0 y pesos abiertos. No obstante, el pipeline completo PoseEngine y Gaussian Splatting descrito en el informe técnico no se incluye en el repositorio de código.
+Es relevante porque empaqueta en un único backbone varias capacidades que tradicionalmente requerían pipelines separados (SfM, MVS, optical flow, image matching), con licencia Apache 2.0 y checkpoints públicos en formato PyTorch. El repositorio pesa 20.6 GB e incluye los cuatro checkpoints, aunque los pipelines completos de PoseEngine y Gaussian Splatting descritos en el informe técnico no se distribuyen.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer ViT-g multi-vista con decodificadores específicos por tarea |
-| Parametros totales | 1,66B (GFM) / 1,77B (Camera Condition GFM) / 1,65B (GFM 4D) / 1,73B (GFM + MVLoMA) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se distribuyen checkpoints PyTorch en precisión nativa) |
-| Idiomas soportados | en (inglés; el modelo procesa imágenes, no texto) |
+| Arquitectura | Transformer ViT-g con codificador multi-vista compartido y decodificadores específicos por tarea |
+| Parámetros totales | 1.66B (GFM), 1.77B (Camera Condition GFM), 1.65B (GFM 4D), 1.73B (GFM + MVLoMA) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión; no aplica ventana de tokens de texto) |
+| Tipos de cuantización | no disponible (checkpoints PyTorch en precisión original) |
+| Idiomas soportados | en (etiqueta de idioma de la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.pth` (checkpoints PyTorch) |
+| Formato de pesos | PyTorch (.pth): gfm_3d.pth, gfm_3d_camera_cond.pth, gfm_4d.pth, mvloma.pth |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en un backbone ViT-g compartido que procesa múltiples vistas de forma conjunta, alimentando decodificadores especializados para geometría (profundidad y nubes de puntos), estimación de pose de cámara, movimiento 4D y emparejamiento de imágenes. La variante Camera Condition GFM incorpora extrínsecos e intrínsecos de cámara como entrada, lo que permite reconstrucción con poses conocidas. La cabeza MVLoMA añade 75,9M parámetros sobre el codificador GFM para matching entre pares de imágenes, y requiere al menos dos imágenes para operar.
+Kosmo-GFM emplea un backbone Vision Transformer de escala ViT-g como codificador multi-vista compartido. Sobre esa representación común se montan decodificadores especializados: uno de geometría (profundidad, parámetros de cámara y nubes de puntos), uno de movimiento 4D (puntos dinámicos y scene flow entre fotogramas) y una cabeza de emparejamiento MVLoMA de 75.9M de parámetros que reutiliza el codificador de GFM. La variante Camera Condition GFM acepta extrínsecos e intrínsecos de cámara como entrada, lo que permite reconstruir a escala de pose cuando se dispone de calibración.
 
-La información proporcionada no detalla el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF/DPO (poco habituales en modelos de visión). Tampoco se especifican innovaciones como decodificación especulativa o atención lineal. El informe técnico está referenciado en arXiv (2611.16840) pero su contenido no se incluye en la información disponible.
+La model card no detalla el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o preferencias (no aplicables en un modelo de geometría). Tampoco se especifican innovaciones como decodificación especulativa o atención lineal. El informe técnico (arXiv:2611.16840) es la referencia indicada para los detalles de entrenamiento, pero su contenido no está incluido en la información disponible.
 
 ## Capacidades
 
-- Estimación de profundidad (depth estimation) a partir de imágenes, con mapas de confianza asociados.
-- Estimación de parámetros de cámara (poses) desde imágenes y vídeos.
-- Reconstrucción 3D multi-vista y generación de nubes de puntos (exportables a PLY/GLB con dependencias opcionales).
-- Reconstrucción condicionada por cámara: acepta extrínsecos (`[N,4,4]` o `[N,3,4]`, convención OpenCV world-to-camera) e intrínsecos (`[N,3,3]`), con soporte de convención c2w.
-- Movimiento 4D y scene flow: predicción de geometría y movimiento entre fotogramas (GFM 4D).
-- Seguimiento de puntos y puntos 3D dinámicos.
-- Emparejamiento de imágenes (image matching) mediante la cabeza MVLoMA, con exportación de correspondencias y opción `--all-pairs`.
-- Procesamiento por chunks (`--chunk-size`) para controlar el consumo de memoria en la decodificación de consultas.
-- No dispone de tool calling, function calling, capacidades de agente ni generación de texto: es un modelo puramente visual.
+- Estimación de profundidad por imagen y multi-vista.
+- Estimación de parámetros de cámara (pose e intrínsecos) a partir de imágenes.
+- Reconstrucción de nubes de puntos 3D y exportación a NPZ, PLY y GLB (estas dos últimas con dependencias opcionales).
+- Reconstrucción con poses conocidas mediante Camera Condition GFM (extrínsecos en convención OpenCV world-to-camera o c2w, intrínsecos a resolución original).
+- Movimiento 4D: puntos dinámicos y scene flow entre fotogramas con GFM 4D.
+- Emparejamiento de imágenes denso mediante la cabeza MVLoMA.
+- Seguimiento de puntos y correspondencias entre vistas.
+- Procesamiento por fragmentos (chunk-size) para controlar el uso de memoria en la decodificación de consultas.
+- No dispone de tool calling, razonamiento multi-paso en lenguaje natural ni capacidades de texto; es un modelo puramente visual-geométrico.
 
 ## Casos de uso
 
-- Reconstrucción 3D de escenas estáticas: a partir de un conjunto de imágenes de un mismo entorno, GFM estima cámaras, profundidad y nubes de puntos, útil para digitalización de espacios, patrimonio o inspección industrial.
-- Fotogrametría y modelado de entornos: el pipeline `infer_3d.py` con exportación PLY/GLB permite generar mallas y nubes de puntos listas para visores 3D o motores de render.
-- Reconstrucción con poses conocidas: Camera Condition GFM se emplea cuando se dispone de extrínsecos e intrínsecos calibrados (por ejemplo, de un rig multi-cámara o un dron con telemetría), mejorando la coherencia geométrica al fijar la escala de pose.
-- Análisis de movimiento en vídeo: GFM 4D predice scene flow y puntos dinámicos entre fotogramas, aplicable a seguimiento de objetos, análisis de tráfico o estudio de movimiento en secuencias.
-- Emparejamiento de imágenes para localización visual: la variante con MVLoMA genera correspondencias entre pares de imágenes, útil en relocalización, SLAM visual o verificación de solapamiento entre capturas.
-- Preprocesado para pipelines de Gaussian Splatting o NeRF: las poses y profundidades estimadas por GFM pueden alimentar etapas posteriores de reconstrucción neuronal (aunque el pipeline Gaussian Splatting completo no se incluye en el repositorio).
-- Automatización de anotación geométrica: generación de profundidad y correspondencias para datasets de visión, reduciendo el etiquetado manual en tareas de estereo o flujo óptico.
+- Reconstrucción 3D de escenas estáticas a partir de conjuntos de fotos: ejecutando `tools/infer_3d.py` sobre un directorio de imágenes se obtienen profundidad, cámaras y nube de puntos en `predictions.npz`, útil para fotogrametría ligera sin pipeline SfM completo.
+- Digitalización de interiores y arquitectura: la estimación conjunta de pose y profundidad multi-vista permite generar mallas o nubes exportables a PLY/GLB para visores y motores 3D.
+- Reconstrucción con calibración conocida: en robótica o captura con rigs calibrados, Camera Condition GFM aprovecha extrínsecos e intrínsecos para reconstruir a escala de pose, reduciendo ambigüedad métrica.
+- Análisis de movimiento en vídeo: GFM 4D predice scene flow y puntos dinámicos entre fotogramas, aplicable a seguimiento de objetos en secuencias y análisis de escenas con movimiento.
+- Emparejamiento de imágenes para localización visual: la cabeza MVLoMA permite correspondencias densas entre pares de imágenes, base para relocalización, SLAM visual o verificación de pares.
+- Generación de datos sintéticos y aumento de dataset: las nubes de puntos y profundidades estimadas pueden alimentar pipelines de Gaussian Splatting o entrenamiento de otros modelos geométricos.
+- Preprocesado para pipelines de NeRF/Gaussian Splatting: las poses y profundidades de GFM sirven como inicialización para optimización posterior, aunque el pipeline completo de Splatting no se incluye en el repositorio.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre SpatialBench (profundidad). Mayor es mejor en ↑; menor es mejor en ↓. Precisión y AUC en escala 0–1.
-
-| Setting | AbsRel↓ | SqRel↓ | RMSE↓ | δ1.03↑ | δ1.05↑ | δ1.10↑ |
-|---|---|---|---|---|---|---|
-| Sparse | 0.0630 | 0.1093 | 0.6207 | 0.6696 | 0.7810 | 0.8816 |
-| Medium | 0.0594 | 0.0884 | 0.5822 | 0.6895 | 0.8077 | 0.9025 |
-
-La información proporcionada se interrumpe en la sección de benchmarks (tras la tabla de profundidad), por lo que no se dispone de resultados completos de otras tareas (cámaras, matching, scene flow) ni de comparaciones con modelos similares en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- GPU CUDA obligatoria: la instalación requiere Python 3.10+ y una GPU con CUDA; no se documenta soporte CPU.
-- VRAM estimada: no disponible de forma explícita. Con ~1,65–1,77B parámetros en precisión nativa (fp32/fp16), el peso de los pesos ronda los 3,3–7 GB según precisión, a lo que se suma memoria de activaciones para múltiples vistas y decodificación de consultas.
-- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, cabría esperar GPUs de gama alta (A100, H100) para lotes multi-vista grandes, y posiblemente RTX 4090 para configuraciones reducidas, aunque no se confirma.
-- Ajuste en GPU de consumo: no confirmado; el control de memoria vía `--chunk-size` sugiere que la decodificación puede ser intensiva en memoria.
-- Opciones de despliegue: scripts de inferencia del repositorio (`tools/infer_3d.py`, `infer_3d_camera_cond.py`, `infer_4d.py`, `infer_3d_with_mvloma.py`) sobre PyTorch. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con checkpoints de ~1.65-1.77B parámetros en precisión original, se requiere una GPU con memoria suficiente para cargar el backbone ViT-g y los decodificadores. El repositorio completo ocupa 20.6 GB, pero el peso por checkpoint individual es menor.
+- GPU recomendadas: el repositorio exige una GPU CUDA; por el tamaño del backbone, se espera que funcione en GPUs de gama alta (A100, H100) y probablemente en RTX 4090 con margen, aunque no se confirma en la información disponible.
+- ¿Cabe en GPU de consumo? No confirmado; la model card solo indica "CUDA GPU" sin especificar VRAM mínima.
+- Opciones de despliegue: scripts de inferencia propios del repositorio (`tools/infer_3d.py`, `tools/infer_3d_camera_cond.py`, `tools/infer_4d.py`, `tools/infer_3d_with_mvloma.py`) con PyTorch 3.10+ y torchvision. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de benchmarks ni especificaciones de modelos comparables en la información disponible. Por categoría (modelos fundacionales de geometría multi-vista), podrían considerarse alternativas como DUSt3R, MASt3R o VGGT, pero no se dispone de datos verificados en esta ficha para establecer una comparación rigurosa de parámetros, contexto, rendimiento y licencia.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Kosmo-GFM | 1,65–1,77B | no disponible | Apache 2.0 | Pesos en HF (`.pth`) |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no incluye comparaciones con otros modelos de geometría (por ejemplo, DUSt3R, MASt3R, VGGT u otros), ni datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Modelo puramente visual: no genera texto, no soporta tool calling ni razonamiento en lenguaje natural; los tags de idioma ("en") no implican capacidades lingüísticas.
-- El pipeline completo PoseEngine y Gaussian Splatting descrito en el informe técnico no está incluido en el repositorio; solo se ofrece inferencia standalone de las cuatro configuraciones.
-- GFM 4D exporta resultados a escala relativa de escena, no a escala métrica absoluta, salvo que se aporten cámaras calibradas.
-- La variante con MVLoMA requiere al menos dos imágenes y ambos checkpoints (`gfm_3d.pth` y `mvloma.pth`).
-- No se documentan sesgos, tasas de alucinación geométrica ni degradación en dominios fuera de distribución; en producción conviene validar con datos propios.
-- No se especifican límites de número de vistas, resolución máxima de entrada ni comportamiento con secuencias muy largas.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar los términos de los datasets de entrenamiento (no documentados) por posibles restricciones subyacentes.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica adopción temprana y poca validación comunitaria.
-- La información de benchmarks está incompleta en la fuente, lo que limita la evaluación objetiva frente a alternativas.
+- La model card no documenta sesgos conocidos; al ser un modelo visual, puede heredar sesgos de los datasets de entrenamiento (no especificados).
+- Riesgo de alucinación geométrica: como todo modelo de reconstrucción, puede producir profundidades o poses plausibles pero incorrectas en regiones con poca textura, oclusiones o iluminación adversa.
+- El idioma declarado es únicamente inglés; no se documenta soporte multilingüe (poco relevante en un modelo sin capacidades de texto).
+- Los pipelines completos de PoseEngine y Gaussian Splatting descritos en el informe técnico no están incluidos en el repositorio; solo se distribuye inferencia standalone.
+- `config.json` es un manifiesto de checkpoints, no una configuración de Transformers `AutoModel`; no es compatible con el ecosistema Transformers estándar.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las dependencias opcionales (PLY/GLB) y los términos de los datasets de entrenamiento, no detallados.
+- Requiere GPU CUDA y Python 3.10+; no se documenta soporte CPU.
+- El número de descargas (156) y likes (2) es bajo, lo que sugiere poca validación comunitaria hasta la fecha.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/KosmoResearch/Kosmo-GFM
-- Paper: https://arxiv.org/abs/2611.16840
+- Informe técnico: https://arxiv.org/abs/2611.16840
 - Proyecto: https://kosmoresearch.github.io/Kosmo-GFM/
 - Código: https://github.com/KosmoResearch/Kosmo-GFM
 - Checkpoints: https://huggingface.co/KosmoResearch/Kosmo-GFM/tree/main

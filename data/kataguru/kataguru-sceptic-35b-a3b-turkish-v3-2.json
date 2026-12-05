@@ -71,7 +71,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 138,
+  "downloads_30d": 142,
   "trending_score": 0,
   "parameters": 35951822704,
   "parameters_human": "35.95B",
@@ -91,16 +91,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Kataguru-Sceptic-35B-A3B-v3.1-GGUF - Hugging Face",
-      "url": "https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-v3.1-GGUF",
-      "snippet": "Image-Text-to-Text model with 35B parameters. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "README.md · kataguru/Kataguru-Sceptic-35B-A3B-v2.6-GGUF at main",
-      "url": "https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-v2.6-GGUF/blob/main/README.md",
-      "snippet": "LM Studio Jan vLLM How to use kataguru/Kataguru-Sceptic-35B-A3B-v2.6-GGUF with vLLM: Install from pip and serve model"
-    }
-  ]
+  "sources": []
 }

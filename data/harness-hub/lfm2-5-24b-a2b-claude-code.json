@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 8,
-  "downloads_30d": 135,
+  "downloads_30d": 140,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -54,7 +54,12 @@
     {
       "title": "DeepSeek Harness | Explore the limits of intelligence",
       "url": "https://www.deepseek.com/en/harness/",
-      "snippet": "Use DeepSeek Harness to work with documents, analyze spreadsheets, write code, and schedule tasks. Extend its capabilities with …"
+      "snippet": "Use DeepSeek Harness to work with documents, analyze spreadsheets, write code, and schedule tasks. Extend its capabilities with …Read more"
+    },
+    {
+      "title": "GitHub - harness/harness: Harness Open Source is an end-to-end ...",
+      "url": "https://github.com/harness/harness",
+      "snippet": "Where Drone focused solely on continuous integration, Harness adds source code hosting, developer environments (gitspaces), and …Read more"
     }
   ]
 }

@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "Cortex-Intelligence/Cortex-OSS-Flash-1.0",
+  "slug": "cortex-intelligence-cortex-oss-flash-1-0",
+  "author": "Cortex-Intelligence",
+  "url": "https://huggingface.co/Cortex-Intelligence/Cortex-OSS-Flash-1.0",
+  "created_at": "2026-12-03T06:25:47.000Z",
+  "updated_at": "2026-12-05T05:57:55.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "pretraining",
+    "ultramemv2",
+    "engram",
+    "normuon",
+    "recurrent-depth",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 113432407,
+  "parameters_human": "113.4M",
+  "storage_bytes": 178711867045,
+  "storage_human": "178.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Cortex cérébral — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Cortex_c%C3%A9r%C3%A9bral",
+      "snippet": "Le cortex peut être segmenté en différentes aires selon des critères cytoarchitectoniques (nombre de couches, type de neurones), …"
+    },
+    {
+      "title": "Cortex — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Cortex",
+      "snippet": "En biologie, le cortex (mot latin signifiant écorce, l'adjectif étant cortical) est la couche superficielle ou périphérique d'un tissu …"
+    },
+    {
+      "title": "Razer Cortex — Améliorez plus rapidement et facilement les …",
+      "url": "https://www.razer.com/fr-fr/cortex",
+      "snippet": "Razer Cortex: Booster Prime Épurez automatiquement les performances et les visuels de votre PC pour les jeux pris en charge …"
+    },
+    {
+      "title": "Cortex cérébral - Symptômes, Causes et traitements",
+      "url": "https://www.vulgaris-medical.com/encyclopedie-medicale/cortex-cerebral/",
+      "snippet": "Jan 9, 2009 · Le cortex cérébral est un tissu organique, appelé aussi substance grise, qui recouvre les deux hémisphères du …"
+    },
+    {
+      "title": "Cortex | Gestion Et Traitement Des Documents (papier Et Numérique)",
+      "url": "https://www.cortex-sa.com/",
+      "snippet": "Le Groupe Cortex prend en charge, depuis 1998, la gestion et le traitement de vos documents print et numériques (courriers, …"
+    }
+  ]
+}

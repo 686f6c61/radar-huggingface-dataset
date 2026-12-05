@@ -49,5 +49,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "OpenLLM France | Contribuez à construire à une IA française …",
+      "url": "https://openllm-france.fr/",
+      "snippet": "OpenLLM France is a research project funded by BPI France for a period of two years. Born from the OpenLLM France community – …Read more"
+    }
+  ]
 }

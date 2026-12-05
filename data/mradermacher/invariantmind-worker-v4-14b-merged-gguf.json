@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "mradermacher/InvariantMind-Worker-v4-14B-Merged-GGUF",
+  "slug": "mradermacher-invariantmind-worker-v4-14b-merged-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/InvariantMind-Worker-v4-14B-Merged-GGUF",
+  "created_at": "2026-12-05T08:31:56.000Z",
+  "updated_at": "2026-12-05T09:04:54.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 14768307200,
+  "parameters_human": "14.77B",
+  "storage_bytes": 73028761600,
+  "storage_human": "73.0 GB",
+  "context_length": 40960,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

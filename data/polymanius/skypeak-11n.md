@@ -2,76 +2,94 @@
 
 ## Resumen
 
-skyPeak-11n es un modelo publicado en Hugging Face por el usuario Polymanius bajo licencia Apache 2.0. La model card asociada al repositorio no contiene más información que la declaración de licencia, por lo que no es posible determinar a partir de los datos disponibles qué arquitectura emplea, cuál es su tamaño, qué datos de entrenamiento ha utilizado ni qué capacidades ofrece. El repositorio no registra descargas ni interacciones y no tiene pipeline declarado.
+skyPeak-11n es un detector de objetos basado en YOLO11n (la variante nano de Ultralytics) afinado sobre el conjunto de datos VisDrone2019-DET para la deteccion de personas y vehiculos en imagenes capturadas desde drones. Lo desarrolla el usuario Polymanius y se publica en Hugging Face bajo licencia AGPL-3.0. El modelo parte de los pesos preentrenados en COCO y se reentrena a una resolucion de 960 px para preservar la visibilidad de los objetos pequenos y lejanos tipicos de la fotografia aerea.
 
-El nombre del modelo sugiere un tamaño de aproximadamente 11 mil millones de parámetros (la terminación "11n" podría interpretarse como 11B), pero se trata de una inferencia a partir del identificador y no de un dato confirmado por el autor. No hay información pública sobre el proceso de entrenamiento, el tokenizador, la longitud de contexto ni los idiomas soportados.
+El problema que aborda es la deteccion en escenarios de vision aerea, donde los objetos ocupan pocos pixeles y los detectores genericos rinden por debajo de lo esperado. Al especializarse en las diez clases de VisDrone (peatones, personas, bicicletas, coches, furgonetas, camiones, triciclos, triciclos con toldo, autobuses y motocicletas), ofrece una alternativa ligera y rapida para pipelines de analitica sobre video de dron.
 
-En el momento de redactar esta ficha, el modelo no presenta documentación técnica, benchmarks ni ejemplos de uso, lo que impide evaluar su calidad o idoneidad para tareas concretas. Se recomienda precaución antes de considerarlo para cualquier despliegue en producción.
+Su relevancia practica reside en el tamano reducido de la variante nano, que permite despliegue en hardware modesto, y en el ajuste fino a 960 px, que mejora la deteccion de instancias pequenas frente al entrenamiento estandar a 640 px. Los resultados publicados en el split de validacion de VisDrone (548 imagenes) son modestos: mAP50 de 0,425 y mAP50-95 de 0,248.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el identificador sugiere ~11B, sin confirmar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | YOLO11n (Ultralytics), detector de una etapa tipo CNN |
+| Parametros totales | no disponible (variante nano de YOLO11; el autor no publica el conteo exacto) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos en formato .pt de PyTorch; admite exportacion a otros formatos via Ultralytics) |
+| Idiomas soportados | no aplica (modelo de deteccion de imagenes) |
+| Licencia | AGPL-3.0 |
+| Formato de pesos | .pt (PyTorch, Ultralytics) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura híbrida o cualquier otra variante. Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal.
+skyPeak-11n emplea la arquitectura YOLO11n de Ultralytics, un detector de objetos de una sola etapa con backbone convolucional y cabecera de deteccion. Se inicializa desde los pesos `yolo11n.pt` preentrenados en COCO y se afina sobre el split de entrenamiento completo de VisDrone2019-DET, de aproximadamente 6.500 imagenes.
 
-La ausencia de documentación técnica impide verificar cualquier afirmación sobre el proceso de entrenamiento. Cualquier evaluación de sus capacidades requeriría descargar los pesos y realizar pruebas empíricas, asumiendo el riesgo de que el repositorio no contenga un modelo funcional o completo.
+El entrenamiento se realizo durante 39 epocas a 960 px de resolucion, con batch de 32, precision mixta (AMP), programacion de tasa de aprendizaje coseno y desactivacion del mosaico de aumento en las ultimas 5 epocas. El coste computacional fue de unos 24 minutos en una unica GPU A100 con Ultralytics 8.4.211. La eleccion de 960 px responde a la necesidad de mantener visibles los objetos pequenos caracteristicos de las imagenes aereas, que a 640 px quedarian por debajo del umbral de deteccion.
 
 ## Capacidades
 
-- No hay información publicada sobre las capacidades del modelo.
-- No se confirma soporte de generación de texto, razonamiento, código, matemáticas o visión.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte para agentes o razonamiento multi-paso.
-- No se confirma capacidad multilingüe.
-- No se confirman capacidades especiales como modo de razonamiento explícito, visión o audio.
+- Deteccion de objetos en imagenes aereas de dron en diez clases: pedestrian, people, bicycle, car, van, truck, tricycle, awning-tricycle, bus y motor.
+- Inferencia a 960 px, resolucion de entrenamiento, recomendada por el autor para replicar las condiciones del ajuste fino.
+- Deteccion de instancias pequenas y lejanas gracias a la resolucion elevada de entrenamiento.
+- Integracion directa con la libreria Ultralytics (`YOLO.predict`), lo que facilita el encadenamiento con utilidades de tracking, exportacion y visualizacion.
+- Exportacion a otros formatos de despliegue (ONNX, TensorRT, etc.) mediante las herramientas estandar de Ultralytics, aunque el autor no documenta conversiones especificas.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, al ser un modelo puramente de vision.
 
 ## Casos de uso
 
-- No es posible recomendar casos de uso concretos sin documentación técnica ni evaluación empírica del modelo.
-- Cualquier aplicación práctica requeriría primero una validación manual de los pesos, la tokenización y la calidad de las salidas.
-- La licencia Apache 2.0 permitiría teóricamente uso comercial, pero la falta de información sobre el origen de los datos de entrenamiento impide descartar riesgos legales asociados a la procedencia del corpus.
-- No se dispone de información sobre latencia, throughput ni requisitos de memoria que permitan planificar un despliegue.
-- No se dispone de ejemplos de integración con frameworks de inferencia (vLLM, TGI, llama.cpp) ni de plantillas de chat.
-- No se dispone de información sobre el tokenizador, lo que impide estimar el comportamiento en contextos largos o en idiomas distintos del inglés.
+- Analitica de trafico urbano desde dron: el modelo detecta coches, furgonetas y autobuses en imagenes aereas, lo que permite contar vehiculos por carril o estimar densidad de trafico en zonas concretas con un pipeline de inferencia por fotograma.
+- Monitorizacion de aglomeraciones: la deteccion de peatones y personas a 960 px facilita el conteo de personas en plazas, eventos o estaciones, util para planes de aforo y seguridad.
+- Vigilancia de infraestructuras: sobrevuelos periodicos de carreteras, puentes o aparcamientos permiten inventariar vehiculos y detectar presencia humana en zonas restringidas mediante inferencia por lotes.
+- Seguridad y emergencias: en operaciones de busqueda o evaluacion de danos, el modelo puede procesar rapidamente fotogramas de dron para localizar personas y vehiculos, con la ventaja de su bajo coste computacional.
+- Investigacion en vision aerea: sirve como linea base ligera para experimentos sobre VisDrone, comparacion de estrategias de aumento o estudio del efecto de la resolucion de entrenamiento en objetos pequenos.
+- Prototipado en hardware de borde: al derivar de la variante nano, es adecuado para pruebas en GPUs de consumo o dispositivos embebidos con exportacion a ONNX o TensorRT, siempre que se respeten las restricciones de licencia.
+- Gestion de aparcamientos y flotas: la deteccion de coches, motos y triciclos en imagenes aereas permite estimar ocupacion de plazas o auditar flotas en recintos cerrados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados publicados por el autor en el split de validacion de VisDrone (548 imagenes):
+
+| Metrica | Valor |
+|---|---|
+| Precision | 0,538 |
+| Recall | 0,411 |
+| mAP50 | 0,425 |
+| mAP50-95 | 0,248 |
+
+No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; al derivar de YOLO11n, el consumo esperado es bajo (del orden de pocos GB), pero el autor no publica cifras.
+- GPU recomendadas: el entrenamiento se realizo en una A100; para inferencia, cualquier GPU moderna con suficiente memoria para procesar imagenes a 960 px deberia ser suficiente, aunque no hay mediciones publicadas.
+- Compatibilidad con GPU de consumo: no confirmada explicitamente; la variante nano sugiere que cabria en GPUs de consumo, pero no hay datos de VRAM ni latencia.
+- Opciones de despliegue: Ultralytics (Python) de forma nativa; exportacion a ONNX, TensorRT u otros formatos mediante las utilidades de la libreria, no documentada por el autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información suficiente sobre skyPeak-11n (arquitectura, tamaño confirmado, contexto, rendimiento) para establecer una comparación rigurosa con alternativas de la misma categoría.
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada. Como referencia cualitativa, skyPeak-11n se situa en la categoria de detectores ligeros especializados en vision aerea (variantes nano de la familia YOLO afinadas sobre VisDrone), pero no se han publicado comparaciones numericas con alternativas.
+
+| Modelo | Parametros | Contexto | mAP50 (VisDrone val) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| skyPeak-11n | no disponible | no aplica | 0,425 | AGPL-3.0 | Hugging Face |
+| Alternativas comparables | no disponible | no aplica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, pero la ausencia de información sobre el corpus de entrenamiento impide descartar sesgos sistemáticos.
-- No hay evaluación publicada sobre la tasa de alucinación del modelo.
-- Se desconoce la longitud de contexto efectiva y los idiomas soportados, lo que limita su uso en aplicaciones multilingües o con contextos largos.
-- La licencia Apache 2.0 permite uso comercial, pero la falta de transparencia sobre los datos de entrenamiento introduce un riesgo legal no cuantificado.
-- El repositorio no registra descargas ni interacciones, y no tiene pipeline declarado, lo que sugiere que el modelo no ha sido validado por la comunidad.
-- No se debe asumir que el identificador "11n" implique un tamaño de 11B parámetros sin confirmación del autor.
-- Para cualquier uso en producción sería imprescindible realizar una evaluación empírica propia antes de adoptar el modelo.
+- Rendimiento modesto: mAP50-95 de 0,248 y recall de 0,411 indican que el modelo pierde una parte significativa de objetos, especialmente en escenas densas o con oclusiones.
+- Entrenado exclusivamente sobre VisDrone2019-DET: puede generalizar mal a otras camaras, altitudes, condiciones de iluminacion o dominios geograficos distintos.
+- Licencia del dataset: VisDrone esta bajo CC BY-NC-SA 3.0, que prohibe el uso comercial; el autor advierte explicitamente de que el modelo no esta pensado para uso comercial.
+- Licencia del modelo: AGPL-3.0, lo que impone obligaciones de copyleft sobre obras derivadas y sobre el software que lo integre en red.
+- Resolucion de inferencia fija recomendada: usar 960 px; a resoluciones menores el rendimiento puede degradarse de forma notable.
+- Sin documentacion sobre sesgos: no se han publicado analisis de sesgo por genero, etnia, hora del dia o tipo de escena.
+- Riesgo de falsos positivos y negativos en objetos muy pequenos o parcialmente ocluidos, inherente a la deteccion aerea.
+- No apto para tareas fuera de la deteccion de las diez clases definidas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Polymanius/skyPeak-11n
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/Polymanius/skyPeak-11n
+- Paper del dataset VisDrone: Zhu et al., "Detection and Tracking Meet Drones Challenge", IEEE TPAMI, 2021
+- Ultralytics YOLO11 (documentacion y repositorio): https://github.com/ultralytics/ultralytics
+- Conjunto de datos VisDrone: http://visdrone.org/

@@ -2,95 +2,110 @@
 
 ## Resumen
 
-`tahamajs/bert-bam-umoe-sst2` es una variante de `google-bert/bert-base-uncased` en la que las doce capas de atención multi-cabeza estándar se han sustituido por el mecanismo `bam_umoe`, perteneciente a la librería NeuralOps desarrollada por Taha Majlesi. El modelo se distribuye como checkpoint de tipo fill-mask y se ha destilado sobre WikiText-2 mediante un pipeline de destilación de conocimiento en tres etapas ejecutado en una única NVIDIA RTX 3090 durante 300 segundos (211 pasos).
+`tahamajs/bert-bam-umoe-sst2` es un checkpoint de clasificación de sentimiento derivado de `bert-base-uncased` en el que el autor (Taha Majlesi) ha sustituido los bloques de atención softmax cuadrática de las 12 capas del transformer por el mecanismo `bam_umoe`, perteneciente a su librería NeuralOps. El objetivo es demostrar que es posible reemplazar la atención estándar O(N²) por una variante subcuadrática O(N) u O(N log N) manteniendo una precisión competitiva en la tarea SST-2 del benchmark GLUE.
 
-La relevancia del artefacto es fundamentalmente metodológica: sirve como demostración reproducible de cómo reemplazar la atención cuadrática de un transformer BERT por un mecanismo subcuadrático manteniendo (según el autor) la funcionalidad de enmascarado de tokens. No obstante, los resultados reportados presentan inconsistencias graves —perplejidad de 0.00 en las etapas 0 y 2— que impiden tratar las cifras como evidencia de calidad del modelo.
+El modelo se distribuye como un conjunto de pesos modulares "attention-only" en FP16 (unos 55 MB en `attention_weights.safetensors`), que se aplican sobre los pesos congelados de BERT-Base (110 M de parámetros) inicializados desde el repositorio original. La destilación se realizó con el protocolo Cached Representation Distillation de NeuralOps, sin asignar VRAM al profesor durante el entrenamiento, sobre una única RTX 3090.
 
-El repositorio ocupa 0,4 GB, está etiquetado con licencia MIT e idioma inglés, y no registra descargas ni interacciones en el momento de la consulta. Requiere la librería `neuralops` y `trust_remote_code` para cargarse, ya que emplea código personalizado no integrado en `transformers`.
+Es relevante como pieza de investigación sobre eficiencia atencional y destilación modular: alcanza un 88,88 % de accuracy en SST-2 frente al 91,63 % del profesor BERT-Base, con un coste de entrenamiento de 211 pasos y 49,7 segundos. No es un modelo generativo ni un LLM; es un clasificador binario de sentimiento en inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT-base con atención sustituida por `bam_umoe` (subcuadrática) |
-| Parametros totales | no disponible (hereda la topología de `bert-base-uncased`, ~110 M, no confirmado por el autor) |
-| Parametros activos | no disponible (la nomenclatura `umoe` sugiere mezcla de expertos, pero no se documenta) |
-| Longitud de contexto | no disponible (BERT-base original: 512 tokens; no confirmado para esta variante) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Transformer BERT-Base con atención subcuadrática `bam_umoe` en las 12 capas |
+| Parametros totales | 110 M (BERT-Base completo; los pesos publicados son solo de atención y cabeza, ~55 MB) |
+| Parametros activos | no disponible (no es MoE en el sentido de mezcla de expertos dispersos; `umoe` es el nombre del mecanismo) |
+| Longitud de contexto | no disponible (heredada de BERT-Base, típicamente 512 tokens) |
+| Tipos de cuantizacion | FP16 en los pesos publicados; no se documentan otras cuantizaciones |
+| Idiomas soportados | inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repo de 0,4 GB; probablemente safetensors o PyTorch binario, no especificado) |
+| Formato de pesos | safetensors (`attention_weights.safetensors`, FP16) |
+| Modelo base | google-bert/bert-base-uncased |
+| Tarea | Clasificación de secuencias (sentimiento binario, SST-2) |
+| Librería | neuralops (requiere `trust_remote_code=True`) |
+| Tamaño del repo | 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `bert-base-uncased` y reemplaza las 12 capas de self-attention multi-cabeza por el mecanismo `bam_umoe` de NeuralOps. El autor describe este mecanismo como de atención subcuadrática, aunque no se detalla en la model card su formulación matemática, el número de expertos ni el esquema de enrutamiento que sugiere el sufijo `umoe`. Tampoco se especifica si el cambio altera el número de parámetros respecto al modelo base.
+El modelo parte de BERT-Base (12 capas, 768 de dimensión oculta, 110 M de parámetros) y reemplaza la atención multi-cabeza softmax cuadrática por el mecanismo `bam_umoe` de NeuralOps, con complejidad operativa efectiva O(N) u O(N log N). Solo se entrenan y publican los pesos de atención y la cabeza de clasificación; el resto de pesos del transformer se cargan congelados desde `bert-base-uncased` mediante un shim de código remoto (`modeling_neuralops_bert.py`).
 
-El entrenamiento consiste en una destilación de conocimiento sobre WikiText-2 con un currículo de tres etapas: Stage 0 (calibración ridge en forma cerrada), Stage 1 (MSE/CKA de subespacio con backbone congelado) y Stage 2 (destilación de logits fusionada con LR diferencial). La ejecución completa duró 300 segundos en una RTX 3090 (24 GB), con 211 pasos, throughput de 34 782 tokens/s y un pico de VRAM de 8487 MB. No se documentan el número total de tokens procesados, la composición exacta del dataset ni si hubo fases de RLHF o DPO (poco habituales en un modelo encoder de este tipo).
+El entrenamiento emplea el protocolo Cached Representation Distillation en dos etapas: primero una alineación de representaciones ocultas en subespacio (Stage 1) y después una combinación de KL sobre logits del profesor más entropía cruzada sobre la tarea (Stage 2). El profesor (BERT-Base) no ocupa VRAM durante el proceso porque sus representaciones se cachean offline. La ejecución física se realizó en una NVIDIA RTX 3090 de 24 GB, con 211 pasos de optimización, 49,7 segundos de entrenamiento, throughput de 34 782 tokens/s y un pico de 8 487 MB de VRAM.
 
 ## Capacidades
 
-- Enmascarado de tokens (fill-mask) en inglés, tarea declarada en el pipeline del repositorio.
-- Codificación contextual de texto para tareas downstream derivadas de BERT (clasificación, NER, QA extractiva), siempre que el reemplazo de atención preserve la semántica, extremo no verificado de forma independiente.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingüe más allá del inglés.
-- No se documentan modos especiales (thinking, visión, audio).
+- Clasificación binaria de sentimiento (positivo/negativo) sobre texto en inglés.
+- Inferencia sobre secuencias de entrada tipo BERT (tokenizador `bert-base-uncased`).
+- Integración con `transformers` mediante `AutoModelForSequenceClassification` y `trust_remote_code=True`.
+- Carga modular a través de la API de NeuralOps (`load_pretrained_bert`, `load_surgeried_model`).
+- No soporta generación de texto, tool calling, agentes, visión ni audio.
+- No se documentan capacidades multilingües: solo inglés.
+- No se documenta modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Experimentación académica con mecanismos de atención subcuadráticos: el checkpoint permite comparar el comportamiento de `bam_umoe` frente a la atención estándar de BERT en una tarea controlada (fill-mask sobre WikiText-2), reutilizando el pipeline de destilación del autor.
-- Prototipado de pipelines de destilación de conocimiento: sirve como referencia reproducible de un currículo en tres etapas con telemetría de hardware publicada (300 s, 211 pasos, 8,5 GB de VRAM), útil para calibrar presupuestos de cómputo en entornos de una sola GPU.
-- Docencia sobre arquitecturas transformer: permite ilustrar la sustitución de bloques de atención y el uso de `trust_remote_code` en la carga de modelos con código personalizado.
-- Investigación en eficiencia de atención: punto de partida para medir empíricamente si un mecanismo subcuadrático mantiene la calidad de representación en tareas de enmascarado, con la salvedad de que las métricas publicadas no son fiables.
-- Integración en la librería NeuralOps: caso de prueba del ecosistema `attention-zoo` para validar la API `neuralops.load_pretrained_bert` y el flujo de carga desde el Hub.
-- Baseline negativo en evaluación de modelos: útil para estudiar cómo detectar artefactos en métricas de destilación (perplejidad nula, divergencia entre accuracy y PPL) antes de desplegar un checkpoint en producción.
+- Análisis de opiniones en inglés: clasificar reseñas de productos o comentarios de usuarios en positivas o negativas usando la cabeza SST-2, adecuado por su tamaño reducido (55 MB de pesos descargables sobre BERT-Base congelado).
+- Filtrado de feedback en pipelines de datos: preetiquetar grandes volúmenes de texto en inglés antes de una revisión humana, aprovechando la complejidad subcuadrática de la atención para secuencias largas.
+- Investigación en eficiencia atencional: servir como checkpoint de referencia para comparar mecanismos subcuadráticos frente a atención softmax estándar en tareas GLUE.
+- Destilación modular: ejemplo reproducible de sustitución de bloques de atención con pesos "attention-only" que se pueden recombinar sobre el modelo base.
+- Prototipado rápido en entornos con poca VRAM: al cargar solo los pesos de atención destilados y el BERT base congelado, el consumo es bajo y cabe en GPUs de consumo.
+- Benchmarking de atención: medir latencia y throughput de `bam_umoe` frente a MHA cuadrática en hardware Ampere (RTX 3090) usando el mismo tokenizador y datos SST-2.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card, sobre WikiText-2 con enmascarado del 15 % de tokens y `seed=42`:
+Evaluación sobre el split de validación de GLUE SST-2 (872 muestras de clasificación binaria):
 
-| Fase de evaluacion | MLM Perplexity | Masked Token Acc (%) | Delta vs baseline |
-|---|---:|---:|---:|
-| BERT-base teacher (`bert-base-uncased`) | 6,84 | 68,42 % | referencia |
-| Stage 0 (calibración ridge en forma cerrada) | 0,00 | 52,06 % | -6,84 |
-| Stage 2 (modelo destilado) | 0,00 | 88,88 % | -6,84 |
+| Métrica | Profesor (`bert-base-uncased`) | Estudiante pre-KD (`bam_umoe`) | Modelo destilado | Delta |
+|---|---|---|---|---|
+| Accuracy SST-2 | 91,63 % | 52,06 % | 88,88 % | +36,81 pp |
+| Entropía cruzada de validación | 0,2428 | sin calibrar | 0,3569 | convergido |
 
-Advertencia: una perplejidad de 0,00 es matemáticamente incompatible con un modelo de lenguaje probabilístico sobre vocabulario abierto y apunta a un error de cálculo, a una fuga de la máscara en la evaluación o a una métrica mal implementada. La accuracy de 88,88 % con PPL nula refuerza la sospecha de artefacto. No se han publicado resultados de benchmarks estándar (MMLU, GLUE, SQuAD, HumanEval) en la información disponible, por lo que no es posible comparar el rendimiento real con alternativas.
+Telemetría de entrenamiento (RTX 3090, clúster Sharif HPC):
+
+| Métrica | Valor |
+|---|---|
+| Duración del entrenamiento | 49,7 s |
+| Pasos de optimización | 211 |
+| Throughput efectivo | 34 782 tokens/s |
+| VRAM pico | 8 487 MB |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; el tamaño del repo (0,4 GB) sugiere que el checkpoint en fp32 rondaría los 0,4-0,5 GB, por lo que cabría en GPUs consumer con 4 GB o más.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para inferencia en fp32; el autor usó una RTX 3090 para el entrenamiento.
-- Cabe en GPU consumer: sí, previsiblemente en RTX 3060, RTX 4060, RTX 4090 y equivalentes, aunque no se han publicado mediciones de latencia.
-- Opciones de despliegue: la vía documentada es la librería `neuralops` o `transformers` con `trust_remote_code=True`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y el código personalizado de atención probablemente impida su uso directo en esos motores.
-- Latencia y throughput: solo se publica throughput de entrenamiento (34 782 tokens/s en RTX 3090); no hay datos de inferencia.
+- VRAM estimada para inferencia: el modelo completo en FP16 requiere aproximadamente 220 MB para los 110 M de parámetros de BERT-Base más la cabeza; los pesos de atención publicados son ~55 MB.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; el autor validó el entrenamiento en una RTX 3090 (24 GB), pero la inferencia es mucho más ligera.
+- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4090 y similares; también en CPU para volúmenes moderados.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True`, API de NeuralOps (`load_pretrained_bert`, `load_surgeried_model`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se publican cifras de inferencia; solo se reporta el throughput de entrenamiento (34 782 tokens/s).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | SST-2 (accuracy) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `tahamajs/bert-bam-umoe-sst2` | no disponible (~110 M heredados) | no disponible | fill-mask | MIT | Hugging Face, requiere `neuralops` |
-| `google-bert/bert-base-uncased` | ~110 M | 512 | fill-mask / encoder | Apache 2.0 | Hugging Face, `transformers` estándar |
-| `distilbert-base-uncased` | ~66 M | 512 | fill-mask / encoder | Apache 2.0 | Hugging Face, `transformers` estándar |
-| `google/electra-base-discriminator` | ~110 M | 512 | encoder / discriminador | Apache 2.0 | Hugging Face, `transformers` estándar |
+| `tahamajs/bert-bam-umoe-sst2` | 110 M (BERT-Base) + atención `bam_umoe` | no disponible (heredado de BERT, ~512) | 88,88 % | MIT | Hugging Face |
+| `bert-base-uncased` (profesor) | 110 M | 512 | 91,63 % | Apache 2.0 | Hugging Face |
+| `distilbert-base-uncased-finetuned-sst-2-english` | 66 M | 512 | no disponible en la información proporcionada | Apache 2.0 | Hugging Face |
+| `roberta-base` fine-tuned en SST-2 | 125 M | 512 | no disponible en la información proporcionada | MIT | Hugging Face |
 
-La comparación de rendimiento no es posible: el modelo evaluado no publica métricas fiables y los alternativos sí cuentan con evaluaciones estándar en GLUE y SQuAD. La ventaja diferencial del checkpoint es exclusivamente la experimentación con atención subcuadrática; en madurez, tooling y verificabilidad, los modelos de Google quedan muy por delante.
+La comparación directa con alternativas solo es posible frente al profesor, ya que la información proporcionada no incluye métricas de otros modelos en SST-2. La ventaja diferencial del checkpoint es su formato modular (solo pesos de atención) y su mecanismo subcuadrático, no una mejora de precisión.
 
 ## Limitaciones y advertencias
 
-- Métricas no fiables: la perplejidad de 0,00 reportada en las etapas 0 y 2 es inconsistente con un modelo de lenguaje y sugiere un fallo de evaluación o de implementación; no debe usarse como indicador de calidad.
-- Sin validación independiente: cero descargas y cero likes en el Hub, sin revisión por pares ni evaluaciones externas.
-- Dependencia de código personalizado: requiere `neuralops` y `trust_remote_code=True`, lo que implica ejecutar código de un autor no verificado y complica la auditoría de seguridad.
-- Idiomas: solo inglés; no se ha evaluado su comportamiento en castellano ni en otros idiomas.
-- Contexto: no se confirma la ventana de 512 tokens del BERT original ni el comportamiento del mecanismo subcuadrático más allá de esa longitud.
-- Sesgos: hereda los sesgos de `bert-base-uncased` y de WikiText-2 (texto enciclopédico en inglés, sobrerrepresentación de ciertos dominios), sin que el autor documente mitigaciones.
-- Alucinación: en tareas de fill-mask el riesgo se manifiesta como predicciones plausibles pero incorrectas; la accuracy reportada no es verificable.
-- Licencia MIT: permite uso comercial, pero la licencia del modelo base (Apache 2.0) y la del código NeuralOps deben verificarse por separado antes de producción.
-- Producción: no recomendado para despliegues reales sin una reevaluación completa en el dominio objetivo y sin resolver las inconsistencias métricas.
+- Solo clasifica sentimiento binario en inglés; no es un modelo generativo ni sirve para otras tareas sin reentrenamiento.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código del autor (`modeling_neuralops_bert.py`) y depende de la librería NeuralOps.
+- Los pesos publicados son solo de atención y cabeza (~55 MB); el resto se descarga desde `bert-base-uncased`, por lo que la reproducibilidad depende de la disponibilidad del modelo base.
+- Precisión inferior al profesor (88,88 % frente a 91,63 %), con una brecha de 2,75 puntos en SST-2.
+- El estudiante pre-KD tenía una accuracy del 52,06 %, lo que indica que el mecanismo `bam_umoe` sin destilación no funciona bien de forma aislada; el rendimiento depende críticamente del protocolo de destilación.
+- No se documentan sesgos específicos, pero hereda los del corpus GLUE/SST-2 y de BERT-Base (sesgos de dominio y de anotación).
+- Riesgo de alucinación no aplicable en sentido estricto al ser un clasificador, pero sí puede producir etiquetas erróneas en dominios alejados de SST-2 (reseñas de películas).
+- Licencia MIT permite uso comercial, pero conviene verificar la licencia del modelo base (Apache 2.0) y de la librería NeuralOps.
+- No se documenta soporte para cuantización más allá de FP16 ni para despliegue en motores de inferencia de alto rendimiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tahamajs/bert-bam-umoe-sst2
+- Hugging Face: https://huggingface.co/tahamajs/bert-bam-umoe-sst2
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Modelo base: https://huggingface.co/google-bert/bert-base-uncased
-- Dataset WikiText-2: https://huggingface.co/datasets/wikitext
+- Licencia NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Modelo base: https://huggingface.co/bert-base-uncased
+- Benchmark GLUE: https://gluebenchmark.com/
+- Dataset SST-2: https://huggingface.co/datasets/glue

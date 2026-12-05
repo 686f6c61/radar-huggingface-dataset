@@ -5,7 +5,7 @@
   "author": "anujs",
   "url": "https://huggingface.co/anujs/role-verifier-offer-small",
   "created_at": "2026-11-30T04:52:41.000Z",
-  "updated_at": "2026-12-01T11:24:45.000Z",
+  "updated_at": "2026-12-04T15:42:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 17,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": 141896450,
   "parameters_human": "141.9M",

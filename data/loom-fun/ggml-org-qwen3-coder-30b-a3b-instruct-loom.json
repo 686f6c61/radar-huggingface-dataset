@@ -5,7 +5,7 @@
   "author": "loom-fun",
   "url": "https://huggingface.co/loom-fun/ggml-org-Qwen3-Coder-30B-A3B-Instruct-loom",
   "created_at": "2026-11-07T23:59:12.000Z",
-  "updated_at": "2026-12-01T16:29:33.000Z",
+  "updated_at": "2026-12-04T04:07:11.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 94,
+  "downloads_30d": 154,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -49,27 +49,27 @@
     {
       "title": "Free screen recorder for Mac and PC | Loom",
       "url": "https://www.loom.com/",
-      "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …"
+      "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …Read more"
     },
     {
-      "title": "Qwen/Qwen3-Coder-30B-A3B-Instruct · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct",
-      "snippet": "Text Generation model with 31B parameters, built with Transformers. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "Log into Loom | Loom",
+      "title": "Log in to Loom | Loom",
       "url": "https://www.loom.com/login",
-      "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …"
+      "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …Read more"
     },
     {
-      "title": "Qwen3-Coder-30B-A3B-Instruct-GGUF - Hugging Face",
-      "url": "https://huggingface.co/lmstudio-community/Qwen3-Coder-30B-A3B-Instruct-GGUF",
-      "snippet": "💫 Community Model> Qwen3 Coder 30B A3B Instruct by Qwen 👾 LM Studio Community models highlights program. Highlighting new & noteworthy models by the community. Join the conversation on Discord. Model creator: Qwen Original model: Qwen3-Coder-30B-A3B-Instruct GGUF quantization: provided by bartowski based on llama.cpp release b6014 Special thanks 🙏 Special thanks to Georgi Gerganov and ..."
+      "title": "Moins mais mieux · Loom",
+      "url": "https://www.loom.fr/",
+      "snippet": "Venir en boutique Faire un retour Entretenir ses vêtements Travailler chez Loom Contact & FAQ"
     },
     {
       "title": "Vêtements Homme · Loom",
       "url": "https://www.loom.fr/fr-fr/collections/vestiaire-homme",
       "snippet": "Vêtements homme de qualité, fabriqués au Portugal et en France."
+    },
+    {
+      "title": "Loom | Messagerie vidéo professionnelle | Atlassian",
+      "url": "https://www.atlassian.com/fr/software/loom",
+      "snippet": "La messagerie vidéo Loom vous aide à communiquer sur des tâches complexes grâce à une expérience d'enregistrement visuel …Read more"
     }
   ]
 }

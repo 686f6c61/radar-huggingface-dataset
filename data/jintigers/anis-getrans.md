@@ -2,49 +2,51 @@
 
 ## Resumen
 
-anis-getrans es un adaptador LoRA de traduccion publicado por el usuario jintigers en Hugging Face, disenado especificamente para traducir contenido de videojuegos y novelas visuales entre japones y coreano. Se distribuye como un adaptador PEFT (libreria `peft`) sobre el modelo base TrevorJS/gemma-4-E2B-it-uncensored, una variante sin censura de la familia Gemma 4 en su tamano E2B. El repositorio ocupa 0,2 GB, lo que corresponde al peso del adaptador y no al del modelo base, que debe descargarse por separado.
+anis-getrans es un adaptador LoRA (PEFT) para traduccion japones-coreano en el dominio de videojuegos y novelas visuales, publicado por el usuario jintigers sobre el modelo base TrevorJS/gemma-4-E2B-it-uncensored. Resuelve un nicho muy concreto: la traduccion de dialogos con jerga, registro coloquial y terminologia propia de juegos japoneses hacia coreano, un par de idiomas poco cubierto por los modelos generalistas y practicamente inexistente en modelos de traduccion dedicados de tamano pequeno. El repositorio incluye pesos en safetensors (adaptador) y una version en GGUF para inferencia local.
 
-El modelo aborda un nicho concreto: la traduccion ja-ko de dialogos y textos propios de videojuegos, un dominio donde los traductores genericos suelen fallar por la presencia de jerga, onomatopeyas, honorificos y convenciones estilisticas especificas. Al estar construido sobre una variante "uncensored", el adaptador esta pensado para preservar el registro original del texto fuente sin filtros de contenido, algo relevante en novelas visuales con material adulto o violento.
+El modelo hereda la arquitectura del base, un Gemma de cuarta generacion en variante E2B (aproximadamente 4.628 millones de parametros totales segun los safetensors publicados), y se distribuye bajo una licencia propia denominada anis-getrans-license, con acceso restringido que requiere aceptar condiciones en Hugging Face. Su relevancia actual es doble: por un lado cubre un caso de uso concreto (localizacion de juegos ja-ko) que las APIs comerciales tratan de forma generica y costosa; por otro, demuestra el patron de especializacion mediante LoRA sobre modelos pequenos, desplegable en hardware de consumo.
 
-La relevancia actual es limitada pero clara para su nicho: se trata de un adaptador pequeno, de bajo coste de inferencia, con acceso restringido (gated) y una licencia propia (`anis-getrans-license`) que conviene revisar antes de cualquier uso. No se han publicado resultados de benchmarks ni documentacion tecnica detallada en la informacion disponible.
+La ficha se basa exclusivamente en los metadatos disponibles del repositorio; no se han publicado resultados de benchmarks ni detalles del dataset de entrenamiento en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador PEFT) sobre transformer decoder-only (Gemma 4 E2B) |
-| Parametros totales | no disponible (adaptador de 0,2 GB; el modelo base no se especifica en detalle) |
+| Arquitectura | Transformer decoder-only (Gemma 4, variante E2B) con adaptador LoRA (PEFT) |
+| Parametros totales | 4.628.569.635 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (heredada del modelo base, sin confirmar) |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (version cuantizada publicada en el repo); niveles concretos no disponibles |
 | Idiomas soportados | japones (ja), coreano (ko) |
-| Licencia | anis-getrans-license (licencia propia, acceso gated) |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Licencia | anis-getrans-license (acceso restringido, requiere aceptacion) |
+| Formato de pesos | safetensors (adaptador LoRA), GGUF |
 
 ## Arquitectura y entrenamiento
 
-El artefacto publicado es un adaptador LoRA entrenado mediante la libreria PEFT sobre el checkpoint TrevorJS/gemma-4-E2B-it-uncensored. No se especifican en la informacion disponible el rango del adaptador, los modulos objetivo, la tasa de aprendizaje ni el numero de pasos de entrenamiento. El modelo base pertenece a la familia Gemma 4 en su variante E2B, de la que no se detallan parametros ni contexto en la ficha del adaptador.
+El modelo es un adaptador LoRA entrenado sobre TrevorJS/gemma-4-E2B-it-uncensored, un Gemma 4 en variante E2B con ajuste instructivo y sin censura. La arquitectura subyacente es un transformer decoder-only de la familia Gemma 4; el adaptador modifica un subconjunto de pesos para especializar el modelo en el par de traduccion ja-ko dentro del dominio de juegos y novelas visuales. El repositorio declara la libreria PEFT, lo que confirma que el artefacto principal es un adaptador y no un modelo completo fusionado.
 
-No hay informacion publicada sobre la composicion del dataset de entrenamiento, el volumen de tokens utilizados, si se aplicaron tecnicas de RLHF o DPO, ni si se realizo un proceso de alineacion especifico para traduccion. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. La unica especializacion declarada es la traduccion ja-ko en el dominio de videojuegos y novelas visuales.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas del adaptador. La etiqueta "uncensored" del modelo base sugiere que se ha evitado el alineamiento restrictivo, algo coherente con el dominio de novelas visuales, donde abundan contenidos que los modelos alineados rechazan traducir. El repositorio incluye ademas una version en GGUF, lo que facilita la inferencia con llama.cpp u Ollama sin necesidad de fusionar el adaptador manualmente.
 
 ## Capacidades
 
-- Traduccion japones coreano y coreano japones en el dominio de videojuegos y novelas visuales.
-- Preservacion del registro estilistico del texto fuente gracias al modelo base sin censura.
-- Manejo esperado de dialogos, honorificos y onomatopeyas propias del medio (no verificado con benchmarks).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues limitadas a los pares ja y ko declarados en las etiquetas.
-- No se documentan modos especiales (thinking, vision, audio).
+- Traduccion japones-coreano en el dominio de videojuegos y novelas visuales.
+- Generacion de texto conversacional multi-turno (etiqueta conversational en el repo).
+- Manejo de registro coloquial, jerga y dialogos propios de personajes.
+- Traduccion de contenido sensible sin rechazos, gracias al base sin censura.
+- Compatibilidad con endpoints (tag endpoints_compatible), lo que permite desplegarlo tras una API compatible con el formato de Hugging Face.
+- Capacidades generales heredadas del base Gemma 4 E2B (razonamiento basico, codigo, matematicas) no verificadas en el adaptador.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues fuera de ja/ko: no disponible.
 
 ## Casos de uso
 
-- Traduccion de dialogos de novelas visuales: el adaptador se aplicaria sobre el modelo base para convertir scripts ja-ko manteniendo el tono y las convenciones del genero, con la ventaja de un adaptador de solo 0,2 GB que se puede cargar junto al base en una unica GPU.
-- Localizacion de videojuegos independientes: util para estudios pequenos que necesiten traducir textos de interfaz, menus y dialogos entre japones y coreano sin contratar un servicio de traduccion especializado.
-- Post-edicion asistida de traducciones existentes: el modelo puede generar una primera version que un traductor humano revise, reduciendo el coste frente a la traduccion desde cero.
-- Traduccion de material promocional y notas de parche: textos cortos de anuncios, actualizaciones y descripciones de tienda que requieren un registro coherente con el juego.
-- Procesamiento por lotes de corpus de videojuegos: al ser un adaptador ligero, se puede desplegar en pipelines de traduccion masiva con vLLM o TGI sobre el modelo base, siempre que la licencia lo permita.
-- Investigacion sobre traduccion de dominio especifico: sirve como punto de partida para estudiar el ajuste fino de modelos abiertos en pares de idiomas poco cubiertos y dominios con jerga marcada.
+- Localizacion de novelas visuales: el modelo traduce dialogos de personajes manteniendo el tono y el registro del original japones, un escenario donde los traductores genericos pierden matices de jerga y formas de tratamiento.
+- Traduccion de dialogos de juegos indie japoneses al coreano: permite a estudios pequenos localizar sus titulos sin contratar traductores nativos para cada linea, con revision humana posterior.
+- Pre-traduccion en pipelines de localizacion: se puede integrar como primer paso automatico que genera un borrador que el traductor profesional corrige, reduciendo el coste por palabra.
+- Traduccion de guiones y textos de eventos en juegos live-service: el modelo puede procesar lotes de lineas nuevas en cada actualizacion de contenido con bajo coste de inferencia.
+- Investigacion en traduccion de bajo recurso: sirve como caso de estudio de especializacion LoRA para pares de idiomas con pocos recursos paralelos.
+- Despliegue local en estaciones de trabajo de traductores: al ser un modelo de ~4.6B con version GGUF, cabe en GPUs de consumo y permite trabajar con datos confidenciales sin enviarlos a APIs externas.
+- Prototipado de mods y traducciones comunitarias: la comunidad de modding puede generar traducciones ja-ko de textos de juegos sin depender de servicios comerciales.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision; el adaptador ocupa 0,2 GB y requiere cargar el modelo base Gemma 4 E2B, cuyo tamano no se detalla en la informacion proporcionada.
-- GPU recomendadas: no disponible; depende del modelo base y de la cuantizacion elegida.
-- Compatibilidad con GPU de consumo: probable si el modelo base E2B cabe en cuantizacion de 4 u 8 bits, pero no confirmado.
-- Opciones de despliegue: PEFT con Transformers, potencialmente vLLM o TGI fusionando el adaptador; no documentado oficialmente.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: alrededor de 9-10 GB en FP16 para los ~4.6B parametros; unos 3-4 GB en cuantizacion Q4 GGUF; aproximadamente 5-6 GB en Q8.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100 y H100 para despliegues con concurrencia.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en cuantizacion Q4, y en 12-16 GB con comodidad.
+- Opciones de despliegue: llama.cpp y Ollama con el GGUF publicado; vLLM o TGI fusionando previamente el adaptador LoRA con el base; transformers con PEFT para cargar el adaptador directamente.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Contexto | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jintigers/anis-getrans | LoRA sobre Gemma 4 E2B | ja, ko | no disponible | anis-getrans-license | Gated |
-| Modelos de traduccion genericos (p. ej. NLLB, M2M-100) | Transformer dedicado | Multilingue amplio | Variable | Abiertas (segun variante) | Abierto |
-| Traductores comerciales (DeepL, Google Translate) | Propietario | Multilingue | no disponible | Propietaria | API |
-| Ajustes finos genericos de Gemma para traduccion | LoRA sobre Gemma | Variable | Heredado del base | Segun autor | Variable |
+| anis-getrans | 4.628 M | no disponible | ja, ko | anis-getrans-license (gated) | Hugging Face, acceso restringido |
+| Modelos de traduccion genericos (p. ej. NLLB-200) | variable | variable | multilingue | licencias abiertas | publicos |
+| Gemma 4 E2B base (TrevorJS/gemma-4-E2B-it-uncensored) | ~4.6B | no disponible | multilingue | segun modelo base | Hugging Face |
+| APIs comerciales de traduccion | no aplica | variable | multilingue | propietaria | servicios de pago |
 
-No se dispone de datos de rendimiento comparativo para anis-getrans, por lo que la comparativa se limita a caracteristicas estructurales.
+La comparativa con modelos dedicados de traduccion ja-ko es limitada porque no existen alternativas abiertas ampliamente conocidas y especializadas en ese par con dominio de videojuegos; la principal diferencia de anis-getrans es la especializacion de dominio y el ajuste sin censura, frente a la cobertura mas amplia pero menos adaptada de los modelos genericos.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: requiere aceptar las condiciones en Hugging Face antes de descargar el modelo.
-- Licencia propia (`anis-getrans-license`): es imprescindible revisar sus terminos antes de cualquier uso comercial, ya que no es una licencia estandar como Apache 2.0 o MIT.
-- El modelo base es una variante "uncensored", lo que implica ausencia de filtros de contenido y posibles riesgos en produccion.
-- Solo cubre japones y coreano; no se declaran otros pares de idiomas.
-- Especializado en videojuegos y novelas visuales: el rendimiento fuera de ese dominio no esta documentado.
-- Sin benchmarks publicados ni documentacion de entrenamiento, lo que dificulta evaluar su calidad frente a alternativas.
-- Riesgo de alucinacion y de deriva estilistica en textos largos, no cuantificado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion comunitaria.
-- No se documentan sesgos conocidos, pero al heredar el modelo base puede reproducir sesgos de este.
+- Acceso restringido: requiere aceptar la licencia anis-getrans-license en Hugging Face antes de descargar los pesos.
+- Licencia no estandar: al no ser Apache, MIT ni Gemma, es necesario revisar los terminos concretos antes de uso comercial; no se dispone del texto completo en la informacion proporcionada.
+- Solo cubre el par ja-ko; no es un modelo de traduccion multilingue general.
+- Es un adaptador LoRA: requiere cargar el modelo base TrevorJS/gemma-4-E2B-it-uncensored, lo que anade dependencia y tamano de descarga.
+- El modelo base esta marcado como "uncensored", lo que implica menor filtrado de contenido sensible; en produccion puede requerir capas adicionales de moderacion.
+- Riesgo de alucinacion y de inventar terminologia en textos muy tecnicos o con neologismos propios de cada juego.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad frente a alternativas.
+- Longitud de contexto no documentada, lo que limita la planificacion de traduccion de escenas largas.
+- Comunidad pequena (135 descargas, 7 likes) y fecha de creacion reciente: menor madurez y soporte que modelos establecidos.
+- No se documentan sesgos especificos del adaptador; hereda los del base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jintigers/anis-getrans
+- Modelo en Hugging Face: https://huggingface.co/jintigers/anis-getrans
 - Modelo base: https://huggingface.co/TrevorJS/gemma-4-E2B-it-uncensored
-- Libreria PEFT: https://huggingface.co/docs/peft
+- Repositorio PEFT: https://github.com/huggingface/peft
+- llama.cpp: https://github.com/ggerganov/llama.cpp
+- Ollama: https://ollama.com

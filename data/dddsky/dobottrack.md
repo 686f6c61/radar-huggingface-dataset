@@ -2,89 +2,94 @@
 
 ## Resumen
 
-DobotTrack es un modelo de visión-lenguaje-acción (VLA) orientado a robótica, publicado por el usuario dddsky en Hugging Face. Se construye sobre InternVL3-1B, un modelo multimodal de aproximadamente mil millones de parámetros, y lo adapta a la generación de trayectorias de manipulación robótica. El modelo no es un VLM de propósito general, sino un componente especializado que transforma observaciones visuales e instrucciones en comandos de trayectoria ejecutables por un brazo robótico.
+DobotTrack es un modelo vision-language-action (VLA) orientado al seguimiento de personas en entornos encarnados (embodied person tracking). Desarrollado por el equipo Dobot (autores Shengjun Deng, Yinghan Zhang, Chengrui Wei y colaboradores), parte del modelo base InternVL3-1B y le añade un cabezal de segmentación SAM2 y un compresor de historial condicionado al objetivo denominado Q-identity. Su función es recibir una descripción en lenguaje natural de la persona a seguir junto con una ventana temporal de observaciones RGB y predecir los futuros waypoints egocéntricos para el seguimiento.
 
-La propuesta técnica del modelo se apoya en tres decisiones concretas: un esquema de *grounding* denominado Box-before-Action, que obliga al modelo a localizar el objeto relevante mediante una caja delimitadora antes de emitir la acción; una compresión de historial mediante un QFormer conjunto que reduce cada fotograma histórico a 16 tokens; y supervisión con máscaras. La entrada visual se procesa a 448×448 píxeles y el contexto incluye siete fotogramas de historial más el fotograma actual.
+La relevancia del modelo reside en su enfoque de "target grounding": combina supervisión de máscara y de bounding box con un mecanismo que selecciona los tokens históricos del objetivo a partir de las predicciones cacheadas de su caja, manteniendo los rasgos visuales densos solo en el fotograma actual. Esto reduce drásticamente el coste computacional del historial (de 256 a 16 tokens por fotograma histórico en la variante inglesa) sin perder la identidad del objetivo.
 
-El modelo es relevante para quien investiga o despliega políticas VLA de bajo coste computacional, ya que el tamaño de 1B permite inferencia en GPUs de gama media y el mecanismo de compresión de historial reduce drásticamente la longitud de secuencia frente a concatenar fotogramas completos. No obstante, la información pública disponible es muy escasa: no hay métricas de benchmarks, ni detalles sobre el dataset de entrenamiento, ni licencia declarada.
+Se distribuyen dos checkpoints: uno en inglés (entrada RGB de 448×448, siete fotogramas históricos más el actual) y otro en chino (364×364, once fotogramas históricos más el actual). Ambos producen ocho waypoints futuros `(x, y, yaw)` en el marco egocéntrico actual. El modelo se publica como checkpoint PyTorch de inferencia de aproximadamente 1,05 GB, y requiere descargar por separado el base InternVL3-1B-hf y el checkpoint SAM2.1 Base+.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action basada en InternVL3-1B (transformer multimodal) con QFormer para compresión de historial |
-| Parametros totales | aproximadamente 1B (heredados de InternVL3-1B; no se detalla el recuento exacto en la model card) |
+| Arquitectura | Vision-language-action sobre InternVL3-1B con compresor Q-identity y cabezal de máscara SAM2 |
+| Parametros totales | no disponible (base InternVL3-1B; checkpoint de inferencia ~1,05 GB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | siete fotogramas de historial más el fotograma actual; no se especifica el límite en tokens |
+| Longitud de contexto | no disponible (ventana de observación: 7 fotogramas históricos + actual en inglés; 11 + actual en chino) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) |
+| Idiomas soportados | inglés y chino (checkpoints separados) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repo es de 1.0 GB y usa PyTorch, pero no se detalla el formato de los ficheros) |
+| Formato de pesos | PyTorch (`model.ckpt`, state dict de inferencia) + `config.yaml` |
 
 ## Arquitectura y entrenamiento
 
-DobotTrack parte de InternVL3-1B, un transformer multimodal que combina un codificador visual con un modelo de lenguaje. Sobre esa base, el autor introduce tres modificaciones descritas en la model card: primero, un esquema Box-before-Action que estructura la salida del modelo en dos fases, localización del objeto mediante caja delimitadora y posterior emisión de la trayectoria; segundo, un QFormer conjunto que comprime cada fotograma del historial a 16 tokens, de modo que siete fotogramas históricos ocupan 112 tokens en lugar de las representaciones visuales completas; tercero, supervisión con máscaras, presumiblemente para guiar el aprendizaje de las regiones relevantes de la imagen.
+DobotTrack se construye sobre InternVL3-1B, un modelo vision-language transformer, al que se incorporan dos componentes adicionales: un compresor de historial condicionado al objetivo llamado Q-identity y un cabezal de segmentación basado en SAM2. El módulo Q-identity consta de 3 bloques con 512 canales ocultos y 8 cabezas de atención. La entrada visual se procesa a 448×448 en la variante inglesa y a 364×364 en la china. El historial se comprime de 256 a 16 tokens por fotograma histórico (inglés) o de 169 a 9 tokens (chino), con un stride histórico de 2, mientras que el fotograma actual conserva sus 256 (o 169) tokens visuales densos.
 
-La entrada visual se fija a 448×448 píxeles. No se especifica en la información disponible el número de tokens de entrenamiento, la composición del dataset, si se empleó RLHF, DPO u otro método de alineación, ni los detalles del proceso de ajuste desde InternVL3-1B. Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal.
+El orden de las task queries es máscara, caja y ocho queries de acción, lo que fuerza al modelo a localizar primero al objetivo (máscara y caja) antes de predecir la trayectoria. Las predicciones cacheadas de la caja del objetivo guían la selección de tokens históricos, de modo que el modelo mantiene la identidad del sujeto a lo largo de la ventana temporal. La salida son ocho waypoints futuros `(x, y, yaw)` en el marco egocéntrico actual. El entrenamiento combina supervisión de máscara y de bounding box sobre datos reales y simulados de seguimiento de personas; no se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de trayectorias robóticas a partir de observaciones visuales e instrucciones en lenguaje natural.
-- Localización de objetos mediante cajas delimitadoras antes de emitir la acción (Box-before-Action grounding).
-- Procesamiento de historial temporal: siete fotogramas previos más el fotograma actual, comprimidos a 16 tokens por fotograma mediante QFormer.
-- Comprensión visual a resolución de 448×448 píxeles.
-- Entrada multimodal que combina imagen y texto en inglés.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte explícito de agentes multi-paso más allá de la secuencia observación-acción.
-- Capacidad multilingüe limitada al inglés según la model card.
+- Seguimiento de personas guiado por descripción en lenguaje natural: identifica y sigue a un objetivo descrito textualmente dentro de una secuencia de vídeo.
+- Predicción de trayectorias egocéntricas: genera ocho waypoints futuros con posición y orientación `(x, y, yaw)`.
+- Grounding visual: localización del objetivo mediante máscara (cabezal SAM2) y bounding box.
+- Compresión de historial condicionada al objetivo: mantiene la identidad del sujeto a lo largo de la ventana temporal con un coste reducido de tokens.
+- Procesamiento de ventanas temporales de vídeo RGB (7 u 11 fotogramas históricos más el actual según la variante).
+- Soporte bilingüe mediante checkpoints separados en inglés y chino.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso ni otras capacidades de texto general.
 
 ## Casos de uso
 
-- Manipulación robótica de pick-and-place: el modelo recibe la imagen actual y siete fotogramas de historial, localiza el objeto mediante la caja delimitadora y emite la trayectoria de aproximación y agarre; la compresión a 16 tokens por fotograma mantiene manejable la secuencia de entrada.
-- Seguimiento de objetos en movimiento: el historial de siete fotogramas permite al modelo estimar la evolución temporal del objeto y generar trayectorias de seguimiento en lugar de posiciones estáticas.
-- Control de brazos colaborativos en entornos de laboratorio: con 1B parámetros, el modelo puede ejecutarse en GPUs de gama media dentro del bucle de control, lo que facilita prototipado e investigación sin infraestructura de gran escala.
-- Investigación en grounding visual para robótica: el esquema Box-before-Action sirve como banco de pruebas para estudiar si obligar a localizar el objeto antes de actuar mejora la precisión de la política.
-- Evaluación de compresión de contexto temporal: el QFormer de 16 tokens por fotograma es un componente reutilizable para comparar estrategias de memoria en políticas VLA.
-- Docencia y reproducción de pipelines VLA: al estar basado en InternVL3-1B y usar PyTorch, sirve como ejemplo didáctico de adaptación de un VLM a robótica con un presupuesto de cómputo reducido.
+- Robots de seguimiento de personas en interiores: el modelo recibe una descripción del objetivo ("la persona con chaqueta roja") y una secuencia RGB, y genera waypoints para que la base móvil mantenga la distancia de seguimiento. Su grounding por máscara y caja ayuda a no perder al objetivo entre otras personas.
+- Asistencia a personas mayores o dependientes: un robot de acompañamiento puede seguir a un usuario concreto identificado por descripción, usando el historial comprimido para mantener la identidad aunque el sujeto se cruce con otras personas.
+- Robots de servicio en retail y hostelería: seguimiento de un cliente concreto para guiarlo o atenderlo, aprovechando la ventana temporal de siete u once fotogramas para robustecer la identificación ante oclusiones puntuales.
+- Investigación en navegación social: el modelo sirve como política de seguimiento evaluable en entornos simulados (el repositorio incluye un flujo de evaluación en Habitat), lo que facilita comparar variantes de compresión de historial y grounding.
+- Despliegue en robots con cómputo limitado: al comprimir el historial a 16 (o 9) tokens por fotograma, la carga de atención sobre el historial se reduce, lo que hace viable la inferencia en plataformas embebidas con GPU modesta, siempre que se prepare por separado el base InternVL3-1B y SAM2.1.
+- Entornos industriales o logísticos: seguimiento de un operario designado por descripción para que un AGV o brazo móvil mantenga una posición relativa segura, con la orientación `yaw` de los waypoints como señal de control.
+- Adaptación a mercados de habla china: el checkpoint `zh/` permite instrucciones en chino con una ventana histórica más larga (once fotogramas), útil en despliegues donde los operarios interactúan en ese idioma.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de aproximadamente 1B parámetros en precisión de 16 bits se puede estimar en torno a 2-3 GB de pesos, más el coste del codificador visual a 448×448 y el historial de siete fotogramas. Estas cifras son estimaciones, no datos publicados.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, cabría esperar funcionamiento en GPUs consumer con al menos 8 GB de VRAM, aunque no está confirmado.
-- Cabe en GPU consumer: probablemente sí, dado el tamaño de 1B, pero no hay confirmación oficial ni lista de GPUs validadas.
-- Opciones de despliegue: no documentadas. El tag indica PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. El checkpoint de inferencia ocupa ~1,05 GB, pero requiere cargar además InternVL3-1B-hf y SAM2.1 Base+, por lo que el consumo real de VRAM es considerablemente mayor que el del solo checkpoint.
+- GPU recomendadas: no disponible. Por el tamaño del base (1B) y del cabezal SAM2, es previsible que quepa en GPUs de consumo, pero no se confirma en la información proporcionada.
+- Cabe en consumer GPU: no confirmado; no disponible.
+- Opciones de despliegue: el repositorio de GitHub proporciona el código de inferencia y el flujo de evaluación en Habitat; se carga el `model.ckpt` con `config.yaml` y se apuntan las rutas de InternVL3-1B-hf y SAM2.1 en la configuración. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / ventana | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DobotTrack | ~1B | 7 fotogramas + actual | VLA / trayectorias | no disponible | Hugging Face |
-| OpenVLA | ~7B | imagen actual | VLA / manipulación | no disponible en esta ficha | Hugging Face |
-| RT-2 | no disponible | imagen actual | VLA / manipulación | propietaria | no público |
-| InternVL3-1B | ~1B | no disponible en esta ficha | VLM general | no disponible en esta ficha | Hugging Face |
+| DobotTrack | base 1B + Q-identity + SAM2 | 7 u 11 fotogramas históricos + actual | Seguimiento de personas VLA | no disponible | Hugging Face (checkpoint PyTorch) |
+| InternVL3-1B | 1B | no disponible | Vision-language general | no disponible en esta ficha | Hugging Face (OpenGVLab) |
+| Alternativas VLA de seguimiento de personas | no disponible | no disponible | Seguimiento encarnado | no disponible | no disponible |
 
-La comparación es aproximada: no se dispone de datos de rendimiento de DobotTrack que permitan contrastarlo cuantitativamente con OpenVLA o RT-2. La diferencia principal frente a estos es el tamaño reducido (1B frente a 7B de OpenVLA) y el mecanismo de compresión de historial temporal, que OpenVLA no incorpora de serie.
+No se dispone en la información proporcionada de datos de rendimiento ni de especificaciones de modelos competidores directos en seguimiento de personas con VLA, por lo que la comparación cuantitativa no está disponible.
 
 ## Limitaciones y advertencias
 
-- No se declara licencia, lo que impide determinar si el uso comercial está permitido; debe contactarse con el autor antes de cualquier despliegue en producción.
-- El modelo solo declara soporte de inglés, lo que limita instrucciones en castellano u otros idiomas.
-- No hay benchmarks publicados, por lo que no es posible evaluar su precisión frente a alternativas.
-- No se documenta el dataset de entrenamiento, lo que impide evaluar sesgos, cobertura de objetos y condiciones de iluminación.
-- Riesgo de alucinación en la generación de cajas delimitadoras y trayectorias: sin métricas de validación, no se puede descartar que el modelo emita acciones plausibles pero incorrectas.
-- El historial se limita a siete fotogramas; escenas con dependencias temporales más largas quedan fuera del alcance del modelo.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en noviembre de 2026, lo que sugiere ausencia de validación por parte de la comunidad.
-- No se especifican los formatos de pesos ni las herramientas de despliegue soportadas, lo que añade fricción a la integración.
+- La licencia no está especificada en la información disponible; no debe asumirse uso comercial permitido sin consultar al autor.
+- El checkpoint no incluye los pesos de InternVL3-1B-hf ni de SAM2.1 Base+; es necesario descargarlos y configurar sus rutas, lo que añade complejidad de despliegue.
+- El modelo está especializado en seguimiento de personas; no es un modelo de propósito general y no se documentan capacidades de texto, código o matemáticas.
+- Solo se distribuyen checkpoints en inglés y chino; no hay soporte documentado para el castellano ni otros idiomas.
+- No se publican resultados de benchmarks, por lo que el rendimiento real frente a alternativas no puede verificarse con los datos disponibles.
+- Riesgo de fallo del grounding ante descripciones ambiguas del objetivo o ante oclusiones prolongadas; la ventana histórica es limitada (7 u 11 fotogramas).
+- No se documentan sesgos conocidos, tasas de alucinación ni evaluaciones de seguridad; conviene validar en el entorno de despliegue concreto antes de producción.
+- La fecha de creación indicada (2026-11-09) y el identificador arXiv (2611.09041) deben tratarse con cautela; verificar la vigencia de los enlaces antes de citar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dddsky/dobottrack
-- InternVL3-1B (modelo base, referencia): no se proporciona enlace directo en la información disponible
-- Paper o blog del autor: no disponible
-- Repositorio de código: no disponible
-- Demo: no disponible
+- Checkpoint principal: https://huggingface.co/dddsky/dobottrack/blob/main/model.ckpt
+- Configuración: https://huggingface.co/dddsky/dobottrack/blob/main/config.yaml
+- Checkpoint chino: https://huggingface.co/dddsky/dobottrack/blob/main/zh/model.ckpt
+- Configuración china: https://huggingface.co/dddsky/dobottrack/blob/main/zh/config.yaml
+- Checksums: https://huggingface.co/dddsky/dobottrack/blob/main/SHA256SUMS
+- Repositorio de código: https://github.com/Dobot-Team/dobot_track
+- Página del proyecto: https://dobot-team.github.io/dobottrack-web/
+- Paper en arXiv: https://arxiv.org/abs/2611.09041
+- Modelo base InternVL3-1B-hf: https://huggingface.co/OpenGVLab/InternVL3-1B-hf
+- Preparación del checkpoint SAM2: https://github.com/facebookresearch/sam2/blob/main/checkpoints/download_ckpts.sh

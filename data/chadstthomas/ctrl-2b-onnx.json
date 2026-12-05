@@ -5,7 +5,7 @@
   "author": "chadstthomas",
   "url": "https://huggingface.co/chadstthomas/CTRL-2B-ONNX",
   "created_at": "2026-11-04T19:51:54.000Z",
-  "updated_at": "2026-11-04T20:21:05.000Z",
+  "updated_at": "2026-12-04T14:27:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -26,14 +26,14 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 34,
+  "downloads_30d": 86,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
   "storage_bytes": 3399188432,
   "storage_human": "3.4 GB",
   "context_length": null,
-  "base_model": "chadstthomas/CTRL-2B",
+  "base_model": "expedient-ai/CTRL-2B",
   "formats": [
     "onnx"
   ],

@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 138,
+  "downloads_30d": 141,
   "trending_score": 0,
   "parameters": 27781427952,
   "parameters_human": "27.78B",
@@ -65,5 +65,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Google Nest Wifi Pro (Wi-Fi 6E) - 2 Pack - Snow GA03689-US - The …",
+      "url": "https://www.homedepot.com/p/Google-Nest-Wifi-Pro-Wi-Fi-6E-2-Pack-Snow-GA03689-US/322416885",
+      "snippet": "Google Nest Wifi Pro gives you super fast, reliable Wi-Fi 6E coverage for your entire home [1]. It automatically adjusts your network’s …Read more"
+    }
+  ]
 }

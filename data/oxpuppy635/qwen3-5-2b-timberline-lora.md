@@ -2,51 +2,50 @@
 
 ## Resumen
 
-`qwen3.5-2b-Timberline-lora` es un adaptador LoRA publicado por el usuario oxpuppy635 sobre el modelo base `DavidAU/Qwen3.5-2B-Claude-4.6-OS-Auto-Variable-HERETIC-UNCENSORED-THINKING`, una variante de 2B parámetros de la familia Qwen3.5 con arquitectura híbrida de atención lineal y completa (`Qwen3_5ForConditionalGeneration`). No se trata de un modelo completo, sino de un ajuste fino de bajo rango (15,6 millones de parámetros entrenables) que se aplica dinámicamente sobre los pesos del modelo base.
+qwen3.5-2b-Timberline-lora es un adaptador LoRA (Low-Rank Adaptation) publicado por el usuario oxpuppy635 sobre el modelo base DavidAU/Qwen3.5-2B-Claude-4.6-OS-Auto-Variable-HERETIC-UNCENSORED-THINKING, una variante de la familia Qwen3.5 de 2B parametros con arquitectura hibrida de atencion lineal y atencion completa. El adaptador anade 15,6 millones de parametros entrenables (r=16, alpha=32) y se distribuye tanto en formato PEFT/safetensors como en un adaptador GGUF para su uso directo con llama.cpp mediante el flag --lora.
 
-El adaptador está orientado a generación de texto conversacional y razonamiento, con entrenamiento explícito sobre trazas de razonamiento delimitadas por etiquetas `<think>...</think>`. Se distribuye en dos formatos: pesos PEFT en safetensors para su uso con `transformers` + `peft`, y un adaptador LoRA en GGUF para aplicarlo en tiempo de ejecución con `llama.cpp` mediante el flag `--lora`.
+El objetivo declarado del autor es ajustar el estilo de generacion del modelo base hacia una escritura mas evocadora y narrativa ("Timberline"), manteniendo las trazas de razonamiento con etiquetas think que ya incorpora el modelo subyacente. El entrenamiento se realizo con QLoRA de 4 bits (NF4 con computo en bfloat16) sobre 4000 conversaciones con trazas de razonamiento, 3 epocas y una longitud maxima de secuencia de 5248 tokens, alcanzando una perdida final de entrenamiento de 2,3832.
 
-Su relevancia es acotada: se publicó en noviembre de 2026, no registra descargas ni interacciones, y no incluye documentación sobre licencia, idiomas soportados ni evaluación de rendimiento. Es un artefacto de experimentación comunitaria sobre un modelo base ya de por sí derivado y modificado, por lo que su uso en producción exige validación propia.
+La relevancia de esta ficha es doble: por un lado documenta un adaptador ligero (0,2 GB de repositorio) que puede aplicarse en tiempo de ejecucion sobre cualquier cuantizacion GGUF del modelo base sin necesidad de fusionar pesos; por otro, ilustra el ecosistema de derivados no oficiales que se construyen sobre modelos Qwen, con las advertencias de licencia y procedencia que ello implica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.5 con atención híbrida lineal/completa (`Qwen3_5ForConditionalGeneration`) |
-| Parametros totales | 15.630.336 (solo el adaptador LoRA; el modelo base es de 2B) |
+| Arquitectura | LoRA (PEFT) sobre transformer hibrido linear/full attention (Qwen3_5ForConditionalGeneration) |
+| Parametros totales | 15.630.336 (parametros del adaptador; el modelo base es de 2B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4736 tokens (longitud máxima de secuencia en entrenamiento) |
-| Tipos de cuantizacion | QLoRA 4-bit NF4 con cómputo en bfloat16 durante el entrenamiento; el adaptador se distribuye en safetensors y GGUF |
+| Longitud de contexto | 5248 tokens (longitud maxima de secuencia usada en entrenamiento) |
+| Tipos de cuantizacion | Adaptador entrenado con QLoRA 4-bit NF4 + bfloat16; se aplica sobre GGUF del modelo base en cualquier cuantizacion (ej. Q4_K_M) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (`adapter_model.safetensors`, `adapter_config.json`) y GGUF (`qwen3.5-2b-Timberline-lora.gguf`) |
+| Formato de pesos | safetensors (adapter_model.safetensors), GGUF (adaptador LoRA), adapter_config.json |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena mediante QLoRA de 4 bits (NF4 con cómputo en bfloat16) sobre el modelo base `Qwen3.5-2B-Claude-4.6-OS-Auto-Variable-HERETIC-UNCENSORED-THINKING`. Los hiperparámetros declarados son rango `r=16`, `lora_alpha=32`, longitud máxima de secuencia de 4736 tokens, 4000 conversaciones de entrenamiento, 3 épocas y una pérdida final de entrenamiento de 2,3585. Las 4000 conversaciones incluyen trazas de razonamiento (`<think>...</think>`) seguidas de la respuesta final, lo que orienta el adaptador hacia un modo de pensamiento explícito antes de contestar.
+El adaptador se monta sobre un modelo base de la familia Qwen3.5 de 2B parametros con arquitectura hibrida que combina capas de atencion lineal con capas de atencion completa, segun indica la model card al referirse a "Qwen3_5ForConditionalGeneration 2B hybrid linear/full attention architecture". El adaptador en si es un LoRA de rango 16 con alpha 32, lo que da un factor de escala de 2, y anade 15.630.336 parametros entrenables sobre el modelo base congelado.
 
-No se especifican la composición del dataset, el número total de tokens procesados, ni si se aplicaron técnicas de alineación adicionales como RLHF o DPO. El modelo base, según su nombre, incorpora modificaciones de tipo "heretic/uncensored" y "auto-variable thinking", pero no se aporta documentación técnica sobre cómo se construyeron esos pesos. La innovación destacable es la doble distribución del adaptador: pesos PEFT estándar y un LoRA en GGUF aplicable en caliente sobre cualquier cuantización GGUF del modelo base sin necesidad de fusionar pesos.
+El entrenamiento empleo QLoRA de 4 bits (cuantizacion NF4 con computo en bfloat16) sobre 4000 conversaciones, todas ellas con trazas de razonamiento (4000 de 4000), durante 3 epocas y con una longitud maxima de secuencia de 5248 tokens. La perdida final de entrenamiento reportada es de 2,3832. No se documentan en la informacion disponible la composicion del dataset, el numero total de tokens de entrenamiento, ni si se aplicaron tecnicas de RLHF o DPO posteriores. Tampoco se detalla ninguna innovacion tecnica adicional mas alla del propio esquema de adaptacion de bajo rango y el soporte de trazas de razonamiento con etiquetas think heredado del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno sobre el modelo base.
-- Razonamiento con traza explícita: el adaptador fue entrenado con etiquetas `<think>...</think>` antes de la respuesta, por lo que induce un modo de pensamiento previo a la contestación.
-- Generación de código y matemáticas: capacidad heredada del modelo base Qwen3.5, no evaluada de forma específica en este adaptador.
-- Aplicación dinámica en `llama.cpp` mediante `--lora`, lo que permite alternar el adaptador sobre distintas cuantizaciones del modelo base.
-- Integración con el ecosistema Hugging Face mediante `transformers` y `peft` (`PeftModel.from_pretrained`).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado más allá del modo de pensamiento.
-- Capacidades multilingües: no disponibles.
-- Capacidades de visión o audio: no disponibles.
+- Generacion de texto y narrativa: el adaptador esta orientado a un estilo de escritura evocador, segun el ejemplo de uso de la model card ("Write an evocative story...").
+- Razonamiento con trazas explicitas: entrenado sobre conversaciones que incluyen etiquetas think seguidas de la respuesta final, por lo que reproduce ese patron de razonamiento previo a la contestacion.
+- Conversacion multi-turno: la pipeline declarada es text-generation con tag conversational.
+- Generacion de codigo y matematicas: no confirmado de forma especifica para este adaptador; depende de las capacidades heredadas del modelo base Qwen3.5-2B, no documentadas en la informacion disponible.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: parcialmente implicito por el entrenamiento con trazas de razonamiento, pero no documentado de forma explicita.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales: el modelo base se presenta como "uncensored" y "heretic", lo que implica un ajuste deliberado para reducir rechazos; el adaptador conserva esa base.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales con razonamiento visible: el adaptador fuerza una traza `<think>` antes de responder, lo que facilita depurar el proceso de razonamiento en aplicaciones de chat y atención al cliente con contexto de hasta 4736 tokens.
-- Experimentación con adaptadores en `llama.cpp`: al distribuirse como LoRA GGUF, permite comparar el comportamiento del modelo base con y sin el adaptador sobre la misma cuantización, útil en laboratorios de evaluación de ajustes finos.
-- Generación de narrativa y ficción: la model card emplea como ejemplo una petición de relato evocador, lo que sugiere un uso orientado a escritura creativa sin restricciones de contenido.
-- Investigación sobre fine-tuning de bajo rango: con 15,6 millones de parámetros entrenables y pérdida final documentada, sirve como referencia reproducible de un pipeline QLoRA sobre un modelo de 2B.
-- Despliegue en hardware modesto: al combinarse con cuantizaciones GGUF del modelo base de 2B, el conjunto puede ejecutarse en equipos de consumo, adecuado para demos locales y entornos sin GPU dedicada.
-- Evaluación de modelos derivados de la familia Qwen3.5: útil para estudiar cómo se comportan variantes comunitarias con modificaciones de alineación sobre tareas de razonamiento y generación abierta.
+- Escritura creativa y narrativa: aplicar el adaptador sobre una cuantizacion GGUF del modelo base con llama.cpp y el flag --lora permite generar relatos y descripciones con el estilo "Timberline" sin fusionar pesos, lo que facilita alternar entre el modelo base y el adaptador en la misma sesion.
+- Prototipado rapido de asistentes conversacionales: al ser un adaptador de 0,2 GB, puede cargarse junto al modelo base de 2B en entornos con recursos limitados para experimentar con distintos estilos de respuesta sin reentrenar.
+- Experimentacion con razonamiento explicito: las 4000 conversaciones con trazas think lo hacen util para estudiar como un adaptador ligero modifica el formato y la profundidad del razonamiento previo a la respuesta.
+- Investigacion sobre ajuste de estilo: sirve como caso de estudio de como un LoRA de rango 16 y 3 epocas modifica el tono de un modelo de 2B, con una perdida final concreta (2,3832) como referencia reproducible.
+- Despliegue en hardware de consumo: el modelo base de 2B en cuantizacion Q4_K_M mas el adaptador cabe en GPUs de consumo, lo que permite probar el ajuste en portatiles con GPU discreta.
+- Generacion de contenido sin filtros estrictos en entornos controlados: la naturaleza "uncensored" del modelo base, heredada por el adaptador, puede ser relevante para investigación sobre seguridad y alineamiento, siempre con las cautelas legales y eticas correspondientes.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende enteramente del modelo base de 2B y de su cuantización; el adaptador LoRA añade aproximadamente 0,1 GB en safetensors o su equivalente en GGUF. Una cuantización Q4_K_M de un modelo de 2B requiere del orden de 1,5-2 GB de memoria, aunque este dato no se confirma en la información proporcionada.
-- GPU recomendadas: no especificadas por el autor. Por tamaño del modelo base, cualquier GPU con 4 GB o más de VRAM debería ser suficiente en cuantizaciones de 4 bits.
-- Compatibilidad con GPU de consumo: previsiblemente sí, dado el tamaño del modelo base de 2B, aunque no hay confirmación en la documentación.
-- Opciones de despliegue: `llama.cpp` con `--lora` (documentado con `-ngl 99` y `-c 4736`), y `transformers` + `peft` con `device_map="auto"` y `torch_dtype=torch.bfloat16` (documentado).
+- VRAM estimada: el adaptador en si ocupa aproximadamente 0,2 GB; el modelo base de 2B en bfloat16 requiere en torno a 4-5 GB, y en cuantizacion Q4_K_M alrededor de 1,5-2 GB. La VRAM total depende de la cuantizacion elegida para el modelo base, no del adaptador.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para el modelo base en cuantizacion baja; A100 o H100 no son necesarias para un modelo de este tamano.
+- GPU de consumo: si, cabe en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares, e incluso en GPUs integradas con suficiente memoria compartida en cuantizaciones agresivas.
+- Opciones de despliegue: llama.cpp con --lora (soporte documentado en la model card), transformers + peft (snippet incluido en la model card). No se documentan vLLM, TGI ni Ollama en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| qwen3.5-2b-Timberline-lora (este) | 15,6 M (adaptador sobre base de 2B) | 4736 tokens (entrenamiento) | safetensors + GGUF LoRA | no disponible | Adaptador comunitario, sin benchmarks |
-| DavidAU/Qwen3.5-2B-Claude-4.6-OS-Auto-Variable-HERETIC-UNCENSORED-THINKING | 2B | no disponible | no disponible | no disponible | Modelo base del adaptador, modificado y sin censura declarada |
-| Qwen3.5-2B (modelo original de la familia) | 2B | no disponible | no disponible | no disponible | Referencia de la arquitectura base; no se dispone de datos verificados en la información proporcionada |
+| qwen3.5-2b-Timberline-lora | 15,6 M (adaptador sobre base 2B) | 5248 tokens (entrenamiento) | safetensors, GGUF LoRA | no disponible | Adaptador de estilo sobre base Qwen3.5-2B |
+| Modelo base DavidAU/Qwen3.5-2B-Claude-4.6-OS-Auto-Variable-HERETIC-UNCENSORED-THINKING | 2B | no disponible | no disponible | no disponible | Modelo base sin el ajuste de estilo |
+| Qwen3.5-2B (original) | 2B | no disponible | no disponible | no disponible | Modelo de referencia de la familia, sin ajustes de comunidad |
 
-No se dispone de datos de rendimiento comparables entre estas variantes en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador no es un modelo autónomo: requiere descargar y cargar el modelo base `DavidAU/Qwen3.5-2B-Claude-4.6-OS-Auto-Variable-HERETIC-UNCENSORED-THINKING`, cuyas condiciones de uso no están documentadas.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido, ni para el adaptador ni para el modelo base.
-- El modelo base declara modificaciones de tipo "uncensored/heretic", lo que implica un riesgo elevado de generar contenido sin filtros de seguridad; no es adecuado para aplicaciones expuestas a usuarios finales sin capas de moderación propias.
-- Riesgo de alucinación: inherente a un modelo de 2B parámetros; no hay evaluación publicada que lo cuantifique.
-- Idiomas soportados no documentados: no se puede garantizar un rendimiento aceptable fuera del inglés, idioma en el que está redactada la model card.
-- Longitud de contexto limitada a 4736 tokens en entrenamiento; superar esa cifra en inferencia puede degradar la calidad.
-- Sin descargas ni validación comunitaria: no hay evidencia externa de calidad, estabilidad ni reproducibilidad.
-- Pérdida final de entrenamiento de 2,3585 sin curva de validación: no permite inferir la calidad real del ajuste ni el grado de sobreajuste sobre las 4000 conversaciones.
-- El uso de `trust_remote_code=True` en el código de ejemplo implica ejecutar código del repositorio del modelo base; conviene auditar los ficheros antes de cargarlos en entornos de producción.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible verificar la licencia del modelo base y del adaptador antes de cualquier despliegue en produccion.
+- Procedencia no oficial: tanto el adaptador como el modelo base son publicaciones de la comunidad, no de Alibaba/Qwen, por lo que no cuentan con el respaldo ni las garantias del modelo original.
+- Naturaleza "uncensored" y "heretic": el ajuste deliberado para reducir rechazos incrementa el riesgo de generar contenido inapropiado, ofensivo o factualmente incorrecto; requiere filtros y supervision en cualquier uso publico.
+- Riesgo de alucinacion: inherente a modelos de 2B, especialmente tras un ajuste de estilo que puede priorizar la expresividad sobre la precision.
+- Contexto limitado: la longitud de entrenamiento es de 5248 tokens, insuficiente para tareas de contexto largo.
+- Idiomas no documentados: no hay informacion sobre el soporte multilingue real del adaptador.
+- Perdida de entrenamiento de 2,3832: valor relativamente alto que sugiere un ajuste moderado; no se aportan metricas de evaluacion que confirmen la calidad final.
+- Sin benchmarks: no hay evidencia cuantitativa de mejora frente al modelo base en ninguna tarea.
+- Dependencia del modelo base: el adaptador solo funciona correctamente sobre la version exacta del modelo base indicada; aplicarlo sobre otras variantes puede degradar la calidad.
 
 ## Enlaces
 
-- Repositorio del adaptador en Hugging Face: https://huggingface.co/oxpuppy635/qwen3.5-2b-Timberline-lora
+- Repositorio del adaptador: https://huggingface.co/oxpuppy635/qwen3.5-2b-Timberline-lora
 - Modelo base: https://huggingface.co/DavidAU/Qwen3.5-2B-Claude-4.6-OS-Auto-Variable-HERETIC-UNCENSORED-THINKING
+- llama.cpp (runtime para el adaptador GGUF): https://github.com/ggerganov/llama.cpp
+- PEFT (libreria de adaptadores): https://github.com/huggingface/peft

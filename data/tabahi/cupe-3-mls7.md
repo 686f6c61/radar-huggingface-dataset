@@ -2,103 +2,99 @@
 
 ## Resumen
 
-CUPE-3-mls7 (internamente `p3cupe`) es un codificador fonético convolucional sin contexto desarrollado por Tabahi, diseñado especificamente para alineamiento forzado (forced alignment) y segmentacion de fonemas sobre audio de habla. No es un modelo generativo ni un LLM: produce, cada 5 ms, una distribucion de probabilidad sobre un inventario de 66 fonemas mas un simbolo de silencio, y las fronteras entre fonemas se obtienen aplicando un decodificador de Viterbi segmentario sobre la secuencia de fonemas conocida de antemano. Con 13,5 millones de parametros y un campo receptivo de solo 38,9 ms por frame, es un componente ligero y especializado que se integra en pipelines de reconocimiento y segmentacion fonetica.
+CUPE-3-mls7 (también referido como p3cupe) es un codificador fonético convolucional (CNN) sin contexto, desarrollado por el autor Tabahi, especializado en alineamiento forzado y segmentación de fonemas sobre audio de habla. El modelo genera una distribución de probabilidad sobre un inventario de 66 fonemas (ph66) cada 5 ms, con un campo receptivo de 38,9 ms por frame y ventanas de audio de 120 ms como máximo. Los límites entre fonemas se derivan de un decodificador Viterbi segmentario aplicado sobre la secuencia fonética conocida, leyendo el cruce entre posteriores adyacentes.
 
-La variante `mls7` es la unica de la familia CUPE v3 entrenada de forma multilingue: se calibro durante una epoca sobre 700 horas de Multilingual LibriSpeech (100 horas por idioma en aleman, espanol, frances, italiano, neerlandes, polaco y portugues, sin ingles) y se inicializo a partir del checkpoint ingles `Tabahi/CUPE-3-en-base`. La evaluacion publicada es exclusivamente sobre TIMIT en ingles, de modo que mide la precision de fronteras que sobrevivio al entrenamiento multilingue, no la calidad del alineamiento en los siete idiomas.
+La relevancia de este modelo radica en su carácter multilingüe: es la única variante de CUPE v3 entrenada sobre siete idiomas no ingleses (alemán, español, francés, italiano, neerlandés, polaco y portugués), con 100 horas por idioma procedentes de Multilingual LibriSpeech (700 horas totales). Se entrenó desde pesos aleatorios durante cuatro épocas, sin etiquetas de frontera (el modelo nunca vio inglés durante el entrenamiento), lo que lo convierte en una pieza útil para pipelines de alineamiento forzado en lenguas europeas donde no existen anotaciones de límites fonéticos.
 
-La relevancia actual es doble. Por un lado, el modelo esta marcado por su autor como sustituido por la familia `p4mbfa` (etiquetas estandar G2P, mas idiomas), por lo que se conserva unicamente por compatibilidad con el pipeline `ph66` de BFA. Por otro, su interes tecnico esta en el enfoque: entrenamiento sin etiquetas de frontera (solo distribuciones de fonemas), objetivos suaves y un decodificador acustico con bonus de onset, lo que reduce la dependencia de anotaciones temporales costosas.
+Con 13,5 millones de parámetros y un peso de repositorio de 0,2 GB, es un modelo ligero pensado para ejecutarse en CPU. La model card indica que ha sido superado por p4mbfa (`Tabahi/mbfa-<language group>`), que emplea etiquetas estándar de G2P, pero se conserva por compatibilidad con el pipeline ph66 de BFA. La licencia es AGPL-3.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | CNN convolucional sin contexto (encoder fonetico), frames de 5 ms |
-| Parametros totales | 13.544.596 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (campo receptivo de 38,9 ms por frame; ventanas de audio de 120 ms con paso de 80 ms) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | aleman (de), espanol (es), frances (fr), italiano (it), neerlandes (nl), polaco (pl), portugues (pt) |
+| Arquitectura | CNN convolucional sin contexto (context-free), codificador fonético con ventanas de 120 ms |
+| Parámetros totales | 13.544.596 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | ventana de 120 ms de audio por frame; campo receptivo de 38,9 ms; stride de 5 ms entre frames |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | de, es, fr, it, nl, pl, pt |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors (repo), checkpoint PyTorch Lightning en formato pickle (`.ckpt`) |
-| Cabezas de salida | fonemas ph66 (67 clases, indice 0 = SIL, la ultima ranura `noise` no se entrena) y grupos foneticos (17 clases) |
-| Tamano del repo | 0,1 GB |
-| Frecuencia de muestreo | 16 kHz |
-| Frames de salida | uno cada 5 ms (stride de 1280 muestras) |
+| Formato de pesos | safetensors (repo); checkpoint PyTorch Lightning en formato pickle (`ckpt/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un codificador convolucional de tipo CNN sin mecanismo de atencion ni contexto global: cada frame de salida predice una distribucion sobre los 67 fonemas viendo como mucho 120 ms de audio, con un campo receptivo efectivo de 38,9 ms. Se generan dos cabezas en paralelo, una de fonemas ph66 y otra de 17 grupos foneticos. El proceso de ventanas (`slice_windows` con ventanas de 16000 muestras, 120 frames y 80 frames de paso) y su posterior cosido (`stitch_windows`) permiten procesar audio de duracion arbitraria manteniendo la coherencia entre ventanas.
+El modelo es un codificador convolucional sin contexto que procesa audio a 16 kHz y produce, cada 5 ms, una distribución sobre 67 etiquetas (índice 0 = SIL, más 66 fonemas ph66; la última ranura, "noise", nunca se entrena). Cada frame ve como máximo 120 ms de audio, con un campo receptivo efectivo de 38,9 ms. Dispone de dos cabezas: una de fonemas (67 clases) y otra de grupos fonéticos (17 clases). El alineamiento forzado se realiza mediante un decodificador Viterbi segmentario sobre la secuencia fonética conocida, con parámetros de decodificación definidos en `config.json` (mínimo 6 frames, soft 10 frames, bonus de onset log-mel de 30,0).
 
-El entrenamiento se realizo sobre MLS_7l_100h (700 horas en total, 100 por idioma, sin ingles) durante una sola epoca, con `noise_level` 0,01 y pesos de la variante inglesa `CUPE-3-en-base`. Se usaron objetivos suaves (`soft_target_mix` 1.0), `min_phone_frames` 6, `soft` 4, `onset bonus` 30 y `ramp` 3. No existen etiquetas de frontera fuera del ingles, por lo que el modelo aprende a colocar limites de forma implicita a partir de las distribuciones de fonemas y de un decodificador de Viterbi segmentario. El checkpoint publicado corresponde al experimento `pa07a`, epoca 0, seleccionado sobre la mitad `tune` de TIMIT con la metrica `lev_f1_25ms` y re-evaluado con el decodificador final. Las epocas posteriores empeoraron en TIMIT (73,74 en la epoca 1 y 71,70 en la 4), por lo que no se publicaron.
+El entrenamiento se realizó sobre Multilingual LibriSpeech MLS_7l_100h: 100 horas de cada uno de los siete idiomas (700 horas, sin inglés), durante cuatro épocas desde pesos aleatorios, con `noise_level` 0.01, objetivos suaves (`soft_target_mix` 1.0), `min_phone_frames` 6, `soft` 4, bonus de onset 30 y rampa 3. El checkpoint publicado (`pa07a`) es el final tras las cuatro épocas, no seleccionado sobre TIMIT. No se emplearon etiquetas de frontera, ya que estas no existen fuera del inglés; por ello las métricas reportadas son sobre TIMIT en inglés, midiendo la transferencia a un idioma no visto. El checkpoint se puede usar como inicialización para `CUPE-3-en`, que continúa el entrenamiento sobre LibriSpeech.
 
 ## Capacidades
 
-- Reconocimiento de fonemas: salida de distribuciones de probabilidad sobre 66 fonemas mas silencio a 5 ms por frame.
-- Segmentacion fonetica: colocacion de fronteras entre fonemas mediante Viterbi segmentario sobre una secuencia de fonemas conocida.
-- Alineamiento forzado: alineacion de una transcripcion fonetica dada a la senal de audio, con decodificador configurable (minimo 6 frames mas 10 frames suaves y bonus de onset log-mel de 30,0).
-- Clasificacion en 17 grupos foneticos como senal auxiliar.
-- Multilingue en siete idiomas europeos (de, es, fr, it, nl, pl, pt); sin soporte de ingles en el entrenamiento de esta variante.
-- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso: es un modelo puramente discriminativo y acustico.
-- Capacidad de procesar audio largo por ventanas con cosido de logits.
+- Reconocimiento de fonemas: clasificación por frame sobre el inventario ph66 cada 5 ms.
+- Segmentación y alineamiento forzado de fonemas: decodificación Viterbi segmentaria sobre una secuencia fonética conocida, con fronteras leídas en el cruce de posteriores adyacentes.
+- Clasificación en 17 grupos fonéticos mediante cabeza secundaria.
+- Procesamiento multilingüe en siete lenguas europeas (de, es, fr, it, nl, pl, pt).
+- Inferencia en CPU (el ejemplo de uso del autor emplea `device="cpu"`).
+- Procesamiento por ventanas con solapamiento (`slice_windows` / `stitch_windows`) para audio de duración arbitraria.
+- No dispone de generación de texto, tool calling, capacidades de agente, visión ni audio generativo: es un modelo puramente discriminativo de fonética.
 
 ## Casos de uso
 
-- Alineamiento forzado para corpus de habla: dado un audio y su transcripcion convertida a ph66, el modelo produce marcas temporales por fonema a resolucion de 5 ms, util para construir corpus anotados y datasets de TTS.
-- Anotacion fonetica de material multilingue: con 700 horas de entrenamiento repartidas entre siete idiomas, permite segmentar audios en aleman, espanol, frances, italiano, neerlandes, polaco y portugues sin reentrenar.
-- Preprocesado de pipelines de sintesis de voz: las fronteras y duraciones por fonema alimentan modelos de TTS y de duracion prosodica; el modelo es lo bastante pequeno (13,5 M de parametros) para ejecutarse en CPU.
-- Verificacion de pronunciacion: comparando la secuencia fonetica esperada con la alineacion obtenida, se pueden detectar inserciones, omisiones o desviaciones en el habla de un estudiante o de un sistema.
-- Investigacion en fonetica computacional: la salida a 5 ms y el decodificador configurable permiten estudiar la relacion entre posteriores y fronteras reales, asi como medir el efecto del bonus de onset.
-- Integracion en herramientas de evaluacion de ASR: alinear la hipotesis del reconocedor contra el audio para localizar errores a nivel de fonema y evaluar modelos de reconocimiento.
-- Compatibilidad con el pipeline BFA: el autor mantiene esta variante por su utilidad en el flujo `ph66`, por lo que sirve como componente heredado en sistemas ya construidos sobre esa convencion de etiquetas.
+- Alineamiento forzado de corpus de habla en lenguas europeas: dado un audio y su transcripción convertida a secuencia ph66, el modelo localiza los límites fonéticos mediante Viterbi, útil para crear corpus fonéticamente anotados en español, francés, italiano, neerlandés, polaco, portugués o alemán sin depender de etiquetas manuales.
+- Anotación de datasets para entrenamiento de TTS: la segmentación por fonemas permite extraer duraciones y fronteras para modelos de síntesis de voz en los siete idiomas cubiertos.
+- Investigación en fonética computacional: la salida de posteriores cada 5 ms y los grupos fonéticos permiten analizar realizaciones alofónicas y variación entre lenguas.
+- Preprocesado en pipelines de reconocimiento de habla: las fronteras fonéticas pueden alimentar modelos acústicos o sistemas de evaluación de pronunciación.
+- Evaluación de pronunciación asistida por ordenador: la comparación entre la secuencia esperada y las posteriores permite detectar desviaciones a nivel de fonema.
+- Inicialización de modelos derivados: el checkpoint sirve como `trunk_init_path` para p4mbfa o como punto de partida para `CUPE-3-en` en inglés.
+- Despliegue en entornos con recursos limitados: con 13,5 M de parámetros y 0,2 GB de pesos, puede ejecutarse en CPU dentro de servicios de procesado por lotes.
 
 ## Benchmarks y rendimiento
 
-Los unicos resultados publicados son sobre TIMIT en ingles (400 clips no vistos en entrenamiento, divididos en `tune` y `holdout`). La metrica `lev_f1_25ms` es la F1 de fronteras foneticas con tolerancia de 25 ms; `phone_hit_25ms` es la proporcion de fonemas cuyo inicio cae dentro de 25 ms.
+Resultados reportados en la model card, evaluados sobre TIMIT (inglés, no visto en entrenamiento), con 400 clips divididos en mitad `tune` y mitad `holdout`:
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| `timit_lev_f1_25ms_tune` | 74,79 |
-| `timit_lev_f1_25ms_holdout` | 74,15 |
-| `timit_lev_f1_25ms_bonus0_holdout` | 70,89 |
-| `timit_phone_hit_25ms_bonus0_holdout` | 71,11 |
-| `timit_phone_hit_25ms_holdout` | 66,41 |
+| `timit_lev_f1_25ms_tune` | 70,96 |
+| `timit_lev_f1_25ms_holdout` | 71,70 |
+| `timit_lev_f1_25ms_bonus0_holdout` | 65,12 |
+| `timit_phone_hit_25ms_bonus0_holdout` | 64,20 |
+| `timit_phone_hit_25ms_holdout` | 62,14 |
 
-No se han publicado resultados de benchmarks en los siete idiomas de entrenamiento ni comparaciones con modelos de alineamiento de terceros en la informacion disponible.
+`lev_f1_25ms` es la F1 de fronteras fonéticas con tolerancia de 25 ms; `phone_hit_25ms` es la proporción de fonemas cuyo onset cae dentro de 25 ms. `bonus0` corresponde al mismo decodificador sin el bonus de onset. Como referencia, el modelo inglés `CUPE-3-en-base` obtiene 76,00 en `lev_f1_25ms`. No se han publicado métricas específicas para los siete idiomas de entrenamiento en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB para pesos en FP32 (13,5 M de parametros); el modelo se ejecuta sin problema en CPU, como muestra el ejemplo de la model card (`device="cpu"`).
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria; el modelo no aprovecha GPUs de gama alta como A100 o H100 por su tamano, salvo para procesar grandes lotes en paralelo.
-- Cabe en cualquier GPU de consumo: GTX 1050, RTX 3060, RTX 4090, etc. Tambien en CPU y en entornos embebidos.
-- Opciones de despliegue: el codigo propio del repositorio `p3cupe/` (extraccion, ventaneo y alineamiento) sobre PyTorch; no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El procesamiento por ventanas de 120 ms con paso de 80 ms y frames de 5 ms sugiere baja latencia, pero no se publican cifras.
+- VRAM estimada: inferior a 1 GB en fp32 para los 13,5 M de parámetros; el modelo cabe holgadamente en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no requiere GPU; cualquier GPU moderna (RTX 3060 o superior) acelera el procesado por lotes, pero no es necesaria.
+- Cabe en GPU consumer: sí, en cualquier modelo con al menos 1 GB de memoria; el ejemplo del autor usa CPU.
+- Opciones de despliegue: código propio del repositorio `github.com/tabahi/bfa_models` (directorio `p3cupe/`), con PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Enfoque | Licencia | Notas |
-|---|---|---|---|---|---|
-| CUPE-3-mls7 (este) | 13,5 M | de, es, fr, it, nl, pl, pt | CNN sin contexto, alineamiento forzado ph66 | AGPL-3.0 | Sustituido por p4mbfa |
-| CUPE-3-en-base | no disponible | en | CNN sin contexto, mismo enfoque | no disponible | Checkpoint del que se inicializo mls7 |
-| p4mbfa (`Tabahi/mbfa-<grupo>`) | no disponible | muchos idiomas | Etiquetas estandar G2P | no disponible | Sucesor declarado por el autor |
+| Modelo | Parámetros | Idiomas | Contexto / ventana | F1 fronteras (TIMIT) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| CUPE-3-mls7 | 13,5 M | 7 (de, es, fr, it, nl, pl, pt) | 120 ms por frame, stride 5 ms | 71,70 (holdout) | AGPL-3.0 | Hugging Face |
+| CUPE-3-en-base | no disponible | inglés | misma arquitectura CUPE v3 | 76,00 | no disponible | Hugging Face |
+| p4mbfa (`Tabahi/mbfa-<language group>`) | no disponible | múltiples (estándar G2P) | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con otros alineadores forzados (por ejemplo, Montreal Forced Aligner o wav2vec2-based aligners) en la informacion proporcionada, por lo que la comparacion cuantitativa queda como no disponible.
+La model card indica que p4mbfa sucede a este modelo y emplea etiquetas estándar de G2P en muchas lenguas; CUPE-3-mls7 se mantiene por compatibilidad con el pipeline ph66 de BFA. No se dispone de datos de benchmarks de p4mbfa en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo marcado como sustituido por `p4mbfa`; se mantiene solo por compatibilidad con el pipeline `ph66` de BFA y no recibira mejoras.
-- La evaluacion publicada es unicamente en ingles (TIMIT); no hay evidencia cuantitativa de la calidad del alineamiento en los siete idiomas entrenados.
-- Requiere conocer la secuencia de fonemas de antemano: no transcribe audio por si mismo, solo alinea una transcripcion fonetica dada.
-- No soporta ingles en esta variante (entrenada sin ingles), aunque herede pesos de un modelo ingles.
-- La ranura `noise` del inventario ph66 nunca se entrena, lo que puede afectar a la calibracion en audio con ruido o eventos no foneticos.
-- `phone_hit_25ms_holdout` de 66,41 % indica que un tercio de los inicios de fonema quedan fuera de la tolerancia de 25 ms; no es adecuado para tareas que exijan precision subfonemica estricta.
-- Riesgo de alineamientos erroneos en habla espontanea, con acentos no representados en MLS o con solapamiento de hablantes; MLS es predominantemente lectura de libros.
-- La licencia AGPL-3.0 impone obligaciones de distribucion del codigo fuente si el modelo se ofrece como servicio en red; conviene revisar el cumplimiento antes de un despliegue comercial.
-- El checkpoint `.ckpt` es un pickle de PyTorch Lightning: solo debe cargarse desde el repositorio oficial por riesgo de ejecucion de codigo.
-- No se documentan sesgos demograficos ni de acento; al entrenarse sobre MLS, la representacion de variedades dialectales es limitada.
+- El modelo nunca se entrenó con inglés; las métricas de TIMIT miden transferencia, no rendimiento nativo en los siete idiomas de entrenamiento.
+- No existen etiquetas de frontera fuera del inglés, por lo que la calidad del alineamiento en los idiomas cubiertos no está cuantificada en la model card.
+- La ranura "noise" del inventario ph66 nunca se entrena; no debe esperarse una clase de ruido fiable.
+- Requiere una secuencia fonética conocida (transcripción convertida a ph66) para el alineamiento forzado; no realiza reconocimiento libre de habla.
+- El checkpoint en `ckpt/` es un pickle de PyTorch Lightning: solo debe cargarse si se confía en el repositorio.
+- Licencia AGPL-3.0: el uso comercial implica obligaciones de copyleft sobre el código derivado que se distribuya o se ofrezca como servicio en red; conviene revisar con asesoría legal.
+- Modelo superado por p4mbfa según el propio autor; para nuevos proyectos se recomienda evaluar la alternativa.
+- No se documentan sesgos específicos ni tasas de error por idioma; no disponibles.
+- No apto para tareas generativas, tool calling ni razonamiento multi-paso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tabahi/CUPE-3-mls7
-- Checkpoint base ingles: https://huggingface.co/Tabahi/CUPE-3-en-base
-- Codigo (directorio `p3cupe/`): https://github.com/tabahi/bfa_models
-- Sucesor declarado: `Tabahi/mbfa-<language group>` (referenciado en la model card, sin URL directa en la informacion disponible)
+- Hugging Face: https://huggingface.co/Tabahi/CUPE-3-mls7
+- Repositorio de código: https://github.com/tabahi/bfa_models (directorio `p3cupe/`)
+- DOI: https://doi.org/10.57967/hf/12102
+- Modelo sucesor: https://huggingface.co/Tabahi/mbfa-<language group> (referencia en la model card)
+- Modelo inglés relacionado: `CUPE-3-en` / `CUPE-3-en-base` (referenciado en la model card; URL no disponible)

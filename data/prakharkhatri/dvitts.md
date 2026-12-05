@@ -2,92 +2,94 @@
 
 ## Resumen
 
-DviTTS es un modelo de síntesis de voz (text-to-speech) zero-shot desarrollado por prakharkhatri que cubre inglés y seis lenguas indias: hindi, maratí, bengalí, panyabí, guyaratí y odia. El modelo parte de Fun-CosyVoice3-0.5B-2512 de FunAudioLLM (Alibaba), un modelo de lenguaje de 0,5 mil millones de parámetros capaz de generar habla, que el autor ha reentrenado para emitir identificadores del códec IndiCodec y para pronunciar las seis lenguas indias adicionales. El resultado es un sistema que, con solo 3 a 10 segundos de audio de referencia y su transcripción, reproduce texto nuevo con la voz de esa persona, o bien utiliza uno de los 18 perfiles de voz predefinidos.
+DviTTS es un modelo de síntesis de voz (text-to-speech) con capacidad de clonación de voz zero-shot para inglés y seis lenguas de la India: hindi, marathi, bengalí, punyabí, guyaratí y odia. Lo desarrolla prakharkhatri y se distribuye con licencia Apache 2.0. El modelo parte de Fun-CosyVoice3-0.5B-2512 de FunAudioLLM (Alibaba) y lo reentrena para emitir identificadores del códec IndiCodec y para hablar las seis lenguas indias mencionadas.
 
-La relevancia del modelo radica en su cobertura lingüística: la mayoría de sistemas TTS de calidad se centran en inglés y unas pocas lenguas europeas, mientras que DviTTS aborda lenguas indias con millones de hablantes y escasa representación en herramientas de síntesis de voz. Además, el autor publica una variante ligera, DviTTS-Nano (110M + flow de un paso en ONNX), que funciona en CPU de móvil o portátil sin PyTorch, lo que facilita el despliegue en entornos con recursos limitados.
+El problema que resuelve es la escasez de sistemas TTS abiertos con cobertura real de lenguas indias y clonación de voz a partir de muestras cortas. Con 3 a 10 segundos de audio de referencia y su transcripción, el modelo lee texto nuevo con esa voz; alternativamente ofrece 18 voces predefinidas con nombre. La arquitectura es un pipeline en cascada: una etapa 1 basada en un modelo de lenguaje de 0,5B parámetros (506.148.480 parámetros totales según los pesos safetensors), una etapa de flow de 130M y un decodificador IndiCodec.
 
-El modelo principal combina una etapa 1 de 0,5B parámetros (el modelo de lenguaje reentrenado), un módulo flow de 130M parámetros y un decodificador IndiCodec. El repositorio ocupa 1,3 GB y los pesos están en formato safetensors. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+Es relevante ahora porque combina clonación zero-shot, cobertura multilingüe india y una licencia permisiva, con un coste de inferencia contenido: según la model card, corre a 0,37x tiempo real en una GPU A10G. Además, el ecosistema incluye una variante Nano de 110M parámetros en ONNX pensada para CPU de móvil y portátil, lo que amplía los escenarios de despliegue.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje (etapa 1) + módulo flow + decodificador de códec neuronal (IndiCodec) |
-| Parámetros totales | 506.148.480 (etapa 1: 0,5B; flow: 130M; decodificador: no disponible) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos en safetensors; el paquete instala PyTorch y descarga pesos completos) |
-| Idiomas soportados | Inglés (en), hindi (hi), maratí (mr), bengalí (bn), panyabí (pa), guyaratí (gu), odia (or) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors |
+| Arquitectura | Cascada TTS: etapa 1 tipo modelo de lenguaje (base Fun-CosyVoice3-0.5B) + flow de 130M + decodificador IndiCodec |
+| Parametros totales | 506.148.480 (pesos safetensors del repo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, hi, mr, bn, pa, gu, or |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (tamano del repo: 1,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-DviTTS se construye sobre Fun-CosyVoice3-0.5B-2512, un modelo de lenguaje de 0,5B parámetros que genera representaciones de habla. El autor lo reentrena para que emita identificadores de IndiCodec, un códec neuronal desarrollado por el mismo autor, y para que cubra las seis lenguas indias además del inglés. La arquitectura completa consta de tres componentes: la etapa 1 (modelo de lenguaje reentrenado), un módulo flow de 130M parámetros que transforma las representaciones latentes en mel-espectrogramas o características acústicas, y un decodificador IndiCodec que convierte esas características en audio波形. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+DviTTS es un sistema TTS en cascada. La etapa 1 parte de Fun-CosyVoice3-0.5B-2512, un modelo de lenguaje de 0,5B parámetros que ya genera habla, y se reentrena para producir identificadores de IndiCodec en lugar de los tokens originales y para cubrir las seis lenguas indias además del inglés. A esta etapa le siguen un módulo de flow de 130M parámetros y el decodificador de IndiCodec, que convierte los identificadores en forma de onda. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
 
-La innovación principal es el reentrenamiento del modelo base para producir tokens de un códec específico (IndiCodec) y la extensión a lenguas indias, manteniendo la capacidad de clonación zero-shot con solo 3-10 segundos de audio de referencia. El modelo incluye marcas de agua de AudioSeal en todas las salidas, lo que permite identificar audio generado. La variante Nano utiliza un flow de un solo paso y se exporta a ONNX para ejecución en CPU sin PyTorch, lo que reduce los requisitos de hardware a costa de limitar la clonación (solo voces predefinidas).
+Como innovaciones destacables, el modelo emplea clonación de voz zero-shot a partir de 3 a 10 segundos de audio con su transcripción, y todas las salidas incorporan la marca de agua de AudioSeal. La familia incluye una variante Nano (110M de etapa 1, flow de un solo paso y exportación ONNX) que funciona en CPU sin PyTorch. La integración se distribuye como paquete Python (`dvitts`) con CLI, que instala PyTorch 2.6–2.8 y descarga los pesos de este repositorio en el primer uso; el códec se obtiene de IndiCodec.
 
 ## Capacidades
 
-- Síntesis de voz zero-shot para inglés y seis lenguas indias (hindi, maratí, bengalí, panyabí, guyaratí, odia).
-- Clonación de voz a partir de 3-10 segundos de audio de referencia y su transcripción exacta.
-- Selección entre 18 voces predefinidas con nombres (por ejemplo, "ananya").
-- Generación de audio con marca de agua AudioSeal incorporada.
-- Soporte de mezcla de idiomas: se puede usar una referencia en un idioma (por ejemplo, hindi) para leer texto en otro (por ejemplo, inglés), como se muestra en los ejemplos de la model card.
-- Interfaz de línea de comandos (`dvitts`) y API de Python (`DviTTS.from_pretrained`, `tts.say`).
-- No se mencionan capacidades de tool calling, agentes, razonamiento multi-paso ni visión; el modelo es exclusivamente TTS.
+- Síntesis de voz a partir de texto en inglés, hindi, marathi, bengalí, punyabí, guyaratí y odia.
+- Clonación de voz zero-shot con 3 a 10 segundos de audio de referencia más su transcripción exacta.
+- Selección entre 18 voces predefinidas con nombre mediante el parámetro de voz.
+- Clonación entre lenguas: la model card muestra un prompt en hindi generando texto en inglés.
+- Salida en formato de audio (WAV) con marca de agua AudioSeal en cada generación.
+- Interfaz de línea de comandos (`dvitts`) y API Python (`DviTTS.from_pretrained`).
+- Variante Nano con las 18 voces predefinidas para ejecución en CPU y en Android.
 
 ## Casos de uso
 
-- **Atención al cliente automatizada en lenguas indias**: el modelo puede generar respuestas de voz en hindi, maratí, bengalí, etc., a partir de texto, utilizando una voz corporativa predefinida o clonando la voz de un agente concreto con una muestra corta. Es adecuado para sistemas de IVR y asistentes telefónicos que necesitan cubrir varias lenguas indias con una sola infraestructura.
-- **Locución y doblaje de contenido educativo**: con 3-10 segundos de audio de un locutor, se puede generar narración para cursos, audiolibros o materiales de e-learning en cualquiera de los siete idiomas soportados, manteniendo la identidad vocal del hablante original.
-- **Accesibilidad y lectura de textos**: integración en aplicaciones de lectura en voz alta para personas con discapacidad visual, con soporte para inglés e idiomas indios y la posibilidad de elegir entre 18 voces o clonar la voz del usuario.
-- **Generación de voces para asistentes de voz embebidos**: la variante DviTTS-Nano (110M, ONNX) permite ejecutar TTS en CPU de móviles o portátiles sin GPU ni PyTorch, lo que la hace adecuada para aplicaciones Android o dispositivos de bajo consumo que necesiten síntesis de voz en inglés o lenguas indias.
-- **Prototipado rápido de interfaces de voz**: gracias a la instalación vía `pip` y a la CLI (`dvitts "texto" --voice ananya -o salida.wav`), un desarrollador puede generar muestras de audio en minutos para validar un producto o una demo sin entrenar un modelo propio.
-- **Investigación en clonación de voz y evaluación de TTS multilingüe**: el modelo sirve como línea base para experimentos de clonación zero-shot en lenguas indias, con la ventaja de que las salidas llevan marca de agua AudioSeal, lo que facilita la trazabilidad en estudios de detección de audio sintético.
-- **Localización de contenidos multimedia**: doblaje de vídeos o pódcasts del inglés a lenguas indias (o viceversa) manteniendo la voz del hablante original, usando una referencia de audio y el texto traducido.
+- Audiolibros y contenido editorial en lenguas indias: el modelo lee texto nuevo con una voz de referencia concreta, lo que permite mantener un narrador consistente a lo largo de un libro en hindi, marathi o bengalí sin grabar cada capítulo.
+- Localización de vídeos y cursos: con un prompt de 3 a 10 segundos del ponente original se puede doblar el contenido a otra de las lenguas soportadas conservando el timbre, algo útil para formación corporativa multilingüe.
+- Asistentes de voz para atención al cliente: las 18 voces predefinidas permiten desplegar un agente telefónico en inglés e hindi sin necesidad de muestras de voz por cada despliegue.
+- Accesibilidad: conversión de texto a voz para lectores de pantalla en lenguas indias donde los sistemas TTS abiertos de calidad son escasos, con la ventaja de que la variante Nano puede ejecutarse en el propio dispositivo.
+- Prototipado de doblaje y previsualización: generar pistas de voz temporales para animación o publicidad antes de contratar a un actor de doblaje, usando la clonación zero-shot con una muestra del actor objetivo.
+- Integración en aplicaciones Android sin servidor: la variante Nano en ONNX cubre los 18 presets en CPU de teléfono, adecuada para apps de aprendizaje de idiomas o avisos hablados offline.
+- Generación de material de evaluación lingüística: crear estímulos de habla controlados en varias lenguas indias para pruebas de reconocimiento o de percepción del habla.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-La model card únicamente indica que el modelo principal se ejecuta en una GPU CUDA y que en una A10G funciona a 0,37x tiempo real (es decir, genera audio a aproximadamente 0,37 veces la velocidad de reproducción en tiempo real). No se proporcionan métricas objetivas como MOS, WER ni comparaciones con otros sistemas TTS.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente aporta el dato de velocidad de inferencia en una GPU A10G: 0,37x tiempo real para el modelo de este repositorio.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible de forma explícita. El modelo principal (0,5B etapa 1 + 130M flow + decodificador) requiere una GPU CUDA; el repo pesa 1,3 GB en safetensors, por lo que la VRAM necesaria para inferencia en precisión completa probablemente ronde los 2-4 GB, aunque no se confirma en la documentación.
-- **GPU recomendadas**: el autor cita una A10G (0,37x tiempo real) y una RTX 3050 de portátil para generar las muestras. No se mencionan A100, H100 ni RTX 4090, pero al ser un modelo de 0,5B es probable que quepa en cualquier GPU consumer con suficiente VRAM.
-- **Consumer GPU**: sí, cabe en GPUs de portátil como la RTX 3050 según las pruebas del autor. La variante Nano está diseñada para CPU de móvil o portátil sin GPU.
-- **Opciones de despliegue**: el paquete oficial se instala vía `pip` desde GitHub (`git+https://github.com/codeprakhar25/dvitts@v1.0.0`) y requiere Python 3.10+ y PyTorch 2.6-2.8. La variante Nano se distribuye en ONNX y tiene una app Android y código en GitHub. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo TTS de este tipo).
-- **Latencia y throughput**: en A10G, 0,37x tiempo real (el modelo tarda aproximadamente 2,7 segundos en generar 1 segundo de audio). No se proporcionan datos para otras GPU.
+- GPU CUDA obligatoria para el modelo de este repositorio; el paquete instala PyTorch 2.6–2.8 (las RTX 50-series requieren 2.7 o superior y no se han probado según la model card).
+- Velocidad de referencia: 0,37x tiempo real en una GPU A10G.
+- Los ejemplos de la model card se generaron en una RTX 3050 de portátil, por lo que cabe en GPU de consumo.
+- VRAM estimada: no disponible de forma explícita; el tamaño del repo es de 1,3 GB, lo que sugiere un consumo moderado, pero no se publica una cifra concreta.
+- Despliegue: paquete Python `dvitts` con CLI y API; la variante Nano se distribuye en ONNX para CPU y Android, sin PyTorch.
+- En Windows es necesario instalar primero la build CUDA de PyTorch desde el índice oficial y después el paquete.
+- Throughput y latencia en otras GPU: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Clonación zero-shot | Licencia | Disponibilidad |
+| Modelo | Parametros | Idiomas | Clonacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| DviTTS (este) | 0,5B + 130M flow + códec | en, hi, mr, bn, pa, gu, or | Sí (3-10 s) | Apache 2.0 | Hugging Face, pip |
-| Fun-CosyVoice3-0.5B-2512 (base) | 0,5B | No disponible en la información | No disponible en la información | Apache 2.0 | Hugging Face |
-| DviTTS-Nano | 110M + flow 1 paso | en, hi, mr, bn, pa, gu, or (18 voces predefinidas) | No (solo voces predefinidas) | Apache 2.0 | Hugging Face, ONNX, app Android |
+| DviTTS | 0,5B etapa 1 + 130M flow | en, hi, mr, bn, pa, gu, or | Zero-shot, 3–10 s | Apache 2.0 | Marca de agua AudioSeal; variante Nano en CPU |
+| Fun-CosyVoice3-0.5B-2512 | 0,5B | no disponible en la informacion | no disponible en la informacion | Apache 2.0 | Modelo base del que parte DviTTS |
+| DviTTS-Nano | 110M etapa 1, flow de 1 paso | mismos 7 idiomas | Solo 18 presets | no disponible en la informacion | ONNX, CPU de movil y portatil |
 
-No se dispone de información sobre otros modelos TTS comparables (como XTTS, Bark, VITS o sistemas comerciales) en la documentación proporcionada, por lo que no se puede establecer una comparación cuantitativa de rendimiento.
+No se dispone de datos de benchmarks para comparar el rendimiento objetivo frente a alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- **Sesgos**: no se documentan sesgos específicos, pero al ser un modelo entrenado con datos de habla (probablemente de corpus como LibriTTS-R y FLEURS), puede reflejar sesgos de género, acento o registro presentes en esos datos.
-- **Riesgo de alucinación**: en TTS, el riesgo se traduce en pronunciación incorrecta, omisión o repetición de palabras, especialmente en textos largos o con nombres propios; no se proporcionan métricas de fidelidad.
-- **Limitaciones de contexto e idioma**: solo cubre siete idiomas (inglés y seis lenguas indias); no soporta otras lenguas. No se especifica la longitud máxima de texto de entrada.
-- **Restricciones de licencia**: Apache 2.0 permite uso comercial, modificación y redistribución, pero se debe conservar el aviso de licencia. Las salidas llevan marca de agua AudioSeal, lo que puede ser relevante para aplicaciones que requieran audio sin marcas.
-- **Requisitos de hardware**: el modelo principal requiere GPU CUDA y PyTorch 2.6-2.8; en Windows es necesario instalar primero la build CUDA de PyTorch. La RTX 50-series no ha sido probada según la model card.
-- **Clonación de voz**: la clonación zero-shot con 3-10 segundos de audio puede fallar si la referencia tiene ruido, música o una transcripción incorrecta; la calidad depende de la coincidencia entre el audio y su transcripción.
-- **Madurez**: el repositorio tiene 30 descargas y 0 likes en el momento de la consulta, lo que sugiere un proyecto reciente y con poca validación comunitaria.
+- La clonación de voz exige la transcripción exacta del audio de referencia; una transcripción incorrecta degrada el resultado.
+- Riesgo de uso indebido de la clonación: la licencia Apache 2.0 no impone restricciones de uso, por lo que la responsabilidad ética y legal recae en quien despliega el modelo. La marca de agua AudioSeal ayuda a identificar audio generado, pero no impide el abuso.
+- No se publican datos de sesgos por lengua, acento o género; las seis lenguas indias tienen cobertura desigual en los corpus públicos habituales, lo que puede trasladarse al modelo.
+- Riesgo de alucinación acústica: como todo TTS, puede producir pronunciaciones erróneas en palabras poco frecuentes, nombres propios o mezclas de escritura latina y nativa.
+- No se especifican límites de longitud de texto por generación ni de duración del prompt de referencia más allá del rango recomendado de 3 a 10 segundos.
+- El modelo principal requiere GPU CUDA; el soporte de CPU queda limitado a la variante Nano con voces predefinidas.
+- No hay información publicada sobre cuantizaciones, por lo que no se puede confirmar el comportamiento en precisión reducida.
+- Uso comercial permitido por la licencia Apache 2.0, sin condiciones adicionales conocidas; conviene verificar igualmente las condiciones del modelo base Fun-CosyVoice3 y del códec IndiCodec.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/prakharkhatri/dvitts)
-- [Modelo base Fun-CosyVoice3-0.5B-2512](https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512)
-- [Códec IndiCodec](https://huggingface.co/prakharkhatri/IndiCodec)
-- [DviTTS-Nano en Hugging Face](https://huggingface.co/prakharkhatri/dvitts-nano)
-- [Repositorio GitHub de DviTTS](https://github.com/codeprakhar25/dvitts)
-- [Repositorio GitHub de DviTTS-Nano (app Android)](https://github.com/codeprakhar25/dvitts-nano)
-- [Demo en Hugging Face Spaces](https://huggingface.co/spaces/prakharkhatri/DviTTS-demo)
-- [Artículo arXiv 2505.17589](https://arxiv.org/abs/2505.17589)
+- Modelo en Hugging Face: https://huggingface.co/prakharkhatri/dvitts
+- Modelo base: https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512
+- Codec IndiCodec: https://huggingface.co/prakharkhatri/IndiCodec
+- Variante Nano: https://huggingface.co/prakharkhatri/dvitts-nano
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/prakharkhatri/DviTTS-demo
+- Repositorio del paquete: https://github.com/codeprakhar25/dvitts
+- Repositorio de la variante Nano: https://github.com/codeprakhar25/dvitts-nano
+- Página de muestras: https://codeprakhar25.github.io/dvitts/
+- Paper referenciado en los tags: arXiv:2505.17589

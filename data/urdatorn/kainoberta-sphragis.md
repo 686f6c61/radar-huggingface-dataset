@@ -2,75 +2,89 @@
 
 ## Resumen
 
-KainoBERTa es un modelo de lenguaje enmascarado (fill-mask) basado en la arquitectura RoBERTa base, entrenado desde cero para griego antiguo. Desarrollado por Urdatorn, forma parte de un experimento de control de arquitectura: su contraparte `Urdatorn/KainoBERT-sphragis` comparte exactamente los mismos datos, tokenizador, enmascaramiento, optimizador y criterio de parada, pero difiere en la arquitectura. Esto permite atribuir cualquier diferencia de rendimiento entre ambos exclusivamente a la arquitectura, no a los datos.
+KainoBERTa-sphragis es un modelo de lenguaje enmascarado (masked language model) para griego antiguo (codigo ISO `grc`), desarrollado por el autor independiente Urdatorn. Se trata de una reproduccion desde inicializacion aleatoria de la arquitectura roberta-base, sin heredar pesos de FacebookAI/roberta-base, entrenada sobre el corpus Urdatorn/AncientGreek-no-sphragis. Con 111.634.688 parametros, 12 capas, tamano oculto 768 y 12 cabezas de atencion, su funcion principal es el rellenado de mascaras (fill-mask) y sirve como control arquitectonico del modelo KainoBERT-sphragis dentro del leaderboard Sphragis.
 
-El modelo tiene 111,6 millones de parámetros, una longitud de contexto de 1024 tokens y se entrenó con 17 039 360 000 tokens procedentes del corpus `Urdatorn/AncientGreek-no-sphragis`. Su objetivo es proporcionar representaciones contextuales robustas para textos en griego antiguo, con especial atención a la variación de acentuación politónica. Es relevante para tareas filológicas como la atribución de autoría, el análisis de estilo y el procesamiento de corpus epigráficos o literarios.
+El modelo es relevante por su rigor metodologico en la exclusion de datos de benchmark: el corpus elimina por identificador y por texto cada obra del benchmark, cada registro que contenga una ventana de seis palabras de una unidad de benchmark y cada linea exacta, con un reescaneo final que confirma cero ventanas y cero lineas coincidentes. Esta version sustituye a una KainoBERTa anterior retirada el 2026-09-25 por haber leido obras del benchmark en otras ediciones, en linea con el estandar del leaderboard de que ningun encoder publicado haya leido las obras del benchmark.
 
-## Especificaciones técnicas
+La tarea declarada es masked language modeling, con aplicaciones secundarias en atribucion de autoria (authorship-attribution) sobre textos griegos antiguos. El modelo esta pensado para investigacion en filologia clasica y evaluacion de modelos, no como asistente generativo general.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RoBERTa base (12 capas, hidden size 768, 12 cabezas) |
-| Parametros totales | 111 634 688 |
+| Arquitectura | RoBERTa base (transformer encoder), 12 capas, hidden size 768, 12 cabezas |
+| Parametros totales | 111.634.688 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 1024 tokens |
+| Longitud de contexto | 1.024 tokens (bloques empaquetados de entrenamiento) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | griego antiguo (grc) |
-| Licencia | other (no especificada) |
+| Idiomas soportados | griego antiguo (`grc`) |
+| Licencia | other (compilacion de corpus con licencias mixtas; consultar el campo `license` de cada registro fuente) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-KainoBERTa reproduce la arquitectura de `FacebookAI/roberta-base` pero sin heredar sus pesos: se inicializa aleatoriamente y se entrena un tokenizador BPE de 32 768 tokens desde cero sobre el corpus de griego antiguo. El entrenamiento utiliza el objetivo de modelado de lenguaje enmascarado con un 30 % de máscaras dinámicas, contexto de 1024 tokens, optimizador AdamW fusionado con una tasa de aprendizaje pico de 3,0e-05 y un lote efectivo de 512 secuencias. Se completaron 34,5745 épocas, presentando 17 039 360 000 tokens, con una mejor pérdida de validación de 2,871797.
+Arquitectura transformer encoder tipo RoBERTa base, con 12 capas, hidden size 768 y 12 cabezas de atencion, inicializada desde cero (sin pesos heredados). El tokenizador es un BPE a nivel de byte de 32.768 tokens. El corpus se empaqueta en bloques de 1.024 tokens, con un 80% de texto con diacriticos politonicos y un 20% determinista procesado mediante `grc_utils.only_bases`. El enmascaramiento es dinamico al 30%.
 
-El corpus se normaliza en minúsculas y sin puntuación. El 80 % de los registros conserva los diacríticos politónicos, mientras que el 20 % restante se transforma con `grc_utils.only_bases` preservando los límites de palabras. Esta mezcla busca retener información ortográfica filológica y, a la vez, hacer las representaciones menos sensibles a la eliminación de acentos. Antes del preentrenamiento se eliminaron las líneas normalizadas exactas que aparecen en los benchmarks Sphragis y Sphragis-Metre, garantizando cero solapamiento a nivel de línea con esos conjuntos de evaluación.
+El entrenamiento se divide en dos fases. La fase uno emplea 12 epochs con learning rate pico de 3e-4, 5% de warmup y decaimiento hasta 3e-5: 7.584 pasos, 3,98B tokens presentados y validation loss de 3,082. La fase dos continúa desde los pesos de la fase uno con learning rate 3e-5, sin warmup, detenida por early stopping tras seis evaluaciones sin mejora de 0,002 en validation loss: 21.750 pasos adicionales, 11,40B tokens presentados y mejor validation loss de 2,731 (perplejidad 15,4). En total se presentaron 15,38B tokens. Se uso AdamW fusionado, batch efectivo de 512 secuencias y weight decay. La fase de learning rate alto se fijo en doce epochs (frente a cuatro en KainoBERT) porque cuatro epochs dejaban la arquitectura roberta en su meseta inicial (validation loss 6,54).
 
 ## Capacidades
 
-- Modelado de lenguaje enmascarado (fill-mask) para griego antiguo, capaz de predecir tokens ocultos en contexto.
-- Representaciones contextuales densas de 768 dimensiones, adecuadas para tareas downstream como clasificación de textos, etiquetado o similitud semántica.
-- Robustez relativa a la variación de acentuación: al entrenarse con una mezcla de textos con y sin diacríticos, el modelo tolera entradas sin acentos.
-- Soporte de contexto largo de 1024 tokens, suficiente para párrafos extensos o pasajes completos de prosa clásica.
-- Compatible con el ecosistema Hugging Face Transformers, lo que permite fine-tuning y extracción de embeddings con APIs estándar.
-- No incluye capacidades de generación de texto libre, tool calling, agentes, visión ni audio; es exclusivamente un modelo de representación.
+- Rellenado de mascaras (fill-mask) en griego antiguo con texto politonico y sin diacriticos.
+- Modelado de lenguaje enmascarado para representaciones contextuales de tokens.
+- Atribucion de autoria sobre textos griegos antiguos (tag declarado por el autor).
+- Extraccion de embeddings contextuales para tareas downstream de filologia clasica.
+- No dispone de generacion autoregresiva de texto, tool calling, function calling ni razonamiento multi-paso.
+- No soporta vision, audio ni modo thinking.
+- Capacidad multilingue limitada al griego antiguo; no se documenta soporte de otros idiomas.
 
 ## Casos de uso
 
-- Atribución de autoría en textos griegos antiguos: el modelo puede utilizarse para calcular perplejidades o extraer embeddings que alimenten clasificadores de estilo, siguiendo metodologías como la de Huang, Murakami y Grieve (2025).
-- Análisis filológico de variantes textuales: al ser sensible a la presencia o ausencia de diacríticos, permite estudiar cómo afecta la acentuación a las representaciones semánticas.
-- Búsqueda semántica en corpus epigráficos o literarios: los embeddings generados pueden indexarse para recuperar pasajes temáticamente similares en griego antiguo.
-- Preentrenamiento continuado o fine-tuning para tareas específicas como el etiquetado de partes del discurso, la lematización o la detección de interpolaciones.
-- Control experimental en investigación de arquitecturas: al ser la mitad de un par de control, sirve para aislar el efecto de la arquitectura en el rendimiento sobre griego antiguo.
-- Generación de características para modelos de autoría o estilometría en entornos académicos, donde se requiere una representación que no dependa de pesos preentrenados en inglés.
+- Restauracion de lagunas en papiros y manuscritos: dado un pasaje con palabras perdidas, el modelo propone candidatos para las mascaras, util para edicion critica y para priorizar lecturas en aparato.
+- Normalizacion y analisis morfologico asistido: uso de los embeddings contextuales como entrada a clasificadores de lema, caso o tiempo en pipelines de anotacion de corpus griegos.
+- Atribucion de autoria: entrenamiento de clasificadores sobre las representaciones del modelo para discriminar entre autores o escuelas en textos de autoria discutida.
+- Deteccion de variantes ortograficas y diacriticas: comparacion de representaciones entre texto politonico y texto sin diacriticos gracias al entrenamiento mixto 80/20.
+- Filtrado y deduplicacion de corpus: uso del modelo para puntuar perplejidad de pasajes y detectar textos anomalos o mal digitalizados en colecciones de griego antiguo.
+- Control experimental en evaluacion de modelos: sirve como referencia arquitectonica (roberta-base) frente a KainoBERT (ModernBERT-base) con el mismo corpus y receta, permitiendo aislar el efecto de la arquitectura en el leaderboard Sphragis.
+- Recuperacion de informacion en bibliotecas digitales: indexacion semantica de pasajes griegos mediante embeddings contextuales para busqueda por similitud.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El modelo reporta únicamente la mejor pérdida de validación durante el entrenamiento (2,871797), pero no hay comparaciones con otros modelos en tareas estándar como MMLU, HumanEval o similares, ni con otros modelos de griego antiguo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas de entrenamiento: validation loss de 3,082 en fase uno, mejor validation loss de 2,731 (perplejidad 15,4) en fase dos, y la existencia de una sonda de memorizacion de tokens enmascarados en el leaderboard Sphragis, cuyos resultados numericos no se detallan.
 
 ## Requisitos de hardware
 
-- El modelo tiene 111,6 millones de parámetros, lo que en precisión fp32 ocupa aproximadamente 446 MB, y en fp16 unos 223 MB. Cabe holgadamente en cualquier GPU consumer con al menos 2 GB de VRAM.
-- GPU recomendadas: cualquier GPU moderna con soporte CUDA, por ejemplo NVIDIA GTX 1060 o superior, RTX 2060, RTX 3060, etc. También puede ejecutarse en CPU para inferencia puntual.
-- No se han publicado cuantizaciones oficiales (GGUF, int8, etc.), pero al ser un modelo pequeño, la inferencia en fp32 es viable incluso en CPU.
-- Opciones de despliegue: al ser un modelo de Transformers estándar, puede servirse con Hugging Face Inference Endpoints, o mediante bibliotecas como vLLM o TGI si se desea un servicio de embeddings. Para uso local, basta con `transformers` y PyTorch.
-- Latencia y throughput estimados: no hay datos oficiales. En una GPU moderna, la inferencia de un solo pasaje de 1024 tokens debería completarse en decenas de milisegundos, pero no se dispone de mediciones concretas.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,45 GB solo para pesos; en fp16/bf16 alrededor de 0,22 GB. Con overhead de activaciones y tokenizador, menos de 2 GB en la mayoria de configuraciones.
+- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, RTX 4090 y cualquier GPU con 4 GB o mas.
+- Tambien ejecutable en CPU para inferencia por lotes de tamano moderado, dado el reducido numero de parametros.
+- GPU recomendadas para entrenamiento o fine-tuning: A100, H100 o RTX 4090; para fine-tuning ligero basta una RTX 3090.
+- Opciones de despliegue: transformers (PyTorch) de forma nativa; exportacion a ONNX o a GGUF no documentada en la informacion disponible; vLLM, llama.cpp, Ollama y TGI no estan confirmados para este modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para comparar KainoBERTa con otros modelos de griego antiguo existentes (por ejemplo, PhilBERTa o modelos multilingües como XLM-R). La comparación natural es con su gemelo `Urdatorn/KainoBERT-sphragis`, que comparte todos los datos y hiperparámetros pero difiere en la arquitectura. Sin embargo, no se han publicado especificaciones detalladas de ese modelo en la información disponible, por lo que no es posible ofrecer una tabla comparativa rigurosa.
+| Modelo | Parametros | Contexto | Idioma | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| KainoBERTa-sphragis | 111,6M | 1.024 | grc | other | Hugging Face |
+| KainoBERT-sphragis | no disponible en la informacion | no disponible | grc | no disponible | Hugging Face |
+| FacebookAI/roberta-base | 125M | 512 | en | MIT | Hugging Face |
+
+KainoBERT-sphragis comparte corpus, tokenizador y receta con KainoBERTa-sphragis, diferenciandose solo en la arquitectura (ModernBERT-base frente a roberta-base). La comparacion con roberta-base es relevante porque KainoBERTa reproduce su arquitectura sin heredar pesos, pero esta especializado en griego antiguo y no en ingles. No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El procedimiento de exclusión garantiza cero solapamiento exacto de líneas normalizadas con los benchmarks Sphragis y Sphragis-Metre, pero no puede descartar ediciones relacionadas, paráfrasis o frases compartidas más cortas, lo que podría inflar ligeramente el rendimiento en tareas de atribución.
-- El corpus de entrenamiento es una compilación de fuentes con licencias mixtas; cada registro tiene su propio campo de licencia, por lo que cualquier redistribución o uso downstream debe verificar las condiciones de cada fuente.
-- La licencia del modelo se indica como "other" sin especificar términos concretos; no se garantiza su uso comercial sin consultar al autor.
-- El modelo solo cubre griego antiguo; no tiene capacidades multilingües ni soporte para otros idiomas.
-- Al ser un modelo de representación (no generativo), no es adecuado para tareas que requieran generar texto libre o mantener conversaciones.
-- No se han realizado evaluaciones de sesgos o alucinaciones; al ser un modelo de MLM, el riesgo de alucinación es bajo, pero los embeddings pueden reflejar sesgos presentes en el corpus.
+- El modelo solo procesa griego antiguo; su uso en otros idiomas producira representaciones de baja calidad.
+- Riesgo de alucinacion en la tarea fill-mask: las propuestas de tokens pueden ser plausibles linguisticamente pero incorrectas historicamente.
+- La exclusion de datos de benchmark no puede descartar parafrasis, citas de menos de seis palabras ni escolios y comentarios que incorporen texto del benchmark con otras palabras.
+- La exclusion elimino por completo las obras de los autores del benchmark, por lo que el modelo ha leido menos precisamente de los autores sobre los que se evalua.
+- Licencia "other" sobre una compilacion de corpus con licencias mixtas: es obligatorio consultar el campo `license` de cada registro fuente antes de redistribuir o usar comercialmente.
+- No es un modelo generativo: no debe emplearse para tareas de generacion de texto libre, dialogo ni agentes.
+- Ventana de contexto de 1.024 tokens, insuficiente para pasajes largos sin segmentacion previa.
+- Sin datos publicados de benchmarks ni de cuantizacion, lo que dificulta estimar su calidad relativa frente a alternativas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Urdatorn/KainoBERTa-sphragis
 - Dataset de entrenamiento: https://huggingface.co/datasets/Urdatorn/AncientGreek-no-sphragis
-- Modelo gemelo (contraparte de control): https://huggingface.co/Urdatorn/KainoBERT-sphragis
-- Repositorio del autor en GitHub: https://github.com/Urdatorn/Urdatorn
+- Modelo hermano KainoBERT-sphragis: https://huggingface.co/Urdatorn/KainoBERT-sphragis
+- Leaderboard Sphragis: https://huggingface.co/spaces/Urdatorn/sphragis-leaderboard
+- Codigo de entrenamiento: https://github.com/Urdatorn/sphragis_models

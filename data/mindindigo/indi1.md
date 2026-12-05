@@ -2,84 +2,83 @@
 
 ## Resumen
 
-MindIndigo/Indi1 es un modelo publicado en Hugging Face por el usuario u organizacion MindIndigo bajo licencia Apache 2.0. La model card asociada esta practicamente vacia: unicamente contiene la declaracion de licencia, sin descripcion del modelo, arquitectura, datos de entrenamiento ni capacidades. El repositorio no registra descargas ni interacciones (0 descargas, 0 likes) en el momento de la consulta, y no declara pipeline ni idiomas soportados.
+Indi1 es un modelo de lenguaje de tipo base desarrollado por MindIndigo, un autor que lo presenta como su primer modelo publicado. Se trata de un transformer de aproximadamente 18 millones de parámetros (17.980.928 exactos según los pesos en safetensors) entrenado desde inicialización aleatoria sobre la obra completa de Shakespeare. No es un modelo ajustado por instrucciones ni un asistente conversacional: su propósito es la generación de texto por continuación (completion), al estilo de los modelos educativos tipo nanoGPT.
 
-Por la informacion disponible no es posible determinar la arquitectura, el numero de parametros, la longitud de contexto ni el proposito del modelo. La etiqueta `region:us` indica unicamente la region de publicacion en la plataforma. Cualquier evaluacion tecnica del modelo requeriria inspeccionar directamente los archivos del repositorio (pesos, tokenizer, config.json) o contactar con el autor.
+El modelo se distribuye en formato GGUF con tres cuantizaciones (Q4_K_M, Q8_0 y FP16), lo que lo hace ejecutable en cualquier equipo, incluidos portátiles modestos o incluso CPU, dado su reducidísimo tamaño (el repositorio completo ocupa unos 0,1 GB). Está etiquetado con el corpus `tinyshakespeare`, el conjunto de datos clásico utilizado en tutoriales de entrenamiento de transformers desde cero.
 
-Esta ficha se redacta con caracter descriptivo y con advertencias explicitas sobre la ausencia de datos verificables. No debe considerarse una recomendacion de uso en produccion hasta que el autor publique documentacion tecnica completa.
+Su relevancia es fundamentalmente didáctica y de referencia: sirve como ejemplo mínimo reproducible de un pipeline completo de entrenamiento, exportación a GGUF y publicación en Hugging Face. No compite con modelos de propósito general y no debe evaluarse con los mismos criterios que un LLM moderno.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer decoder-only (detalles no disponibles) |
+| Parametros totales | 17.980.928 (aprox. 18M) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q4_K_M, Q8_0, FP16 (GGUF); pesos originales en safetensors |
+| Idiomas soportados | Ingles (segun model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM, hibrida u otra) en la model card ni en los metadatos de Hugging Face. Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+La información pública no detalla la arquitectura interna más allá de tratarse de un transformer decoder-only de unos 18M de parámetros, coherente con las configuraciones típicas de modelos didácticos tipo GPT pequeño (embedding de dimensión reducida, varias capas y cabezas de atención). El entrenamiento se realizó desde inicialización aleatoria sobre la obra completa de Shakespeare, presumiblemente el corpus `tinyshakespeare` citado en las etiquetas, y no se documenta el número exacto de tokens, la composición del dataset ni si hubo fases de ajuste fino supervisado o preferencias (RLHF/DPO).
 
-La unica informacion estructural disponible es la licencia Apache 2.0 y la region de publicacion (`region:us`). Para conocer la arquitectura real seria necesario inspeccionar el `config.json` y los archivos de pesos del repositorio.
+No se mencionan innovaciones técnicas destacables (atención lineal, decodificación especulativa, mezcla de expertos, etc.). El valor técnico del modelo reside en su simplicidad: es un artefacto reproducible de extremo a extremo, desde el entrenamiento hasta la exportación a GGUF para inferencia local.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No hay evidencia publicada de soporte de tool calling o function calling.
-- No hay evidencia publicada de capacidades de agente o razonamiento multi-paso.
-- No se declaran idiomas soportados.
-- No se declaran capacidades multimodales (vision, audio) ni modos especiales (thinking mode).
-- La ausencia de pipeline declarado impide inferir la tarea principal (text-generation, text2text, etc.).
+- Generación de texto por continuación (completion) en inglés, con estilo y vocabulario propios del corpus de Shakespeare.
+- No es un modelo de instrucciones: no sigue órdenes ni mantiene diálogos estructurados de forma fiable.
+- No dispone de soporte documentado de tool calling ni function calling.
+- No dispone de capacidades de agente ni de razonamiento multi-paso.
+- Multilingüismo limitado al inglés (idioma declarado en la model card).
+- Sin capacidades de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Evaluacion experimental en laboratorio: antes de cualquier uso, inspeccionar los pesos y el tokenizer del repositorio para determinar el tipo de modelo y su tokenizacion; solo tiene sentido en entornos de investigacion controlados.
-- Pruebas de integracion de pipelines: si el repositorio contiene pesos validos, podria emplearse para validar el flujo de carga en librerias como transformers, siempre con caracter previo a cualquier despliegue real.
-- Fine-tuning exploratorio: al estar bajo Apache 2.0, podria servir como base para experimentos de ajuste fino, aunque sin conocer la arquitectura ni el tamano no es posible estimar requisitos de computo.
-- Comparacion de artefactos publicados: util como caso de estudio de repositorios con documentacion insuficiente y de buenas practicas de model cards.
-- Docencia sobre publicacion de modelos: ejemplo practico de por que una model card minima (solo licencia) limita la reproducibilidad y la evaluacion.
-- Uso interno no critico: unicamente si un equipo verifica manualmente el contenido del repositorio y asume el riesgo de falta de documentacion.
-
-En ningun caso se recomienda su uso en atencion al cliente, generacion de codigo en produccion ni pipelines automatizados sin una evaluacion tecnica previa completa.
+- Aprendizaje de pipelines de entrenamiento: sirve como ejemplo mínimo para entender cómo se entrena un transformer desde cero y se exporta a GGUF para su distribución.
+- Pruebas de infraestructura de inferencia: al ocupar tan poco espacio, permite validar configuraciones de llama.cpp, Ollama u otros runners sin consumir recursos significativos.
+- Demostraciones educativas de generación de texto: útil en clases o talleres para ilustrar cómo un modelo pequeño aprende a imitar el estilo de un corpus concreto.
+- Experimentos de cuantización: comparar la calidad de salida entre Q4_K_M, Q8_0 y FP16 en un modelo de 18M es rápido y barato, lo que lo convierte en un banco de pruebas ideal.
+- Generación de texto creativo de estilo isabelino: puede producir continuaciones con aire shakespeariano para prototipos o ejercicios literarios.
+- Pruebas de integración en endpoints compatibles: la etiqueta `endpoints_compatible` sugiere su uso para validar despliegues HTTP ligeros en entornos de desarrollo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamano del modelo, que no se ha publicado).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI sin conocer el formato de pesos y la arquitectura.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: inferior a 1 GB en todas las cuantizaciones; la versión FP16 ronda los 36 MB de pesos y Q4_K_M aproximadamente 10-12 MB.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; funciona también en CPU sin problemas.
+- Cabe en cualquier GPU de consumo, incluidas integradas y placas muy antiguas.
+- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; los pesos safetensors permiten su carga con bibliotecas de Python estándar.
+- Latencia y throughput: no disponibles de forma oficial, pero por su tamaño la generación es prácticamente instantánea en hardware moderno.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin datos de arquitectura, parametros ni contexto no es posible identificar modelos comparables de la misma categoria.
-
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| MindIndigo/Indi1 | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Indi1 | ~18M | no disponible | Apache 2.0 | Hugging Face (safetensors + GGUF) |
+| Modelos nanoGPT de referencia (p. ej. shakespeare_char) | ~10M | no disponible | MIT (segun implementación) | Repositorios de código, no siempre en HF |
+| GPT-2 small | 124M | 1024 tokens | MIT | Hugging Face |
+
+La comparación con GPT-2 small resulta ilustrativa por diferencia de escala: Indi1 es aproximadamente siete veces más pequeño y está especializado en un único corpus, mientras que GPT-2 small ofrece mayor generalidad y contexto documentado. Frente a otros modelos didácticos de nanoGPT, Indi1 destaca por publicar cuantizaciones GGUF listas para usar, algo poco habitual en este segmento.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: solo declara la licencia; no hay descripcion, arquitectura ni datos de entrenamiento.
-- Ausencia total de benchmarks: no hay evidencia publicada de calidad, razonamiento o seguridad.
-- Sin idiomas declarados: no se puede garantizar soporte de castellano ni de ningun otro idioma.
-- Sin informacion sobre sesgos ni alineacion: riesgo desconocido de sesgos sociales, toxicidad y alucinacion.
-- Riesgo elevado de alucinacion no cuantificado por falta de evaluaciones.
-- Cero descargas y cero likes: no existe validacion por parte de la comunidad.
-- Aunque la licencia Apache 2.0 permite uso comercial, la falta de documentacion impide evaluar riesgos de propiedad intelectual sobre los datos de entrenamiento.
-- No apto para produccion sin auditoria previa del contenido del repositorio (pesos, tokenizer, configuracion) y de su comportamiento.
+- Modelo base sin ajuste por instrucciones: no debe usarse como asistente ni en aplicaciones conversacionales sin un ajuste adicional.
+- Fuerte riesgo de alucinación y de degradación del texto en continuaciones largas, típico de modelos de este tamaño.
+- Vocabulario y estilo limitados al corpus de Shakespeare; el rendimiento fuera de ese dominio será muy pobre.
+- Contexto máximo no documentado, lo que dificulta planificar su uso en produccion.
+- Aunque la licencia Apache 2.0 permite uso comercial, la calidad y fiabilidad del modelo lo hacen inadecuado para entornos productivos reales.
+- Sin información sobre sesgos, datos de entrenamiento exactos ni evaluaciones de seguridad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MindIndigo/Indi1
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/MindIndigo/Indi1
+- Cuantización Q4_K_M: https://huggingface.co/MindIndigo/Indi1/blob/main/Indi1-Q4_K_M.gguf
+- Cuantización Q8_0: https://huggingface.co/MindIndigo/Indi1/blob/main/Indi1-Q8_0.gguf
+- Cuantización FP16: https://huggingface.co/MindIndigo/Indi1/blob/main/Indi1-F16.gguf

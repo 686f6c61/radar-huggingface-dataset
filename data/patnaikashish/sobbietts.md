@@ -2,89 +2,91 @@
 
 ## Resumen
 
-Sobbie (publicado como `PatnaikAshish/SobbieTTS`) es un modelo de síntesis de voz (text-to-speech) en inglés de tamano muy reducido, con aproximadamente 4,5 millones de parámetros incluyendo el generador de forma de onda. Lo desarrolla el usuario de Hugging Face PatnaikAshish como un fine-tune experimental sobre la arquitectura `tiny-voca` de Muhammed Nazeem, entrenado sobre un conjunto de datos de habla expresiva en inglés. Su propuesta principal es ejecutarse de forma totalmente offline en CPU mediante ONNX Runtime, sin necesidad de GPU.
+SobbieTTS es un modelo de sintesis de voz (text-to-speech) en ingles de tamano muy reducido, aproximadamente 4,5 millones de parametros incluyendo el generador de forma de onda, desarrollado por PatnaikAshish como un fine-tune experimental sobre la arquitectura `tiny-voca` de Muhammed Nazeem. Su proposito es ofrecer sintesis de voz expresiva que funcione integramente en CPU y de forma offline mediante ONNX Runtime, sin necesidad de GPU ni de servicios en la nube.
 
-El modelo genera audio WAV mono a 24 kHz y ofrece dos voces predefinidas (`F`, femenina expresiva, y `M`, masculina), con control de velocidad, rango de tono y desplazamiento de tono. El repositorio ocupa practicamente nada (0,0 GB reportados) y los pesos pesan alrededor de 21 MB en formato ONNX y 18 MB en PyTorch (`sobbie.pt`), lo que lo hace adecuado para entornos con recursos muy limitados.
+El modelo genera audio WAV mono a 24 kHz y ofrece dos voces predefinidas: `F` (femenina, la principal y mas expresiva) y `M` (masculina). El repositorio incluye los pesos en formato ONNX (unos 21 MB) y PyTorch (unos 18 MB), ademas de un fonemizador offline (`dizione`) con lexico de pronunciacion ingles y una demo web autocontenida que corre en el navegador con ONNX Runtime Web y Pyodide.
 
-Es relevante ahora como ejemplo de TTS ultraligero y desplegable en local, util para prototipos, aplicaciones de escritorio o sistemas embebidos donde no se dispone de GPU ni de conectividad. No obstante, se trata de un experimento "por diversión" segun el propio autor, sin benchmarks publicados ni un ecosistema maduro de herramientas alrededor.
+Es relevante para escenarios de despliegue en dispositivos con recursos limitados (edge computing, aplicaciones de escritorio, sistemas embebidos o entornos sin conectividad) donde un TTS basado en servicios cloud no es viable. No obstante, se trata de un proyecto de caracter lúdico y experimental, con solo dos voces y soporte exclusivo de ingles, por lo que no compite en calidad ni cobertura con sistemas TTS de mayor escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Derivada de `tiny-voca` (no se detalla la topologia interna); exportada a ONNX |
+| Arquitectura | Derivada de `tiny-voca` (TTS neural con generador de forma de onda incluido); detalles internos no disponibles |
 | Parametros totales | ~4,5 M (incluye generador de forma de onda) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada de texto fonemizado; se recomienda dividir párrafos largos por puntuación) |
-| Tipos de cuantizacion | no disponible (se distribuye un grafo ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | inglés (`en`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (exportacion ONNX lista para CPU; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | ONNX (`onnx/model.onnx`) y PyTorch (`sobbie.pt`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte de `tiny-voca`, un modelo TTS compacto de Muhammed Nazeem, y se ha afinado sobre un conjunto de datos de habla expresiva en inglés. El pipeline incluye un fonemizador offline (`dizione`) que convierte el texto en fonemas con marcas de acentuación, y un generador de forma de onda integrado que produce audio a 24 kHz. El modelo se exporta a un grafo ONNX que acepta como entradas los tokens fonémicos, las marcas de estrés, el identificador de voz, la velocidad, el desplazamiento de tono y el rango de tono.
+La informacion disponible indica que SobbieTTS parte de la arquitectura `tiny-voca` y que fue afinado sobre un conjunto de datos de habla expresiva en ingles. No se detalla la composicion interna de la red (codificador de texto, predictor acustico, generador de forma de onda), el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El modelo incluye en su grafo el generador de forma de onda, de ahi que los 4,5 millones de parametros abarquen el pipeline completo de sintesis.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se detallan innovaciones como decodificación especulativa o atención lineal. La única indicación técnica relevante es que el modelo es un fine-tune experimental sobre `tiny-voca` y que la fonemización depende del léxico de pronunciación incluido en el repositorio.
+La innovacion practica principal es la exportacion a ONNX Runtime con ejecucion en CPU y la integracion de un fonemizador offline (`dizione`) que evita dependencias de red. El pipeline de entrada acepta tokens foneticos, marcas de acento (`stress`), identificador de voz (`voice`: 0 = F, 1 = M) y parametros de control de prosodia (`speed`, `pitch_shift`, `pitch_range`), lo que permite ajustar velocidad y expresividad en tiempo de inferencia.
 
 ## Capacidades
 
-- Síntesis de voz en inglés a partir de texto, con salida WAV mono a 24 kHz.
-- Dos voces predefinidas: `F` (femenina expresiva, principal) y `M` (masculina).
-- Control de velocidad de habla (`--speed`), rango de tono (`--pitch-range`) y desplazamiento de tono (`--pitch-shift`).
-- Ejecución totalmente offline en CPU mediante ONNX Runtime, con número de hilos configurable (`--threads`).
-- Interfaz de línea de comandos (`speak.py`) para síntesis de texto o de ficheros de texto multi-frase.
-- Uso programático desde Python con `onnxruntime` y `soundfile`.
-- Demostración web local servida con `python -m http.server`.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
-- Capacidad multilingüe limitada al inglés.
+- Sintesis de voz en ingles a partir de texto, con salida WAV mono a 24 kHz.
+- Dos voces seleccionables: `F` (femenina expresiva, principal) y `M` (masculina).
+- Control de prosodia en inferencia: velocidad (`--speed`), rango de tono (`--pitch-range`, por defecto 1,15) y desplazamiento de tono (`--pitch-shift`, donde 0,058 equivale aproximadamente a un semitono).
+- Fonemizacion offline mediante `dizione` con lexico de pronunciacion ingles incluido en el repositorio.
+- Ejecucion en CPU con ONNX Runtime, configurable en numero de hilos (`--threads`, por defecto 4).
+- Procesamiento de textos de varias frases con division automatica por signos de puntuacion (via `speak.py`).
+- Demo web autocontenida en el navegador (ONNX Runtime Web + Pyodide).
+- No soporta tool calling, function calling, agentes, vision, audio de entrada ni modo de razonamiento; es exclusivamente TTS.
 
 ## Casos de uso
 
-- Prototipado rápido de interfaces de voz: el modelo se integra en pocas líneas de Python y permite validar un flujo TTS sin depender de servicios en la nube ni de GPU.
-- Aplicaciones de escritorio offline: al pesar ~21 MB en ONNX y ejecutarse en CPU, puede empaquetarse dentro de una aplicación de escritorio para leer notificaciones o textos al usuario sin conexión.
-- Sistemas embebidos o de bajo consumo: su reducido tamano y su dependencia exclusiva de CPU lo hacen viable en dispositivos con recursos limitados, siempre que se acepte la calidad de un modelo de 4,5 M de parámetros.
-- Lectura de ficheros de texto o artículos: el script `speak.py` acepta `--text-file` y divide párrafos largos por puntuación, lo que facilita convertir documentos en audio.
-- Pruebas de accesibilidad y maquetación de audio: útil para generar locuciones de prueba en pipelines de desarrollo sin coste de API.
-- Educación y experimentación: sirve como base para estudiar fine-tunes de TTS ultraligeros, analizar el efecto del fonemizador `dizione` o comparar voces y parámetros de prosodia.
-- Generación de avisos cortos en aplicaciones: mensajes de estado, alertas o confirmaciones donde la latencia y el coste importan más que la naturalidad máxima.
+- Lectura por voz en aplicaciones de escritorio offline: integracion del grafo ONNX en una app local para narrar textos sin conexion, aprovechando que el modelo pesa unos 21 MB y no requiere GPU.
+- Sistemas embebidos y edge computing: despliegue en dispositivos con CPU limitada (Raspberry Pi, mini-PC, terminales industriales) donde un TTS cloud no es viable por latencia o falta de red.
+- Accesibilidad en interfaces: sintesis de avisos, mensajes de estado o contenido de pantalla para usuarios con discapacidad visual en entornos de escritorio o kiosco.
+- Prototipado rapido de asistentes conversacionales: generacion de respuestas habladas en demos y pruebas de concepto donde el coste de infraestructura debe ser minimo.
+- Juguetes, dispositivos interactivos y proyectos de aficionado: el tamano reducido y la licencia Apache-2.0 permiten incorporarlo a hardware de bajo coste con dos voces diferenciadas.
+- Pruebas de integracion en navegador: uso de la demo web (ONNX Runtime Web + Pyodide) para validar pipelines TTS sin backend ni instalacion de dependencias nativas.
+- Generacion de audio para contenido corto: locuciones de frases, avisos o mensajes breves con control de velocidad y tono mediante los parametros de prosodia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas objetivas (MOS, WER, RTF) ni comparaciones cuantitativas con otros sistemas TTS.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo está disenado para ejecutarse en CPU.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en cualquier CPU moderna.
-- Cabe en GPU consumer: sí, por tamano (~21 MB en ONNX), aunque no es su objetivo.
-- Opciones de despliegue: ONNX Runtime (CPU), script CLI `speak.py`, uso programático en Python y demo web local con `http.server`.
-- Hilos de CPU configurables mediante `--threads` (valor por defecto: 4).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no aplica; el modelo esta disenado para ejecucion en CPU mediante ONNX Runtime.
+- GPU recomendadas: no requeridas. El modelo no documenta ruta GPU.
+- Compatibilidad con GPU de consumo: irrelevante para el caso de uso previsto; funciona en CPU de proposito general.
+- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider) como via principal; script CLI `speak.py`; demo web con ONNX Runtime Web y Pyodide; pesos PyTorch (`sobbie.pt`) para inferencia en PyTorch. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un TTS de este tipo).
+- Latencia y throughput estimados: no disponibles. La model card solo indica que "funciona rapido en CPU" sin cifras; el numero de hilos es configurable (`--threads`, por defecto 4).
+- Huella en disco: ~21 MB (`onnx/model.onnx`) o ~18 MB (`sobbie.pt`), mas el lexico del fonemizador y dependencias Python.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Idiomas | Licencia | Formato | Notas |
+| Modelo | Parametros | Idiomas | Voces | Hardware | Licencia | Contexto/formato |
 |---|---|---|---|---|---|---|
-| Sobbie (`PatnaikAshish/SobbieTTS`) | ~4,5 M | Texto fonemizado; división por puntuación | Inglés | Apache-2.0 | ONNX, PyTorch | TTS ultraligero para CPU, dos voces |
-| `tiny-voca` (`n4ze3m/tiny-voca`) | no disponible | no disponible | no disponible | Apache-2.0 | no disponible | Modelo base del que deriva Sobbie |
-| Alternativas TTS de mayor tamano (p. ej. Piper, Coqui) | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| SobbieTTS | ~4,5 M | Ingles | 2 (F, M) | CPU (ONNX) | Apache-2.0 | ONNX, PyTorch |
+| tiny-voca (modelo base) | No disponible | No disponible | No disponible | No disponible | Apache-2.0 | No disponible |
+| Piper TTS | No disponible en la informacion proporcionada | Multiples | Multiples | CPU | No disponible en la informacion proporcionada | ONNX |
+| Coqui TTS (familia) | Variable segun modelo | Multiples | Multiples | CPU/GPU | No disponible en la informacion proporcionada | PyTorch |
 
-No se dispone de datos de rendimiento comparativos entre Sobbie y otras alternativas en la información proporcionada.
+La informacion proporcionada solo permite confirmar la relacion directa con `tiny-voca` como modelo base. No se dispone de datos verificados de parametros, contexto ni rendimiento de las alternativas citadas, por lo que la comparativa cuantitativa se considera no disponible.
 
 ## Limitaciones y advertencias
 
-- Solo inglés; no soporta otros idiomas.
-- Modelo experimental creado "por diversión" segun el autor; no está pensado como solución de produccion critica.
-- Nombres extranjeros poco habituales, acrónimos raros y grafías complejas dependen del fonemizador `dizione` y pueden pronunciarse mal.
-- Los párrafos muy largos deben dividirse por puntuación; el script `speak.py` lo hace automáticamente, pero el uso programático directo requiere gestionarlo.
-- No se documentan sesgos concretos, pero al ser un fine-tune sobre un dataset expresivo en inglés, la cobertura de acentos y registros puede ser limitada.
-- Riesgo de alucinación acústica o artefactos en entradas atípicas no está cuantificado en la información disponible.
-- La licencia Apache-2.0 permite uso comercial, pero al derivar de `tiny-voca` conviene revisar las condiciones del modelo base y del fonemizador `dizione`.
-- El repositorio reporta 0 descargas y 0 likes, sin benchmarks ni validación externa; la madurez del ecosistema es mínima.
+- Solo soporta ingles; no hay cobertura multilingue.
+- Solo dos voces (`F` y `M`); no se documenta clonacion de voz ni voces adicionales.
+- Proyecto experimental y de caracter lúdico segun el autor ("fine-tuned... just for fun"); no esta pensado como solucion de produccion de alta calidad.
+- La pronunciacion de nombres extranjeros, acronimos raros y grafias complejas depende del fonemizador `dizione` y puede ser incorrecta.
+- Textos muy largos deben dividirse por signos de puntuacion; `speak.py` lo hace automaticamente, pero otras integraciones deben gestionarlo.
+- No se documentan sesgos especificos del dataset de entrenamiento ni tasas de alucinacion o artefactos de audio; al ser un fine-tune sobre habla expresiva, la prosodia puede resultar exagerada en contextos formales.
+- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene validar la calidad del audio en el dominio de aplicacion antes de desplegarlo.
+- Sin benchmarks publicados: no es posible comparar objetivamente su calidad (MOS, inteligibilidad) con alternativas.
+- El repositorio figura con 0,0 GB de tamano reportado en Hugging Face, lo que puede indicar metadatos incompletos; verificar la descarga real de los pesos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/PatnaikAshish/SobbieTTS
-- Modelo base `tiny-voca`: https://huggingface.co/n4ze3m/tiny-voca
-- Fonemizador `dizione`: https://github.com/n4ze3m/dizione
+- Modelo en Hugging Face: https://huggingface.co/PatnaikAshish/SobbieTTS
+- Modelo base tiny-voca: https://huggingface.co/n4ze3m/tiny-voca
+- Fonemizador dizione: https://github.com/n4ze3m/dizione
+- Video de demostracion: https://huggingface.co/PatnaikAshish/SobbieTTS/resolve/main/SobbieTTS.mp4

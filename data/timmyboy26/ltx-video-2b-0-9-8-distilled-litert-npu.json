@@ -5,7 +5,7 @@
   "author": "timmyboy26",
   "url": "https://huggingface.co/timmyboy26/LTX-Video-2B-0.9.8-distilled-LiteRT-NPU",
   "created_at": "2026-11-28T13:48:32.000Z",
-  "updated_at": "2026-12-01T14:08:20.000Z",
+  "updated_at": "2026-12-04T13:19:14.000Z",
   "license": "ltxv-open-weights",
   "license_family": "oss",
   "pipeline_tag": "text-to-video",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1372,
+  "downloads_30d": 1500,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

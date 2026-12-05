@@ -1,81 +1,91 @@
 # theatechcorporation/amaara-code-4b-v8-GGUF
 
 ## Resumen
-Amaara Code 4B v8 es un modelo de lenguaje de 4.326 millones de parámetros (aproximadamente 4,3B) especializado en tareas de agente de programación, desarrollado por The A Tech Corporation (theatechcorporation) y afinado a partir del modelo base Qwen/Qwen3.5-4B-Base. El modelo está diseñado para resolver flujos de trabajo de codificación autónoma: edición de código, ejecución de tests y autocorrección sobre trazas verificadas. Esta versión concreta del repositorio contiene únicamente los pesos cuantizados en formato GGUF Q8_0 (4,61 GB), pensados para su ejecución en llama.cpp.
 
-La propuesta diferencial del autor es que toda la línea Amaara Code comparte un único corpus canónico de conversaciones, de modo que los resultados entre distintos tamaños son comparables al atribuirse las diferencias al modelo y no a los datos. El corpus se filtra por la forma de la trayectoria (se conservan trazas verificadas de edición→test→éxito y de autocorrección, y se descartan las de edición y parada sin verificación), con ventaneo de las trazas largas alrededor de la cola de edición-verificación.
+Amaara Code 4B v8 es un modelo de lenguaje especializado en tareas de agente de programacion, desarrollado por The A Tech Corporation mediante fine-tuning de Qwen/Qwen3.5-4B-Base. Se distribuye en este repositorio exclusivamente en formato GGUF Q8_0 (4,61 GB) para su ejecucion en llama.cpp, y cuenta con 4.326.350.848 parametros totales segun los pesos safetensors del modelo base. El modelo forma parte de una linea completa (Amaara Code) en la que todos los tamanos se entrenan desde un unico corpus conversacional canonico, de modo que las diferencias de rendimiento entre tamanos son atribuibles al modelo y no a los datos.
 
-El modelo es relevante ahora por su enfoque en agentes de código verificables y por su licencia dual (A-TECH Model Licence más Apache-2.0 upstream). No obstante, el repositorio presenta cero descargas y cero likes, y la model card no publica cifras de rendimiento medibles en el propio repositorio, lo que limita la evaluación independiente.
+La propuesta del modelo es acotada y concreta: aprender trayectorias de edicion de codigo verificadas. El corpus de entrenamiento selecciona por forma de trayectoria (traza de edicion, ejecucion de tests y correccion), conservando solo aquellas con verificacion de exito y descartando las ediciones sin verificacion posterior. Esto lo orienta a flujos de tipo SWE-bench y a agentes CLI de programacion, no a generacion de texto general.
+
+Es relevante ahora por dos motivos: por un lado, es un ejemplo de modelo pequeno (4B) afinado especificamente para agentes de codigo, una categoria donde el ajuste de datos de trayectoria importa mas que el escalado bruto; por otro, el autor declara explicitamente que se trata de un lanzamiento experimental que no debe usarse en produccion. La licencia combina una licencia propia (A-TECH Model License) con la Apache-2.0 del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-4B-Base); detalles internos no disponibles |
-| Parametros totales | 4.326.350.848 (aproximadamente 4,3B) |
-| Parametros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q8_0 (única incluida en el repo); otras no disponibles |
-| Idiomas soportados | No disponible |
-| Licencia | a-tech-model-license-plus-upstream (A-TECH Model Licence en adición a Apache-2.0 upstream) |
-| Formato de pesos | GGUF (`acm-code-4b-v8-Q8_0.gguf`, 4,61 GB) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3.5-4B-Base); detalles internos no disponibles |
+| Parametros totales | 4.326.350.848 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q8_0 (unico publicado en este repo) |
+| Idiomas soportados | no disponible |
+| Licencia | a-tech-model-license-plus-upstream (A-TECH Model License + Apache-2.0 upstream) |
+| Formato de pesos | GGUF (archivo `acm-code-4b-v8-Q8_0.gguf`, 4,61 GB) |
 
 ## Arquitectura y entrenamiento
-El modelo es un ajuste fino (fine-tuning) sobre Qwen/Qwen3.5-4B-Base, por lo que hereda la arquitectura del transformer del modelo base; la model card no detalla capas, dimensiones de atención ni innovaciones arquitectónicas propias. La plantilla de chat utilizada es Qwen ChatML, lo que condiciona el formato de las conversaciones de entrenamiento y de inferencia.
 
-El entrenamiento se realizó sobre un único corpus canónico de conversaciones compartido por toda la línea Amaara Code. La selección de datos se hace por la forma de la trayectoria: se conservan trazas verificadas de edición→test→éxito y de autocorrección, y se descartan las de edición y parada sin verificación; las trazas largas se ventanean alrededor de la cola de edición-verificación en lugar de descartarse. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO.
+El modelo parte de Qwen/Qwen3.5-4B-Base, un transformer decoder-only de aproximadamente 4,3 mil millones de parametros. Sobre esa base se aplica un fine-tuning supervisado con el corpus conversacional canonico de la linea Amaara Code, usando la plantilla de chat Qwen ChatML. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO; esos datos no estan disponibles.
+
+La innovacion tecnica declarada esta en la curaduria de datos, no en la arquitectura. El corpus selecciona trayectorias por su forma: se conservan las trazas verificadas de tipo edicion, test y exito, asi como las trazas de autocorreccion, y se descartan las ediciones sin verificacion posterior. Las trazas largas no se eliminan, sino que se recortan en ventanas alrededor de la cola de edicion y verificacion. El autor afirma que todos los tamanos de la linea se renderizan desde un unico almacen canonico, de modo que los resultados entre tamanos son comparables. No se mencionan tecnicas de decodificacion especulativa, atencion lineal ni arquitecturas hibridas.
 
 ## Capacidades
-- Generación de texto y razonamiento orientado a tareas de programación.
-- Agente de codificación: edición de código, ejecución de tests y autocorrección sobre trazas verificadas.
-- Soporte de function calling / tool calling (etiqueta `function-calling` en el repositorio).
-- Razonamiento multi-paso para agentes (etiqueta `coding-agent`).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles en la información proporcionada.
+
+- Generacion de codigo orientada a tareas de edicion y correccion sobre repositorios existentes.
+- Razonamiento multi-paso en forma de trayectorias de agente: editar, ejecutar tests, interpretar el fallo y autocorregir.
+- Soporte declarado de function calling, segun las etiquetas de la model card.
+- Orientacion a agentes CLI de programacion (el autor evalua con su herramienta A-Coder-CLI).
+- Conversacion multi-turno segun la etiqueta `conversational`.
+- Capacidades multilingues: no disponibles.
+- Modo de razonamiento extendido, vision o audio: no disponibles.
 
 ## Casos de uso
-- Agente de corrección de bugs en CI: el modelo puede recibir una traza de fallo de tests, proponer una edición y verificar el resultado, encajando en pipelines que ejecutan tests automáticamente tras cada parche.
-- Automatización de tareas de refactorización con verificación: al haberse entrenado con trazas de edición→test→éxito, es adecuado para flujos donde cada cambio debe validarse contra una suite de pruebas.
-- Asistente de código en CLI: el repositorio del autor incluye A-Coder-CLI, por lo que su uso natural es como motor de un agente de línea de comandos que edita archivos y ejecuta comandos.
-- Integración en herramientas de desarrollo con tool calling: puede invocar funciones externas (ejecutar tests, leer archivos, consultar APIs) dentro de un bucle de agente.
-- Evaluación comparativa de tamaños: al compartir corpus canónico con el resto de la línea Amaara Code, sirve para comparar el comportamiento entre distintos tamaños de modelo con datos idénticos.
-- Despliegue local en entornos con recursos limitados: al ser un modelo de aproximadamente 4,3B en GGUF Q8_0 (4,61 GB), puede ejecutarse en llama.cpp en máquinas de gama consumer.
+
+- Agente de correccion de bugs en CI: el modelo puede recibir un fallo de test, proponer una edicion en el codigo y volver a ejecutar la suite, aprovechando que fue entrenado con trazas verificadas de edicion, test y exito.
+- Asistente de terminal para desarrolladores: integrado en una CLI, el modelo puede interpretar la salida de comandos y proponer la siguiente accion en un bucle de agente, que es exactamente el escenario con el que el autor lo evalua.
+- Refactorizacion guiada por tests: dado un repositorio con cobertura de tests, el modelo puede aplicar cambios incrementales y autocorregirse cuando la verificacion falla.
+- Generacion de parches en pipelines de revision: el modelo puede producir diffs acotados sobre un archivo concreto dentro de un flujo automatizado de pull requests, aunque solo en entornos de evaluacion dado su caracter experimental.
+- Prototipado local en equipos con hardware modesto: al publicarse en GGUF Q8_0 y pesar 4,61 GB, puede ejecutarse en estaciones de trabajo sin GPU de datacenter para experimentar con agentes de codigo.
+- Investigacion sobre curaduria de datos: util como referencia para estudiar como la seleccion de trayectorias verificadas afecta al comportamiento de un modelo de 4B en tareas de agente.
+- Evaluacion comparativa entre tamanos: al compartir corpus canonico con el resto de la linea Amaara Code, sirve para aislar el efecto del tamano del modelo en tareas de programacion.
 
 ## Benchmarks y rendimiento
-La model card indica que el modelo se evaluó con A-Coder-CLI contra una suite derivada de SWE-bench de 20 tareas, con 3 ejecuciones por tarea y puntuación mediante bootstrap agrupado sobre tareas, y remite al "Amaara training logbook" para los resultados medidos. No se incluyen cifras concretas en la información disponible.
 
-No se han publicado resultados de benchmarks en la información disponible.
+La model card indica que el modelo se evaluo con A-Coder-CLI sobre una suite de 20 tareas derivada de SWE-bench, con 3 ejecuciones por tarea y puntuacion mediante bootstrap agrupado por tareas. Sin embargo, no se incluyen los resultados numericos en la informacion disponible; el autor remite a su "training logbook" para las cifras medidas.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el archivo GGUF Q8_0 ocupa 4,61 GB; se requiere al menos esa cantidad de memoria más overhead de contexto (estimación no publicada por el autor).
-- GPU recomendadas: no disponible en la información proporcionada.
-- Cabe en GPU consumer: previsiblemente sí en GPUs con 8 GB o más de VRAM, dado el tamaño del archivo Q8_0 (estimación basada en el tamaño del archivo, no confirmada por el autor).
-- Opciones de despliegue: llama.cpp (indicado explícitamente en la model card); otras opciones (vLLM, Ollama, TGI) no disponibles.
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada para inferencia: el archivo Q8_0 ocupa 4,61 GB, por lo que se necesitan aproximadamente 5-6 GB de memoria para cargar los pesos, mas el espacio de contexto KV cache.
+- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM (RTX 3060 Ti, RTX 4060, RTX 4070) es suficiente para Q8_0; en A100 o H100 se puede ejecutar con holgura y mayor contexto.
+- Cabe en GPU de consumo: si, en tarjetas de 8 GB en adelante con la cuantizacion Q8_0 publicada.
+- Opciones de despliegue: llama.cpp es el runtime indicado por el autor; tambien es compatible con Ollama y otros frontends basados en llama.cpp. No se mencionan vLLM ni TGI para este formato.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-No se dispone de datos de rendimiento publicados para este modelo ni de comparaciones oficiales con alternativas. La comparación se limita a datos estructurales conocidos.
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Rendimiento |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Amaara Code 4B v8 | 4,3B | no disponible | A-TECH + Apache-2.0 | GGUF Q8_0 | no publicado en el repo |
-| Qwen/Qwen3.5-4B-Base | 4B (aprox.) | no disponible | según modelo base | safetensors (base) | no disponible |
-| Alternativas de código de ~4B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Amaara Code 4B v8 | 4,3 B | no disponible | Agente de codigo (fine-tuning de Qwen3.5-4B-Base) | A-TECH + Apache-2.0 | GGUF Q8_0 en HF |
+| Qwen3.5-4B-Base | ~4,3 B | no disponible | Modelo base generalista | Apache-2.0 | Pesos safetensors en HF |
+| Alternativas de 4B para codigo | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La informacion proporcionada no incluye datos de rendimiento de modelos comparables, por lo que no es posible establecer una comparacion cuantitativa. El unico contraste fiable es con su modelo base: Amaara Code 4B v8 anade fine-tuning sobre trayectorias verificadas de agente y se distribuye solo en GGUF Q8_0, mientras que el base se publica en safetensors y con licencia Apache-2.0 pura.
 
 ## Limitaciones y advertencias
-- No se han publicado cifras de benchmarks en el repositorio; la evaluación se remite a un logbook externo no incluido en la información disponible.
-- El repositorio presenta cero descargas y cero likes, lo que indica ausencia de validación por parte de la comunidad.
-- El modelo está especializado en agentes de código; su comportamiento en tareas generales de lenguaje no está documentado.
-- Idiomas soportados no disponibles; no se garantiza un rendimiento adecuado en castellano.
-- Longitud de contexto no disponible, lo que impide planificar su uso en conversaciones o repositorios largos.
-- Riesgo de alucinación inherente a los modelos de lenguaje; en tareas de código puede generar parches incorrectos que deben validarse con tests.
-- Licencia dual: la A-TECH Model Licence se aplica en adición a la Apache-2.0 upstream; la model card afirma que el umbral de ingresos no restringe los pesos, pero conviene revisar el texto completo de la licencia antes de uso comercial.
-- Solo se distribuyen pesos GGUF Q8_0; no hay versiones en otros formatos o cuantizaciones en este repositorio.
-- Sesgos conocidos: no disponibles en la información proporcionada.
+
+- Lanzamiento experimental: el autor indica explicitamente que no debe usarse en produccion hasta que se publiquen las versiones oficiales.
+- Sesgos conocidos: no documentados en la informacion disponible; al derivar de Qwen3.5-4B-Base hereda los sesgos de sus datos de preentrenamiento, que no se detallan.
+- Riesgo de alucinacion: no cuantificado; en tareas de agente de codigo el riesgo se manifiesta como ediciones plausibles pero incorrectas, mitigado en parte por el bucle de verificacion con tests.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan disponibles, lo que impide planificar su uso en repositorios grandes o en entornos no anglosajones.
+- Licencia: la A-TECH Model License se aplica de forma adicional a la Apache-2.0 upstream; el autor afirma que la concesion upstream fluye y que el umbral de ingresos no bloquea los pesos, pero conviene revisar el texto completo antes de cualquier uso comercial.
+- Unica cuantizacion publicada: solo Q8_0, lo que limita el despliegue en hardware con menos de 8 GB de VRAM.
+- Evaluacion limitada: la suite de evaluacion consta de 20 tareas con 3 ejecuciones, un tamano reducido que no permite extrapolar a rendimiento general en programacion.
+- Sin datos de benchmarks publicados en la informacion disponible, ni metricas de latencia o throughput.
 
 ## Enlaces
+
 - Repositorio Hugging Face: https://huggingface.co/theatechcorporation/amaara-code-4b-v8-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B-Base
 - Licencia A-TECH: https://github.com/hamishfromatech/a-tech-license/blob/main/A-TECH-MODEL-LICENSE.md
-- A-Coder-CLI: https://github.com/hamishfromatech/a-coder-cli
-- AI Owner's Club (Skool): https://www.skool.com/open-source-ai-builders-club/about
+- Herramienta de evaluacion A-Coder-CLI: https://github.com/hamishfromatech/a-coder-cli
+- Comunidad AI Owner's Club: https://www.skool.com/open-source-ai-builders-club/about

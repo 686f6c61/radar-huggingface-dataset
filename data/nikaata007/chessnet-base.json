@@ -5,7 +5,7 @@
   "author": "nikaata007",
   "url": "https://huggingface.co/nikaata007/chessnet-base",
   "created_at": "2026-11-29T17:18:37.000Z",
-  "updated_at": "2026-12-02T19:58:18.000Z",
+  "updated_at": "2026-12-04T17:25:10.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 56,
+  "downloads_30d": 65,
   "trending_score": 0,
   "parameters": 3531788,
   "parameters_human": "3.5M",

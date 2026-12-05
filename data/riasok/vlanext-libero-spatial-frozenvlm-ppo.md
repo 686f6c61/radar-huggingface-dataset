@@ -2,94 +2,95 @@
 
 ## Resumen
 
-VLANeXt LIBERO-Spatial PPO (frozen VLM) es un modelo de visión-lenguaje-acción (VLA) para robótica, publicado por el usuario Riasok, que constituye un ajuste fino mediante aprendizaje por refuerzo (PPO) del checkpoint SFT `Riasok/vlanext-libero-spatial-frozenvlm-sft`. El modelo resuelve el problema de generar secuencias de acciones motrices a partir de observaciones visuales e instrucciones en lenguaje natural en el benchmark de manipulación robótica LIBERO-Spatial, y es relevante porque demuestra que el ajuste con RL manteniendo congelado el backbone de visión-lenguaje puede mejorar la política de acción sin degradar los pesos del VLM.
+VLANeXt LIBERO-Spatial PPO es un modelo de visión-lenguaje-acción (VLA) para robótica manipulativa, desarrollado por el usuario Riasok. Se trata de un ajuste fino mediante aprendizaje por refuerzo (PPO) del checkpoint SFT `Riasok/vlanext-libero-spatial-frozenvlm-sft`, entrenado sobre el benchmark LIBERO-Spatial. El modelo parte de un backbone Qwen3-VL-2B que permanece congelado durante el RL; solo se actualizan la cabeza de acción DiT, el proyector de acciones y las meta queries, un total de 612,4 millones de parámetros entrenables.
 
-La arquitectura combina un backbone Qwen3-VL-2B, que permanece congelado durante todo el entrenamiento de RL, con una cabeza de acción basada en un transformer de difusión (DiT) que predice chunks de acciones. Solo se actualizan la cabeza DiT, el proyector de acciones y las meta queries, lo que suma 612,4 millones de parámetros entrenables, además de una cabeza de valor MLP independiente que actúa como crítico. El repositorio ocupa 7,3 GB y la licencia es Apache 2.0.
+La relevancia de este checkpoint radica en que demuestra que el RL con PPO sobre un VLM congelado puede mejorar de forma medible la tasa de éxito en tareas de manipulación espacial: pasa de 0,960 de `success_once` en el punto de partida SFT a 0,984 en el checkpoint recomendado (paso 60). El modelo se distribuye en formato PyTorch (`.pt`) con pesos del actor y una cabeza de valor separada para el crítico, bajo licencia Apache 2.0.
 
-El modelo se entrenó con RLinf sobre 4 GPUs H100 con FSDP, usando PPO actor-crítico con GAE y ruido Flow-SDE para la exploración. La tasa de éxito en los rollouts de entrenamiento alcanzó 0,959 en el paso 1, un pico cercano a 0,98 entre los pasos 41 y 61, y 0,951 en el paso 100. No hay evaluación held-out publicada todavía.
+La información disponible no especifica la longitud de contexto, los idiomas soportados ni los detalles del dataset de entrenamiento original; los datos se limitan a la configuración de RL y a los resultados de evaluación sobre LIBERO-Spatial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA con backbone Qwen3-VL-2B congelado + cabeza de acción DiT + proyector de acciones + meta queries; crítico MLP separado |
-| Parametros totales | no disponible (repo de 7,3 GB; 612,4 M entrenables en cabeza DiT, proyector y meta queries) |
+| Arquitectura | VLA: backbone Qwen3-VL-2B congelado + cabeza de acción DiT + proyector de acciones + meta queries; crítico MLP separado |
+| Parametros totales | no disponible (612,4 M entrenables en cabeza y proyector) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.pt` (PyTorch: `vlanext_libero_spatial_frozenvlm_ppo_step100.pt` con formato `{step, model_state_dict, config}`; `value_head_step100.pt`; `config.json`) |
+| Formato de pesos | PyTorch (`.pt`); `config.json` heredado del SFT |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el paradigma VLA: un backbone de visión-lenguaje Qwen3-VL-2B procesa las observaciones visuales y la instrucción en lenguaje natural, y una cabeza de acción basada en un transformer de difusión (DiT) genera chunks de acciones. Durante el RL el backbone permanece completamente congelado; los pesos se verificaron tensor a tensor contra el checkpoint SFT. Solo se entrenan la cabeza DiT, el proyector de acciones y las meta queries (612,4 M parámetros). Un MLP de valor independiente actúa como crítico en el esquema actor-crítico.
+El modelo es un VLA construido sobre Qwen3-VL-2B como backbone de visión-lenguaje, que permanece completamente congelado durante el ajuste por refuerzo (verificado tensor a tensor contra el checkpoint SFT). Sobre él se sitúan una cabeza de acción basada en Diffusion Transformer (DiT) que predice chunks de 8 acciones, un proyector de acciones y un conjunto de meta queries. El entrenamiento RL actualiza únicamente estos componentes (612,4 M parámetros). El crítico es un MLP de valor independiente.
 
-El entrenamiento de RL se realizó con RLinf usando PPO con GAE (γ 0,99, λ 0,95), clipping de 0,2 y recompensa y log-probabilidad a nivel de chunk. La exploración emplea ruido Flow-SDE con nivel 0,5, 5 pasos de denoising y un chunk de acción de 4 (la cabeza predice 8). Se ejecutaron 64 entornos con 8 épocas de rollout por paso y horizonte 240; la optimización usó lr de actor 5e-6, lr de valor 1e-4, batch global 2048, grad clip 1,0, 100 pasos y semilla 42, sobre 4× H100 con FSDP sin sharding.
+El ajuste se realizó con RLinf usando PPO actor-crítico con GAE (γ 0,99, λ 0,95), clipping 0,2 y recompensa y log-probabilidad a nivel de chunk. La exploración emplea ruido Flow-SDE (nivel 0,5) con 5 pasos de denoising y chunk de acción 4. Los rollouts usan 64 entornos × 8 épocas por paso con horizonte 240; la optimización usa lr de actor 5e-6, lr de valor 1e-4, batch global 2048, grad clip 1,0, 100 pasos y semilla 42. El entrenamiento se ejecutó en 4× H100 con FSDP sin sharding.
 
 ## Capacidades
 
-- Generación de acciones robóticas a partir de observaciones visuales e instrucciones en lenguaje natural (manipulación en LIBERO-Spatial).
-- Predicción de chunks de acciones mediante decodificación por difusión (la cabeza predice 8 acciones, se ejecuta un chunk de 4).
-- Procesamiento de visión y lenguaje a través del backbone Qwen3-VL-2B (congelado).
-- Política entrenada con RL (PPO) sobre un checkpoint SFT, orientada a maximizar la tasa de éxito en tareas espaciales.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales: no disponible (no se documentan modos thinking, audio ni visión más allá del uso del VLM como backbone).
+- Control robótico de manipulación a partir de observaciones visuales e instrucciones en lenguaje natural (tareas de LIBERO-Spatial).
+- Predicción de chunks de acciones (8 acciones por chunk en la cabeza; 4 usadas en evaluación).
+- Razonamiento visuoespacial para localizar y manipular objetos en escenas de escritorio.
+- Generación de acciones mediante muestreo ODE con 5 pasos de denoising.
+- Soporte de inferencia con crítico separado (no necesario para despliegue).
+- Capacidades de tool calling, agentes multi-paso, audio o thinking mode: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Manipulación robótica en entornos simulados LIBERO-Spatial: el modelo se usaría como política que recibe la imagen del entorno y la instrucción de la tarea y emite chunks de acciones de 4 pasos, adecuado porque está entrenado específicamente en ese benchmark.
-- Investigación en aprendizaje por refuerzo para VLA: sirve como referencia de ajuste PPO con backbone congelado, útil para reproducir el pipeline RLinf y comparar variantes de RL sobre el mismo SFT.
-- Evaluación de políticas con backbone congelado: permite estudiar cuánto rendimiento se gana entrenando solo la cabeza de acción, sin tocar el VLM, en escenarios de recursos limitados.
-- Punto de partida para nuevo ajuste fino: al mantener el mismo formato `{step, model_state_dict, config}` que el checkpoint SFT, es un reemplazo directo en pipelines existentes de entrenamiento o evaluación.
-- Baseline en comparativas de RL para robótica: útil para medir la brecha entre rollouts de entrenamiento y evaluación held-out en tareas espaciales.
-- Despliegue en simulación con ODE sampling: la evaluación prevista usa muestreo ODE, por lo que el modelo es adecuado para inferencia determinista en entornos simulados de investigación.
+- Manipulación robótica en entornos simulados tipo LIBERO: el modelo ejecuta tareas espaciales (apilar, colocar, reorganizar objetos) con una tasa de éxito de 0,984 en `success_once`, adecuado para validar políticas antes de transferir a hardware real.
+- Investigación en RL para VLA: sirve como referencia de que el PPO sobre un VLM congelado mejora el SFT, útil para reproducir experimentos con RLinf y comparar variantes de congelación.
+- Evaluación comparativa de checkpoints: los ficheros de paso 60 y paso 100 permiten analizar la degradación de `success_at_end` (0,958 frente a 0,832) y estudiar el sobreajuste en RL.
+- Generación de datos de demostración: la política entrenada puede generar rollouts exitosos en LIBERO-Spatial para aumentar datasets de imitación.
+- Base para ajuste en dominios cercanos: al mantener el backbone congelado, el coste de reentrenar la cabeza para nuevas tareas espaciales es reducido (612,4 M parámetros).
+- Despliegue en pipelines de simulación a gran escala: el muestreo ODE con 5 pasos y chunk de 4 permite throughput razonable en evaluación por lotes con 64 entornos en paralelo, como en el entrenamiento.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Success_once (rollout de entrenamiento, paso 1) | 0,959 |
-| Success_once (rollout de entrenamiento, pico pasos 41-61) | ~0,98 |
-| Success_once (rollout de entrenamiento, paso 100) | 0,951 |
-| Evaluación held-out (500 episodios, ODE sampling) | pendiente, no publicada |
+Evaluación retenida en LIBERO-Spatial: 500 episodios (10 tareas × 50 estados iniciales fijos ordenados), muestreo ODE, 5 pasos de denoising, chunk 4, horizonte 240, `ignore_terminations=True`.
 
-No se han publicado resultados de benchmarks comparativos (MMLU, HumanEval, GSM8K, etc.) en la información disponible; las métricas anteriores son tasas de éxito de rollouts de entrenamiento en LIBERO-Spatial.
+| Checkpoint | success_once | success_at_end |
+|---|---|---|
+| SFT step 1000 | 0,932 | 0,910 |
+| SFT step 2000 | 0,948 | 0,866 |
+| SFT step 3000 | 0,952 | 0,926 |
+| SFT final (5000, inicio RL) | 0,960 | 0,944 |
+| PPO step 60 (recomendado) | 0,984 | 0,958 |
+| PPO step 100 | 0,966 | 0,832 |
+
+En rollouts de entrenamiento, `success_once` fue 0,959 en el paso 1, con pico en torno a 0,98 en los pasos 41-61 y 0,951 en el paso 100.
 
 ## Requisitos de hardware
 
-- Entrenamiento realizado en 4× H100 con FSDP (sin sharding).
-- VRAM estimada para inferencia: no disponible (el repo pesa 7,3 GB; el backbone Qwen3-VL-2B y la cabeza DiT condicionan el consumo, pero no se documenta).
-- GPU recomendadas: no disponible; el único dato es el uso de H100 para el entrenamiento.
-- ¿Cabe en GPU de consumo? no disponible.
-- Opciones de despliegue: no disponible (no se documentan vLLM, llama.cpp, Ollama ni TGI; los pesos son `.pt` de PyTorch y el pipeline es RLinf).
+- Entrenamiento RL: 4× H100 con FSDP sin sharding (configuración reportada por el autor).
+- Inferencia: no se detalla VRAM; el repo pesa 22,0 GB, pero el backbone Qwen3-VL-2B congelado más la cabeza de 612,4 M sugiere que la inferencia puede caber en GPUs consumer de gama alta (p. ej. RTX 4090 de 24 GB) en precisión reducida, aunque no hay dato confirmado.
+- GPUs recomendadas: H100 o A100 para entrenamiento; consumer de gama alta para evaluación puntual.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el formato `.pt` requiere carga con PyTorch y el código de RLinf/VLANeXt.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento LIBERO-Spatial | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VLANeXt LIBERO-Spatial PPO (frozen VLM) | no disponible (612,4 M entrenables) | no disponible | success_once 0,951 en paso 100 (rollout de entrenamiento) | Apache 2.0 | Hugging Face |
-| Riasok/vlanext-libero-spatial-frozenvlm-sft | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face (checkpoint base) |
-| Otros modelos VLA comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| VLANeXt LIBERO-Spatial PPO (este) | 612,4 M entrenables + Qwen3-VL-2B congelado | no disponible | 0,984 success_once / 0,958 success_at_end | Apache 2.0 | Hugging Face |
+| VLANeXt LIBERO-Spatial SFT (base) | mismo backbone | no disponible | 0,960 / 0,944 | no disponible | Hugging Face |
+| Otros VLA de la familia LIBERO | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre modelos alternativos de la misma categoría en la documentación proporcionada.
+No se dispone de datos de benchmarks de modelos alternativos en la información proporcionada para una comparación cuantitativa adicional.
 
 ## Limitaciones y advertencias
 
-- La evaluación held-out (500 episodios, ODE sampling) está pendiente; las cifras de éxito proceden de rollouts de entrenamiento y pueden no generalizar.
-- El modelo está especializado en LIBERO-Spatial; su comportamiento fuera de ese benchmark o en robots reales no está documentado.
-- El backbone Qwen3-VL-2B está congelado, por lo que las capacidades de visión-lenguaje no se han adaptado durante el RL.
-- No se documentan sesgos conocidos ni riesgos de alucinación específicos; al ser un modelo de acción, el riesgo principal es la ejecución de políticas subóptimas en entornos distintos al de entrenamiento.
-- No se especifican idiomas soportados ni limitaciones de contexto.
-- La licencia Apache 2.0 permite uso comercial, pero no se documentan restricciones adicionales del autor ni de los datos de entrenamiento.
-- El checkpoint incluye una cabeza de valor (`value_head_step100.pt`) que no es necesaria para inferencia; usarla por error en producción no aporta nada.
-- No hay información sobre cuantización ni formatos de despliegue optimizados, lo que dificulta el despliegue fuera de PyTorch/RLinf.
+- El modelo está entrenado específicamente en LIBERO-Spatial; su generalización a otras suites (LIBERO-Object, LIBERO-Goal, LIBERO-Long) o a entornos reales no está documentada.
+- El checkpoint de paso 100 muestra un `success_at_end` de 0,832, muy inferior al de paso 60 (0,958), lo que indica degradación tras el pico; debe usarse el paso 60 en producción.
+- El backbone Qwen3-VL-2B está congelado: el modelo no adquiere nuevas capacidades lingüísticas o visuales con el RL, solo ajusta la política de acción.
+- Riesgo de sobreajuste a los 50 estados iniciales fijos de evaluación; los resultados pueden no reflejar robustez ante variaciones de escena.
+- No se documentan sesgos, idiomas soportados ni comportamiento fuera de distribución.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-VL-2B puede tener sus propias condiciones que deben verificarse por separado.
+- El crítico (`value_head`) no es necesario para inferencia; su omisión debe gestionarse correctamente en el código de carga.
+- Formato `.pt` propietario del proyecto: requiere el código de VLANeXt/RLinf, no es directamente compatible con runtimes estándar de inferencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Riasok/vlanext-libero-spatial-frozenvlm-ppo
-- Checkpoint base SFT: https://huggingface.co/Riasok/vlanext-libero-spatial-frozenvlm-sft
-- RLinf (framework de RL usado): https://github.com/RLinf/RLinf
+- Modelo base SFT: https://huggingface.co/Riasok/vlanext-libero-spatial-frozenvlm-sft
+- Repositorio RLinf: https://github.com/RLinf/RLinf

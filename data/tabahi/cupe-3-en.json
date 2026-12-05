@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 137,
+  "downloads_30d": 133,
   "trending_score": 0,
   "parameters": 13544596,
   "parameters_human": "13.5M",
@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Human Body Explorer - Interactive Anatomy Learning",
-      "url": "https://www.humanbodyexplorer.com/",
-      "snippet": "Discover the human body in an interactive way. 2700 body parts across anatomy, systems, pathogens and pharmacology, 300+ …"
-    },
-    {
-      "title": "www.bodyexplorer.com",
-      "url": "http://www.bodyexplorer.com/",
-      "snippet": ""
-    },
-    {
-      "title": "Body Explorer — Sean White Consulting",
-      "url": "https://seanwhiteconsulting.com/body-explorer.html",
-      "snippet": "Explore the human body one system at a time, in interactive 3D you can rotate, peel back and quiz yourself on. Body Explorer lets …"
-    },
-    {
-      "title": "Human Anatomy Explorer | Detailed 3D anatomical illustrations",
-      "url": "https://www.innerbody.com/htm/body.html",
-      "snippet": "There are 12 major anatomy systems: Skeletal, Muscular, Cardiovascular, Digestive, Endocrine, Nervous, Respiratory, …"
-    },
-    {
-      "title": "Full Body Explorer · Human Anatomy Atlas",
-      "url": "https://anatomy-beryl.vercel.app/anatomy",
-      "snippet": "Rotate, layer and dissect a full human body in 3D. Select individual bones, muscles, nerves, vessels and organs to read their anatomy."
-    }
-  ]
+  "sources": []
 }

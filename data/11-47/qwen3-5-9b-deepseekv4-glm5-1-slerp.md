@@ -2,100 +2,96 @@
 
 ## Resumen
 
-El modelo `11-47/Qwen3.5-9B-DeepSeekV4-GLM5.1-SLERP` es un modelo de lenguaje de 9.409.813.744 parámetros (aproximadamente 9,4 mil millones) creado por el usuario 11-47 mediante la fusión de dos modelos preentrenados con la técnica SLERP (Spherical Linear Interpolation) a través de la herramienta mergekit. Se trata, por tanto, de un merge y no de un entrenamiento desde cero: combina los pesos de `xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic` y `Jackrong/Qwen3.5-9B-GLM5.1-Distill-v1`, ambos derivados de la familia Qwen3.5 de 9B.
+Qwen3.5-9B-DeepSeekV4-GLM5.1-SLERP es un modelo de lenguaje de 9.409.813.744 parámetros publicado por el usuario 11-47 en Hugging Face. No se trata de un entrenamiento desde cero, sino de una fusión (merge) de dos modelos derivados de la familia Qwen3.5, generada con la herramienta mergekit mediante el método SLERP con un parámetro t de 0,5. Los dos modelos de origen son xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic y Jackrong/Qwen3.5-9B-GLM5.1-Distill-v1, ambos a su vez destilaciones o variantes ajustadas sobre una base Qwen3.5 de 9B.
 
-La relevancia del modelo reside en su carácter experimental: busca aunar en un único checkpoint las capacidades de razonamiento tipo DeepSeek (destilado) con las de la destilación de GLM-5.1, manteniendo además el carácter "uncensored/abliterated" del modelo base. Está etiquetado para generación de texto, razonamiento con cadena de pensamiento larga (long-CoT), matemáticas, STEM, uso de herramientas y function calling, además de generación multimodal image-text-to-text según la metadata de Hugging Face.
+El objetivo declarado por los tags de la model card es combinar las capacidades de razonamiento destilado de DeepSeek-V4 y de GLM-5.1 sobre una misma arquitectura Qwen3.5, manteniendo además el carácter "uncensored" o "abliterated" que aporta uno de los progenitores. El resultado es un modelo orientado a generación de texto, razonamiento de cadena larga (long-CoT), matemáticas, STEM, uso de herramientas y function calling, con soporte multimodal de entrada imagen-texto según el tag image-text-to-text.
 
-El contexto de publicación es el de un modelo de investigación con cero descargas y cero "likes" en el momento de la ficha, sin model card técnica detallada más allá de la configuración YAML del merge. No se dispone de información sobre licencia, idiomas más allá del inglés declarado, ni resultados de benchmarks. Es, en la práctica, un artefacto de experimentación para inferencia local.
+Es relevante en el ecosistema de modelos abiertos porque demuestra la práctica habitual de fusionar destilaciones de modelos propietarios grandes sobre arquitecturas abiertas pequeñas, y porque su licencia Apache 2.0 permite uso comercial. Sin embargo, la información publicada es muy escasa: la model card se limita a la plantilla automática de mergekit, sin datos de entrenamiento, benchmarks ni evaluación de la fusión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only de la familia Qwen3.5 (según tag `qwen3_5`); detalles internos no disponibles |
-| Parametros totales | 9.409.813.744 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la información proporcionada (el repo contiene safetensors en bfloat16; el tag `quantized` sugiere disponibilidad de variantes, sin detalle) |
-| Idiomas soportados | en (inglés declarado; los tags mencionan `multilingual` sin lista concreta) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (bfloat16) |
-| Metodo de creacion | Merge SLERP con mergekit, t=0.5, salida en bfloat16 |
-| Modelos fusionados | `xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic` y `Jackrong/Qwen3.5-9B-GLM5.1-Distill-v1` |
+| Arquitectura | Transformer (familia Qwen3.5, tag qwen3_5); detalles internos no disponibles |
+| Parametros totales | 9.409.813.744 (9,41 B) |
+| Parametros activos | No aplica (no se declara arquitectura MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en la model card; el repo incluye safetensors en bfloat16. El tag "quantized" sugiere disponibilidad de cuantizaciones, pero no se detallan formatos |
+| Idiomas soportados | Inglés (campo language: en). El tag "multilingual" aparece, pero no se enumeran idiomas |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería transformers); repo de 18,8 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es el resultado de una interpolación esférica (SLERP) entre dos checkpoints de 9B derivados de Qwen3.5. La configuración publicada especifica `merge_method: slerp`, `base_model: xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic`, dos modelos de entrada y un parámetro `t: 0.5`, lo que implica una ponderación equilibrada entre ambos. El dtype de entrada y salida es `bfloat16`. No se ha realizado entrenamiento adicional tras el merge: no hay datos de tokens de entrenamiento, composición de dataset ni fases de RLHF/DPO propias de este checkpoint.
+El modelo es una fusión SLERP (spherical linear interpolation) entre dos checkpoints de 9B de la familia Qwen3.5. Según la configuración YAML publicada, se toma xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic como modelo base y se interpola con Jackrong/Qwen3.5-9B-GLM5.1-Distill-v1 con t = 0,5, en bfloat16 tanto en entrada como en salida. SLERP interpola los pesos capa por capa siguiendo una trayectoria esférica, lo que suele preservar mejor la coherencia que una media lineal simple cuando los checkpoints parten de una base común.
 
-Los modelos de origen, según sus tags y datasets asociados, parecen haber sido construidos mediante destilación de razonamiento: `Jackrong/DeepSeek-V4-Distill-8000x`, `Jackrong/Qwen3.5-reasoning-700x`, `Jackrong/GLM-5.1-Reasoning-1M-Cleaned` y `Kassadin88/GLM-5.1-1000000x`. Los tags mencionan SFT, RL, GSPO, MTP, LoRA y Unsloth, además de "heretic", "uncensored", "decensored" y "abliterated", lo que indica que al menos uno de los progenitores ha sido sometido a técnicas de eliminación de rechazos (abliteration). La innovación técnica del checkpoint es, por tanto, la propia fusión de capacidades de razonamiento de dos linajes distintos, no una arquitectura nueva.
+No hay información sobre el entrenamiento original de los progenitores más allá de lo que indican sus nombres y tags: DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic sugiere una destilación de DeepSeek-V4 con técnicas de abliteration o decensoring (tags heretic, uncensored, abliterated); Qwen3.5-9B-GLM5.1-Distill-v1 sugiere una destilación de GLM-5.1 con SFT, RL (GSPO), LoRA y Unsloth, y posiblemente MTP (multi-token prediction) y long-CoT. Los datasets citados en los tags (Jackrong/DeepSeek-V4-Distill-8000x, Jackrong/Qwen3.5-reasoning-700x, Jackrong/GLM-5.1-Reasoning-1M-Cleaned, Kassadin88/GLM-5.1-1000000x) corresponden a los progenitores, no a un entrenamiento propio de esta fusión. No se dispone de número de tokens, composición del dataset ni detalles de RLHF/DPO para este merge.
 
 ## Capacidades
 
 - Generación de texto conversacional e instruccional en inglés.
-- Razonamiento con cadena de pensamiento larga (long-CoT) y modos de "thinking" heredados de los modelos destilados.
-- Razonamiento matemático y tareas STEM, según los datasets de destilación asociados.
-- Generación de código, con tag explícito `coding`.
-- Uso de herramientas y function calling (tags `tool-use`, `function-calling`).
-- Capacidad multimodal declarada en la metadata de Hugging Face (`image-text-to-text`), aunque la model card no la detalla.
-- Comportamiento "uncensored/abliterated": menor tendencia a rechazar peticiones, por diseño del modelo base.
-- Multilingüismo declarado en tags, aunque el único idioma listado oficialmente es el inglés.
-- Compatibilidad con endpoints de Hugging Face (`endpoints_compatible`) y con text-generation-inference.
+- Razonamiento de cadena larga (long-CoT) y chain-of-thought, heredado de las destilaciones de DeepSeek-V4 y GLM-5.1.
+- Razonamiento matemático y resolución de problemas STEM (tags math, stem).
+- Generación y asistencia de código (tag coding).
+- Uso de herramientas y function calling (tags tool-use, function-calling).
+- Capacidad multimodal de entrada imagen-texto según el pipeline image-text-to-text y el tag correspondiente; no se detalla el codificador visual ni la resolución soportada.
+- Modo "uncensored"/"abliterated": el modelo está deliberadamente desprovisto de parte de los filtros de rechazo de los modelos alineados originales.
+- Multilingüismo declarado por tag, aunque el campo language solo lista inglés.
+- No se documenta soporte de audio ni de thinking mode explícito más allá del razonamiento de cadena larga.
 
 ## Casos de uso
 
-- Experimentación en investigación sobre merges de modelos: permite estudiar cómo se combinan las capacidades de razonamiento de dos destilaciones distintas (DeepSeek y GLM) en un único checkpoint de 9B, comparando su comportamiento frente a cada progenitor por separado.
-- Inferencia local en estaciones de trabajo: con 9,4B parámetros en bfloat16 (unos 18,8 GB de repo), puede ejecutarse en GPUs de consumo alto o en cuantizaciones de 4-8 bits para prototipado de asistentes conversacionales.
-- Generación de código asistida en entornos controlados: sus tags de coding y function calling permiten integrarlo en pipelines de autocompletado o generación de scripts, siempre con revisión humana dada la ausencia de benchmarks.
-- Razonamiento matemático y STEM para tareas de apoyo: resolución de problemas paso a paso con cadena de pensamiento, útil en cuadernos de experimentación o herramientas educativas internas.
-- Investigación sobre alineación y seguridad: al ser un modelo abliterated, sirve como caso de estudio para evaluar la eficacia de las técnicas de eliminación de rechazos y sus riesgos asociados.
-- Prototipado de agentes con tool calling: su soporte de function calling permite construir demostraciones de agentes multi-paso en entornos de laboratorio, sin garantías de robustez en producción.
-- Evaluación comparativa de destilaciones: útil como punto intermedio en estudios que comparen checkpoints destilados de DeepSeek-V4 y GLM-5.1 sobre la misma base Qwen3.5.
+- Asistente de razonamiento matemático y STEM: el modelo puede resolver problemas paso a paso aprovechando el long-CoT destilado de DeepSeek-V4 y GLM-5.1, útil en entornos educativos o de investigación donde se necesita ver el razonamiento intermedio.
+- Generación de código en pipelines locales: con function calling y tool use, puede integrarse en flujos de autocompletado, revisión o generación de tests dentro de un IDE o CI/CD, siempre con validación humana.
+- Agente multi-paso con herramientas: su soporte de tool calling permite construir agentes que consulten APIs, ejecuten cálculos o recuperen información en varias iteraciones.
+- Experimentación en investigación sobre fusiones de modelos: sirve como caso de estudio de mergekit y SLERP para estudiar cómo se combinan capacidades de dos destilaciones sobre una misma base.
+- Despliegue local en hardware de consumo: con 9,4 B de parámetros, es candidato a ejecutarse cuantizado en GPUs consumer, útil para prototipos y demos sin depender de la nube.
+- Análisis de imágenes con texto asociado: el pipeline image-text-to-text permite tareas de descripción o pregunta-respuesta sobre imágenes, aunque sin documentación específica de rendimiento.
+- Generación de contenido sin filtros de rechazo: para casos donde el modelo alineado bloquea respuestas legítimas (por ejemplo, ficción o temas sensibles), el carácter abliterated puede ser útil, con las advertencias de seguridad correspondientes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16: aproximadamente 18,8 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, se recomienda al menos 24 GB para contexto corto.
-- VRAM estimada en cuantización de 8 bits: en torno a 10-11 GB; en 4 bits, alrededor de 5-6 GB (estimaciones teóricas a partir del número de parámetros, no verificadas para este checkpoint).
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bfloat16; RTX 3090/4090 o GPUs de 16 GB en cuantizaciones de 8/4 bits.
-- Cabe en GPU de consumo: sí, en RTX 4090 en bfloat16 con contexto moderado, y en GPUs de 16 GB con cuantización.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`), y previsiblemente llama.cpp/Ollama/vLLM mediante conversión a GGUF, aunque no se confirma en la información disponible.
+- VRAM estimada para inferencia: en bfloat16, los 9,41 B de parámetros ocupan aproximadamente 18,8 GB, por lo que se necesitan unos 20 GB de VRAM solo para pesos, más overhead de contexto. En cuantización de 8 bits, en torno a 10-11 GB; en 4 bits, en torno a 5-6 GB (estimaciones a partir del tamaño, no verificadas por el autor).
+- GPU recomendadas: para bfloat16 completo, A100 40 GB, H100 o RTX 4090 24 GB (ajustado). Para cuantizaciones de 4-8 bits, RTX 3090, RTX 4090, RTX 4080 o GPUs con 12-16 GB.
+- Cabe en GPU consumer: sí, en cuantizaciones de 4-8 bits en tarjetas de 8-16 GB; en bfloat16 requiere 24 GB o más.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag), y por el tag local-inference y el formato safetensors, también llama.cpp/Ollama mediante conversión a GGUF y vLLM. No se documentan configuraciones oficiales.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| 11-47/Qwen3.5-9B-DeepSeekV4-GLM5.1-SLERP | 9,4B | no disponible | no disponible | Merge SLERP experimental, uncensored, sin benchmarks |
-| xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic | ~9B (base del merge) | no disponible | no disponible | Progenitor; orientado a razonamiento DeepSeek y abliterated |
-| Jackrong/Qwen3.5-9B-GLM5.1-Distill-v1 | ~9B (base del merge) | no disponible | no disponible | Progenitor; destilación de razonamiento GLM-5.1 |
-| Qwen3.5-9B (modelo base de la familia) | ~9B | no disponible en esta ficha | no disponible | Referencia arquitectónica de la que derivan los tres anteriores |
+| Qwen3.5-9B-DeepSeekV4-GLM5.1-SLERP | 9,41 B | No disponible | Apache 2.0 | Fusión SLERP de dos destilaciones Qwen3.5; sin benchmarks |
+| xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic | ~9 B (base) | No disponible | No disponible | Progenitor; destilación de DeepSeek-V4 con abliteration |
+| Jackrong/Qwen3.5-9B-GLM5.1-Distill-v1 | ~9 B (base) | No disponible | No disponible | Progenitor; destilación de GLM-5.1 con SFT/RL |
+| Qwen3.5-9B (base de la familia) | ~9 B | No disponible | No disponible | Modelo original sobre el que se construyen las variantes |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de benchmarks que permitan comparar rendimiento entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental sin benchmarks publicados: no hay evidencia empírica de su calidad en MMLU, HumanEval, GSM8K ni otras pruebas estándar.
-- Sin licencia declarada: no se puede asumir uso comercial permitido; es necesario contactar con el autor o revisar las licencias de los modelos de origen.
-- Modelo "uncensored/abliterated": presenta menor tendencia a rechazar peticiones dañinas, lo que supone un riesgo de seguridad relevante y lo desaconseja para aplicaciones de cara al público sin filtros adicionales.
-- Riesgo de alucinación: inherente a los modelos de 9B y agravado por la ausencia de evaluación; no apto para producción sin validación.
-- Idioma declarado únicamente inglés: el rendimiento en castellano u otros idiomas no está garantizado pese al tag `multilingual`.
-- Longitud de contexto no documentada: no se puede planificar su uso en tareas de contexto largo con garantías.
-- Al ser un merge SLERP, puede heredar inconsistencias de los dos progenitores, como degradación en tareas específicas o comportamientos contradictorios.
-- Cero descargas y cero interacciones en Hugging Face: sin validación por parte de la comunidad.
-- El tag `image-text-to-text` sugiere capacidades multimodales, pero la model card no las describe ni aporta ejemplos; no debe asumirse su funcionamiento.
+- Modelo experimental: la model card es la plantilla automática de mergekit, sin evaluación ni documentación de calidad.
+- Riesgo de alucinación: al ser una fusión de destilaciones, puede heredar y amplificar errores de los progenitores; no hay evaluación que lo cuantifique.
+- Sesgos: el carácter "uncensored"/"abliterated" implica que se han eliminado filtros de seguridad, lo que aumenta el riesgo de generar contenido dañino, ofensivo o inexacto. No se documentan sesgos específicos.
+- Idioma: el campo language solo declara inglés; el tag multilingual no está respaldado por una lista de idiomas, por lo que el rendimiento en castellano es incierto.
+- Contexto: no se publica la longitud de contexto, dato crítico para aplicaciones de documentos largos o agentes.
+- Licencia: Apache 2.0 permite uso comercial, pero las licencias de los modelos de origen y de los datos de destilación podrían imponer condiciones adicionales que no se detallan; conviene verificar los progenitores antes de un uso comercial.
+- Capacidad multimodal declarada solo por tag, sin documentación del codificador visual ni de resolución o formatos de imagen soportados.
+- Sin garantías de producción: no hay información sobre estabilidad, latencia ni comportamiento en despliegues a gran escala.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/11-47/Qwen3.5-9B-DeepSeekV4-GLM5.1-SLERP
 - Modelo base 1: https://huggingface.co/xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic
 - Modelo base 2: https://huggingface.co/Jackrong/Qwen3.5-9B-GLM5.1-Distill-v1
-- Dataset asociado: https://huggingface.co/datasets/Jackrong/DeepSeek-V4-Distill-8000x
-- Dataset asociado: https://huggingface.co/datasets/Jackrong/Qwen3.5-reasoning-700x
-- Dataset asociado: https://huggingface.co/datasets/Jackrong/GLM-5.1-Reasoning-1M-Cleaned
-- Dataset asociado: https://huggingface.co/datasets/Kassadin88/GLM-5.1-1000000x
-- Herramienta de merge: https://github.com/cg123/mergekit
+- Herramienta de fusión mergekit: https://github.com/cg123/mergekit
 - Referencia SLERP: https://en.wikipedia.org/wiki/Slerp
-- Paper referenciado en tags: arxiv:2604.06628 (no verificado en la información disponible)
+- Dataset citado: https://huggingface.co/datasets/Jackrong/DeepSeek-V4-Distill-8000x
+- Dataset citado: https://huggingface.co/datasets/Jackrong/Qwen3.5-reasoning-700x
+- Dataset citado: https://huggingface.co/datasets/Jackrong/GLM-5.1-Reasoning-1M-Cleaned
+- Dataset citado: https://huggingface.co/datasets/Kassadin88/GLM-5.1-1000000x
+- Paper referenciado en tags (arxiv:2604.06628): no disponible en la información proporcionada

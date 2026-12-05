@@ -2,95 +2,96 @@
 
 ## Resumen
 
-Eris A0 Base es un modelo de lenguaje de 338 millones de parámetros desarrollado por Kristalsoft (Eren Koçakgöl) y entrenado desde cero sobre 9.630 millones de tokens. Se trata de un transformer decoder-only con tokenizador propio (BPE byte-level de 65.536 entradas) y una arquitectura diseñada específicamente para turco e inglés, con atención híbrida local/global y Grouped-Query Attention. Su publicación es relevante porque los modelos pequeños entrenados desde cero para turco siguen siendo escasos: la mayoría de alternativas en ese rango de tamaño son modelos multilingües genéricos o adaptaciones de modelos ingleses.
+Eris A0 Base es un modelo de lenguaje de 338 millones de parametros entrenado desde cero por Kristalsoft (Eren Koçakgöl), un desarrollador independiente turco. Se trata de un transformer decoder-only con tokenizer propio de 65.536 entradas, disenado especificamente para turco e ingles, aunque tambien incorpora codigo y matematicas en su mezcla de entrenamiento. El modelo se entreno sobre 9.630 millones de tokens durante 18.360 pasos en una unica TPU de Google Cloud, lo que lo convierte en un ejemplo de preentrenamiento de bajo presupuesto con arquitectura moderna.
 
-El modelo se distribuye como base preentrenada, no ajustada a instrucciones: su función es continuar texto y servir como punto de partida para fine-tuning. La ventana de contexto es de 4.096 tokens y los pesos están en bfloat16 y safetensors, con licencia Apache-2.0 tanto para los pesos como para el código del modelo.
+La relevancia de este modelo radica en su enfoque: es un modelo base (no ajustado por instrucciones) pensado como punto de partida para fine-tuning en tareas especificas en turco, como clasificacion, extraccion o normalizacion de texto. Su tokenizer esta optimizado para la morfologia aglutinante del turco, con una fertilidad de aproximadamente 1,53 tokens por palabra turca frente a 1,29 por palabra inglesa, y preserva los sufijos tras apostrofo ("İstanbul'da" se tokeniza como "İstanbul" + "'da"), algo que los tokenizers disenados para ingles suelen romper.
 
-Con 338 millones de parámetros y un coste de cómputo estimado de 2×10^19 FLOPs, el entrenamiento se realizó en una única TPU de Google Cloud (Colab TPU v6e-1, parcialmente v5e-1), lo que lo convierte en un caso interesante de entrenamiento de un modelo desde cero con recursos muy limitados. El autor publica además una variante Instruct para uso conversacional.
+Con 4.096 tokens de contexto, atencion hibrida (ventana local deslizante de 1.024 tokens en 3 de cada 4 capas) y licencia Apache-2.0, Eris A0 Base se posiciona como una alternativa ligera y permisiva para experimentacion e investigacion en lenguas de recursos medios, aunque su tamano limita seriamente sus capacidades de razonamiento y conocimiento factual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, pre-norm, entrenado desde cero |
-| Parametros totales | 338.087.936 (271,0M cuerpo del transformer + 67,1M embedding atado) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only con atencion hibrida (local deslizante + global) |
+| Parametros totales | 338.087.936 (271,0M cuerpo transformer + 67,1M embedding atado) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 4.096 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | Turco, ingles (ademas de codigo y matematicas en el corpus) |
+| Tipos de cuantizacion | No disponible (pesos publicados en bfloat16; no se documentan versiones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Turco, ingles (mas codigo y matematicas) |
 | Licencia | Apache-2.0 (pesos y codigo del modelo) |
 | Formato de pesos | safetensors (bfloat16) |
 
-Otros datos tecnicos: vocabulario de 65.536 entradas (BPE byte-level, tokenizador propio), 24 capas, hidden size 1024, feed-forward SwiGLU de 2816, RMSNorm, 16 cabezas de query y 4 de key/value con dimension de cabeza 64, RoPE con base 10.000 en capas locales y 1.000.000 en globales, embeddings de entrada/salida atados y soft-capping de logits con tanh a 30.
-
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 24 capas con pre-norm y RMSNorm. La innovación principal está en la atención: usa Grouped-Query Attention (16 cabezas de query, 4 de key/value) y atención híbrida, donde 3 de cada 4 capas emplean una ventana local deslizante de 1.024 tokens y cada cuarta capa es global. Añade QK-norm y una compuerta sigmoide por cabeza en la salida de atención. El tokenizador es un BPE byte-level propio de 65.536 entradas, con dígitos separados uno a uno, normalización NFC y sin reglas de contracciones inglesas, de modo que los sufijos turcos tras apóstrofo se mantienen intactos. La fertilidad medida es de aproximadamente 1,53 tokens por palabra turca y 1,29 por palabra inglesa.
+El modelo sigue una arquitectura transformer decoder-only con 24 capas pre-norm, tamano oculto de 1.024 y feed-forward SwiGLU con dimension intermedia de 2.816, normalizado con RMSNorm. La atencion usa grouped-query attention con 16 cabezas de consulta y 4 cabezas clave/valor de dimension 64. La innovacion principal es la atencion hibrida: 3 de cada 4 capas emplean una ventana local deslizante de 1.024 tokens y cada cuarta capa es global, lo que reduce el coste computacional en secuencias largas. Incorpora QK-norm, una puerta de salida sigmoide por cabeza de atencion, RoPE con base 10.000 en capas locales y 1.000.000 en globales, embeddings de entrada/salida atados y soft-capping de logits con tanh a 30.
 
-El entrenamiento cubrió 9.630 millones de tokens (18.360 pasos de 524.288 tokens), con secuencias de 4.096 tokens, batch de 128 secuencias, precisión bfloat16 y un schedule warmup-stable-decay. La ejecución se detuvo al 96 % de los 19.074 pasos previstos, ya en fase de decay. La mezcla de datos fue: 45 % fineweb-edu (muestra 10BT), 35 % FineWeb2-HQ turco (`tur_Latn`), 13 % github-code-clean (solo ficheros MIT y Apache-2.0) y 7 % finemath-4plus. Los documentos se empaquetaron con separador `<|endoftext|>` y la atención no cruzaba fronteras de documento durante el entrenamiento. No se documenta RLHF ni DPO: es un modelo puramente preentrenado.
+El preentrenamiento consumio 9.630 millones de tokens (18.360 pasos de 524.288 tokens) con secuencias de 4.096 tokens, batch de 128 secuencias, precision bfloat16 y un schedule warmup-stable-decay interrumpido al 96% de los 19.074 pasos planificados, durante la fase de decaimiento. Se ejecuto en una unica TPU de Google Cloud (Colab TPU v6e-1, parcialmente v5e-1) con un coste estimado de 2 x 10^19 FLOPs. La mezcla de datos fue: 35% FineWeb2-HQ turco (`tur_Latn`), 45% fineweb-edu (muestra 10BT), 13% codeparrot/github-code-clean (solo ficheros MIT y Apache-2.0) y 7% finemath-4plus. Los documentos se empaquetaron en secuencias de 4.096 tokens separadas por `<|endoftext|>` y la atencion no cruzaba fronteras de documento durante el entrenamiento. El tokenizer es un BPE a nivel de byte con 65.536 entradas, normalizacion NFC y division digito a digito; deliberadamente omite las reglas de contracciones inglesas para preservar los sufijos turcos tras apostrofo.
 
 ## Capacidades
 
-- Generación y continuación de texto en turco e inglés, sin ajuste a instrucciones.
-- Modelado de lenguaje base: útil para perplejidad, scoring y tareas de clasificación o extracción tras fine-tuning.
-- Cobertura de código (13 % del corpus, lenguajes presentes en github-code-clean con licencias permisivas).
-- Cobertura de matemáticas básicas (7 % de finemath-4plus), aunque el autor advierte que el rendimiento aritmético es débil a este tamaño.
-- Tokenización específica para turco que preserva sufijos tras apóstrofo, lo que favorece tareas de normalización y análisis morfológico.
-- No soporta tool calling ni function calling de forma nativa.
-- No soporta agentes ni razonamiento multi-paso de forma fiable (modelo base sin entrenamiento de instrucciones).
-- No dispone de modo thinking, visión ni audio.
+- Generacion de texto por continuacion: el modelo es un continuador de texto puro, no sigue instrucciones.
+- Modelado de lenguaje en turco e ingles con tokenizer optimizado para morfologia turca.
+- Generacion de codigo basica, limitada por el 13% de datos de GitHub en el entrenamiento.
+- Razonamiento matematico basico, con 7% de datos de finemath-4plus.
+- Soporte de tool calling / function calling: no disponible (modelo base sin ajuste por instrucciones).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas a turco e ingles; no se documentan otros idiomas.
+- Capacidad especial: no dispone de modo thinking, vision ni audio.
+- Punto de partida para fine-tuning supervisado en tareas downstream (clasificacion, extraccion, normalizacion).
 
 ## Casos de uso
 
-- Fine-tuning para clasificación de texto en turco: el modelo base puede adaptarse con una cabeza de clasificación sobre el hidden state para tareas como detección de spam, categorización de noticias o análisis de sentimiento, aprovechando su tokenizador orientado al turco.
-- Extracción de entidades y normalización de texto: su tokenización que preserva sufijos turcos tras apóstrofo facilita tareas de NER y normalización de fechas, nombres o direcciones mediante fine-tuning supervisado.
-- Modelo de lenguaje para scoring y perplejidad: útil como componente de evaluación o reranking en pipelines de PLN turco, dado su bajo coste de inferencia (338M parámetros).
-- Generación asistida en dominios acotados: tras fine-tuning con datos propios, puede emplearse para autocompletado o redacción de plantillas en atención al cliente, siempre con revisión humana por su tendencia a la alucinación.
-- Desarrollo de correctores o asistentes de escritura en turco: el modelo puede afinarse para sugerir continuaciones o detectar anomalías lingüísticas en textos, aprovechando su ventana de 4.096 tokens para párrafos completos.
-- Investigación en modelos pequeños desde cero: sirve como referencia reproducible (código Apache-2.0, hardware documentado) para estudiar el efecto de la atención híbrida y el tokenizador en lenguas aglutinantes.
-- Prototipado en local: con 338M parámetros en bfloat16 (aproximadamente 0,7 GB de pesos), puede ejecutarse en portátiles y entornos sin GPU dedicada para pruebas de concepto.
+- Fine-tuning para clasificacion de texto en turco: al ser un modelo base con tokenizer adaptado a la morfologia turca, se puede ajustar con un cabezal de clasificacion para tareas como deteccion de spam, analisis de sentimiento o categorizacion de documentos, aprovechando su fertilidad de 1,53 tokens por palabra.
+- Extraccion de entidades y normalizacion de texto: el modelo puede afinarse para tareas de NER o normalizacion ortografica en turco, donde los tokenizers genericos fragmentan en exceso los sufijos.
+- Generacion de texto asistida en turco: como continuador, puede emplearse en autocompletado de parrafos o generacion de borradores en dominios acotados tras un fine-tuning especifico.
+- Experimentacion academica en lenguas de recursos medios: su licencia Apache-2.0 y su tamano contenido (0,7 GB en safetensors) lo hacen adecuado para investigacion sobre preentrenamiento de bajo presupuesto y tokenizers morfologicos.
+- Prototipado de asistentes de texto en ingles con requisitos minimos de hardware: al caber en GPUs de consumo, permite desplegar servicios de continuacion de texto en entornos con recursos limitados.
+- Base para modelos especializados en codigo turco: con un 13% de datos de codigo en el preentrenamiento, puede afinarse para asistencia de programacion en contextos donde se mezclan comentarios en turco y codigo.
+- Educacion e investigacion sobre arquitecturas hibridas: su combinacion de atencion local deslizante y global sirve como caso de estudio reproducible de tecnicas de eficiencia en contextos de 4.096 tokens.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los resultados completos (TurkishMMLU, Belebele-TR, FLORES bits per byte y tareas cloze) frente a otros modelos pequeños, incluidos modelos turcos de menos de 1B de parámetros, se añadirán más adelante.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los resultados completos (TurkishMMLU, Belebele-TR, FLORES bits per byte y tareas cloze) frente a otros modelos pequenos, incluidos modelos turcos de menos de 1B parametros, se anadiran en el futuro.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,7 GB en bfloat16 (tamaño del repo); en float32, alrededor de 1,4 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; cabe en RTX 3060, RTX 4060, RTX 4090, A100 y H100 sin problema.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: transformers con `trust_remote_code=True` (requerido por la arquitectura propia en `modeling_eris.py`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, y la ausencia de pesos GGUF publicados limita el despliegue en llama.cpp/Ollama sin conversión previa.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 0,7 GB en bfloat16 (pesos de 338M parametros); en float32 seria aproximadamente 1,35 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para bfloat16; tarjetas como RTX 3060, RTX 4060, RTX 4090, A100 o H100 son mas que suficientes.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (GTX 1650 en adelante), e incluso en CPU para inferencia por lotes pequenos.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (requerido por arquitectura propia en `modeling_eris.py`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, y la ausencia de pesos GGUF limita el despliegue en llama.cpp sin conversion previa.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| Eris A0 Base | 338M | 4.096 | Turco, ingles | Apache-2.0 | Entrenado desde cero, tokenizador propio, atencion hibrida |
-| Modelos turcos <1B (referenciados en la model card) | no disponible | no disponible | Turco | no disponible | La model card anuncia comparacion futura sin datos publicados |
-| Alternativas multilingues pequenas | no disponible | no disponible | Multiples | no disponible | No se aportan datos concretos en la informacion disponible |
+| Eris A0 Base | 338M | 4.096 | tr, en | Apache-2.0 | Entrenado desde cero, tokenizer turco propio, atencion hibrida |
+| Qwen2.5-0.5B | 494M | 32.768 | multilingue (29+) | Apache-2.0 | Mayor contexto y cobertura idiomatica; no optimizado para turco |
+| SmolLM2-360M | 362M | 8.192 | en (principalmente) | Apache-2.0 | Enfocado en ingles; sin soporte turco especifico |
+| TinyLlama-1.1B | 1,1B | 2.048 | en (principalmente) | Apache-2.0 | Mayor tamano pero contexto menor y sin turco |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible.
+La comparativa se basa en caracteristicas publicas de modelos de tamano similar; no se dispone de resultados de benchmarks comparativos de Eris A0 Base en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base: continúa texto y no sigue instrucciones; para uso conversacional debe emplearse la variante Instruct.
-- Tiende a producir texto fluido pero factualmente incorrecto, especialmente en nombres, fechas y cifras.
-- Razonamiento, aritmética y código son débiles a este tamaño, según el propio autor.
-- Entrenado con datos web sin entrenamiento de seguridad: puede reproducir sesgos, estereotipos y contenido ofensivo.
-- Ventana de contexto limitada a 4.096 tokens; no apta para documentos largos sin estrategias de troceado.
-- El código de inferencia publicado trata toda la entrada como un único documento, lo que difiere del entrenamiento solo si el prompt contiene `<|endoftext|>` en medio.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio; conviene auditar `modeling_eris.py` antes de usarlo en producción.
-- La licencia Apache-2.0 cubre pesos y código, pero los datos de entrenamiento conservan sus propias licencias (ODC-By, MIT, Apache-2.0), lo que puede afectar a la reproducibilidad del corpus.
+- Es un modelo base: continua texto y no sigue instrucciones; para chat debe usarse la variante Eris A0 Instruct.
+- Produce con frecuencia texto fluido pero factualmente incorrecto, especialmente en nombres, fechas y numeros.
+- Aritmetica, razonamiento y codigo son debiles a este tamano (338M parametros).
+- Entrenado con datos web sin entrenamiento de seguridad: puede reproducir sesgos, estereotipos y contenido ofensivo presentes en el corpus.
+- Contexto limitado a 4.096 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Cobertura idiomatica restringida a turco e ingles; no se garantiza un rendimiento aceptable en otros idiomas.
+- La licencia Apache-2.0 permite uso comercial de pesos y codigo, pero los datos de entrenamiento conservan sus propias licencias (ODC-By, MIT, Apache-2.0), lo que puede imponer obligaciones adicionales segun el uso.
+- Requiere `trust_remote_code=True` por su arquitectura personalizada, lo que implica ejecutar codigo del repositorio y aumenta la superficie de riesgo en produccion.
+- No se documentan versiones cuantizadas (GGUF, AWQ, GPTQ), lo que limita el despliegue en herramientas como llama.cpp u Ollama sin conversion manual.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kristalsoft/Eris-A0-Base
 - Variante Instruct: https://huggingface.co/kristalsoft/Eris-A0-Instruct
 - Demo en Spaces: https://huggingface.co/spaces/kristalsoft/Eris-A0
-- Repositorio GitHub (modelo, evaluación, demo): https://github.com/kristalsoft-software/eris-a0
+- Codigo fuente (modelo, evaluacion, demo): https://github.com/kristalsoft-software/eris-a0
+- Perfil del autor en Hugging Face: https://huggingface.co/kristalsoft
 - Dataset FineWeb2-HQ: https://huggingface.co/datasets/epfml/FineWeb2-HQ
 - Dataset fineweb-edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
 - Dataset github-code-clean: https://huggingface.co/datasets/codeparrot/github-code-clean
 - Dataset finemath: https://huggingface.co/datasets/HuggingFaceTB/finemath
-- Contacto del autor: destek@kristalsoft.com.tr

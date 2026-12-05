@@ -2,101 +2,96 @@
 
 ## Resumen
 
-INCModel4/Qwen3.8-27B-W4A16-AutoRound es una cuantizacion de 4 bits (W4A16, group_size 128, simetrica) del modelo multimodal Qwen/Qwen3.8-27B, generada con la herramienta intel/auto-round en 200 iteraciones de tuning. El resultado es un checkpoint que reduce drasticamente los requisitos de memoria del modelo original manteniendo, segun el autor, el 99,38 % del rendimiento promedio en BF16 sobre los benchmarks evaluados (PIQA, HellaSwag, MMLU y GSM8K). Es relevante porque permite desplegar un modelo de gran tamano con capacidades de vision y lenguaje en infraestructura mas modesta, usando vLLM 0.33.0 y transformers 5.20.2.
+Qwen3.8-27B-W4A16-AutoRound es una versión cuantizada del modelo multimodal Qwen/Qwen3.8-27B, publicada por el usuario INCModel4 mediante la herramienta AutoRound de Intel. Aplica una cuantización de solo pesos a 4 bits (W4A16, group_size 128, simétrica) con 200 iteraciones de ajuste, manteniendo las activaciones en BF16. El resultado es un checkpoint que reduce el peso del repositorio a 19,0 GB y conserva una recuperación media del 99,38 % respecto al modelo original en los benchmarks publicados.
 
-El modelo pertenece a la familia Qwen3.8, con arquitectura híbrida que combina atencion completa (self-attention) y atencion lineal (linear-attention), ademas de un bloque de prediccion multi-token (MTP). La cuantizacion afecta a las proyecciones de atencion, MLP y el bloque MTP, mientras que embeddings, lm_head, vision tower, capas de normalizacion y las puertas de entrada de la atencion lineal se conservan en BF16 para preservar calidad.
+El modelo base pertenece a la familia Qwen3.5, con arquitectura híbrida que combina atención completa (self-attention) y atención lineal (linear-attention), además de un bloque de predicción multi-token. Se distribuye con pipeline image-text-to-text, lo que indica capacidades de visión, aunque el autor recomienda el flag `--language-model-only` en vLLM para despliegues solo de texto. Los pesos safetensors declaran 6.284.446.960 parámetros, un dato que no concuerda con la denominación comercial "27B" del modelo base y que conviene verificar antes de dimensionar infraestructura.
 
-La ficha se basa exclusivamente en la informacion publicada en Hugging Face y en la model card del autor; los datos no disponibles se indican como tal. La licencia declarada es Apache 2.0, heredada del modelo base.
+La relevancia de esta ficha es práctica: permite desplegar un modelo de la familia Qwen3.5 con calidad casi idéntica al BF16 consumiendo aproximadamente una cuarta parte del espacio de pesos, lo que facilita su ejecución en GPUs de gama alta para consumo o en nodos con memoria limitada. La licencia Apache 2.0 del modelo base se mantiene, si bien el autor remite a la licencia original y advierte de que la licencia no constituye asesoramiento legal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con atencion hibrida: self-attention + linear-attention, y bloque de prediccion multi-token (MTP); tag de libreria `qwen3_5` |
-| Parametros totales | 6.284.446.960 (dato real de safetensors) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits), group_size 128, simetrica, generada con auto-round (200 iteraciones) |
+| Arquitectura | Transformer híbrido con self-attention, linear-attention y bloque de predicción multi-token (familia Qwen3.5) |
+| Parametros totales | 6.284.446.960 según safetensors; la denominación comercial del modelo base es 27B (dato no coincidente, verificar) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la información proporcionada |
+| Tipos de cuantizacion | W4A16 (4 bits en pesos, 16 bits en activaciones), group_size 128, simétrica |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (cuantizacion auto_round), compatible con `transformers` y `vllm` |
-| Tamano del repo | 19.0 GB |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen/Qwen3.8-27B emplea una arquitectura transformer con combinacion de atencion completa y atencion lineal, e incorpora un bloque de prediccion multi-token (MTP). Esta version no reentrena el modelo: aplica cuantizacion post-entrenamiento con AutoRound, un metodo que optimiza el redondeo de pesos mediante descenso de gradiente con signo (paper arXiv:2309.05516). La configuracion es W4A16 con group_size 128 y simetria, tras 200 iteraciones de tuning.
+El modelo base Qwen3.8-27B emplea una arquitectura híbrida que alterna capas de self-attention con capas de linear-attention, e incorpora un bloque de predicción multi-token (multi-token prediction), una técnica que permite predecir varios tokens por paso y acelera la decodificación. Es un modelo multimodal con torre de visión, tal como refleja el pipeline image-text-to-text.
 
-La cuantizacion se aplica a las proyecciones de self-attention, las proyecciones de linear-attention, la MLP y el bloque MTP. Se mantienen en BF16 los embeddings, el lm_head, el vision tower, las capas de normalizacion y las puertas de entrada (input gates) de la atencion lineal. Esta decision de preservar en alta precision los componentes mas sensibles (vision tower y embeddings) busca limitar la degradacion en tareas multimodales. No se detallan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO).
+La cuantización se realizó con AutoRound de Intel, que optimiza el redondeo de pesos mediante descenso de gradiente con signo (paper arXiv:2309.05516) en lugar de aplicar redondeo por proximidad. Se aplicó W4A16 a las proyecciones de self-attention, proyecciones de linear-attention, MLP y bloque de predicción multi-token, con 200 iteraciones de ajuste. Se mantuvieron en BF16 las embeddings, el lm_head, la torre de visión, las capas de normalización y las puertas de entrada de la linear-attention. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno (`conversational`).
-- Procesamiento de imagen y texto combinados (`image-text-to-text`, vision tower en BF16).
-- Razonamiento y matematicas: evaluado en GSM8K (96,51 en W4A16) y MMLU (82,05 en W4A16).
-- Soporte de modo de razonamiento via `--reasoning-parser qwen3` en vLLM.
-- Prediccion multi-token (MTP) integrada en la arquitectura, con su bloque tambien cuantizado.
-- Compatibilidad con endpoints (`endpoints_compatible`) para despliegue como servicio.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explicitamente, aunque el modo de razonamiento y el contexto conversacional lo permiten en principio.
+- Generación de texto conversacional multi-turno, con soporte de plantilla de chat de Qwen.
+- Razonamiento con modo thinking, gestionado mediante el parser `qwen3` en vLLM.
+- Capacidades multimodales de imagen a texto (pipeline image-text-to-text), aunque el autor recomienda el modo solo texto para despliegues de lenguaje.
+- Razonamiento matemático y resolución de problemas aritméticos, evidenciado por los resultados en GSM8K.
+- Comprensión lectora y conocimiento general, medido en MMLU, PIQA y HellaSwag.
+- Despliegue compatible con endpoints (tag endpoints_compatible) y con la pila transformers y vLLM.
+- Capacidades de tool calling y agentes: no disponibles explícitamente en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional multimodal: el modelo puede mantener dialogos multi-turno combinando entradas de imagen y texto gracias al pipeline image-text-to-text y al vision tower conservado en BF16.
-- Analisis de documentos con imagenes: extraccion y razonamiento sobre contenido visual (capturas, graficos, formularios) junto a texto, aprovechando el soporte de vLLM con `--language-model-only` cuando solo se necesita texto.
-- Razonamiento matematico asistido: con GSM8K en torno al 96,5 % en W4A16, es adecuado para resolver problemas aritmeticos paso a paso en entornos educativos o de validacion.
-- Despliegue en infraestructura limitada: al ser una cuantizacion W4A16 de 4 bits, reduce el footprint de memoria frente al BF16, permitiendo servir el modelo en GPUs con menos VRAM mediante vLLM 0.33.0.
-- Generacion de respuestas con modo de razonamiento: el parser `qwen3` en vLLM permite separar la cadena de razonamiento de la respuesta final, util en pipelines que auditan el proceso de decision.
-- Prototipado e investigacion: sirve como checkpoint de referencia para comparar el impacto de la cuantizacion AutoRound frente al modelo base BF16 en tareas de lenguaje y vision.
-- Backend de API compatible con endpoints: puede exponerse como servicio HTTP compatible con el esquema de endpoints para integrarse en aplicaciones existentes.
+- Asistente conversacional de atención al cliente: el modelo puede mantener diálogos multi-turno con plantilla de chat de Qwen y modo thinking desactivable para respuestas rápidas, desplegado con vLLM y el parser `qwen3`.
+- Generación de código y asistencia en IDE: la cuantización W4A16 reduce el peso a 19 GB, lo que permite servirlo en una GPU de gama alta para consumo y mantener latencia aceptable en autocompletado.
+- Análisis de documentos con imágenes: gracias a la torre de visión en BF16, puede procesar capturas, diagramas o formularios junto a texto, útil en digitalización de documentos.
+- Razonamiento matemático en entornos educativos: los resultados en GSM8K (96,51 en W4A16) lo hacen adecuado para tutores automáticos que resuelven problemas paso a paso activando el modo thinking.
+- Evaluación y benchmarking interno: sirve como referencia cuantizada para comparar pipelines de inferencia (vLLM frente a otras pilas) sin necesidad de cargar el BF16 completo.
+- Prototipado en investigación con recursos limitados: al ocupar 19 GB, cabe en estaciones de trabajo con una sola GPU de 24 GB, lo que facilita experimentos de ajuste fino ligero o evaluación de prompts.
+- Despliegue en producción con endpoints compatibles: el tag endpoints_compatible permite integrarlo en servicios gestionados que acepten checkpoints de transformers.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, comparando BF16 (modelo base) frente a W4A16 (esta cuantizacion):
-
-| Benchmark | BF16 | W4A16 | Recuperacion |
+| Benchmark | BF16 | W4A16 | Recuperación |
 |---|---:|---:|---:|
 | PIQA | 80,90 | 80,85 | 99,93 % |
 | HellaSwag | 63,77 | 63,18 | 99,08 % |
 | MMLU | 82,67 | 82,05 | 99,25 % |
 | GSM8K | 97,27 | 96,51 | 99,22 % |
-| **Promedio** | **81,15** | **80,65** | **99,38 %** |
+| **Media** | **81,15** | **80,65** | **99,38 %** |
+
+Los datos proceden de la model card del autor y se obtuvieron con lm_eval sobre vLLM, con tensor_parallel_size=4, max_model_len=8192, 5-shot en MMLU y GSM8K, y thinking desactivado. No se han publicado resultados de otros benchmarks (HumanEval, MMMU, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo pesa 19,0 GB; para inferencia en W4A16 con pesos de 4 bits mas overhead de activaciones en BF16 y cache KV, se necesita aproximadamente entre 20 y 30 GB de VRAM (estimacion orientativa, no confirmada por el autor).
-- GPUs recomendadas: A100 (40/80 GB) y H100 para produccion; una RTX 4090 (24 GB) podria ser ajustada segun la longitud de contexto y el tamano de lote (no confirmado).
-- Cabe en GPU de consumo: probablemente en GPUs de 24 GB o mas en configuraciones conservadoras; no confirmado por el autor.
-- Despliegue: vLLM 0.33.0 (recomendado por el autor, con `--dtype bfloat16 --reasoning-parser qwen3 --language-model-only`) y transformers 5.20.2. No se documenta soporte de llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: los pesos en W4A16 ocupan aproximadamente 19 GB; con caché KV y overhead de vLLM conviene prever 24 GB o más para contextos moderados.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para despliegues de una sola tarjeta en modo solo texto.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y potencialmente en RTX 3090 (24 GB) con contexto limitado; en tarjetas de 16 GB requeriría reducir contexto o usar cuantización adicional.
+- Opciones de despliegue: vLLM 0.33.0 con transformers 5.20.2 (combinación recomendada por el autor); llama.cpp, Ollama y TGI no están confirmados en la información disponible.
+- Latencia y throughput: no disponibles; el bloque de predicción multi-token del modelo base debería mejorar la decodificación, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| INCModel4/Qwen3.8-27B-W4A16-AutoRound | 6.284.446.960 (safetensors) | no disponible | safetensors W4A16 | apache-2.0 | Cuantizacion 4 bits de Qwen3.8-27B, vision tower en BF16 |
-| Qwen/Qwen3.8-27B (base) | no disponible en esta ficha | no disponible | BF16 | apache-2.0 | Modelo original sin cuantizar; referencia de calidad |
-| Otras cuantizaciones del mismo base | no disponible | no disponible | GGUF / GPTQ / AWQ (no confirmado) | segun autor | No se dispone de datos comparativos en la informacion proporcionada |
+| Qwen3.8-27B-W4A16-AutoRound (este) | 6,28 B declarados / 27B comercial | no disponible | W4A16 | Apache 2.0 | Hugging Face, 144 descargas |
+| Qwen/Qwen3.8-27B (base) | 27B | no disponible | BF16 | Apache 2.0 | Hugging Face |
+| Otras cuantizaciones AutoRound de la familia Qwen3.5 | variable | no disponible | W4A16 / W8A16 | Apache 2.0 | Hugging Face |
 
-No se dispone de informacion sobre otras alternativas comparables en la documentacion consultada; los datos de terceros se indican como no disponibles.
+No se dispone de datos suficientes sobre modelos comparables de otros autores (Llama, Mistral, Gemma) en la información proporcionada para establecer una comparación rigurosa de rendimiento; la comparativa se limita a la relación con el modelo base y con otras cuantizaciones de la misma familia.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: el autor advierte que el modelo puede producir salidas factualmente incorrectas y no debe usarse como fuente de informacion fiable.
-- Sesgos y contenido ofensivo: la model card reconoce la posibilidad de generar contenido obsceno, sesgado u ofensivo por las limitaciones del modelo base y sus datasets de ajuste.
-- Necesidad de pruebas de seguridad antes del despliegue en produccion, segun el propio autor.
-- Degradacion por cuantizacion: aunque la recuperacion media es del 99,38 %, existe una perdida pequena pero medible en todos los benchmarks evaluados.
-- Cobertura limitada de benchmarks: solo se reportan PIQA, HellaSwag, MMLU y GSM8K; no hay datos sobre tareas de vision, tool calling ni agentes.
-- Idiomas soportados no especificados; no se puede garantizar calidad multilingue sin evaluacion propia.
-- Contexto maximo no documentado; planificar el despliegue sin asumir una ventana concreta.
-- Licencia Apache 2.0 heredada, pero el autor recomienda consultar a un abogado antes de uso comercial; la licencia del modelo no constituye asesoria legal.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validacion practicamente nulo.
-- Dependencia de versiones concretas (vLLM 0.33.0, transformers 5.20.2); otras versiones pueden no cargar la cuantizacion auto_round correctamente.
+- El modelo puede generar salidas factualmente incorrectas; el autor advierte explícitamente de que no debe usarse como fuente de información fiable.
+- Riesgo de sesgos y contenido ofensivo heredado del modelo base y de sus datasets de ajuste; se recomienda realizar pruebas de seguridad antes de desplegar.
+- Los idiomas soportados no están documentados en la información disponible, lo que impide garantizar calidad multilingüe.
+- La longitud de contexto no se especifica; los scripts de evaluación usan max_model_len=8192, pero no se confirma que sea el máximo del modelo.
+- Discrepancia entre los 6,28 mil millones de parámetros declarados en safetensors y la denominación "27B" del modelo base: conviene verificar el checkpoint antes de dimensionar hardware.
+- La licencia Apache 2.0 se hereda del modelo base, pero el autor advierte de que no constituye asesoramiento legal y recomienda consultar a un abogado para uso comercial.
+- El repositorio tiene pocas descargas (144) y ningún like, por lo que la validación comunitaria es escasa; la reproducibilidad depende de las versiones exactas de vLLM y transformers indicadas.
+- El despliegue con visión requiere cargar la torre en BF16, lo que incrementa la VRAM respecto al modo solo texto.
 
 ## Enlaces
 
-- [Hugging Face: INCModel4/Qwen3.8-27B-W4A16-AutoRound](https://huggingface.co/INCModel4/Qwen3.8-27B-W4A16-AutoRound)
-- [Modelo base: Qwen/Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B)
-- [AutoRound (GitHub)](https://github.com/intel/auto-round)
-- [Intel Neural Compressor (GitHub)](https://github.com/intel/neural-compressor)
-- [Paper AutoRound: arXiv:2309.05516](https://arxiv.org/abs/2309.05516)
+- Modelo en Hugging Face: https://huggingface.co/INCModel4/Qwen3.8-27B-W4A16-AutoRound
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Repositorio AutoRound: https://github.com/intel/auto-round
+- Intel Neural Compressor: https://github.com/intel/neural-compressor
+- Paper de AutoRound: https://arxiv.org/abs/2309.05516

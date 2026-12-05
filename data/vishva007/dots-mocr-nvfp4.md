@@ -2,103 +2,102 @@
 
 ## Resumen
 
-dots.mocr-NVFP4 es una versión cuantizada a 4 bits en formato NVFP4 del modelo multimodal dots.mocr, desarrollado originalmente por dots-studio y cuantizado por el usuario Vishva007 mediante Intel AutoRound. Se trata de un modelo de imagen-a-texto especializado en OCR y parseo de documentos, capaz de convertir imágenes de documentos en Markdown estructurado, tablas HTML, fórmulas LaTeX y gráficos SVG. El modelo base cuenta con aproximadamente 3.039 millones de parámetros y está pensado para despliegues de producción de alta densidad documental.
+dots.mocr-NVFP4 es una cuantizacion de precision NVFP4 (4 bits) del modelo multimodal dots.mocr, desarrollado originalmente por dots-studio. Se trata de un modelo de vision-lenguaje especializado en OCR y parseo de documentos, capaz de convertir imagenes de documentos en Markdown estructurado, tablas HTML, formulas LaTeX y graficos SVG. La cuantizacion la firma Vishva007 mediante Intel AutoRound, con el objetivo de ofrecer pesos listos para produccion con vLLM a bajo coste de memoria.
 
-La relevancia de esta variante reside en la cuantización NVFP4, un formato de coma flotante de 4 bits con tamaño de grupo 16 y simetría, que reduce el peso del repositorio a 4,2 GB y permite servir el modelo con vLLM en GPUs con memoria limitada manteniendo, según el autor, la precisión de anclaje visual al preservar el codificador de visión en precisión completa. El recetario de cuantización se calibró con 512 muestras y 1.200 iteraciones sobre una mezcla de documentos en inglés, multilingüe e índico.
+El modelo base cuenta con aproximadamente 3.039 millones de parametros (3,04 B) y una ventana de contexto de 32.768 tokens segun la configuracion de despliegue recomendada. La cuantizacion preserva el codificador visual en precision completa (`quant_nontext_module=False`), una decision tecnica clave para no degradar el anclaje visual necesario en tareas de grounding documental.
 
-El modelo soporta cinco idiomas declarados (inglés, chino, hindi, tamil y telugu) y se distribuye con licencia MIT, lo que facilita su integración comercial. Está etiquetado para uso con vLLM y compressed-tensors, y su pipeline es image-text-to-text con soporte conversacional.
+Su relevancia actual radica en que demuestra que un modelo OCR multimodal de 3 B puede cuantizarse a 4 bits NVFP4 manteniendo un rendimiento competitivo (83,9 en olmOCR-Bench para el modelo base) y desplegarse con vLLM en GPUs de consumo, lo que abarata pipelines de digitalizacion documental a gran escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo multimodal image-text-to-text; codificador de visión + decoder de lenguaje, detalles no especificados) |
-| Parametros totales | 3.039.179.264 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens (configuración de servicio recomendada con `--max-model-len 32768`) |
-| Tipos de cuantizacion | NVFP4 (4 bits, group size 16, simétrico); calibración AutoRound; codificador de visión en precisión completa |
-| Idiomas soportados | en, zh, hi, ta, te |
+| Arquitectura | Transformer multimodal (vision tower + LLM), pesos con `custom_code` |
+| Parametros totales | 3.039.179.264 (~3,04 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens (segun `--max-model-len` recomendado en vLLM) |
+| Tipos de cuantizacion | NVFP4 (4 bits), group size 16, simetrica; AutoRound + GPTQ |
+| Idiomas soportados | en, zh, hi, ta, te (segun model card); calibracion adicional en 12 idiomas indicos |
 | Licencia | MIT |
-| Formato de pesos | safetensors (compressed-tensors, AutoRound/GPTQ) |
+| Formato de pesos | safetensors (compressed-tensors) |
+| Tamano del repo | 4,2 GB |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El modelo base dots.mocr es un modelo multimodal de imagen-a-texto orientado a la digitalización de documentos. La información disponible no detalla la arquitectura interna del transformer ni la composición exacta del corpus de entrenamiento original; lo que sí se documenta es el proceso de cuantización aplicado en esta variante. La cuantización se realizó con Intel AutoRound en formato NVFP4, con tamaño de grupo 16 y simetría activada, y con la directiva `quant_nontext_module=False`, que preserva el codificador de visión en precisión completa para no degradar el anclaje visual de los documentos.
+El modelo base dots.mocr es un modelo multimodal de tipo vision-lenguaje orientado a parseo documental. La model card no detalla la arquitectura interna del transformer (numero de capas, dimensiones, atencion), pero si confirma que existe un "vision tower" (codificador visual) que en esta cuantizacion se mantiene en precision completa. El modelo usa `custom_code`, lo que implica que requiere `--trust-remote-code` en vLLM.
 
-El recetario de calibración empleó 1.200 iteraciones sobre 512 muestras con longitud de secuencia 4096 y aceleración mediante `torch.compile`. La mezcla de calibración combinó 224 muestras primarias de OCR en inglés de `allenai/olmOCR-mix-1025` más 39 de relleno, 144 muestras multilingües del mismo conjunto y 12 muestras por idioma de `CohereForAI/aya_dataset` para 12 lenguas índicas (hindi, tamil, telugu, malayalam, kannada, marathi, bengalí, gujarati, punyabí, odia, urdu y asamés). No se especifican en la información proporcionada detalles sobre RLHF, DPO ni el número total de tokens de entrenamiento del modelo base.
+La cuantizacion AutoRound se realizo con 1.200 iteraciones sobre 512 muestras de calibracion con longitud de secuencia 4096 y aceleracion `torch.compile`. El dataset de calibracion combina 224 muestras de `allenai/olmOCR-mix-1025` en ingles (mas 39 de relleno), 144 muestras multilingues del mismo dataset y 12 muestras por idioma de `CohereForAI/aya_dataset` en 12 lenguas indicas (hindi, tamil, telugu, malayalam, kannada, marathi, bengali, gujarati, punyabi, odia, urdu y assamese). No se especifican datos sobre el entrenamiento original del modelo base (tokens, RLHF/DPO) en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto a partir de imágenes de documentos (OCR completo).
-- Conversión directa de imágenes a Markdown estructurado.
-- Generación nativa de tablas en HTML.
-- Generación de fórmulas matemáticas en LaTeX.
-- Generación de gráficos vectoriales SVG a partir de contenido visual.
-- Parseo de documentos con preservación de orden de lectura.
-- Capacidades multilingües en inglés, chino, hindi, tamil y telugu (y cobertura de calibración para 12 lenguas índicas).
-- Soporte conversacional (pipeline image-text-to-text con formato de chat).
-- Compatibilidad con tool calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking, audio o visión general: no disponible; la capacidad visual está orientada a documentos.
+- OCR de documentos: conversion directa de imagenes a Markdown con estructura preservada.
+- Generacion nativa de tablas HTML a partir de tablas en imagenes.
+- Transcripcion de formulas matematicas a LaTeX.
+- Generacion de graficos SVG a partir de contenido visual.
+- Parseo de documentos con orden de lectura (read order) preservado.
+- Capacidades multilingues en ingles, chino, hindi, tamil y telugu, con calibracion adicional en 12 idiomas indicos.
+- Salida estructurada nativa (Markdown, HTML, LaTeX, SVG).
+- Soporte de conversacion multi-turno (pipeline image-text-to-text, tag `conversational`).
+- No se menciona soporte explicito de tool calling ni de agentes multi-step en la informacion disponible.
 
 ## Casos de uso
 
-- Digitalización masiva de archivos PDF escaneados: el modelo convierte cada página en Markdown estructurado, lo que permite indexar el contenido en motores de búsqueda o bases de datos vectoriales sin post-procesado manual.
-- Extracción de tablas financieras: gracias a la generación nativa de tablas HTML, se pueden procesar balances, facturas y estados de resultados manteniendo la estructura de filas y columnas para su carga en hojas de cálculo o sistemas ERP.
-- Conversión de artículos científicos a formato estructurado: la generación de fórmulas en LaTeX facilita la migración de papers escaneados a repositorios con renderizado matemático, preservando ecuaciones y referencias.
-- Procesamiento de documentación multilingüe en India: la calibración específica para 12 lenguas índicas y el soporte declarado de hindi, tamil y telugu lo hacen adecuado para digitalizar formularios administrativos y registros públicos en esos idiomas.
-- Generación de diagramas SVG a partir de figuras: útil para equipos de documentación técnica que necesitan recrear esquemas y gráficos en formato vectorial editable a partir de capturas o escaneos.
-- Servicio de parseo de alta concurrencia con vLLM: la configuración recomendada (`--max-num-seqs 128`, prefix caching y chunked prefill) permite atender cargas de trabajo de digitalización por lotes con latencia controlada en un solo nodo GPU.
-- Preprocesado para pipelines RAG: la salida en Markdown limpio y con orden de lectura preservado reduce el ruido antes de la fragmentación y el embedding de documentos corporativos.
+- Digitalizacion masiva de facturas y albaranes: el modelo convierte imagenes de documentos administrativos en Markdown o tablas HTML estructuradas, listas para ingesta en sistemas ERP, gracias a su salida estructurada nativa y su ventana de 32 K tokens.
+- Procesamiento de articulos cientificos: extraccion de formulas LaTeX y tablas HTML de papers en PDF renderizados como imagen, adecuado por su capacidad especifica de generar LaTeX y tablas.
+- Digitalizacion de documentacion multilingue en India: cobertura calibrada en hindi, tamil, telugu y otras nueve lenguas indicas, util para administraciones o empresas con corpus en esos idiomas.
+- Conversion de graficos y diagramas a SVG: generacion de SVG a partir de figuras en documentos, util para reconstruir contenido visual en formatos editables.
+- Pipeline de atencion al ciudadano: extraccion de datos de formularios escaneados en ingles y chino con contexto largo, integrable en flujos de back-office.
+- Servicio de OCR de alto rendimiento: despliegue con vLLM usando `--max-num-seqs 128` y prefix caching para servir peticiones concurrentes de parseo documental a bajo coste, ya que los pesos NVFP4 ocupan unos 4,2 GB.
+- Archivado y busqueda documental: conversion de lotes de documentos a Markdown indexable para motores de busqueda internos.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible corresponden al modelo base original, no a esta variante cuantizada:
+Resultados publicados para el modelo base (no para la version cuantizada):
 
-| Benchmark | Resultado (modelo base) |
+| Benchmark | Resultado |
 |---|---|
 | olmOCR-Bench (Overall) | 83,9 |
 | OmniDocBench v1.5 (TextEdit) | 0,031 |
 | OmniDocBench v1.5 (Read OrderEdit) | 0,029 |
 
-No se han publicado resultados de benchmarks específicos para la variante NVFP4 en la información disponible, por lo que se desconoce la degradación exacta respecto al modelo base.
+No se han publicado resultados de benchmarks especificos para la version NVFP4 cuantizada en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 4,2 GB en pesos NVFP4; con overhead de activaciones, caché KV en bfloat16 y contexto de 32.768 tokens, se recomienda al menos 16-24 GB de VRAM para servicio con concurrencia moderada.
-- GPU recomendadas: A100, H100 y L40S para producción de alta concurrencia; RTX 4090 (24 GB) para despliegues de una sola GPU con concurrencia limitada.
-- Compatibilidad con GPU de consumo: sí, en GPUs con 24 GB o más (RTX 4090, RTX 3090). En GPUs de 16 GB el margen es ajustado y requiere reducir `--max-model-len` o `--max-num-seqs`.
-- Opciones de despliegue: vLLM es la vía documentada y recomendada, con `--trust-remote-code`, `--dtype bfloat16` y `--kv-cache-dtype auto`. El formato NVFP4 requiere soporte de compressed-tensors en la versión de vLLM utilizada; llama.cpp, Ollama y TGI no están documentados para este formato en la información disponible.
-- Advertencia crítica de despliegue: no usar `--kv-cache-dtype fp8` ni otras precisiones bajas de caché KV; según el autor, provoca respuestas vacías o fallo total de generación.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: los pesos NVFP4 ocupan aproximadamente 4,2 GB en disco; en inferencia se necesita ademas el KV cache y el codificador visual en bfloat16, por lo que se recomienda un minimo de 8-12 GB de VRAM efectiva.
+- GPU recomendadas: A100, H100 o L40S para produccion con alta concurrencia; RTX 4090 valida para despliegues de un solo flujo.
+- GPU de consumo: cabe en GPUs consumer con al menos 12 GB (RTX 3060 12 GB, RTX 4070 Ti, RTX 4090). El codificador visual en precision completa eleva el requisito respecto a un LLM puro de 3 B.
+- Despliegue: vLLM es la opcion documentada y recomendada (`--trust-remote-code`, `--dtype bfloat16`, `--kv-cache-dtype auto`). No se documenta soporte de llama.cpp, Ollama ni TGI en la informacion disponible.
+- Advertencia critica de despliegue: no usar `--kv-cache-dtype fp8` ni formatos de baja precision para el KV cache; el modelo devuelve respuestas vacias.
+- Throughput y latencia: no disponibles de forma numerica; la configuracion recomendada usa `--max-num-seqs 128`, `--gpu-memory-utilization 0.90`, prefix caching y chunked prefill.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Formato |
-|---|---|---|---|---|---|
-| dots.mocr-NVFP4 (esta ficha) | 3.039 M | 32.768 | OCR y parseo de documentos | MIT | safetensors NVFP4 |
-| dots.mocr (base) | 3.039 M | no disponible | OCR y parseo de documentos | MIT | safetensors (precisión completa) |
-| Modelos OCR multimodales de la familia olmOCR | no disponible | no disponible | OCR de documentos | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| dots.mocr-NVFP4 (este) | ~3,04 B | 32.768 | MIT | Cuantizado 4 bits, especializado en OCR |
+| dots.mocr (base) | ~3,04 B | no disponible | MIT | Precision completa, referencia de calidad |
+| Modelos OCR multimodales genericos | no disponible | no disponible | variable | No se dispone de datos comparativos en la informacion |
 
-No se dispone en la información proporcionada de datos comparativos de rendimiento frente a alternativas como olmOCR, GOT-OCR2.0 o Qwen2-VL en tareas de parseo documental; la comparación queda limitada a la variante base del mismo modelo.
+No se dispone de datos de benchmarks de alternativas comparables en la informacion proporcionada para establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- La cuantización NVFP4 puede introducir degradación de precisión respecto al modelo base; no se han publicado métricas de la variante cuantizada en olmOCR-Bench ni OmniDocBench.
-- El codificador de visión se preserva en precisión completa, pero el decoder de lenguaje está cuantizado a 4 bits, lo que puede afectar a la generación de texto largo o estructuras complejas.
-- Riesgo de alucinación en documentos con baja calidad de escaneo, tablas muy densas o tipografías poco habituales; conviene validar la salida en flujos críticos.
-- El soporte de idiomas declarado se limita a en, zh, hi, ta y te; aunque la calibración cubre 12 lenguas índicas, no se garantiza calidad equivalente en todas ellas.
-- La licencia MIT permite uso comercial, pero el modelo base y las dependencias de código (`trust-remote-code`) deben auditarse por separado.
-- Requiere `--trust-remote-code` en vLLM, lo que implica ejecutar código del repositorio; revisar el código antes de desplegar en entornos sensibles.
-- No usar caché KV en fp8: causa fallos de generación según el autor.
-- El repositorio tiene un volumen de descargas bajo (65) y ninguna valoración, por lo que la validación comunitaria es escasa.
-- No hay información sobre sesgos demográficos o culturales del modelo base en la documentación disponible.
+- La cuantizacion NVFP4 puede introducir degradacion respecto al modelo base; no se publican metricas de la version cuantizada frente a la original.
+- El KV cache debe mantenerse en `auto` o `bfloat16`; el uso de fp8 provoca salidas vacias, una restriccion operativa importante en produccion.
+- Requiere `--trust-remote-code` por el uso de `custom_code`, lo que implica ejecutar codigo del repositorio y eleva el riesgo de seguridad.
+- Cobertura idiomatica declarada limitada a cinco idiomas (en, zh, hi, ta, te); el resto de idiomas indicos solo aparecen en la calibracion, no como soporte oficial.
+- Riesgo de alucinacion en documentos con baja calidad de imagen, manuscritos o layouts atipicos; no se documentan tasas de error especificas.
+- Modelo especializado en OCR y parseo documental; no es un modelo de razonamiento general ni se documenta soporte de tool calling.
+- Licencia MIT permite uso comercial, pero conviene verificar la licencia del modelo base dots-studio/dots.mocr de forma independiente.
+- El repositorio tiene pocas descargas (128) y un solo like, lo que sugiere validacion comunitaria limitada.
 
 ## Enlaces
 
-- [Hugging Face: Vishva007/dots.mocr-NVFP4](https://huggingface.co/Vishva007/dots.mocr-NVFP4)
-- [Modelo base: dots-studio/dots.mocr](https://huggingface.co/dots-studio/dots.mocr)
-- [Intel AutoRound (GitHub)](https://github.com/intel/auto-round)
-- [Dataset de calibración: allenai/olmOCR-mix-1025](https://huggingface.co/datasets/allenai/olmOCR-mix-1025)
-- [Dataset de calibración: CohereForAI/aya_dataset](https://huggingface.co/datasets/CohereForAI/aya_dataset)
-- [RunPod (referido del autor)](https://runpod.io?ref=iabrlp7z)
+- Modelo cuantizado: https://huggingface.co/Vishva007/dots.mocr-NVFP4
+- Modelo base: https://huggingface.co/dots-studio/dots.mocr
+- Intel AutoRound: https://github.com/intel/auto-round
+- Dataset de calibracion OCR: https://huggingface.co/datasets/allenai/olmOCR-mix-1025
+- Dataset de calibracion indico: https://huggingface.co/datasets/CohereForAI/aya_dataset
+- RunPod (referido del autor): https://runpod.io?ref=iabrlp7z

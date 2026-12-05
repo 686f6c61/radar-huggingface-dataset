@@ -2,50 +2,59 @@
 
 ## Resumen
 
-MixerTTS en_us_ljspeech_128 es un modelo de síntesis de voz (text-to-speech) desarrollado originalmente por nipponjo en el repositorio `mixer-tts-pytorch` y empaquetado por Phoonnx en formato ONNX para su uso con la librería `phoonnx`. Convierte texto en inglés estadounidense en espectrogramas que posteriormente son transformados en audio por el vocoder `vocos-multi-alvocat-22khz`. El modelo está pensado para integrarse en pipelines de TTS ligeros, incluido el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+MixerTTS en_US LJSpeech 128 es un modelo de sintesis de voz (text-to-speech) empaquetado por Phoonnx a partir del trabajo original de nipponjo en el repositorio mixer-tts-pytorch. El modelo convierte texto en ingles estadounidense a audio mediante una arquitectura MixerTTS que genera un espectrograma mel, el cual es transformado en forma de onda por el vocoder Vocos de 22 kHz. Su publicacion responde a la necesidad de disponer de voces TTS ligeras y ejecutables en ONNX dentro del ecosistema phoonnx y del asistente de voz OVOS.
 
-La relevancia de este modelo radica en su empaquetado específico: pesos ONNX listos para inferencia, un front-end fonemizador basado en espeak-ng (fonemas IPA) y una integración directa con `scriptconv` para normalización de texto. No se trata de un modelo de gran escala ni de un sistema TTS neuronal de última generación, sino de una pieza concreta dentro del catálogo de voces MixerTTS de Phoonnx, orientada a despliegues de bajo coste y a asistentes de voz embebidos.
+El modelo esta entrenado sobre el corpus LJSpeech, un conjunto de voz unica en ingles con aproximadamente 24 horas de audio de una locutora femenina. La entrada de texto no es texto plano directo, sino fonemas en alfabeto IPA generados mediante espeak-ng, lo que condiciona tanto la integracion como la calidad de la sintesis. El identificador incluye el sufijo 128, que en la coleccion MixerTTS de Phoonnx suele asociar el modelo a una configuracion concreta de dimension o checkpoint.
 
-El repositorio tiene un tamaño declarado de 0.0 GB y apenas 34 descargas, lo que sugiere un artefacto compacto y de nicho. La información pública disponible es escasa: la model card no detalla número de parámetros, contexto, composición del dataset de entrenamiento ni resultados de benchmarks, por lo que varios apartados de esta ficha deben marcarse como no disponibles.
+Es relevante para desarrolladores que necesitan un motor TTS local, sin dependencias de servicios en la nube, integrable en Python y en el stack OVOS. No obstante, la ausencia de licencia registrada y el reducido numero de descargas (147) aconsejan precaucion antes de usarlo en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MixerTTS (síntesis acústica) + vocoder vocos-multi-alvocat-22khz |
+| Arquitectura | MixerTTS (generador de espectrograma mel) + vocoder Vocos mel 22 kHz |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada de texto fonemizado, sin ventana declarada) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
-| Idiomas soportados | en-US (inglés estadounidense) |
-| Licencia | other (sin licencia registrada; consultar upstream) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no aplica a TTS por turnos) |
+| Tipos de cuantizacion | no disponible; el modelo se distribuye en formato ONNX |
+| Idiomas soportados | en (ingles estadounidense, en-US) |
+| Licencia | other (sin licencia registrada; consultar la release upstream) |
 | Formato de pesos | ONNX |
+| Entrada de texto | Fonemas espeak-ng en alfabeto IPA |
+| Vocoder | BSC-LT/vocos-mel-22khz (Apache-2.0) |
+| Frecuencia de muestreo de salida | 22 kHz (segun vocoder) |
+| Autor original | nipponjo |
+| Empaquetado | Phoonnx |
+| Libreria | phoonnx |
+| Tamano del repositorio | 0.0 GB (segun Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura MixerTTS, definida en el repositorio `github.com/nipponjo/mixer-tts-pytorch`. La entrada no es texto crudo sino fonemas en alfabeto IPA generados por espeak-ng; `phoonnx` se encarga de la normalización y conversión mediante `scriptconv` y su `EspeakPhonemizer` del módulo `scriptconv.phonemizers.mul`. La salida del modelo es un espectrograma que se convierte en audio mediante el vocoder `vocos-multi-alvocat-22khz`, descargado automáticamente junto con la voz.
+MixerTTS es una arquitectura de sintesis neuronal que produce espectrogramas mel a partir de secuencias de fonemas. El modelo aqui publicado actua como generador acustico: recibe fonemas IPA y emite una representacion mel que posteriormente es convertida a audio por el vocoder Vocos mel de 22 kHz, distribuido bajo licencia Apache-2.0 por BSC-LT. La combinacion de un generador mel ligero con un vocoder neuronal es un esquema habitual en TTS moderno y permite separar el modelado acustico de la generacion de forma de onda.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset (más allá del nombre que referencia LJSpeech, un corpus de habla inglesa de una sola locutora), ni sobre si se aplicaron técnicas de RLHF, DPO u otros ajustes posteriores. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. El identificador `128` en el nombre del modelo sugiere un tamaño de canal o dimensión interna de 128, pero este dato no está confirmado en la documentación proporcionada.
+El entrenamiento se realizo sobre LJSpeech, un corpus publico de una unica locutora en ingles con alrededor de 24 horas de audio y transcripciones alineadas. Esto implica que la voz resultante esta limitada a esa locutora y a ese dominio de grabacion. No se dispone de informacion sobre el numero exacto de tokens de entrenamiento, la composicion detallada del dataset, ni sobre si se aplicaron tecnicas de RLHF o DPO, algo por otra parte poco habitual en TTS. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. El front-end de texto se delega en la libreria scriptconv, que normaliza el texto y lo convierte a fonemas mediante el fonemizador de espeak.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en inglés estadounidense (en-US).
-- Generación de espectrogramas que se convierten en audio de 22 kHz mediante el vocoder asociado.
-- Entrada basada en fonemas IPA generados por espeak-ng, lo que permite un control fonético preciso.
-- Integración con la librería `phoonnx` en Python y con el ecosistema OVOS mediante `ovos-tts-plugin-phoonnx`.
-- Normalización de texto y conversión de script a través de `scriptconv`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multietapa, visión, audio de entrada ni modo thinking.
-- Capacidad multilingüe limitada al inglés estadounidense.
+- Sintesis de voz a partir de texto en ingles estadounidense (en-US), con salida en formato WAV a 22 kHz.
+- Generacion de espectrograma mel mediante MixerTTS y conversion a audio con el vocoder Vocos.
+- Entrada basada en fonemas IPA generados por espeak-ng, lo que permite un control fonetico preciso si se construye la secuencia manualmente.
+- Integracion con la libreria phoonnx en Python mediante TTSModelManager.
+- Integracion con OVOS a traves del plugin ovos-tts-plugin-phoonnx, configurable en mycroft.conf.
+- Ejecucion local en formato ONNX, sin dependencia de servicios en la nube.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni vision.
+- No dispone de modo thinking ni de capacidades de audio de entrada.
+- Capacidad multilingue limitada exclusivamente al ingles.
 
 ## Casos de uso
 
-- Asistentes de voz embebidos en OVOS: el modelo se selecciona en `mycroft.conf` mediante el plugin `ovos-tts-plugin-phoonnx`, lo que permite dotar de voz a asistentes domésticos sin depender de servicios en la nube.
-- Lectura de notificaciones y alertas en aplicaciones de escritorio: al ser un artefacto ONNX compacto, puede sintetizar mensajes cortos en tiempo real con bajo consumo de recursos.
-- Generación de audiolibros o podcasts automatizados para contenido en inglés: la entrada fonemizada permite controlar la pronunciación de términos técnicos o nombres propios ajustando los fonemas IPA.
-- Pruebas de accesibilidad en interfaces: integración en pipelines de CI para generar muestras de audio y verificar que los textos de la interfaz se pronuncian correctamente.
-- Prototipado de sistemas de atención al cliente por voz: sirve como capa TTS en demos de IVR o chatbots telefónicos en inglés, sustituible por un modelo mayor si se requiere calidad de estudio.
-- Investigación en fonética computacional: al exponer la ruta texto → fonemas espeak → espectrograma → vocoder, facilita experimentos sobre el impacto de la fonemización en la calidad de la síntesis.
-- Generación de voces para videojuegos o prototipos de animación: útil para maquetas rápidas donde prima la ligereza del modelo sobre la naturalidad absoluta.
+- Asistente de voz local en OVOS: el modelo se integra mediante el plugin ovos-tts-plugin-phoonnx y se selecciona en mycroft.conf, permitiendo respuestas habladas sin conexion a Internet en un asistente domestico.
+- Lectura de notificaciones y alertas en aplicaciones de escritorio: al ejecutarse en ONNX y en local, puede sintetizar mensajes cortos con baja latencia y sin coste por peticion.
+- Generacion de audiolibros o contenido narrado en ingles: la voz unica de LJSpeech es adecuada para narracion monologa de textos largos, aunque requiere segmentar el texto en frases.
+- Pruebas de regresion en pipelines de TTS: al estar empaquetado en phoonnx, sirve como voz de referencia para validar el front-end de fonemas y el vocoder en entornos de CI.
+- Prototipado de interfaces conversacionales: desarrolladores que necesitan una voz inglesa rapida para demos de asistentes o chatbots pueden cargarla con TTSModelManager en pocas lineas.
+- Accesibilidad: lectura en voz alta de contenido en ingles para usuarios con discapacidad visual en aplicaciones de escritorio o web autoalojadas.
+- Investigacion en sintesis de voz: como punto de partida para comparar arquitecturas MixerTTS frente a otros generadores mel o para experimentar con distintos vocoders.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +62,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio se declara como 0.0 GB, lo que sugiere un modelo muy pequeño, pero no se confirma la cifra exacta de parámetros.
-- GPU recomendadas: no disponible. Por el formato ONNX y el tamaño aparente, debería ejecutarse en CPU sin problemas, pero no hay datos oficiales.
-- Compatibilidad con GPU de consumo: probablemente sí en cualquier GPU moderna e incluso en CPU, pero no está documentado.
-- Opciones de despliegue: `phoonnx` (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo TTS.
+- VRAM estimada: no disponible; al tratarse de un modelo TTS ligero en ONNX, es previsible que quepa en GPUs de gama baja e incluso en CPU, pero no se confirma en la informacion proporcionada.
+- GPU recomendadas: no disponible. Por el tipo de modelo (generador mel + vocoder), una GPU consumer como una RTX 3060 o superior deberia ser suficiente, pero no hay datos oficiales.
+- Compatibilidad con GPU consumer: no confirmada; el formato ONNX permite ejecucion en CPU y en GPU mediante ONNX Runtime.
+- Opciones de despliegue: libreria phoonnx (Python), plugin ovos-tts-plugin-phoonnx para OVOS, y ONNX Runtime como backend subyacente.
 - Latencia y throughput: no disponibles.
+- Dependencias del sistema: espeak-ng instalado (por ejemplo, apt install espeak-ng) o el extra phoonnx[espeak] con el port espyak.
+- Almacenamiento: el repositorio ocupa 0.0 GB segun Hugging Face, lo que sugiere un tamano muy reducido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Phoonnx/mixertts-en_us-ljspeech-128 | MixerTTS + vocos | no disponible | no disponible | other | ONNX | Hugging Face |
-| Otros modelos de la colección MixerTTS de Phoonnx | MixerTTS | no disponible | no disponible | other | ONNX | Hugging Face |
-| Modelos TTS neuronales de referencia (p. ej. VITS, Piper) | VITS / otros | no disponible en esta ficha | no disponible | varía | ONNX / otros | Hugging Face, GitHub |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Phoonnx/mixertts-en_us-ljspeech-128 | no disponible | no aplica | other (sin registrar) | ONNX | Voz unica en-US, entrada por fonemas espeak |
+| Piper (voces en_US) | no disponible | no aplica | MIT (segun proyecto) | ONNX | TTS local ligero, integracion amplia en asistentes |
+| Coqui TTS (modelos LJSpeech) | no disponible | no aplica | MPL-2.0 / otras | PyTorch, ONNX | Ecosistema mas amplio, mayor coste de recursos |
+| Kokoro TTS | no disponible | no aplica | Apache-2.0 (segun proyecto) | ONNX/PyTorch | Voces multiples, mayor calidad percibida |
 
-No se dispone de datos suficientes para una comparación cuantitativa con alternativas concretas. La colección MixerTTS de Phoonnx incluye otras voces empaquetadas de la misma forma, que serían las alternativas más directas en cuanto a integración y formato.
+Los datos de los modelos alternativos se basan en conocimiento general de la categoria y no en la informacion proporcionada en esta busqueda; deben verificarse en sus respectivas fuentes antes de tomar decisiones.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés estadounidense (en-US); no se documentan otros idiomas.
-- La licencia figura como "other" y la model card indica explícitamente que no hay licencia registrada: es imprescindible consultar la release upstream antes de cualquier uso comercial.
-- El modelo depende de espeak-ng para la fonemización; sin él, la alternativa `espyak` puede producir fonemas distintos y provocar pronunciaciones incorrectas en algunas palabras.
-- No hay información sobre sesgos, riesgo de alucinación acústica ni calidad subjetiva de la voz (MOS no disponible).
-- El identificador del modelo en el ejemplo de código (`nipponjo/mixer-tts-ljspeech-128`) difiere del ID del repositorio (`Phoonnx/mixertts-en_us-ljspeech-128`), lo que puede causar confusión en la integración.
-- El repositorio tiene muy pocas descargas (34) y ningún "like", lo que indica poca validación por parte de la comunidad.
-- No se documentan límites de longitud de texto de entrada ni comportamiento con textos largos.
-- Al ser un modelo de nicho empaquetado por un tercero, la cadena de responsabilidad sobre la calidad y el mantenimiento recae en el upstream (`nipponjo/mixer-tts-pytorch`) y en Phoonnx.
+- Licencia no registrada: la model card indica explicitamente que no hay licencia registrada y recomienda consultar la release upstream antes de cualquier uso. Esto bloquea de facto el uso comercial sin aclaracion legal.
+- Voz unica y dominio restringido: entrenado sobre LJSpeech, una sola locutora femenina en ingles; no permite cambio de voz ni de estilo.
+- Idioma limitado: solo ingles estadounidense; no soporta castellano ni otros idiomas.
+- Dependencia de espeak-ng: la calidad depende del fonemizador; con el port espyak algunas palabras pueden pronunciarse incorrectamente.
+- Riesgo de errores de pronunciacion en nombres propios, siglas y palabras fuera del vocabulario de LJSpeech.
+- Posible alucinacion acustica: como todo modelo generativo de audio, puede producir artefactos, ruidos o prosodia incorrecta en frases largas o mal segmentadas.
+- Numero de descargas muy bajo (147) y ausencia de likes, lo que sugiere poca validacion por parte de la comunidad.
+- Sin datos publicados de benchmarks ni de latencia, lo que dificulta evaluar su idoneidad en produccion.
+- El empaquetado depende de phoonnx en version preliminar (pip install --pre phoonnx), lo que implica posibles cambios de API.
+- No apto para clonacion de voz ni para síntesis expresiva controlable.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/mixertts-en_us-ljspeech-128
-- Repositorio upstream: https://github.com/nipponjo/mixer-tts-pytorch
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Librería scriptconv: https://github.com/TigreGotico/scriptconv
-- Vocoder: https://huggingface.co/Phoonnx/vocos-multi-alvocat-22khz
-- Colección MixerTTS: https://huggingface.co/collections/Phoonnx/mixertts-6af8ea927256661d4786e3a8
+- Repositorio original de MixerTTS en PyTorch: https://github.com/nipponjo/mixer-tts-pytorch
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- Vocoder Vocos mel 22 kHz: https://huggingface.co/BSC-LT/vocos-mel-22khz
+- Coleccion MixerTTS de Phoonnx: https://huggingface.co/collections/Phoonnx/mixertts-6af8ea927256661d4786e3a8

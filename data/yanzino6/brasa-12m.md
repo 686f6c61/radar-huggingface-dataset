@@ -2,100 +2,98 @@
 
 ## Resumen
 
-brasa-12m es un modelo de lenguaje de tipo GPT, escrito y entrenado desde cero en PyTorch por el autor Yanzino6, sin pesos preentrenados ni librerías de modelos de terceros. El transformer, el tokenizador BPE a nivel de byte, el bucle de entrenamiento, el recuperador y el motor de inferencia en navegador están implementados a mano. Con 12.194.688 parámetros y una ventana de contexto de 384 tokens, es lo bastante pequeño como para ejecutarse íntegramente en un navegador web mediante WebAssembly SIMD.
+brasa-12m es un modelo de lenguaje de tipo GPT entrenado íntegramente desde cero en PyTorch por el desarrollador Yanzino6: el transformer, el tokenizador BPE a nivel de byte, el bucle de entrenamiento, el recuperador y el motor de inferencia en navegador están escritos a mano, sin pesos preentrenados ni librerías de modelos. Con 12.194.688 parámetros y una ventana de contexto de 384 tokens, no es un asistente general, sino un modelo estrecho diseñado para responder preguntas sobre una única persona a partir de una base de conocimiento curada, en portugués o inglés.
 
-El modelo no es un asistente general: está diseñado de forma deliberada para responder preguntas sobre una única persona (el propio autor) a partir de una base de conocimiento curada, en portugués o inglés, y entrenado para declarar cuándo no sabe algo. Su relevancia radica en el enfoque: un pipeline completo de extremo a extremo (entrenamiento, recuperación BM25 fusionada con el ranking propio del modelo, decodificación restringida y despliegue en navegador) construido sin dependencias de modelos preentrenados, con licencia MIT y pesos en float32, float16 e int8.
+Su relevancia práctica no reside en el rendimiento bruto, sino en el despliegue: los pesos cuantizados a int8 ocupan 12,4 MB y se ejecutan completamente en un navegador web mediante WebAssembly SIMD, con un fallback en JavaScript puro. El modelo combina recuperación BM25 con un prior de ranking destilado de un modelo profesor externo (usado solo durante el entrenamiento y nunca distribuido), y decodifica restringido a los hechos recuperados y a un conjunto fijo de respuestas.
 
-La ficha se basa únicamente en la información publicada en Hugging Face y en la model card del autor; los datos no disponibles se indican explícitamente.
+La arquitectura es un transformer decoder-only de 6 capas, anchura 384, 6 cabezas, RMSNorm pre-norm, embeddings posicionales rotatorios, SwiGLU, embeddings atados y sin sesgos. El entrenamiento se realizó en dos fases: primero como modelo de lenguaje plano sobre Wikipedia (30.000 pasos, 737M tokens vistos, perplejidad de validación 15,1) y después sobre el corpus de preguntas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, 6 capas, anchura 384, 6 cabezas, RMSNorm (pre-norm), embeddings posicionales rotatorios (RoPE), SwiGLU, embeddings atados, sin sesgos |
+| Arquitectura | Transformer decoder-only, 6 capas, anchura 384, 6 cabezas, RMSNorm pre-norm, RoPE, SwiGLU, embeddings atados, sin sesgos |
 | Parametros totales | 12.194.688 |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 384 tokens |
-| Tipos de cuantizacion | float32 (pesos publicados), float16 (bundle web), int8 (una escala por fila, bundle que carga el motor de navegador) |
+| Tipos de cuantizacion | float32 (pesos originales), float16 (bundle web), int8 con una escala por fila (bundle web cargado por el motor del navegador) |
 | Idiomas soportados | Portugues, ingles |
 | Licencia | MIT |
-| Formato de pesos | safetensors (float32), contenedor TGPT binario (float16 e int8) |
-| Tokenizador | BPE a nivel de byte entrenado desde cero, 4096 tokens (7 tokens de control) |
-| Entrenamiento | 6.000 pasos, AdamW, schedule coseno, 81 minutos en `mps` |
-| Tamano del repo | 0,1 GB |
+| Formato de pesos | safetensors (float32), contenedor TGPT `.bin` (float16 e int8) |
+| Tokenizador | BPE a nivel de byte entrenado desde cero, 4096 tokens (7 de control) |
+| Tamano del repo | 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de 6 capas con anchura 384 y 6 cabezas de atención, normalización RMSNorm en configuración pre-norm, embeddings posicionales rotatorios, activación SwiGLU, embeddings de entrada y salida atados y ausencia total de términos de sesgo. El tokenizador es un BPE a nivel de byte de 4096 tokens entrenado también desde cero, con 7 tokens de control reservados.
+El modelo es un transformer decoder-only de 6 capas con anchura 384 y 6 cabezas de atención, normalización RMSNorm en configuración pre-norm, embeddings posicionales rotatorios (RoPE), activación SwiGLU, matriz de salida atada a los embeddings de entrada y ausencia total de términos de sesgo. El tokenizador es un BPE a nivel de byte entrenado desde cero con un vocabulario de 4096 tokens, de los cuales 7 son de control.
 
-El entrenamiento se realizó en dos fases. Primero, los pesos, inicializados aleatoriamente, se entrenaron como modelo de lenguaje plano sobre texto público de Wikipedia (dump 2023-11-01, revisión `b04c8d1c`, licencia CC BY-SA 3.0 y GFDL): 22.631 artículos en portugués (160 MB) y 32.049 artículos en inglés (160 MB), durante 10.000 pasos, 246 millones de tokens vistos y 55 minutos en el mismo portátil, alcanzando una perplejidad de validación de 20,4. Después se afinó sobre el corpus de preguntas (6.000 pasos, AdamW con schedule coseno, 81 minutos en `mps`). No se emplearon pesos ni tokenizadores preentrenados de terceros. La innovación técnica destacable es el pipeline de respuesta en modo open-book: recuperación BM25 fusionada con el ranking interno del modelo, prompt open-book y decodificación greedy restringida a los hechos recuperados y a las respuestas fijas, usando el ranking del recuperador como prior.
+El entrenamiento se ejecutó en dos etapas sobre hardware `mps`. La primera fue un preentrenamiento como modelo de lenguaje plano sobre Wikipedia en portugués (117.397 artículos, 480 MB) e inglés (121.508 artículos, 480 MB), con 30.000 pasos y 737M tokens vistos en 282 minutos, alcanzando una perplejidad de validación de 15,1. La segunda etapa consistió en 10.000 pasos sobre el corpus de preguntas con AdamW y schedule coseno, en 248 minutos. Durante el entrenamiento se empleó un modelo profesor preentrenado externo para dar forma al ranking de recuperación; este profesor nunca se distribuye con el modelo. La innovación destacable es el pipeline de recuperación aumentada: un índice BM25 fusionado con un prior de ranking derivado del propio modelo, junto con decodificación restringida a los hechos recuperados y a las respuestas fijas.
 
 ## Capacidades
 
-- Generación de texto y respuesta a preguntas en modo open-book sobre una base de conocimiento curada sobre una única persona.
-- Recuperación aumentada (RAG): índice BM25, vectores de hechos y fusión con el ranking propio del modelo.
-- Decodificación restringida a los hechos recuperados y a un conjunto fijo de respuestas, con el ranking del recuperador como prior.
-- Respuesta bilingüe portugués-inglés.
-- Capacidad de declarar que no sabe algo fuera de su base de conocimiento (comportamiento entrenado explícitamente).
+- Generación de texto y respuesta a preguntas extractivas en modalidad open-book sobre una base de conocimiento curada.
+- Recuperación aumentada (RAG) integrada: índice BM25 más ranking denso fusionado con un prior almacenado en `retrieval.json`.
+- Decodificación restringida a hechos recuperados y a un conjunto fijo de respuestas, lo que limita la generación libre.
+- Capacidad de declarar explícitamente que no sabe algo cuando la pregunta queda fuera de su base de conocimiento.
+- Multilingüe limitado a portugués e inglés.
 - Inferencia en navegador mediante WebAssembly SIMD, con fallback en JavaScript puro y sin dependencias.
-- No dispone de tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento extendido; la información disponible no documenta ninguna de estas funciones.
+- No dispone de tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistente de preguntas frecuentes sobre una persona o entidad concreta: el modelo responde en portugués o inglés a partir de una base de hechos curada, con recuperación BM25 y decodificación restringida, lo que reduce respuestas fuera de ámbito.
-- Demostración educativa de un LLM de extremo a extremo: sirve para ilustrar en un curso o taller el entrenamiento desde cero (transformer, BPE, bucle de entrenamiento) sin depender de pesos preentrenados.
-- Despliegue de un chatbot ligero en una página web estática: el bundle int8 de 12,3 MB se carga en el navegador con WebAssembly SIMD, sin servidor de inferencia ni GPU.
-- Prototipado de pipelines RAG a pequeña escala: el código incluye recuperador BM25, retriever denso basado en el propio modelo y decodificación restringida, reutilizables como referencia para sistemas mayores.
-- Evaluación de cuantización en modelos pequeños: el autor publica pesos float32, float16 e int8 evaluados por separado, lo que permite comparar el impacto de cada formato en exact_match y F1.
-- Base para investigación sobre modelos narrow-domain: al estar entrenado para admitir ignorancia fuera de su base, es un caso de estudio sobre calibración y abstención en modelos de lenguaje pequeños.
-- Integración en aplicaciones de escritorio o embebidas con PyTorch: el paquete `brasa` y los safetensors permiten cargar el modelo en Python para tareas de generación condicionada por recuperación.
+- Asistente de preguntas frecuentes sobre una persona o perfil concreto: el modelo responde en portugués o inglés a partir de una base de hechos curada, con recuperación BM25 y decodificación restringida, lo que reduce drásticamente las respuestas fuera de dominio.
+- Widget de chat embebido en una página web personal: los 12,4 MB del bundle int8 y el motor WebAssembly permiten ejecutar la inferencia en el cliente sin servidor ni coste de API.
+- Demostración educativa de un pipeline RAG completo: sirve para ilustrar recuperación, ranking, prompting y decodificación restringida en un modelo lo bastante pequeño para inspeccionarlo por completo.
+- Aplicación offline o de privacidad estricta: al ejecutarse íntegramente en el navegador, ninguna consulta del usuario sale del dispositivo.
+- Prototipado de asistentes de dominio cerrado: la arquitectura de conocimiento acotado y respuesta con abstención es replicable para otros dominios sustituyendo la base de hechos.
+- Evaluación de cuantización en modelos pequeños: el repositorio publica los tres formatos (float32, float16, int8) evaluados por separado, lo que permite medir el impacto de la cuantización en exact match y F1.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados de forma independiente), sobre el split final de preguntas retenidas de Brasa, leído una sola vez, en modo open-book con hechos recuperados y prior de ranking:
+Resultados declarados por el autor en el model-index de la model card (no verificados de forma independiente):
 
-| Metrica | Valor | Formato de pesos |
-|---|---|---|
-| exact_match (%) | 48,7 | float32 |
-| F1 (%) | 62,9 | float32 |
+| Tarea | Dataset | Metrica | Valor |
+|---|---|---|---|
+| Question answering (open-book) | Brasa held-out questions, final split | exact_match (%, float32, open-book, hechos recuperados + prior de ranking) | 73,9 |
+| Question answering (open-book) | Brasa held-out questions, final split | f1 (%, float32, open-book, hechos recuperados + prior de ranking) | 81,3 |
 
-La model card indica que las tablas de evaluación incluyen una columna de pesos (float32, float16 e int8) y que cada archivo se evaluó tal como está almacenado, dequantizado a float32 para el cálculo; sin embargo, en la información proporcionada solo se incluyen los valores para float32. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+La model card indica que las tablas de evaluación incluyen una columna de pesos con resultados para float32, float16 e int8, pero en la información disponible solo se recogen los valores en float32.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en float32 (48,8 MB de pesos más overhead de activaciones y contexto), en torno a 25 MB en float16 y 12,4 MB en int8 para los pesos.
-- GPU recomendadas: cualquier GPU consumer moderna es sobradamente suficiente; el autor entrenó en `mps` (Apple Silicon) y el modelo cabe en CPU.
-- Cabe en cualquier GPU consumer, incluida una RTX 4090, y también en CPU y en navegador.
-- Opciones de despliegue: paquete `brasa` con PyTorch y safetensors en Python; motor propio en el navegador con WebAssembly SIMD y fallback en JavaScript puro. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM para float32: aproximadamente 49 MB de pesos (48,8 MB en `model.safetensors`), más overhead de activaciones y del índice de recuperación (10,6 MB); cabe en cualquier GPU consumer y en CPU.
+- VRAM para float16: aproximadamente 24,4 MB de pesos (`web/model.f16.bin`).
+- VRAM para int8: aproximadamente 12,4 MB de pesos (`web/model.i8.bin`), el bundle que carga el motor del navegador.
+- GPU recomendadas: no se requieren; el modelo se entrenó en `mps` (Apple Silicon) y está pensado para ejecutarse en CPU o en navegador. Cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) es sobredimensionada para la inferencia.
+- Despliegue: motor propio del repositorio en el navegador (WebAssembly SIMD con fallback JavaScript), paquete Python `brasa` con PyTorch, y carga directa de safetensors. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada; el autor no incluye comparaciones con alternativas. A modo de referencia estructural, se indican modelos de tamaño similar, sin datos de rendimiento comparables:
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| brasa-12m | 12,2M | 384 tokens | GPT from scratch + RAG cerrado, inferencia en navegador | MIT | Hugging Face + GitHub |
+| GPT-2 small | 124M | 1024 tokens | Modelo de lenguaje general preentrenado | MIT | Hugging Face |
+| TinyLlama-1.1B | 1,1B | 2048 tokens | Modelo de lenguaje general | Apache 2.0 | Hugging Face |
+| Modelos comparables de 12M con RAG en navegador | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| brasa-12m | 12,2 M | 384 | MIT | GPT desde cero, RAG, navegador |
-| GPT-2 small | 124 M | 1024 | MIT | GPT preentrenado general |
-| TinyLlama-1.1B | 1,1 B | 2048 | Apache 2.0 | LLM preentrenado general |
-| SmolLM-135M | 135 M | 2048 | Apache 2.0 | LLM preentrenado general |
-
-La comparación de rendimiento con estas alternativas no está disponible.
+La comparación con GPT-2 small y TinyLlama es solo orientativa por tamaño y propósito: ambos son modelos generales preentrenados, mientras que brasa-12m es un modelo estrecho de dominio cerrado con recuperación integrada y despliegue en navegador. No se dispone de benchmarks comunes que permitan una comparación directa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio estrecho: solo conoce su base de conocimiento curada sobre una persona y está entrenado para decir que no sabe fuera de ella; no es un asistente general.
-- Ventana de contexto muy corta (384 tokens), lo que limita conversaciones multi-turno y documentos largos.
-- Solo portugués e inglés; no hay soporte documentado de otros idiomas.
-- Riesgo de alucinación mitigado por la decodificación restringida, pero no eliminado; los resultados de exact_match y F1 (48,7 y 62,9) indican una tasa de error considerable en el conjunto de evaluación.
-- Los benchmarks son declarados por el autor y no están verificados de forma independiente; además, el conjunto de evaluación es propio y de dominio restringido, por lo que no son comparables con benchmarks estándar.
-- Sesgos: no se documentan análisis de sesgo; al entrenarse sobre Wikipedia en portugués e inglés, puede heredar sesgos de esa fuente.
-- Licencia MIT: permite uso comercial, pero el texto de entrenamiento de Wikipedia está bajo CC BY-SA 3.0 y GFDL, lo que conviene revisar si se redistribuyen derivados del corpus.
-- El despliegue en navegador requiere WebAssembly SIMD para el rendimiento óptimo; el fallback en JavaScript puro será más lento (latencia no documentada).
-- No dispone de tool calling, agentes ni multimodalidad.
+- Modelo de dominio cerrado: no conoce nada fuera de su base de conocimiento y está entrenado para declararlo; no debe usarse como asistente general.
+- Ventana de contexto muy corta (384 tokens), insuficiente para conversaciones multi-turno largas o documentos extensos.
+- Solo portugués e inglés; no hay soporte de otros idiomas.
+- La decodificación restringida a hechos recuperados y respuestas fijas limita la generación libre y puede producir respuestas rígidas o incompletas.
+- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente; el dataset de evaluación es propio (`brasa-qa-final`), lo que dificulta la comparación con otros modelos.
+- Riesgo de alucinación reducido por el diseño de recuperación y restricción, pero no eliminado; la calidad depende de la cobertura del índice BM25 y del prior de ranking.
+- Sesgos: no documentados en la información disponible; al entrenarse sobre Wikipedia en portugués e inglés, puede heredar los sesgos de esa fuente.
+- Licencia MIT, que permite uso comercial sin restricciones adicionales; no obstante, el modelo incluye texto de Wikipedia bajo CC BY-SA 3.0 y GFDL en su entrenamiento, lo que conviene revisar según el uso previsto.
+- El prior de ranking se destiló de un modelo profesor externo durante el entrenamiento; aunque el profesor no se distribuye, su influencia en el comportamiento del recuperador debe tenerse en cuenta.
+- No hay soporte documentado para frameworks de serving estándar (vLLM, TGI, llama.cpp), lo que limita su integración en infraestructuras de producción convencionales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Yanzino6/brasa-12m
 - Repositorio de código: https://github.com/yanzino6/brasa
-- Dataset de entrenamiento (Wikipedia, dump 2023-11-01): https://huggingface.co/datasets/wikimedia/wikipedia
+- Dataset de Wikipedia en portugués: https://huggingface.co/datasets/wikimedia/wikipedia (revisión `b04c8d1c`, dump 2023-11-01)

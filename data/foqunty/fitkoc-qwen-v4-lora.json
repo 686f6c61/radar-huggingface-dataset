@@ -5,7 +5,7 @@
   "author": "foqunty",
   "url": "https://huggingface.co/foqunty/fitkoc-qwen-v4-lora",
   "created_at": "2026-12-03T19:37:51.000Z",
-  "updated_at": "2026-12-04T07:32:10.000Z",
+  "updated_at": "2026-12-04T08:33:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 42,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

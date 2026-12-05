@@ -2,53 +2,54 @@
 
 ## Resumen
 
-`matcha-ca-central_graphemes-v2` es un modelo de sintesis de voz (text-to-speech) en catalan central, basado en la arquitectura Matcha-TTS y empaquetado en formato ONNX para su uso con la libreria `phoonnx`. El modelo original fue desarrollado por BSC-LT (Barcelona Supercomputing Center - Language Technologies) bajo el nombre `BSC-LT/matxa-tts-v2-ca-central-graphemes`, y Phoonnx lo ha reempaquetado para su integracion en el ecosistema OpenVoiceOS (OVOS). El repositorio ocupa 0,3 GB y acumula 29 descargas.
+matcha-ca-central_graphemes-v2 es un modelo de síntesis de voz (text-to-speech) para catalán central, empaquetado en formato ONNX por Phoonnx a partir del modelo original BSC-LT/matxa-tts-v2-ca-central-graphemes desarrollado por el Barcelona Supercomputing Center (BSC-LT). El modelo emplea la arquitectura Matcha-TTS, un modelo de difusión condicionada por texto que genera mel-espectrogramas a partir de una secuencia de entrada, y que en esta variante trabaja directamente sobre grafemas (caracteres del texto) en lugar de fonemas, lo que simplifica el front-end de texto.
 
-La relevancia de este modelo radica en su enfoque de entrada por grafemas: en lugar de requerir una transcripcion fonetica previa, el front-end de texto utiliza `GraphemePhonemizer` de la libreria `scriptconv`, que normaliza y convierte el texto directamente en la secuencia de entrada del modelo. Esto simplifica el pipeline de sintesis y reduce dependencias externas de fonemizacion, un punto historicamente fragil en TTS para lenguas con menor cobertura de recursos.
+La relevancia de este paquete reside en su formato: los pesos se distribuyen como un modelo ONNX listo para inferencia con la librería phoonnx, lo que elimina la dependencia de PyTorch en producción y facilita el despliegue en entornos ligeros, incluidos dispositivos de bajos recursos y asistentes de voz como OpenVoiceOS (OVOS). El repositorio ocupa 0,3 GB, un tamaño contenido que refleja la naturaleza compacta de Matcha-TTS frente a otros sistemas TTS neuronales.
 
-Se trata de un modelo especializado y de nicho: un unico idioma (catalan, variante central), una unica voz disponible (`OpenVoiceOS/matxa-cat-central-graphemes-v2`) y una licencia GPL-3.0 que condiciona su uso en productos propietarios. Es adecuado para integraciones en asistentes de voz de codigo abierto y aplicaciones que ya operan dentro del ecosistema OVOS.
+El modelo está especializado exclusivamente en catalán central y su entrada es texto en caracteres, normalizado y convertido por la librería scriptconv mediante un GraphemePhonemizer. No se dispone de información sobre el número de parámetros ni la longitud de contexto en la documentación proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Matcha-TTS (modelo acustico no autorregresivo basado en flow matching; vocoder fused Wavenext) |
+| Arquitectura | Matcha-TTS (difusión condicionada por texto, formato ONNX) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
-| Idiomas soportados | catalan (variante central, `ca`) |
-| Licencia | GPL-3.0 (nota de licencia del empaquetado: apache-2.0 para el componente fused Wavenext) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | catalán central (ca) |
+| Licencia | GPL-3.0 |
 | Formato de pesos | ONNX |
-| Entrada de texto | caracteres (grafemas) |
-| Voces disponibles | 1 (`OpenVoiceOS/matxa-cat-central-graphemes-v2`) |
+| Entrada de texto | grafemas (caracteres) |
 | Tamano del repositorio | 0,3 GB |
+| Libreria de inferencia | phoonnx |
+| Autor original | BSC-LT |
 
 ## Arquitectura y entrenamiento
 
-Matcha-TTS es una arquitectura de sintesis de voz no autorregresiva que emplea flow matching para generar espectrogramas mel de forma eficiente, evitando el coste de decodificacion iterativa de los modelos autorregresivos. El modelo acustico se combina con un vocoder de tipo Wavenext fusionado, que convierte la representacion mel en forma de onda de audio. La entrada textual se procesa mediante un front-end de grafemas (`GraphemePhonemizer` de `scriptconv`), que normaliza el texto y lo transforma en la secuencia de caracteres que consume el modelo, sin necesidad de un diccionario fonetico intermedio.
+Matcha-TTS es un modelo de síntesis de voz basado en difusión que predice mel-espectrogramas condicionados por una representación del texto de entrada. A diferencia de los modelos autorregresivos, emplea un proceso de difusión en tiempo continuo que permite una generación paralela y no secuencial del espectrograma, lo que se traduce en una inferencia más rápida y estable. La variante empaquetada aquí opera sobre grafemas, es decir, recibe directamente los caracteres del texto catalán sin necesidad de una conversión fonética previa, lo que reduce la complejidad del pipeline y los errores de conversión.
 
-No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas de RLHF o DPO. El modelo se distribuye unicamente como artefacto ONNX dentro del ecosistema phoonnx, lo que implica que los pesos han sido convertidos para inferencia y no se ofrece el checkpoint original en safetensors en este repositorio. El modelo upstream (`BSC-LT/matxa-tts-v2-ca-central-graphemes`) es la referencia para detalles de entrenamiento.
+El modelo original fue desarrollado por BSC-LT y posteriormente empaquetado por Phoonnx para su ejecución con ONNX Runtime. La model card no proporciona detalles sobre el corpus de entrenamiento, el número de horas de audio, la composición del dataset ni si se aplicaron técnicas de alineamiento o ajuste fino adicional. Tampoco se documentan innovaciones específicas más allá de la propia arquitectura Matcha-TTS y el enfoque basado en grafemas. La licencia del modelo empaquetado es GPL-3.0, aunque la model card menciona que los pesos originales de la variante `cat-central-graphemes-v2` se declaran bajo Apache-2.0 en la tabla de licencias del proyecto.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en catalan central a partir de texto plano.
-- Entrada directa por grafemas: no requiere transcripcion fonetica manual.
-- Generacion de audio en formato WAV mediante la API `synthesize_wav` de phoonnx.
-- Integracion nativa con OpenVoiceOS a traves del plugin `ovos-tts-plugin-phoonnx`.
-- Normalizacion de texto previa a la sintesis mediante `scriptconv`.
-- Ejecucion en CPU o GPU a traves de ONNX Runtime (segun configuracion del entorno phoonnx).
-- No soporta tool calling, agentes, vision, audio de entrada ni modo de razonamiento: es exclusivamente un modelo TTS.
+- Síntesis de voz a partir de texto en catalán central, generando audio WAV mediante la API de phoonnx.
+- Entrada directa por grafemas: no requiere transcripción fonética manual, ya que scriptconv normaliza el texto y lo convierte en la secuencia de entrada del modelo.
+- Integración con OpenVoiceOS (OVOS) mediante el plugin `ovos-tts-plugin-phoonnx`, seleccionable en `mycroft.conf`.
+- Ejecución en formato ONNX, compatible con ONNX Runtime y desplegable sin PyTorch.
+- Generación de audio mediante el método `synthesize_wav`, que escribe directamente en un fichero WAV.
+- Normalización de texto delegada a scriptconv (números, abreviaturas y conversión de script según la configuración de la librería).
+- No se documentan capacidades de clonación de voz, control de estilo, emoción, multilingüismo ni tool calling.
 
 ## Casos de uso
 
-- Asistentes de voz de codigo abierto: integracion directa en OpenVoiceOS mediante el plugin `ovos-tts-plugin-phoonnx`, configurando la voz en `mycroft.conf`, lo que permite dotar de voz en catalan a un asistente domestico autoalojado.
-- Lectura de contenidos en catalan: conversion de articulos, noticias o documentacion a audio para aplicaciones de accesibilidad o consumo en movilidad, con un pipeline simple de texto a WAV.
-- Sistemas de anuncios y megafonia automatizada: generacion de mensajes hablados en catalan para transporte publico, comercios o eventos, donde se requiere una voz consistente y reproducible.
-- Prototipado de interfaces conversacionales en catalan: uso del modelo para validar flujos de voz en productos dirigidos al mercado catalan antes de invertir en voces comerciales.
-- Investigacion en TTS de bajos recursos: el enfoque de grafemas sirve como referencia para experimentar con sintesis en lenguas con escasez de diccionarios foneticos, comparando calidad frente a pipelines basados en fonemas.
-- Educacion y aprendizaje de idiomas: generacion de ejemplos de pronunciacion en catalan central para materiales didacticos o aplicaciones de autoaprendizaje.
-- Automatizacion de contenidos multimedia: narracion de videos o podcasts en catalan dentro de pipelines de produccion que ya usan Python y ONNX Runtime.
+- Asistentes de voz domésticos: integración en OpenVoiceOS como módulo TTS para leer respuestas del asistente en catalán central, aprovechando el plugin oficial y la configuración en `mycroft.conf`.
+- Lectura de notificaciones y alertas: el modelo puede sintetizar mensajes cortos generados por sistemas de monitorización o domótica, con latencia baja gracias a la generación paralela de Matcha-TTS y al runtime ONNX.
+- Accesibilidad para personas con discapacidad visual: conversión de texto de pantalla o documentos a audio en catalán, desplegable en entornos de escritorio ligeros sin GPU dedicada.
+- Audiolibros y contenido editorial: generación por lotes de narración a partir de texto plano, con la ventaja de que la entrada por grafemas evita errores de conversión fonética en palabras poco frecuentes.
+- Sistemas de información pública: anuncios automáticos en transporte, aeropuertos o edificios públicos en catalán central, donde el modelo puede ejecutarse en dispositivos embebidos por su tamaño reducido (0,3 GB) y formato ONNX.
+- Prototipado de interfaces conversacionales: evaluación rápida de flujos de voz en catalán dentro de pipelines de desarrollo, usando la API de phoonnx para generar muestras sin infraestructura de GPU.
+- Investigación en TTS: base para experimentos de síntesis en catalán con arquitecturas de difusión, al ser un modelo abierto y reproducible en ONNX.
 
 ## Benchmarks y rendimiento
 
@@ -56,38 +57,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio ocupa 0,3 GB, por lo que la huella en memoria es reducida y probablemente apta para inferencia en CPU, aunque no se especifican cifras oficiales.
-- GPU recomendadas: no disponible. Al ejecutarse via ONNX Runtime, puede aprovechar GPU compatibles con dicho runtime, pero el autor no documenta modelos concretos.
-- Compatibilidad con GPU de consumo: no confirmada oficialmente; el tamano reducido del artefacto sugiere que cabria en GPUs de consumo, pero no hay datos publicados.
-- Opciones de despliegue: `phoonnx` (libreria principal), `ovos-tts-plugin-phoonnx` (plugin para OpenVoiceOS) y ONNX Runtime como backend de ejecucion.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio de 0,3 GB sugiere un consumo de memoria moderado, apto para CPU.
+- GPU recomendadas: no se especifican; al ejecutarse en ONNX Runtime, puede funcionar en CPU y en GPU compatibles con ONNX Runtime (CUDA, DirectML, CoreML).
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del modelo, aunque no se confirma en la documentación.
+- Opciones de despliegue: phoonnx (Python), ONNX Runtime, plugin `ovos-tts-plugin-phoonnx` para OpenVoiceOS.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Arquitectura | Formato | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idioma | Formato | Licencia | Contexto/entrada |
 |---|---|---|---|---|---|
-| `Phoonnx/matcha-ca-central_graphemes-v2` | Catalan central | Matcha-TTS + Wavenext | ONNX | GPL-3.0 | Hugging Face (phoonnx) |
-| `BSC-LT/matxa-tts-v2-ca-central-graphemes` | Catalan central | Matcha-TTS | no disponible en esta ficha | GPL-3.0 (declarada upstream) | Hugging Face (BSC-LT) |
-| Otros modelos de la coleccion Matcha-TTS de Phoonnx | Multiples idiomas | Matcha-TTS | ONNX | Variable por modelo | Hugging Face (coleccion Phoonnx) |
+| Phoonnx/matcha-ca-central_graphemes-v2 | Matcha-TTS (difusión) | Catalán central | ONNX | GPL-3.0 | Grafemas |
+| BSC-LT/matxa-tts-v2-ca-central-graphemes | Matcha-TTS (difusión) | Catalán central | PyTorch (upstream) | Apache-2.0 (según tabla de licencias) | Grafemas |
+| Otros modelos Matcha-TTS de la colección Phoonnx | Matcha-TTS (difusión) | Varios | ONNX | Variable | Fonemas o grafemas |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo ni de otros modelos TTS en catalán dentro de la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cobertura limitada a un unico idioma y variante dialectal (catalan central); el rendimiento en otras variantes del catalan no esta documentado.
-- Una sola voz disponible, lo que limita la variedad expresiva y la personalizacion.
-- Licencia GPL-3.0: el uso en productos propietarios o servicios cerrados puede quedar condicionado por las obligaciones de copyleft de esta licencia; conviene revisar el caso de uso con asesoria legal.
-- La model card incluye una nota de licencia que menciona `apache-2.0` para el componente fused Wavenext, lo que introduce ambiguedad sobre el regimen licencial exacto del empaquetado; debe verificarse con el autor.
-- Riesgo de alucinacion acustica: como todo modelo TTS, puede producir pronunciaciones incorrectas en palabras extranas, siglas o neologismos no vistos durante el entrenamiento.
-- No se documentan sesgos de generacion de voz (genero, edad, acento) ni evaluaciones de calidad subjetiva (MOS).
-- El modelo se distribuye unicamente en ONNX; no se ofrece checkpoint original en este repositorio, lo que dificulta el reentrenamiento o ajuste fino desde este artefacto.
-- Dependencia del ecosistema phoonnx y scriptconv: la API y el comportamiento del front-end de grafemas pueden cambiar entre versiones (se instala con `pip install --pre phoonnx`).
-- Sin datos publicados de latencia, throughput ni requisitos minimos de hardware, lo que complica la planificacion de capacidad en produccion.
+- El modelo solo soporta catalán central; no se documenta cobertura de otras variantes dialectales del catalán ni de otros idiomas.
+- La licencia GPL-3.0 impone obligaciones de copyleft: el uso comercial o la distribución de software que incorpore el modelo puede requerir la liberación del código fuente bajo la misma licencia. La model card menciona que los pesos originales se declaran bajo Apache-2.0, lo que genera una discrepancia que conviene verificar antes de un uso comercial.
+- No se documentan sesgos específicos de voz (género, edad, acento) ni la composición del corpus de entrenamiento, por lo que no es posible evaluar la representatividad de las voces generadas.
+- Riesgo de alucinación en TTS: ante entradas fuera de dominio, texto mal normalizado o caracteres no previstos, el modelo puede generar audio ininteligible o con pronunciación incorrecta.
+- La entrada por grafemas puede producir errores de pronunciación en palabras homógrafas o extranjerismos que requieran conversión fonética contextual.
+- No se especifican límites de longitud de texto por inferencia; textos muy largos podrían requerir fragmentación manual.
+- El modelo está empaquetado para phoonnx y ONNX; no se garantiza compatibilidad con otros runtimes TTS sin conversión adicional.
+- No se documentan mecanismos de control de prosodia, emoción ni velocidad más allá de los que ofrezca la API de phoonnx.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/matcha-ca-central_graphemes-v2
-- Modelo upstream (BSC-LT): https://huggingface.co/BSC-LT/matxa-tts-v2-ca-central-graphemes
+- Modelo upstream: https://huggingface.co/BSC-LT/matxa-tts-v2-ca-central-graphemes
 - Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
 - Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
-- Coleccion Matcha-TTS de Phoonnx: https://huggingface.co/collections/Phoonnx/matcha-tts-6af8ea8f6a5b1af4d985d2ad
+- Colección Matcha-TTS para phoonnx: https://huggingface.co/collections/Phoonnx/matcha-tts-6af8ea8f6a5b1af4d985d2ad

@@ -2,100 +2,95 @@
 
 ## Resumen
 
-Wilga es un modelo de síntesis de voz (text-to-speech) de pequeno tamano desarrollado por lion-ai, disenado especificamente para polaco (8 voces) e ingles (3 voces). Cada modelo de idioma cuenta con 4,56 millones de parametros, genera audio a 24 kHz y esta optimizado para ejecutarse en CPU o directamente en el navegador mediante WebAssembly, sin necesidad de GPU ni de dependencias como eSpeak para la conversion de texto a fonemas.
+Wilga es un modelo de síntesis de voz (text-to-speech) de pequeno tamano desarrollado por lion-ai, disenado especificamente para polaco (7 voces) e ingles (3 voces). Cada modelo de idioma cuenta con 5,95 millones de parametros y se distribuye como un archivo ONNX de 24 MB, lo que permite su ejecucion en CPU convencional o directamente en el navegador mediante WebAssembly, sin necesidad de GPU ni de dependencias como PyTorch.
 
-La propuesta diferencial de Wilga es su front end propio de normalizacion textual: convierte numeros, fechas, abreviaturas y aplica reglas de pronunciacion de forma nativa, lo que elimina la dependencia de motores externos de fonemizacion. El modelo se distribuye en formato ONNX (33 MB por idioma) y puede consumirse desde Python (`pip install wilga`), linea de comandos, un unico archivo JavaScript para web o cualquier runtime compatible con ONNX.
+El modelo resuelve el problema de la sintesis de voz ligera y desplegable en entornos con recursos limitados: aplicaciones web, dispositivos embebidos o clientes de escritorio. Incluye su propio front end de normalizacion de texto (numeros, fechas, abreviaturas y reglas de pronunciacion), por lo que no requiere eSpeak ni motores externos de fonemizacion. Genera audio a 24 kHz y procesa el texto frase a frase, admitiendo entradas de longitud arbitraria.
 
-Con licencia Apache 2.0 y un repositorio de apenas 0,1 GB, Wilga se posiciona como una opcion ligera para despliegues en entornos con recursos limitados, aplicaciones web del lado del cliente y sistemas embebidos donde el coste computacional y la privacidad (procesamiento local) son prioritarios.
+Su relevancia actual radica en la combinacion de un tamano minimo (24 MB por idioma), licencia CC BY-NC 4.0, soporte nativo para navegador y una API Python sencilla (`pip install wilga`). Es una opcion practica para prototipos de TTS en polaco e ingles donde el coste computacional y la privacidad (procesamiento local) son prioritarios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS en formato ONNX con front end propio de texto a fonemas) |
-| Parametros totales | 4,56 M por modelo de idioma (polaco e ingles) |
+| Arquitectura | no disponible (modelo TTS en formato ONNX; arquitectura interna no detallada en la model card) |
+| Parametros totales | 5,95 M por idioma (pl y en) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa texto oracion por oracion, sin limite documentado) |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX; el modelo polaco ocupa 33 MB) |
+| Longitud de contexto | no disponible (procesa texto frase a frase, longitud arbitraria) |
+| Tipos de cuantizacion | no disponible (se distribuye como ONNX de 24 MB por idioma) |
 | Idiomas soportados | polaco (pl), ingles (en) |
-| Licencia | Apache 2.0 |
+| Licencia | CC BY-NC 4.0 |
 | Formato de pesos | ONNX (`pl/model.onnx`, `en/model.onnx`) |
 | Frecuencia de muestreo | 24 kHz |
-| Voces | 8 en polaco, 3 en ingles |
-| Dependencias Python | numpy, onnxruntime, huggingface_hub (sin PyTorch) |
-| Soporte web | JavaScript (`web/wilga.js`) + WebAssembly |
+| Voces | 7 en polaco (dorota, marta, zosia, nela, tomasz, kuba, jerzy), 3 en ingles (emma, james, henry) |
+| Tamano del repositorio | 0,2 GB |
+| Dependencias Python | numpy, onnxruntime, huggingface_hub |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna de la red neuronal (no se especifica si es un modelo basado en difusion, VITS, FastSpeech u otra familia). Lo que si se documenta es que cada idioma cuenta con un modelo ONNX independiente de 4,56 millones de parametros que sintetiza audio a 24 kHz. El componente mas diferenciador es el front end propio de conversion de texto a fonemas, que gestiona numeros, fechas, abreviaturas y reglas de pronunciacion sin recurrir a eSpeak ni a motores externos.
+La model card no detalla la arquitectura interna del modelo mas alla de indicar que se trata de un sistema TTS en formato ONNX con 5,95 millones de parametros por idioma. El modelo incorpora un front end propio de normalizacion de texto que convierte numeros, fechas, abreviaturas y reglas de pronunciacion en fonemas, eliminando la dependencia de eSpeak. El procesamiento se realiza frase a frase, lo que permite sintetizar textos de cualquier longitud sin una ventana de contexto fija.
 
-En cuanto a los datos de entrenamiento, la model card referencia dos datasets: `czyzi0/the-mc-speech-dataset` (asociado a la voz `MC` en polaco) y `MikhailT/hifi-tts` (origen de las voces `hifi_*` en ingles). No se especifica el numero total de horas de audio, la composicion completa del corpus ni si se aplicaron tecnicas de RLHF o ajuste fino preferencial, dado que en TTS estos metodos no son habituales. Tampoco se detallan innovaciones como decodificacion especulativa o atencion lineal.
+En cuanto a los datos de entrenamiento, la model card referencia dos datasets: `czyzi0/the-mc-speech-dataset` y `MikhailT/hifi-tts`. No se especifica el numero total de horas de audio, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. La innovacion principal declarada es la ligereza del modelo y su capacidad de ejecucion en CPU y navegador mediante WebAssembly.
 
 ## Capacidades
 
-- Sintesis de voz en polaco con 8 voces diferenciadas: `kobieta_dojrzala` (mujer madura, por defecto), `kobieta_ciepla` (mujer, calida), `kobieta_mloda` (mujer joven), `dziewczyna_melancholijna` (joven melancolica), `mezczyzna_baryton` (hombre, bariton), `mezczyzna_mlody` (hombre joven), `mezczyzna_starszy` (hombre mayor) y `MC`.
-- Sintesis de voz en ingles con 3 voces: `hifi_92` (mujer, por defecto), `hifi_6097` (hombre) y `hifi_9017` (hombre).
-- Normalizacion textual integrada: conversion de numeros, fechas, abreviaturas y reglas de pronunciacion sin dependencias externas.
-- Procesamiento de texto de cualquier longitud mediante lectura oracion por oracion.
-- Control de prosodia: parametros `speed` (velocidad), `pitch_shift` (desplazamiento de tono, 0,058 equivale aproximadamente a un semitono), `pitch_range` (rango tonal) y `sentence_gap` (silencio entre oraciones en segundos).
+- Sintesis de voz en polaco e ingles a 24 kHz.
+- Siete voces en polaco con perfiles diferenciados (mujer madura, mujer calida, mujer joven, mujer joven melancolica, hombre baritono, hombre joven, hombre mayor).
+- Tres voces en ingles (emma, james, henry).
+- Normalizacion de texto integrada: numeros, fechas, abreviaturas y reglas de pronunciacion.
+- Control de velocidad (`speed`), desplazamiento de tono (`pitch_shift`, 0,058 equivale aproximadamente a un semitono), rango de tono (`pitch_range`) y pausa entre frases (`sentence_gap`).
+- Procesamiento de texto de longitud arbitraria frase a frase.
 - Ejecucion en CPU sin GPU.
-- Ejecucion en navegador mediante WebAssembly, con modelos y front ends descargados desde el repositorio y cacheados por el navegador.
-- Salida como array numpy float32 a 24 kHz o guardado directo a WAV.
-- Interfaz de linea de comandos con soporte para entrada por stdin y ejecucion sin instalacion via `uvx`.
-- No soporta tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso (es exclusivamente un modelo TTS).
+- Ejecucion en navegador mediante WebAssembly y ONNX Runtime Web.
+- API Python (`wilga.speak`, `wilga.save`, `wilga.voices`), CLI (`wilga`) y modulo JavaScript (`web/wilga.js`, `web/worker.js`).
+- No soporta tool calling, function calling, agentes, vision ni audio de entrada; es exclusivamente TTS.
 
 ## Casos de uso
 
-- Lectura por voz de interfaces web en polaco e ingles: el modelo se integra como un unico archivo JavaScript (`web/wilga.js`) que carga los modelos ONNX y los ejecuta en WebAssembly dentro del navegador, permitiendo accesibilidad sin enviar texto a servidores externos.
-- Asistentes de voz en aplicaciones de escritorio o moviles: con 4,56 M de parametros y formato ONNX, puede embeberse en aplicaciones nativas que necesiten sintesis local en CPU, sin GPU ni conexion a internet.
-- Generacion de audiolibros o contenido narrado: el procesamiento oracion por oracion permite leer textos de cualquier longitud, y los parametros `speed`, `pitch_shift` y `sentence_gap` permiten ajustar el ritmo y el tono por voz.
-- Sistemas de announcement o megafonia automatizada: la normalizacion nativa de numeros, fechas y abreviaturas facilita la lectura correcta de horarios, precios y referencias sin preprocesado adicional.
-- Prototipado rapido de TTS en pipelines de datos: la instalacion via `pip install wilga` con solo numpy, onnxruntime y huggingface_hub (sin PyTorch) reduce el peso de dependencias en entornos de CI/CD o contenedores ligeros.
-- Aplicaciones de privacidad y procesamiento local: al ejecutarse en CPU o navegador sin llamadas a servicios en la nube, es adecuado para escenarios donde el texto no puede salir del dispositivo (sanidad, legal, banca).
-- Generacion de voces de relleno en videojuegos o prototipos: las 11 voces disponibles entre ambos idiomas permiten poblar dialogos de prueba con distintas caracteristicas vocales sin coste de API.
+- Lectura por voz de articulos o paginas web en polaco e ingles: el modelo procesa el texto frase a frase, por lo que puede narrar contenido de cualquier longitud sin limite de contexto, ejecutandose en el propio navegador del usuario.
+- Asistentes de voz en aplicaciones de escritorio: con 24 MB por idioma y dependencias minimas (numpy, onnxruntime), se integra en clientes ligeros que necesiten sintesis local sin conexion.
+- Accesibilidad web: el archivo `web/wilga.js` permite anadir lectura por voz a sitios web cargando el modelo desde el repositorio y cacheandolo en el navegador, con procesamiento en el dispositivo del usuario.
+- Prototipado rapido de interfaces conversacionales: la API `wilga.speak(text, language, voice)` devuelve un array numpy float32 a 24 kHz, facil de integrar en pipelines de audio existentes.
+- Generacion de avisos y notificaciones habladas: el front end normaliza fechas, horas y numeros (por ejemplo, "14:30" o "45 minutos"), lo que resulta adecuado para sistemas de anuncios automatizados.
+- Sistemas embebidos y dispositivos con recursos limitados: al no requerir GPU ni PyTorch y caber en 24 MB, es viable en entornos con restricciones de memoria y computo.
+- Dooblaje o locucion automatizada de contenido en polaco con multiples perfiles de voz (siete voces) para variar el registro segun el contexto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas objetivas como MOS (Mean Opinion Score), WER (Word Error Rate) ni comparaciones cuantitativas con otros sistemas TTS.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 0 GB (el modelo esta disenado para ejecutarse en CPU; no requiere GPU).
-- GPU recomendadas: no aplica; el modelo funciona en CPU. Cualquier GPU compatible con ONNX Runtime podria ejecutarlo, pero no es el objetivo del diseno.
-- Compatibilidad con GPU de consumo: no es necesario; el modelo cabe en cualquier CPU moderna.
-- Tamano en disco: 33 MB por modelo de idioma en ONNX; repositorio completo de 0,1 GB.
-- Opciones de despliegue: ONNX Runtime (Python), navegador via WebAssembly, linea de comandos (`wilga`), `uvx wilga` sin instalacion, cualquier runtime compatible con ONNX.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no aplica; el modelo esta disenado para ejecucion en CPU.
+- GPU recomendadas: no necesarias. El modelo funciona en CPU convencional.
+- Cabe en cualquier GPU consumer, aunque no la requiere; el consumo de memoria es minimo (modelo ONNX de 24 MB por idioma).
+- Opciones de despliegue: ONNX Runtime (Python), ONNX Runtime Web (navegador via WebAssembly), paquete Python `wilga` (PyPI), CLI `wilga`, ejecucion sin instalacion con `uvx wilga`, y el archivo JavaScript `web/wilga.js` para integracion web.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El procesamiento es frase a frase y depende del hardware de CPU del dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Contexto/entrada | Licencia | Formato | Ejecucion en CPU/navegador |
+| Modelo | Parametros | Idiomas | Contexto | Licencia | Formato | Ejecucion en CPU/navegador |
 |---|---|---|---|---|---|---|
-| Wilga (lion-ai) | 4,56 M por idioma | pl, en | Texto por oraciones | Apache 2.0 | ONNX | Si (CPU y WebAssembly) |
-| Piper TTS | no disponible en la informacion | Multiples | Texto por oraciones | MIT (segun proyecto) | ONNX | Si (CPU) |
-| Coqui TTS (XTTS) | no disponible en la informacion | Multiples | Texto | MPL 2.0 / Coqui CPML | PyTorch | Limitado |
-| eSpeak NG | no aplica (sintetizador formantico) | Multiples | Texto | GPLv3 | Nativo | Si |
+| Wilga (lion-ai) | 5,95 M por idioma | pl, en | longitud arbitraria (frase a frase) | CC BY-NC 4.0 | ONNX | Si (CPU y WebAssembly) |
+| Alternativas de TTS ligeras | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Nota: los datos de los modelos comparables no provienen de la informacion proporcionada y deben verificarse en sus respectivas fichas. Wilga se diferencia por su soporte nativo de WebAssembly y su front end propio de fonemizacion sin eSpeak.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada que permitan una comparacion cuantitativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Solo soporta dos idiomas: polaco e ingles. No hay soporte documentado para castellano ni otras lenguas.
-- El numero de voces es limitado (8 en polaco, 3 en ingles) y no se documenta la posibilidad de clonacion de voz ni voces personalizadas.
-- No se han publicado metricas objetivas de calidad (MOS, WER) ni benchmarks comparativos, lo que dificulta evaluar su fidelidad frente a alternativas.
-- Al ser un modelo de 4,56 M de parametros, es esperable una calidad inferior a la de sistemas TTS neuronales de mayor tamano, aunque no se aportan datos que lo confirmen.
-- No se detalla el proceso de entrenamiento (horas de audio, composicion del corpus, posibles sesgos de los datasets `the-mc-speech-dataset` y `hifi-tts`), por lo que no puede evaluarse el sesgo demografico o dialectal de las voces.
-- Riesgo de errores de pronunciacion en palabras no cubiertas por las reglas del front end, especialmente en prestamos linguisticos o terminologia tecnica.
-- Aunque la licencia es Apache 2.0 (permite uso comercial), deben revisarse las licencias de los datasets de origen si se redistribuyen los pesos o se generan derivados.
-- La fecha de creacion del repositorio (2026-11-24) y el numero de descargas (0) indican que el modelo es muy reciente y carece de validacion por parte de la comunidad.
-- No dispone de soporte para tool calling, agentes ni razonamiento; es exclusivamente un sintetizador de voz.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial sin autorizacion expresa del titular.
+- Solo soporta polaco e ingles; no hay soporte para castellano ni otros idiomas.
+- El modelo es exclusivamente TTS: no realiza comprension de texto, razonamiento, codigo, vision ni tool calling.
+- No se documentan sesgos conocidos ni tasas de alucinacion; al ser un modelo TTS, el riesgo principal es la pronunciacion incorrecta de terminos no cubiertos por el front end.
+- La calidad de la sintesis en textos con vocabulario tecnico, nombres propios o abreviaturas no documentadas puede degradarse.
+- No se especifican los datos exactos de entrenamiento (horas de audio, composicion), lo que limita la evaluacion de cobertura y sesgos de voz.
+- No hay benchmarks publicados que permitan comparar su calidad con otros sistemas TTS.
+- El modelo se distribuye unicamente en ONNX; no hay pesos en safetensors ni GGUF.
+- La fecha de creacion del repositorio (2026-11-24) y la de actualizacion (2026-12-04) son las indicadas en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/lion-ai/wilga
 - Demo en navegador: https://huggingface.co/spaces/lion-ai/wilga-demo
 - Paquete PyPI: https://pypi.org/project/wilga/
-- Dataset MC Speech: https://huggingface.co/datasets/czyzi0/the-mc-speech-dataset
-- Dataset HiFi-TTS: https://huggingface.co/datasets/MikhailT/hifi-tts
-- Muestras de audio polaco: https://huggingface.co/lion-ai/wilga/tree/main/samples/pl
-- Muestras de audio ingles: https://huggingface.co/lion-ai/wilga/tree/main/samples/en
+- Dataset de referencia: https://huggingface.co/datasets/czyzi0/the-mc-speech-dataset
+- Dataset de referencia: https://huggingface.co/datasets/MikhailT/hifi-tts

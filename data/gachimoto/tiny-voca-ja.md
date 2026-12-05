@@ -2,93 +2,95 @@
 
 ## Resumen
 
-tiny-voca-ja es un modelo de síntesis de voz (text-to-speech) para japonés desarrollado por el usuario gachimoto. Se trata de un reentrenamiento desde cero de la arquitectura y la receta del modelo inglés tiny-voca de Muhammed Nazeem (n4ze3m), aplicado sobre datos en japonés. No es un ajuste fino de los pesos ingleses: ningún peso preentrenado forma parte del modelo final. El conjunto completo, incluido el generador de forma de onda, suma 4.538.827 parámetros, lo que lo sitúa en la categoría de modelos extremadamente ligeros.
+tiny-voca-ja es un modelo de síntesis de voz (text-to-speech) para japonés desarrollado por el usuario gachimoto. Se trata de un reentrenamiento desde cero, no de un ajuste fino, del modelo inglés tiny-voca de Muhammed Nazeem (n4ze3m), manteniendo la misma arquitectura y receta de entrenamiento pero sustituyendo los datos por habla sintética en japonés. El modelo completo, incluido el generador de forma de onda, tiene 4.538.827 parámetros y produce audio mono a 24 kHz con dos voces: F2 (femenina) y M2 (masculina).
 
-El modelo ofrece dos voces, F2 (femenina) y M2 (masculina), y produce audio mono a 24 kHz. La entrada es texto japonés que se convierte a fonemas mediante eSpeak NG con la voz `ja`, resolviendo las lecturas de kanji con pykakasi. Se entrenó sobre aproximadamente 16,6 horas de voz sintética generada con Qwen3-TTS (16.321 clips), sin grabaciones de hablantes reales. Su relevancia radica en que demuestra que un TTS inteligible en japonés puede ejecutarse más rápido que el tiempo real en CPU, sin GPU, con un peso de apenas 18,2 MB en PyTorch y 21,4 MB en ONNX.
+El modelo resuelve el problema de disponer de un TTS japonés extremadamente ligero que funciona más rápido que el tiempo real en CPU, sin necesidad de GPU. Se entrenó sobre aproximadamente 16,6 horas de voz sintética (16.321 clips) generada con Qwen3-TTS, sin grabaciones de hablantes reales. La versión actual del repositorio es la v3 (paso 134.000, publicada el 21 de noviembre de 2026), que añade lectura de inglés y texto mixto japonés-inglés mediante un front-end unificado denominado oj-en-1.
 
-La validación publicada es muy limitada: cuatro frases con un CER medio del 7,3 %, y el propio autor advierte que la lectura de números y fechas es un punto débil conocido. Es, por tanto, un modelo experimental y de nicho, adecuado para prototipos y entornos con recursos muy restringidos, no para producción crítica.
+La relevancia del modelo reside en su tamaño reducido (18,2 MB en PyTorch, 21,4 MB en ONNX), su licencia Apache-2.0 y su capacidad de ejecutarse en entornos sin aceleración hardware, lo que lo hace adecuado para aplicaciones embebidas, asistentes locales y prototipos de accesibilidad. La evaluación reportada por el autor sobre 16 frases no vistas arroja un CER medio del 6,6% (1,0% tras normalización de numerales) en japonés y un WER del 2,8% en 40 frases inglesas no vistas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (4 bloques) + predictor de duración + dos transformers a nivel de frame (2 y 5 bloques) + sintetizador source-filter (sin vocoder neuronal) |
-| Parametros totales | 4.538.827 (el generador de forma de onda aporta 25.862) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | hasta 512 tokens y 32 segundos de audio por llamada |
-| Tipos de cuantizacion | no disponible (pesos en float32; no se documentan variantes cuantizadas) |
-| Idiomas soportados | japonés (ja) exclusivamente |
+| Arquitectura | TTS neuronal derivada de tiny-voca (arquitectura original de n4ze3m); incluye generador de forma de onda |
+| Parametros totales | 4.538.827 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo TTS, no de contexto textual) |
+| Tipos de cuantizacion | float32 (PyTorch y ONNX); no se documentan otras cuantizaciones |
+| Idiomas soportados | Japonés (v1/v2); japonés, inglés y mixto ja-en (v3) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch `.pt` (float32, checkpoint de inferencia, formato 4) y ONNX (float32, opset 17) |
+| Formato de pesos | PyTorch (.pt), ONNX (opset 17) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la receta de tiny-voca: el texto se convierte en fonemas con un valor de estrés asociado. Un encoder transformer de 4 bloques procesa los fonemas; un predictor de duración asigna a cada fonema una longitud en frames; y dos transformers a nivel de frame (de 2 y 5 bloques) predicen tono, sonoridad y energía, y después los parámetros del generador de forma de onda. Todos los bloques usan 192 canales, 4 cabezas de atención y embeddings posicionales rotatorios (RoPE).
+El modelo reutiliza la arquitectura y la receta del tiny-voca inglés de n4ze3m, pero se reentrena completamente sobre datos japoneses: no incorpora pesos preentrenados del modelo original. El inventario de fonemas crece de 76 a 84 símbolos (8 adiciones japonesas), lo que explica que el recuento de parámetros sea 1.536 superior al del modelo inglés (4.537.291 frente a 4.538.827). El modelo incluye el generador de forma de onda dentro de esos 4,5M de parámetros y produce salida mono a 24 kHz.
 
-La forma de onda no se genera con un vocoder neuronal, sino con un sintetizador source-filter: un tren de pulsos de banda limitada a la frecuencia fundamental predicha y una señal de ruido se conforman cada uno mediante un filtro variable en el tiempo, cuyo cepstrum predice la red una vez por frame (256 muestras, 10,7 ms). El inventario de fonemas creció de 76 a 84 símbolos (8 adiciones japonesas) respecto al modelo inglés, lo que explica las 1.536 unidades de diferencia en el recuento de parámetros. El entrenamiento se realizó desde cero sobre 16.321 clips sintéticos (16,6 horas) generados con Qwen3-TTS; no se documenta uso de RLHF ni DPO.
+El entrenamiento se realizó sobre 16.321 clips de voz sintética generada con Qwen3-TTS, totalizando 16,6 horas, sin grabaciones de hablantes reales. La v1 se entrenó con un front-end basado en eSpeak NG (voz `ja`). La v2 (114.000 pasos, 20 de noviembre de 2026) se reentrenó con datos reanotados usando pyopenjtalk-plus para corregir errores de lectura de fechas y números, que el autor atribuye al front-end y no al modelo. La v3 (134.000 pasos, 21 de noviembre de 2026) añade datos de maestro en inglés y mixto ja-en, con front-end `oj-en-1` (pyopenjtalk-plus para japonés, eSpeak NG `en-us` para inglés). No se documenta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Síntesis de voz en japonés a partir de texto, con salida mono a 24 kHz.
-- Dos voces seleccionables: F2 (femenina) y M2 (masculina).
-- Control de velocidad de habla (`--speed`), desplazamiento de tono (`--pitch-shift`, donde 0,058 equivale aproximadamente a un semitono) y rango de tono (`--pitch-range`).
-- Procesamiento de texto de longitud arbitraria: la herramienta lee el texto frase a frase y une el audio resultante.
-- Entrada por fichero de texto (`--text-file`) además de entrada directa por línea de comandos.
-- Exportación ONNX con inferencia verificada frente al modelo PyTorch (diferencias de forma de onda de como máximo el 0,16 % de la amplitud de pico).
-- No soporta tool calling, function calling, agentes, visión, audio de entrada ni modo de razonamiento.
+- Síntesis de voz en japonés con dos voces: F2 (femenina) y M2 (masculina).
+- Salida de audio mono a 24 kHz.
+- Lectura de texto inglés y mixto japonés-inglés en la versión v3 mediante el front-end `oj-en-1`.
+- Ejecución más rápida que el tiempo real en CPU, sin GPU.
+- Exportación a ONNX (opset 17) verificada contra el modelo PyTorch: para v1, diferencia máxima de forma de onda del 0,16% de la amplitud de pico; para v2, correlación 1,000000 y diferencia máxima de 0,0005; para v3, correlación 1,000000 en las cuatro entradas de prueba y diferencia máxima de 0,0021.
+- Control de voz y velocidad (mencionado en las muestras: "el volumen y la velocidad se pueden cambiar libremente").
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo TTS, no un LLM).
 
 ## Casos de uso
 
-- Lectura de textos largos en japonés en entornos sin GPU: el modelo procesa el texto frase a frase y concatena el audio, por lo que puede narrar documentos completos en una CPU modesta a velocidad superior al tiempo real.
-- Prototipado rápido de interfaces de voz en japonés: con 18,2 MB de pesos y una instalación vía `pip`, permite integrar TTS en un proyecto en minutos sin infraestructura de aceleración.
-- Sistemas embebidos y de borde: el tamaño reducido y la ejecución en CPU lo hacen viable en dispositivos con recursos limitados donde un TTS neuronal convencional no cabría.
-- Generación de avisos y mensajes cortos predecibles: frases de bienvenida, confirmaciones o instrucciones simples, donde el CER observado en las muestras fue del 0,0 %.
-- Integración en pipelines ONNX: el grafo exportado acepta ids de fonemas y valores de estrés, lo que permite incrustarlo en runtimes ONNX existentes junto con un front-end japonés propio.
-- Investigación y docencia sobre TTS ligero: sirve como referencia reproducible de una arquitectura source-filter de 4,5 M de parámetros con código y log de entrenamiento completos.
-- Evaluación comparativa de front-ends fonéticos: al registrar el front-end con el que fue entrenado y rechazar desajustes (salvo con `--allow-frontend-mismatch`), facilita experimentos controlados sobre conversión texto-fonema.
+- Lectura por voz de artículos y documentos en japonés: el modelo convierte texto japonés en audio a 24 kHz en CPU, adecuado para aplicaciones de accesibilidad y lectores de pantalla que necesitan funcionar sin GPU.
+- Asistentes de voz locales y embebidos: con 4,5M de parámetros y 18,2 MB en float32, cabe en dispositivos con recursos limitados y se ejecuta más rápido que el tiempo real en CPU, lo que permite respuestas de voz en tiempo real en hardware modesto.
+- Prototipado rápido de interfaces de voz en japonés: la licencia Apache-2.0 y la exportación ONNX facilitan la integración en aplicaciones web y móviles sin restricciones comerciales.
+- Generación de audiolibros y contenido educativo en japonés: las dos voces (F2 y M2) permiten alternar narradores, y la velocidad ajustable ayuda en materiales de aprendizaje de idiomas.
+- Sistemas de anuncios y avisos automatizados: lectura de fechas, horas y números (mejorada en v2 con pyopenjtalk-plus) para paneles informativos, transporte público o domótica.
+- Aplicaciones bilingües japonés-inglés: la v3 lee texto mixto ja-en, útil en entornos turísticos, interfaces de atención al cliente o contenidos con terminología inglesa intercalada.
+- Investigación en TTS de bajo coste: el repositorio incluye los registros completos de entrenamiento (metrics.jsonl, metrics-finetune-v2.jsonl, metrics-finetune-v3.jsonl) y el dataset sintético, lo que facilita la reproducibilidad y el estudio de modelos TTS minúsculos.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Voz | Texto | CER |
-|---|---|---|---:|
-| Muestra 1 | F2 | こんにちは、これは日本語の音声合成のテストです。 | 0,0 % |
-| Muestra 2 | F2 | はじめまして。私は日本語で話す、小さな音声合成モデルです。 | 0,0 % |
-| Muestra 3 | M2 | 今日は十一月十九日、木曜日です。東京の天気は、晴れのち曇りでしょう。 | 29,2 % |
-| Muestra 4 | F2 | 人工知能が、日本語の文章を読み上げます。声の大きさも、速さも、自由に変えられます。 | 0,0 % |
+| Evaluación | Conjunto | Métrica | Resultado |
+|---|---|---|---|
+| Japonés, v1 | 16 frases no vistas | CER medio | 6,6% |
+| Japonés, v1 | 16 frases no vistas | CER normalizado | 1,6% |
+| Japonés, v2 | 16 frases no vistas | CER normalizado | 1,0% |
+| Japonés, v2 | 16 frases no vistas | UTMOS | 3,70 |
+| Japonés, v3 | 16 frases no vistas | CER normalizado | 1,0% |
+| Japonés, v3 | 16 frases no vistas | UTMOS | 3,70 |
+| Inglés, v3 | 40 frases no vistas | WER | 2,8% (1 error léxico real en 40 frases) |
+| Muestras (4 frases) | Síntesis en CPU | CER (Whisper small, espacio normalizado en kana) | 0,0% en las cuatro |
 
-CER medio del 7,3 % sobre cuatro frases, calculado con una transcripción de Whisper small (multilingüe) en un espacio normalizado a kana. El propio autor advierte que se trata de cuatro frases y no de un benchmark. La muestra 3 se conserva deliberadamente como caso de fallo conocido en fechas y números.
-
-En cuanto a latencia, medida en una VM pequeña compartida solo con CPU: 2,8–6,3 segundos por frase, incluida la carga del modelo, para 4,4–8,1 segundos de audio; es decir, más rápido que el tiempo real, aunque el autor señala que esa máquina no es representativa.
+Nota: el CER se calcula con transcripción de Whisper small multilingüe en un espacio normalizado en kana, de modo que las variantes de escritura kanji no cuentan como errores. El autor advierte que la evaluación de 16 frases no constituye un benchmark formal. La muestra 3 se puntuó inicialmente con 29,2% de CER, cifra que resultó ser un artefacto de puntuación y que baja a 0,0% al normalizar la notación numérica en ambos lados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo está pensado para CPU y no requiere GPU.
-- GPU recomendadas: no disponible; no se documenta uso de GPU ni requisitos de VRAM.
-- Cabe en cualquier GPU consumer, pero no es necesario: los pesos ocupan 18,2 MB (PyTorch) y 21,4 MB (ONNX) en float32.
-- Opciones de despliegue: PyTorch mediante el paquete `tiny-voca-ja` (comando `tiny-voca-speak` o `python -m tiny_voca.infer`) y ONNX Runtime con el grafo `onnx/model.onnx` (opset 17). Requiere el paquete de sistema `espeak-ng`.
-- Latencia y throughput: 2,8–6,3 segundos por frase (incluida la carga) para 4,4–8,1 segundos de audio en una VM solo-CPU compartida; no se publican cifras de throughput en hardware de referencia.
+- VRAM estimada: no requiere GPU; el modelo funciona en CPU. En float32, los pesos ocupan 18,2 MB (PyTorch) o 21,4 MB (ONNX), por lo que la memoria necesaria es mínima.
+- GPU recomendadas: no aplica; el autor reporta síntesis en una máquina Linux solo-CPU. Cualquier GPU moderna puede ejecutarlo, pero no es necesario.
+- Cabe en cualquier GPU consumer e incluso en dispositivos embebidos; no se documentan requisitos mínimos de CPU.
+- Opciones de despliegue: PyTorch (script `tiny-voca-speak` o `python -m tiny_voca.infer`), ONNX Runtime (modelo en `onnx/model.onnx`, opset 17) y la aplicación web tiny-voca-ja-web. El CLI estándar apunta al front-end eSpeak de v1 y rechaza el checkpoint v3 por desajuste de front-end; para v3 debe usarse el adaptador OJ (`frontend-swap/oj_frontend.py`) o la web.
+- Latencia y throughput: el autor indica que el modelo funciona más rápido que el tiempo real en CPU, pero no publica cifras concretas de latencia ni de throughput.
+- Dependencias: paquete del sistema `espeak-ng` y el código del repositorio de la receta japonesa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / límite | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| tiny-voca-ja | 4.538.827 | 512 tokens / 32 s por llamada | ja | Apache-2.0 | `.pt`, ONNX |
-| tiny-voca (n4ze3m) | 4.537.291 | no disponible | en | no disponible | no disponible |
-| Alternativas TTS neuronales de tamaño medio | no disponible | no disponible | varios | no disponible | no disponible |
+| Modelo | Parámetros | Idiomas | Salida | Licencia | Ejecución en CPU | Disponibilidad |
+|---|---|---|---|---|---|---|
+| tiny-voca-ja (gachimoto) | 4,5M | ja, en (v3) | 24 kHz mono | Apache-2.0 | Sí, más rápido que tiempo real | Hugging Face, GitHub |
+| tiny-voca (n4ze3m) | 4,5M (4.537.291) | en | No disponible en la información | No disponible en la información | Sí (modelo base del anterior) | Hugging Face, GitHub |
+| Alternativas de TTS japonés de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La única comparación directa documentada es con tiny-voca, del que deriva: comparten arquitectura y receta, y difieren en el inventario de fonemas (84 frente a 76) y en los datos de entrenamiento (japonés sintético frente a inglés). No se dispone de datos de benchmarks comparativos con otros modelos TTS en la información proporcionada.
+No se dispone en la información proporcionada de datos de benchmarks comparativos con otros modelos TTS japoneses de tamaño similar; la comparación se limita al modelo base tiny-voca, del que se conocen el recuento de parámetros y la receta, pero no sus métricas.
 
 ## Limitaciones y advertencias
 
-- Validación insuficiente: solo cuatro frases evaluadas; el CER del 7,3 % no constituye un benchmark representativo.
-- Debilidad conocida en la lectura de números y fechas, con un CER del 29,2 % en la muestra correspondiente.
-- Entrenado exclusivamente con voz sintética generada por Qwen3-TTS; no contiene grabaciones de hablantes reales, lo que puede limitar la naturalidad y la variedad prosódica.
-- Solo procesa texto japonés: el front-end usa eSpeak NG con la voz `ja` y el checkpoint rechaza front-ends distintos salvo que se fuerce con `--allow-frontend-mismatch`.
-- Dependencia de la resolución de kanji mediante pykakasi, que puede introducir lecturas incorrectas en nombres propios o términos especializados.
-- La salida de audio puede superar 1,0 de pico, por lo que debe escalarse antes de guardar en 16 bits.
-- El ruido del generador se sortea en cada ejecución, de modo que la forma de onda no es determinista entre runtimes.
-- Sin datos publicados sobre sesgos; al no usar voces reales, el riesgo de imitación de hablantes identificables es bajo, pero la diversidad de voces queda limitada a dos.
-- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantías de calidad para producción.
+- El modelo se entrenó exclusivamente con voz sintética generada por Qwen3-TTS; no contiene grabaciones de hablantes reales, lo que puede limitar la naturalidad y la variedad prosódica frente a modelos entrenados con voz humana.
+- Riesgo de errores de lectura en fechas, números y unidades: el autor atribuye la causa principal al front-end de procesamiento de lectura, no al modelo, y lo mitigó en v2 con pyopenjtalk-plus; aun así, persisten posibles fallos en textos no normalizados.
+- La evaluación se basa en 16 frases japonesas y 40 inglesas no vistas; no es un benchmark exhaustivo y los resultados deben tomarse con cautela.
+- El checkpoint v3 no es compatible con el CLI estándar (front-end eSpeak de v1); requiere el adaptador OJ o la aplicación web, lo que añade complejidad de integración.
+- El modelo solo habla japonés en v1/v2; la cobertura de inglés y mixto llega con v3 y se limita al front-end `oj-en-1`.
+- No se documentan sesgos específicos, pero al entrenarse con voz sintética de un generador concreto puede heredar características de ese generador.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las dependencias (espeak-ng, pyopenjtalk-plus) y sus propias licencias antes de distribuirlo en producción.
+- No se documentan límites de longitud de texto de entrada ni comportamiento con textos muy largos.
 
 ## Enlaces
 
@@ -97,4 +99,5 @@ La única comparación directa documentada es con tiny-voca, del que deriva: com
 - Código (receta japonesa): https://github.com/gachimoto-code/tiny-voca-ja
 - Proyecto original tiny-voca: https://github.com/n4ze3m/tiny-voca
 - Modelo base en Hugging Face: https://huggingface.co/n4ze3m/tiny-voca
+- Aplicación web: https://github.com/gachimoto-code/tiny-voca-ja-web
 - Muestra de audio: https://huggingface.co/gachimoto/tiny-voca-ja/resolve/main/samples/s01_test.wav

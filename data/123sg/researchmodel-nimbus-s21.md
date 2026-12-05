@@ -2,101 +2,113 @@
 
 ## Resumen
 
-ResearchModel-Nimbus-s21 es un checkpoint de generacion de texto publicado por el usuario 123sg bajo el identificador `123sg/ResearchModel-Nimbus-s21`. Segun la model card, se trata del checkpoint seleccionado de una ejecucion de entrenamiento denominada `nimbus-release-candidate`, escogido por el runner de evaluacion del espacio de trabajo en funcion de su resultado agregado de `eval_accuracy`. El repositorio incluye configuracion, pesos, metadatos del tokenizador, estado de entrenamiento y figuras de la release.
+ResearchModel-Nimbus-s21 es un checkpoint de generación de texto publicado por el usuario 123sg bajo licencia Apache 2.0 en Hugging Face. Según la model card, se trata del checkpoint seleccionado de una ejecución de entrenamiento denominada `nimbus-release-candidate`, y el paquete incluye configuración, pesos, metadatos del tokenizador, estado de entrenamiento y figuras de la release. El repositorio está etiquetado con la librería transformers y el framework PyTorch, y declara una arquitectura de tipo BERT en las etiquetas del Hub, lo que resulta contradictorio con la tarea declarada de generación de texto.
 
-El modelo se declara con la libreria `transformers` y etiqueta `bert`, aunque su pipeline es `text-generation`, una combinacion poco habitual que sugiere una inicializacion o configuracion basada en BERT reutilizada para una tarea generativa. No se especifican en la informacion disponible el numero de parametros, la longitud de contexto, los idiomas soportados ni los datos de entrenamiento.
+La información pública es muy escasa: el tamaño del repositorio figura como 0.0 GB, no se declaran idiomas soportados, no hay número de parámetros, longitud de contexto ni detalles sobre el dataset de entrenamiento. La model card incluye únicamente una matriz de evaluación con puntuaciones en escala de cero a uno para quince tareas, sin especificar los benchmarks concretos, los conjuntos de evaluación ni la metodología empleada para obtenerlas. Con 142 descargas y cero likes, el modelo no cuenta con validación comunitaria significativa.
 
-La relevancia de esta ficha es limitada desde el punto de vista practico: el repositorio tiene 0 descargas, 0 likes, un tamano de 0.0 GB y fue creado y actualizado con apenas tres segundos de diferencia el 14 de noviembre de 2026, lo que indica una publicacion de caracter experimental o de investigacion interna sin validacion externa. Los unicos datos de rendimiento son una matriz de evaluacion propia con puntuaciones en escala de cero a uno, sin indicacion de los conjuntos de evaluacion empleados.
+Por todo ello, esta ficha debe interpretarse como una descripción de lo que el autor declara, no como una evaluación independiente. Cualquier uso en producción requeriría verificar los pesos reales, la tokenización y el comportamiento del modelo, dado que los datos disponibles no permiten confirmar las capacidades anunciadas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `bert` en Hugging Face, pipeline `text-generation`) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | declarada como BERT en las etiquetas del Hub; la model card no especifica la arquitectura interna |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repo de 0.0 GB; se mencionan configuracion y pesos sin formato explicito) |
+| Formato de pesos | no disponible (el repositorio figura con 0.0 GB y no se detallan los ficheros) |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no detalla la arquitectura interna mas alla de la etiqueta `bert` asociada al repositorio y de la libreria `transformers`. El pipeline declarado es `text-generation`, lo que resulta contradictorio con una arquitectura BERT encoder-only clasica; es posible que el modelo use una configuracion derivada de BERT adaptada a generacion, pero no hay datos que lo confirmen. No se indica si se trata de un transformer denso, MoE, SSM o hibrido.
+La model card no describe la arquitectura más allá de las etiquetas del Hub, que mencionan `bert` junto a `text-generation`. Esta combinación es atípica: BERT es un encoder bidireccional habitualmente empleado en tareas de comprensión, mientras que la generación de texto suele asociarse a arquitecturas decoder-only. Sin acceso al `config.json` ni a los pesos, no es posible determinar si se trata de un encoder reutilizado para generación, de un decoder-only mal etiquetado o de un modelo híbrido.
 
-Respecto al entrenamiento, la model card menciona una ejecucion llamada `nimbus-release-candidate` y un proceso de seleccion de checkpoint basado en el resultado agregado de `eval_accuracy` del runner de evaluacion del espacio de trabajo. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste por instrucciones. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, la existencia de fases de RLHF, DPO o ajuste por instrucciones, ni innovaciones técnicas como decodificación especulativa o atención lineal. La model card únicamente indica que el checkpoint fue seleccionado por un "workspace evaluation runner" en función de su resultado agregado `eval_accuracy`, y remite a `trainer_state.json` para conocer el paso de entrenamiento elegido y a `tokenizer_config.json` para la configuración del tokenizador. No se aportan detalles sobre el proceso de selección ni sobre los criterios de evaluación.
 
 ## Capacidades
 
-- Generacion de texto: el pipeline declarado es `text-generation`.
-- Razonamiento matematico y logico: la model card reporta puntuaciones en "Math Reasoning" (0.694) y "Logical Reasoning" (0.850).
-- Comprension lectora y respuesta a preguntas: puntuaciones de 0.797 y 0.685 respectivamente en la matriz de evaluacion.
-- Generacion de codigo: puntuacion de 0.779 en "Code Generation".
-- Escritura creativa y dialogo: puntuaciones de 0.759 y 0.744.
-- Resumen y traduccion: puntuaciones de 0.824 y 0.836.
-- Clasificacion de texto y analisis de sentimiento: puntuaciones de 0.850 y 0.832.
-- Seguimiento de instrucciones: puntuacion de 0.820 en "Instruction Following".
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (idiomas no especificados).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generación de texto: la tarea declarada en el pipeline es `text-generation`, aunque no se especifican detalles de implementación.
+- Razonamiento matemático y lógico: la model card reporta puntuaciones de 0.694 y 0.850 respectivamente en su matriz de evaluación interna.
+- Comprensión lectora y respuesta a preguntas: puntuaciones declaradas de 0.797 y 0.685.
+- Clasificación de texto y análisis de sentimiento: puntuaciones declaradas de 0.850 y 0.832.
+- Generación de código: puntuación declarada de 0.779.
+- Escritura creativa y generación de diálogo: puntuaciones declaradas de 0.759 y 0.744.
+- Resumen y traducción: puntuaciones declaradas de 0.824 y 0.836.
+- Seguimiento de instrucciones: puntuación declarada de 0.820.
+- Evaluación de seguridad: puntuación declarada de 0.806.
+- Soporte de tool calling, function calling, agentes o razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (no se declaran idiomas).
+- Modo de razonamiento explícito, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Evaluacion comparativa de checkpoints en investigacion: el modelo puede emplearse como referencia en experimentos que comparen el resultado agregado de `eval_accuracy` entre distintas ejecuciones, dado que su seleccion se baso precisamente en esa metrica.
-- Generacion de texto controlada en prototipos: al declararse pipeline `text-generation` y licencia Apache 2.0, puede integrarse en prototipos de generacion de texto sin restricciones de licencia, siempre que se validen sus salidas.
-- Clasificacion y analisis de sentimiento en pipelines de NLP: las puntuaciones reportadas en "Text Classification" (0.850) y "Sentiment Analysis" (0.832) sugieren un uso potencial en tareas de etiquetado, aunque sin validacion independiente.
-- Resumen automatico de documentos: la puntuacion de 0.824 en "Summarization" permite plantearlo como candidato para resumen de textos en entornos de prueba, con revision humana obligatoria.
-- Traduccion asistida en flujos internos: la puntuacion de 0.836 en "Translation" lo hace apto para experimentacion en traduccion, aunque se desconoce la cobertura de pares de idiomas.
-- Generacion de codigo en entornos de investigacion: con 0.779 en "Code Generation", puede usarse para generar fragmentos de codigo en tareas exploratorias, no en produccion sin auditoria.
-- Dialogo y asistencia conversacional experimental: la puntuacion de 0.744 en "Dialogue Generation" permite probarlo en prototipos de chatbot con contexto corto, a falta de datos sobre ventana de contexto.
+- Evaluación comparativa interna: el modelo puede utilizarse como referencia en un banco de pruebas propio para contrastar las puntuaciones declaradas en la model card con resultados obtenidos sobre datasets públicos, dado que la matriz de evaluación no especifica los conjuntos empleados.
+- Generación de texto en prototipos: para experimentos tempranos de generación condicionada donde la licencia Apache 2.0 facilita la integración sin restricciones comerciales, siempre que se valide previamente la calidad real de las salidas.
+- Clasificación y análisis de sentimiento: si el checkpoint funciona como encoder, podría emplearse para tareas de clasificación de textos cortos, aunque la puntuación declarada de 0.850 no está respaldada por un benchmark identificable.
+- Resumen de documentos: la model card declara 0.824 en resumen, por lo que sería candidato para pipelines de síntesis de textos, previa verificación de la longitud de contexto real, que no se especifica.
+- Traducción automática experimental: con una puntuación declarada de 0.836, podría probarse en traducción entre idiomas, aunque se desconoce qué pares de lenguas cubre el entrenamiento.
+- Investigación sobre checkpoints seleccionados automáticamente: el repositorio documenta un flujo de selección mediante `eval_accuracy` agregado, útil como caso de estudio sobre criterios de selección de checkpoints en pipelines de entrenamiento.
+- Generación de código asistida en entornos controlados: la puntuación declarada de 0.779 en generación de código sugiere un uso potencial en autocompletado o generación de fragmentos, pero sin datos de HumanEval ni de soporte de tool calling no es recomendable para integración en CI/CD sin validación adicional.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles proceden de la matriz de evaluacion de la propia model card, en escala de cero a uno. No se indica que conjuntos de evaluacion, versiones o metodologia se emplearon, ni se ofrecen comparaciones con otros modelos.
+La model card presenta una matriz de evaluación interna con puntuaciones en escala de cero a uno, sin identificar los benchmarks, los conjuntos de test ni la metodología. Se reproduce a continuación tal como aparece en la información disponible:
 
-| Evaluacion | Puntuacion |
+| Evaluación | Puntuación declarada |
 |---|---:|
-| Math Reasoning | 0.694 |
-| Logical Reasoning | 0.850 |
-| Common Sense | 0.811 |
-| Reading Comprehension | 0.797 |
-| Question Answering | 0.685 |
-| Text Classification | 0.850 |
-| Sentiment Analysis | 0.832 |
-| Code Generation | 0.779 |
-| Creative Writing | 0.759 |
-| Dialogue Generation | 0.744 |
-| Summarization | 0.824 |
-| Translation | 0.836 |
-| Knowledge Retrieval | 0.750 |
-| Instruction Following | 0.820 |
-| Safety Evaluation | 0.806 |
+| Razonamiento matemático | 0.694 |
+| Razonamiento lógico | 0.850 |
+| Sentido común | 0.811 |
+| Comprensión lectora | 0.797 |
+| Respuesta a preguntas | 0.685 |
+| Clasificación de texto | 0.850 |
+| Análisis de sentimiento | 0.832 |
+| Generación de código | 0.779 |
+| Escritura creativa | 0.759 |
+| Generación de diálogo | 0.744 |
+| Resumen | 0.824 |
+| Traducción | 0.836 |
+| Recuperación de conocimiento | 0.750 |
+| Seguimiento de instrucciones | 0.820 |
+| Evaluación de seguridad | 0.806 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las puntuaciones anteriores no son comparables con métricas publicadas de otros modelos al desconocerse los conjuntos de evaluación y el protocolo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin datos de tamano; el repositorio declara 0.0 GB, lo que impide estimar la huella real de los pesos.
-- Opciones de despliegue: la model card indica carga mediante un runtime compatible con Transformers; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible, al desconocerse el número de parámetros y el formato de pesos.
+- GPU recomendadas: no disponible por la misma razón.
+- Viabilidad en GPU de consumo: no determinable sin conocer el tamaño del modelo; el repositorio figura con 0.0 GB, lo que impide estimar la huella de memoria.
+- Opciones de despliegue: la model card indica compatibilidad con un runtime de Transformers; no se mencionan vLLM, llama.cpp, Ollama ni TGI. La etiqueta `endpoints_compatible` del Hub sugiere compatibilidad con los endpoints de Hugging Face Inference.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria, y la falta de datos sobre parametros, contexto y metodologia de evaluacion impide establecer una comparacion rigurosa con alternativas.
+No es posible establecer una comparativa rigurosa: se desconocen los parámetros, la longitud de contexto y los benchmarks reales del modelo, y las puntuaciones de la model card no son trazables a conjuntos de evaluación públicos. A modo de referencia estructural, se incluye la comparación con la familia BERT, coherante con la etiqueta de arquitectura declarada, aunque la tarea de generación de texto no coincide con el uso habitual de dicha familia:
+
+| Modelo | Parámetros | Contexto | Tarea principal | Licencia |
+|---|---|---|---|---|
+| ResearchModel-Nimbus-s21 | no disponible | no disponible | text-generation (declarada) | Apache 2.0 |
+| BERT-base | 110 M | 512 tokens | comprensión (encoder) | Apache 2.0 |
+| BERT-large | 340 M | 512 tokens | comprensión (encoder) | Apache 2.0 |
+
+Para modelos comparables en generación de texto de pequeño o mediano tamaño (por ejemplo, la familia GPT-2 o variantes decoder-only de menos de 1 000 millones de parámetros) no hay datos suficientes del modelo evaluado para establecer una comparación significativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Riesgo de alucinacion: no evaluado de forma independiente; la unica metrica de seguridad es una autoevaluacion de 0.806 en "Safety Evaluation" sin metodologia publicada.
-- Limitaciones de contexto e idioma: se desconocen la longitud de contexto y los idiomas soportados, lo que impide garantizar su uso en produccion multilingue.
-- Restricciones de licencia: licencia Apache 2.0, que permite uso comercial y modificacion con atribucion, pero el autor no ofrece garantias sobre el modelo.
-- Caveats para produccion: repositorio con 0 descargas y 0 likes, creado y actualizado en el mismo instante, sin validacion externa; los benchmarks son autodeclarados y sin conjuntos de evaluacion identificados; la etiqueta `bert` combinada con `text-generation` sugiere una configuracion atipica que debe verificarse antes de desplegar; el tamano del repo (0.0 GB) no permite confirmar que los pesos esten efectivamente publicados.
+- Ausencia de información fundamental: no se declaran parámetros, contexto, idiomas ni formato de pesos, lo que impide planificar el despliegue con garantías.
+- Contradicción de etiquetas: la etiqueta `bert` junto a `text-generation` sugiere un posible error de catalogación o un uso no convencional de la arquitectura; conviene inspeccionar `config.json` antes de cualquier integración.
+- Benchmarks no verificables: las puntuaciones de la matriz de evaluación carecen de identificación de conjuntos de test y de protocolo, por lo que no deben citarse como resultados reproducibles.
+- Riesgo de alucinación: no evaluado ni documentado por el autor; sin datos de evaluación de fidelidad, debe asumirse un riesgo estándar y validar las salidas en aplicaciones sensibles.
+- Sesgos: no se documenta ningún análisis de sesgos, composición del dataset ni evaluación de toxicidad más allá de una puntuación agregada de seguridad de 0.806 sin metodología.
+- Idiomas: al no declararse idiomas soportados, no puede garantizarse un rendimiento aceptable en castellano ni en ninguna otra lengua.
+- Licencia: Apache 2.0 permite uso comercial y modificación, pero el autor no ofrece garantías sobre el origen de los datos de entrenamiento ni sobre posibles reclamaciones de terceros.
+- Madurez del repositorio: 142 descargas, cero likes, creado y actualizado el mismo día y sin validación comunitaria; no es un modelo recomendable para producción sin una evaluación independiente exhaustiva.
+- Figuras referenciadas: la model card enlaza a `figures/fig1.png`, `fig2.png` y `fig3.png`, pero no se dispone de su contenido en la información proporcionada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/123sg/ResearchModel-Nimbus-s21
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/123sg/ResearchModel-Nimbus-s21
+- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, repositorios de código ni demos.

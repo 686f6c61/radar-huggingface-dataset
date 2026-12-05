@@ -2,84 +2,93 @@
 
 ## Resumen
 
-RookStudio commentary es un ajuste fino del modelo base Qwen/Qwen3.5-4B, desarrollado por el usuario jromanghf, orientado exclusivamente a la generacion de comentarios breves sobre jugadas de ajedrez. El modelo no juega al ajedrez ni calcula evaluaciones: recibe los hechos que el motor de analisis de RookStudio ya ha computado y los convierte en una frase corta en ingles o frances. Su funcion es, por tanto, la de una capa de verbalizacion controlada dentro de una aplicacion de escritorio de analisis de partidas.
+RookStudio-commentary es un modelo de lenguaje especializado en la generación de comentarios breves sobre jugadas de ajedrez, desarrollado por jromanghf como componente del programa de análisis de partidas RookStudio. Se trata de un ajuste fino (fine-tuning) del modelo base Qwen/Qwen3.5-4B, posteriormente fusionado (merged) y publicado en formato GGUF cuantizado Q4_K_M para su ejecución en hardware modesto. El modelo no juega al ajedrez ni calcula variantes: recibe los hechos que el motor de ajedrez del programa ya ha computado y los convierte en texto explicativo en inglés o francés.
 
-El modelo cuenta con 4.205.751.296 parametros (aproximadamente 4,2 mil millones) y se distribuye empaquetado en formato GGUF con cuantizacion Q4_K_M, en un archivo de 2,7 GB que, segun el autor, funciona en una tarjeta grafica de 8 GB de VRAM o incluso en CPU. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales, y los idiomas declarados son ingles y frances.
+La relevancia del modelo reside en su enfoque de diseño restringido: no se busca un asistente generalista, sino un generador de comentarios que se ciña estrictamente a los hechos proporcionados. RookStudio impone una gramática y un verificador (checker) sobre la salida del modelo, con retroceso a plantillas propias cuando un comentario no se ajusta a los hechos. Esta arquitectura híbrida (modelo + validador + fallback) reduce el riesgo de alucinación en un dominio donde la precisión factual es crítica.
 
-Su relevancia es acotada pero clara: demuestra un patron de uso de modelos pequenos como generadores de lenguaje natural sobre datos estructurados ya validados, con un mecanismo de seguridad en la aplicacion anfitriona (gramatica y comprobador de hechos con repliegue a plantillas) que evita que el modelo introduzca afirmaciones incorrectas sobre la partida. No es un modelo de proposito general ni compite en benchmarks de razonamiento o codigo.
+Con 4.205.751.296 parámetros y un tamaño de repositorio de 5,4 GB, el modelo se distribuye en dos archivos GGUF de 2,7 GB cada uno, pensados para ejecutarse en una tarjeta gráfica de 8 GB o en CPU. La versión v11 se entrenó sobre 21.700 comentarios generados por un modelo mayor a partir de los hechos del programa, conservando únicamente aquellos que el verificador aceptó.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-4B; detalles de la arquitectura base no disponibles) |
+| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-4B, ajustada y fusionada) |
 | Parametros totales | 4.205.751.296 |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (unico archivo publicado: `commentary-Q4_K_M.gguf`, 2,7 GB) |
-| Idiomas soportados | ingles (en), frances (fr) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Idiomas soportados | en, fr |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino con posterior fusion (fine-tuned and merged, segun la model card) sobre Qwen/Qwen3.5-4B. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o ajuste supervisado clasico. Tampoco se detalla la arquitectura interna del modelo base (tipo de atencion, uso de RoPE, normalizacion, etc.), por lo que cualquier afirmacion al respecto seria especulativa.
+El modelo parte de Qwen/Qwen3.5-4B, un transformer de 4.205.751.296 parámetros, y se ha sometido a un proceso de ajuste fino seguido de fusión (merge) de pesos. No se especifica en la información disponible si el ajuste empleó LoRA, QLoRA u otra técnica, ni los hiperparámetros del entrenamiento. El resultado se distribuye exclusivamente en formato GGUF cuantizado Q4_K_M.
 
-La innovacion tecnica destacable no esta en el modelo en si, sino en su integracion: RookStudio impone al modelo una gramatica de salida y ejecuta un comprobador que valida cada comentario contra los hechos calculados por el motor de ajedrez. Si la salida no supera la validacion, la aplicacion descarta el comentario del modelo y recurre a sus propias plantillas. Este diseno convierte al modelo en un componente opcional de redaccion, no en una fuente de verdad, y reduce drasticamente el riesgo de alucinacion en produccion.
+El conjunto de entrenamiento de la versión v11 consta de 21.700 comentarios generados por un modelo de mayor tamaño a partir de los hechos que el programa RookStudio computa con su motor de ajedrez. Los prompts de entrenamiento replican exactamente el formato que el programa utiliza en inferencia, y solo se conservaron los comentarios que el verificador del programa aceptó. Esta selección por verificador actúa como un filtro de calidad factual. El modelo aprendió a explicar por qué falla una jugada y qué logra la jugada mejor, además de emplear terminología ajedrecística específica (defensor desviado, mayoría de peones, estructura de Carlsbad, oposición, cuadrado del peón) cuando los hechos la sustentan.
 
 ## Capacidades
 
-- Generacion de texto breve y conversacional: frases cortas de comentario sobre jugadas de ajedrez.
-- Verbalizacion de datos estructurados: transforma hechos calculados por un motor (evaluaciones, errores, jugadas destacadas) en lenguaje natural.
-- Soporte bilingue limitado a ingles y frances.
-- Salida restringida por gramatica: el modelo se usa con una gramatica impuesta por la aplicacion anfitriona, lo que limita el formato de respuesta.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, vision, audio ni modo de pensamiento extendido.
-- No se documenta capacidad de codigo ni matematicas mas alla de lo que herede del modelo base, sin datos que lo confirmen.
+- Generación de comentarios breves sobre jugadas de ajedrez en inglés y francés, a partir de hechos computados por el motor del programa.
+- Explicación de errores: indica por qué una jugada falla y qué consigue la jugada mejor.
+- Empleo de vocabulario técnico ajedrecístico cuando los hechos lo respaldan (defensor desviado, mayoría de peones, estructura de Carlsbad, oposición, cuadrado del peón).
+- Salida sujeta a una gramática y a un verificador externos; el programa retrocede a plantillas propias si el comentario no se ajusta a los hechos.
+- Soporte de conversación multi-turno según la etiqueta "conversational" del repositorio.
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Analisis de partidas de ajedrez en RookStudio: el modelo recibe los hechos computados por el motor y redacta un comentario por jugada en ingles o frances; es su caso de uso disenado y el unico documentado por el autor.
-- Generacion de resumenes de partida para plataformas de entrenamiento: integrado en un pipeline que ya dispone de evaluaciones por jugada, el modelo produce texto legible para estudiantes sin necesidad de un LLM grande.
-- Verbalizacion de datos estructurados en otros dominios: el patron (hechos validados + gramatica + comprobador + repliegue a plantillas) es reutilizable para informes deportivos, financieros o de monitorizacion, siempre que se disponga de un conjunto de hechos fiable.
-- Despliegue en equipos de gama baja: con 2,7 GB en Q4_K_M y funcionamiento en GPU de 8 GB o en CPU, encaja en aplicaciones de escritorio que no pueden asumir un modelo de mayor tamano.
-- Prototipado de asistentes de comentario bilingues: sirve como base para experimentar con generacion de comentarios en ingles y frances en entornos con recursos limitados.
-- Educacion y ajedrez formativo: comentarios automaticos sobre errores y aciertos en partidas de alumnos, con la garantia de que la aplicacion filtra cualquier afirmacion no respaldada por el motor.
+- Análisis de partidas en RookStudio: el modelo genera los comentarios que el programa muestra al usuario tras cada jugada, a partir de los hechos que el motor ya ha calculado. Es su uso principal y para el que fue entrenado.
+- Explicación didáctica de errores: en una jugada fallida, el modelo describe por qué falla y qué logra la alternativa mejor, lo que sirve para el aprendizaje de jugadores en formación.
+- Comentario bilingüe inglés/francés: el programa puede ofrecer la misma explicación en dos idiomas sin depender de un servicio de traducción externo.
+- Despliegue local en hardware modesto: con 2,7 GB por archivo GGUF, el modelo cabe en una GPU de 8 GB o se ejecuta en CPU, lo que permite análisis de ajedrez sin conexión ni servicios en la nube.
+- Integración en herramientas de ajedrez de terceros: cualquier aplicación que compute hechos con un motor y necesite verbalizarlos puede reutilizar el modelo siempre que respete el formato de prompt del programa.
+- Filtrado por verificador en producción: el par modelo + checker permite generar texto factualmente controlado, útil en dominios donde la alucinación es inaceptable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card reporta una única métrica de evaluación, medida sobre 120 partidas no vistas en entrenamiento (2.296 comentarios a escribir, en inglés y francés):
+
+| Metrica | Resultado |
+|---|---|
+| Comentarios aceptados por el verificador de RookStudio | 99,7 % |
+| Comentarios aceptados al primer intento | 98,6 % |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 3-4 GB para el archivo Q4_K_M de 2,7 GB, mas overhead de contexto y de la aplicacion; el autor indica que funciona en una GPU de 8 GB.
-- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (por ejemplo, gama RTX xx60/xx70 reciente); no se dispone de datos especificos para A100, H100 o RTX 4090.
-- Cabe en GPU consumer: si, segun el autor, en tarjetas de 8 GB; tambien puede ejecutarse en CPU.
-- Opciones de despliegue: llama.cpp y entornos compatibles con GGUF (Ollama, entre otros); la aplicacion anfitriona RookStudio lo carga directamente desde su directorio de modelos. No se documenta soporte de vLLM ni TGI.
+- VRAM estimada para inferencia: aproximadamente 3 GB con cuantización Q4_K_M (archivo de 2,7 GB más overhead de contexto).
+- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM; el autor indica que funciona en una tarjeta de 8 GB.
+- Cabe en GPU de consumo: sí, en modelos con 8 GB o más (por ejemplo, gama RTX 3060/4060 y superiores).
+- Ejecución en CPU: soportada según el autor, al ser un GGUF de 2,7 GB.
+- Opciones de despliegue: llama.cpp u Ollama para GGUF; el repositorio incluye la etiqueta "endpoints_compatible". No se documenta soporte de vLLM ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| RookStudio commentary (este modelo) | 4,2 B | no disponible | GGUF Q4_K_M | Apache 2.0 | Ajuste especializado en comentario de ajedrez, en y fr |
-| Qwen/Qwen3.5-4B (modelo base) | 4,2 B | no disponible | no disponible | no disponible | Modelo generalista del que deriva; capacidades mas amplias, sin especializacion en ajedrez |
-| Modelos genericos de 3-8 B en GGUF | variable | variable | GGUF | variable | Alternativas para verbalizacion, pero sin el ajuste ni el comprobador de hechos de RookStudio |
+No se dispone de información sobre modelos comparables especializados en comentario de ajedrez. Como referencia, se compara con el modelo base del que deriva:
 
-No se dispone de datos de rendimiento comparado (benchmarks) entre estas opciones en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato | Enfoque |
+|---|---|---|---|---|---|
+| RookStudio-commentary | 4.205.751.296 | no disponible | apache-2.0 | GGUF Q4_K_M | Comentario de ajedrez especializado |
+| Qwen/Qwen3.5-4B | 4.205.751.296 | no disponible | no disponible | safetensors | Modelo generalista base |
+
+No se conocen alternativas especializadas en la misma tarea con las que establecer una comparación de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Especializacion estrecha: el modelo esta ajustado para comentar jugadas de ajedrez a partir de hechos ya calculados; su comportamiento fuera de ese dominio no esta documentado y probablemente sea deficiente.
-- Riesgo de alucinacion mitigado pero no eliminado: la aplicacion anfitriona valida cada comentario contra los hechos y recurre a plantillas si falla, por lo que el modelo no debe usarse como fuente de verdad sin ese filtro.
-- Idiomas limitados a ingles y frances; no se declara soporte de castellano ni de otros idiomas.
-- Longitud de contexto no documentada: no es posible planificar usos que requieran ventanas largas.
-- Sin datos de sesgos: no se han publicado evaluaciones de sesgo ni de robustez.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el modelo base Qwen/Qwen3.5-4B debe verificarse por separado en cuanto a sus terminos, ya que la informacion disponible no detalla su licencia.
-- Repositorio con cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en produccion por terceros ni de mantenimiento continuado.
-- Un unico archivo publicado (Q4_K_M): no hay variantes de mayor o menor cuantizacion para ajustar el equilibrio calidad/recursos.
+- Modelo de dominio muy restringido: no es un asistente general; fuera de la generación de comentarios de ajedrez a partir de hechos, su comportamiento no está garantizado.
+- Dependencia del verificador: la calidad factual reportada (99,7 %) se mide con el checker de RookStudio; sin ese filtro, la fiabilidad de los comentarios no está avalada.
+- Riesgo de alucinación en terminología ajedrecística si los hechos de entrada no sustentan las nociones que el modelo menciona; el programa mitiga esto con la gramática y el fallback a plantillas.
+- Idiomas limitados a inglés y francés; no se documenta soporte de español.
+- Longitud de contexto no disponible; podría limitar la cantidad de hechos que se pueden pasar en un solo prompt.
+- Solo se distribuye en GGUF Q4_K_M; no hay versiones en otros formatos o precisiones en la información disponible.
+- Licencia apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen3.5-4B, cuya licencia no se detalla en la información proporcionada.
+- El modelo está acoplado a versiones concretas del programa: cada versión de RookStudio descarga el archivo correspondiente, y los nombres de archivo cambian entre versiones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jromanghf/rookstudio-commentary
-- Repositorio de RookStudio: https://github.com/jromang/rookstudio
+- Repositorio del programa RookStudio: https://github.com/jromang/rookstudio
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

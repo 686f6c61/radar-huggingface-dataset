@@ -2,51 +2,57 @@
 
 ## Resumen
 
-Maya Go es una distribución de pesos del modelo de síntesis de voz Maya 2 Native, publicada por el usuario 4-alokk para ejecutar TTS (text-to-speech) en servidores Go sobre macOS con Apple Silicon, utilizando el framework MLX y la API Metal. No se trata de un modelo entrenado desde cero: el repositorio empaqueta los ficheros originales de maya-research/maya2-native, junto con el códec neuronal Mimi de Kyutai, en una estructura de directorios pensada para el servidor "Adsorp Go" y documentada mediante un `manifest.json` con tamaños y hashes SHA-256 por fichero.
+maya-go-macos es un paquete de pesos del modelo Maya 2 Native, un sistema de text-to-speech (TTS) para lenguas indicas e ingles desarrollado por maya-research y redistribuido por el usuario 4-alokk. El modelo resuelve la sintesis de voz en 12 idiomas (once lenguas indicas mas ingles) con 20 voces predefinidas y salida a 24 kHz. Su relevancia actual radica en que es una de las pocas alternativas abiertas de TTS multilingue para el subcontinente indio, un nicho tradicionalmente dominado por servicios propietarios.
 
-El modelo cubre doce idiomas, con once lenguas índicas (asamés, bengalí, guyaratí, hindi, canarés, malabar, maratí, oriya, panyabí, tamil y telugu) más inglés, y ofrece 20 voces predefinidas a una frecuencia de muestreo de 24 kHz. Los pesos están en bfloat16 y el servidor los cuantiza a 8 bits en el momento de la carga. El repositorio ocupa 5,4 GB y el modelo declara aproximadamente 2.500 millones de parámetros según los ficheros safetensors.
+Tecnicamente, el paquete se distribuye exclusivamente en formato MLX para macOS sobre Apple Silicon (Metal), lo que lo limita a ese ecosistema. El backbone es un transformer de aproximadamente 2.500 millones de parametros (2.502.398.656 segun los safetensors) con tokenizer Qwen3, acoplado al codec de audio Mimi de Kyutai. Los pesos originales estan en bfloat16 y el servidor Go de Adsorp los cuantiza a 8 bits en carga, con una variante pre-cuantizada a 6 bits incluida en el repositorio.
 
-Su relevancia es acotada pero clara: permite desplegar TTS multilingüe índico-inglés en hardware de Apple sin depender de CUDA, a través de una pila MLX/Metal. La licencia Apache 2.0 de los pesos facilita su integración, aunque el códec Mimi tiene licencia independiente CC-BY-4.0. No se incluye el codificador de altavoz ECAPA, por lo que no hay clonación de voz.
+El modelo no es un LLM conversacional sino un generador de audio condicionado por texto, con priorizadores de duracion y de frames de texto para las guardas de parada. La licencia Apache 2.0 del modelo convive con la CC-BY-4.0 del codec Mimi, lo que exige atribucion. El repositorio ocupa 10,3 GB y acumula 133 descargas desde su publicacion en noviembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo de sintesis de voz Maya 2 Native con backbone tokenizador Qwen3 y codec neuronal Mimi) |
+| Arquitectura | Transformer (backbone con tokenizer Qwen3) + codec de audio Mimi (Kyutai) |
 | Parametros totales | 2.502.398.656 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | bfloat16 en pesos; cuantizacion a 8 bits en carga por el servidor |
-| Idiomas soportados | as, bn, en, gu, hi, kn, ml, mr, or, pa, ta, te (asames, bengali, ingles, guyarati, hindi, canares, malabar, marati, oriya, panyabi, tamil, telugu) |
-| Licencia | Apache 2.0 (pesos); codec Mimi bajo CC-BY-4.0 |
-| Formato de pesos | safetensors (bfloat16, dos shards con `model.safetensors.index.json`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | bfloat16 (original), 8 bits (en carga), 6 bits (pre-cuantizado, grupo 64), 4 bits (experimental, obsoleto) |
+| Idiomas soportados | as, bn, en, gu, hi, kn, ml, mr, or, pa, ta, te |
+| Licencia | Apache 2.0 (modelo); CC-BY-4.0 (codec Mimi) |
+| Formato de pesos | safetensors (MLX), index JSON, config JSON, manifest JSON |
+| Frecuencia de muestreo de audio | 24 kHz |
+| Voces integradas | 20 voces con nombre en voices.json |
+| Tamano del repositorio | 10,3 GB |
+| Memoria unificada requerida | ~7 GB a 8 bits; menos a 6 bits |
+| Plataforma | macOS Apple Silicon exclusivamente (MLX / Metal) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles sobre la arquitectura interna del modelo base Maya 2 Native más allá de lo indicado en la model card: se trata de un sistema de TTS que combina un backbone con tokenizador y configuración Qwen3, un codec neuronal Mimi de Kyutai para la representación y reconstrucción de audio, y ficheros de priors de duración (`duration_prior.json`, `text_frames_prior.json`) empleados por los mecanismos de parada del servidor. El repositorio no documenta el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+La arquitectura combina un backbone transformer de 2.500 millones de parametros con tokenizer Qwen3 y el codec neuronal Mimi de Kyutai para la decodificacion de audio a 24 kHz. El modelo base es maya-research/maya2-native, del que este repositorio es un fine-tune redistribuido sin modificaciones en los pesos originales. El paquete incluye dos priorizadores auxiliares, duration_prior.json y text_frames_prior.json, que alimentan las guardas de parada del servidor de inferencia para controlar la longitud generada.
 
-La innovación práctica de esta distribución no está en el entrenamiento, sino en el empaquetado: los pesos se reorganizan en directorios (`backbone/`, `voices/`, `mimi/`) con un manifiesto que permite al servidor Go verificar integridad y cargar los componentes por separado. La cuantización a 8 bits se realiza en tiempo de carga, no se distribuyen pesos ya cuantizados. No se mencionan técnicas como decodificación especulativa o atención lineal.
+No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas del backbone mas alla de la integracion con Mimi. La model card unicamente documenta la disposicion de ficheros para el servidor Go de Adsorp, la cuantizacion a 8 y 6 bits y la ausencia del codificador de hablante ECAPA, por lo que la clonacion de voz no esta soportada en este paquete.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a 24 kHz a partir de texto de entrada.
-- Soporte de doce idiomas: once lenguas índicas y inglés.
-- Veinte voces predefinidas identificadas por nombre en `voices/voices.json`.
-- Generación de audio mediante codec Mimi, adecuada para integración en pipelines de audio.
-- Ejecución nativa en Apple Silicon mediante MLX y Metal.
-- Verificación de integridad de ficheros mediante `manifest.json` (tamaño y SHA-256).
-- No incluye clonación de voz: el codificador de altavoz ECAPA no está presente.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni visión.
+- Sintesis de voz (text-to-speech) en 12 idiomas: assames, bengali, ingles, gujarati, hindi, kannada, malayalam, marati, oriya, punyabi, tamil y telugu.
+- 20 voces predefinidas con nombre, seleccionables desde voices.json.
+- Salida de audio a 24 kHz mediante el codec Mimi.
+- Control de duracion mediante priorizadores (duration_prior y text_frames_prior) y guardas de parada.
+- Ejecucion nativa en Apple Silicon mediante MLX y Metal.
+- Cuantizacion en carga a 8 bits y variante pre-cuantizada a 6 bits para reducir memoria y latencia.
+- No soporta clonacion de voz (el codificador ECAPA no esta incluido).
+- No soporta tool calling, function calling ni razonamiento multi-paso: no es un modelo de lenguaje conversacional.
+- No soporta vision ni audio de entrada; es un modelo texto-a-voz unidireccional.
 
 ## Casos de uso
 
-- Lectura por voz de contenidos en lenguas índicas: el modelo permite convertir artículos o documentación a audio en hindi, tamil, bengalí y otras lenguas, con veinte voces seleccionables para adaptar el tono al público.
-- Asistentes de voz locales en macOS: al ejecutarse sobre MLX/Metal en Apple Silicon, puede integrarse en aplicaciones de escritorio que requieran TTS sin conexión a servicios en la nube, con una huella de memoria de unos 7 GB en 8 bits.
-- Accesibilidad en entornos Apple: generación de audio para lectores de pantalla o aplicaciones de accesibilidad en equipos Mac, aprovechando la ejecución nativa sin GPU dedicada.
-- Doblaje y locución automatizada de material formativo: las veinte voces permiten asignar timbres distintos a módulos o personajes, y la salida a 24 kHz es suficiente para vídeo educativo y pódcast.
-- Integración en servidores Go: el empaquetado con manifiesto y hashes facilita el despliegue reproducible en un servicio backend escrito en Go que sirva peticiones TTS a otras aplicaciones.
-- Prototipado de interfaces conversacionales multilingües: combinado con un ASR y un LLM, puede cerrar el bucle de voz en demos de asistentes para usuarios de la India, cubriendo la mayoría de lenguas oficiales del país.
-- Generación de avisos y notificaciones habladas: para sistemas de alerta o domótica que necesiten mensajes de voz en varios idiomas sin depender de APIs externas.
+- Audiolibros y narracion en lenguas indicas: el modelo permite generar narraciones en hindi, tamil, telugu y el resto de idiomas soportados con 20 voces distintas, adecuado para editoriales que necesiten producir contenido en varios idiomas del subcontinente sin depender de servicios cloud propietarios.
+- Accesibilidad en aplicaciones macOS: integracion en apps nativas de Apple Silicon para lectura de pantalla y asistencia por voz a usuarios con discapacidad visual, aprovechando la ejecucion local en Metal y los ~7 GB de memoria unificada a 8 bits.
+- Asistentes de voz para atencion al cliente en India: despliegue en servidores Go sobre Mac Studio o Mac mini con Apple Silicon para generar respuestas habladas en el idioma del usuario, con la ventaja de que los datos no salen del dispositivo.
+- Localizacion de contenido audiovisual: doblaje de videos educativos o corporativos a las once lenguas indicas soportadas, usando las 20 voces para mantener consistencia de narrador entre episodios.
+- Prototipado de interfaces conversacionales: investigadores que necesiten un TTS multilingue local para pruebas de usabilidad en macOS, sin coste por caracter y con control total sobre el modelo.
+- Generacion de avisos y notificaciones habladas: sistemas de megafonia o apps de mensajeria que conviertan texto en audio en tiempo real en el dispositivo, beneficiandose de la cuantizacion a 6 bits para reducir latencia y huella de memoria.
+- Investigacion en TTS para lenguas de bajos recursos: punto de partida para fine-tuning en variedades dialectales del hindi, bengali o marati, dado que los pesos estan en safetensors y la licencia Apache 2.0 permite modificacion y redistribucion.
 
 ## Benchmarks y rendimiento
 
@@ -54,34 +60,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria unificada estimada: unos 7 GB con cuantización a 8 bits, según la model card.
-- Plataforma: exclusivamente macOS sobre Apple Silicon (MLX/Metal). No está pensado para Windows, Linux ni Macs con Intel.
-- GPU recomendadas: no se especifican modelos concretos; cualquier chip de Apple Silicon con memoria unificada suficiente (M-series) debería poder alojar el modelo en 8 bits.
-- No aplica a GPU discretas tipo A100, H100 o RTX 4090, ya que la pila de ejecución es MLX.
-- Opciones de despliegue: servidor Go "Adsorp Go" con MLX; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Memoria unificada: aproximadamente 7 GB a 8 bits; menos a 6 bits, con mayor velocidad segun la model card.
+- Plataforma: exclusivamente macOS sobre Apple Silicon (MLX / Metal). No funciona en Windows, Linux ni Macs con Intel.
+- GPU recomendadas: chips Apple M-series (M1, M2, M3, M4 y variantes Pro, Max y Ultra). No aplica a A100, H100 ni RTX 4090, que no ejecutan MLX de forma nativa.
+- Cabe en equipos consumer Apple Silicon con al menos 8 GB de memoria unificada, aunque 16 GB o mas es recomendable para margen del sistema.
+- Opciones de despliegue: servidor Go de Adsorp con soporte MLX; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no estan orientados a MLX ni a TTS.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la model card solo indica que la variante de 6 bits es mas rapida que la de 8 bits.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Plataforma |
-|---|---|---|---|---|---|
-| Maya Go (esta ficha) | ~2,5 B | No disponible | 12 (11 indicas + ingles) | Apache 2.0 (Mimi CC-BY-4.0) | macOS Apple Silicon (MLX) |
-| Maya 2 Native (upstream) | No disponible | No disponible | No disponible | No disponible | No disponible |
-| Modelos TTS indices alternativos | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Idiomas | Contexto | Licencia | Plataforma | Disponibilidad |
+|---|---|---|---|---|---|---|
+| maya-go-macos (Maya 2 Native) | 2,5 B | 12 (indic + en) | no disponible | Apache 2.0 | macOS Apple Silicon (MLX) | Hugging Face, 133 descargas |
+| Maya 2 Native (upstream) | 2,5 B | 12 (indic + en) | no disponible | Apache 2.0 | Multiples (pesos originales) | Hugging Face, maya-research |
+| Coqui XTTS v2 | ~0,8 B | 17 (multilingue) | no disponible | Coqui Public Model License | Multiples (PyTorch) | Hugging Face, muy extendido |
+| Meta MMS-TTS | ~0,3 B por idioma | 1100+ | no disponible | CC-BY-NC 4.0 | Multiples (PyTorch) | Hugging Face |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible.
+La comparativa se limita a modelos de TTS multilingue con pesos abiertos; no se dispone de datos de benchmarks que permitan comparar calidad de sintesis entre ellos. Maya 2 Native destaca por su cobertura especifica de lenguas indicas y por su licencia Apache 2.0 permisiva, frente a la restriccion no comercial de MMS-TTS y la licencia especifica de Coqui.
 
 ## Limitaciones y advertencias
 
-- Plataforma restringida: solo funciona en macOS con Apple Silicon; no hay soporte para Windows, Linux ni Macs Intel.
-- No incluye clonación de voz, ya que falta el codificador de altavoz ECAPA.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay evidencia de uso en producción ni validación comunitaria.
-- La licencia Apache 2.0 cubre los pesos, pero el codec Mimi está bajo CC-BY-4.0, lo que exige atribución adicional a Kyutai.
-- No se documentan sesgos lingüísticos, tasas de alucinación ni calidad subjetiva (MOS) del audio generado.
-- Al ser una redistribución de pesos upstream sin modificar, cualquier limitación del modelo Maya 2 Native se hereda; no se detallan en la model card.
-- La cuantización a 8 bits se aplica en carga por el servidor, lo que puede introducir degradación de calidad respecto a bfloat16; no se cuantifica esa pérdida.
-- No hay información sobre latencia, throughput ni comportamiento en cargas concurrentes.
-- El autor es un usuario individual (4-alokk), no el equipo de maya-research; conviene verificar los hashes del manifiesto antes de desplegar.
+- Plataforma restringida: solo funciona en macOS sobre Apple Silicon con MLX; no es desplegable en Linux, Windows ni servidores con GPU NVIDIA, lo que limita su uso en produccion cloud convencional.
+- Sin clonacion de voz: el codificador de hablante ECAPA no esta incluido, por lo que solo se pueden usar las 20 voces predefinidas.
+- Riesgo de alucinacion acustica: como todo modelo generativo de audio, puede producir artefactos, prosodia incorrecta o pronunciaciones erroneas en palabras poco frecuentes o en mezclas de idiomas.
+- Cobertura limitada a 12 idiomas: no soporta otras lenguas, y dentro de las indicas puede haber variacion dialectal no cubierta.
+- Dependencia del servidor Go de Adsorp: el paquete esta estructurado para ese servidor concreto (manifest.json, grupos full y q6), lo que complica su uso con otros frameworks.
+- Cuantizacion a 4 bits desaconsejada: la model card indica que la variante q4 experimental producia calidad de voz claramente peor y ya no se usa.
+- Atribucion obligatoria del codec Mimi bajo CC-BY-4.0, ademas de la licencia Apache 2.0 del modelo; es necesario revisar NOTICE.md y LICENSE antes de redistribuir.
+- Fecha de creacion futura (2026-11-03) en los metadatos de Hugging Face, lo que puede indicar un error de marcado temporal o un repositorio de prueba; conviene verificar la procedencia antes de usarlo en produccion.
+- Sin datos publicados de benchmarks, latencia ni throughput, lo que impide evaluar su calidad objetiva frente a alternativas.
 
 ## Enlaces
 

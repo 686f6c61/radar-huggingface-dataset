@@ -1,0 +1,102 @@
+{
+  "schema": 2,
+  "id": "JaiJaya/zipformer-asr",
+  "slug": "jaijaya-zipformer-asr",
+  "author": "JaiJaya",
+  "url": "https://huggingface.co/JaiJaya/zipformer-asr",
+  "created_at": "2026-12-05T09:52:29.000Z",
+  "updated_at": "2026-12-05T09:53:23.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "asr",
+    "zipformer",
+    "cr-ctc",
+    "speech-recognition",
+    "automatic-speech-recognition",
+    "en",
+    "dataset:openslr/librispeech_asr",
+    "dataset:warisqr007/GAPS",
+    "dataset:warisqr007/GAPS-nptel",
+    "dataset:edinburghcstr/ami",
+    "dataset:distil-whisper/earnings21",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 243985208,
+  "storage_human": "244 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "LibriSpeech (clean)",
+      "metric": "Test WER (Beam-25 + 45k Lexicon)",
+      "value": 12.27
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech (clean)",
+      "metric": "Test CER (Beam-25 + 45k Lexicon)",
+      "value": 3.78
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech (other)",
+      "metric": "Test WER (Beam-25 + 45k Lexicon)",
+      "value": 24.67
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech (other)",
+      "metric": "Test CER (Beam-25 + 45k Lexicon)",
+      "value": 9.24
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech (dev-clean)",
+      "metric": "Val WER (Beam-25 + 45k Lexicon)",
+      "value": 12.23
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech (dev-clean)",
+      "metric": "Val CER (Beam-25 + 45k Lexicon)",
+      "value": 3.75
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech (dev-other)",
+      "metric": "Val WER (Beam-25 + 45k Lexicon)",
+      "value": 23.78
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech (dev-other)",
+      "metric": "Val CER (Beam-25 + 45k Lexicon)",
+      "value": 8.96
+    }
+  ],
+  "sources": []
+}

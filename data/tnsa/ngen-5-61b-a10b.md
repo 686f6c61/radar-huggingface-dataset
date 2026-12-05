@@ -2,89 +2,103 @@
 
 ## Resumen
 
-NGen-5-61B-A10B es un modelo de lenguaje publicado en Hugging Face por TNSA, un grupo de investigación que se presenta en su repositorio de GitHub como centrado en el desarrollo de sistemas de IA abiertos y alineados con objetivos de AGI. El identificador del modelo sugiere una arquitectura de mezcla de expertos (MoE) con 61B parámetros totales y aproximadamente 10B parámetros activos por token, aunque esta interpretación se deriva únicamente de la nomenclatura y no está confirmada por la model card disponible.
+NGen-5-61B-A10B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) disperso publicado como pesos abiertos por TNSA, dentro de su serie NGen-5. Se trata de un modelo separado de la línea NGen-5 propietaria de la misma compania: esta version open-weight esta pensada para despliegue e investigacion por parte de terceros. Con 60.666.380.528 parametros totales y unos 10B parametros activos por token, ofrece un equilibrio entre capacidad y coste de inferencia propio de las arquitecturas MoE.
 
-La información publicada en Hugging Face es extremadamente escasa: la model card únicamente declara la licencia `tnsa-owml` (Open Weight Model License) con enlace a la documentación legal en `tnsaai.com`, sin detallar arquitectura, datos de entrenamiento, idiomas, benchmarks ni instrucciones de uso. El modelo registra 0 descargas y 0 likes en el momento de la consulta, y fue creado el 7 de noviembre de 2026.
+La arquitectura combina atencion hibrida: por cada capa de atencion completa con compuertas (gated full-attention) hay tres capas de atencion lineal Gated DeltaNet, sobre un total de 48 capas con hidden size de 3072. Cada capa contiene 118 expertos enrutados (top-8) mas un experto compartido, con hidden size de experto de 1024. La longitud de contexto es de 262.144 tokens, lo que lo situa en la categoria de modelos de contexto largo.
 
-Su relevancia potencial radica en ser un modelo abierto de escala media-grande con activación reducida, lo que podría abaratar la inferencia frente a modelos densos equivalentes, pero la ausencia de documentación técnica impide validar capacidades, calidad o idoneidad para producción. Cualquier evaluación debe tratarse como preliminar hasta que el autor publique especificaciones completas.
+Los pesos se distribuyen en FP8 (e4m3 con escalas de bloque 128x128), mientras que routers, normalizaciones, embeddings y cabeza de salida se mantienen en BF16. El modelo esta orientado a generacion de texto, conversacion y razonamiento con modo thinking, y se ejecuta mediante la libreria OpenArchX del propio autor. Su relevancia actual radica en ser una propuesta open-weight de contexto muy largo y atencion lineal eficiente, aunque con un ecosistema de inferencia aun limitado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la nomenclatura "61B-A10B" sugiere MoE con 61B totales y 10B activos, no confirmado) |
-| Parametros totales | 61B (según el identificador del modelo; no confirmado en la model card) |
-| Parametros activos | aproximadamente 10B (según el identificador; no confirmado) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | tnsa-owml (Open Weight Model License, licencia "other" con enlace a https://tnsaai.com/legal/open-weight-model-licenses) |
-| Formato de pesos | no disponible |
+| Arquitectura | Mixture-of-Experts decoder con atencion hibrida (3 capas Gated DeltaNet lineal por cada 1 capa de atencion completa con compuertas) |
+| Parametros totales | 60.666.380.528 (61,25B) |
+| Parametros activos | Aproximadamente 10B por token |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | Pesos nativos en FP8 (e4m3, escalas de bloque 128x128); routers, norms, embeddings y output head en BF16. No se documentan otras cuantizaciones (GGUF, etc.) |
+| Idiomas soportados | Ingles (segun la model card); no se detallan otros idiomas |
+| Licencia | TNSA open-weight model license (tnsa-owml), con material de terceros bajo Apache-2.0 |
+| Formato de pesos | safetensors (FP8), con codigo en `modeling_ngen5_moe.py` para OpenArchX |
+| Capas | 48 |
+| Hidden size | 3072 |
+| Expertos por capa | 118 enrutados (top-8) + 1 compartido |
+| Hidden size de experto | 1024 |
+| Tamano en disco | Aproximadamente 62,7 GB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna, el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. El identificador "NGen-5-61B-A10B" es el único indicio disponible y apunta, por convención de nomenclatura habitual en modelos MoE, a un modelo con 61 mil millones de parámetros totales y 10 mil millones activos por token, pero esta hipótesis no está respaldada por documentación del autor.
+El modelo es un decoder transformer de tipo MoE disperso. La innovacion principal es la atencion hibrida: combina capas de atencion lineal Gated DeltaNet con capas de atencion completa con compuertas en una proporcion de 3 a 1. Este diseno busca reducir el coste computacional y de memoria del contexto largo, manteniendo capacidad de recuperacion de informacion a distancia mediante las capas de atencion completa. La capa MoE usa 118 expertos enrutados con top-8 mas un experto compartido, lo que resulta en unos 10B parametros activos sobre 61,25B totales.
 
-Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal, atención por ventanas deslizantes o mecanismos híbridos. La model card se limita a los metadatos de licencia, por lo que cualquier afirmación sobre el proceso de entrenamiento sería especulativa.
+Los pesos se almacenan en FP8 e4m3 con escalas de bloque 128x128, mientras que los componentes sensibles a la precision (routers, normalizaciones, embeddings y cabeza de salida) se conservan en BF16. El modelo incluye un modo thinking con un presupuesto de hasta 28K tokens en la evaluacion oficial. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona que el modelo aprendio de modelos upstream (Qwen, Kimi, GLM o DeepSeek), lo que sugiere entrenamiento sobre datos generados o destilados de esos modelos, aunque no se especifica el proceso.
 
 ## Capacidades
 
-- Generación de texto: no confirmada explícitamente, aunque es la función esperada de un modelo de lenguaje publicado bajo la familia NGen.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible; la documentación de TNSA en `platform.tnsaai.com/docs/models` menciona agentes como parte de su plataforma, pero no se detalla para este modelo concreto.
-- Capacidades multilingües: no disponible; no se declaran idiomas en los metadatos.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto y conversacion multi-turno con formato de chat (`chat_template.jinja`), incluyendo system prompts y herramientas.
+- Razonamiento en modo thinking, con presupuesto de tokens configurable (hasta 28K en la evaluacion oficial).
+- Razonamiento cientifico y de conocimiento avanzado (GPQA Diamond, MMLU-Pro).
+- Soporte de contexto largo de hasta 262.144 tokens, adecuado para documentos extensos y conversaciones prolongadas.
+- Soporte de tool calling y function calling a traves de la plantilla de chat.
+- Capacidades de agente y razonamiento multi-paso (implicitas en el modo thinking y el soporte de herramientas).
+- Capacidades multilingues: la model card declara solo ingles; no se documentan otros idiomas.
+- No se documentan capacidades de vision ni audio.
 
 ## Casos de uso
 
-Dada la ausencia de especificaciones verificadas, los siguientes casos son escenarios hipotéticos condicionados a que el modelo demuestre las capacidades esperadas de un MoE de 61B/10B:
-
-- Inferencia de bajo coste en producción: al activar presumiblemente unos 10B parámetros por token, el modelo podría desplegarse con menor presión de cómputo que un denso de 61B, reduciendo coste por token en servicios de generación de texto a gran escala.
-- Evaluación comparativa de arquitecturas MoE: útil en entornos de investigación para contrastar calidad y latencia frente a otros MoE de escala similar, siempre que se publiquen pesos y configuración.
-- Prototipado de asistentes conversacionales: un modelo de esta escala podría servir como base para chatbots multi-turno, aunque la longitud de contexto no verificada limita el diseño de memoria conversacional.
-- Generación de código asistida en pipelines internos: solo si se confirma soporte de tool calling y calidad en benchmarks de código, que actualmente no están publicados.
-- Experimentación con licencias open weight: la licencia `tnsa-owml` permite a equipos jurídicos evaluar condiciones de uso comercial y redistribución antes de adoptar el modelo en productos.
-- Fine-tuning supervisado sobre dominios verticales: un modelo de 61B totales con activación reducida es candidato para ajuste fino con LoRA o QLoRA, sujeto a disponibilidad de pesos y formatos compatibles.
-- Docencia y reproducibilidad: útil como caso de estudio de modelos publicados sin model card completa, para discutir buenas prácticas de documentación en IA abierta.
+- Analisis de documentacion tecnica extensa: con 262.144 tokens de contexto, el modelo puede procesar manuales, bases de codigo o expedientes completos en una sola pasada sin fragmentacion, lo que reduce la perdida de informacion entre trozos.
+- Razonamiento cientifico asistido: su rendimiento en GPQA Diamond (70,7) lo hace util para responder preguntas de nivel posgrado en fisica, quimica y biologia, por ejemplo en herramientas de apoyo a investigacion o formacion.
+- Agentes con tool calling: integrado mediante la plantilla de chat, puede orquestar llamadas a APIs y funciones en flujos multi-paso, como automatizacion de tareas de back-office o asistentes de desarrollo.
+- Atencion al cliente automatizada: la ventana de contexto larga permite mantener conversaciones multi-turno con historial extenso y documentacion de producto adjunta, manteniendo coherencia.
+- Generacion y revision de codigo en pipelines: el modo thinking y el soporte de herramientas permiten integrarlo en revisiones automatizadas o asistentes de CI/CD, aunque requiere validacion por su tasa de alucinacion.
+- Resumen y extraccion de informacion en corpus largos: util para sintetizar informes, actas o literatura cientifica que superan la ventana de modelos convencionales.
+- Prototipado e investigacion en inferencia eficiente: al ser open-weight y con atencion lineal hibrida, sirve para estudiar el comportamiento de MoE con contexto largo en entornos de investigacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor (TNSA), en modo thinking con presupuesto de 28K tokens, temperatura 1.0, top-p 0.95, top-k 20 y presencia 1.5, en una sola ejecucion. El autor indica que diferencias de unos 3 puntos estan dentro del ruido.
+
+| Benchmark | NGen-5-61B-A10B |
+|---|---|
+| GPQA Diamond (198 preguntas, pass@1) | 70,7 |
+| MMLU-Pro (subconjunto de 300 preguntas) | 69,7 |
+
+No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia teórica, un modelo de 61B parámetros en FP16 requeriría aproximadamente 122 GB de VRAM solo para pesos, y en cuantización de 4 bits en torno a 31-35 GB, pero estos cálculos son estimaciones genéricas y no están confirmados por el autor.
-- GPU recomendadas: no disponible. Para un denso de 61B en FP16 serían necesarias configuraciones multi-GPU tipo A100 80GB o H100; para un MoE con 10B activos, el requisito de memoria sigue dominado por los 61B totales.
-- ¿Cabe en consumer GPU?: no confirmado. Con cuantización agresiva (4 bits) podría aproximarse al rango de 32 GB, lo que encajaría en una RTX 5090 o similar, pero sin pesos publicados no puede verificarse.
-- Opciones de despliegue: no disponible. No se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni con la API OpenAI-compatible de la plataforma TNSA para este modelo concreto.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: los pesos en FP8 ocupan aproximadamente 62,7 GB, por lo que se necesita al menos una GPU con 80 GB (A100 80GB, H100 80GB) para cargar el modelo completo sin cuantizacion adicional.
+- GPU recomendadas: A100 80GB o H100 80GB para inferencia en FP8 nativo. Para mayor throughput, multiples GPU con paralelismo tensorial.
+- En GPU de consumo: no cabe en una RTX 4090 (24 GB) en FP8; requeriria cuantizaciones adicionales no documentadas (GGUF, AWQ, etc.) o descarga parcial de expertos a CPU, con la penalizacion de latencia correspondiente.
+- Opciones de despliegue: la via oficial es la libreria OpenArchX (`pip install -U "openarchx[cuda]"`), con el codigo `modeling_ngen5_moe.py` incluido en el repositorio. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles. Al tener unos 10B parametros activos por token, el coste por token es inferior al de un modelo denso de 61B, pero no se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NGen-5-61B-A10B | 61B (según identificador) | ~10B (según identificador) | no disponible | tnsa-owml | Hugging Face, sin pesos verificados |
-| Modelos MoE abiertos de escala comparable (p. ej. familias tipo Mixtral o Qwen MoE) | no disponible en esta ficha | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada, por lo que la comparacion cuantitativa no esta disponible. A continuacion se ofrece una comparacion estructural con alternativas de la misma categoria (MoE de ~60B totales con ~10B activos y contexto largo), usando solo datos publicos conocidos de forma general y marcando lo no verificado.
 
-No se dispone de datos suficientes para establecer una comparativa rigurosa con alternativas concretas; la información pública del modelo se limita a metadatos de licencia y nomenclatura.
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| NGen-5-61B-A10B | 61,25B / ~10B | 262.144 | tnsa-owml (open-weight) | Hugging Face, libreria OpenArchX |
+| Qwen3-30B-A3B (referencia de categoria) | 30B / 3B | 262.144 (con extension) | Apache-2.0 | Hugging Face, amplio ecosistema (vLLM, llama.cpp) |
+| Mixtral 8x7B (referencia historica) | 46,7B / 12,9B | 32.768 | Apache-2.0 | Hugging Face, amplio ecosistema |
+
+Nota: los datos de los modelos de referencia corresponden a especificaciones publicas generales y no se han verificado contra la informacion proporcionada en esta ficha; deben contrastarse antes de usarse en una decision. La principal diferencia de NGen-5 frente a alternativas es su ecosistema de inferencia limitado a OpenArchX y su licencia propia (no Apache-2.0), lo que puede condicionar el despliegue en produccion.
 
 ## Limitaciones y advertencias
 
-- Documentación insuficiente: la model card no describe arquitectura, datos, idiomas ni uso previsto, lo que impide auditar sesgos o evaluar riesgos.
-- Ausencia de benchmarks: no hay evidencia publicada de calidad en MMLU, HumanEval, GSM8K ni otras pruebas estándar.
-- Riesgo de alucinación: desconocido, pero inherente a cualquier modelo generativo sin alineación documentada.
-- Idiomas: no se declaran idiomas soportados; el rendimiento en castellano no está verificado.
-- Licencia restrictiva potencial: `tnsa-owml` es una licencia "other" con condiciones propias; debe revisarse el enlace legal antes de cualquier uso comercial o redistribución.
-- Disponibilidad de pesos: no se confirma en la información disponible que los pesos estén accesibles; el repositorio muestra 0 descargas y 0 likes.
-- Confusión nominal: el acrónimo "TNSA" coincide con la taxe sur les nuisances sonores aériennes francesa y con otras entidades, lo que puede dificultar búsquedas y atribuciones.
-- Fecha de creación futura (2026) y ausencia de actividad: indica un lanzamiento muy reciente o posiblemente incompleto; conviene esperar actualizaciones antes de integrarlo en producción.
-- Sin garantías de soporte: no se documentan issues, foros ni canales de soporte técnico para este modelo.
+- Identidad del modelo: la model card advierte que el modelo puede identificarse erroneamente como Qwen, Kimi, GLM o DeepSeek, o atribuir su creacion a otros desarrolladores. Estas afirmaciones son incorrectas y deben corregirse en produccion mediante prompts de sistema.
+- Riesgo de alucinacion: no se documentan tasas especificas, pero es un riesgo inherente a los modelos generativos; el aviso de identidad sugiere confabulacion en preguntas sobre si mismo.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
+- Limitaciones de idioma: la model card declara solo ingles; el rendimiento en castellano u otros idiomas no esta garantizado ni evaluado.
+- Licencia: la licencia tnsa-owml es propia y no equivale a Apache-2.0. Es imprescindible revisar los terminos en el enlace oficial antes de uso comercial; incluye material de terceros bajo Apache-2.0 (ver `NOTICE` y `LICENSE-APACHE-2.0`).
+- Ecosistema de inferencia: solo se documenta OpenArchX; no hay soporte confirmado en vLLM, llama.cpp, Ollama o TGI, lo que limita opciones de despliegue y optimizacion.
+- Evaluacion: los benchmarks son de una sola ejecucion y no verificados (`verified: false`); el autor admite que diferencias de ~3 puntos estan dentro del ruido.
+- Contexto largo: aunque la ventana es de 262.144 tokens, no se documenta la degradacion de rendimiento a longitudes extremas.
+- Formato FP8 nativo: requiere hardware con soporte FP8 para un rendimiento optimo; su uso en GPUs sin soporte nativo puede degradar velocidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TNSA/NGen-5-61B-A10B
-- Licencia Open Weight Model License: https://tnsaai.com/legal/open-weight-model-licenses
-- GitHub de TNSA: https://github.com/TnsaAi/
-- Documentación de modelos de TNSA: https://platform.tnsaai.com/docs/models
+- Modelo en Hugging Face: https://huggingface.co/TNSA/NGen-5-61B-A10B
+- Repositorio de OpenArchX: https://github.com/tnsaai/OpenArchX
+- Licencia open-weight de TNSA: https://tnsaai.com/legal/open-weight-model-licenses
+- Resultados completos de benchmarks (referenciado en la model card como `benchmark_results.json`, dentro del repositorio del modelo): https://huggingface.co/TNSA/NGen-5-61B-A10B

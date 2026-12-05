@@ -2,70 +2,85 @@
 
 ## Resumen
 
-`pyaging/systemsageinflammation` es un reloj epigenético de envejecimiento (aging clock) desarrollado por el equipo de pyaging, que forma parte del sistema más amplio denominado "Systems Age". Este modelo predice la edad biológica del sistema inflamatorio a partir de datos de metilación de ADN en sangre completa humana. Fue publicado en 2025 en el artículo "Systems Age: a single blood methylation test to quantify aging heterogeneity across 11 physiological systems" (Nature Aging).
+systemsageinflammation es un reloj epigenético (aging clock) que estima la edad biológica del sistema inflamatorio a partir de datos de metilación de ADN en sangre completa de Homo sapiens. Forma parte de Systems Age, un conjunto de 11 puntuaciones que cuantifican la heterogeneidad del envejecimiento fisiológico mediante un único ensayo de metilación sanguínea. El modelo lo desarrollan Sehgal, Markov, Qin y colaboradores, y se distribuye empaquetado para la librería pyaging.
 
-El modelo utiliza una arquitectura de PCA (análisis de componentes principales) combinada con regresión elastic net, una técnica estadística clásica en el campo de los relojes epigenéticos. No se trata de un modelo de lenguaje ni de una red neuronal profunda, sino de un modelo de regresión entrenado sobre marcadores de metilación de ADN para devolver una puntuación en una escala similar a la edad. Su relevancia radica en que permite cuantificar el envejecimiento específico del sistema inflamatorio, lo que puede ser útil para investigaciones sobre longevidad, inflamación crónica y enfermedades relacionadas con la edad.
+A diferencia de los relojes de edad cronológica clásicos, esta puntuación se construye a partir de biomarcadores inflamatorios y se entrena con información de mortalidad, devolviendo el resultado en una escala tipo edad. El modelo combina un análisis de componentes principales (PCA) con una regresión elastic net, una arquitectura lineal interpretable típica de los relojes epigenéticos, en lugar de una red neuronal profunda.
 
-El repositorio tiene un tamaño de 2.0 GB e incluye los pesos y archivos necesarios para su uso con la librería `pyaging`. La licencia es BSD-3-Clause, lo que permite uso comercial con atribución.
+Es relevante porque permite descomponer el envejecimiento en componentes por sistema fisiológico con una sola muestra de sangre, lo que facilita estudios de estratificación de riesgo y de envejecimiento diferencial. Su uso está restringido a investigación según los términos de los autores originales, aunque el software pyaging se publica bajo licencia MIT.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | PCA + elastic net regression |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de regresión sobre metilación, no procesa texto) |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | bsd-3-clause |
-| Formato de pesos | no disponible (probablemente archivos específicos de pyaging, no safetensors ni GGUF) |
+| Arquitectura | PCA + regresión elastic net |
+| Parámetros totales | no disponible (modelo lineal; coeficientes sobre componentes principales) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada tabular de metilación de ADN) |
+| Tipos de cuantización | no aplica (coeficientes numéricos, no pesos de red neuronal) |
+| Idiomas soportados | no aplica (salida numérica; documentación en inglés) |
+| Licencia | MIT para el software pyaging; pesos restringidos a uso de investigación según los términos de los autores |
+| Formato de pesos | artefactos de la librería pyaging (tamaño del repo: 8,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un pipeline de dos etapas: primero aplica un análisis de componentes principales (PCA) sobre los niveles de metilación de ADN en sitios CpG específicos de sangre completa, reduciendo la dimensionalidad de los datos. Posteriormente, una regresión elastic net (que combina regularización L1 y L2) modela la relación entre los componentes principales y la edad biológica del sistema inflamatorio, devolviendo una predicción en una escala de edad.
+El modelo es un pipeline lineal en dos etapas: primero reduce la dimensionalidad de las señales de metilación de ADN mediante PCA y después aplica una regresión elastic net sobre las componentes resultantes. Esta combinación aporta regularización L1 y L2, lo que produce modelos dispersos y estables cuando el número de CpGs supera ampliamente el número de muestras, un escenario habitual en datos epigenómicos.
 
-Los detalles específicos del entrenamiento (número de muestras, composición del dataset, número de sitios CpG, hiperparámetros de la elastic net) no se encuentran en la información disponible. El modelo fue entrenado para predecir la edad inflamatoria a partir de biomarcadores inflamatorios y datos de mortalidad, como se indica en la model card. No se menciona el uso de técnicas como RLHF o DPO, ya que no es un modelo generativo.
+El entrenamiento se realizó sobre datos de sangre completa y se orientó a predecir la edad biológica del sistema inflamatorio, incorporando biomarcadores inflamatorios y señal de mortalidad en la construcción de la puntuación. La ficha no detalla el número de muestras, la composición exacta del dataset ni los CpGs seleccionados. El resultado se devuelve en una escala tipo edad para permitir comparaciones con la edad cronológica y con las otras 10 puntuaciones de Systems Age.
 
 ## Capacidades
 
 - Predicción de la edad biológica del sistema inflamatorio a partir de datos de metilación de ADN en sangre completa.
-- Salida en una escala similar a la edad (por ejemplo, años), lo que facilita la interpretación clínica.
-- Integración con la librería `pyaging` para su uso en pipelines de análisis de relojes epigenéticos.
-- No tiene capacidades de generación de texto, razonamiento, código, visión, tool calling, agentes ni soporte multilingüe, al ser un modelo de regresión estadística.
+- Salida en escala tipo edad, comparable con la edad cronológica y con otros relojes de Systems Age.
+- Integración directa en flujos de análisis con pyaging mediante `pya.pred.predict_age(adata, ["systemsageinflammation"])`.
+- Procesamiento de matrices de metilación tipo AnnData, lo que encaja en pipelines de análisis single-sample y multi-muestra.
+- Descomposición del envejecimiento por sistema fisiológico al combinarse con las otras 10 puntuaciones de Systems Age.
+- No soporta tool calling, agentes, generación de texto, visión ni audio: es un modelo predictivo numérico, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigación biomédica sobre envejecimiento: permite cuantificar la edad inflamatoria de un individuo a partir de una muestra de sangre, facilitando estudios sobre la heterogeneidad del envejecimiento entre sistemas fisiológicos.
-- Evaluación de intervenciones anti-envejecimiento: se puede utilizar para medir cambios en la edad inflamatoria antes y después de tratamientos (farmacológicos, dietéticos, etc.) en ensayos clínicos.
-- Estudios epidemiológicos de inflamación crónica: ayuda a identificar poblaciones con envejecimiento inflamatorio acelerado, potencialmente asociado a enfermedades cardiovasculares, diabetes o fragilidad.
-- Medicina de precisión: podría integrarse en paneles de análisis de metilación para ofrecer una métrica adicional de salud sistémica en pacientes.
-- Validación de biomarcadores: sirve como referencia para comparar otros relojes epigenéticos o nuevos biomarcadores de inflamación.
-- Investigación en longevidad: contribuye a descomponer el envejecimiento en componentes sistémicos, permitiendo estudiar la contribución relativa de la inflamación al envejecimiento global.
+- Estratificación de riesgo en cohortes de investigación: aplicar la puntuación a matrices de metilación de estudios longitudinales para identificar individuos con envejecimiento inflamatorio acelerado respecto a su edad cronológica.
+- Estudios de envejecimiento diferencial: combinar esta puntuación con las otras de Systems Age para analizar qué sistemas envejecen más rápido en una misma persona y correlacionarlo con fenotipos clínicos.
+- Análisis de intervenciones: medir el cambio en la edad inflamatoria antes y después de una intervención (dieta, ejercicio, fármacos) en ensayos con datos de metilación pareados.
+- Investigación de biomarcadores: usar los coeficientes del modelo como hipótesis sobre qué regiones de metilación contribuyen a la señal inflamatoria, para priorizar validaciones experimentales.
+- Reproducibilidad y comparación metodológica: al ser un modelo lineal con PCA y elastic net, permite replicar y auditar el cálculo de la puntuación en nuevos datasets sin infraestructura de GPU.
+- Control de calidad en biobancos: puntuar muestras de sangre completa de forma rutinaria para detectar cohortes con perfiles inflamatorios atípicos antes de análisis aguas abajo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se proporcionan métricas de rendimiento como correlación con la edad cronológica, error absoluto medio (MAE) o comparaciones con otros relojes epigenéticos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-No se especifican requisitos de hardware en la información disponible. Dado que se trata de un modelo de regresión sobre datos tabulares (PCA + elastic net), es previsible que su inferencia sea muy ligera y ejecutable en CPU sin necesidad de GPU. Sin embargo, no hay confirmación oficial de los requisitos mínimos. El tamaño del repositorio (2.0 GB) sugiere que los archivos del modelo pueden cargarse en memoria sin problemas en equipos convencionales. Para su uso con `pyaging`, se recomienda consultar la documentación de la librería para conocer las dependencias y el flujo de trabajo típico.
+- Inferencia en CPU: el modelo es lineal (PCA más elastic net), por lo que no requiere GPU.
+- VRAM estimada: no aplica; el cálculo se ejecuta en memoria del sistema.
+- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente.
+- Cabe en GPU de consumo: sí, aunque no es necesario; el coste es despreciable frente al preprocesado de la matriz de metilación.
+- Opciones de despliegue: librería pyaging en Python, invocable desde scripts o notebooks; no aplican vLLM, llama.cpp ni TGI.
+- Latencia y throughput: no disponibles; dependen del tamaño de la matriz de metilación y del preprocesado, no del modelo en sí.
+- Almacenamiento: el repositorio ocupa 8,1 GB, lo que conviene tener en cuenta al descargarlo en entornos con espacio limitado.
 
 ## Comparativa con modelos similares
 
-Existen otros relojes epigenéticos de envejecimiento, como el reloj de Horvath, PhenoAge, GrimAge o el propio Systems Age (del que este modelo es un componente). Sin embargo, no se dispone en la información proporcionada de datos comparativos cuantitativos (correlaciones, errores, etc.) entre estos modelos y `systemsageinflammation`. La comparativa no está disponible.
+| Modelo | Tipo | Entrada | Salida | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| systemsageinflammation | PCA + elastic net | Metilación de ADN en sangre completa | Edad biológica del sistema inflamatorio | Pesos restringidos a investigación | Hugging Face (pyaging) |
+| Otros relojes de Systems Age (10 componentes) | PCA + elastic net | Metilación de ADN en sangre completa | Edad biológica por sistema fisiológico | Restringidos a investigación | Hugging Face (pyaging) |
+| Relojes epigenéticos clásicos de edad cronológica | Regresión lineal regularizada sobre CpGs | Metilación de ADN | Edad cronológica estimada | Variable según el modelo | Múltiples repositorios |
+
+No se dispone de datos comparativos de rendimiento entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La información disponible no detalla sesgos conocidos, pero al ser un modelo entrenado con datos de metilación de sangre completa, es probable que su rendimiento dependa de la población y el tejido de origen. No se especifican limitaciones de edad, sexo o etnia.
-- No se mencionan riesgos de alucinación (no aplica, al no ser un modelo generativo).
-- El modelo está diseñado exclusivamente para datos de metilación de ADN de sangre completa; su uso con otros tejidos o tipos de datos no está validado.
-- La licencia BSD-3-Clause permite uso comercial, pero se debe citar la publicación original al utilizarlo en investigaciones o productos.
-- No se proporcionan instrucciones detalladas sobre el preprocesamiento de datos de metilación (normalización, control de calidad, etc.), por lo que el usuario debe seguir las guías de la librería `pyaging`.
-- El modelo fue publicado en 2025; su validación independiente y su aplicabilidad en contextos clínicos aún pueden estar en desarrollo.
+- Restricción de uso: los pesos conservan los términos de los autores originales y están limitados a investigación; la licencia MIT de pyaging no relicencia los pesos.
+- Uso clínico no validado: la puntuación es una herramienta de investigación y no debe emplearse para diagnóstico ni decisiones médicas.
+- Sesgos de cohorte: al entrenarse con datos de mortalidad y biomarcadores inflamatorios, el rendimiento puede degradarse en poblaciones con composición étnica, edad o estado de salud distinta a la del entrenamiento.
+- Dependencia del tejido y del tipo de dato: solo es aplicable a sangre completa y a datos de metilación de ADN; no es trasladable a otros tejidos ni a otras modalidades ómicas.
+- Sensibilidad al preprocesado: al ser un modelo lineal sobre PCA, los resultados dependen de la normalización y del filtrado de CpGs previos, por lo que la reproducibilidad exige seguir el pipeline de pyaging.
+- Interpretación limitada: la salida en escala tipo edad no equivale a una medida directa de inflamación; es una estimación derivada de patrones de metilación.
+- Sin datos de benchmarks publicados en la información disponible, no es posible cuantificar su precisión frente a alternativas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/pyaging/systemsageinflammation
-- Publicación original: Sehgal, R., Markov, Y., Qin, C., et al. (2025). Systems Age: a single blood methylation test to quantify aging heterogeneity across 11 physiological systems. Nature Aging, 5, 1880–1896. DOI: https://doi.org/10.1038/s43587-025-00958-3
-- Documentación de pyaging (Clock Catalogue): https://pyaging.readthedocs.io
+- Modelo en Hugging Face: https://huggingface.co/pyaging/systemsageinflammation
+- Catálogo de relojes de pyaging: https://pyaging.readthedocs.io
+- Artículo de referencia (Nature Aging, 2025): https://doi.org/10.1038/s43587-025-00958-3

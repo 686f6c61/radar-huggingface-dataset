@@ -2,107 +2,98 @@
 
 ## Resumen
 
-`nile-academy/nemotron-3-nano-4b-gguf` es un repositorio de artefactos GGUF derivados del modelo `nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16`, publicado por Nile Academy como espejo oficial o conversión de formato registrada, sin entrenamiento adicional. El modelo original lo desarrolla NVIDIA Corporation y se publicó el 16 de marzo de 2026; la revisión del código fuente está fijada en `dfaf35de3e30f1867dd8dbc38a7fc9fb52d3914f`. El repositorio contiene dos ficheros: una exportación oficial del editor en Q4_K_M (2,837 GB) y una conversión propia a Q8_0 (4,234 GB) a partir del BF16 original.
+Nemotron-3-Nano-4B es un modelo de lenguaje de 3.973.556.832 parámetros (aproximadamente 4B) desarrollado originalmente por NVIDIA Corporation. Esta ficha concreta corresponde a la reproducción publicada por nile-academy en Hugging Face, que distribuye una conversión al formato GGUF del checkpoint oficial en BF16 (`nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16`), fijado a la revisión `dfaf35de3e30f1867dd8dbc38a7fc9fb52d3914f`. No se ha realizado entrenamiento adicional: se trata de un espejo de artefacto o conversión de formato explícitamente registrada.
 
-El modelo cuenta con 3.973.556.832 parámetros (aproximadamente 4B, incluyendo embeddings y modalidades del modelo fuente) y está etiquetado para generación de texto y uso conversacional. Su relevancia radica en que ofrece una variante cuantizada y ligera de un modelo de NVIDIA con modo de razonamiento (*thinking*) y capacidades de *tool calling*, pensada para despliegue en entornos con recursos limitados.
+El modelo se enmarca en la familia Nemotron 3 de NVIDIA, orientada a generación de texto conversacional con soporte de razonamiento en modo thinking y no-thinking, y con capacidades de tool calling (evaluadas mediante BFCL-V3). Su tamaño compacto lo hace apto para despliegue en hardware de consumo y en entornos con VRAM limitada, especialmente en las cuantizaciones Q4_K_M (2,837 GB) y Q8_0 (4,234 GB).
 
-No obstante, el propio repositorio advierte de que la calificación amplia de calidad de cuantización de Wekala está **pendiente** ("not qualified"): Q4_K_M pierde 4,1 puntos en IFEval-Instruction respecto al modelo fuente y Q8_0 aún no ha sido cualificado en calidad. Por tanto, debe evaluarse con cuidado antes de usarlo en producción.
+La relevancia de esta publicación radica en que ofrece los pesos en formato GGUF listos para llama.cpp y runtimes compatibles, además de preservar el checkpoint original en BF16 bajo el directorio `original/`. La licencia es la NVIDIA Nemotron Open Model License, que impone condiciones específicas para uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (no detallada en la informacion proporcionada; modelo base NVIDIA Nemotron-3 Nano) |
-| Parametros totales | 3.973.556.832 (~4B), incluye embeddings y modalidades del modelo fuente |
-| Parametros activos | no disponible (no se confirma que sea un modelo MoE) |
+| Arquitectura | no disponible (modelo base NVIDIA Nemotron 3 Nano; detalles de arquitectura no incluidos en la información proporcionada) |
+| Parámetros totales | 3.973.556.832 (incluye embeddings y modalidades de origen) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M y Q8_0 (origen BF16) |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantización | Q4_K_M (exportación oficial de NVIDIA), Q8_0 (conversión Wekala desde BF16), BF16 original (referencia GGUF de solo texto) |
+| Idiomas soportados | no disponible |
 | Licencia | nvidia-nemotron-open-model-license |
-| Formato de pesos | GGUF (Q4_K_M, Q8_0); modelo base en BF16 |
+| Formato de pesos | GGUF (safetensors en el checkpoint original BF16) |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no detalla la arquitectura interna del modelo (tipo de transformer, atencion, posible hibridacion con SSM, etc.), por lo que este dato debe consultarse en la model card del modelo base de NVIDIA. Lo que si se especifica es que este repositorio **no realiza entrenamiento adicional**: Nile Academy actua como espejo oficial o conversion de formato explicitamente registrada a partir del BF16 publicado por NVIDIA. El modelo base se publico el 16 de marzo de 2026 y la revision fuente esta fijada en `dfaf35de3e30f1867dd8dbc38a7fc9fb52d3914f`.
+No se dispone en la información proporcionada de detalles sobre la arquitectura interna del modelo base (tipo de transformer, uso de atención lineal, mezcla de expertos u otras innovaciones). La model card de esta reproducción no documenta la composición del dataset de entrenamiento, el número de tokens utilizados ni las etapas de alineación (RLHF, DPO u otras). Lo único confirmado es que el checkpoint original fue publicado por NVIDIA el 16 de marzo de 2026 y que esta reproducción no añade entrenamiento alguno.
 
-El modelo dispone de dos modos de inferencia diferenciados en las evaluaciones del editor: *thinking* (razonamiento explicito) y *non-thinking*. Los benchmarks publicados separan ambos modos, lo que sugiere que el modelo incorpora un mecanismo de razonamiento configurable. No se dispone de informacion sobre la composicion del dataset de entrenamiento, el numero de tokens, ni sobre si se aplicaron tecnicas de RLHF, DPO u otras.
-
-En cuanto al proceso de cuantizacion, el repositorio documenta que Q4_K_M es una exportacion oficial del editor y Q8_0 es una conversion de Wekala desde BF16, con recibos de conversion y valores SHA-256 registrados en `model-metadata.json`. El modelo Q8_0 se describe como una opcion de mayor precision derivada de BF16, "aun no cualificada en calidad".
+La aportación técnica de esta ficha es la conversión de formato: se ofrece Q4_K_M como exportación oficial del publicador y Q8_0 como conversión realizada por Wekala desde el BF16 oficial, con receptor de conversión y hashes SHA-256 registrados en `model-metadata.json`. Según la model card, la cuantización Q4_K_M oficial reduce IFEval-Instruction del 88,0 % al 83,9 % (4,1 puntos), por lo que no cumple un margen de pérdida de 2 puntos. La cualificación amplia de calidad de cuantización por parte de Wekala figura como "not qualified".
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
-- Razonamiento en modo *thinking*: evaluado en AIME25 (78,5%), MATH500 (95,4%) y GPQA (53,2%).
-- Seguimiento de instrucciones: IFEval-Prompt 82,8% en modo non-thinking y 87,9% en modo thinking.
-- *Tool calling* / *function calling*: evaluado en BFCL-V3 con 61,1% en modo non-thinking.
-- Razonamiento matematico de competicion y resolucion de problemas multi-paso.
-- Modo dual thinking / non-thinking seleccionable segun la tarea.
-- Capacidades multilingues: no confirmadas en la informacion disponible (idiomas no disponibles).
-- Vision, audio u otras modalidades: no disponibles en la informacion proporcionada.
-- Compatibilidad con endpoints (`endpoints_compatible`) para integracion en servicios de inferencia.
+- Generación de texto conversacional multi-turno (pipeline `text-generation`, etiqueta `conversational`).
+- Razonamiento en dos modos: thinking y no-thinking, con resultados diferenciados en benchmarks (por ejemplo, IFEval-Prompt 87,9 % en thinking frente a 82,8 % en no-thinking).
+- Razonamiento matemático: evaluación en AIME25 (78,5 %) y MATH500 (95,4 %) en modo thinking.
+- Conocimiento científico y de propósito general: GPQA 53,2 % en modo thinking.
+- Tool calling / function calling: evaluado mediante BFCL-V3 con 61,1 % en modo no-thinking.
+- Seguimiento de instrucciones: IFEval-Prompt con 82,8 % (no-thinking) y 87,9 % (thinking).
+- Capacidades multilingües: no disponibles en la información proporcionada (la model card menciona tareas multilingües/árabe como pendientes de evaluación, sin resultados publicados).
+- Capacidades de agente multi-paso: no documentadas explícitamente; el soporte de tool calling es el indicio disponible.
 
 ## Casos de uso
 
-- **Atencion al cliente automatizada**: el modelo puede gestionar conversaciones multi-turno con instrucciones de sistema gracias a su soporte de IFEval y su etiqueta conversacional; su tamano de ~4B permite desplegarlo en infraestructura modesta. La longitud de contexto debe confirmarse antes de fijar el diseno.
-- **Asistentes con *tool calling* en produccion**: con un 61,1% en BFCL-V3 (modo non-thinking), es adecuado para agentes que invocan APIs y funciones, siempre que la aplicacion consumidora valide y autorice cada llamada propuesta.
-- **Razonamiento matematico asistido**: los resultados en MATH500 (95,4%) y AIME25 (78,5%) en modo thinking lo hacen util para tutoria, verificacion de calculos y generacion de explicaciones paso a paso.
-- **Generacion de codigo y scripting en pipelines de CI/CD**: puede integrarse como paso de generacion o revision de fragmentos, con la salvedad de que no se han publicado resultados de HumanEval ni de benchmarks de codigo en la informacion disponible.
-- **Despliegue en local o en el borde**: los ficheros Q4_K_M (2,837 GB) y Q8_0 (4,234 GB) permiten ejecucion en CPU y en GPUs de consumo mediante llama.cpp u Ollama, util para prototipado y entornos sin GPU dedicada.
-- **Procesamiento por lotes de texto a bajo coste**: al ser un modelo de ~4B cuantizado, se puede usar para clasificacion, resumen o extraccion sobre grandes volumenes de texto donde un modelo mayor resultaria prohibitivo.
-- **Evaluacion comparativa de cuantizaciones**: el repositorio incluye dos variantes con tamanos distintos, lo que permite medir el impacto de Q4_K_M frente a Q8_0 en tareas concretas antes de fijar una configuracion.
+- Asistente conversacional en local: el modelo puede gestionar diálogos multi-turno en un equipo de sobremesa con GPU de consumo, usando la cuantización Q4_K_M (2,837 GB) para minimizar el uso de VRAM y memoria.
+- Razonamiento matemático asistido: con el modo thinking activado, sus resultados en MATH500 (95,4 %) y AIME25 (78,5 %) lo hacen adecuado para tutoría de problemas y verificación de cálculos paso a paso.
+- Automatización de tool calling en aplicaciones: el 61,1 % en BFCL-V3 permite integrarlo como planificador de llamadas a funciones en flujos donde las herramientas se validan y admiten por la aplicación consumidora, dado que las llamadas son propuestas sujetas a permisos.
+- Generación de texto y resumen en pipelines de CI/CD documental: al ser un GGUF compatible con llama.cpp, puede desplegarse en contenedores sin dependencias de CUDA pesadas para tareas de redacción y transformación de texto.
+- Evaluación y prototipado de investigación: la disponibilidad de Q8_0 y BF16 original permite comparar el impacto de la cuantización en tareas de instrucción, conocimiento y matemáticas con una referencia de mayor precisión.
+- Despliegue en entornos con VRAM limitada: la versión Q4_K_M cabe en GPUs de consumo de 8 GB o menos en cuanto a pesos, aunque la model card advierte que el ajuste sostenido en 8 GB de VRAM requiere perfiles medidos propios (el tamaño de pesos excluye estado de contexto, buffers y margen del driver).
+- Seguimiento de instrucciones en aplicaciones de productividad: con IFEval-Prompt cercano al 88 % en modo thinking, es utilizable para tareas de formato estricto y extracción estructurada, siempre con validación posterior.
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados son **del modelo fuente segun el editor (NVIDIA)**, no mediciones de Wekala sobre los ficheros cuantizados. Los arneses, la precision, los ajustes de razonamiento y las versiones de tarea difieren, por lo que no deben tratarse como una clasificacion normalizada entre modelos.
+Resultados reportados por el publicador original (NVIDIA), no mediciones de Wekala sobre estos archivos cuantizados. Los arneses, la precisión y los ajustes de razonamiento difieren, por lo que no deben tratarse como una clasificación normalizada entre modelos.
 
-| Benchmark | Puntuacion (%) | Modo / ajustes |
+| Benchmark | Puntuación (%) | Modo / ajustes |
 |---|---:|---|
-| BFCL-V3 | 61,1 | non-thinking |
-| IFEval-Prompt | 82,8 | non-thinking |
+| BFCL-V3 | 61,1 | no-thinking |
+| IFEval-Prompt | 82,8 | no-thinking |
 | IFEval-Prompt | 87,9 | thinking |
 | AIME25 | 78,5 | thinking |
 | MATH500 | 95,4 | thinking |
 | GPQA | 53,2 | thinking |
 
-Dato adicional de cuantizacion: la exportacion oficial Q4_K_M reduce IFEval-Instruction del 88,0% al 83,9% (4,1 puntos), por lo que **no cumple un margen de perdida de 2 puntos**. No se han publicado resultados de benchmarks de los ficheros cuantizados de este repositorio.
+Adicionalmente, la model card indica que la cuantización Q4_K_M oficial reduce IFEval-Instruction del 88,0 % al 83,9 % (4,1 puntos).
 
 ## Requisitos de hardware
 
-- **Q4_K_M (2,837 GB de pesos)**: VRAM estimada de 4-5 GB incluyendo estado de contexto y buffers; cabe en GPUs de consumo de 6-8 GB (RTX 3060, RTX 4060, etc.). Cifras orientativas derivadas del tamano del fichero, no medidas.
-- **Q8_0 (4,234 GB de pesos)**: VRAM estimada de 5,5-7 GB; adecuado para RTX 4070/4080 o superiores. Cifras orientativas.
-- **BF16 del modelo base (~8 GB de pesos)**: requiere aproximadamente 10-12 GB de VRAM; recomendable RTX 4090, A100 o H100. Cifras orientativas.
-- **CPU**: ambos ficheros GGUF son ejecutables en CPU; el modelo BF16 y Q8 superaron una prueba de carga y comprobacion numerica en CPU sobre Windows (texto en bruto).
-- **GPU de referencia**: no se han publicado perfiles medidos de encaje sostenido en GPU; el repositorio indica que el ajuste sostenido en GPU y el funcionamiento en movil/navegador quedan pendientes de calificacion.
-- **Opciones de despliegue**: llama.cpp y Ollama para GGUF; vLLM y TGI requeririan los pesos en BF16, no los ficheros GGUF.
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada para inferencia (solo pesos): Q4_K_M 2,837 GB; Q8_0 4,234 GB; BF16 de referencia 7,957 GB. El tamaño de pesos excluye estado de contexto, buffers de trabajo y margen del driver.
+- GPU recomendadas: no disponibles de forma específica en la información proporcionada. Por tamaño de pesos, las cuantizaciones Q4_K_M y Q8_0 son compatibles con GPUs de consumo; el BF16 requiere GPUs con al menos 8 GB de VRAM solo para pesos.
+- ¿Cabe en GPU de consumo? Sí en cuanto a pesos para Q4_K_M y Q8_0. La model card advierte que el funcionamiento sostenido en 8 GB de VRAM requiere perfiles medidos propios y que la cualificación en móvil/navegador sigue pendiente.
+- Opciones de despliegue: llama.cpp (el archivo Q8_0 se generó con la build `4413a19`), runtimes compatibles con GGUF y backends CPU y CUDA sobre el mismo archivo de pesos. No se mencionan vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput: no disponibles. La model card indica que las pruebas de fidelidad de chat, herramientas y plantilla, así como el ajuste sostenido en GPU y la cualificación móvil/navegador, siguen pendientes.
 
 ## Comparativa con modelos similares
 
-La informacion proporcionada no incluye datos de modelos de terceros comparables, por lo que no es posible establecer una comparativa externa. Se presenta la comparacion interna entre las variantes disponibles del mismo modelo:
-
-| Variante | Cuantizacion | Tamano (GB) | Origen | Calificacion de calidad |
-|---|---|---:|---|---|
-| NVIDIA-Nemotron3-Nano-4B-Q4_K_M.gguf | Q4_K_M | 2,837 | Exportacion oficial del editor | Perdida de 4,1 pts en IFEval-Instruction; no cumple margen de 2 pts |
-| NVIDIA-Nemotron-3-Nano-4B-Q8_0-llamacpp-4413a19.gguf | Q8_0 | 4,234 | Conversion de Wekala desde BF16 | No cualificada en calidad |
-| Modelo base NVIDIA Nemotron-3-Nano-4B-BF16 | BF16 | ~8 (estimado) | NVIDIA | Referencia de los benchmarks publicados |
+No se dispone en la información proporcionada de datos de modelos comparables (parámetros, contexto, rendimiento, licencia y disponibilidad de alternativas). Por tanto, la comparativa se indica como no disponible.
 
 ## Limitaciones y advertencias
 
-- **Cuantizacion no cualificada**: la calificacion amplia de calidad de cuantizacion de Wekala figura como "not qualified"; no se hace ninguna afirmacion general de "sin perdida significativa de calidad".
-- **Perdida medible en Q4_K_M**: 4,1 puntos en IFEval-Instruction, por encima del margen de 2 puntos considerado aceptable.
-- **Benchmarks no representativos de los ficheros**: los resultados publicados corresponden al modelo fuente y no a las variantes cuantizadas de este repositorio.
-- **Alucinacion**: el propio repositorio advierte de que el modelo puede producir salidas incorrectas o inseguras.
-- **Tool calls como propuestas**: las llamadas a herramientas son propuestas sujetas a los permisos de la aplicacion consumidora y a la admision del controlador.
-- **Idiomas no documentados**: no se especifican los idiomas soportados, lo que impide garantizar un rendimiento multilingue.
-- **Longitud de contexto desconocida**: no se indica la ventana de contexto, dato critico para disenar conversaciones multi-turno.
-- **Fidelidad de plantilla y chat pendiente**: la fidelidad de chat, herramientas y plantilla, el encaje sostenido en GPU y la calificacion en movil/navegador siguen pendientes.
-- **Licencia**: se rige por la NVIDIA Nemotron Open Model License; las condiciones exactas de uso comercial no se detallan en la informacion proporcionada y deben consultarse en el enlace oficial. El repositorio no concede derechos sobre el SDK de Wekala.
-- **Repositorio espejo**: 0 descargas y 0 likes en el momento de la consulta; se trata de un artefacto derivado, no de una publicacion original de NVIDIA.
-- **Separacion de artefactos**: los modelos y el repositorio se distribuyen por separado del SDK de Wekala.
+- La cualificación amplia de calidad de cuantización por parte de Wekala figura como "not qualified"; no se formula ninguna afirmación general de "sin pérdida significativa de calidad".
+- Q8_0 es una opción de mayor precisión derivada de BF16, pero aún no cualificada en calidad.
+- Q4_K_M oficial pierde 4,1 puntos en IFEval-Instruction (de 88,0 % a 83,9 %), por lo que no cumple un margen de pérdida de 2 puntos.
+- Los benchmarks publicados son del modelo fuente según el publicador y no mediciones de Wekala sobre los archivos cuantizados; no deben usarse como ranking normalizado entre modelos.
+- Solo BF16 y Q8 superaron una prueba de carga y cribado numérico de texto sin formato en CPU Windows; la fidelidad de chat, herramientas y plantilla, el ajuste sostenido en GPU y la cualificación móvil/navegador están pendientes.
+- El tamaño de pesos no equivale al uso total de RAM/VRAM: hay que sumar estado de contexto, buffers y margen del driver.
+- Las llamadas a herramientas son propuestas sujetas a los permisos y a la admisión del controlador de la aplicación consumidora.
+- El modelo puede producir salidas incorrectas o inseguras.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no cuantificado en la información disponible; aplican las precauciones habituales en producción.
+- Idiomas soportados y limitaciones de contexto: no disponibles.
+- Licencia: NVIDIA Nemotron Open Model License; el uso comercial está sujeto a las condiciones de dicha licencia. Esta reproducción no concede derechos sobre el SDK de Wekala.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nile-academy/nemotron-3-nano-4b-gguf
-- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16
-- Model card fuente (revision fijada): https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16/blob/dfaf35de3e30f1867dd8dbc38a7fc9fb52d3914f/README.md
+- Repositorio en Hugging Face: https://huggingface.co/nile-academy/nemotron-3-nano-4b-gguf
+- Modelo base original: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16
+- Model card exacta del modelo fuente: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16/blob/dfaf35de3e30f1867dd8dbc38a7fc9fb52d3914f/README.md
+- Checkpoint original BF16 preservado: https://huggingface.co/nile-academy/nemotron-3-nano-4b-gguf/tree/main/original/dfaf35de3e30f1867dd8dbc38a7fc9fb52d3914f
 - Licencia NVIDIA Nemotron Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-nemotron-open-model-license/

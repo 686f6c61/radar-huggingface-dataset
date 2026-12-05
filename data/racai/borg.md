@@ -2,47 +2,50 @@
 
 ## Resumen
 
-Borg Cube es un repositorio publicado por RACAI (Research Institute for Artificial Intelligence, Rumania) bajo el identificador `racai/borg`. No se trata de un modelo monolítico con pesos publicados, sino de una configuración de pipeline y código de ejecución que descarga componentes en tiempo de ejecución desde repositorios separados. El repositorio ocupa 0.0 GB, no registra descargas ni interacciones, y no declara licencia, idiomas ni pipeline estándar de Hugging Face.
+Borg Cube es el punto de entrada en Hugging Face del framework BORG (Bidirectional Open Retrieval Gateway) para procesamiento de lenguaje natural, desarrollado por el grupo de investigación RACAI (Research Institute for Artificial Intelligence, Academia Rumana). No se trata de un modelo generativo al uso, sino de un pipeline de transformers que orquesta un conjunto de adaptadores LoRA sobre un modelo base y expone tareas de NLP mediante la API `pipeline` de Hugging Face con `trust_remote_code=True`.
 
-El autor describe el artefacto como una "pipeline configuration and runtime code" que no incluye los pesos de sus componentes. Cada componente debe publicarse en un repositorio cuyo nombre se obtiene añadiendo un sufijo `-<component>` al ID de este repositorio (por ejemplo, `racai-ai/mixed-tokenizer`). El pipeline descarga esos componentes en tiempo de ejecución y permite seleccionar variantes mediante el argumento `adapter_variant`, que añade un sufijo adicional al nombre del repositorio (por ejemplo, `racai/borg-tokenizer-combined`).
+El repositorio tiene un tamano de 0.0 GB, lo que sugiere que los pesos reales se descargan en tiempo de ejecucion o residen en componentes externos referenciados por el codigo personalizado del pipeline. La model card es extremadamente escueta y se limita a indicar dependencias (`adapters`, `torch`, `protobuf`, `sentencepiece>=0.1.99`) y un ejemplo minimo de uso. No se publican especificaciones de arquitectura, parametros, contexto ni datos de entrenamiento.
 
-La relevancia de esta ficha es limitada por la escasez de información pública: no hay datos sobre arquitectura, tamaño, contexto, datos de entrenamiento, benchmarks ni licencia. El interés técnico se concentra en el patrón de diseño (pipeline modular con descarga dinámica de componentes y carga de código personalizado vía `trust_remote_code`), que exige revisión de seguridad antes de su uso en producción.
+Su relevancia actual es limitada pero concreta: ofrece una via de integracion rapida en el ecosistema Hugging Face para el stack BORG NLP, orientado a tareas de procesamiento linguistico en rumano y otras lenguas, con la particularidad de usar adaptadores conmutables en lugar de un unico modelo monolitico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (pipeline basado en adaptadores LoRA sobre modelo base no especificado) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (el proyecto BORG se asocia historicamente al rumano) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio no contiene pesos; los componentes se descargan en tiempo de ejecución) |
+| Formato de pesos | no disponible (repo de 0.0 GB; probablemente descarga diferida de adaptadores) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo subyacente (transformer, MoE, SSM o híbrida), el número de parámetros, la composición del corpus de entrenamiento, el número de tokens procesados ni las técnicas de alineación empleadas (RLHF, DPO u otras). El repositorio no incluye pesos y la model card se limita a describir el mecanismo de orquestación del pipeline.
+La informacion disponible no detalla la arquitectura interna. Por la model card y las dependencias declaradas, se trata de un pipeline personalizado (`custom_code`) que utiliza la libreria `adapters` para cargar adaptadores tipo LoRA sobre un transformer base, mas `sentencepiece` para tokenizacion y `protobuf` para la serializacion de estructuras internas. El modelo base concreto, el numero de parametros, la composicion del dataset y si hubo etapas de RLHF o DPO no se indican en la informacion proporcionada.
 
-El aspecto técnico documentado es el patrón de composición: un pipeline de Transformers que resuelve sus componentes (tokenizador, codificadores, adaptadores) mediante descarga desde repositorios derivados del ID base, con selección de variantes a través de `adapter_variant`. El código personalizado se carga mediante `trust_remote_code=True`, lo que implica ejecución de código Python del autor en el entorno del usuario. No se documentan innovaciones de decodificación, atención lineal ni optimizaciones de inferencia.
+El diseno por adaptadores es la innovacion tecnica destacable: permite conmutar comportamientos especializados (posiblemente por tarea o por idioma) sin duplicar el modelo completo. No se documentan tecnicas como decodificacion especulativa, atencion lineal ni modos de razonamiento extendido.
 
 ## Capacidades
 
-- No se documentan capacidades específicas de generación de texto, razonamiento, código, matemáticas o visión.
-- No se indica soporte de tool calling ni function calling.
-- No se indica soporte de agentes ni razonamiento multi-paso.
-- No se especifican capacidades multilingües ni idiomas cubiertos.
-- El único comportamiento documentado es la ejecución de un pipeline de Transformers con resolución dinámica de componentes y carga de código remoto.
+- Procesamiento de lenguaje natural mediante un pipeline unificado invocable con `transformers.pipeline`.
+- Capacidad de ejecutar tareas especializadas a traves de adaptadores conmutables (la model card no enumera cuales).
+- Integracion con el ecosistema Hugging Face mediante codigo remoto (`trust_remote_code=True`).
+- Disponibilidad como paquete PIP independiente (`borg-nlp`) y como repositorio en GitHub.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Vision, audio o modo thinking: no disponibles.
 
 ## Casos de uso
 
-- Evaluación de pipelines modulares: el repositorio sirve como referencia para estudiar cómo estructurar un pipeline de Transformers que descarga componentes desde repositorios derivados, útil para equipos que diseñan arquitecturas de modelos compuestos.
-- Auditoría de seguridad de código remoto: permite practicar la revisión de código cargado con `trust_remote_code=True` antes de habilitarlo, un requisito habitual en entornos corporativos.
-- Pruebas de integración de tokenizadores alternativos: el ejemplo de `adapter_variant='combined'` sugiere la existencia de variantes de tokenizador (`racai/borg-tokenizer-combined`) que pueden probarse de forma aislada.
-- Investigación en reproducibilidad: al separar configuración y pesos, el repositorio facilita versionar la lógica del pipeline independientemente de los artefactos de modelo.
-- Docencia sobre ecosistema Hugging Face: útil como ejemplo de convenciones de nombrado de repositorios y resolución de dependencias en tiempo de ejecución.
-- Prototipado interno condicionado: solo viable si los repositorios de componentes referenciados existen y son accesibles; en caso contrario, el pipeline no puede ejecutarse.
+- Procesamiento linguistico del rumano: el framework BORG esta vinculado historicamente al procesamiento del rumano en RACAI; el pipeline permitiria aplicar tareas de analisis linguistico a textos en esa lengua desde Python con una sola llamada.
+- Integracion rapida en prototipos: al exponerse como `pipeline` de Hugging Face, un desarrollador puede incorporar el stack BORG en un notebook o script en pocas lineas, sin gestionar manualmente la carga de adaptadores.
+- Investigacion en adaptadores: util para estudiar el intercambio de adaptadores LoRA sobre un modelo base comun, comparando comportamientos por tarea con un unico checkpoint de referencia.
+- Evaluacion comparativa de frameworks NLP: sirve como linea base para contrastar el rendimiento del stack BORG frente a pipelines mas establecidos en tareas linguisticas concretas.
+- Despliegue en entornos con recursos limitados: si los adaptadores se cargan de forma diferida, el consumo de memoria en disco puede ser menor que el de un modelo monolitico equivalente, aunque esto no esta confirmado en la informacion disponible.
+- Automatizacion de preprocesado de corpus: uso del pipeline como etapa de anotacion linguistica dentro de un flujo de preparacion de datos para entrenamiento de otros modelos.
 
 ## Benchmarks y rendimiento
 
@@ -50,28 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al desconocerse el tamaño de los componentes descargados.
+- VRAM estimada para inferencia: no disponible (depende del modelo base no especificado).
 - GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no determinable sin conocer el tamaño del modelo.
-- Opciones de despliegue: el autor documenta exclusivamente el uso mediante `transformers.pipeline` con `trust_remote_code=True`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Compatibilidad con GPU de consumo: no determinable con los datos proporcionados.
+- Opciones de despliegue: `transformers` con `pipeline` y `trust_remote_code=True`; requiere `adapters`, `torch`, `protobuf` y `sentencepiece>=0.1.99`. Compatibilidad con vLLM, llama.cpp, Ollama o TGI no esta documentada y es improbable sin pesos en formato estandar.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen alternativas directamente comparables porque no se especifican arquitectura, tamaño ni tarea del modelo subyacente, y el repositorio no contiene pesos.
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| racai/borg | no disponible | no disponible | no disponible | Pipeline NLP con adaptadores LoRA |
+| spaCy (modelos `ro_core_news_*`) | no disponible | no aplica | MIT | Pipeline NLP clasico para rumano |
+| Stanza (modelos RACAI/UD) | no disponible | no aplica | Apache 2.0 | Analisis linguistico basado en UD |
+| Transformers pipeline estandar | depende del modelo | depende del modelo | depende del modelo | Tareas NLP genericas |
+
+La comparacion cuantitativa no es posible: no se publican parametros, contexto ni resultados de benchmarks para `racai/borg`. Frente a spaCy o Stanza, la diferencia principal es el uso de adaptadores sobre un transformer en lugar de arquitecturas especificas por tarea, y la dependencia de codigo remoto para su ejecucion.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: sin acceso a los repositorios de componentes, el pipeline no es ejecutable.
-- No se declara licencia, lo que impide determinar si el uso comercial está permitido.
-- No se declaran idiomas soportados ni pipeline estándar, lo que dificulta la integración con herramientas que dependen de metadatos de Hugging Face.
-- El uso de `trust_remote_code=True` ejecuta código Python del autor en el entorno local; debe revisarse antes de habilitarlo, tal como advierte la propia model card.
-- Cero descargas y cero interacciones: no hay evidencia pública de validación por parte de la comunidad.
-- Riesgo de alucinación, sesgos y limitaciones de contexto: no evaluables sin información sobre el modelo subyacente.
-- La fecha de creación del repositorio (2026-11-23) y el tamaño de 0.0 GB sugieren un artefacto en fase muy temprana o incompleta.
+- La model card no documenta sesgos conocidos; al no especificarse el corpus de entrenamiento, no es posible evaluar sesgos linguisticos o culturales.
+- Riesgo de alucinacion: no evaluable sin conocer la tarea y el modelo base; al ser un pipeline de NLP, el riesgo depende de la tarea concreta.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo arbitrario del autor del repositorio; conviene auditar el codigo antes de usarlo en produccion.
+- Licencia no declarada: no se puede asumir uso comercial permitido; es necesario contactar con el autor o consultar el repositorio de GitHub.
+- Idiomas soportados no declarados: no se garantiza cobertura fuera del rumano.
+- Repositorio de 0.0 GB: los pesos no estan incluidos, por lo que la inferencia depende de descargas externas o de la disponibilidad del modelo base referenciado.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad frente a alternativas.
+- Actividad minima en Hugging Face (0 likes, 133 descargas) y actualizacion reciente sin documentacion ampliada; soporte comunitario limitado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/racai/borg
-- Repositorio de tokenizador de ejemplo citado en la model card: https://huggingface.co/racai/borg-tokenizer-combined (referencia textual; no verificado)
-- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información proporcionada.
+- Hugging Face: https://huggingface.co/racai/borg
+- Repositorio GitHub del framework: https://github.com/racai-ai/borg-nlp
+- Paquete PIP: `borg-nlp` (disponible en PyPI)

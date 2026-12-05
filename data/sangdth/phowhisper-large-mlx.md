@@ -2,91 +2,84 @@
 
 ## Resumen
 
-PhoWhisper-large (MLX) es una conversión del modelo de reconocimiento automático del habla (ASR) PhoWhisper-large de VinAI al formato MLX, pensado para ejecutarse en Apple Silicon mediante la librería `mlx-whisper`. El modelo original adapta la arquitectura Whisper de OpenAI al vietnamita mediante fine-tuning sobre un corpus de 844 horas de audio con acentos diversos, y este repositorio empaqueta los pesos en `float16` sin modificar los valores originales, solo el contenedor y el nombre del fichero (`weights.safetensors`) que espera `mlx-whisper`.
+PhoWhisper-large (MLX) es una conversión del modelo de reconocimiento automático de voz PhoWhisper-large, desarrollado originalmente por VinAI Research, al formato MLX para su ejecución nativa en Apple Silicon mediante la librería `mlx-whisper`. El modelo base es una adaptación de Whisper large de OpenAI al vietnamita, y esta versión mantiene los pesos sin modificar, almacenados en float16.
 
-Se trata, por tanto, de un artefacto de distribución más que de un modelo nuevo: no hay reentrenamiento ni cuantización efectiva de precisión (los pesos siguen en FP16), sino una conversión de formato para aprovechar la GPU unificada de los chips M1/M2/M3/M4 de Apple. Su relevancia actual es práctica: permite transcribir audio en vietnamita en portátiles y equipos de sobremesa de Apple sin depender de CUDA ni de servicios en la nube.
+El modelo resuelve la transcripción de audio a texto en vietnamita, un idioma con menos cobertura en los sistemas ASR multilingües genéricos. Al estar empaquetado en MLX, permite ejecutar inferencia local en equipos Mac con chip de la serie M, sin necesidad de GPU dedicada ni de servicios en la nube.
 
-El modelo resuelve un problema acotado (transcripción de voz en vietnamita) y hereda todas las capacidades y limitaciones de Whisper-large-v3, incluida su ventana de contexto de audio de 30 segundos por segmento y su licencia BSD 3-Clause. El repositorio tiene 3,1 GB y, en el momento de la consulta, cero descargas y cero likes, lo que indica que es una conversión personal de escasa difusión.
+La relevancia de esta ficha es acotada: se trata de una conversión de formato, no de un modelo nuevo. El trabajo técnico consiste en aplicar el script `convert.py` de `ml-explore/mlx-examples` sobre el checkpoint original de VinAI y renombrar el fichero de pesos para que `mlx-whisper` lo cargue correctamente. Todo el mérito del modelo subyacente corresponde a VinAI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3), conversión a MLX |
-| Parametros totales | no disponible (Whisper large-v3 ronda los 1.550 M, dato no confirmado en la información proporcionada) |
+| Arquitectura | Transformer encoder-decoder (Whisper large) |
+| Parametros totales | no disponible (repo de 3,1 GB en float16) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (Whisper procesa ventanas de audio de 30 s por segmento; dato no explicitado en la ficha) |
-| Tipos de cuantizacion | pesos en float16; no se ofrecen variantes cuantizadas en el repo |
+| Longitud de contexto | no disponible (ventana de audio de Whisper, no especificada en la informacion) |
+| Tipos de cuantizacion | float16 (unico formato publicado en este repo) |
 | Idiomas soportados | vietnamita (vi) |
-| Licencia | BSD 3-Clause (Copyright 2024, VinAI) |
-| Formato de pesos | `weights.safetensors` (MLX, float16); tamaño del repo 3,1 GB |
+| Licencia | BSD 3-Clause, Copyright (c) 2024 VinAI |
+| Formato de pesos | safetensors (renombrado a `weights.safetensors` para mlx-whisper) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Whisper large-v3 de OpenAI: un transformer encoder-decoder con atención estándar, entrenado originalmente para ASR multilingüe y traducción de voz. VinAI hizo fine-tuning sobre PhoWhisper-large partiendo de ese checkpoint, con un dataset de 844 horas de audio en vietnamita que cubre distintos acentos regionales, según la información pública del modelo original. El objetivo declarado es transcripción de voz a texto, no traducción ni generación de texto libre.
+La arquitectura corresponde al modelo Whisper large de OpenAI, un transformer encoder-decoder diseñado para reconocimiento automático de voz. El encoder procesa espectrogramas mel del audio de entrada y el decoder genera la transcripción de forma autorregresiva. Esta conversión no altera la arquitectura ni los pesos: únicamente transforma el checkpoint de PyTorch al formato MLX, manteniendo precisión float16.
 
-Esta conversión MLX no altera ni el entrenamiento ni los pesos: usa `convert.py` del repositorio `ml-explore/mlx-examples` (commit `796f5b5`) sobre `vinai/PhoWhisper-large` (commit `b9136a4`) y renombra el fichero resultante a `weights.safetensors`. No hay RLHF, DPO ni decodificación especulativa documentada en la información disponible; las innovaciones técnicas del modelo original (tokenizador multilingüe, timestamps a nivel de palabra, detección de idioma) se heredan tal cual.
+No se dispone en la información proporcionada de detalles sobre el dataset de entrenamiento original de PhoWhisper, el número de tokens o el proceso de ajuste (fine-tuning) desde Whisper large. El modelo card de esta conversión remite a la página oficial de PhoWhisper y al paper de ICLR 2024 Tiny Papers para esos datos. La innovación técnica de este repositorio es exclusivamente la conversión a MLX para Apple Silicon.
 
 ## Capacidades
 
-- Transcripción de voz a texto en vietnamita con marcas de tiempo por segmento.
-- Detección automática de idioma (heredada de Whisper), aunque el modelo está especializado en `vi`.
-- Manejo de audio con ruido moderado y distintos acentos regionales vietnamitas, según el corpus de entrenamiento del modelo original.
-- Procesamiento por ventanas de 30 segundos, con concatenación de segmentos para audios largos.
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo puramente ASR.
-- No tiene modo "thinking", visión ni audio generation.
-- Capacidades multilingües limitadas al vietnamita en la práctica; otros idiomas de Whisper pueden degradarse por el fine-tuning.
+- Reconocimiento automático de voz (ASR) en vietnamita, con salida de texto plano.
+- Transcripción de ficheros de audio mediante `mlx_whisper.transcribe`, con parámetro de idioma (`language="vi"`).
+- Ejecución local en Apple Silicon mediante la librería `mlx-whisper`.
+- No se documentan en la información disponible capacidades de traducción, diarización de hablantes, tool calling, agentes ni multilingüismo más allá del vietnamita.
+- No se documentan modos especiales (thinking, visión, audio adicional) distintos del propio pipeline ASR.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas en vietnamita: el modelo puede procesar grabaciones largas segmento a segmento y devolver texto con timestamps, adecuado para equipos que trabajan con contrapartes vietnamitas en Mac.
-- Subtitulado de vídeo para creadores de contenido: integrado en un pipeline local con `mlx-whisper`, genera subtítulos en vietnamita sin subir audio a servicios externos, lo que reduce riesgos de privacidad.
-- Atención al cliente y análisis de llamadas: transcripción de grabaciones de call center en vietnamita para alimentar sistemas de QA o búsqueda, aprovechando la cobertura de acentos del corpus original.
-- Investigación lingüística y sociolingüística: corpus de audio etiquetado para estudiar variación dialectal, con la ventaja de ejecutarse en portátiles Apple sin GPU dedicada.
-- Accesibilidad: generación de transcripciones para personas con discapacidad auditiva en contenido audiovisual vietnamita, desplegable en local.
-- Prototipado en Apple Silicon: desarrolladores que quieren evaluar PhoWhisper sin configurar CUDA ni entornos PyTorch, usando `mlx-whisper` y el chip unificado del Mac.
+- Transcripción de reuniones y entrevistas en vietnamita en equipos Mac: el modelo permite procesar audio localmente con `mlx-whisper`, sin enviar datos a servicios externos, adecuado para entornos con requisitos de privacidad.
+- Subtitulado de vídeo en vietnamita: se puede integrar en un pipeline que extraiga el audio, llame a `mlx_whisper.transcribe` y genere ficheros de subtítulos para publicar contenido en vietnamita.
+- Investigación lingüística sobre vietnamita: útil para crear corpus transcritos a partir de grabaciones, aprovechando que el modelo está ajustado específicamente a ese idioma.
+- Prototipado rápido en macOS: al ejecutarse sobre MLX, permite validar flujos ASR en un portátil Apple Silicon sin configurar CUDA ni GPUs dedicadas.
+- Atención al cliente con voz en vietnamita: transcripción de llamadas grabadas para análisis de calidad o búsqueda posterior sobre el texto generado.
+- Archivado y accesibilidad de contenido audiovisual: generación de transcripciones de material en vietnamita para hacerlo accesible o indexable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye WER, MMLU, HumanEval ni métricas comparativas; solo remite a la página de PhoWhisper de VinAI para detalles del modelo original.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada estimada: el repo pesa 3,1 GB en float16; para inferencia con `mlx-whisper` conviene reservar al menos 4-6 GB de memoria unificada, dependiendo del tamaño del audio y del batch.
-- GPU recomendadas: chips Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra). No está pensado para CUDA; para NVIDIA habría que usar el repo original `vinai/PhoWhisper-large` con PyTorch.
-- Cabe en consumer hardware: sí, en cualquier Mac con Apple Silicon y al menos 8 GB de RAM unificada; en modelos base de 8 GB puede ir justo si se procesan audios largos.
-- Opciones de despliegue: `mlx-whisper` (librería oficial para este formato); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no cargan este formato MLX.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 3,1 GB en float16, por lo que se requiere memoria unificada suficiente para cargar los pesos y procesar el audio.
+- GPU recomendadas: no aplica en el sentido tradicional; el modelo está pensado para Apple Silicon (chips de la serie M) mediante MLX.
+- Cabe en consumer GPU: no está orientado a GPUs NVIDIA; su destino es hardware Apple con memoria unificada.
+- Opciones de despliegue: `mlx-whisper` (librería indicada en la model card). No se documentan vLLM, llama.cpp, Ollama ni TGI para este repositorio.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto audio | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| sangdth/phowhisper-large-mlx | no disponible (Whisper large-v3) | ventanas de 30 s | vi | BSD 3-Clause | MLX float16 |
-| vinai/PhoWhisper-large | no disponible (Whisper large-v3) | ventanas de 30 s | vi | BSD 3-Clause | PyTorch/safetensors |
-| openai/whisper-large-v3 | ~1.550 M (dato público de Whisper) | ventanas de 30 s | multilingüe | MIT (según OpenAI) | PyTorch/safetensors |
-| VinAI PhoWhisper-medium/small | no disponible | ventanas de 30 s | vi | BSD 3-Clause | PyTorch/safetensors |
+| sangdth/phowhisper-large-mlx | no disponible (repo 3,1 GB fp16) | no disponible | vietnamita | BSD 3-Clause | MLX safetensors |
+| vinai/PhoWhisper-large | no disponible en la informacion | no disponible | vietnamita | BSD 3-Clause | PyTorch (checkpoint original) |
+| Whisper large (OpenAI) | no disponible en la informacion | no disponible | multilingue | no disponible en la informacion | PyTorch, entre otros |
 
-La comparación relevante es contra el repo original de VinAI (mismos pesos, distinto runtime) y contra Whisper-large-v3 (misma arquitectura, más idiomas pero peor rendimiento esperado en vietnamita por falta de fine-tuning específico). Las variantes medium y small de PhoWhisper ofrecen menor huella de memoria a costa de precisión, aunque no se dispone de cifras comparativas en la información proporcionada.
+La comparación se limita a lo que consta en la información proporcionada; no se dispone de datos de rendimiento para contrastar.
 
 ## Limitaciones y advertencias
 
-- Es una conversión de formato, no un modelo nuevo: cualquier sesgo o error del PhoWhisper-large original se hereda íntegramente.
-- Riesgo de alucinación en audio con ruido, silencios largos o música; Whisper es propenso a generar texto plausible sin correspondencia con el audio.
-- Limitado al vietnamita en la práctica; el fine-tuning degrada el rendimiento en otros idiomas respecto a Whisper-large-v3.
-- Ventana de 30 segundos por segmento: audios largos requieren segmentación y pueden perder coherencia en los cortes.
-- Licencia BSD 3-Clause: permite uso comercial con atribución a VinAI y conservación del aviso de copyright; conviene revisar el texto completo en `LICENSE`.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en producción ni de validación comunitaria de esta conversión concreta.
-- Solo funciona en Apple Silicon con `mlx-whisper`; no es portable a CUDA, ROCm ni CPU sin reconversión.
-- No hay garantías de mantenimiento ni de actualización por parte del autor.
+- Modelo especializado exclusivamente en vietnamita; no debe esperarse un rendimiento adecuado en otros idiomas.
+- Al ser una conversión de pesos, hereda cualquier sesgo o limitación del PhoWhisper-large original, que no se detalla en esta información.
+- Riesgo de alucinación y errores de transcripción inherentes a los sistemas ASR, especialmente con audio ruidoso o acentos no representados en el entrenamiento.
+- La licencia BSD 3-Clause permite uso comercial, pero conviene revisar el texto completo de la licencia y las condiciones del modelo base de VinAI.
+- El repositorio está pensado para `mlx-whisper` en Apple Silicon; no es directamente utilizable en otros entornos sin conversión adicional.
+- El nombre del repositorio referenciado en el ejemplo de código (`sangdth/phowhisper-large-mlx-16bit`) difiere del ID del repositorio (`sangdth/phowhisper-large-mlx`), lo que puede provocar confusión al cargar el modelo.
+- No se documentan garantías de mantenimiento ni actualizaciones por parte del autor de la conversión.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/sangdth/phowhisper-large-mlx
 - Modelo base: https://huggingface.co/vinai/PhoWhisper-large
-- Página oficial de PhoWhisper (VinAI): https://github.com/VinAIResearch/PhoWhisper
-- Librería `mlx-whisper`: https://pypi.org/project/mlx-whisper/
-- Script de conversión: https://github.com/ml-explore/mlx-examples/tree/main/whisper
-- Ficha en aimodels.fyi: https://www.aimodels.fyi/models/huggingFace/phowhisper-large-vinai
-- Ficha en AxForge: https://axforge.ai/models/phowhisper-large/
-- Paper PhoWhisper (ICLR 2024 Tiny Papers): citado en la model card, sin URL directa en la información disponible.
+- Página oficial de PhoWhisper: https://github.com/VinAIResearch/PhoWhisper
+- Librería mlx-whisper: https://pypi.org/project/mlx-whisper/
+- Script de conversión (mlx-examples): https://github.com/ml-explore/mlx-examples/tree/main/whisper

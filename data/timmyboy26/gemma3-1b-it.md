@@ -2,48 +2,52 @@
 
 ## Resumen
 
-Gemma3-1B-IT es la variante de instrucciones del modelo Gemma 3 de 1B parametros desarrollado por Google DeepMind. Este repositorio concreto (`timmyboy26/Gemma3-1B-IT`) es una copia sin modificaciones de ficheros seleccionados del repositorio `litert-community/Gemma3-1B-IT` (revision `a9bd85643f05cdb1e5cd5af7ba4e74b0e8210ca0`), publicada por el usuario timmyboy26 para su uso en la aplicacion LLM Hub. No se trata por tanto de un fine-tuning ni de una variante entrenada por el autor del repositorio, sino de un espejo (mirror) de los pesos originales.
+Gemma3-1B-IT es la variante de instrucciones del modelo Gemma 3 de 1.000 millones de parametros, desarrollado originalmente por Google DeepMind y publicado en la coleccion `litert-community` de Hugging Face. El repositorio analizado, `timmyboy26/Gemma3-1B-IT`, no es un modelo nuevo ni un fine-tuning: es una copia sin modificar de ficheros seleccionados del repositorio oficial, alojada para la aplicacion LLM Hub. Los pesos se distribuyen en formato LiteRT-LM (`.litertlm`) con cuantizacion INT4 y ventana de contexto de 4096 tokens, ademas de ficheros `.task` en formato MediaPipe LLM Inference.
 
-El modelo base pertenece a la familia Gemma 3, la tercera generacion de modelos abiertos de Google, disenada para ejecutarse en hardware modesto, incluyendo dispositivos de borde y GPUs de consumo. Con 1B parametros, esta variante esta orientada a tareas de generacion de texto, comprension de instrucciones y despliegue con recursos limitados. El repositorio ocupa 3,7 GB, lo que sugiere pesos en precision alta (probablemente bfloat16 o similar) y posiblemente ficheros adicionales del ecosistema LiteRT.
+El modelo resuelve el caso de uso de inferencia en dispositivo (on-device): al estar cuantizado a INT4 y empaquetado en LiteRT-LM, esta pensado para ejecutarse en moviles, portatiles y dispositivos edge sin GPU dedicada. Su relevancia radica en que permite desplegar un modelo de instrucciones multimodal ligero con licencia Gemma en entornos con recursos muy limitados, aunque a costa de una ventana de contexto corta y de un formato de pesos poco convencional fuera del ecosistema Google.
 
-La relevancia de esta ficha radica en documentar un espejo comunitario de un modelo oficial: el valor tecnico proviene del Gemma 3 1B-IT original, mientras que este repositorio aporta unicamente disponibilidad alternativa. No se dispone de informacion adicional sobre el proceso de entrenamiento, benchmarks o idiomas especificos en la informacion proporcionada.
+La ficha describe las caracteristicas de la familia Gemma 3 1B-IT tal como se reflejan en este repositorio; los detalles no presentes en la informacion proporcionada se marcan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia Gemma 3, transformer decoder-only segun la familia; no confirmado en la informacion) |
-| Parametros totales | 1B (segun el nombre del modelo) |
-| Parametros activos | no aplica (no es MoE segun la informacion) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Gemma (Gemma Terms of Use) |
-| Formato de pesos | no disponible (repo de 3,7 GB; presumiblemente safetensors, no confirmado) |
+| Arquitectura | Transformer decoder-only (familia Gemma 3); detalles de atencion no disponibles en la informacion proporcionada |
+| Parametros totales | 1.000 millones (1B, segun el nombre del modelo) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 4096 tokens (segun el nombre del fichero `ekv4096`) |
+| Tipos de cuantizacion | INT4 (fichero `.litertlm`); ficheros `.task` en formato MediaPipe |
+| Idiomas soportados | no disponible en la informacion proporcionada |
+| Licencia | Gemma Terms of Use (licencia `gemma`) |
+| Formato de pesos | LiteRT-LM (`.litertlm`) y MediaPipe LLM Inference (`.task`); no se ofrecen safetensors ni GGUF en este repositorio |
+| Tamano del repositorio | 14,2 GB |
+| Libreria | litert-lm |
+| Modelo base | litert-community/Gemma3-1B-IT (revision `a9bd85643f05cdb1e5cd5af7ba4e74b0e8210ca0`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna en la documentacion proporcionada. El modelo pertenece a la familia Gemma 3 de Google DeepMind, y esta variante concreta es la version de instrucciones (IT) de 1B parametros. El repositorio es una copia sin modificaciones de ficheros seleccionados del repositorio `litert-community/Gemma3-1B-IT`, por lo que el entrenamiento, los datos utilizados y cualquier proceso de alineacion (RLHF, DPO u otros) corresponden al modelo original de Google, no a este repositorio.
+El repositorio no contiene informacion sobre la arquitectura interna ni sobre el proceso de entrenamiento. Por el nombre y la procedencia (`litert-community/Gemma3-1B-IT`) se trata de la familia Gemma 3 de Google DeepMind en su variante de 1B parametros ajustada para instrucciones. No se dispone en la informacion proporcionada de datos sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
-El autor del repositorio no aporta informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni innovaciones tecnicas especificas. El prefijo `litert-community` en el modelo base sugiere que los ficheros originales estan orientados al ecosistema LiteRT (anteriormente TensorFlow Lite) de Google para inferencia en dispositivos, aunque no se confirma en la informacion disponible.
+El aspecto tecnico destacable de este repositorio concreto es el empaquetado: los pesos se distribuyen en formato LiteRT-LM con cuantizacion INT4 y contexto de 4096 tokens, y en formato MediaPipe LLM Inference (`.task`), ambos orientados a ejecucion en dispositivo mediante el runtime LiteRT de Google. No se incluyen pesos en safetensors ni GGUF, lo que limita su uso a los runtimes compatibles con estos formatos.
 
 ## Capacidades
 
-- Generacion de texto y seguimiento de instrucciones (variante IT).
-- Razonamiento basico y respuesta a preguntas, segun las capacidades tipicas de la familia Gemma 3 (no detalladas en la informacion).
-- Capacidades multilingues: no confirmadas en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generacion de texto e instrucciones conversacionales (variante IT, instruction-tuned).
+- Razonamiento basico y respuesta a preguntas en un modelo de 1B parametros.
+- Capacidades multimodales: la familia Gemma 3 incluye entrada de imagen, aunque la informacion proporcionada no confirma que este repositorio conserve esa capacidad en el formato LiteRT-LM.
+- Soporte de tool calling / function calling: no confirmado en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado; el contexto de 4096 tokens limita cadenas largas.
+- Capacidades multilingues: no disponible.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Prototipado rapido en local: el tamano de 1B parametros permite ejecutar el modelo en GPUs de consumo y en CPU, adecuado para experimentar con generacion de texto sin infraestructura dedicada.
-- Aplicaciones de borde y dispositivos con recursos limitados: el origen LiteRT del modelo base sugiere compatibilidad con flujos de despliegue en movil o embebido, aunque no se confirma en la informacion.
-- Generacion de texto asistida en herramientas de escritorio: el repositorio se publica explicitamente para la aplicacion LLM Hub, por lo que su uso previsto es la integracion en dicha app.
-- Tareas de clasificacion y extraccion de texto simple: con 1B parametros y contexto limitado (no confirmado), es adecuado para tareas acotadas de procesamiento de lenguaje natural.
-- Base para fine-tuning ligero: al ser un modelo pequeno y con licencia Gemma, puede servir como punto de partida para ajustes especificos, siempre respetando los terminos de uso.
-- Educacion e investigacion: util para estudiar el comportamiento de modelos pequenos alineados con instrucciones en entornos con presupuesto de computo reducido.
+- Inferencia on-device en moviles y tablets: el fichero INT4 `.litertlm` con contexto de 4096 tokens esta pensado para ejecutarse mediante LiteRT-LM en dispositivos Android y edge, sin necesidad de GPU dedicada.
+- Asistentes embebidos en aplicaciones de escritorio: la aplicacion LLM Hub usa estos ficheros para ofrecer un asistente local; el modelo puede gestionar conversaciones cortas de instrucciones sin conexion.
+- Clasificacion y extraccion de texto en local: para tareas de etiquetado, resumen corto o extraccion de campos en documentos de menos de 4k tokens, el modelo puede ejecutarse en CPU con latencia aceptable.
+- Prototipado rapido de pipelines de instrucciones: util para validar prompts y flujos antes de migrar a modelos mayores, dado su bajo coste de ejecucion.
+- Educacion y demos de IA local: permite mostrar inferencia de un LLM en hardware de consumo sin depender de la nube.
+- Filtrado y preprocesado de texto en pipelines: tareas de normalizacion, reformateo o generacion de respuestas plantilla donde no se requiere alta precision.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +55,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 1B parametros, una estimacion orientativa en bfloat16 seria de aproximadamente 2-3 GB, y en cuantizacion de 4 bits alrededor de 0,7-1 GB, aunque estos valores no estan confirmados en la informacion.
-- GPU recomendadas: no disponible. Por tamano, cabria esperar compatibilidad con GPUs de consumo como RTX 3060, RTX 4060 o superiores, pero no se confirma.
-- Cabe en GPU de consumo: probablemente si, dado el tamano de 1B parametros, aunque no se confirma en la informacion.
-- Opciones de despliegue: no disponible. El origen LiteRT sugiere soporte para LiteRT/TFLite, pero no se detalla.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: al estar cuantizado a INT4, el peso de los parametros ronda los 0,5-0,7 GB; el consumo real depende del runtime LiteRT-LM y del contexto (4096 tokens).
+- GPU recomendadas: no se especifican en la informacion proporcionada; el formato LiteRT-LM esta orientado a aceleracion en dispositivo (CPU, GPU integrada, NPU) mas que a GPUs de datacenter.
+- Cabe en GPU de consumo: si, en cualquier GPU con al menos 2 GB de memoria libre, aunque el runtime objetivo es movil/edge.
+- Opciones de despliegue: LiteRT-LM y MediaPipe LLM Inference (los formatos incluidos). No se ofrecen pesos GGUF ni safetensors, por lo que vLLM, llama.cpp, Ollama o TGI no son directamente aplicables sin conversion.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Gemma3-1B-IT (este repo) | 1B | no disponible | Gemma | Hugging Face (espejo comunitario) |
-| Gemma3-1B-IT (litert-community) | 1B | no disponible | Gemma | Hugging Face (original) |
-| Otros modelos ~1B de la familia Gemma | no disponible | no disponible | Gemma | no disponible |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Gemma3-1B-IT (este repo) | 1B | 4096 | LiteRT-LM, MediaPipe | Gemma Terms of Use | Hugging Face (copia de litert-community) |
+| Gemma 3 1B-IT (original Google) | 1B | no disponible | safetensors, GGUF (segun distribucion oficial) | Gemma Terms of Use | Hugging Face / Google |
+| Llama 3.2 1B Instruct | 1B | 128k (segun model card oficial) | safetensors, GGUF | Llama Community License | Hugging Face / Meta |
+| Qwen2.5 1.5B Instruct | 1,5B | 32k (segun model card oficial) | safetensors, GGUF | Apache 2.0 | Hugging Face / Alibaba |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+Nota: los datos de los modelos comparativos provienen de sus model cards publicas; no se dispone de benchmarks comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Este repositorio es una copia sin modificaciones de otro repositorio; no aporta mejoras ni cambios respecto al original.
-- El autor del repositorio no es el desarrollador del modelo; cualquier problema de calidad o comportamiento proviene del modelo base de Google.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de este tamano; no cuantificado en la informacion.
-- Sesgos conocidos: no documentados en la informacion proporcionada.
-- Limitaciones de contexto e idioma: no disponibles.
-- Restricciones de licencia: el uso esta sujeto a los Gemma Terms of Use y a la Gemma Prohibited Use Policy; es necesario revisar ambas antes de cualquier uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un espejo reciente sin validacion comunitaria.
-- No se confirma el formato exacto de los pesos ni la integridad de la copia respecto al repositorio original.
+- Es una copia sin modificar de ficheros de `litert-community/Gemma3-1B-IT`; no aporta mejoras ni fine-tuning propio.
+- Contexto limitado a 4096 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Formato de pesos restringido a LiteRT-LM y MediaPipe: no es compatible con vLLM, llama.cpp, Ollama o TGI sin conversion.
+- Con 1B parametros, la tasa de alucinacion en tareas de conocimiento factual es elevada y la precision en matematicas y razonamiento complejo es limitada.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni evaluaciones de seguridad en este repositorio.
+- Uso comercial sujeto a los Gemma Terms of Use y a la Gemma Prohibited Use Policy; es necesario revisar ambas antes de desplegar en produccion.
+- El repositorio ocupa 14,2 GB por incluir multiples ficheros (`.litertlm` y `.task`); conviene descargar solo el fichero necesario.
+- Fecha de creacion y actualizacion del repositorio (2026) posteriores a la publicacion original de Gemma 3; verificar la revision del modelo base antes de usarlo en produccion.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/timmyboy26/Gemma3-1B-IT
-- Repositorio original (modelo base): https://huggingface.co/litert-community/Gemma3-1B-IT
-- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
-- Politica de uso prohibido de Gemma: https://ai.google.dev/gemma/prohibited_use_policy
+- Modelo base: https://huggingface.co/litert-community/Gemma3-1B-IT
+- Aplicacion LLM Hub: https://github.com/timmyy123/LLM-Hub
+- Gemma Terms of Use: https://ai.google.dev/gemma/terms
+- Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy

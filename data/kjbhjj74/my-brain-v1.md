@@ -2,49 +2,51 @@
 
 ## Resumen
 
-`kjbhjj74/my-brain-v1` es un ajuste fino (finetune) de tipo conversacional y multimodal publicado en Hugging Face por el usuario kjbhjj74. El modelo parte de `unsloth/gemma-4-E2B-it-unsloth-bnb-4bit`, es decir, una variante de la familia Gemma 4 en su version instruct E2B, cuantizada previamente en 4 bits por Unsloth. El pipeline declarado es `image-text-to-text`, por lo que el modelo esta pensado para tareas que combinan imagen y texto, aunque la model card no documenta ninguna capacidad o comportamiento especifico mas alla del ajuste.
+my-brain-v1 es un ajuste fino (fine-tuning) del modelo base unsloth/gemma-4-E2B-it-unsloth-bnb-4bit, publicado por el usuario kjbhjj74 en Hugging Face. Se distribuye principalmente en formato GGUF para su uso con llama.cpp y Ollama, e incorpora tambien pesos en safetensors. El repositorio declara la pipeline image-text-to-text, lo que sugiere capacidad multimodal, aunque la model card no aporta detalles sobre el entrenamiento ni sobre las capacidades reales adquiridas.
 
-La relevancia del modelo es limitada: se trata de una publicacion de autor individual, sin descargas ni interacciones en el momento de la consulta, con un repositorio de 0.0 GB y sin model card tecnica. No se documentan datos de entrenamiento, hiperparametros, conjunto de datos de ajuste ni evaluaciones. La licencia declarada es Apache 2.0, heredada del modelo base, lo que en principio permite uso comercial, pero la ausencia de documentacion hace recomendable tratar el modelo con cautela en entornos de produccion.
+El modelo cuenta con aproximadamente 1.235 millones de parametros (1,2 B) y una licencia Apache 2.0. El autor indica que el ajuste y la conversion a GGUF se realizaron con Unsloth, y que se ajusto el comportamiento del token BOS para garantizar la compatibilidad con GGUF. La model card es muy escasa: no documenta el dataset de entrenamiento, el numero de tokens, el proceso de alineacion ni resultados de evaluacion.
 
-La informacion disponible no permite confirmar el tamano exacto de parametros, la longitud de contexto ni los idiomas efectivamente soportados mas alla del ingles declarado en los metadatos. Todo lo que sigue se basa exclusivamente en los metadatos de Hugging Face y en la model card del autor; los campos no cubiertos se marcan como "no disponible".
+La relevancia de esta ficha es limitada y fundamentalmente practica: sirve como ejemplo de publicacion de un ajuste fino pequeno en formato GGUF listo para desplegar en local, pero la falta de documentacion y la inconsistencia entre el nombre del archivo GGUF incluido y el modelo base declarado obligan a tratar el modelo con cautela en entornos de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Gemma 4; detalles no disponibles |
-| Parametros totales | no disponible (la nomenclatura E2B del modelo base sugiere una variante eficiente de Gemma 4, sin cifra confirmada) |
+| Arquitectura | Transformer (derivada de gemma-4-E2B; detalles no disponibles) |
+| Parametros totales | 1.235.814.400 (1,2 B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | modelo base cuantizado en 4 bits (bnb-4bit); cuantizaciones propias del finetune no disponibles |
-| Idiomas soportados | en (ingles) segun metadatos |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (repositorio de 0.0 GB; no se confirma safetensors ni GGUF) |
+| Tipos de cuantizacion | GGUF Q4_K_M (unico archivo documentado) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un finetune del checkpoint `unsloth/gemma-4-E2B-it-unsloth-bnb-4bit`, que pertenece a la familia Gemma 4 en su variante instruct E2B y que Unsloth distribuye cuantizada en 4 bits. La model card indica que el entrenamiento se realizo con Unsloth y la libreria TRL de Hugging Face, con una velocidad declarada de 2x respecto a un entrenamiento convencional. No se especifican la arquitectura interna exacta (atencion, capas, dimensiones), el numero de tokens de entrenamiento, la composicion del dataset de ajuste ni si se aplicaron tecnicas de alineacion adicionales como RLHF o DPO.
+El modelo se presenta como un ajuste fino del checkpoint unsloth/gemma-4-E2B-it-unsloth-bnb-4bit, es decir, una variante del Gemma 4 E2B instructiva ya cuantizada en 4 bits por Unsloth. La arquitectura subyacente es un transformer, aunque la model card no especifica ni el numero de capas, ni la dimension oculta, ni el mecanismo de atencion, ni si incorpora componentes de mezcla de expertos. El numero total de parametros (1,2 B) es el unico dato estructural confirmado a partir de los safetensors.
 
-No hay informacion sobre innovaciones tecnicas propias del finetune, decodificacion especulativa, atencion lineal ni estrategias de entrenamiento mas alla de la mencion a Unsloth y TRL. El pipeline `image-text-to-text` sugiere que el modelo conserva la torre de vision del modelo base, pero no se documenta el preprocesador de imagen, la resolucion de entrada ni el numero de tokens visuales.
+No hay informacion sobre el dataset de entrenamiento, el numero de tokens utilizados, la composicion de los datos, ni sobre si se aplicaron tecnicas de RLHF, DPO o SFT supervisado. El unico detalle tecnico documentado es que el ajuste y la conversion a GGUF se hicieron con Unsloth, y que se modifico el comportamiento del token BOS para que el modelo funcione correctamente en llama.cpp. La model card menciona un archivo GGUF llamado Llama-3.2-1B-Instruct.Q4_K_M.gguf, lo que resulta incoherente con el modelo base declarado (gemma-4-E2B) y sugiere un posible error de empaquetado o de nomenclatura.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada del modelo instruct base.
-- Procesamiento de entradas imagen-texto segun el pipeline declarado `image-text-to-text`.
-- Compatibilidad con `text-generation-inference` y `transformers`, segun los tags del repositorio.
-- Soporte de tool calling / function calling: no disponible (no documentado).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingues: solo ingles declarado; otros idiomas no disponibles.
-- Modo thinking, vision avanzada o audio: no disponible.
+- Generacion de texto conversacional, segun la etiqueta conversational del repositorio.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), aunque no se detallan las capacidades de vision ni su calidad.
+- Compatibilidad con llama.cpp mediante llama-cli (texto) y llama-mtmd-cli (multimodal).
+- Compatibilidad con Ollama mediante un Modelfile incluido.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- Soporte de tool calling o function calling: no disponible.
+- Capacidades de agente o razonamiento multi-paso: no documentadas.
+- Capacidades multilingues: solo se declara ingles.
+- Modo de razonamiento explicito (etiquetas think), audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Prototipado de asistentes multimodales: el pipeline `image-text-to-text` permite experimentar con conversaciones que incluyen imagenes, usando `transformers` y TGI como via de despliegue directa.
-- Experimentacion academica con finetunes de Gemma 4: util para reproducir el flujo de entrenamiento con Unsloth y TRL sobre un checkpoint cuantizado en 4 bits, comparando el efecto del ajuste frente al modelo base.
-- Pruebas de concepto de descripcion de imagenes en ingles: el modelo puede recibir una imagen y generar texto descriptivo, aunque sin metricas publicadas que garanticen calidad.
-- Evaluacion interna de modelos pequenos en entornos con VRAM limitada: al derivar de un checkpoint bnb-4bit, es candidato para pruebas en GPU de gama media, siempre que se confirme el formato de pesos.
-- Base para nuevos finetunes comunitarios: al estar bajo Apache 2.0, puede servir como punto de partida para ajustes posteriores en ingles.
-- Analisis comparativo de finetunes no documentados: util como caso de estudio de publicaciones sin model card tecnica, para ilustrar la importancia de la trazabilidad en el ecosistema open source.
+- Prototipado local de asistentes conversacionales: al ser un modelo de 1,2 B en GGUF Q4_K_M, puede ejecutarse en portatiles sin GPU dedicada mediante llama.cpp u Ollama, lo que permite validar flujos conversacionales antes de escalar a modelos mayores.
+- Pruebas de integracion con llama.cpp: el repositorio incluye instrucciones para llama-cli y llama-mtmd-cli, por lo que sirve para verificar pipelines de inferencia y de carga de modelos GGUF en entornos de desarrollo.
+- Experimentacion multimodal ligera: la pipeline image-text-to-text permite probar entrada de imagenes junto con texto en un modelo pequeno, util para demos de bajo coste.
+- Despliegue en dispositivos con recursos limitados: con 1,2 B de parametros y cuantizacion Q4_K_M, el modelo puede caber en GPUs de gama de entrada o incluso en CPU, adecuado para entornos de borde (edge).
+- Educacion y aprendizaje: sirve como ejemplo practico de ajuste fino con Unsloth y conversion a GGUF para quienes quieran replicar el flujo de trabajo.
+- Evaluacion comparativa de ajustes finos pequenos: util para medir el impacto de un fine-tuning sobre un modelo base de 1,2 B en tareas conversacionales concretas.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +54,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; al derivar de un checkpoint cuantizado en 4 bits de la variante E2B de Gemma 4, es plausible que quepa en GPU de consumo, pero no se confirma el tamano real del finetune ni su formato de pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; depende del formato final de los pesos, que el repositorio no detalla (0.0 GB declarados).
-- Opciones de despliegue: `transformers` y `text-generation-inference` segun los tags; vLLM, llama.cpp u Ollama no estan documentados para este checkpoint.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: con 1,2 B de parametros en Q4_K_M, el peso ronda los 0,7-0,8 GB; con overhead de contexto, se estima un consumo de 1,5-2,5 GB de VRAM o RAM.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060); en A100 o H100 el modelo queda sobredimensionado y desaprovechado.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en CPU.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-mtmd-cli), Ollama (Modelfile incluido), y potencialmente vLLM o TGI mediante los pesos safetensors, aunque no se documenta su soporte.
+- Latencia y throughput estimados: no disponibles; al ser un modelo pequeno, se espera una latencia baja en GPU consumer, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| kjbhjj74/my-brain-v1 | no disponible | no disponible | apache-2.0 | Hugging Face, 0 descargas | Finetune sin documentacion tecnica |
-| unsloth/gemma-4-E2B-it-unsloth-bnb-4bit (modelo base) | variante E2B de Gemma 4 (cifra exacta no disponible) | no disponible | no disponible en la informacion | Hugging Face | Checkpoint cuantizado en 4 bits distribuido por Unsloth |
-| stealth-ai/my-brain-v1 | no disponible | no disponible | no disponible | Hugging Face | Publicacion con el mismo nombre, sin relacion confirmada |
-| kiodo/my-brain-v1 | no disponible | no disponible | no disponible | Hugging Face | Publicacion con el mismo nombre, sin relacion confirmada |
+| my-brain-v1 | 1,2 B | no disponible | Apache 2.0 | safetensors, GGUF | Hugging Face |
+| Llama 3.2 1B Instruct | 1,2 B | 128 K | Llama 3.2 Community | safetensors, GGUF | Hugging Face, Ollama |
+| Gemma 2 2B IT | 2,6 B | 8 K | Gemma Terms | safetensors, GGUF | Hugging Face, Ollama |
+| Qwen2.5 1.5B Instruct | 1,5 B | 32 K | Apache 2.0 | safetensors, GGUF | Hugging Face, Ollama |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+La comparativa es aproximada: no hay datos de rendimiento publicados para my-brain-v1, por lo que no puede establecerse una comparacion cuantitativa con las alternativas. En cuanto a licencia, Apache 2.0 es mas permisiva que las licencias de Llama y Gemma.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no se documentan dataset, hiperparametros, evaluaciones ni limitaciones, lo que impide validar el comportamiento del modelo.
-- Riesgo elevado de alucinacion y de comportamiento impredecible al no existir evaluaciones publicadas.
-- Sesgos conocidos: no disponibles; al derivar de Gemma 4, hereda los sesgos del modelo base, que no se detallan en la informacion proporcionada.
-- Limitacion idiomatica: solo se declara ingles; el rendimiento en castellano no esta verificado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Gemma 4 y del checkpoint de Unsloth, que pueden imponer terminos adicionales no reflejados en este repositorio.
-- Repositorio de 0.0 GB: no se confirma que los pesos esten realmente disponibles para descarga, lo que bloquea cualquier uso en produccion.
-- Sin descargas ni interacciones: no hay evidencia de uso comunitario ni de validacion externa.
-- Nombre generico ("my-brain-v1") compartido con otras publicaciones en Hugging Face, lo que dificulta la trazabilidad y puede generar confusion.
+- Documentacion muy escasa: no se detalla el dataset, el proceso de entrenamiento ni las evaluaciones, lo que impide valorar la calidad del ajuste.
+- Inconsistencia en el empaquetado: el archivo GGUF documentado se llama Llama-3.2-1B-Instruct.Q4_K_M.gguf, mientras que el modelo base declarado es gemma-4-E2B, lo que genera dudas sobre que pesos contiene realmente el repositorio.
+- Riesgo de alucinacion: no cuantificado; al ser un modelo pequeno, la tasa de alucinacion puede ser elevada en tareas de conocimiento factual.
+- Idiomas: solo se declara ingles, sin garantias de rendimiento en castellano u otros idiomas.
+- Contexto: no documentado, lo que impide planificar su uso en tareas que requieran ventanas largas.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base (gemma-4-E2B) puede estar sujeto a terminos adicionales de Google que el autor no menciona; conviene verificar la licencia del modelo base antes de un uso comercial.
+- Uso en produccion: no recomendado sin una evaluacion previa propia, dada la falta de benchmarks y la incoherencia del empaquetado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kjbhjj74/my-brain-v1
-- Modelo base: https://huggingface.co/unsloth/gemma-4-E2B-it-unsloth-bnb-4bit
+- Hugging Face: https://huggingface.co/kjbhjj74/my-brain-v1
 - Unsloth (repositorio): https://github.com/unslothai/unsloth
-- Publicacion con nombre similar (stealth-ai): https://huggingface.co/stealth-ai/my-brain-v1/blob/main/README.md
-- Publicacion con nombre similar (kiodo): https://huggingface.co/kiodo/my-brain-v1
+- Modelo base: https://huggingface.co/unsloth/gemma-4-E2B-it-unsloth-bnb-4bit

@@ -2,94 +2,114 @@
 
 ## Resumen
 
-zk0-smolvla-fl es un checkpoint de SmolVLA afinado mediante aprendizaje federado sobre un conjunto heterogeneo de doce datasets de robotica SO-100/SO-101 alojados en Hugging Face. Lo publica el usuario ivelin dentro del proyecto zk0, y parte del modelo base lerobot/smolvla_base de Hugging Face. SmolVLA es una politica vision-language-action (VLA) compacta pensada para control de manipuladores de bajo coste, y este checkpoint demuestra el uso del framework Flower para agregar entrenamiento distribuido entre contribuyentes sin centralizar los datos.
+zk0-smolvla-fl es un checkpoint de SmolVLA afinado mediante aprendizaje federado para control robótico de manipulación sobre brazos SO-100 y SO-101. Lo publica el desarrollador ivelin dentro del proyecto zk0, y parte del modelo base lerobot/smolvla_base, un modelo vision-language-action (VLA) de unos 450 millones de parámetros que combina un codificador visual, un modelo de lenguaje y un cabezal de acciones para generar comandos motores a partir de instrucciones en lenguaje natural e imágenes de cámara.
 
-El modelo resuelve el problema de consolidar conocimiento de multiples tareas de manipulacion (pick-and-place, clasificacion de utensilios, tareas condicionales) en un unico conjunto de pesos sin que los datasets salgan de las maquinas de sus propietarios. Con 450 millones de parametros, es lo bastante pequeno para inferencia en GPU de consumo, lo que lo hace atractivo para laboratorios con robots SO-100/SO-101 y hardware modesto.
+El interés de este checkpoint no está en una mejora de capacidades frente al modelo base, sino en el método: el entrenamiento se organizó como un proceso federado con el framework Flower y el algoritmo FedProx, agregando datos de múltiples propietarios de robots sin centralizar los datasets. El repositorio documenta de forma explícita la procedencia de cada cifra y las licencias de cada dataset, algo poco habitual en checkpoints de robótica.
 
-Es relevante ahora porque ejemplifica una via practica de entrenamiento colaborativo en robotica: pesos bajo Apache-2.0, datos retenidos por sus duenos y un pipeline reproducible con LeRobot. No obstante, el propio registro de entrenamiento muestra solo una ronda federada y metricas de cliente vacias, por lo que debe tratarse como una prueba de concepto mas que como un modelo de produccion.
+La información publicada corresponde a una ejecución muy temprana: una sola ronda de servidor, dos clientes registrados y dos épocas locales. Por tanto, debe interpretarse como una prueba de concepto del pipeline federado más que como un modelo listo para producción. El checkpoint se distribuye con licencia Apache-2.0 y solo declara soporte de inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-Language-Action (SmolVLA, basada en transformer; detalles internos no disponibles) |
+| Arquitectura | SmolVLA (vision-language-action), derivada de lerobot/smolvla_base |
 | Parametros totales | 450.046.176 |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/AWQ) |
-| Idiomas soportados | en (instrucciones en ingles) |
-| Licencia | Apache-2.0 (solo pesos; datasets con licencias propias) |
-| Formato de pesos | safetensors (model.safetensors) |
+| Idiomas soportados | en |
+| Licencia | Apache-2.0 (solo pesos; los datasets mantienen sus licencias) |
+| Formato de pesos | safetensors (libreria lerobot) |
+| Tamano del repositorio | 118,0 GB |
+| Modelo base | lerobot/smolvla_base |
+| Framework de entrenamiento | Flower, algoritmo FedProx |
+| Pipeline | robotics |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint parte de lerobot/smolvla_base, una politica VLA que combina un codificador visual, un modelo de lenguaje y un decodificador de acciones para generar comandos motores a partir de observaciones e instrucciones en lenguaje natural. La informacion disponible no detalla la composicion interna (capas, atencion, tokenizador de acciones), por lo que esos extremos quedan como no disponibles.
+El modelo hereda la arquitectura SmolVLA del checkpoint base: un VLA compacto que procesa observaciones visuales de una o varias cámaras junto con una instrucción textual y emite una secuencia de acciones para el brazo robótico. No se detallan en la información disponible la composición exacta del backbone lingüístico ni el número de tokens de preentrenamiento del modelo base.
 
-El entrenamiento se realizo con aprendizaje federado mediante el framework Flower: una ronda de servidor, dos epocas locales, mu proximal de 0.01, learning rate inicial de 1e-4, batch de 16, fraccion fit y evaluate de 1, evaluacion cada ronda con 4 batches y scheduler cosine warm restarts con decaimiento dinamico y LR/mu adaptativos. Se usaron doce datasets de entrenamiento (once listados en el README, uno de ellos ya desaparecido del Hub) y uno de evaluacion (Hupy440/Two_Cubes_and_Two_Buckets_v2). Las metricas finales reportan una perdida compuesta de evaluacion de 0,154, pero las metricas agregadas por cliente estan vacias y la participacion media es de 0,0 clientes por ronda, lo que sugiere que el registro de metricas federadas no se completo correctamente.
+El ajuste se realizó con aprendizaje federado usando Flower y FedProx, con un coeficiente proximal μ de 0,01, tasa de aprendizaje inicial de 0,0001, tamaño de lote de 16 y dos épocas locales. La ejecución registrada en metrics.json comprende una ronda de servidor (con métricas de cliente para la ronda 0) y dos clientes. La pérdida de evaluación compuesta fue de 0,1541 sobre 256 ejemplos del dataset Hupy440/Two_Cubes_and_Two_Buckets_v2; la pérdida media de entrenamiento por cliente fue de 4,4934 (desviación típica 3,6132) y la norma media del gradiente de 16,9345. La model card advierte que cifras publicadas en versiones anteriores (250 rondas, 4 clientes, pérdida final 0,495) no aparecen en ningún artefacto del repositorio y fueron retiradas.
+
+Los datos de entrenamiento provienen de doce datasets comunitarios de LeRobot con tareas de pick-and-place, clasificación de utensilios, manipulación de cubos y otras tareas de laboratorio. Once de ellos figuran como "VALIDATED CLEAN" en el registro del proyecto; uno (KeisukeSato1024/so101_pp_green_box) ya no está disponible en el Hub. No se documenta el número total de episodios ni de frames utilizados.
 
 ## Capacidades
 
-- Generacion de acciones de manipulacion robotica a partir de instrucciones en ingles y observaciones visuales, en el formato de politica LeRobot.
-- Ejecucion de tareas pick-and-place sobre objetos cotidianos (cubos, boligrafos, LEGO, peluches, tazas).
-- Tareas de clasificacion y colocacion en contenedores designados (utensilios en organizador, cubos por color en cubos).
-- Tareas condicionales simples, como elegir el recipiente segun el color del cubo.
-- Tareas secuenciales de grasping y deposito en un mismo episodio.
-- Integracion con el ecosistema LeRobot mediante `SmolVLAPolicy.from_pretrained` y los pre/post-procesadores estandar.
-- Soporte de tool calling, agentes multi-paso o modos de razonamiento explicito: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles segun la metadata.
+- Generación de acciones de manipulación robótica a partir de instrucciones en lenguaje natural e imágenes de cámara, en el formato de política SmolVLA de LeRobot.
+- Control de brazos SO-100 y SO-101 en tareas de pick-and-place, agarre y colocación en contenedores u organizadores.
+- Ejecución de instrucciones condicionales sencillas del tipo "si el cubo es rojo, ponlo en el cubo blanco", según el dataset de evaluación empleado.
+- Integración con el ecosistema LeRobot mediante `SmolVLAPolicy` y sus pre/post-procesadores estándar.
+- Participación en pipelines de aprendizaje federado con Flower (capacidad del proceso de entrenamiento, no del modelo en inferencia).
+- Soporte multilingüe: no disponible; solo se declara inglés.
+- Tool calling, modo thinking, visión general, audio o agentes multi-paso: no disponibles como capacidades documentadas de este checkpoint.
 
 ## Casos de uso
 
-- Manipulacion pick-and-place en laboratorio: cargar la politica con LeRobot y ejecutarla sobre un SO-100/SO-101 para mover cubos, boligrafos o LEGO entre posiciones; el modelo esta afinado especificamente en estas tareas y el tamano de 450 M permite iterar rapido en una sola GPU.
-- Clasificacion de objetos en contenedores: usar la tarea de utensilios del dataset de sebastiandavidlee para depositar cada pieza en su ranura; el checkpoint ha visto esa instruccion y puede servir de base para afinado posterior.
-- Tareas condicionales por atributo: emplear el dataset de evaluacion de dos cubos y dos cubos de colores para probar politicas que seleccionan recipiente segun el color observado.
-- Investigacion en aprendizaje federado: reutilizar el checkpoint como punto de partida para experimentos con Flower, comparando rondas y estrategias de agregacion sobre los mismos datasets publicos.
-- Prototipado de pipelines VLA: integrar la politica en un bucle de control con camaras y robot real para validar latencia y robustez antes de invertir en entrenamiento propio.
-- Benchmark de generalizacion entre dominios: evaluar como se comporta un modelo entrenado con datos de multiples contribuyentes en una tarea no vista, midiendo la degradacion respecto al modelo base.
-- Base para afinado con datos propios: partir de este checkpoint en lugar de smolvla_base cuando el dominio objetivo sea manipulacion de escritorio con SO-100/SO-101.
+- Investigación en aprendizaje federado para robótica: sirve como referencia reproducible de un ciclo FedProx con Flower sobre SmolVLA, útil para estudiar agregación de actualizaciones, pérdida proximal y heterogeneidad entre clientes.
+- Prototipado de políticas de manipulación en laboratorio: permite cargar el checkpoint con LeRobot y evaluar el comportamiento en un brazo SO-100/SO-101 real con las tareas de los datasets de entrenamiento.
+- Reproducción de experimentos académicos: el repositorio incluye metrics.json y un registro de procedencia que facilita auditar qué cifras corresponden a qué ejecución.
+- Docencia sobre VLA y privacidad de datos: ilustra cómo entrenar con datos que permanecen en las máquinas de sus propietarios, sin rehosting en el Hub.
+- Benchmark de infraestructura federada: con solo dos clientes y una ronda, es adecuado para medir latencia de comunicación, coste de agregación y estabilidad del entrenamiento antes de escalar.
+- Base para futuros ajustes federados: al partir de smolvla_base y estar en Apache-2.0, puede reutilizarse como punto de partida en rondas adicionales con más clientes y datasets.
+- Automatización de tareas de clasificación física sencilla (utensilios, cubos, piezas) en entornos controlados de laboratorio, siempre con supervisión humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato numerico es la perdida compuesta de evaluacion (0,15414857491850853) sobre el dataset Hupy440/Two_Cubes_and_Two_Buckets_v2, sin comparativa con otros modelos ni desglose por tarea.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las únicas métricas registradas son las de entrenamiento y evaluación del propio run federado:
+
+| Metrica | Valor |
+|---|---|
+| Pérdida de evaluación compuesta | 0,1541 (256 ejemplos, Hupy440/Two_Cubes_and_Two_Buckets_v2) |
+| Pérdida media de entrenamiento por cliente | 4,4934 (std 3,6132) |
+| Norma media del gradiente por cliente | 16,9345 |
+| Rondas de servidor registradas | 1 (métricas de cliente en ronda 0) |
+| Clientes registrados | 2 |
+| Épocas locales | 2 |
+| Coeficiente proximal μ | 0,01 |
+| Tasa de aprendizaje inicial | 0,0001 |
+| Tamaño de lote | 16 |
+
+No se dispone de tasas de éxito en tareas reales ni de comparación con el modelo base bajo el mismo protocolo de evaluación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp32, unos 1,8 GB solo para pesos; en bf16/fp16, unos 0,9 GB; con overhead de activaciones y vision, es razonable reservar 4-6 GB.
-- GPU recomendadas: RTX 3090, RTX 4090, L4, A10G, A100 o H100 para entrenamiento o evaluacion por lotes; cualquier GPU con 6-8 GB o mas deberia bastar para inferencia en fp16.
-- Cabe en GPU de consumo: si, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores; en GPUs de 8 GB puede requerir precision reducida o batch 1.
-- Opciones de despliegue: LeRobot con el extra `smolvla`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que ademas no aplican a una politica de acciones.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con 450 millones de parámetros, en fp32 los pesos ocupan aproximadamente 1,8 GB y en bf16/fp16 unos 0,9 GB; a ello hay que sumar el codificador visual, los buffers de preprocesado y las imágenes de entrada.
+- GPU recomendadas: no documentadas. Por tamaño, una GPU consumer con 8 GB o más debería alojar el modelo en precisión reducida; para entrenamiento federado local se recomienda al menos 16-24 GB (RTX 4090, A5000, A100).
+- Cabe en GPU consumer: previsiblemente sí, en tarjetas con 8 GB o más, aunque el dato no está confirmado por el autor.
+- Opciones de despliegue: LeRobot con el extra `smolvla` (`pip install 'lerobot[smolvla]'`) es la vía documentada; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no aplican directamente a un pipeline de robótica.
+- Latencia y throughput: no disponibles. El tamaño del repositorio (118 GB) sugiere que incluye artefactos de entrenamiento además de los pesos, por lo que la descarga completa no es necesaria para inferencia.
+- El control robótico en tiempo real impone requisitos adicionales de latencia por paso de control que no se cuantifican en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ivelin/zk0-smolvla-fl | 450 M | no disponible | VLA para SO-100/SO-101 | Apache-2.0 | Hugging Face, 39 descargas |
-| lerobot/smolvla_base | no disponible en la informacion | no disponible | VLA base | Apache-2.0 | Hugging Face (modelo base) |
-| Otras politicas VLA de robotica | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ivelin/zk0-smolvla-fl | 450 M | no disponible | Federado (Flower, FedProx) sobre smolvla_base | Apache-2.0 | Hugging Face, 137 descargas |
+| lerobot/smolvla_base | no disponible en la informacion | no disponible | Preentrenamiento centralizado | Apache-2.0 | Hugging Face (modelo base) |
+| Otros VLA de manipulación (p. ej. familias OpenVLA o pi0) | no disponible en la informacion | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita al modelo base porque la informacion proporcionada no incluye datos de alternativas como OpenVLA, pi0 o RT-2. Cualquier comparacion cuantitativa con ellas quedaria fuera de lo verificable.
+La comparación cuantitativa con alternativas no puede establecerse con los datos proporcionados: no hay benchmarks comunes ni métricas de éxito en tareas reales para este checkpoint.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento federado incompleto: una sola ronda de servidor y metricas de cliente vacias; el checkpoint no demuestra convergencia federada real.
-- Un dataset de entrenamiento (KeisukeSato1024/so101_pp_green_box) ya no esta disponible en el Hub y su licencia no pudo verificarse.
-- Otro dataset (olingoudey/so101_stationary_mug445) no declara licencia, lo que introduce incertidumbre legal sobre el uso comercial del checkpoint derivado.
-- Las licencias de los datasets son metadatos declarados por los uploaders y no han sido verificadas de forma independiente.
-- Solo soporta instrucciones en ingles; no hay evidencia de capacidades multilingues.
-- Riesgo de sobreajuste a los dominios concretos de los doce datasets: objetos, colores, camaras y configuraciones especificas de SO-100/SO-101.
-- Riesgo de alucinacion de acciones o de instrucciones fuera de distribucion en tareas no vistas; no hay evaluacion publica de robustez.
-- El repo ocupa 115 GB, muy superior al tamano de los pesos, lo que sugiere artefactos adicionales y complica la descarga y el versionado.
-- Uso comercial permitido por la licencia Apache-2.0 de los pesos, pero condicionado por la situacion legal de los datasets de entrenamiento.
-- No hay benchmarks publicos ni comparativas con otras politicas VLA en la informacion disponible.
+- Entrenamiento mínimo: una ronda de servidor y dos clientes no permiten esperar convergencia ni generalización; el modelo debe tratarse como prueba de concepto.
+- Alta varianza entre clientes: la desviación típica de la pérdida de entrenamiento (3,61) es del mismo orden que la media (4,49), lo que indica una heterogeneidad muy marcada entre los dos clientes registrados.
+- La pérdida de evaluación (0,1541) se calculó sobre un único dataset y 256 ejemplos, por lo que no es representativa del rendimiento general.
+- Riesgo de sobreajuste a las tareas concretas de los datasets de entrenamiento (pick-and-place de objetos específicos); no hay evidencia de generalización a objetos, cámaras o entornos nuevos.
+- Sesgos: no documentados. Los datasets comunitarios pueden contener sesgos de iluminación, disposición de mesa, tipo de robot y vocabulario de instrucciones que se trasladan al modelo.
+- Riesgo de alucinación en el sentido de generar secuencias de acción plausibles pero incorrectas o inseguras; requiere supervisión humana y límites de par/velocidad en el robot.
+- Idioma: solo se declara inglés; las instrucciones en castellano no están soportadas oficialmente.
+- Licencia: los pesos son Apache-2.0, pero los datasets de entrenamiento conservan sus propias licencias. Uno de ellos (olingoudey/so101_stationary_mug445) no declara licencia y otro (KeisukeSato1024/so101_pp_green_box) ya no está disponible, lo que complica la trazabilidad legal para uso comercial.
+- El aviso de la model card sobre cifras retiradas de versiones anteriores obliga a citar únicamente las métricas de metrics.json.
+- El tamaño del repositorio (118 GB) puede encarecer el almacenamiento y la descarga; conviene descargar solo los ficheros de pesos necesarios.
+- No hay garantías de soporte ni mantenimiento del proyecto más allá del repositorio zk0.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ivelin/zk0-smolvla-fl
 - Modelo base: https://huggingface.co/lerobot/smolvla_base
-- Repositorio del proyecto zk0: https://github.com/ivelin/zk0
-- Framework Flower: https://flower.ai/
+- Repositorio del proyecto: https://github.com/ivelin/zk0
+- Dataset de evaluación: https://huggingface.co/datasets/Hupy440/Two_Cubes_and_Two_Buckets_v2
+- Dataset de entrenamiento (ejemplo): https://huggingface.co/datasets/VoicAndrei/so100_cubes_three_cameras
+- Framework Flower: https://flower.ai
 - LeRobot: https://github.com/huggingface/lerobot
-- Dataset de evaluacion: https://huggingface.co/datasets/Hupy440/Two_Cubes_and_Two_Buckets_v2
-- Dataset de utensilios: https://huggingface.co/datasets/sebastiandavidlee/chopsticksTable2Organizer
-- Dataset de cubos con tres camaras: https://huggingface.co/datasets/VoicAndrei/so100_cubes_three_cameras

@@ -2,84 +2,87 @@
 
 ## Resumen
 
-`iwr-redmond/Qwen3.8-27B-Uncensored-Q4-GGUF` es una publicacion de pesos cuantizados en formato GGUF que, segun su model card, parte de una variante "Dynamic v3.1" del modelo Qwen3.8-27B en cuantizacion UD-Q4_K_XL generada con Unsloth, a la que se le ha aplicado el parche de "abliteracion" (eliminacion de rechazos) de huihui-ai. El autor del repositorio es `iwr-redmond`, no el equipo de Qwen, y la model card es extremadamente escueta: una sola frase que indica que el resultado no ha sido probado ("Currently untested").
+Qwen3.8-27B-Uncensored-Q4-GGUF es una publicación de pesos cuantizados en formato GGUF subida por el usuario iwr-redmond, que combina tres elementos: la cuantización dinámica UD-Q4_K_XL del modelo Qwen3.8-27B generada por Unsloth, el parche de "abliteración" (eliminación de rechazos) de Huihui, y un conjunto de artefactos auxiliares para decodificación especulativa (un modelo draft DFlash2 y un proyector multimodal mmproj). No se trata de un modelo entrenado desde cero, sino de un empaquetado derivado de un modelo base de la familia Qwen.
 
-El problema que pretende resolver es el de ofrecer una variante sin censura conversacional de un modelo de la familia Qwen3.8 en un formato listo para inferencia local (GGUF), de modo que pueda ejecutarse con llama.cpp, Ollama u otros motores compatibles sin necesidad de GPU de datacenter. La licencia declarada es Apache 2.0, lo que en principio permitiria uso comercial, aunque la cadena de derivaciones (Qwen original, cuantizacion de Unsloth, parche de huihui-ai, reempaquetado de iwr-redmond) hace recomendable verificar los terminos de cada eslabon.
+El nombre comercial "27B" no se corresponde con el recuento real de parámetros almacenados en safetensors que reporta el repositorio: 1.924.404.480 parámetros (aproximadamente 1,9 mil millones), un dato que entra en contradicción directa con la denominación del modelo y que conviene tratar con cautela. El tamaño total del repositorio es de 21,1 GB, coherente con un modelo de mayor entidad y con la presencia de múltiples artefactos (pesos cuantizados, draft y proyector).
 
-Hay una discrepancia importante entre el nombre del repositorio (que sugiere 27B) y el dato real de parametros en safetensors que proporciona la plataforma: 1.924.404.480 parametros (aproximadamente 1,9 mil millones). El tamano del repositorio es de 21,1 GB, coherente con un modelo de mayor tamano cuantizado a Q4 o con multiples ficheros. Esta ficha refleja ambos datos y advierte de la inconsistencia, ya que no es posible resolverla con la informacion disponible.
+La relevancia de esta ficha es doble: por un lado, documenta un caso típico de redistribución comunitaria de pesos cuantizados con modificación de comportamiento (eliminación de rechazos); por otro, sirve de advertencia sobre la trazabilidad y la fiabilidad de los metadatos en publicaciones de terceros, donde el nombre del modelo, el recuento de parámetros y la licencia pueden no coincidir con el contenido real del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card no la describe; por el nombre se infiere familia Qwen3.8, sin confirmar) |
-| Parametros totales | 1.924.404.480 segun safetensors de la plataforma; el nombre del repo indica 27B (discrepancia no resuelta) |
+| Arquitectura | Transformer (derivada de Qwen3.8-27B; detalles no disponibles) |
+| Parametros totales | 1.924.404.480 segun safetensors; el nombre indica 27B (discrepancia no resuelta) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4 (UD-Q4_K_XL, cuantizacion dinamica de Unsloth) |
+| Tipos de cuantizacion | Q4_K_XL (UD-Q4_K_XL, cuantizacion dinamica de Unsloth); draft en Q4_K_M; proyector multimodal en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (pesos principales, draft y mmproj) |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no incluye detalles de arquitectura, numero de tokens de entrenamiento, composicion del dataset ni si hubo etapas de RLHF o DPO. El modelo se presenta como una derivacion de "Qwen3.8-27B Dynamic v3.1" en cuantizacion UD-Q4_K_XL de Unsloth, con el parche de abliteracion de huihui-ai aplicado. La abliteracion es una tecnica de edicion de pesos que identifica y suprime direcciones en el espacio de activaciones asociadas a rechazos, de modo que el modelo deja de declinar peticiones; no es un reentrenamiento y no anade conocimiento nuevo.
+La informacion disponible no permite reconstruir la arquitectura interna del modelo base. Se trata de un derivado de Qwen3.8-27B, un transformer de la familia Qwen, pero la model card no detalla numero de capas, dimensiones ocultas, mecanismo de atencion ni si incorpora componentes tipo MoE. Tampoco se especifican los datos de entrenamiento, el volumen de tokens, la composicion del corpus ni si hubo fases de RLHF o DPO.
 
-La cuantizacion UD-Q4_K_XL es una variante dinamica de 4 bits que asigna distintos niveles de precision a distintas capas o tensores para preservar calidad en las partes sensibles. El parche se distribuye como un conjunto de diferencias aplicables sobre los pesos de Unsloth, segun la referencia incluida en la model card. No se documenta ninguna innovacion adicional (atencion lineal, decodificacion especulativa, mezcla de expertos) en la informacion disponible.
+Lo que si documenta la publicacion es el proceso de derivacion. Primero se aplica la cuantizacion dinamica UD-Q4_K_XL de Unsloth sobre los pesos originales, una tecnica que asigna precision de forma no uniforme segun la sensibilidad de cada tensor. Despues se aplica el parche de abliteracion de Huihui, que modifica los pesos para reducir la probabilidad de respuestas de rechazo. Finalmente se anaden dos artefactos para el backend Gufo de Lemonade: un modelo draft DFlash2 en Q4_K_M para decodificacion especulativa y un proyector multimodal mmproj en BF16, lo que sugiere capacidades de vision en el modelo base. El autor indica explicitamente que la combinacion esta "currently untested".
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat, segun la etiqueta `conversational` del repositorio.
-- Conversacion multi-turno (la model card no detalla limites de contexto).
-- Modo sin censura: el parche de abliteracion elimina los rechazos por politica de contenido, lo que cambia el comportamiento por defecto del modelo base.
-- Soporte de tool calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades multilingues: no disponible en la informacion.
-- Capacidades especiales (vision, audio, thinking mode): no disponible en la informacion.
+- Generacion de texto conversacional en un unico turno y multi-turno (tag "conversational" en el repositorio).
+- Razonamiento y respuesta a instrucciones heredados del modelo base Qwen3.8-27B, si bien no se documentan evaluaciones.
+- Capacidades multimodales potenciales: la inclusion de un proyector mmproj en BF16 apunta a soporte de entrada de imagenes, aunque no se detalla su alcance.
+- Decodificacion especulativa mediante el modelo draft DFlash2, orientada a reducir latencia en el backend Gufo.
+- Comportamiento sin rechazos (uncensored) por aplicacion del parche de abliteracion de Huihui.
+- Soporte de tool calling, agentes o modo thinking: no disponible en la informacion proporcionada.
+- Cobertura multilingue: no disponible.
 
 ## Casos de uso
 
-- Experimentacion en local con modelos sin filtros: el formato GGUF y la cuantizacion Q4 permiten cargar el modelo en equipos de consumo mediante llama.cpp u Ollama, lo que facilita probar variantes abliteradas sin infraestructura dedicada.
-- Investigacion sobre alineacion y abliteracion: comparar las respuestas de esta variante con las del Qwen3.8-27B original permite estudiar que comportamientos cambian al suprimir la direccion de rechazo y que capacidades se degradan.
-- Generacion creativa sin restricciones de contenido: escritura de ficcion, guiones o dialogos donde el modelo base tiende a rechazar temas sensibles; la variante sin censura evita esas interrupciones.
-- Evaluacion de robustez de filtros: usar el modelo como generador adversarial para probar clasificadores de contenido y sistemas de moderacion en pipelines propios.
-- Prototipado de asistentes conversacionales en entornos controlados: con licencia Apache 2.0 declarada, sirve para levantar demos internas de chat multi-turno sobre hardware modesto.
-- Analisis de calidad de cuantizaciones: comparar UD-Q4_K_XL con otras cuantizaciones del mismo modelo base para medir la perdida de calidad en tareas de generacion libre.
+- Experimentacion con decodificacion especulativa: el repositorio incluye un draft DFlash2 y un proyector mmproj empaquetados para el backend Gufo de Lemonade, de modo que sirve como banco de pruebas para medir la ganancia de throughput de la decodificacion especulativa frente a la generacion estandar.
+- Evaluacion de parches de abliteracion: util para investigadores que quieran medir el impacto del parche de Huihui sobre la tasa de rechazos, la calidad de las respuestas y la coherencia en dominios sensibles, siempre en entornos controlados.
+- Despliegue local en hardware de gama media: al estar en GGUF Q4, puede ejecutarse con llama.cpp u Ollama en equipos con GPU consumer, lo que facilita prototipos de asistentes conversacionales sin infraestructura dedicada.
+- Pruebas de pipelines multimodales: el proyector mmproj permite validar flujos de imagen mas texto en el backend Gufo, por ejemplo para descripcion de imagenes o respuesta a preguntas visuales.
+- Investigacion sobre sesgos y seguridad: al tratarse de un modelo sin rechazos, es un caso de estudio para analizar como la eliminacion de mecanismos de negativa afecta a la generacion de contenido danino y a la fiabilidad factual.
+- Comparacion de cuantizaciones: permite contrastar la calidad de UD-Q4_K_XL frente a otras cuantizaciones del mismo modelo base en tareas de generacion y razonamiento.
+- Integracion en entornos de desarrollo con Lemonade: el comando documentado en la model card facilita incorporar el modelo a un stack local de asistentes con backend Gufo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el modelo no ha sido probado ("Currently untested").
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 21,1 GB de repositorio en Q4, la inferencia completa requiere del orden de 20-24 GB de VRAM o memoria unificada, dependiendo del numero real de parametros y de la ventana de contexto configurada.
-- GPU recomendadas: RTX 4090 (24 GB) o superior para carga completa en GPU; A100 40/80 GB y H100 para despliegues con contexto largo o mayor throughput.
-- GPU de consumo: cabe en tarjetas de 24 GB (RTX 3090, RTX 4090) si el modelo real ronda los 27B en Q4; en configuraciones de 16 GB seria necesario descargar capas a CPU o usar cuantizaciones menores.
-- Opciones de despliegue: llama.cpp, Ollama y otros motores compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa para este caso.
-- Latencia y throughput: no disponible en la informacion.
+- VRAM estimada: el repositorio ocupa 21,1 GB, pero ese total incluye pesos principales, draft y proyector. Para inferencia solo con los pesos Q4_K_XL, una estimacion razonable se situa en el rango de 16 a 20 GB, aunque no se dispone de una cifra oficial.
+- GPU recomendadas: no disponible. Por volumen de pesos, encajaria en GPUs con 24 GB o mas (RTX 3090, RTX 4090, A10G, L4) y en soluciones de datacenter (A100, H100) con margen amplio.
+- GPU consumer: previsiblemente si en RTX 4090 (24 GB) y modelos con 24 GB o mas; en GPUs de 16 GB requeriria offloading parcial a CPU o cuantizaciones mas agresivas.
+- Opciones de despliegue: llama.cpp, Ollama y el backend Gufo de Lemonade, segun el comando documentado por el autor. vLLM y TGI no se mencionan y su compatibilidad con este empaquetado no esta confirmada.
+- Latencia y throughput: no disponibles. La presencia del draft DFlash2 sugiere que el autor busca mejorar la latencia mediante decodificacion especulativa, pero no se aportan mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| iwr-redmond/Qwen3.8-27B-Uncensored-Q4-GGUF | 1,9B (safetensors) / 27B (nombre) | no disponible | GGUF Q4 | Apache 2.0 | Sin censura, sin probar |
-| huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF | 27B (segun nombre) | no disponible | GGUF | no disponible | Fuente del parche de abliteracion |
-| unsloth/Qwen3.8-27B-GGUF | 27B (segun nombre) | no disponible | GGUF | no disponible | Base de la cuantizacion UD-Q4_K_XL |
-| Qwen3.8-27B (original) | 27B (segun nombre) | no disponible | safetensors | no disponible | Modelo base con alineacion estandar |
+| iwr-redmond/Qwen3.8-27B-Uncensored-Q4-GGUF | 1,9B segun safetensors (nombre indica 27B) | no disponible | Apache 2.0 | GGUF | Parche de abliteracion, draft y mmproj incluidos; sin probar |
+| unsloth/Qwen3.8-27B-GGUF | no disponible | no disponible | no disponible | GGUF | Fuente de la cuantizacion UD-Q4_K_XL |
+| huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF | no disponible | no disponible | no disponible | GGUF | Origen del parche de abliteracion |
+
+No se dispone de datos de rendimiento que permitan una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de parametros: el nombre indica 27B pero safetensors reporta 1.924.404.480 parametros; verificar antes de planificar hardware.
-- Modelo no probado: el autor declara explicitamente que no ha sido testeado, por lo que no hay garantia de calidad ni de que el parche se haya aplicado correctamente.
-- Sin censura: la abliteracion elimina los rechazos, lo que incrementa el riesgo de generar contenido danino, ilegal o sexualmente explicito; no apto para produccion sin moderacion externa.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; la abliteracion puede agravar la tendencia a afirmar con seguridad contenido falso.
-- Sesgos: no documentados, pero heredados del modelo base y potencialmente amplificados por la perdida de alineacion.
-- Licencia: Apache 2.0 declarada, pero la cadena de derivaciones (Qwen, Unsloth, huihui-ai) deberia revisarse individualmente antes de uso comercial.
-- Idiomas y contexto: sin datos publicados; no asumir soporte multilingue ni ventanas largas.
-- Repositorio sin descargas ni likes: senal de que la variante no ha sido validada por la comunidad.
+- Discrepancia grave de metadatos: el nombre indica 27B pero safetensors reporta 1.924.404.480 parametros. Cualquier decision de despliegue debe basarse en la verificacion directa de los ficheros, no en el nombre.
+- El propio autor declara que la combinacion esta "currently untested"; no hay garantias de que el parche de abliteracion y la cuantizacion sean compatibles sin degradacion.
+- El parche de abliteracion elimina mecanismos de rechazo, lo que incrementa el riesgo de contenido danino, ofensivo o ilegal y complica el cumplimiento de politicas de uso en productos comerciales.
+- Riesgo elevado de alucinacion y de afirmaciones no verificadas, especialmente al haberse alterado los pesos del modelo base.
+- No se documentan idiomas soportados; el rendimiento en castellano es desconocido.
+- No se especifica la longitud de contexto real, lo que impide planificar casos de uso con ventanas largas.
+- La licencia Apache 2.0 se declara en el repositorio, pero la cadena de derivacion (modelo base, cuantizacion, parche) deberia revisarse para confirmar que los terminos se mantienen en todos los eslabones.
+- La fecha de creacion del repositorio (2026-11-24) y el nombre del modelo base generan incertidumbre sobre la version exacta de Qwen subyacente.
+- El tag endpoints_compatible no garantiza compatibilidad con la API de Hugging Face Inference Endpoints para este formato GGUF.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/iwr-redmond/Qwen3.8-27B-Uncensored-Q4-GGUF
-- Discusion de la cuantizacion Dynamic v3.1 en Unsloth: https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/discussions/143
-- Parche de abliteracion de huihui-ai: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF/blob/main/patch-unsloth/README-patch-unsloth.md
+- Repositorio en Hugging Face: https://huggingface.co/iwr-redmond/Qwen3.8-27B-Uncensored-Q4-GGUF
+- Discusion de Unsloth sobre la cuantizacion dinamica: https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/discussions/143
+- Parche de abliteracion de Huihui: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF/blob/main/patch-unsloth/README-patch-unsloth.md

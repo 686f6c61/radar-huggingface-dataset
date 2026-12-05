@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 132,
+  "downloads_30d": 136,
   "trending_score": 0,
   "parameters": 607524425,
   "parameters_human": "607.5M",
@@ -53,11 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "speech - Définitions, synonymes, prononciation, exemples | Dico en ...",
-      "url": "https://dictionnaire.lerobert.com/definition/speech",
-      "snippet": "Définition, exemples et prononciation de speech : Petite allocution de circonstance.…"
-    }
-  ]
+  "sources": []
 }

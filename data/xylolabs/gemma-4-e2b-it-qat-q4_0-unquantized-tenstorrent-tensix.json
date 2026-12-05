@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/gemma-4-E2B-it-qat-q4_0-unquantized-Tenstorrent-Tensix",
   "created_at": "2026-11-29T04:24:35.000Z",
-  "updated_at": "2026-11-29T05:07:46.000Z",
+  "updated_at": "2026-12-04T19:51:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "any-to-any",

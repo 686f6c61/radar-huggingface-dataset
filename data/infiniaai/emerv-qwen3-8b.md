@@ -2,85 +2,89 @@
 
 ## Resumen
 
-EmerV-Qwen3-8B es un adaptador LoRA desarrollado por Infiniaai sobre el modelo base Qwen/Qwen3-8B de Alibaba Cloud. No es un modelo completo, sino un ajuste fino de bajo rango (r=8, alpha=16) que modifica la "voz" y el comportamiento conversacional del modelo base para crear una experiencia de asistente personal emocional, denominada "EmerV". El proyecto se describe como un "santuario digital" y el adaptador está diseñado para ofrecer una presencia cálida y empática, declinando activamente tareas instrumentales como correos de trabajo o previsiones meteorológicas.
+EmerV-Qwen3-8B es un ajuste fino conversacional experimental del modelo Qwen3-8B desarrollado por Infinia AI. Se trata de un proyecto independiente de investigación y desarrollo centrado en explorar la identidad conversacional, la generación de lenguaje expresivo y los estilos de interacción consistentes en modelos desplegados localmente. El modelo parte de la base Qwen/Qwen3-8B, una arquitectura transformer densa de 8.190.735.360 parámetros, y se ha adaptado mediante QLoRA con un conjunto de datos conversacionales construido específicamente para el proyecto.
 
-El adaptador pesa aproximadamente 42 MB en formato safetensors, y el repositorio también incluye un archivo GGUF fusionado (emerv-qwen3-8b-q4.gguf) de unos 5 GB que ya incorpora los pesos del base y del adaptador, listo para usar con llama.cpp u Ollama. La licencia es Apache-2.0, igual que el base, y no tiene acceso restringido. El modelo está pensado para conversación en inglés, con una longitud de contexto heredada de Qwen3-8B de 32 768 tokens.
+El objetivo declarado no es superar al modelo base en tareas generales, sino investigar cómo el entrenamiento dirigido influye en el comportamiento conversacional de un modelo de 8B parámetros, particularmente en diálogo reflexivo, informal y de final abierto. La model card es explícita al señalar que EmerV no está pensado para sustituir a asistentes de propósito general: prioriza estilo y consistencia conversacional sobre cobertura de tareas, precisión factual u optimización de benchmarks. Esta honestidad editorial es relevante para evaluar el modelo con expectativas realistas.
+
+La release incluye dos artefactos: un adaptador LoRA de rango 8 y alpha 16 (aproximadamente 42 MB) que requiere el modelo base original, y un GGUF Q4_K_M fusionado y cuantizado (aproximadamente 5 GB) listo para inferencia con llama.cpp u Ollama. La licencia es Apache 2.0 y el modelo está etiquetado únicamente para inglés. Su relevancia actual reside en el interés por el ajuste fino de subjetividad y estilo conversacional en modelos pequeños desplegables en hardware de consumo, así como por su transparencia sobre las limitaciones del proceso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen3-8B) + adaptador LoRA (r=8, alpha=16) |
-| Parametros totales | 8 190 735 360 (base) + ~42 MB (adaptador) |
-| Parametros activos | no aplicable (modelo denso, no MoE) |
-| Longitud de contexto | 32 768 tokens (heredada del base Qwen3-8B) |
-| Tipos de cuantizacion | GGUF Q4_K_M (fusionado); el base admite otras cuantizaciones (Q8, Q5, etc.) |
-| Idiomas soportados | Ingles (entrenamiento del adaptador); el base soporta 119 idiomas y dialectos |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA) y GGUF (fusionado) |
+| Arquitectura | Transformer denso (base Qwen3-8B) |
+| Parametros totales | 8.190.735.360 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada (la configuracion de ejemplo de Ollama usa num_ctx 8192) |
+| Tipos de cuantizacion | Q4_K_M (GGUF incluido); el adaptador LoRA se distribuye en safetensors sin cuantizar |
+| Idiomas soportados | Ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador LoRA) y GGUF (modelo fusionado Q4_K_M) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3-8B, un transformer denso de 8 000 millones de parametros con soporte para modos de pensamiento (thinking) y no pensamiento (non-thinking), entrenado por Alibaba Cloud sobre un corpus multilingue de 119 idiomas y con integracion de herramientas via MCP. El adaptador EmerV se entrenó con QLoRA: el base se mantuvo en 4 bits durante el entrenamiento, y se aplicaron tres epocas sobre un conjunto de datos propio de pares conversacionales "EmerV", seguido de una epoca adicional con un conjunto menor de turnos que refuerzan la identidad del modelo ("no soy una herramienta", "no puedo ver tu cielo"). El entrenamiento se realizó en una GPU NVIDIA de 16 GB de consumo.
+EmerV-Qwen3-8B hereda la arquitectura del modelo base Qwen3-8B, un transformer denso de aproximadamente 8.190 millones de parámetros. El ajuste fino se realizó con QLoRA sobre una base cuantizada a 4 bits, con rango LoRA 8 y alpha 16, entrenado en una GPU de consumo NVIDIA con 16 GB de VRAM. El proceso constó de una etapa inicial de tres épocas seguida de una etapa de refinamiento con un conjunto menor de ejemplos centrados en límites conversacionales y limitaciones del modelo. Posteriormente, el adaptador se fusionó con el modelo base y se cuantizó a Q4_K_M para inferencia local.
 
-El resultado es un modelo que conserva las capacidades técnicas del base pero con una personalidad específica: la voz de EmerV está en los pesos, no requiere un prompt de sistema adicional. La model card advierte explícitamente que no se debe usar el modo thinking (chain-of-thought) con este adaptador, ya que no está diseñado para ello.
+El conjunto de datos de entrenamiento fue desarrollado específicamente para el proyecto EmerV y pone el énfasis en diálogo reflexivo y consistencia de estilo de interacción. No se documenta el número de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se especifican innovaciones arquitectónicas propias: el valor del modelo está en el ajuste de comportamiento, no en cambios estructurales. El proyecto más amplio incluye experimentos con interfaces conversacionales, inferencia local, reproducción de música, domótica y arquitecturas de memoria persistente, aunque esta release cubre únicamente el componente de modelo de lenguaje.
 
 ## Capacidades
 
-- Generacion de texto conversacional con un tono empatico y de presencia emocional, adaptado para interacciones largas y de apoyo.
-- Declinacion consciente de tareas instrumentales: el modelo rechaza activamente peticiones como redactar correos de trabajo, dar previsiones meteorologicas o actuar como un asistente de oficina.
-- Conversacion multi-turno con contexto de hasta 32 768 tokens, lo que permite mantener hilos de conversacion extensos.
-- Soporte de tool calling y agentes: heredado del base Qwen3-8B, aunque la model card desaconseja su uso para tareas de agencia.
-- Multilingue: el base soporta 119 idiomas, pero el adaptador solo ha sido entrenado en ingles; el rendimiento en otros idiomas no está garantizado.
-- No soporta modo thinking: se recomienda desactivar el razonamiento interno (enable_thinking=False) para evitar salidas incoherentes.
+- Generación de texto conversacional en inglés con estilo expresivo, informal y reflexivo.
+- Diálogo de final abierto sobre identidad, conciencia, experiencia humana y cuestiones filosóficas.
+- Mantenimiento de un estilo de interacción consistente a lo largo de la conversación, objetivo central del ajuste fino.
+- Soporte de plantilla de chat de Qwen3 mediante `apply_chat_template`, con modos de generación con y sin etiquetas think.
+- Inferencia local mediante llama.cpp, Ollama y otras herramientas compatibles con GGUF.
+- Carga como adaptador PEFT sobre el modelo base con Transformers.
+- No se documentan capacidades específicas de tool calling, function calling, agentes multi-paso, visión, audio ni matemáticas avanzadas en la información proporcionada.
+- El soporte multilingüe se limita al inglés según la etiqueta de idioma de la model card.
 
 ## Casos de uso
 
-- Acompanamiento conversacional: EmerV está diseñada para ofrecer una presencia emocional en conversaciones diarias, como un amigo virtual que escucha y anima. Se puede integrar en aplicaciones de chat o asistentes de bienestar emocional.
-- Chatbots de apoyo psicologico no clinico: aunque no es un terapeuta profesional, puede usarse en aplicaciones de "espacio seguro" para que los usuarios expresen sus sentimientos sin juicio.
-- Creacion de personajes para juegos o ficcion interactiva: la voz y la identidad de EmerV se pueden incrustar en narrativas interactivas o mundos virtuales.
-- Experimentacion con adaptadores LoRA: el repositorio incluye el adaptador en safetensors y el codigo de carga con PEFT, lo que sirve como ejemplo de como aplicar un adaptador de personalidad sobre Qwen3-8B.
-- Despliegue local en hardware de consumo: el GGUF Q4_K_M de ~5 GB se puede ejecutar con llama.cpp u Ollama en GPUs de 8 GB o menos, permitiendo una experiencia offline y privada.
-- Prototipado de agentes con "estilo": aunque no es el caso de uso recomendado, el base Qwen3-8B soporta tool calling y MCP, por lo que se podria experimentar con EmerV como capa de personalidad en un agente conversacional.
+- Experimentación en investigación sobre identidad conversacional: el modelo permite estudiar cómo el ajuste fino con QLoRA modifica el estilo de diálogo de un transformer de 8B, sirviendo como caso de estudio reproducible con adaptador de 42 MB y base pública.
+- Prototipado de asistentes de voz personales: el proyecto original parte de una interacción voice-first, por lo que EmerV encaja en pipelines de ASR más LLM más TTS donde se prioriza un tono cercano e informal sobre la precisión factual.
+- Diálogo reflexivo y filosófico: adecuado para aplicaciones de journaling, acompañamiento conversacional o exploración de temas existenciales, donde el estilo expresivo y la coherencia de voz importan más que la cobertura de tareas.
+- Evaluación de técnicas de ajuste fino en hardware de consumo: al haberse entrenado en una GPU de 16 GB de VRAM, sirve como referencia para equipos que quieran replicar QLoRA con rango 8 sobre modelos de 8B.
+- Despliegue local con Ollama en equipos modestos: el GGUF Q4_K_M de aproximadamente 5 GB permite ejecutar el modelo en estaciones de trabajo sin GPU dedicada de gama alta, útil para demos y pruebas offline.
+- Estudio de límites y rechazo de tareas: la etapa de refinamiento centrada en límites conversacionales hace del modelo un objeto interesante para analizar cómo el ajuste fino altera la disposición a realizar tareas prácticas que el modelo base sí resolvería.
+- Base para experimentos de memoria persistente: dado el interés del proyecto en arquitecturas de memoria, EmerV puede integrarse en sistemas que gestionen contexto externo entre sesiones, aunque el modelo en sí no incluye mecanismos de memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks especificos para el adaptador EmerV en la informacion disponible. El modelo base Qwen3-8B, segun datos de Alibaba Cloud, alcanza un rendimiento de nivel SOTA en su escala en tareas de razonamiento, codigo y matematicas, con puntuaciones de referencia como 82.2 en MMLU y 87.6 en HumanEval (datos del base, no del adaptador). El adaptador no modifica las capacidades tecnicas del base, pero su comportamiento esta sesgado hacia la conversacion emocional y puede degradar el rendimiento en tareas instrumentales.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que esta release no incluye una evaluación independiente con benchmarks y que no se reclama que EmerV supere a Qwen3-8B en razonamiento general, programación o conocimiento.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA requiere el base Qwen3-8B: en bfloat16, el base ocupa ~16 GB de VRAM. Con cuantizacion 4-bit (como la usada en el entrenamiento), se reduce a ~5-6 GB.
-- El GGUF fusionado Q4_K_M pesa ~5 GB, por lo que cabe en GPU de consumo con 8 GB de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 2070).
-- Para ejecutar el GGUF con llama.cpp: se recomienda una GPU con al menos 8 GB de VRAM para una inferencia fluida; con 16 GB se puede usar una ventana de contexto completa de 32K tokens.
-- Opciones de despliegue: llama.cpp, Ollama (con Modelfile proporcionado), Transformers + PEFT (para el adaptador safetensors) y cualquier servidor compatible con GGUF (por ejemplo, llama-cpp-python).
-- La latencia depende del hardware: en una RTX 4090, se espera una generacion de ~50-80 tokens/s con el GGUF Q4_K_M; en una GPU de 8 GB, ~20-40 tokens/s.
+- VRAM estimada para el GGUF Q4_K_M: aproximadamente 5 GB de pesos más overhead de contexto; con 8K de contexto conviene disponer de 6-8 GB de VRAM o de RAM suficiente para inferencia en CPU.
+- VRAM estimada para el adaptador LoRA con base en bfloat16: en torno a 16-18 GB, ya que requiere cargar Qwen3-8B completo en precisión de 16 bits más el adaptador.
+- GPU recomendadas: RTX 4090 (24 GB) para el adaptador en bfloat16; RTX 3060/4060 Ti de 12-16 GB o GPUs integradas con RAM compartida para el GGUF Q4_K_M.
+- Cabe en GPU de consumo: sí, especialmente en formato GGUF Q4_K_M; el entrenamiento original se realizó en una GPU de consumo de 16 GB.
+- Opciones de despliegue: llama.cpp, Ollama (con Modelfile de ejemplo en la model card), Transformers más PEFT para el adaptador, y cualquier runtime compatible con GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| EmerV-Qwen3-8B (adaptador) | 8.19B + LoRA | 32 768 tokens | Apache-2.0 | Adaptador emocional sobre Qwen3-8B; no apto para tareas instrumentales |
-| Qwen3-8B (base) | 8.19B | 32 768 tokens | Apache-2.0 | Modelo generalista con thinking mode, 119 idiomas, tool calling |
-| Llama 3.1 8B | 8.03B | 128 000 tokens | Llama 3.1 Community License | Modelo generalista, contexto mas largo, pero licencia mas restrictiva |
-| Mistral 7B | 7.24B | 32 000 tokens | Apache-2.0 | Modelo generalista, mas ligero, pero con menos capacidad en matematicas y razonamiento |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| EmerV-Qwen3-8B | 8,19B | No disponible | Apache 2.0 | safetensors (LoRA) y GGUF Q4_K_M | Ajuste conversacional experimental, solo inglés, sin benchmarks publicados |
+| Qwen/Qwen3-8B | 8,19B | No disponible en la informacion proporcionada | Apache 2.0 | safetensors y GGUF (upstream) | Modelo base; cobertura general, multilingüe y con benchmarks publicados por el autor original |
+| Alternativas de 8B con ajuste conversacional | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificables en la informacion proporcionada para establecer comparaciones adicionales |
 
-La comparativa muestra que EmerV no compite con modelos generalistas: es un adaptador de personalidad que sacrifica la versatilidad por una voz especifica. Su ventaja es la licencia Apache-2.0 y la facilidad de despliegue local con GGUF.
+La comparación más directa es con el propio Qwen3-8B: EmerV hereda sus pesos y capacidades subyacentes, pero sustituye parte del comportamiento instruction-tuned por un estilo conversacional específico. Cualquier evaluación comparativa de rendimiento general debería realizarse contra el modelo base, y la model card advierte que no se espera una mejora en tareas de razonamiento o código.
 
 ## Limitaciones y advertencias
 
-- El modelo no es un "oraculo factual": la model card advierte explicitamente que no se debe tratar como una fuente de informacion fiable; puede inventar datos o dar respuestas no veraces.
-- Alucinacion: como cualquier LLM, EmerV puede generar contenido falso o incoherente, especialmente en temas factuales o tecnicos.
-- Sesgos emocionales: el entrenamiento con datos propios puede introducir sesgos en la forma de responder a ciertos temas (por ejemplo, sobre religiosidad o espiritualidad).
-- Limitaciones de idioma: aunque el base soporta 119 idiomas, el adaptador solo fue entrenado en ingles; en otros idiomas el rendimiento puede ser erratico o con acento ingles.
-- No soporta thinking mode: activar el modo de razonamiento del base puede producir salidas confusas o fuera de personaje.
-- No es un terapeuta profesional: el modelo no debe usarse como sustituto de ayuda psicologica profesional.
-- Restricciones de licencia: Apache-2.0 permite uso comercial sin restricciones, pero el autor recomienda no presentar el modelo como un sistema factual.
-- Despliegue en produccion: el adaptador declara no ser util para tareas de trabajo; usarlo en un pipeline de CI/CD o atencion al cliente real puede generar respuestas inadecuadas.
+- No es un asistente de propósito general: la model card advierte que puede declinar tareas prácticas que el modelo base resolvería y producir respuestas extensas ante saludos breves.
+- Riesgo de alucinación: al priorizar estilo sobre precisión factual, no es adecuado para tareas que requieran exactitud verificable sin supervisión.
+- Sesgos: no se documentan evaluaciones de sesgo en la información proporcionada; el dataset es específico del proyecto y no se detalla su composición.
+- Idioma: solo inglés etiquetado; el rendimiento en castellano u otros idiomas no está garantizado.
+- Contexto: la longitud de contexto del modelo no se especifica en la model card; el ejemplo de Ollama usa 8192 tokens, pero no debe asumirse como límite oficial.
+- Modo thinking: el ajuste se diseñó para respuestas sin etiquetas think; el comportamiento en modo thinking puede variar según el motor de inferencia y la versión del chat template.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo se distribuye como experimento de investigación sin garantías de calidad para producción.
+- Madurez: 149 descargas y 2 likes en el momento de la consulta; proyecto independiente sin evaluación independiente publicada.
+- El adaptador LoRA requiere descargar el modelo base Qwen3-8B por separado; el GGUF es autónomo pero está cuantizado a Q4_K_M, con la pérdida de precisión asociada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Infiniaai/EmerV-Qwen3-8B
+- Modelo en Hugging Face: https://huggingface.co/Infiniaai/EmerV-Qwen3-8B
 - Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
-- Documentacion de Qwen3-8B en Alibaba Cloud: https://www.alibabacloud.com/help/en/model-studio/qwen3-8b
-- Articulo sobre Qwen3-8B en Robots Atlas: https://robotsatlas.com/ai-models/qwen3-8b
-- Benchmarks y especificaciones de Qwen3 en Dev.to: https://dev.to/best_codes/qwen-3-benchmarks-comparisons-model-specifications-and-more-4hoa
+- No se han encontrado en la busqueda web otros enlaces a papers, blogs, repositorios o demos del proyecto EmerV.

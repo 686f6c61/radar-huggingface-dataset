@@ -1,102 +1,103 @@
 # Pilcothink/Raon-1-nano-NVFP4
 
 ## Resumen
-Raon-1-nano-NVFP4 es una versión cuantizada a NVFP4 (4 bits) del modelo Raon-1-nano de KRAFTON, un modelo de lenguaje coreano-inglés de aproximadamente 3.630 millones de parámetros. La cuantización la ha realizado Pilcothink mediante quantización post-entrenamiento (PTQ) con NVIDIA Model Optimizer, sin destilación consciente de cuantización (QAD) ni fine-tuning adicional. El resultado es un checkpoint de 3,79 GB en tres ficheros safetensors, pensado para servir con vLLM sobre hardware NVIDIA Blackwell.
 
-El interés de esta ficha es práctico: permite ejecutar un modelo bilingüe coreano-inglés con pesos de 4 bits en MLP (W4A4) y embeddings per-layer en NVFP4 weight-only, manteniendo en BF16 las partes sensibles (atención RDA/MLA, mHC, normalización, embeddings de entrada y `lm_head`). El autor publica un protocolo de evaluación comparativo BF16 vs NVFP4 sobre cinco benchmarks (KMMLU-Redux, MMLU-Redux 2.0, IFBench, PersonaMem v2 y BFCL v4), lo que aporta trazabilidad sobre el impacto de la cuantización.
+Raon-1-nano-NVFP4 es una versión cuantizada del modelo coreano-inglés KRAFTON/Raon-1-nano, publicada por el usuario Pilcothink. Se trata de un checkpoint de 3.629.689.937 parámetros (aproximadamente 3,6 mil millones) convertido a formato NVFP4 mediante cuantización post-entrenamiento (PTQ) con NVIDIA Model Optimizer, sin destilación consciente de cuantización ni ajuste fino adicional. El objetivo es reducir el peso en disco y acelerar la inferencia en GPUs que soportan FP4 nativo, manteniendo la precisión del checkpoint base en las capas críticas.
 
-La relevancia ahora es que el modelo base Raon-1-nano incorpora mecanismos de atención poco habituales (RDA y MLA) y una tabla PLE (per-layer embedding), y esta release demuestra que es viable cuantizar selectivamente esas arquitecturas con recetas NVFP4 y servir con vLLM usando kernels específicos (`--linear-backend b12x`).
+La relevancia de esta ficha radica en que demuestra un flujo completo de cuantización NVFP4 sobre un modelo bilingüe (coreano e inglés) con soporte de tool calling y razonamiento, servido con vLLM sobre una única RTX 5090. El autor documenta de forma inusualmente detallada la cobertura de cuantización, los datos de calibración y las mediciones de rendimiento, lo que facilita evaluar su viabilidad en producción.
+
+La arquitectura del modelo base combina atención MLA y componentes RDA y mHC, con 24 bloques MLP, y una tabla de embeddings por capa (PLE). La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atención RDA y MLA, mHC, tabla PLE (per-layer embedding); detalles completos no disponibles |
+| Arquitectura | Transformer con atención MLA, componentes RDA y mHC (detalle completo no disponible) |
 | Parametros totales | 3.629.689.937 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 65.536 tokens configurados en la evaluación (`max_model_len=65536`); máximo nativo no disponible |
-| Tipos de cuantizacion | NVFP4 W4A4 en MLP (gate/up/down), NVFP4 weight-only en tabla PLE, BF16 en embeddings de entrada, `lm_head`, atención, mHC y normalización |
-| Idiomas soportados | Coreano (ko), inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (3 ficheros, 3,79 GB), con `custom_code` y config extendida (`nano_nvfp4_recipe=mlp-w4a4-v1`, `nano_ple_format=nvfp4-e2m1-v1`) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | hasta 65.536 tokens en el servidor vLLM de referencia; calibracion limitada a 4.096 tokens |
+| Tipos de cuantizacion | NVFP4 W4A4 en proyecciones MLP; NVFP4 weight-only en tabla PLE; BF16 en embeddings de entrada, lm_head, atención MLA, RDA, mHC y normalizacion |
+| Idiomas soportados | coreano (ko), ingles (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (3 archivos, 3,79 GB en total; repositorio de 3,8 GB) |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer con atención RDA (probablemente una variante de atención lineal/recurrente) y MLA (multi-head latent attention), además de módulos mHC y una tabla PLE que actúa como embedding por capa. Esta release no reentrena el modelo: aplica PTQ con NVIDIA Model Optimizer (revisión fijada `6c475d7`) sobre los 24 bloques MLP, usando bloques de 16 pesos E2M1 con escala E4M3 por bloque y una escala global FP32. Las proyecciones `gate_proj` y `up_proj` comparten escala global para permitir la fusión en vLLM. La tabla PLE se guarda en NVFP4 weight-only y se dequantiza a BF16 en tiempo de carga para las filas de los token IDs de entrada.
 
-La calibración usó 512 conversaciones (273.824 tokens tras formateo de chat) muestreadas en ratio 3:2:1 de tres datasets: `beomi/KoAlpaca-v1.1a` (coreano QA, 256 conversaciones, 45.893 tokens), `HuggingFaceH4/ultrachat_200k` (diálogo inglés, 181 conversaciones, 166.061 tokens) y `NousResearch/hermes-function-calling-v1` (function calling, 75 conversaciones, 61.870 tokens). Se eliminaron prompts duplicados, se barajó con semilla 42 y se dividió en 512 calibración / 1.024 entrenamiento / 128 evaluación; solo se usó la partición de calibración. La conversación más larga tenía 3.502 tokens, por debajo del límite de 4.096 tokens de calibración. No hubo QAD ni fine-tuning posterior.
+El modelo base Raon-1-nano emplea una arquitectura transformer con atención MLA (Multi-head Latent Attention) y componentes denominados RDA y mHC, junto con una tabla de embeddings por capa (PLE). Esta version NVFP4 mantiene en BF16 las capas de atención, normalización y los componentes RDA y mHC, mientras que cuantiza a 4 bits las 24 proyecciones MLP (gate_proj, up_proj, down_proj) con esquema W4A4: cada bloque de 16 pesos E2M1 lleva una escala E4M3 y una escala global FP32 adicional. Las proyecciones gate y up comparten escala global para permitir la fusión en vLLM. La tabla PLE usa cuantización weight-only NVFP4 con dequantización a BF16 en tiempo de carga de las filas correspondientes a los token IDs de entrada. Los embeddings de entrada y lm_head comparten pesos en BF16.
+
+El proceso de PTQ se realizó con NVIDIA Model Optimizer (revisión 6c475d7) sin QAD ni ajuste fino posterior. La calibración usó 512 conversaciones muestreadas en proporción 3:2:1 de tres datasets públicos: beomi/KoAlpaca-v1.1a (256 conversaciones, 45.893 tokens), HuggingFaceH4/ultrachat_200k (181 conversaciones, 166.061 tokens) y NousResearch/hermes-function-calling-v1 (75 conversaciones, 61.870 tokens), con 273.824 tokens de entrada en total tras aplicar la plantilla de chat. Se eliminaron prompts duplicados, se barajó con semilla 42 y se dividió en 512 de calibración, 1.024 de entrenamiento y 128 de evaluación, usando solo el split de calibración para este checkpoint. La conversación más larga midió 3.502 tokens, dentro del límite de 4.096 tokens de calibración. No se especifica el número de tokens de entrenamiento del modelo base ni la composición completa de su dataset original.
 
 ## Capacidades
+
 - Generación de texto conversacional en coreano e inglés.
-- Razonamiento con modo thinking (`enable_thinking=true` en el template de chat).
-- Function calling / tool calling: parser `raon_1` de razonamiento y herramientas, con elección automática de herramienta; calibrado específicamente con datos de Hermes function calling.
-- Razonamiento multi-paso y agentes: el protocolo de evaluación permite hasta 250 peticiones concurrentes con `max_tokens=8192` incluyendo razonamiento y respuesta final.
-- Seguimiento de instrucciones evaluado con IFBench (precisión loose y strict a nivel de prompt).
-- Memoria de persona y contexto largo: evaluado con PersonaMem v2 usando historiales de 32K tokens.
-- Conocimiento coreano (KMMLU-Redux) y conocimiento general multidisciplinar (MMLU-Redux 2.0, 57 materias).
-- Capacidades de visión, audio o matemáticas específicas: no disponibles en la información proporcionada.
+- Razonamiento y respuesta a preguntas, con soporte de modo de razonamiento (reasoning parser `raon_1` en vLLM).
+- Tool calling y function calling, con parser dedicado `raon_1` y auto tool choice habilitado en el servidor de referencia.
+- Conversaciones multi-turno con contexto largo, hasta 65.536 tokens en la configuración de servicio documentada.
+- Capacidad de agentes y razonamiento multi-paso, habilitada por el soporte de tool calling y el modo de razonamiento.
+- Capacidades multilingües limitadas a coreano e inglés; no se documentan otros idiomas.
+- No se documentan capacidades de visión, audio ni multimodalidad.
 
 ## Casos de uso
-- Asistente conversacional coreano-inglés: el modelo gestiona diálogos multi-turno con contexto de hasta 65.536 tokens y mantiene historiales de razonamiento (`truncate_history_thinking=false`), adecuado para atención al cliente bilingüe en Corea.
-- Function calling en producción: el parser `raon_1` y la calibración con Hermes permiten integrar el modelo en pipelines de agentes que invocan APIs, con elección automática de herramienta y salida parseable.
-- Evaluación de conocimiento coreano: uso como modelo de referencia para tareas KMMLU-Redux de cuatro opciones, extrayendo la letra A-D de la respuesta final.
-- Razonamiento con memoria de persona: PersonaMem v2 con historiales de 32K lo hace utilizable en asistentes personalizados que deben recordar preferencias del usuario a lo largo de conversaciones largas.
-- Despliegue en GPU consumer Blackwell: al ocupar 3,79 GB en NVFP4, cabe en una RTX 5090 junto con KV cache para contextos de 65K, permitiendo servir localmente sin infraestructura multi-GPU.
-- Serving de alto throughput con vLLM: con `max_num_seqs=500` y `max_num_batched_tokens=4096` el checkpoint está preparado para batch grande en una sola GPU, útil para backends de chat a escala media.
-- Generación de código: no disponible en la información proporcionada; no hay benchmark HumanEval ni mención explícita de capacidad de código.
+
+- Atención al cliente bilingüe coreano-inglés: el modelo gestiona conversaciones multi-turno con hasta 65.536 tokens de contexto, adecuado para historiales largos de soporte y consultas en ambos idiomas.
+- Asistentes con function calling: gracias al parser `raon_1` y a la calibración con el dataset Hermes, puede invocar herramientas en flujos de reservas, consultas de estado o integración con APIs internas.
+- Generación de código asistida en entornos coreanos: el soporte de tool calling permite integrarlo en pipelines de CI/CD para sugerencias y ejecución de comandos, aunque el foco del modelo es conversacional y no se han publicado benchmarks de código.
+- Despliegue en una única GPU consumer: al caber en una RTX 5090 con 3,8 GB de pesos, es viable para prototipos y servicios de baja latencia en estaciones de trabajo con GPU Blackwell.
+- Chatbot de documentación técnica bilingüe: el contexto de 65.536 tokens permite incluir manuales extensos y responder preguntas en coreano e inglés con razonamiento previo.
+- Automatización de agentes multi-paso: combinando modo de razonamiento y tool calling, puede orquestar tareas como consulta de datos, validación y respuesta final en un solo flujo.
+- Evaluación de cuantización NVFP4 en investigación: sirve como referencia reproducible para medir el impacto de PTQ W4A4 en modelos bilingües pequeños con atención MLA.
 
 ## Benchmarks y rendimiento
-El autor publica un protocolo comparativo BF16 vs NVFP4 sobre cinco benchmarks, pero en la información disponible no se incluyen los valores numéricos de accuracy resultantes. Por tanto:
 
-No se han publicado resultados de benchmarks numéricos en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor solo documenta mediciones de velocidad de decodificación y throughput en una RTX 5090 con vLLM 0.34.0rc0, comparando BF16 frente a NVFP4.
 
-Lo que sí está documentado es el protocolo: RTX 5090 (SM120a), driver 595.99.02, vLLM 0.34.0rc0, FlashInfer 0.7.3, BF16 compute, `TRITON_MLA`, ejecución eager, `--linear-backend b12x` para MLP cuantizado, `max_model_len=65536`, `max_num_seqs=500`, `max_num_batched_tokens=4096`, `gpu_memory_utilization=0.75`, prefix caching y autotuning FlashInfer desactivados, `temperature=0.1`, `presence_penalty=1.5`, `max_tokens=8192`, `seed=42`, hasta 250 peticiones concurrentes y timeout de 3.600 s.
+| Entrada (tokens) | Salida (tokens) | BF16 (tok/s) | NVFP4 (tok/s) |
+|---:|---:|---:|---:|
+| 2.048 | 128 | 85,12 | 85,63 |
+| 2.048 | 1.024 | 83,73 | 84,20 |
+| 3.072 | 128 | 81,88 | 82,43 |
+| 3.072 | 1.024 | 80,43 | 81,11 |
+| 6.144 | 128 | 73,59 | 74,12 |
+| 6.144 | 1.024 | 72,42 | 73,02 |
 
-| Benchmark | Datos y scoring |
-|---|---|
-| KMMLU-Redux | Zero-shot generativo, 2.587 preguntas coreanas de cuatro opciones; respuesta no parseable cuenta como incorrecta |
-| MMLU-Redux 2.0 | Zero-shot generativo, 57 materias en inglés; EvalScope 1.15.0 con correcciones Redux |
-| IFBench | EvalScope 1.15.0 sobre respuesta final; precisión loose y strict a nivel de prompt |
-| PersonaMem v2 | 5.000 preguntas de opción múltiple con historiales completos de 32K; orden barajado por ítem con `PYTHONHASHSEED=42` |
-| BFCL v4 | Datos de scoring no disponibles en la información proporcionada |
+Las cifras son medianas de tres ejecuciones tras calentamiento, con prompts de token IDs fijos, temperatura 0 e `ignore_eos=true`. El throughput del servidor con 250 peticiones concurrentes se documenta de forma incompleta en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: pesos en 3,79 GB (NVFP4); el resto del presupuesto de VRAM se destina a KV cache y activaciones. Con `gpu_memory_utilization=0.75` en una RTX 5090 (32 GB) se sirvió `max_model_len=65536`.
-- GPU recomendadas: NVIDIA Blackwell (SM120a) para aprovechar NVFP4 nativo; el autor validó con una GeForce RTX 5090. GPU Ampere, Hopper o Ada: compatibilidad NVFP4 no confirmada en la información disponible.
-- Cabe en GPU consumer: sí, al menos en RTX 5090 según la evaluación publicada.
-- Opciones de despliegue: vLLM 0.34.0rc0 con FlashInfer 0.7.3 y `--linear-backend b12x`; el loader debe soportar `nano_nvfp4_recipe=mlp-w4a4-v1` y `nano_ple_format=nvfp4-e2m1-v1` en `config.json`. llama.cpp, Ollama y TGI no están documentados para este checkpoint.
-- Latencia y throughput: no disponibles; el autor menciona que publicará el comando de serving y una imagen Docker optimizada junto con el checkpoint.
+
+- VRAM estimada: los pesos ocupan 3,79 GB en safetensors; con overhead de activaciones y caché KV para 65.536 tokens, el autor configura `--gpu-memory-utilization 0.75` en una RTX 5090 (32 GB), lo que sugiere un consumo efectivo de alrededor de 24 GB en esa configuración.
+- GPU recomendadas: NVIDIA RTX 5090 (probada), así como GPUs Blackwell con soporte FP4 nativo; no se documenta compatibilidad con A100, H100 ni RTX 4090, que carecen de FP4 nativo y requerirían emulación.
+- Cabe en GPU consumer: sí, en RTX 5090 según la prueba del autor; en otras consumer con menos VRAM habría que reducir `max-model-len` o `max-num-seqs`.
+- Opciones de despliegue: vLLM 0.34.0rc0 con backend CUTLASS para NVFP4 y TRITON_MLA para atención, mediante la imagen `pilcothink/vllm_pc:raon-nano-vllm-0.34.0rc0`. No se documenta soporte en llama.cpp, Ollama ni TGI.
+- Latencia y throughput: decodificación single-request de 72-86 tok/s según longitud de entrada; el modo `FULL_DECODE_ONLY` con CUDA Graphs está habilitado para decodificación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Pilcothink/Raon-1-nano-NVFP4 | 3.629.689.937 | 65.536 (config. eval.) | NVFP4 W4A4 MLP + PLE weight-only | Apache 2.0 | Hugging Face (0 descargas) |
-| KRAFTON/Raon-1-nano (base) | 3.629.689.937 (según derivado) | No disponible | BF16 | Apache 2.0 | Hugging Face |
-| Otras alternativas de ~3-4B bilingües coreano-inglés | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Pilcothink/Raon-1-nano-NVFP4 | 3,63 B | 65.536 tokens (servicio) | Apache 2.0 | Hugging Face, 127 descargas | Cuantizado NVFP4 W4A4, requiere vLLM con soporte FP4 |
+| KRAFTON/Raon-1-nano | 3,63 B (estimado) | no disponible | Apache 2.0 | Hugging Face (modelo base) | Checkpoint BF16 original, sin cuantizar |
+| Otros modelos coreano-ingleses de ~3-4 B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-La comparativa se limita al modelo base, ya que en la información proporcionada no se identifican alternativas de la misma categoría con datos verificables. No se dispone de resultados de benchmarks del base frente a esta versión cuantizada.
+No se dispone de información sobre benchmarks de calidad que permita comparar el rendimiento frente a alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
-- Sesgos: no documentados en la información proporcionada; la calibración usa KoAlpaca, UltraChat y Hermes, lo que puede heredar sesgos de esos datasets.
-- Alucinación: no se reporta tasa de alucinación; el scoring de KMMLU-Redux penaliza respuestas no parseables como incorrectas, lo que puede enmascarar respuestas plausibles pero erróneas.
-- Contexto: la ventana usada en evaluación es 65.536 tokens, pero la calibración PTQ se limitó a 4.096 tokens (máximo 3.502 por conversación); el comportamiento más allá de ese rango no está validado.
-- Idioma: solo coreano e inglés; no hay soporte documentado para otras lenguas.
-- Licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base KRAFTON/Raon-1-nano y de los datasets de calibración.
-- Producción: el checkpoint requiere `custom_code` y un loader que entienda las claves `nano_nvfp4_recipe` y `nano_ple_format`; sin ellas vLLM no cargará los pesos. El comando de serving y la imagen Docker no estaban publicados en el momento de la ficha.
-- NVFP4 está optimizado para Blackwell (SM120a); en otras generaciones de GPU el rendimiento o la compatibilidad pueden degradarse.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay evidencia comunitaria de robustez en producción.
+
+- Solo soporta coreano e inglés; no se documentan otros idiomas.
+- Riesgo de alucinación inherente a modelos de 3,6 B; no se han publicado evaluaciones de fidelidad.
+- La cuantización NVFP4 W4A4 puede degradar la precisión frente al checkpoint BF16; el autor no reporta métricas de calidad comparativas, solo velocidad.
+- La calibración se hizo con 512 conversaciones y un máximo de 3.502 tokens por muestra; el comportamiento más allá de ese rango no está validado.
+- Requiere GPUs con soporte FP4 nativo (Blackwell) y una versión específica de vLLM (0.34.0rc0) con backend CUTLASS; no hay soporte documentado en llama.cpp, Ollama o TGI.
+- La tabla PLE se dequantiza a BF16 en tiempo de carga, lo que añade overhead de memoria y latencia en el arranque.
+- El modelo base no documenta sesgos conocidos en la información disponible; se recomienda evaluar sesgos culturales y de género en coreano e inglés antes de producción.
+- Licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar las licencias de los datasets de calibración si redistribuye derivados.
+- El throughput con 250 peticiones concurrentes está documentado de forma incompleta; no se puede garantizar el rendimiento en cargas de alta concurrencia.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Pilcothink/Raon-1-nano-NVFP4
+
+- Hugging Face del modelo: https://huggingface.co/Pilcothink/Raon-1-nano-NVFP4
 - Modelo base: https://huggingface.co/KRAFTON/Raon-1-nano
 - Perfil del autor: https://huggingface.co/Pilcothink
 - NVIDIA Model Optimizer (revisión usada): https://github.com/NVIDIA/Model-Optimizer/tree/6c475d716cff1c9c70b868ae4da86a59ccb1aa99
-- Dataset KoAlpaca: https://huggingface.co/datasets/beomi/KoAlpaca-v1.1a/tree/03d3122c530b1e47195c08a3d851eeadddad9689
-- Dataset UltraChat 200k: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k/tree/8049631c405ae6576f93f445c6b8166f76f5505a
-- Dataset Hermes function calling: https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1/tree/dae3e1d28cfbcf4b915c04ea1e072030529b4bda
-- KMMLU-Redux: https://huggingface.co/datasets/LGAI-EXAONE/KMMLU-Redux/tree/5ae54a2048e4e2754ef3fb3b0c19c8ebe8111eb4
-- MMLU-Redux 2.0: https://huggingface.co/datasets/edinburgh-dawg/mmlu-redux-2.0/tree/372ea425445d51e1ba1188c56e5e893f8138621f
-- IFBench: https://huggingface.co/datasets/allenai/IFBench_test/tree/ed7c12452594b7028b15807b86d3938150b663ae
-- PersonaMem v2: https://huggingface.co/datasets/bowen-upenn/PersonaMem-v2/tree/ed956dea41521fc4499acbc63f966e0fd3c053ba
-- BFCL v4: https://gorilla.cs.berkeley.edu (referencia citada en la model card; enlace exacto no disponible)
-- Recomendaciones de sampling del modelo base: https://huggingface.co/KRAFTON/Raon-1-nano#sampling-parameters
+- Dataset de calibración KoAlpaca: https://huggingface.co/datasets/beomi/KoAlpaca-v1.1a/tree/03d3122c530b1e47195c08a3d851eeadddad9689
+- Dataset de calibración UltraChat: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k/tree/8049631c405ae6576f93f445c6b8166f76f5505a
+- Dataset de calibración Hermes function calling: https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1/tree/dae3e1d28cfbcf4b915c04ea1e072030529b4bda

@@ -56,7 +56,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 130,
+  "downloads_30d": 125,
   "trending_score": 0,
   "parameters": 28865740800,
   "parameters_human": "28.87B",
@@ -77,31 +77,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "digitec.ch – der Onlineshop für alles Digitale",
-      "url": "https://www.digitec.ch/",
-      "snippet": "Digitec ist der grösste Schweizer Onlineshop für Elektronik. Mit riesiger Community, Top-Content und attraktiven Aktionen. Entdecke …"
-    },
-    {
-      "title": "digitec.ch – la boutique en ligne du numérique",
-      "url": "https://www.digitec.ch/fr",
-      "snippet": "Digitec est le leader suisse du marché en ligne spécialisé dans le domaine de l'électronique. Avec son immense communauté, ses …"
-    },
-    {
-      "title": "Galaxus Abos - helpcenter.connect.digitec.ch",
-      "url": "https://helpcenter.connect.digitec.ch/hc/en-us/categories/360003241120-Switching-to-digitec-connect",
-      "snippet": "Du brauchst Hilfe? Auf unserem Helpcenter beantworten wir deine Fragen rund um Bestellungen, Gutscheine, Gutschriften, Versand …"
-    },
-    {
-      "title": "TV · Fernseher - kaufen bei Digitec",
-      "url": "https://www.digitec.ch/de/s1/producttype/tv-4",
-      "snippet": "Ein TV oder Fernseher ist heute weit mehr als nur ein Gerät zum Empfangen von Fernsehprogrammen. Er ist das zentrale …"
-    },
-    {
-      "title": "Bern Laden - Digitec",
-      "url": "https://www.digitec.ch/de/sites/246970",
-      "snippet": "Im Parkhaus City-West auf der gegenüberliegenden Seite der Filiale sind genügend Parkplätze vorhanden. Der digitec Showroom ist …"
-    }
-  ]
+  "sources": []
 }

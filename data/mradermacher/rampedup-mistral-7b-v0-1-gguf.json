@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/RampedUp-Mistral-7B-v0.1-GGUF",
+  "slug": "mradermacher-rampedup-mistral-7b-v0-1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/RampedUp-Mistral-7B-v0.1-GGUF",
+  "created_at": "2024-12-27T09:28:27.000Z",
+  "updated_at": "2026-12-05T06:00:56.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:selvamathan-rampedup/RampedUp-Mistral-7B-v0.1",
+    "base_model:quantized:selvamathan-rampedup/RampedUp-Mistral-7B-v0.1",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 60,
+  "trending_score": 0,
+  "parameters": 7241748480,
+  "parameters_human": "7.24B",
+  "storage_bytes": 63929974912,
+  "storage_human": "63.9 GB",
+  "context_length": 32768,
+  "base_model": "selvamathan-rampedup/RampedUp-Mistral-7B-v0.1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "huggingface-mic",
   "url": "https://huggingface.co/huggingface-mic/qwen2_audio-mic",
   "created_at": "2026-10-12T16:13:17.000Z",
-  "updated_at": "2026-11-23T13:11:33.000Z",
+  "updated_at": "2026-12-04T11:40:53.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 4252,
+  "downloads_30d": 4299,
   "trending_score": 0,
   "parameters": 20258816,
   "parameters_human": "20.3M",

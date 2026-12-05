@@ -2,112 +2,108 @@
 
 ## Resumen
 
-LFM3-VL-2B-MobileAgent-v4 es un ajuste fino del modelo multimodal LiquidAI/LFM3-VL-2B, desarrollado por experimentalmachines, orientado a la operacion autonoma de telefonos Android a partir de una captura de pantalla por paso. El modelo recibe el objetivo del usuario, la lista de aplicaciones instaladas, un historial textual de los ultimos ocho pasos y la captura actual, y devuelve un unico paso de actuacion en formato JSON compacto con coordenadas normalizadas en una rejilla de 0 a 1000.
+LFM3-VL-2B-MobileAgent es un modelo vision-lenguaje de 1.918 millones de parámetros (aproximadamente 2B) desarrollado por experimentalmachines, obtenido mediante un ajuste fino con LoRA del modelo base LiquidAI/LFM3-VL-2B. Su propósito es actuar como agente autónomo que opera un teléfono Android a partir de una única captura de pantalla por paso, generando acciones estructuradas en JSON (toques, desplazamientos, entrada de texto, apertura de apps, etc.).
 
-Se trata de un modelo de aproximadamente 1.918 millones de parametros (1,92 B) construido sobre una arquitectura LFM3-VL con capacidades de vision y lenguaje, adaptado mediante LoRA SFT de rango 64 y alpha 128 sobre el modelo de lenguaje, con la torre de vision congelada. El ajuste se realizo en 1.250 pasos sobre un subconjunto de 92.229 filas del dataset MobileAgent-SFT-v4, equivalente a 0,43 epocas, en una unica GPU A100.
+El modelo resuelve el problema de la automatización de tareas en interfaces móviles mediante razonamiento visual y planificación multi-paso. Se inicializa desde el modelo base y se entrena sobre el dataset MobileAgent-SFT, que incluye episodios de navegación y respuesta, reglas de decisión entre responder y completar, y una lista de aplicaciones instaladas en el prompt. La versión v4 es la recomendada por el autor y la evaluada sobre las semillas reservadas de AndroidWorld.
 
-Su relevancia radica en que aborda un problema practico poco cubierto por los datasets publicos: ensenar a un agente a responder preguntas en el formato de agente en lugar de limitarse a navegar hasta la respuesta. Segun la model card, la version v4 corrige el comportamiento de v1-v3, que navegaban hasta la respuesta y luego declaraban `complete`, y reduce las alucinaciones de nombres de aplicaciones. El modelo se distribuye tambien en formato GGUF de 4 bits (1,30 GB) para su uso en telefono.
+La relevancia actual radica en su eficiencia: con solo 2B parámetros y cuantización de 4 bits (GGUF de 1,30 GB con proyector visual), logra ejecutarse en hardware móvil y de consumo, con latencias de aproximadamente 39 segundos por paso en CPU de teléfono de gama alta y 2,96 segundos por paso en GPU Apple M5. Compite con modelos más grandes como GUI-Owl-1.5-2B y MAI-UI-2B en tareas de agente GUI.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LFM3-VL (transformer multimodal vision-lenguaje); adaptacion LoRA sobre el modelo de lenguaje |
-| Parametros totales | 1.918.181.888 (1,92 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; historial limitado a los ultimos 8 pasos en texto |
-| Tipos de cuantizacion | 4 bits GGUF (version -GGUF de 1,30 GB con proyector de vision); pesos originales en safetensors |
-| Idiomas soportados | en (ingles) |
-| Licencia | lfm1.0 (LFM Open License v1.0, heredada de LiquidAI/LFM3-VL-2B) |
-| Formato de pesos | safetensors (transformers); GGUF de 4 bits disponible en repo separado; adaptador LoRA en `lora_adapter/` |
+| Arquitectura | Vision-lenguaje (lfm3_vl), transformer con torre visual congelada y modelo de lenguaje ajustado con LoRA |
+| Parámetros totales | 1.918.181.888 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | 4-bit GGUF (1,30 GB con proyector visual); safetensors en precisión completa |
+| Idiomas soportados | en (inglés) |
+| Licencia | lfm1.0 (other) |
+| Formato de pesos | safetensors, GGUF, adaptador LoRA en `lora_adapter/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LiquidAI/LFM3-VL-2B en el commit `23387be`, un modelo multimodal de tipo vision-lenguaje de la familia LFM3. El ajuste se realizo mediante LoRA SFT con rango 64 y alpha 128 aplicado exclusivamente al modelo de lenguaje, manteniendo congelada la torre de vision. Posteriormente los pesos del adaptador se fusionaron en el modelo final, aunque el adaptador queda disponible en el directorio `lora_adapter/`. El entrenamiento consistio en 1.250 pasos con batches de 32 filas, tasa de aprendizaje 2e-4 y una unica GPU A100, lo que supone 0,43 epocas sobre las 92.229 filas del dataset MobileAgent-SFT-v4.
+El modelo parte de LiquidAI/LFM3-VL-2B (commit `23387be`) y aplica un ajuste supervisado con LoRA de rango 64 y alpha 128 únicamente sobre el modelo de lenguaje, manteniendo congelada la torre visual. El adaptador se fusiona en los pesos finales y también se distribuye por separado en `lora_adapter/`. El entrenamiento consistió en 1.250 pasos con 32 filas por paso, tasa de aprendizaje 2e-4, lo que equivale a 0,43 épocas sobre 92.229 filas, ejecutado en una única GPU A100.
 
-El dataset de entrenamiento combina las filas de la version v3 adaptadas al prompt de v4, 2.386 episodios de tipo "navegar y luego responder" generados por Qwen3-VL-8B-Instruct (con confirmacion mediante una segunda llamada y una comprobacion estricta de tipos) y respuestas de ScreenQA mas cortas. Segun el autor, no se utilizaron tareas, variantes, trayectorias ni checkers de AndroidWorld durante el entrenamiento. La entrada visual se redimensiona a un maximo de 880 x 880 pixeles de area, lo que equivale aproximadamente a 720 tokens de imagen por paso.
+Los datos provienen del dataset MobileAgent-SFT (commit `3375539`), que incorpora filas de FilledIntents en el prompt v4, 2.386 episodios de navegar-y-responder (preguntas y respuestas generadas por Qwen3-VL-8B-Instruct, confirmadas con una segunda llamada y una verificación estricta de tipos) y respuestas ScreenQA más cortas. El prompt de sistema define reglas explícitas para decidir entre `answer` y `status`, lista las aplicaciones instaladas y limita el historial a los últimos 8 pasos. No se utilizaron tareas, variantes, trayectorias ni verificadores de AndroidWorld durante el entrenamiento.
+
+La innovación principal es el formato de salida compacto: una etiqueta think con la intención seguida de una única acción JSON con coordenadas normalizadas en una rejilla de 0 a 1000. La imagen se redimensiona a un máximo de 880 × 880 píxeles de área (aproximadamente 720 tokens de imagen). La decodificación se realiza con thinking activado y temperatura 0.
 
 ## Capacidades
 
-- Generacion de acciones de agente GUI sobre Android: click, pulsacion larga, entrada de texto, scroll, abrir aplicacion, navegar atras, ir a inicio, enter de teclado, esperar, responder y declarar estado.
-- Razonamiento breve previo a la accion mediante un bloque `<think>...</think>` con la intencion en texto corto, seguido de un unico JSON de accion.
-- Respuesta a preguntas del usuario en el formato de agente (`answer`), con respuesta lo mas corta posible y en el formato solicitado.
-- Declaracion de finalizacion (`status` con `complete` o `infeasible`) para objetivos que no piden informacion.
-- Uso de la lista de aplicaciones instaladas para restringir `open_app` a nombres validos.
-- Comprension de capturas de pantalla de Android con coordenadas normalizadas en rejilla 0-1000.
-- Capacidades heredadas del modelo base LFM3-VL-2B en tareas de vision-lenguaje (evaluadas en MMStar y MMLU).
-- Capacidad multilingue limitada al ingles.
-- No dispone de tool calling generico ni de function calling fuera del esquema de acciones propio del agente.
+- Generación de acciones de agente GUI en formato JSON compacto: click, long_press, input_text, scroll, open_app, navigate_back, navigate_home, keyboard_enter, wait, answer y status.
+- Razonamiento visual a partir de una captura de pantalla por paso, con coordenadas normalizadas sobre una rejilla de 0 a 1000.
+- Planificación multi-paso con historial de los últimos 8 pasos en formato `n. <intent> -> <action JSON>`.
+- Decisión entre responder una pregunta (`answer`) o finalizar una tarea (`status` con `complete` o `infeasible`), con reglas explícitas en el prompt.
+- Reconocimiento y uso de la lista de aplicaciones instaladas para evitar inventar nombres de apps.
+- Respuesta a preguntas de ScreenQA con formato corto y coincidencia estricta.
+- Capacidades multilingües limitadas al inglés.
+- Modo thinking activado mediante etiquetas think en la salida.
+- Soporte de tool calling implícito a través del esquema de acciones JSON predefinido.
+- Capacidad de respuesta a preguntas dentro de la interfaz (6 de 25 tareas de pregunta en la semilla 30).
 
 ## Casos de uso
 
-- Automatizacion de tareas repetitivas en Android: el modelo puede ejecutar secuencias de pasos sobre la interfaz (abrir una app, rellenar un campo, navegar) recibiendo una captura por paso y manteniendo un historial de los ultimos ocho pasos, lo que permite encadenar acciones multi-paso.
-- Responder preguntas sobre el estado del telefono: gracias al entrenamiento con episodios "navegar y luego responder", el modelo puede navegar hasta una pantalla concreta y emitir una respuesta corta en el formato pedido, en lugar de declarar la tarea completada sin informacion.
-- Pruebas de aceptacion de interfaces moviles: el modelo puede utilizarse como agente de referencia en pipelines de evaluacion de apps Android, ejecutando objetivos predefinidos sobre builds de prueba y registrando las acciones emitidas.
-- Investigacion en agentes GUI: sirve como linea base reproducible para comparar estrategias de prompting, historiales de pasos y politicas de actuacion en entornos Android, dado que el autor publica harness y resultados en su repositorio.
-- Despliegue en dispositivo: la version GGUF de 4 bits (1,30 GB con proyector de vision) permite ejecutar el modelo en telefono con llama.cpp, con un coste de aproximadamente 39 segundos por paso en un Snapdragon 8 Elite Extreme Gen 6, adecuado para demos y pruebas offline.
-- Evaluacion de modelos multimodales en tareas de grounding visual: las coordenadas normalizadas y el formato JSON compacto permiten medir la precision de localizacion de elementos de interfaz en capturas reales.
-- Generacion de datos sinteticos de trayectorias: el modelo puede proponer pasos de agente que luego se filtran y validan para construir datasets de entrenamiento de agentes moviles, siguiendo el patron empleado por el propio autor con Qwen3-VL-8B-Instruct.
+- Automatización de pruebas de aplicaciones Android: el modelo puede ejecutar secuencias de acciones sobre una app real para validar flujos de usuario, gracias a su formato de salida JSON estructurado y su capacidad de razonamiento visual paso a paso.
+- Agente de accesibilidad para usuarios con movilidad reducida: interpreta la pantalla y ejecuta acciones por voz o texto, con latencias de aproximadamente 39 segundos por paso en CPU móvil y 2,96 segundos en GPU Apple M5.
+- Asistente de atención al cliente en apps móviles: gestiona conversaciones multi-turno y puede navegar por la interfaz para responder preguntas, usando la acción `answer` con formato corto y la lista de apps instaladas para evitar alucinaciones de nombres.
+- Automatización de tareas repetitivas en el teléfono: el modelo puede abrir apps, introducir texto, desplazarse y completar formularios siguiendo un objetivo en lenguaje natural, con historial de 8 pasos para mantener coherencia.
+- Evaluación de agentes GUI en investigación: sirve como referencia ligera (2B) para comparar con modelos mayores en benchmarks como AndroidWorld y MobileWorld, con resultados reproducibles en semillas reservadas.
+- Despliegue en dispositivos de borde: su cuantización 4-bit GGUF de 1,30 GB permite ejecución en teléfonos de gama alta y GPUs de consumo, adecuado para prototipos de agentes móviles sin infraestructura en la nube.
+- Generación de datos sintéticos de trayectorias: el modelo puede producir episodios de navegación y respuesta que sirvan para entrenar o evaluar otros agentes, dado su formato de salida tipado y verificable.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card. El harness es identico para todos los modelos: una captura por paso, GGUF de 4 bits via llama.cpp, mismo presupuesto de pasos, temperatura 0; las excepciones cuentan como fallo.
-
-| Benchmark | v4 | GUI-Owl-1.5-2B | MAI-UI-2B |
+| Benchmark | Main | GUI-Owl-1.5-2B | MAI-UI-2B |
 |---|---|---|---|
-| AndroidWorld seeds reservadas 7 / 1234 / 2026 (348 tareas) | 54 (18 / 17 / 19) | 47 | no ejecutado |
-| AndroidWorld seed 30 (116 tareas, desarrollo) | 18 | 23 | 32 |
-| MobileWorld (105 tareas GUI en ingles) | 6 | 22 | 11 |
-| CPU de telefono (Snapdragon 8 Elite Extreme Gen 6), segundos por paso | ~39 | ~1.100 | ~1.063 |
-| GPU Apple M5, mediana de segundos por paso | 2,96 | 7,00 | 9,35 |
+| AndroidWorld semillas reservadas 7 / 1234 / 2026 (348 tareas) | 54 (18 / 17 / 19) | 47 | no ejecutado |
+| AndroidWorld semilla 30 (116 tareas, desarrollo) | 18 | 23 | 32 |
+| MobileWorld (105 tareas GUI en inglés) | 6 | 22 | 11 |
+| CPU de teléfono (Snapdragon 8 Elite Extreme Gen 6), segundos por paso | ~39 | ~1.100 | ~1.063 |
+| GPU Apple M5, mediana de segundos por paso del modelo | 2,96 | 7,00 | 9,35 |
 
-Datos adicionales de la model card:
-
-- v4 frente a GUI-Owl en las seeds reservadas: +2,0 puntos, IC 95% [−4,5, +8,6], p = 0,60. No inferior en el margen preregistrado de −6,9 puntos; la superioridad no queda demostrada.
-- La ventaja proviene de plantillas cuyo texto de objetivo no puede cambiar con la seed. En las 78 plantillas cuyo texto de objetivo si cambia, v4 y GUI-Owl estan igualados (32 frente a 33).
-- MobileWorld: GUI-Owl es claramente superior (p = 3 x 10⁻⁵).
-- Evaluacion offline: precision de paso en AndroidControl test high-level / low-level de 0,728 / 0,908; coincidencia estricta de respuesta en 136 preguntas reservadas de 0,868, con 0 respuestas falsas en 80 controles de objetivo de accion; MMStar / MMLU 52,9% / 50,4% (sin cambio significativo respecto al modelo base).
-- Responde 6 de las 25 tareas de pregunta en la seed 30 (v1-v3: 0).
+- Main vs GUI-Owl en semillas reservadas: +2,0 puntos, IC 95% [−4,5; +8,6], p = 0,60. No inferior en el margen preregistrado de −6,9 puntos; superioridad no demostrada.
+- La ventaja proviene de plantillas cuyo texto de objetivo no cambia con la semilla. En las 78 plantillas cuyo texto sí cambia, Main y GUI-Owl están igualados (32 vs 33).
+- MobileWorld: GUI-Owl es claramente mejor (p = 3 × 10⁻⁵).
+- Offline: precisión de paso alto/bajo nivel en AndroidControl test de 0,728 / 0,908; coincidencia estricta de respuesta en 136 preguntas reservadas de 0,868, con 0 respuestas falsas en 80 controles de objetivo de acción; MMStar / MMLU 52,9% / 50,4% (sin cambio significativo respecto al modelo base).
+- Responde 6 de las 25 tareas de pregunta en la semilla 30 (los modelos Dev anteriores: 0).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (safetensors): no disponible en la informacion proporcionada; el repo pesa 4,1 GB, lo que da una referencia del orden de magnitud para pesos en bf16/fp16.
-- Version GGUF de 4 bits: 1,30 GB incluyendo el proyector de vision, apta para dispositivos con poca memoria.
-- GPU de escritorio: el autor reporta 2,96 segundos por paso (mediana) en una GPU Apple M5; no se proporcionan cifras para A100, H100 ni RTX 4090.
-- CPU de telefono: aproximadamente 39 segundos por paso en un Snapdragon 8 Elite Extreme Gen 6, muy por debajo de los ~1.100 y ~1.063 segundos por paso de GUI-Owl-1.5-2B y MAI-UI-2B en el mismo hardware.
-- Cabe en GPU de consumo: si, en cuantizacion de 4 bits (1,30 GB); no se especifican modelos concretos de GPU de consumo.
-- Opciones de despliegue: transformers (libreria declarada, con `custom_code`), llama.cpp para la version GGUF. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
-- Latencia y throughput: solo se publican latencias por paso (2,96 s en Apple M5, ~39 s en Snapdragon 8 Elite Extreme Gen 6); no hay datos de throughput.
+- VRAM estimada para inferencia: aproximadamente 1,30 GB en cuantización 4-bit GGUF con proyector visual; en safetensors de precisión completa, alrededor de 4 GB (tamaño del repo 4,1 GB).
+- GPU recomendadas: A100 para entrenamiento (una unidad utilizada); para inferencia, GPU Apple M5 (2,96 s/paso), GPUs de consumo con al menos 4-6 GB de VRAM.
+- Cabe en GPU de consumo: sí, en cuantización 4-bit GGUF; también en CPU de teléfono de gama alta (Snapdragon 8 Elite Extreme Gen 6, ~39 s/paso).
+- Opciones de despliegue: llama.cpp (usado en la evaluación con GGUF 4-bit), transformers, vLLM y TGI no confirmados en la información disponible.
+- Latencia y throughput: ~39 s/paso en CPU móvil, 2,96 s/paso en GPU Apple M5; GUI-Owl tarda ~198 s y MAI-UI ~183 s en el mismo límite de 1.024 tokens en CPU móvil.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | AndroidWorld (seeds reservadas) | MobileWorld | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | AndroidWorld (semillas reservadas) | MobileWorld | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| LFM3-VL-2B-MobileAgent-v4 | 1,92 B | no disponible (historial de 8 pasos) | 54 / 348 | 6 / 105 | lfm1.0 | Hugging Face (safetensors + GGUF 4 bits) |
-| GUI-Owl-1.5-2B | no disponible en la informacion | no disponible | 47 / 348 | 22 / 105 | no disponible | no disponible |
-| MAI-UI-2B | no disponible en la informacion | no disponible | no ejecutado en seeds reservadas; 32 en seed 30 | 11 / 105 | no disponible | no disponible |
-
-Notas: la comparacion con GUI-Owl-1.5-2B y MAI-UI-2B procede exclusivamente de la model card del autor. El margen de +2,0 puntos sobre GUI-Owl en las seeds reservadas no es estadisticamente significativo (p = 0,60) y la superioridad no se demuestra; en MobileWorld GUI-Owl es claramente mejor. No se dispone de datos de parametros, contexto ni licencia de los modelos comparados en la informacion proporcionada.
+| LFM3-VL-2B-MobileAgent (Main) | 1,918B | no disponible | 54 | 6 | lfm1.0 | Hugging Face |
+| GUI-Owl-1.5-2B | ~2B | no disponible | 47 | 22 | no disponible | no disponible |
+| MAI-UI-2B | ~2B | no disponible | no ejecutado | 11 | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion: el autor advierte explicitamente de que no debe dejarse actuar sin supervision en un telefono con cuentas reales, mensajes o pagos.
-- Solo acepta objetivos en ingles; no se ha entrenado ni evaluado en otros idiomas.
-- Una unica captura por paso y sin memoria mas alla del historial textual de ocho pasos; no hay estado visual persistente ni planificacion a largo plazo.
-- Entrenado exclusivamente con demostraciones grabadas; nunca ha interactuado con un telefono real durante el entrenamiento, lo que puede provocar un comportamiento fuera de distribucion ante interfaces no vistas.
-- Riesgo de alucinacion en nombres de aplicaciones y en respuestas: aunque v4 lo reduce respecto a v1-v3, persiste la posibilidad de inventar apps o contenido.
-- Rendimiento limitado en MobileWorld (6 de 105) y peor que GUI-Owl en ese benchmark; la ventaja en AndroidWorld depende de plantillas cuyo objetivo no varia con la seed.
-- Sin resultados significativos de mejora sobre el modelo base en MMStar y MMLU, lo que sugiere que el ajuste esta muy especializado y no mejora capacidades generales.
-- Licencia LFM Open License v1.0 (lfm1.0), heredada de LiquidAI/LFM3-VL-2B: es necesario revisar los terminos del archivo LICENSE antes de cualquier uso comercial, ya que la licencia se etiqueta como "other".
-- Latencia alta en CPU de telefono (~39 s por paso), lo que limita su uso interactivo en dispositivo.
-- No se han publicado datos de sesgos especificos; al ser un modelo derivado de un base entrenado principalmente en ingles, se esperan sesgos similares a los de la familia LFM3.
+- Modelo de investigación: la model card indica explícitamente que es un modelo research; no se garantiza su robustez en producción.
+- Superioridad no demostrada frente a GUI-Owl en semillas reservadas (p = 0,60); la ventaja se concentra en plantillas con texto de objetivo fijo.
+- Rendimiento claramente inferior a GUI-Owl en MobileWorld (6 vs 22, p = 3 × 10⁻⁵).
+- Solo soporta inglés; no hay capacidades multilingües.
+- Riesgo de alucinación en nombres de aplicaciones mitigado parcialmente por la lista de apps instaladas en el prompt, pero no eliminado.
+- Respuesta a preguntas limitada: 6 de 25 tareas de pregunta en la semilla 30.
+- Licencia lfm1.0 con restricciones para uso comercial; es necesario revisar el archivo LICENSE antes de desplegar en producción.
+- Contexto limitado a los últimos 8 pasos del historial, lo que puede afectar tareas de horizonte largo.
+- Formato de salida rígido: requiere respetar el esquema JSON y las coordenadas normalizadas 0-1000; desviaciones pueden romper la integración.
+- Evaluación realizada con una captura por paso y temperatura 0; el comportamiento puede variar con otras configuraciones de decodificación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-v4
-- Version GGUF de 4 bits: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-v4-GGUF
-- Dataset de entrenamiento: https://huggingface.co/datasets/experimentalmachines/MobileAgent-SFT-v4
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
-- Repositorio del proyecto: https://github.com/experimentalmachines/lfm3-mobile-agent
-- Documentacion de modelos: https://github.com/experimentalmachines/lfm3-mobile-agent/blob/main/docs/models.md
-- Resultados: https://github.com/experimentalmachines/lfm3-mobile-agent/blob/main/docs/results.md
+- Dataset de entrenamiento: https://huggingface.co/datasets/experimentalmachines/MobileAgent-SFT
+- Versión GGUF para teléfono: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-GGUF
+- Modelo previo (Dev-FilledIntents): https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-Dev-FilledIntents
+- Guía de nombres: https://github.com/ExperimentalMachines/lfm3-mobile-agent/blob/main/docs/naming.md
+- Repositorio del proyecto: https://github.com/ExperimentalMachines/lfm3-mobile-agent
+- Licencia: LICENSE (incluido en el repositorio del modelo)

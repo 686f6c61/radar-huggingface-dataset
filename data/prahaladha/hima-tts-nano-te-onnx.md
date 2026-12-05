@@ -2,85 +2,109 @@
 
 ## Resumen
 
-hima-tts-nano-te-ONNX es la conversión a formato ONNX del modelo de síntesis de voz hima-tts-nano-te, desarrollado por el usuario Prahaladha. Se trata de un modelo de text-to-speech (TTS) orientado principalmente al telugu, con soporte secundario de inglés en el texto de entrada, y con un tamaño de 62 millones de parámetros. Su propósito es generar audio de voz de forma rápida en CPU, sin dependencia de PyTorch en tiempo de inferencia, lo que lo hace adecuado para despliegues ligeros en Windows, Linux y macOS.
+hima-tts-nano-te-ONNX es la conversión a formato ONNX del modelo de síntesis de voz hima-tts-nano-te, desarrollado por el autor Prahaladha. Se trata de un sistema text-to-speech especializado en telugu (con soporte adicional de inglés) que consta de 62 millones de parámetros y que ha sido exportado a ONNX para permitir inferencia en CPU sin dependencia de PyTorch, en plataformas Windows, Linux y macOS.
 
-La relevancia de esta versión ONNX radica en su portabilidad y eficiencia: incluye pesos en `fp32` e `int8`, y según el autor alcanza 12x tiempo real en `fp32` y 17x en `int8` sobre una CPU Apple M4 Pro con 4 hilos, frente a 6x de la versión PyTorch en el mismo hardware. Incorpora seis voces predefinidas (tres femeninas y tres masculinas) y permite clonar voces a partir de una grabación breve, aunque ese proceso de clonación requiere el repositorio original basado en PyTorch.
+El modelo resuelve el problema del despliegue de TTS en entornos sin GPU y sin stack de PyTorch: al estar en ONNX, puede ejecutarse con onnxruntime en cualquier CPU e incluso en navegador mediante onnxruntime-web. Incluye seis voces integradas (tres femeninas y tres masculinas) y permite clonar voces a partir de grabaciones, así como generar voces aleatorias reproducibles mediante semilla.
 
-El modelo está pensado para aplicaciones de lectura de texto en telugu con latencia baja y requisitos de hardware mínimos. La licencia figura como "other", sin que la información disponible detalle sus términos concretos.
+La relevancia actual del modelo reside en su eficiencia: la cuantización int8 reduce el tamaño de los ficheros de 273 MB a 84 MB y acelera la inferencia aproximadamente 1,4 veces en CPU manteniendo una precisión de transcripción prácticamente idéntica a fp32, según la evaluación del propio autor sobre 1.202 frases. El repositorio ocupa 0,7 GB e incluye código, grafos ONNX, tokenizador y ficheros de voces.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS neuronal; detalles de arquitectura no especificados) |
+| Arquitectura | no disponible (modelo TTS con cabecera de flujo y decodificador de audio; detalles no especificados) |
 | Parametros totales | 62 millones |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp32 e int8 (grafos ONNX separados) |
+| Tipos de cuantizacion | fp32 e int8 (pesos de matriz del modelo de voz en 8 bits, salvo capas pequeñas de entrada y salida del flow head en float32; pesos de atención del decodificador de audio en 8 bits, convoluciones en float32) |
 | Idiomas soportados | telugu (te), inglés (en) |
-| Licencia | other |
-| Formato de pesos | ONNX (grafos), safetensors (prefijo y voces) |
+| Licencia | other (no especificada en detalle) |
+| Formato de pesos | ONNX (grafos), safetensors (prefix.safetensors, voices.safetensors) |
+| Frecuencia de muestreo de salida | 24 kHz, audio float32 |
+| Voces integradas | Bhavana, Lakshmi, Sravani (femeninas); Srinivas, Karthik, Pranay (masculinas) |
+| Tamano del repositorio | 0,7 GB |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo más allá de que se trata de un modelo TTS neuronal de 62 millones de parámetros. La versión ONNX se organiza en varios grafos: `onnx/base/` y `onnx/voices/` contienen el modelo en `fp32` e `int8`, con una variante de `voices/` ajustada específicamente para las seis voces integradas, y `onnx/decoder.onnx` transforma la salida del modelo en audio. Además, `prefix.safetensors` almacena los pesos que el código utiliza antes de invocar los grafos, y `tokenizer.model` y `config.yaml` definen el tokenizador de texto y los parámetros de muestreo.
+La información disponible no detalla la arquitectura interna completa del modelo más allá de su estructura de inferencia: el sistema se compone de un modelo de voz principal (grafos en `onnx/base/` y `onnx/voices/`), un decodificador de audio (`onnx/decoder.onnx` y su variante `decoder_int8.onnx`) que convierte la salida del modelo en audio, y un conjunto reducido de pesos previos (`prefix.safetensors`) que el código utiliza antes de los grafos. El modelo base hima-tts-nano-te tiene 62 millones de parámetros y está orientado a síntesis de voz en telugu.
 
-No se han publicado en la información disponible datos sobre el volumen de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. El modelo base incluye un módulo de normalización de texto (`text/`) que convierte números, fechas y cantidades a palabras, y permite la clonación de voz mediante un fichero `.safetensors` generado con el repositorio original. La salida de audio es float32 a 24 kHz.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de RLHF o DPO. La model card únicamente documenta el proceso de conversión a ONNX y la cuantización int8, indicando que la versión `voices/` está ajustada específicamente para las seis voces integradas. La clonación de voces requiere ejecutar una vez el repositorio principal con PyTorch (`python -m hima_tts --save-voice me.safetensors --from me.wav`) y reutilizar después el fichero resultante en la versión ONNX.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto en telugu, con mezcla de términos en inglés en la entrada.
-- Generación de audio a 24 kHz en formato float32.
-- Seis voces integradas: Bhavana, Lakshmi y Sravani (femeninas); Srinivas, Karthik y Pranay (masculinos).
-- Selección de voz aleatoria si no se especifica ninguna.
-- Reproducibilidad mediante semilla (`seed=`) para obtener la misma locución.
-- Clonación de voz a partir de una grabación corta, usando el repositorio base con PyTorch para generar un fichero `.safetensors`.
-- Normalización de texto: conversión de números, fechas y cantidades a palabras.
-- Inferencia en CPU sin PyTorch, en Windows, Linux y macOS.
-- No se indica soporte de tool calling, agentes, visión ni audio de entrada.
+- Síntesis de voz (text-to-speech) en telugu, con soporte de inglés mezclado en el texto de entrada.
+- Seis voces integradas: Bhavana, Lakshmi, Sravani (femeninas) y Srinivas, Karthik, Pranay (masculinas).
+- Generación de voces aleatorias cuando no se especifica voz, con posibilidad de fijar semilla (`seed=`) para obtener el mismo resultado en cada ejecución.
+- Clonación de voz a partir de una grabación, mediante fichero de voz en formato safetensors generado con el repositorio principal.
+- Normalización de texto: el directorio `text/` convierte números, fechas y cantidades en palabras.
+- Salida de audio float32 a 24 kHz, guardable en WAV.
+- Inferencia en CPU sin PyTorch, en Windows, Linux y macOS, y también en navegador mediante onnxruntime-web.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni visión.
 
 ## Casos de uso
 
-- Lectura de contenido en telugu en aplicaciones móviles o de escritorio: el modelo puede sintetizar texto a voz en CPU sin GPU, lo que permite integrarlo en apps ligeras con requisitos mínimos de hardware.
-- Sistemas de accesibilidad para personas con discapacidad visual: la generación a 24 kHz y la velocidad de 12x-17x tiempo real permiten leer documentos largos con latencia baja en equipos convencionales.
-- Asistentes de voz para atención al cliente en telugu: las seis voces predefinidas permiten asignar timbres distintos a diferentes flujos o marcas sin entrenamiento adicional.
-- Audiolibros y narración automatizada: la normalización de números, fechas y cantidades facilita la lectura de textos con datos numéricos sin preprocesado manual.
-- Integración en pipelines de CI/CD para pruebas de audio: al no requerir PyTorch y ser un artefacto ONNX de 0,6 GB, puede desplegarse en contenedores ligeros para generar locuciones de prueba de forma reproducible con `seed=`.
-- Prototipado de interfaces conversacionales en telugu: la clonación de voz permite crear una voz de marca a partir de una grabación breve y usarla después en la versión ONNX mediante `voice_file`.
-- Generación de avisos y notificaciones habladas: la velocidad de inferencia en CPU permite sintetizar mensajes cortos en tiempo real en servidores sin acelerador.
+- Lectura de contenido en telugu para aplicaciones de accesibilidad: el modelo convierte artículos o notificaciones en audio a 24 kHz con voces naturales, y su reducido tamaño permite integrarlo en aplicaciones de escritorio sin GPU.
+- Asistentes de voz locales en dispositivos sin acelerador: al ejecutarse con onnxruntime en CPU y con la variante int8 de 84 MB por conjunto de voz, cabe en equipos modestos y en entornos embebidos con Windows o Linux.
+- Síntesis de voz en el navegador: mediante onnxruntime-web (una hebra WASM) el modelo funciona a 2,9x tiempo real en fp32 y 2,3x en int8, lo que habilita lectores web o demos interactivas sin backend.
+- Generación de audiolibros o boletines en telugu: la posibilidad de fijar semilla permite producir tomas consistentes y encadenar frases con la misma voz a lo largo de un documento largo.
+- Localización de contenidos mixtos telugu-inglés: el soporte de ambos idiomas y la normalización de números, fechas y cantidades facilitan doblar material divulgativo que mezcla terminología inglesa.
+- Prototipado de voces personalizadas: la clonación de voz a partir de una grabación permite crear una voz de marca propia y reutilizarla en la versión ONNX para producción ligera.
+- Pruebas automatizadas de pipelines de audio: la API `say` con semilla y la salida WAV facilitan la generación de fixtures reproducibles en tests de integración.
 
 ## Benchmarks y rendimiento
 
-| Metrica | fp32 | int8 | Referencia |
-|---|---|---|---|
-| Velocidad en CPU Apple M4 Pro (4 hilos) | 12x tiempo real | 17x tiempo real | PyTorch en la misma CPU: 6x |
-| Tasa de letras leídas incorrectamente (12 frases de prueba) | 6,9% | 6,2% | menor es mejor |
+Datos publicados por el autor en la model card. Velocidad medida en CPU Apple M4 Pro sobre 48 frases:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, dado que se trata de un modelo TTS y no de un modelo de lenguaje.
+| Metrica | fp32 | int8 |
+|---|---|---|
+| 4 hebras (tiempo real) | 10,7x | 15,0x |
+| 1 hebra (tiempo real) | 6,7x | 10,5x |
+| Tamano de ficheros por conjunto de voz | 273 MB | 84 MB |
+
+En navegador (onnxruntime-web 1.23, una hebra WASM, mismos grafos): fp32 2,9x tiempo real e int8 2,3x tiempo real; en WASM los kernels de matriz int8 son mas lentos que los de coma flotante, por lo que allí fp32 es mas rapido e int8 solo aporta menor tamano.
+
+Precision de lectura sobre 1.202 frases (1.002 con las seis voces, 200 con voces aleatorias), misma frase y semilla en ambas versiones, evaluadas con dos reconocedores de voz (Sarvam saaras v4 y Hima ASR). Metrica: porcentaje de letras erroneas (menor es mejor):
+
+| Letras erroneas | fp32 | int8 |
+|---|---|---|
+| Voces integradas, Sarvam saaras v4 | 3,15% | 3,39% |
+| Voces integradas, Hima ASR | 4,15% | 4,07% |
+| Voces aleatorias, Sarvam saaras v4 | 4,74% | 3,76% |
+| Voces aleatorias, Hima ASR | 5,16% | 4,16% |
+
+La diferencia linea a linea entre int8 y fp32 es de +0,04 puntos en Sarvam (intervalo de confianza del 95% de -0,42 a +0,49), lo que el autor interpreta como la misma precision. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no aplican a un modelo TTS.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica para inferencia en CPU; el modelo está diseñado para ejecutarse sin GPU.
-- GPU recomendadas: no se especifican; el modelo está optimizado para CPU.
-- Cabe en CPU convencional: el repositorio ocupa 0,6 GB y el modelo tiene 62M parámetros, por lo que es viable en equipos de escritorio y portátiles sin acelerador.
-- Opciones de despliegue: inferencia mediante el paquete `hima_onnx` incluido en el repositorio, con ONNX Runtime; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: 12x tiempo real en `fp32` y 17x en `int8` sobre Apple M4 Pro con 4 hilos; no se proporcionan datos para otras CPU.
+- VRAM: no aplica en el caso principal, ya que el modelo esta disenado para inferencia en CPU. No se especifica requisito de VRAM para una hipotetica ejecucion en GPU.
+- CPU: funciona en Windows, Linux y macOS. Velocidad de referencia en Apple M4 Pro: 15,0x tiempo real con int8 a 4 hebras y 10,5x a 1 hebra.
+- GPU: no se documentan GPU recomendadas ni soporte GPU especifico; el foco del modelo es CPU.
+- Cabe en cualquier equipo de consumo: los ficheros por conjunto de voz son de 84 MB en int8 y 273 MB en fp32, mas el decodificador y el resto de artefactos del repositorio (0,7 GB en total).
+- Despliegue: onnxruntime en Python (API `OnnxTTS` del paquete `hima_onnx`) y onnxruntime-web 1.23 en navegador con WASM. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: expresados en factor de tiempo real segun la tabla anterior; no se publican valores absolutos de latencia en milisegundos.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de TTS en telugu ni datos de rendimiento de alternativas.
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Como referencia interna, la unica comparacion disponible es entre las dos precisiones del propio modelo (fp32 frente a int8) en las tablas de rendimiento y precision anteriores.
+
+| Modelo | Parametros | Idiomas | Formato | Licencia | Contexto |
+|---|---|---|---|---|---|
+| hima-tts-nano-te-ONNX | 62 M | te, en | ONNX | other | no disponible |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia figura como "other" y no se detallan sus términos; es necesario consultar el repositorio para confirmar las condiciones de uso comercial.
-- El modelo está orientado principalmente al telugu; el soporte de inglés se limita a términos embebidos en el texto, no a síntesis completa en inglés.
-- La clonación de voz requiere el repositorio base con PyTorch, por lo que no es posible realizarla únicamente con la versión ONNX.
-- La tasa de error de lectura de letras es del 6,9% en `fp32` y del 6,2% en `int8` sobre 12 frases de prueba, lo que indica que aún puede haber errores de pronunciación.
-- No se han publicado datos sobre sesgos, riesgo de alucinación (no aplica en el mismo sentido que en modelos de lenguaje) ni limitaciones de contexto.
-- El número de descargas (16) y de likes (0) es muy bajo, lo que sugiere poca validación por parte de la comunidad.
-- No se especifican los datos de entrenamiento ni la procedencia de las voces, lo que puede plantear dudas sobre derechos de uso de las mismas.
+- La licencia es "other" y no se detallan sus terminos; es imprescindible revisar las condiciones antes de un uso comercial.
+- El modelo esta especializado en telugu; el soporte de ingles se limita a texto mezclado y no se documenta como sintesis completa en ingles.
+- No se documentan sesgos conocidos, pero al ser un modelo de voz entrenado con datos no especificados puede reproducir sesgos de acento, genero o prosodia de dichos datos.
+- Riesgo de alucinacion en la pronunciacion: la evaluacion del autor reporta entre un 3,15% y un 5,16% de letras erroneas segun reconocedor y tipo de voz, por lo que la fidelidad no es perfecta.
+- La clonacion de voz requiere el repositorio principal con PyTorch al menos una vez; la version ONNX por si sola no permite extraer voces de grabaciones.
+- En navegador, int8 es mas lento que fp32 con WASM; la eleccion de precision debe hacerse segun el entorno de despliegue.
+- No se especifican la longitud de contexto ni el limite de texto por llamada; los textos largos probablemente deban dividirse en frases.
+- No dispone de tool calling, agentes ni capacidades multimodales, por lo que no debe plantearse como sustituto de un LLM.
+- El uso de clonacion de voz conlleva riesgos de suplantacion; conviene aplicar controles de consentimiento en produccion.
 
 ## Enlaces
 
-- [Hugging Face: Prahaladha/hima-tts-nano-te-ONNX](https://huggingface.co/Prahaladha/hima-tts-nano-te-ONNX)
-- [Hugging Face: Prahaladha/hima-tts-nano-te (modelo base)](https://huggingface.co/Prahaladha/hima-tts-nano-te)
+- Modelo en Hugging Face: https://huggingface.co/Prahaladha/hima-tts-nano-te-ONNX
+- Modelo base: https://huggingface.co/Prahaladha/hima-tts-nano-te

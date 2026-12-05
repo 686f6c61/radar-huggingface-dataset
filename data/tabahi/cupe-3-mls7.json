@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 156,
+  "downloads_30d": 157,
   "trending_score": 0,
   "parameters": 13544596,
   "parameters_human": "13.5M",
@@ -58,16 +58,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Tabahi/CUPE-3-mls7 · Hugging Face",
-      "url": "https://huggingface.co/Tabahi/CUPE-3-mls7",
-      "snippet": "Tabahi / CUPE-3-mls7 Like 0 PyTorch Safetensors 7 languages forced-alignment phoneme-recognition phoneme-segmentation speech License:agpl-3.0 Model card FilesFiles and versions xet Community Copy to bucket new CUPE v3 (p3cupe) · multilingual (de, es, fr, it, nl, pl, pt) Training Usage Training checkpoint"
-    },
-    {
-      "title": "Tabahi/CUPE-3-en-base · Hugging Face",
-      "url": "https://huggingface.co/Tabahi/CUPE-3-en-base",
-      "snippet": "CUPE-3-mls7 was warm-started from this checkpoint. ... TIMIT: 400 clips (English, never trained on), split in a tune half (picked the checkpoint and the decoder) and a holdout half. lev_f1_25ms is phone-boundary F1 within 25 ms; phone_hit_25ms is the share of phones whose onset is within 25 ms."
-    }
-  ]
+  "sources": []
 }

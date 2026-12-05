@@ -5,7 +5,7 @@
   "author": "vcruz305",
   "url": "https://huggingface.co/vcruz305/MiniCPM5-15B-A2.5B-DSpark-SAGE-REXL3",
   "created_at": "2026-12-04T06:27:32.000Z",
-  "updated_at": "2026-12-04T06:27:42.000Z",
+  "updated_at": "2026-12-04T19:00:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

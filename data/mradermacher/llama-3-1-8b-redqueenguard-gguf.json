@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 151,
+  "downloads_30d": 180,
   "trending_score": 0,
   "parameters": 8030261312,
   "parameters_human": "8.03B",
@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Ich bin nicht erwerbstätig und freiwillig versichert. Wie hoch ist mein ...",
-      "url": "https://www.tk.de/techniker/versicherung/gut-versichert-in-jeder-lebenslage/freiwillige-krankenversicherung-tk/beitragshoehe-freiwillig-versichert-nicht-erwerbstaetig-2006970",
-      "snippet": "6 days ago · Liegt - wie in den meisten Fällen - kein eigenes Einkommen vor (zum Beispiel Mieteinnahmen), beträgt der monatliche …"
-    },
-    {
-      "title": "Krankenkassenbeitrag für freiwillig Versicherte",
-      "url": "https://www.krankenkassen.de/gesetzliche-krankenkassen/krankenkasse-beitrag/freiwillig-versichert-gkv/",
-      "snippet": "Der Krankenkassen-Beitrag richtet sich nach dem Einkommen - auch für freiwillig gesetzlich Versicherte, wie Freiberufler und …"
-    },
-    {
-      "title": "Ich bin nicht erwerbs­tätig und frei­willig versi­chert. Wie hoch ist ...",
-      "url": "https://www.dak.de/dak/ihr-anliegen/mitgliedschaft-und-beitraege/ich-bin-nicht-erwerbs-taetig-und-frei-willig-versi-chert-wie-hoch-ist-mein-beitrag-_7064",
-      "snippet": "Dec 20, 2025 · Wie hoch die Beiträge zur Krankenversicherung für freiwillig Versicherte sind, hängt von Ihren monatlichen …"
-    },
-    {
-      "title": "Krankenversicherung ohne Einkommen: Was gilt? ️",
-      "url": "https://www.krankenkasseninfo.de/ratgeber/60647/krankenversicherung-ohne-einkommen.html",
-      "snippet": "Feb 19, 2026 · Wer über kein eigenes Einkommen verfügt, muss die Sozialbeiträge für die Krankenkasse und Pflegeversicherung …"
-    },
-    {
-      "title": "Krankenkassenbeitrag-Rechner 2026 & 2027 - Deutschlandrechner",
-      "url": "https://www.deutschland-rechner.de/krankenkassenbeitrag-rechner",
-      "snippet": "Der GKV-Mindestbeitrag 2026 basiert auf der Mindestbemessungsgrundlage von 1.318,33 €/Monat. Mindestbeitrag ohne …"
-    }
-  ]
+  "sources": []
 }

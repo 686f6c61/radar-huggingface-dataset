@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Jundot (Jun Kim) - Hugging Face",
-      "url": "https://huggingface.co/Jundot/models",
-      "snippet": "AI & ML interests ... Recent Activity updated a model about 2 hours ago ... published a model about 2 hours ago"
-    },
-    {
-      "title": "Jundot/Qwen3.8-27B-oQ8e-mtp · Hugging Face",
-      "url": "https://huggingface.co/Jundot/Qwen3.8-27B-oQ8e-mtp",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "clef (Cloudflare) · Cloudflare AI docs · Cloudflare Workers AI docs",
-      "url": "https://developers.cloudflare.com/workers-ai/models/clef/",
-      "snippet": "Clef is a 27B multimodal decision model that turns a state and a schema of typed questions into decisions. It reads the state as text, JSON, images, or video, and returns a probability for every allowed option of every question."
-    },
-    {
-      "title": "Clef - API Pricing & Providers | OpenRouter",
-      "url": "https://openrouter.ai/cloudflare/clef",
-      "snippet": "Clef is Cloudflare&#x27;s open-source 27B multimodal decision model, a fine-tune of Qwen3.8-27B served on Workers AI. $0.24 per million input tokens, $0 per million output tokens. Higher uptime with 2 providers."
-    },
-    {
-      "title": "Jundot--Qwen3.8-27B-oQ8e-mtp on M3 Ultra (80c) - omlx.ai",
-      "url": "https://omlx.ai/benchmarks/performance/mfg06zo5",
-      "snippet": "M3 Ultra (80c) · 512 GB · 8bit · 2026-10-07 URL Copy Recipe Copy"
-    }
-  ]
+  "sources": []
 }

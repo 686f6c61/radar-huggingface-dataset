@@ -2,75 +2,89 @@
 
 ## Resumen
 
-YawtLLM es un modelo de lenguaje publicado en Hugging Face por la organizacion YawtTechnologies bajo licencia Apache 2.0. El repositorio se creo el 7 de noviembre de 2026 y, en el momento de redactar esta ficha, no registra descargas ni interacciones, lo que lo situa en una fase muy temprana de publicacion o en un estado puramente experimental. La model card distribuida con los pesos se limita a declarar la licencia Apache 2.0, sin incluir informacion sobre arquitectura, datos de entrenamiento, tokenizador o capacidades.
+YawtLLM es una distribución de modelos cuantizados en formato GGUF derivada de la familia Qwen2.5-Coder, publicada por Yawt Technologies Private Limited. No se trata de un modelo entrenado desde cero, sino de una conversión y empaquetado de los pesos originales de Qwen2.5-Coder en cuantizaciones Q4_K_M orientadas a inferencia local en CPU mediante llama.cpp y el runtime propietario YawtAI Neural Engine. El repositorio incluye variantes nominales de 7B, 14B y 32B, aunque solo las dos primeras están disponibles en el momento de la publicación.
 
-La ausencia de documentacion tecnica impide confirmar la arquitectura, el numero de parametros, la longitud de contexto o los idiomas soportados. Tampoco se ha publicado informacion sobre el pipeline de inferencia asociado ni sobre procesos de alineacion como RLHF o DPO. Cualquier evaluacion de sus capacidades reales requeriria inspeccionar directamente los archivos de pesos del repositorio, que no forman parte de la informacion disponible.
+El modelo resuelve el problema de ejecutar generación de código asistida por IA en entornos sin GPU o con recursos limitados, ofreciendo pesos ya cuantizados y listos para consumir con llama.cpp. La relevancia actual radica en la proliferación de flujos de trabajo de desarrollo local y privado, donde el envío de código a APIs de terceros no es aceptable por motivos de confidencialidad. La ficha técnica se centra en la variante de 14B, cuyos parámetros totales declarados en safetensors son 14.770.033.664.
 
-Por tanto, esta ficha recoge de forma explicita los datos confirmados (autor, licencia, fechas de publicacion) y marca como no disponible todo aquello que el autor no ha hecho publico. Es relevante para desarrolladores e investigadores unicamente como referencia de un modelo con permisos permisivos, pero sin garantias documentadas de rendimiento ni de idoneidad para produccion.
+La arquitectura subyacente corresponde a un transformer decoder-only de Qwen2.5-Coder, con licencia Apache 2.0 heredada del modelo base. El contexto, los idiomas y los detalles de entrenamiento no se detallan en la model card del autor, por lo que se remiten a la documentación original de Qwen.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Transformer decoder-only (derivado de Qwen2.5-Coder) |
+| Parametros totales | 14.770.033.664 (variante 14B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card del autor |
+| Tipos de cuantizacion | Q4_K_M (publicadas); otras no disponibles |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | GGUF (también safetensors en el repo, según metadatos) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer denso, mezcla de expertos, SSM o hibrida) ni sobre el numero de parametros. La model card del repositorio no incluye detalles sobre el corpus de entrenamiento, el volumen de tokens procesados, la composicion del dataset ni la existencia de fases de ajuste supervisado, RLHF o DPO.
+La arquitectura es la de Qwen2.5-Coder, un transformer decoder-only con atención causal estándar, adaptado aquí mediante cuantización a Q4_K_M y conversión a GGUF. No hay entrenamiento adicional por parte de Yawt Technologies: la model card describe explícitamente las distribuciones como "quantized and converted derivatives of Qwen2.5-Coder foundation models". Por tanto, las innovaciones técnicas (tokenizador, RoPE, atención con sesgo QKV, etc.) son las del modelo base de Qwen.
 
-Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal, atencion con ventana deslizante o estrategias de entrenamiento con precision mixta. La unica informacion verificable es la declaracion de licencia Apache 2.0 en los metadatos del repositorio.
+Los datos de entrenamiento, el número de tokens, la composición del dataset y las fases de alineación (SFT, RLHF, DPO) no se detallan en la información proporcionada y deben consultarse en la documentación oficial de Qwen2.5-Coder. La model card menciona el uso de imatrix para la cuantización, técnica que calibra los pesos cuantizados con una matriz de importancia para preservar la calidad en precisiones bajas.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No consta soporte de tool calling ni de function calling.
-- No consta soporte para flujos de agentes o razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta la existencia de modos especiales como thinking mode, vision o audio.
-- No se ha publicado tokenizador ni plantilla de chat en la informacion disponible.
+- Generación de texto y código: hereda las capacidades de Qwen2.5-Coder para completar, generar y explicar código en múltiples lenguajes de programación.
+- Razonamiento sobre código: depuración, explicación de fragmentos y refactorización según los casos de uso declarados por el autor.
+- Inferencia local en CPU: diseñado para ejecutarse sin GPU mediante llama.cpp, llama-cpp-python o el runtime YawtAI Neural Engine.
+- Compatibilidad con endpoints: la etiqueta endpoints_compatible sugiere integración con APIs compatibles con OpenAI, aunque no se detalla en la model card.
+- Conversacional: la etiqueta conversational indica soporte de diálogo multi-turno.
+- Tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades multimodales (visión, audio): no disponibles.
+- Modo thinking explícito: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluacion experimental controlada: el modelo puede servir como objeto de estudio para comparar el rendimiento de un checkpoint sin documentacion frente a modelos de referencia, siempre que se realice una validacion empirica previa de sus pesos y tokenizador.
-- Pruebas de integracion en pipelines de inferencia: dado que la licencia Apache 2.0 permite uso comercial, podria integrarse en un entorno de pruebas con vLLM o llama.cpp una vez verificado el formato real de los pesos, aunque no hay garantias de que dichos formatos esten soportados.
-- Analisis de licencias y gobernanza de modelos: util como caso de estudio sobre publicaciones en Hugging Face que declaran licencia permisiva sin documentacion tecnica asociada, relevante para equipos de compliance.
-- Investigacion sobre reproducibilidad: permite estudiar hasta que punto un repositorio sin model card detallada es reproducible por terceros, dado que faltan datos de entrenamiento y evaluacion.
-- Base para fine-tuning interno: si los pesos resultan ser compatibles con frameworks estandar, un equipo podria evaluar su adaptacion con LoRA sobre un dominio concreto, aunque el coste de validacion inicial es alto al no existir benchmarks publicados.
-- Docencia sobre ciclo de vida de modelos: sirve como ejemplo practico de las fases de publicacion, versionado y documentacion en plataformas de modelos abiertos.
+- Asistencia de código en entornos air-gapped: el modelo se ejecuta íntegramente en local con llama.cpp, lo que permite autocompletar y explicar código en máquinas sin conexión a internet ni acceso a APIs externas, requisito habitual en sectores regulados.
+- Revisión de código en CI/CD: integrado como paso de un pipeline mediante llama-cpp-python, puede generar resúmenes de diffs, detectar patrones sospechosos o proponer correcciones antes del merge, con la ventaja de no enviar código propietario a terceros.
+- Formación y onboarding de desarrolladores: al ejecutarse en portátiles de gama media con cuantización Q4_K_M (8,99 GB), sirve como tutor de código local que explica fragmentos y responde dudas sin coste por token.
+- Prototipado rápido de herramientas internas: equipos que construyen asistentes de código pueden usar el GGUF como backend de referencia en entornos de desarrollo antes de migrar a infraestructura GPU.
+- Generación de documentación técnica: el modelo puede redactar docstrings y comentarios a partir de código fuente, ejecutándose en el mismo servidor que aloja el repositorio para mantener la confidencialidad.
+- Evaluación de modelos en CPU: sirve como baseline cuantizado para comparar latencia y calidad frente a otras distribuciones GGUF de tamaño similar en hardware sin GPU.
+- Despliegue en dispositivos edge: con 8,99 GB en Q4_K_M, puede ejecutarse en estaciones de trabajo con 16 GB de RAM, útil para entornos de campo o kioscos de desarrollo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card del autor no incluye métricas de MMLU, HumanEval, GSM8K ni comparativas de calidad tras la cuantización.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue: no confirmadas; la ausencia de informacion sobre formatos de pesos impide garantizar compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM/RAM estimada: la variante 14B en Q4_K_M ocupa 8,99 GB, por lo que requiere al menos 10-12 GB de RAM libre para inferencia en CPU con contexto moderado; la variante 7B ocupa 4,68 GB.
+- GPU recomendadas: no se especifican; el modelo está orientado a CPU. Cualquier GPU con al menos 12 GB (RTX 3060 12 GB, RTX 4070 Ti, RTX 4090) podría cargar la variante 14B con offloading parcial mediante llama.cpp.
+- Cabe en GPU de consumo: la variante 7B Q4_K_M (4,68 GB) cabe en GPUs de 8 GB; la 14B requiere 12 GB o más para carga completa.
+- Opciones de despliegue: llama.cpp, llama-cpp-python, YawtAI Neural Engine. No se mencionan vLLM, TGI ni Ollama en la model card.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La falta de datos sobre parametros, contexto y rendimiento impide establecer una comparacion rigurosa con alternativas de la misma categoria.
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| YawtLLM 14B | 14,77B | no disponible | Q4_K_M GGUF | Apache 2.0 | Hugging Face |
+| Qwen2.5-Coder 14B (original) | 14,7B | 32.768 tokens (según documentación de Qwen) | safetensors, GPTQ, AWQ | Apache 2.0 | Hugging Face |
+| Qwen2.5-Coder 7B (original) | 7,6B | 32.768 tokens (según documentación de Qwen) | safetensors, GPTQ, AWQ | Apache 2.0 | Hugging Face |
+
+La comparativa directa más relevante es con el modelo base original de Qwen, del que YawtLLM es una conversión. La diferencia principal es el formato GGUF ya cuantizado y el runtime propietario, frente a los pesos originales en safetensors que requieren cuantización propia. No se dispone de datos de rendimiento comparado para establecer diferencias de calidad tras la cuantización.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre arquitectura, datos de entrenamiento ni evaluaciones, lo que impide valorar sesgos conocidos.
-- Riesgo de alucinacion: no evaluado; sin benchmarks ni pruebas publicadas no puede estimarse su fiabilidad factual.
-- Limitaciones de contexto e idioma: desconocidas, al no declararse longitud de contexto ni idiomas soportados.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo en produccion.
-- Repositorio sin descargas ni interacciones: no existe evidencia de validacion por parte de la comunidad.
-- Fecha de creacion y actualizacion identicas (7 de noviembre de 2026): sugiere una publicacion unica sin mantenimiento posterior documentado.
-- No apto para produccion sin una fase previa de evaluacion interna que cubra calidad, seguridad y sesgos.
+- Es una conversión, no un modelo original: cualquier limitación de Qwen2.5-Coder (sesgos, alucinaciones en código, cobertura de lenguajes) se hereda íntegramente.
+- La cuantización Q4_K_M introduce pérdida de precisión respecto a los pesos originales; no se han publicado evaluaciones que cuantifiquen esa degradación.
+- La model card no especifica la longitud de contexto soportada ni los idiomas, lo que dificulta planificar despliegues multilingües o con ventanas largas.
+- No hay información sobre tool calling ni function calling, capacidades relevantes para agentes de código.
+- El runtime YawtAI Neural Engine es propietario y su documentación no está enlazada en la información disponible; la portabilidad depende de llama.cpp.
+- La licencia Apache 2.0 permite uso comercial, pero el autor remite a los requisitos de atribución de Qwen; conviene verificar el cumplimiento al redistribuir.
+- El repositorio tiene 0 likes y 825 descargas, con creación y actualización en noviembre de 2026; es un proyecto reciente y con poca validación comunitaria.
+- La variante 32B anunciada aún no está subida, por lo que no puede evaluarse.
+- Riesgo de alucinación en APIs y librerías poco comunes, especialmente acentuado en cuantizaciones agresivas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/YawtTechnologies/yawtllm
+- Hugging Face: https://huggingface.co/YawtTechnologies/yawtllm
+- Modelo base Qwen2.5-Coder (familia original): no se proporciona enlace directo en la información disponible; buscar "Qwen2.5-Coder" en Hugging Face bajo la organización Qwen.
+- llama.cpp: no se proporciona enlace en la información disponible.
+- YawtAI Neural Engine: no se proporciona enlace en la información disponible.

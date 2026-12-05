@@ -2,89 +2,96 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-8bit es una conversión al formato MLX del modelo Qwen/Qwen3.6-35B-A3B, un modelo multimodal de tipo image-text-to-text con arquitectura MoE (Mixture of Experts) desarrollado originalmente por el equipo Qwen de Alibaba. La conversión la ha realizado el usuario goodmai mediante mlx-vlm 0.4.4, con el objetivo de permitir la ejecución del modelo en hardware Apple Silicon (Macs con chip M1/M2/M3/M4) sin necesidad de Python ni de frameworks de inferencia tradicionales, a través de la herramienta Basalt.
+Qwen3.6-35B-A3B-8bit es una cuantizacion a 8 bits del modelo Qwen3.6-35B-A3B de Alibaba Qwen, publicada por el usuario goodmai en formato MLX para su ejecucion nativa en Apple Silicon. El modelo original es un transformer de tipo Mixture of Experts (MoE) con 35.107.181.936 parametros totales y, segun la nomenclatura "A3B", aproximadamente 3.000 millones de parametros activos por token. Esta version concreta es una conversion realizada con mlx-vlm 0.4.4 a partir de la version oficial de mlx-community, empaquetada en safetensors y pensada para inferencia multimodal imagen-texto.
 
-El modelo cuenta con 35.107.181.936 parámetros totales (aproximadamente 35,1 mil millones) y, según la nomenclatura A3B, dispone de aproximadamente 3 mil millones de parámetros activos por token gracias a la arquitectura MoE, lo que reduce el coste computacional de la inferencia frente a un modelo denso del mismo tamaño. La cuantización a 8 bits reduce el peso del repositorio a 37,7 GB, lo que hace viable su carga en equipos con memoria unificada de 64 GB o superior.
+La relevancia de esta ficha radica en que combina tres caracteristicas poco frecuentes en un mismo artefacto: arquitectura MoE de gran tamano total pero bajo coste de computo por token, capacidad de entrada de imagenes (pipeline image-text-to-text) y un formato optimizado para hardware Apple. Sin embargo, la informacion publicada por el autor es extremadamente escasa: la model card es practicamente un volcado de la conversion de mlx-community, sin datos de entrenamiento, benchmarks ni idiomas declarados explicitamente.
 
-La relevancia de esta ficha radica en que se trata de una conversión comunitaria (0 descargas, 0 likes en el momento de la consulta) de un modelo base presumiblemente reciente, con licencia Apache 2.0, orientada específicamente al ecosistema MLX de Apple. No se dispone de información publicada sobre idiomas soportados ni sobre resultados de benchmarks en la información proporcionada.
+Por tanto, esta ficha debe leerse con cautela: los datos tecnicos proceden del repositorio y de la metadata de Hugging Face, mientras que las capacidades y el rendimiento se infieren de la familia Qwen3.6 y del modelo base referenciado, no de una evaluacion independiente de esta cuantizacion concreta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), transformer multimodal image-text-to-text (tag `qwen3_5_moe`) |
-| Parametros totales | 35.107.181.936 (~35,1 B) |
-| Parametros activos | ~3 B (según nomenclatura A3B; no confirmado en la información disponible) |
+| Arquitectura | Transformer Mixture of Experts (MoE), familia Qwen3.6; tag qwen3_5_moe |
+| Parametros totales | 35.107.181.936 (35,1 B) |
+| Parametros activos | aproximadamente 3 B por token (segun nomenclatura A3B; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (única variante publicada en este repo) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | 8 bits (unica variante publicada en este repo); el modelo base admite otras conversiones en mlx-community |
+| Idiomas soportados | no disponible (la model card no los declara) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato MLX), librería `mlx` |
+| Formato de pesos | safetensors (formato MLX, libreria mlx) |
+| Tamano del repositorio | 37,7 GB |
+| Pipeline | image-text-to-text (multimodal) |
+| Modelo base | Qwen/Qwen3.6-35B-A3B |
+| Herramienta de conversion | mlx-vlm 0.4.4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen/Qwen3.6-35B-A3B emplea una arquitectura MoE (Mixture of Experts) dentro de la familia Qwen3.5/Qwen3.6, según el tag `qwen3_5_moe` presente en el repositorio. Se trata de un modelo multimodal con pipeline `image-text-to-text`, es decir, capaz de procesar simultáneamente entradas de texto e imagen. La nomenclatura "A3B" indica que, pese a sus ~35,1 mil millones de parámetros totales, activa aproximadamente 3 mil millones por token, lo que reduce el coste de cómputo en inferencia.
+El modelo subyacente es un transformer de tipo Mixture of Experts de la familia Qwen3.6, identificado en los tags como `qwen3_5_moe`. La nomenclatura "35B-A3B" indica 35.100 millones de parametros totales con aproximadamente 3.000 millones activos por token, lo que implica un enrutamiento disperso hacia un subconjunto de expertos en cada capa MoE. Esta configuracion reduce el coste computacional de la inferencia respecto a un modelo denso del mismo tamano total, a cambio de un mayor consumo de memoria para almacenar todos los expertos. El pipeline declarado es image-text-to-text, lo que confirma que el modelo acepta imagenes como entrada ademas de texto.
 
-No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de RLHF, DPO u otras etapas de alineación. Tampoco se documentan innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.). Esta conversión concreta ha sido generada con mlx-vlm 0.4.4 a partir del modelo original y no incluye información sobre el proceso de cuantización más allá del resultado a 8 bits.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas especificas del modelo original en la informacion proporcionada. La unica operacion documentada es la conversion a MLX mediante mlx-vlm 0.4.4 a partir de la version de mlx-community, que a su vez deriva del checkpoint oficial Qwen/Qwen3.6-35B-A3B. La cuantizacion a 8 bits reduce el peso en disco y en memoria respecto al original en precision completa, pero no altera la arquitectura.
 
 ## Capacidades
 
-- Generación de texto conversacional y multimodal: el pipeline `image-text-to-text` indica soporte para entradas que combinan imagen y texto.
-- Razonamiento y generación de código: capacidades esperables de la familia Qwen3.6, aunque no confirmadas explícitamente en la información disponible.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible (el campo de idiomas no está cumplimentado).
-- Capacidades especiales (modo thinking, visión, audio): se confirma visión por el pipeline `image-text-to-text`; modo thinking y audio no disponibles.
-- Ejecución nativa en Apple Silicon mediante MLX y la herramienta Basalt (con soporte experimental de expert streaming).
+- Generacion de texto conversacional y continuacion de contexto, segun el tag "conversational" del repositorio.
+- Procesamiento multimodal imagen-texto: el pipeline image-text-to-text implica capacidad de describir, analizar y responder preguntas sobre imagenes.
+- Razonamiento y respuesta a instrucciones, heredados del modelo base Qwen3.6-35B-A3B.
+- Capacidad potencial de generacion de codigo y matematicas, coherente con la familia Qwen, aunque no verificada en esta cuantizacion.
+- Soporte multilingue presumible por la familia Qwen, aunque los idiomas no estan declarados en la model card.
+- No se documenta en la informacion disponible soporte explicito de tool calling, function calling, modo thinking ni agentes multi-paso para esta version concreta.
 
 ## Casos de uso
 
-- Asistente multimodal local en Mac: el modelo puede ejecutarse en Apple Silicon mediante MLX y Basalt, permitiendo describir imágenes, responder preguntas sobre capturas de pantalla o analizar documentos escaneados sin enviar datos a servicios en la nube.
-- Análisis de imágenes en flujos de trabajo de diseño: dado su pipeline image-text-to-text, puede emplearse para generar descripciones textuales de mockups, extraer información de gráficos o resumir contenido visual en herramientas internas.
-- Prototipado de aplicaciones de visión-lenguaje: investigadores pueden usar esta conversión 8-bit para experimentar con un MoE de ~35 B en equipos de sobremesa Apple, comparando resultados con el modelo original sin cuantizar.
-- Desarrollo de agentes conversacionales con contexto largo: si el modelo base dispone de ventana de contexto amplia (no confirmada), podría emplearse para conversaciones multi-turno; conviene verificar la longitud real antes de producción.
-- Evaluación de técnicas de expert streaming: el repositorio incluye una bandera `--experimental-expert-streaming` en Basalt, útil para investigar el rendimiento de MoE con carga dinámica de expertos en memoria unificada limitada.
-- Docencia y experimentación en entornos macOS: permite demostrar el funcionamiento de un modelo MoE multimodal cuantizado a 8 bits en hardware de consumo Apple, sin GPU dedicada ni clúster.
+- Asistente multimodal local en macOS: el modelo puede ejecutarse en Apple Silicon mediante mlx-vlm o Basalt v0.11.0 para describir imagenes y mantener conversaciones multi-turno, sin depender de servicios en la nube.
+- Analisis de documentos escaneados o capturas: al aceptar entrada de imagen, puede extraer informacion de facturas, formularios o graficos y responder preguntas sobre ellos en local.
+- Prototipado rapido de aplicaciones de vision-lenguaje: investigadores que trabajan en Mac pueden validar pipelines image-text-to-text antes de migrar a infraestructura GPU, gracias a la conversion MLX.
+- Generacion asistida de codigo en entornos de desarrollo para macOS: integrable en editores o scripts mediante la CLI de mlx-vlm, con la ventaja de mantener los datos en la maquina.
+- Experimentacion con arquitecturas MoE: util para estudiar el comportamiento de un modelo de 35 B totales y 3 B activos en hardware de consumo, comparando latencia y calidad frente a modelos densos.
+- Despliegue de un servidor REST local: la model card menciona `basalt serve --rest`, lo que permite exponer el modelo como API local para pruebas de integracion en aplicaciones de escritorio.
+- Educacion e investigacion sin conexion: uso en entornos con requisitos de privacidad donde no se permite enviar imagenes ni texto a servidores externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni ninguna otra metrica, y tampoco se aportan mediciones de latencia o throughput para esta cuantizacion de 8 bits.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al tratarse de MLX y memoria unificada, el requisito se mide en RAM del sistema. El repositorio pesa 37,7 GB en 8 bits, por lo que se recomienda un mínimo de 48 GB de memoria unificada y, preferiblemente, 64 GB o más para margen de contexto y caché KV.
-- GPU recomendadas: chips Apple Silicon M2 Pro/Max/Ultra, M3 Pro/Max/Ultra y M4 Pro/Max con memoria unificada suficiente. No aplica a GPUs NVIDIA/AMD en esta conversión concreta.
-- ¿Cabe en GPU de consumo? No en GPUs de consumo tradicionales; sí en Macs de gama alta con memoria unificada (M2 Max 64 GB, M3 Max 64/128 GB, M4 Max, Mac Studio Ultra).
-- Opciones de despliegue: MLX (`mlx-vlm`), CLI `mlx_vlm.generate`, y la aplicación/CLI Basalt (macOS 27+, Apple Silicon) con `basalt serve --experimental-expert-streaming --rest`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM o memoria unificada estimada: el repositorio ocupa 37,7 GB, por lo que se necesita al menos esa cantidad de memoria disponible para cargar los pesos en 8 bits; en la practica, conviene disponer de 40-48 GB libres para margen de contexto y cache.
+- Hardware objetivo: Apple Silicon con memoria unificada suficiente. Un Mac con 48 GB o 64 GB (M2 Max, M2 Ultra, M3 Max, M4 Max o superiores) es el escenario realista; un equipo de 32 GB no podria cargar el modelo completo.
+- GPU NVIDIA: no es el formato nativo; requeriria conversion a otro runtime. No se documenta compatibilidad con CUDA en esta version.
+- Cabe en GPU de consumo: no en tarjetas de 24 GB (RTX 4090) por el tamano del repositorio; si en configuraciones con memoria unificada amplia o en GPUs profesionales de 48 GB o mas tras conversion.
+- Opciones de despliegue: mlx-vlm (CLI `python -m mlx_vlm.generate`), Basalt v0.11.0 (macOS, Swift, con `--expert-streaming`), y potencialmente otras herramientas MLX. No se documenta vLLM, llama.cpp, Ollama ni TGI para este artefacto.
+- Latencia y throughput: no disponibles. La opcion `--expert-streaming` de Basalt sugiere que el autor contempla escenarios con memoria limitada mediante carga dinamica de expertos, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / plataforma | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| goodmai/Qwen3.6-35B-A3B-8bit (esta ficha) | ~35,1 B totales / ~3 B activos | no disponible | Apache 2.0 | MLX safetensors 8-bit, Apple Silicon | Repo comunitario, 0 descargas |
-| Qwen/Qwen3.6-35B-A3B (modelo base) | ~35,1 B totales / ~3 B activos | no disponible | Apache 2.0 | safetensors original | Modelo oficial de Qwen |
-| mlx-community/Qwen3.6-35B-A3B-8bit (upstream MLX) | ~35,1 B totales / ~3 B activos | no disponible | Apache 2.0 | MLX safetensors 8-bit | Conversión comunitaria de referencia |
-| Alternativas de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| goodmai/Qwen3.6-35B-A3B-8bit | 35,1 B totales, ~3 B activos | no disponible | Apache 2.0 | MLX safetensors 8-bit | Hugging Face, 123 descargas |
+| mlx-community/Qwen3.6-35B-A3B-8bit | 35,1 B totales, ~3 B activos | no disponible | Apache 2.0 | MLX safetensors 8-bit | Hugging Face (origen de esta conversion) |
+| Qwen/Qwen3.6-35B-A3B | 35,1 B totales, ~3 B activos | no disponible | Apache 2.0 | safetensors (precision original) | Hugging Face (modelo oficial) |
+
+Las tres variantes comparten arquitectura y licencia; difieren en el formato y el nivel de cuantizacion. Esta version es una redistribucion de la de mlx-community con un wrapper de ejecucion propio (Basalt). No se dispone de datos de rendimiento comparado entre ellas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Repositorio comunitario sin tracción: 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validación por terceros; conviene contrastar con la conversión upstream de mlx-community.
-- Es una conversión de formato: no aporta mejoras de rendimiento ni ajustes de alineación respecto al modelo base; cualquier limitación del base (sesgos, alucinaciones) se hereda.
-- Idiomas soportados no documentados: no se puede garantizar cobertura multilingüe ni calidad en castellano sin evaluación empírica.
-- Longitud de contexto no documentada: riesgo de truncamiento o degradación en tareas de contexto largo; verificar antes de usar en producción.
-- Licencia Apache 2.0: permite uso comercial, pero debe revisarse la licencia del modelo base enlazada por el autor y cumplir con las obligaciones de atribución.
-- Restricción de plataforma: la conversión MLX está pensada para Apple Silicon; no es portable directamente a GPUs NVIDIA/AMD ni a servidores x86 con CUDA.
-- Requisito de memoria elevado: 37,7 GB de pesos más caché KV implica equipos con memoria unificada alta; en configuraciones menores puede requerir expert streaming experimental.
-- Riesgo de alucinación y sesgos: inherente a los LLM; no hay documentación específica de mitigaciones en esta conversión.
-- Advertencia de seguridad: la model card incluye enlaces y comandos de terceros (Basalt, Hugging Face Spaces) que deben tratarse como contenido externo no verificado.
+- Informacion documental muy escasa: la model card no describe datos de entrenamiento, idiomas, contexto ni evaluaciones, lo que dificulta validar el modelo para produccion.
+- Es una cuantizacion a 8 bits: puede presentar una ligera perdida de calidad respecto al checkpoint original en precision completa, no cuantificada en la informacion disponible.
+- Riesgo de alucinacion inherente a los modelos generativos, agravado por la falta de benchmarks publicados para esta version.
+- Idiomas soportados no declarados: no se puede garantizar un rendimiento adecuado en castellano sin evaluacion previa.
+- Longitud de contexto no disponible: no se puede planificar su uso en tareas de contexto largo sin verificacion empirica.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base Qwen3.6-35B-A3B enlazada en la model card antes de desplegar.
+- Dependencia de hardware Apple Silicon: el formato MLX limita su uso a macOS con chips M-series; no es portable directamente a CUDA sin conversion.
+- Repositorio con muy baja adopcion (123 descargas, 0 likes) y creado en noviembre de 2026: no hay evidencia de comunidad que valide su calidad.
+- La model card incluye enlaces a herramientas de terceros (Basalt) y contenido en ruso; verificar la procedencia y el soporte de dichas herramientas antes de usarlas en entornos productivos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/goodmai/Qwen3.6-35B-A3B-8bit
-- Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Repositorio en Hugging Face: https://huggingface.co/goodmai/Qwen3.6-35B-A3B-8bit
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B/blob/main/LICENSE
-- Conversión MLX upstream: https://huggingface.co/mlx-community/Qwen3.6-35B-A3B-8bit
-- Repositorio Basalt: https://github.com/goodmai/basalt
-- Demo Basalt (Hugging Face Spaces): https://goodmai-run-with-basalt.hf.space/?model=goodmai%2FQwen3.6-35B-A3B-8bit&role=moe-stream
-- Librería mlx-vlm: no disponible (enlace no incluido en la información proporcionada)
+- Conversion upstream en mlx-community: https://huggingface.co/mlx-community/Qwen3.6-35B-A3B-8bit
+- Repositorio Basalt (GitHub): https://github.com/goodmai/basalt/releases/tag/v0.11.0
+- Sitio web de Basalt: https://bas-alt.vercel.app
+- Demo de ejecucion en Basalt: https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FQwen3.6-35B-A3B-8bit&role=moe-stream
+- Libreria mlx-vlm: no se proporciona enlace directo en la informacion disponible

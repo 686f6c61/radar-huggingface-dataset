@@ -5,7 +5,7 @@
   "author": "Sentinel7",
   "url": "https://huggingface.co/Sentinel7/h3",
   "created_at": "2026-08-06T04:13:52.000Z",
-  "updated_at": "2026-12-03T02:19:32.000Z",
+  "updated_at": "2026-12-04T06:15:46.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -15,7 +15,7 @@
     "region:us",
     "not-for-all-audiences"
   ],
-  "likes": 2209,
+  "likes": 2210,
   "downloads_30d": 0,
   "trending_score": 11.200000000000001,
   "parameters": null,

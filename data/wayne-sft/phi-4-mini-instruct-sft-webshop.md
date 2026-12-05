@@ -2,91 +2,116 @@
 
 ## Resumen
 
-Phi-4-mini-instruct-SFT-WebShop es un ajuste fino supervisado (SFT) de `microsoft/Phi-4-mini-instruct` realizado por el usuario wayne-SFT. El modelo parte del checkpoint base de Microsoft (revision `cfbefacb99257ffa30c83adab238a50856ac3083`) y se entrena con parámetros completos sobre trayectorias de experto recogidas por el autor en el entorno WebShop, un benchmark de compra interactiva en el que un agente debe navegar por un sitio web simulado y completar objetivos de compra. El resultado es un checkpoint pensado como punto de partida para aprendizaje por refuerzo (RL), no como modelo de propósito general.
+Phi-4-mini-instruct-SFT-WebShop es un checkpoint de ajuste fino supervisado (SFT) sobre microsoft/Phi-4-mini-instruct, publicado por el usuario wayne-SFT. No es un modelo final ni un agente afinado para produccion: es, segun la propia model card, el punto de partida elegido deliberadamente para una campana de aprendizaje por refuerzo (RL) en el entorno WebShop. El autor detuvo el entrenamiento tras solo 30 pasos de optimizacion de una planificacion de 300, con el objetivo de obtener una politica cuya tasa de exito de validacion cayera en una banda predefinida del 20-30 %, en lugar de partir de un modelo saturado.
 
-La relevancia de esta ficha es acotada pero específica: se trata de un artefacto de investigación para experimentación en agentes web y behavior cloning. No es un modelo conversacional de uso general, sino un modelo especializado en una tarea concreta (navegación y compra en WebShop) que conserva la arquitectura y el tokenizador de Phi-4-mini. El checkpoint publicado corresponde al paso global 150, es decir, la época 1 de 2, con un resultado de tasa de éxito del 50,1% en los objetivos de desarrollo de WebShop (objetivos 500-1499, semilla 0).
+El modelo hereda la arquitectura Phi-3/Phi-4-mini de Microsoft: un transformer decoder-only de aproximadamente 3.836 millones de parametros (3,8B), con licencia MIT y pesos en formato safetensors (F32, 195 tensores). El ajuste se realizo con entrenamiento de parametros completos (behavior cloning) sobre 9614 filas de datos SFT de WebShop, con una longitud maxima de secuencia de 2432 tokens y un batch global de 64.
 
-El modelo tiene 3.836.021.760 parámetros (aproximadamente 3,8 mil millones), se distribuye en formato safetensors en fp32 (los 195 tensores están en F32) y ocupa 17,8 GB en el repositorio. La licencia es MIT, lo que facilita su reutilización, aunque hereda las condiciones del modelo base de Microsoft.
+Su relevancia es metodologica mas que practica: sirve como referencia reproducible para estudiar como el RL multi-turno parte de una politica con rendimiento moderado. La tasa de exito de validacion reportada es del 28,87 % (media de tres semillas de muestreo: 27,40 %, 30,10 % y 29,10 %) sobre 1000 objetivos de desarrollo de WebShop.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Phi-3/Phi-4-mini, código `phi3` en transformers) |
-| Parametros totales | 3.836.021.760 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el entrenamiento uso max sequence length 2432) |
-| Tipos de cuantizacion | no disponible (pesos publicados en fp32; el campo `dtype` de `config.json` indica `bfloat16`) |
+| Arquitectura | Transformer decoder-only (familia Phi-3/Phi-4-mini, clase nativa de transformers) |
+| Parametros totales | 3.836.021.760 (3,8B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (longitud maxima de secuencia de entrenamiento: 2432 tokens) |
+| Tipos de cuantizacion | no disponible (pesos publicados en F32) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (hereda terminos del modelo base Microsoft Phi-4-mini-instruct) |
-| Formato de pesos | safetensors (4 shards, todos los tensores en F32) |
+| Licencia | MIT (sujeta a los terminos del modelo base) |
+| Formato de pesos | safetensors (F32, 195 tensores, sin conversion) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de parámetros completos (full-parameter SFT) del checkpoint `microsoft/Phi-4-mini-instruct`, que pertenece a la familia Phi-4-mini de Microsoft con arquitectura transformer decoder-only y código de modelo `phi3` en la librería transformers. El autor eliminó las dependencias de código remoto (`configuration_phi3.py`, `modeling_phi3.py`, `sample_finetune.py`) y borró `config.auto_map` para que el modelo cargue con las clases nativas de transformers, lo que simplifica su uso en pipelines estándar.
+El modelo parte de microsoft/Phi-4-mini-instruct (revision cfbefacb99257ffa30c83adab238a50856ac3083), un transformer decoder-only denso de 3,8B parametros. El autor elimino la configuracion remote-code del modelo base (config.auto_map) para usar las clases nativas de transformers, manteniendo la arquitectura original sin modificaciones estructurales.
 
-El entrenamiento se realizó sobre trayectorias de experto recogidas por el propio autor únicamente en los objetivos de entrenamiento de WebShop (dataset interno `ws_sft_div233`). Los hiperparámetros publicados son: learning rate 1e-5, batch global 64, longitud máxima de secuencia 2432 y checkpoint en el paso global 150 (época 1 de 2). No se documentan en la información disponible detalles sobre el volumen total de tokens, la composición exacta del dataset, ni si hubo etapas de RLHF o DPO posteriores; el autor describe este checkpoint como base para RL, lo que sugiere que el RL vendría después. Los pesos se guardan tal como se entrenaron, sin conversión, en fp32.
+El ajuste fino fue de parametros completos (full-parameter SFT) mediante behavior cloning sobre pares (prompt, respuesta) del dataset ws_sft_div233 (9614 filas de WebShop). Se uso el entrenador fsdp_sft_trainer de verl-agent (commit 20bd331, fsdp2) con AdamW, learning rate maximo de 1e-05, betas [0.9, 0.95], weight decay 0.01, gradient clipping 1 y planificador coseno con warm-up lineal de 30 pasos sobre un total de 300. La planificacion completa era de 2 epocas (150 pasos por epoca) con batch global de 64 filas (micro-batch de 4 en 1 GPU). El checkpoint publicado corresponde al paso 30 de 300 (0,20 epocas), seleccionado mediante una regla fijada de antemano para que la tasa de exito de validacion quedara en la banda 20-30 %. No se menciona RLHF ni DPO; el entrenamiento es exclusivamente SFT.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional heredados de Phi-4-mini-instruct.
-- Ejecución de tareas de agente en el entorno WebShop: navegación por un sitio de compras simulado, búsqueda de productos y selección de artículos para cumplir objetivos de compra.
-- Behavior cloning de trayectorias de experto: el modelo imita las acciones de un agente experto en WebShop.
-- Soporte de tool calling / function calling: no confirmado en la información disponible para este checkpoint.
-- Soporte de agentes multi-paso: entrenado específicamente para interacciones multi-paso en WebShop.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto conversacional multi-turno, heredada del modelo base Phi-4-mini-instruct.
+- Ejecucion de tareas agénticas en el entorno WebShop: navegacion de catalogo, busqueda de productos y compra simulada mediante acciones multi-paso (hasta 15 acciones por episodio).
+- Razonamiento de instrucciones y seguimiento de objetivos de compra en un entorno web simulado.
+- Capacidad de tool calling / function calling: no documentada especificamente para este checkpoint; el modelo base la soporta, pero el ajuste se limita a WebShop.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Investigación en agentes web: el modelo sirve como política inicial (behavior cloning) para experimentos de RL en WebShop, tal como indica el autor. Es adecuado porque parte de un checkpoint ya entrenado en trayectorias de experto y alcanza un 50,1% de tasa de éxito en el dev set.
-- Evaluación de técnicas de SFT: permite comparar el efecto de un ajuste fino completo sobre Phi-4-mini en una tarea de agente concreta, con hiperparámetros documentados (lr 1e-5, batch 64, seq len 2432).
-- Punto de partida para RL: el autor lo publica explícitamente como "start checkpoint for RL on WebShop", de modo que un equipo puede continuar el entrenamiento con un algoritmo de RL sobre esta base.
-- Reproducción de experimentos: al incluir hashes sha256 de todos los ficheros y la revisión exacta del modelo base, facilita la reproducibilidad de resultados en entornos de investigación.
-- Estudio de comportamiento de compra simulado: útil para analizar cómo un modelo pequeño (3,8 mil millones de parámetros) planifica secuencias de acciones en un entorno de comercio electrónico simulado.
-- Benchmarking de agentes en WebShop: sirve como referencia de línea base para comparar nuevas políticas de agente en los objetivos de desarrollo 500-1499 con semilla 0.
+- Punto de partida para experimentos de RL: el caso de uso principal y documentado es iniciar campanas de RL multi-turno en WebShop desde una politica con tasa de exito del 28,87 %, evitando partir de un modelo saturado.
+- Reproduccion de estudios de behavior cloning: permite replicar el pipeline SFT (verl-agent, fsdp2) y comparar la curva de aprendizaje entre pasos 5, 10, 15, 20, 25, 30 y 35.
+- Baseline de referencia en investigacion sobre agentes web: util como control en comparaciones entre modelos (Llama-3.2-3B, Llama-3.1-8B, Phi-4-mini) sobre el mismo entorno y datos.
+- Analisis de la seleccion de checkpoints: sirve para estudiar como la regla de seleccion (banda 20-30 %) afecta al punto de arranque del RL.
+- Evaluacion de robustez de politicas agénticas: al tener una tasa de exito moderada y varianza entre semillas (27,40 % a 30,10 %), es util para medir sensibilidad al muestreo.
+- Docencia y formacion: ejemplo concreto y reproducible de SFT parcial con datos de WebShop y criterios de parada anticipada.
+- No se recomienda su uso directo en produccion de atencion al cliente ni en agentes comerciales reales, dado su caracter de checkpoint intermedio.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Detalle |
-|---|---|---|
-| WebShop dev (objetivos 500-1499, 1000 objetivos, semilla 0) | 50,1% tasa de éxito | Checkpoint global step 150 (época 1 de 2) |
+Los unicos datos publicados son la tasa de exito de validacion en WebShop (objetivos de desarrollo 500-1499, 1000 objetivos, episodios de maximo 15 acciones, muestreo vLLM con temperatura 0,4, top-p 1, sin top-k):
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+| Metrica | Valor |
+|---|---|
+| Tasa de exito, semilla 0 | 27,40 % (274/1000) |
+| Tasa de exito, semilla 1 | 30,10 % (301/1000) |
+| Tasa de exito, semilla 2 | 29,10 % (291/1000) |
+| Media de las tres semillas | 28,87 % |
+
+Evolucion por paso de optimizacion (semilla 0):
+
+| Paso | Tasa de exito (semilla 0) |
+|---:|---:|
+| 5 | 0,20 % |
+| 10 | 0,30 % |
+| 15 | 8,60 % |
+| 20 | 9,30 % |
+| 25 | 7,80 % |
+| 30 (este checkpoint) | 27,40 % |
+| 35 | 30,50 % |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos publicados están en fp32, lo que requiere aproximadamente 15,3 GB solo para los pesos (3,836 mil millones de parámetros × 4 bytes). En bfloat16 o fp16 bajaría a unos 7,7 GB; en cuantización de 8 bits, a unos 3,8 GB; en 4 bits, a unos 1,9 GB.
-- GPU recomendadas: para fp32, una GPU con 24 GB o más (RTX 3090/4090, A10G, L4, A100). Para bf16/fp16, una GPU con 12-16 GB puede ser suficiente (RTX 4070 Ti, RTX 4080, L4). Para cuantizaciones de 4-8 bits, cabría en GPUs consumer de 8 GB.
-- Cabe en GPU consumer: sí, especialmente tras convertir a bf16 o cuantizar; en fp32 directo requiere al menos 16 GB de VRAM.
-- Opciones de despliegue: transformers (librería nativa, sin código remoto), text-generation-inference (tag `text-generation-inference`), endpoints compatibles (tag `endpoints_compatible`), y potencialmente llama.cpp/Ollama tras conversión a GGUF (no se proporciona GGUF en el repo).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en F32: aproximadamente 15,3 GB solo para pesos (3,836B x 4 bytes), mas overhead de activaciones y cache KV; en la practica, mas de 16 GB.
+- En cuantizacion de 8 bits: alrededor de 4 GB de pesos; en 4 bits: alrededor de 2 GB (estimaciones teoricas, no verificadas en la model card).
+- GPU recomendadas: A100 o H100 para F32 sin cuantizar; RTX 4090 (24 GB) suficiente para F32 con margen limitado o para cuantizaciones de 8/4 bits.
+- Cabe en GPU de consumo: si, en RTX 4090 y potencialmente en RTX 3090 (24 GB) con cuantizacion; en GPUs de 16 GB probablemente solo con cuantizacion de 4 bits.
+- Opciones de despliegue: transformers (libreria indicada), text-generation-inference (tag endpoints_compatible) y vLLM (usado por el autor para la evaluacion).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Phi-4-mini-instruct-SFT-WebShop | 3,836 mil millones | no disponible | Agente WebShop (SFT) | MIT | Hugging Face |
-| microsoft/Phi-4-mini-instruct | no disponible en la informacion | no disponible | Modelo general | MIT (terminos Microsoft) | Hugging Face |
-| Otros modelos de agente WebShop | no disponible | no disponible | Agente WebShop | no disponible | no disponible |
+Comparacion con otros puntos de partida SFT del mismo estudio (misma metodologia, distinto modelo base y entorno):
 
-No se dispone de información sobre otros modelos comparables especializados en WebShop en la documentación proporcionada.
+| Modelo | Entorno | Parametros | Pasos SFT | Epocas | Exito validacion (media 3 semillas) | Licencia |
+|---|---|---:|---:|---:|---:|---|
+| Phi-4-mini-instruct-SFT-WebShop (este) | WebShop | 3,8B | 30 | 0,20 | 28,87 % | MIT |
+| Llama-3.2-3B-Instruct-SFT-WebShop | WebShop | 3,2B | 25 | 0,17 | 27,17 % | no disponible |
+| Llama-3.1-8B-Instruct-SFT-WebShop | WebShop | 8B | 23 | 0,15 | 24,07 % | no disponible |
+| Phi-4-mini-instruct-SFT-ALFWorld | ALFWorld | 3,8B | 20 | 0,40 | 18,51 % | MIT |
+
+No se dispone de comparaciones con modelos afinados de forma completa ni con agentes WebShop de referencia externos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: el modelo está entrenado únicamente en objetivos de entrenamiento de WebShop; su comportamiento fuera de ese entorno no está validado y probablemente degrade respecto al modelo base.
-- Checkpoint intermedio: corresponde al paso global 150 (época 1 de 2), por lo que no es el resultado final de un entrenamiento completo.
-- Pesos en fp32: el repositorio ocupa 17,8 GB y los tensores están en F32, lo que encarece el despliegue en memoria frente a una versión bf16.
-- Sin datos de benchmarks generales: no hay resultados de MMLU, HumanEval, GSM8K ni evaluaciones multilingües, por lo que no se puede caracterizar su rendimiento general.
-- Idiomas no documentados: la model card no especifica idiomas soportados.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; en un entorno de agente puede traducirse en acciones inválidas o selección de productos incorrectos.
-- Sesgos: no documentados en la información disponible; al derivar de Phi-4-mini, podría heredar sesgos del modelo base.
-- Licencia: MIT para este checkpoint, pero se deben respetar los términos del modelo base de Microsoft enlazados en el repositorio.
-- Uso comercial: la licencia MIT lo permite, pero conviene revisar las condiciones del modelo base y validar el comportamiento en el dominio de producción antes de desplegarlo.
+- Checkpoint intermedio deliberado: solo 30 de 300 pasos de optimizacion; no es un agente afinado ni un modelo final.
+- Tasa de exito moderada (28,87 % de media) y alta varianza entre semillas (27,40 % a 30,10 %), lo que limita su fiabilidad en uso directo.
+- Entrenado exclusivamente para WebShop; su comportamiento fuera de ese entorno no esta caracterizado.
+- Sesgos conocidos: no documentados en la model card; hereda los sesgos del modelo base Phi-4-mini-instruct.
+- Riesgo de alucinacion: no evaluado especificamente para este checkpoint.
+- Limitaciones de contexto e idioma: la longitud de contexto no se detalla; el entrenamiento uso secuencias de hasta 2432 tokens y los idiomas soportados no se indican.
+- Restricciones de licencia: MIT, pero sujeta a los terminos del modelo base microsoft/Phi-4-mini-instruct, que deben respetarse para uso comercial.
+- Pesos en F32 sin conversion: mayor consumo de memoria y disco (17,8 GB de repositorio) que una version cuantizada.
+- No apto para produccion sin un RL posterior o un ajuste adicional; el autor lo presenta explicitamente como punto de partida de investigacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wayne-SFT/Phi-4-mini-instruct-SFT-WebShop
 - Modelo base: https://huggingface.co/microsoft/Phi-4-mini-instruct
+- Checkpoint hermano en ALFWorld (Phi-4-mini): https://huggingface.co/wayne-SFT/Phi-4-mini-instruct-SFT-ALFWorld
+- Checkpoint hermano en WebShop (Llama-3.2-3B): https://huggingface.co/wayne-SFT/Llama-3.2-3B-Instruct-SFT-WebShop
+- Checkpoint hermano en WebShop (Llama-3.1-8B): https://huggingface.co/wayne-SFT/Llama-3.1-8B-Instruct-SFT-WebShop
+- Checkpoint hermano en ALFWorld (Llama-3.2-3B): https://huggingface.co/wayne-SFT/Llama-3.2-3B-Instruct-SFT-ALFWorld
+- Checkpoint hermano en ALFWorld (Llama-3.1-8B): https://huggingface.co/wayne-SFT/Llama-3.1-8B-Instruct-SFT-ALFWorld
 - Licencia del modelo base: https://huggingface.co/microsoft/Phi-4-mini-instruct/blob/main/LICENSE
-- Revision del modelo base: `cfbefacb99257ffa30c83adab238a50856ac3083`

@@ -1,64 +1,63 @@
 # Beagledata/Turn-Detection-S1
 
 ## Resumen
-Turn-Detection-S1 es un modelo de detección de turnos de conversación (turn-taking) para asistentes de voz, desarrollado por Beagledata. Se trata de un fine-tune de Qwen/Qwen3-Omni-30B-A3B-Instruct, un modelo multimodal con arquitectura MoE de 30 mil millones de parámetros totales y 3 mil millones activos, especializado en audio. El modelo resuelve un problema concreto de los asistentes de voz: decidir cuándo el asistente debe responder, esperar o gestionar una interrupción del usuario, a partir de audio y del estado de reproducción actual del asistente.
 
-A diferencia de los modelos de detección de fin de turno convencionales, que suelen ser clasificadores ligeros, este modelo reutiliza la comprensión de audio de Qwen3-Omni y realiza una predicción de un solo pase hacia delante leyendo los logits de los tokens candidatos, sin generar explicaciones. El modelo distingue cinco acciones semánticas y siete etiquetas de estado, condicionadas por si el asistente está hablando o en silencio.
+Turn-Detection-S1 es un modelo de clasificación de audio especializado en la detección de turnos de conversación (turn-taking) para asistentes de voz. Lo desarrolla Beagledata y se obtiene mediante un fine-tuning con LoRA sobre Qwen3-Omni-30B-A3B-Instruct, el modelo omni-modal de Qwen. El problema que resuelve es concreto: decidir cuándo un asistente de voz debe responder, esperar o gestionar una interrupción del usuario, una tarea crítica en sistemas de diálogo por voz en tiempo real donde la latencia y la precisión determinan la naturalidad de la interacción.
 
-El modelo se publica bajo licencia Apache-2.0, con pesos en safetensors y un tamaño de repositorio de 63,5 GB. Está pensado para integrarse en pipelines de asistentes de voz en tiempo real mediante una API HTTP y CLI proporcionadas en el directorio `eval/`. Es relevante ahora porque aborda uno de los cuellos de botella clásicos de la voz conversacional: la latencia y precisión en la detección de interrupciones y backchannels.
+A diferencia de los detectores de fin de turno basados en VAD o en modelos acústicos ligeros, este modelo aprovecha la comprensión semántica de audio de Qwen3-Omni para distinguir entre habla completa, habla incompleta, ruido de fondo, interrupciones reales y backchannels (como "mm-hmm"). La predicción se realiza en un único forward pass, leyendo los logits de los tokens de respuesta candidatos, sin generar texto explicativo, lo que reduce la latencia.
+
+El modelo tiene 31.719.205.488 parámetros totales (arquitectura MoE con aproximadamente 3B activos, según el sufijo A3B del modelo base), licencia Apache-2.0 y está pensado para integrarse en pipelines de asistentes de voz mediante CLI o API HTTP. Es relevante ahora porque los asistentes conversacionales necesitan gestionar interrupciones y solapamientos de forma fiable, y este modelo aborda esa capa específica con un enfoque condicionado por el estado de reproducción del asistente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal MoE (heredero de Qwen3-Omni-30B-A3B), fine-tune con LoRA (ms-swift) |
-| Parametros totales | 31.719.205.488 (31,7 mil millones) |
-| Parametros activos | 3 mil millones (MoE, segun nomenclatura A3B del modelo base) |
-| Longitud de contexto | no disponible (la evaluacion usa como maximo los ultimos 8 segundos de audio) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la model card esta en ingles y chino; no se declaran idiomas de inferencia) |
+| Arquitectura | Transformer MoE omni-modal (Qwen3-Omni-30B-A3B-Instruct), fine-tuning LoRA |
+| Parametros totales | 31.719.205.488 |
+| Parametros activos | Aproximadamente 3B (según nomenclatura A3B del modelo base; dato exacto no disponible) |
+| Longitud de contexto | No disponible (la evaluación usa como máximo los últimos 8 segundos de audio) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada |
+| Idiomas soportados | No disponible (la model card está en inglés y chino, pero no se especifican idiomas de inferencia) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
-| Pipeline | audio-classification |
-| Libreria | transformers |
-| Modelo base | Qwen/Qwen3-Omni-30B-A3B-Instruct |
-| Tamano del repo | 63,5 GB |
-| Descargas | 27 |
-| Likes | 2 |
+| Formato de pesos | Safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de Qwen3-Omni-30B-A3B-Instruct, un transformer multimodal con mezcla de expertos (MoE) que combina comprensión de audio con generación de texto. El fine-tune se realizó con LoRA mediante el framework ms-swift, conservando la torre de audio del modelo base y adaptando la cabeza de predicción para leer directamente los logits de tokens candidatos en un único pase hacia delante. No se genera texto explicativo: la salida es una puntuación sobre las etiquetas disponibles en el estado de reproducción proporcionado por la aplicación.
 
-Los datos de entrenamiento provienen de dos conjuntos públicos: ASLP-lab/Easy-Turn-Trainset y pipecat-ai/smart-turn-data-v3.2-train. La model card no detalla el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO. La innovación técnica destacable es el condicionamiento por estado: el modelo puntúa tres etiquetas de escucha cuando el asistente está en silencio y cuatro etiquetas de habla cuando está reproduciendo, usando el estado real `assistant_speaking` que debe aportar la aplicación.
+El modelo parte de Qwen3-Omni-30B-A3B-Instruct, un transformer MoE omni-modal que procesa audio y texto. Sobre esta base se aplicó un fine-tuning con LoRA (gestionado mediante ms-swift) para convertir el modelo generativo en un clasificador de turnos. En lugar de generar una respuesta textual, el modelo realiza un único forward pass y lee los logits de los tokens de respuesta candidatos correspondientes a las etiquetas semánticas, lo que evita la generación autoregresiva y reduce la latencia.
+
+El entrenamiento utilizó dos datasets: ASLP-lab/Easy-Turn-Trainset y pipecat-ai/smart-turn-data-v3.2-train. La innovación principal es la condicionalidad por estado: el modelo recibe el estado de reproducción del asistente (`assistant_speaking` activado o desactivado) y puntúa solo las etiquetas válidas para ese estado (tres etiquetas de escucha o cuatro de habla). No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
-- Detección de finalización de turno: distingue habla terminada (`listen_complete`), habla incompleta (`listen_incomplete`) y ruido de fondo (`listen_background`) cuando el asistente está en silencio.
-- Detección de interrupciones y backchannels: distingue interrupción completada (`speak_interrupt`), feedback breve (`speak_backchannel`), habla incompleta (`speak_incomplete`) y ruido de fondo (`speak_background`) durante la reproducción del asistente.
-- Puntuación condicionada por estado: selecciona el conjunto de etiquetas según el estado de reproducción aportado por el cliente.
-- Predicción de un solo pase: usa la comprensión de audio de Qwen3-Omni y lee los logits de tokens candidatos sin generar explicaciones.
-- Integración de aplicación: el runtime en `eval/` ofrece inferencia por CLI y una API HTTP que devuelve etiquetas y probabilidades.
-- Capacidad multilingüe: no disponible en la información proporcionada.
-- Tool calling / function calling: no disponible.
-- Capacidades de agente o multi-step reasoning: no disponible.
+
+- Clasificación de turnos de conversación en cinco acciones semánticas y siete etiquetas de estado.
+- Detección de fin de turno: distingue habla completa (`listen_complete`), habla incompleta (`listen_incomplete`) y ruido de fondo (`listen_background`) cuando el asistente está en silencio.
+- Detección de interrupciones y backchannels durante la reproducción del asistente: distingue interrupción completada (`speak_interrupt`), feedback breve (`speak_backchannel`), habla incompleta (`speak_incomplete`) y ruido de fondo (`speak_background`).
+- Puntuación condicionada por estado: el llamador debe proporcionar el estado real de reproducción del asistente, y el modelo puntúa solo las etiquetas válidas para ese estado.
+- Predicción en un único forward pass sin generación de explicaciones.
+- Integración de aplicación: el runtime en `eval/` proporciona inferencia por CLI y una API HTTP que devuelve etiquetas y probabilidades.
+- Procesamiento de audio: entrada mono a 16 kHz PCM16, reteniendo como máximo los últimos 8 segundos.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión ni audio generativo en la información disponible.
 
 ## Casos de uso
-- Asistentes de voz en tiempo real: el modelo permite decidir si el usuario ha terminado de hablar antes de que el asistente responda, reduciendo respuestas prematuras en conversaciones multi-turno.
-- Gestión de interrupciones en reproducción: durante la reproducción del asistente, el modelo distingue entre una orden real de parada, un backchannel breve y habla aún incompleta, evitando cortes erróneos.
-- Filtrado de ruido de fondo: las etiquetas `listen_background` y `speak_background` permiten descartar ruido ambiental, personas de alrededor o eco de reproducción, evitando activaciones falsas.
-- Integración en pipelines telefónicos o de call center: la API HTTP del runtime `eval/` devuelve etiquetas y probabilidades, lo que facilita incorporar la detección de turno en sistemas de IVR o agentes automáticos.
-- Evaluación y ajuste de sistemas de diálogo: el modelo puede usarse como componente de referencia para medir la calidad de la política de turn-taking de otro asistente, comparando sus etiquetas con las de sistemas como Smart-Turn o TurnSense.
-- Detección de barge-in en dispositivos de consumo: con audio mono a 16 kHz y ventanas de hasta 8 segundos, el modelo encaja en escenarios de altavoz inteligente donde hay que decidir rápidamente si el usuario quiere tomar la palabra.
-- Investigación en interacción hablada: sirve como banco de pruebas para estudiar la distinción entre interrupción completada, backchannel e habla incompleta en corpus etiquetados.
+
+- Asistentes de voz en tiempo real: el modelo decide si el usuario ha terminado de hablar (`listen_complete`) o sigue hablando (`listen_incomplete`), permitiendo al asistente responder sin cortar al usuario y sin esperas artificiales.
+- Gestión de interrupciones en reproducción: cuando el asistente está hablando, el modelo distingue una interrupción real (`speak_interrupt`) de un backchannel (`speak_backchannel`), de modo que el asistente solo se detiene cuando el usuario realmente toma la palabra.
+- Filtrado de ruido de fondo: clasifica sonidos ambientales, voces de terceros o eco de reproducción como `listen_background` o `speak_background`, evitando que el asistente responda a estímulos irrelevantes.
+- Integración en pipelines de telefonía o call centers: mediante la API HTTP del runtime, se puede insertar la detección de turnos entre la captura de audio y el motor de diálogo para reducir latencia percibida y mejorar la naturalidad.
+- Sistemas de subtitulado o transcripción en directo: la detección de habla incompleta permite segmentar el audio en unidades de turno coherentes antes de enviar al ASR o al motor de diálogo.
+- Evaluación y ajuste de asistentes conversacionales: el modelo puede usarse como juez automático de turn-taking en pruebas A/B de sistemas de voz, comparando sus etiquetas con las de un detector base.
+- Prototipado con CLI: el runtime de `eval/` permite probar rápidamente el comportamiento del modelo sobre muestras de audio antes de desplegarlo en producción.
 
 ## Benchmarks y rendimiento
-Resultados de evaluación pública del modelo (ejecución nativa en Transformers `merged-20261111_051726-1672084`, 2026-11-11, temperatura T=1, calibración desactivada):
+
+Resultados publicados en la model card (evaluación state-conditioned single-window, temperatura T=1, calibración desactivada):
 
 | Dataset | Muestras | Correctas | Accuracy | Macro-F1 semántico |
 |---|---:|---:|---:|---:|
 | Easy-Turn | 800 | 789 | 98,625% | 99,00% |
 | Smart-Test-4000 | 4.000 | 3.871 | 96,775% | 96,81% |
 
-Comparativa en muestras compartidas (etiquetas semánticas originales, con fusión de etiquetas y predicciones retenidas sin renormar):
+Comparativa en muestras compartidas (etiquetas semánticas originales, sin renormalizar opciones):
 
 | Dataset | Modelo | N | Accuracy | Macro precision | Macro recall | Macro-F1 |
 |---|---|---:|---:|---:|---:|---:|
@@ -73,40 +72,43 @@ Comparativa en muestras compartidas (etiquetas semánticas originales, con fusi�
 | smart-test | Qwen3-Omni-30B-A3B-Instruct | 4.000 | 69,40% | 80,43% | 69,40% | 66,35% |
 | smart-test | Turn-Detection-S1 | 4.000 | 96,78% | 96,87% | 96,78% | 96,81% |
 
-Condiciones de evaluación: resultados de ventana única condicionados por estado; el estado de reproducción se construyó con reglas de etiquetas y hashes de identificadores de muestra; audio mono 16 kHz PCM16 conservando como máximo los últimos 8 segundos. Las medias macro cubren solo etiquetas con verdad de referencia; Easy-Turn cubre cinco etiquetas de estado y Smart-Test tres, y ninguno incluye verdad de referencia para background. La model card menciona una sección de latencia de petición del cliente, pero no se proporcionan cifras concretas en la información disponible.
+La precisión, recall y F1 se promedian sobre las dos clases objetivo con ground truth (complete e incomplete); las predicciones fuera de esas clases cuentan como error y no se renormalizan. Easy-Turn cubre cinco etiquetas de estado y Smart-Test tres; ninguno tiene ground truth de fondo.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma explícita; con 31,7 mil millones de parámetros totales y pesos safetensors, la inferencia en precisión nativa requiere del orden de decenas de GB de VRAM, aunque la model card no publica cifras.
-- GPU recomendadas: no disponible; por tamaño del modelo base (30B MoE con 3B activos), encaja en GPU de datacenter tipo A100/H100, pero no se confirma en la información.
-- GPU de consumo: no disponible; no se confirma que quepa en RTX 4090 ni en otras GPU consumer.
-- Opciones de despliegue: librería transformers, runtime propio en `eval/` con CLI y API HTTP; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible; la model card anuncia una sección de latencia de petición del cliente pero no incluye valores en la información proporcionada.
+
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 31.719.205.488 parámetros totales, los pesos en safetensors ocupan aproximadamente 63,5 GB en el repositorio; la inferencia en precisión completa requiere múltiples GPU de alta capacidad.
+- GPU recomendadas: no se especifican en la información disponible. Por el tamaño del modelo, se necesitan GPU con memoria agregada elevada (por ejemplo, varias A100 o H100); no cabe en una GPU de consumo individual en precisión nativa.
+- ¿Cabe en GPU de consumo? No en precisión nativa; se requeriría cuantización, cuyos formatos soportados no se detallan en la información disponible.
+- Opciones de despliegue: el runtime propio en `eval/` (CLI y API HTTP) sobre transformers. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: la model card menciona una sección de latencia de petición del cliente, pero los valores concretos no están incluidos en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Accuracy (easyturn, N=600) | Accuracy (smart-test, N=4000) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Accuracy (easyturn, N=600) | Accuracy (smart-test, N=4.000) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Turn-Detection-S1 | 31,7B totales / 3B activos | no disponible (ventanas de 8 s) | 98,17% | 96,78% | Apache-2.0 | Hugging Face |
-| Smart-Turn 3.2 (GPU) | no disponible | no disponible | 77,17% | 93,88% | no disponible | no disponible |
-| TurnSense 1.1 (GPU) | no disponible | no disponible | 96,17% | 26,28% | no disponible | no disponible |
-| Qwen3-Omni-30B-A3B-Instruct (base) | 31,7B totales / 3B activos | no disponible | 92,33% | 69,40% | Apache-2.0 | Hugging Face |
+| Turn-Detection-S1 | 31,7B totales (≈3B activos) | No disponible (audio máx. 8 s) | 98,17% | 96,78% | Apache-2.0 | Hugging Face |
+| Qwen3-Omni-30B-A3B-Instruct | 31,7B totales (≈3B activos) | No disponible | 92,33% | 69,40% | No disponible en la información | Hugging Face |
+| Smart-Turn 3.2 (GPU) | No disponible | No disponible | 77,17% | 93,88% | No disponible | No disponible |
+| TurnSense 1.1 (GPU) | No disponible | No disponible | 96,17% | 26,28% | No disponible | No disponible |
 
-Turn-Detection-S1 supera a las alternativas en ambos conjuntos compartidos, con una ventaja especialmente amplia sobre Smart-Turn 3.2 en easyturn y sobre TurnSense 1.1 en smart-test. Frente a su modelo base sin fine-tune, la mejora es de aproximadamente 6 puntos en easyturn y 27 puntos en smart-test.
+Turn-Detection-S1 supera a las alternativas comparadas en ambas evaluaciones, con una ventaja especialmente amplia frente a Smart-Turn 3.2 en Easy-Turn y frente a TurnSense 1.1 en smart-test. La comparación se realiza sobre muestras compartidas y etiquetas semánticas fusionadas, según la metodología descrita en la model card.
 
 ## Limitaciones y advertencias
-- El modelo requiere que la aplicación proporcione el estado real `assistant_speaking`; un estado incorrecto invalida la puntuación condicionada.
-- Las mismas palabras pueden expresar intenciones distintas según el contexto; los ejemplos de la model card son ilustrativos y no predicciones medidas.
-- Los conjuntos de evaluación no incluyen verdad de referencia para las etiquetas de background, por lo que el rendimiento en esa clase no está validado.
-- La evaluación usa como máximo los últimos 8 segundos de audio; el comportamiento con ventanas más largas no está documentado.
-- No se declaran idiomas soportados ni sesgos conocidos; el riesgo de alucinación en sentido generativo es limitado porque el modelo no genera texto, pero puede producir etiquetas erróneas en audio ambiguo.
-- La licencia Apache-2.0 permite uso comercial, pero exige mantener la atribución al modelo base Qwen3-Omni-30B-A3B-Instruct.
-- No se publican cifras de latencia, VRAM ni opciones de cuantización, lo que dificulta planificar despliegues en producción sin pruebas propias.
-- El número de descargas (27) y likes (2) es muy bajo, por lo que la validación comunitaria del modelo es todavía escasa.
+
+- La evaluación es state-conditioned single-window: el estado de reproducción se construyó con reglas de etiquetas y hashes de identificadores de muestra, no con estado real de producción.
+- La ventana de audio se limita a los últimos 8 segundos, lo que puede perder contexto en turnos largos.
+- Easy-Turn y Smart-Test no tienen ground truth de ruido de fondo, por lo que el rendimiento en las etiquetas `listen_background` y `speak_background` no está validado en los benchmarks publicados.
+- El modelo requiere que la aplicación proporcione el estado real `assistant_speaking`; un estado incorrecto produce puntuaciones sobre etiquetas no válidas.
+- No se documentan sesgos conocidos, idiomas de inferencia ni comportamiento multilingüe; la model card está en inglés y chino pero no especifica cobertura lingüística.
+- Riesgo de alucinación: al ser un clasificador de etiquetas cerradas con lectura de logits, el riesgo de generar contenido inventado es bajo, pero la calibración de probabilidades no está validada (calibración desactivada en la evaluación).
+- Licencia Apache-2.0 permite uso comercial, pero se debe mantener la atribución al modelo base Qwen3-Omni-30B-A3B-Instruct.
+- El tamaño del repositorio (63,5 GB) y los 31,7B parámetros totales implican costes de despliegue elevados para producción.
+- No se dispone de información sobre cuantizaciones soportadas, latencia real ni throughput, datos relevantes para evaluar su viabilidad en producción.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/Beagledata/Turn-Detection-S1
-- Modelo base: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct
+- Modelo base Qwen3-Omni-30B-A3B-Instruct: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct
 - Dataset ASLP-lab/Easy-Turn-Trainset: https://huggingface.co/datasets/ASLP-lab/Easy-Turn-Trainset
 - Dataset pipecat-ai/smart-turn-data-v3.2-train: https://huggingface.co/datasets/pipecat-ai/smart-turn-data-v3.2-train
-- Licencia: https://huggingface.co/Beagledata/Turn-Detection-S1/blob/main/LICENSE
-- README en chino: https://huggingface.co/Beagledata/Turn-Detection-S1/blob/main/README_zh.md
+- Repositorio de ms-swift (herramienta de fine-tuning): https://github.com/modelscope/ms-swift

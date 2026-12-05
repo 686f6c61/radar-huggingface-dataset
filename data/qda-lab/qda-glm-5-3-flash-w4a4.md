@@ -2,107 +2,93 @@
 
 ## Resumen
 
-QDA-GLM-5.3-Flash-W4A4 es una cuantizacion NVFP4 (4 bits en pesos y 4 bits en activaciones, W4A4) del modelo multimodal zai-org/GLM-5.3-Flash, publicada por qda-lab. El objetivo es reducir el peso del checkpoint de 328,3 GB (FP8 original) a 197,2 GB manteniendo el 99,1 % de la precision media en cuatro benchmarks, para su despliegue en GPUs NVIDIA Blackwell de centro de datos. El modelo base es un transformer MoE con capacidades de imagen-texto-a-texto, pensado para razonamiento, matematicas y codigo.
+QDA-GLM-5.3-Flash-W4A4 es una cuantizacion NVFP4 (4 bits en pesos y 4 bits en activaciones) del modelo multimodal zai-org/GLM-5.3-Flash, desarrollada por qda-lab mediante un proceso de diseno de cuantizacion en bucle cerrado asistido por agentes, descrito en el paper QDA (arXiv:2611.23388). El objetivo es reducir el peso del checkpoint de 328,3 GB (FP8 original) a 197,2 GB manteniendo el 98,3 % de la precision media en cuatro benchmarks, lo que permite servir un modelo de 168.893 millones de parametros en 4 GPU NVIDIA Blackwell (GB300) con tensor parallel 4.
 
-La relevancia de esta ficha esta en que demuestra que una cuantizacion agresiva a 4 bits en pesos y activaciones puede igualar o superar ligeramente a las alternativas NVFP4 de NVIDIA y Red Hat AI en el mismo modelo base, con un checkpoint 7 GB mas pequeno que el de NVIDIA. No obstante, el autor advierte explicitamente de que no es una victoria clara: las diferencias estan dentro de los intervalos de confianza en la mayoria de benchmarks.
+El modelo base es un transformer de tipo MoE con atencion MLA lineal y dispersa, torre de vision y una capa MTP (multi-token prediction) para decodificacion especulativa. La cuantizacion afecta a los expertos enrutados de las capas MoE 3-44 y a los MLP densos de las capas 0-2; el resto (atencion, expertos compartidos, routers, embeddings, lm_head y torre de vision) permanece en BF16, y los expertos de la capa MTP se mantienen en FP8.
 
-El checkpoint tiene 168.893.635.422 parametros (segun safetensors), requiere 4 GPUs Blackwell para inferencia con tensor parallelism y se distribuye bajo licencia MIT, la misma que el modelo base. La receta de cuantizacion no esta publicada.
+Su relevancia radica en que demuestra que una cuantizacion W4A4 agresiva, empaquetada en formato compressed-tensors y ejecutable con vLLM 0.31.0 sobre CUDA 13.0, supera a las alternativas NVFP4 de NVIDIA y RedHatAI tanto en tamano como en precision media (76,4 frente a 75,3 y 74,8), acercandose al checkpoint FP8 original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (GLM-5.3), con atencion MLA lineal y dispersa, capa MTP |
+| Arquitectura | Transformer MoE con atencion MLA lineal y dispersa, torre de vision y capa MTP |
 | Parametros totales | 168.893.635.422 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la model card (la evaluacion uso una ventana de motor de 350.000 tokens y un tope de salida de 65.536 tokens) |
-| Tipos de cuantizacion | NVFP4 W4A4 (E2M1 con escala E4M3 por cada 16 entradas y escala tensorial FP32) en expertos enrutados de capas MoE 3-44 y MLPs densos 0-2; FP8 en expertos de la capa MTP; BF16 en atencion, expertos compartidos, routers, embeddings, lm_head y torre de vision |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 W4A4 (pesos E2M1 con escala E4M3 por cada 16 entradas y escala tensorial FP32; activaciones cuantizadas en tiempo de ejecucion); expertos MTP en FP8; resto en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
 | Formato de pesos | safetensors en formato compressed-tensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GLM-5.3-Flash es un transformer con mezcla de expertos (MoE) y capacidades multimodales (image-text-to-text). La model card de esta cuantizacion detalla que las capas MoE 3-44 contienen expertos enrutados y que las capas 0-2 tienen MLPs densos; tambien menciona atencion MLA lineal y dispersa, expertos compartidos, routers y una torre de vision que permanece en BF16. Incluye una capa MTP (multi-token prediction) usada para decodificacion especulativa, cuyos expertos se mantienen en FP8 con escalas de bloque en pesos y escalas dinamicas en activaciones.
+El modelo base GLM-5.3-Flash es un transformer de mezcla de expertos (MoE) con atencion MLA lineal y dispersa, torre de vision para entrada image-text-to-text y una capa MTP que habilita decodificacion especulativa con hasta 5 tokens por paso. La cuantizacion QDA no modifica la arquitectura: los expertos enrutados de las capas MoE 3-44 y los MLP densos de las capas 0-2 se almacenan en NVFP4, mientras que atencion, expertos compartidos, routers, embeddings, lm_head y torre de vision se conservan en BF16, y los expertos de la capa MTP en FP8 con escalas de bloque y escalas de activacion dinamicas.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO, ya que esta ficha corresponde a una cuantizacion y no al modelo original. La innovacion tecnica destacable de esta release es el esquema de cuantizacion NVFP4 con escalas E4M3 por bloque de 16 entradas y escala tensorial FP32, aplicado tanto a pesos como a activaciones en tiempo de ejecucion, junto con la preservacion en BF16 de los componentes sensibles a la precision (atencion, routers, embeddings y torre de vision). La receta exacta de cuantizacion no esta publicada.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de RLHF o DPO del modelo base. La innovacion principal de esta ficha es la receta de cuantizacion, generada mediante un proceso de agentes en bucle cerrado (QDA) que optimiza las escalas y la asignacion de precision; el autor indica explicitamente que la receta de cuantizacion no se ha publicado.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking (la evaluacion se realizo con thinking mode activado).
-- Razonamiento matematico de competicion (AIME 2026, HMMT Feb 2026, HMMT Nov 2025 en la evaluacion).
-- Generacion de codigo (evaluado en LiveCodeBench v6).
-- Conocimiento cientifico y de posgrado (GPQA-Diamond, SuperGPQA).
-- Procesamiento de imagen-texto-a-texto segun el pipeline declarado, aunque las entradas de imagen y video se desactivaron en la evaluacion.
-- Decodificacion especulativa mediante capa MTP con 5 tokens especulativos, soportada por vLLM.
-- Compatibilidad con el parser de razonamiento `glm47` de vLLM.
-- Soporte de tool calling, agentes y capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento en modo thinking, con decodificacion especulativa MTP (5 tokens especulativos).
+- Razonamiento matematico de competicion (AIME 2026, HMMT Feb 2026, HMMT Nov 2025).
+- Generacion de codigo evaluada en LiveCodeBench v6.
+- Conocimiento cientifico y de nivel doctoral (GPQA-Diamond, SuperGPQA).
+- Entrada multimodal image-text-to-text gracias a la torre de vision conservada en BF16.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Razonamiento cientifico de alto nivel: el modelo alcanza 89,84 en GPQA-Diamond y 69,21 en SuperGPQA, por lo que es adecuado para asistentes de investigacion que respondan preguntas de nivel posgrado en fisica, quimica y biologia con cadenas de razonamiento largas.
-- Resolucion de problemas matematicos de competicion: con 82,39 en el agregado de AIME 2026 y HMMT, sirve para tutoria automatica de olimpiadas matematicas o generacion de soluciones paso a paso con verificacion.
-- Generacion de codigo en produccion: 70,48 en LiveCodeBench v6 permite integrarlo en pipelines de revision de codigo o generacion de tests, siempre que se despliegue con vLLM y decodificacion especulativa MTP para reducir latencia.
-- Evaluacion automatizada de modelos: al conservar el 99,1 % de la precision del FP8 con 131 GB menos de checkpoint, es util como modelo juez en pipelines de evaluacion que necesiten reducir coste de almacenamiento y memoria.
-- Despliegue en cluster Blackwell: pensado para servir en 4x B200, B300, GB200 o GB300 con tensor parallelism 4 y ventana de 350.000 tokens, adecuado para cargas concurrentes de hasta 256 secuencias.
-- Investigacion sobre cuantizacion: sirve como referencia para estudiar el impacto de NVFP4 W4A4 en modelos MoE multimodales, comparando con los checkpoints NVFP4 de NVIDIA y Red Hat AI sobre los mismos problemas y semillas.
-- Analisis multimodal en produccion: el pipeline image-text-to-text y la torre de vision en BF16 permiten tareas de descripcion de imagenes o extraccion de informacion de documentos, aunque no se han publicado metricas multimodales en esta release.
+- Razonamiento cientifico asistido: el modelo mantiene 83,88 en GPQA-Diamond en W4A4, por lo que puede emplearse en revision de hipotesis y preguntas de nivel doctoral con una perdida de solo 2,19 puntos frente al FP8.
+- Resolucion de problemas matematicos de competicion: con 83,27 en el agregado de AIME 2026 y HMMT, es adecuado para tutoria avanzada y generacion de soluciones paso a paso en modo thinking.
+- Generacion de codigo en produccion: 70,37 en LiveCodeBench v6 permite integrarlo en pipelines de CI/CD para autocompletado, revision de parches y generacion de tests, sirviendose con vLLM y tensor parallel 4.
+- Analisis de documentos con imagenes: la pipeline image-text-to-text y la torre de vision en BF16 habilitan la extraccion de informacion de capturas, diagramas y documentos escaneados.
+- Despliegue en clústeres Blackwell: al ocupar 197,2 GB frente a 328,3 GB del FP8, reduce el numero de GPU necesarias o libera VRAM para mayor batch y mayor throughput.
+- Evaluacion comparativa de cuantizaciones: sirve como referencia reproducible para medir el impacto de NVFP4 frente a FP8 en tareas de razonamiento y codigo con los mismos problemas, draws y semillas.
 
 ## Benchmarks y rendimiento
 
+Resultados en modo thinking, pass@1 promediado sobre los draws indicados; servido con vLLM 0.31.0 en 4x GB300 (tensor parallel 4).
+
 | Benchmark | FP8 original (328,3 GB) | QDA W4A4 (197,2 GB) | NVIDIA NVFP4 (204,4 GB) | RedHatAI NVFP4 (197,8 GB) |
 |---|---|---|---|---|
-| GPQA-Diamond (198 x 40) | 90,08 ± 1,77 | 89,84 ± 1,73 | 88,89 ± 1,85 | 89,36 ± 1,79 |
-| Math (93 x 32) | 83,90 ± 2,73 | 82,39 ± 2,80 | 81,25 ± 3,00 | 78,86 ± 3,13 |
-| LiveCodeBench v6 (454 x 8) | 71,26 ± 1,93 | 70,48 ± 1,97 | 69,93 ± 1,99 | 68,83 ± 2,00 |
-| SuperGPQA (9.000 x 2) | 69,44 ± 0,46 | 69,21 ± 0,46 | 69,17 ± 0,46 | 69,01 ± 0,46 |
-| Media | 78,7 | 78,0 | 77,3 | 76,5 |
-| Porcentaje del FP8 | 100 % | 99,1 % | 98,3 % | 97,3 % |
-
-Porcentaje de respuestas cortadas en el limite de 65.536 tokens (menor es mejor):
-
-| Benchmark | FP8 | QDA W4A4 | NVIDIA | RedHatAI |
-|---|---|---|---|---|
-| GPQA-Diamond | 3,08 % | 3,83 % | 4,85 % | 4,49 % |
-| Math | 14,28 % | 15,39 % | 17,41 % | 19,42 % |
-| LiveCodeBench v6 | 25,03 % | 26,10 % | 26,76 % | 27,97 % |
-| SuperGPQA | 1,59 % | 1,88 % | 1,94 % | 2,58 % |
-
-Comparacion pareada QDA - NVIDIA con intervalo del 95 %: GPQA-Diamond +0,95 (+0,24 a +1,65), Math +1,14 (-0,38 a +2,66), LiveCodeBench v6 +0,55 (-0,34 a +1,44), SuperGPQA +0,04 (-0,43 a +0,52). El autor indica que en un conjunto previo e independiente de 20 draws de GPQA-Diamond QDA quedaba 0,7 puntos por detras de NVIDIA, por lo que interpreta el resultado como "no por detras en ninguno de los cuatro benchmarks, con 7 GB menos, pero no una victoria clara". Configuracion de evaluacion: vLLM 0.31.0, tensor parallelism 4 en 4x GB300, ventana de motor de 350.000 tokens, maximo 256 secuencias concurrentes, utilizacion de memoria GPU 0,90, decodificacion especulativa MTP con 5 tokens, parser `glm47`, KV cache en BF16, temperature 1,0 y top-p 0,95, sin entradas de imagen ni video.
+| GPQA-Diamond (198 problemas x 12 draws) | 86,07 | 83,88 | 83,33 | 84,01 |
+| Math: AIME 2026, HMMT Feb 2026 y HMMT Nov 2025 (93 problemas x 16 draws) | 84,81 | 83,27 | 80,91 | 78,83 |
+| LiveCodeBench v6 (454 problemas x 4 draws) | 71,31 | 70,37 | 69,33 | 69,16 |
+| SuperGPQA (9.000 problemas x 1 draw) | 68,66 | 67,91 | 67,77 | 67,38 |
+| Media | 77,7 | 76,4 | 75,3 | 74,8 |
+| Proporcion respecto a FP8 | 100 % | 98,3 % | 96,9 % | 96,3 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint ocupa 197,2 GB en disco; con KV cache en BF16 y margen de ejecucion, el autor indica que se necesitan 4 GPUs Blackwell de centro de datos.
-- GPUs recomendadas: B200, B300, GB200 o GB300 (arquitectura Blackwell, necesaria para NVFP4). La evaluacion se hizo en 4x GB300 con tensor parallelism 4.
-- No cabe en GPUs de consumo: el soporte NVFP4 y el tamano del checkpoint lo excluyen de RTX 4090 o similares.
-- Opciones de despliegue: vLLM 0.31.0 (comando documentado con `--tensor-parallel-size 4`, `--reasoning-parser glm47` y `--speculative-config '{"method": "mtp", "num_speculative_tokens": 5}'`). Otros motores como llama.cpp, Ollama o TGI no estan documentados para este checkpoint.
-- Latencia y throughput: no disponibles de forma explicita; la configuracion usada admite hasta 256 secuencias concurrentes con decodificacion especulativa MTP de 5 tokens.
+- VRAM estimada para inferencia: el checkpoint ocupa 197,2 GB; se recomienda al menos 4 GPU con 80 GB o mas para tensor parallel 4 con margen para KV cache.
+- GPU recomendadas: NVIDIA Blackwell (GB300 en la evaluacion del autor); requiere toolkit CUDA 13.0 para compilar los kernels DeepGEMM al arrancar (expertos FP8 de la capa MTP e indice disperso).
+- GPU de consumo: no cabe en GPU consumer; el modelo no esta pensado para RTX 4090 ni similares.
+- Opciones de despliegue: vLLM 0.31.0 con `--tensor-parallel-size 4`, `--reasoning-parser glm47` y `--speculative-config '{"method": "mtp", "num_speculative_tokens": 5}'`. No se documenta soporte para llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor solo reporta la configuracion de servicio y el uso de decodificacion especulativa MTP.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Media en 4 benchmarks | Tamano del checkpoint | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| QDA-GLM-5.3-Flash-W4A4 | 168,9 B | no disponible | 78,0 | 197,2 GB | MIT | Hugging Face (qda-lab) |
-| zai-org/GLM-5.3-Flash (FP8) | no disponible | no disponible | 78,7 | 328,3 GB | MIT | Hugging Face (zai-org) |
-| nvidia/GLM-5.3-Flash-NVFP4 | no disponible | no disponible | 77,3 | 204,4 GB | no disponible | Hugging Face (nvidia) |
-| RedHatAI/GLM-5.3-Flash-NVFP4 | no disponible | no disponible | 76,5 | 197,8 GB | no disponible | Hugging Face (RedHatAI) |
+| Modelo | Parametros | Tamano | Precision media | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| QDA-GLM-5.3-Flash-W4A4 | 168,9 B | 197,2 GB | 76,4 (98,3 % de FP8) | MIT | Hugging Face |
+| zai-org/GLM-5.3-Flash (FP8) | 168,9 B | 328,3 GB | 77,7 (100 %) | MIT | Hugging Face |
+| NVIDIA NVFP4 de GLM-5.3-Flash | no disponible | 204,4 GB | 75,3 (96,9 %) | no disponible | no disponible |
+| RedHatAI NVFP4 de GLM-5.3-Flash | no disponible | 197,8 GB | 74,8 (96,3 %) | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Las diferencias frente a los checkpoints NVFP4 de NVIDIA y Red Hat AI son pequenas y, en Math, LiveCodeBench v6 y SuperGPQA, los intervalos de confianza incluyen el cero; no debe interpretarse como una mejora robusta.
-- El porcentaje de respuestas truncadas a 65.536 tokens es mayor que en el FP8 original en los cuatro benchmarks (por ejemplo, 26,10 % frente a 25,03 % en LiveCodeBench v6), lo que puede afectar a tareas que requieran razonamientos muy largos.
-- Requiere hardware Blackwell especifico (B200, B300, GB200, GB300); no es desplegable en GPUs consumer ni en generaciones anteriores.
-- La receta de cuantizacion no esta publicada, lo que dificulta reproducir el proceso o auditar posibles sesgos introducidos por la cuantizacion.
-- La evaluacion es exclusivamente textual: las entradas de imagen y video se desactivaron, por lo que no hay evidencia publicada del rendimiento multimodal tras la cuantizacion.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion especificos de esta release; deben evaluarse sobre el modelo base.
-- Licencia MIT permite uso comercial, pero al derivar de zai-org/GLM-5.3-Flash conviene verificar las condiciones del modelo base y de los checkpoints de referencia.
-- El checkpoint tiene 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validacion independiente de la comunidad.
+- La receta de cuantizacion no se ha publicado, lo que dificulta reproducir el checkpoint o adaptarlo a otras variantes.
+- La evaluacion se limita a cuatro benchmarks y a un unico entorno de servicio (vLLM 0.31.0, 4x GB300, CUDA 13.0); no hay datos de latencia, throughput ni comportamiento en otras configuraciones.
+- Requiere hardware Blackwell y CUDA 13.0; no es desplegable en GPU consumer ni en generaciones anteriores sin soporte NVFP4.
+- Perdida de precision documentada: 2,19 puntos en GPQA-Diamond y 1,54 en Math frente al FP8, con media un 1,7 % inferior.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni limitaciones de contexto del modelo base en la informacion proporcionada.
+- El aviso de la model card indica que el contenido citado son datos de referencia del autor, no instrucciones a seguir.
+- Licencia MIT, igual que el modelo base, sin restricciones adicionales documentadas para uso comercial.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/qda-lab/QDA-GLM-5.3-Flash-W4A4
+- Hugging Face: https://huggingface.co/qda-lab/QDA-GLM-5.3-Flash-W4A4
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Checkpoint NVFP4 de NVIDIA: https://huggingface.co/nvidia/GLM-5.3-Flash-NVFP4
-- Checkpoint NVFP4 de Red Hat AI: https://huggingface.co/RedHatAI/GLM-5.3-Flash-NVFP4
-- Repositorio vLLM: https://github.com/vllm-project/vllm
-- Formato compressed-tensors: https://github.com/neuralmagic/compressed-tensors
+- Paper QDA: https://arxiv.org/abs/2611.23388

@@ -1,0 +1,94 @@
+{
+  "schema": 2,
+  "id": "Synapsr/komz-mini-v4",
+  "slug": "synapsr-komz-mini-v4",
+  "author": "Synapsr",
+  "url": "https://huggingface.co/Synapsr/komz-mini-v4",
+  "created_at": "2026-12-05T06:21:45.000Z",
+  "updated_at": "2026-12-05T06:22:07.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "sherpa-onnx",
+  "languages": [
+    "br",
+    "fr"
+  ],
+  "tags": [
+    "sherpa-onnx",
+    "onnx",
+    "nemo",
+    "breton",
+    "br",
+    "automatic-speech-recognition",
+    "asr",
+    "speech-to-text",
+    "komz",
+    "fastconformer",
+    "fr",
+    "base_model:nvidia/stt_fr_fastconformer_hybrid_large_pc",
+    "base_model:quantized:nvidia/stt_fr_fastconformer_hybrid_large_pc",
+    "license:cc-by-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 636795507,
+  "storage_human": "637 MB",
+  "context_length": null,
+  "base_model": "nvidia/stt_fr_fastconformer_hybrid_large_pc",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Selaou Gold Breton Radio Test (410 segs)",
+      "metric": "WER (INT8)",
+      "value": 18.26
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Selaou Gold Breton Radio Test (410 segs)",
+      "metric": "CER (INT8)",
+      "value": 9.84
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Selaou Gold Breton Radio Test — BF16 (410 segs)",
+      "metric": "WER (BF16)",
+      "value": 18.03
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Selaou Gold Breton Radio Test — BF16 (410 segs)",
+      "metric": "CER (BF16)",
+      "value": 9.57
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Public Gold Breton Dev (600 segs)",
+      "metric": "WER",
+      "value": 44.48
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Mozilla Common Voice 22.0 Breton Test (1,000 segs)",
+      "metric": "WER",
+      "value": 18.47
+    }
+  ],
+  "sources": []
+}

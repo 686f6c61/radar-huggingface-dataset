@@ -5,7 +5,7 @@
   "author": "loom-fun",
   "url": "https://huggingface.co/loom-fun/bartowski-Ornith-1.5-35B-A3B-loom",
   "created_at": "2026-11-08T00:00:29.000Z",
-  "updated_at": "2026-11-21T00:12:38.000Z",
+  "updated_at": "2026-12-04T04:06:52.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -26,8 +26,8 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 78,
+  "likes": 1,
+  "downloads_30d": 137,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -51,27 +51,27 @@
     {
       "title": "Free screen recorder for Mac and PC | Loom",
       "url": "https://www.loom.com/",
-      "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …"
+      "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …Read more"
     },
     {
-      "title": "bartowski/Ornith-1.5-35B-A3B-GGUF at main - Hugging Face",
-      "url": "https://huggingface.co/bartowski/Ornith-1.5-35B-A3B-GGUF/tree/main",
-      "snippet": "LM Studio Jan vLLM How to use bartowski/Ornith-1.5-35B-A3B-GGUF with vLLM: Install from pip and serve model"
-    },
-    {
-      "title": "Log into Loom | Loom",
+      "title": "Log in to Loom | Loom",
       "url": "https://www.loom.com/login",
-      "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …"
+      "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …Read more"
     },
     {
-      "title": "README.md · bartowski/Ornith-1.5-35B-A3B-GGUF at main",
-      "url": "https://huggingface.co/bartowski/Ornith-1.5-35B-A3B-GGUF/blob/main/README.md",
-      "snippet": "The corpus rendered for this model is included in this repo: Ornith-1.5-35B-A3B-calibration-v6.txt. The imatrix is available here: Ornith-1.5-35B-A3B-imatrix.gguf."
+      "title": "Moins mais mieux · Loom",
+      "url": "https://www.loom.fr/",
+      "snippet": "Venir en boutique Faire un retour Entretenir ses vêtements Travailler chez Loom Contact & FAQ"
     },
     {
       "title": "Vêtements Homme · Loom",
       "url": "https://www.loom.fr/fr-fr/collections/vestiaire-homme",
       "snippet": "Vêtements homme de qualité, fabriqués au Portugal et en France."
+    },
+    {
+      "title": "Loom | Messagerie vidéo professionnelle | Atlassian",
+      "url": "https://www.atlassian.com/fr/software/loom",
+      "snippet": "La messagerie vidéo Loom vous aide à communiquer sur des tâches complexes grâce à une expérience d'enregistrement visuel …Read more"
     }
   ]
 }

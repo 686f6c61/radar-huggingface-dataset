@@ -2,141 +2,116 @@
 
 ## Resumen
 
-whisper-large-v3-fi-dialects es un modelo de reconocimiento automatico del habla (ASR) especializado en habla dialectal finlandesa. Se trata de un ajuste fino mediante LoRA sobre openai/whisper-large-v3, desarrollado por Akseli Leskinen en el proyecto GAIK de la Haaga-Helia University of Applied Sciences, en colaboracion con la Universidad de Helsinki y la Universidad de Tampere y con financiacion del Fondo Europeo de Desarrollo Regional (ERDF). El modelo escucha habla en dialectos finlandeses y la transcribe a fines estandar con puntuacion, lo que resuelve un problema concreto: los sistemas ASR genericos se degradan fuertemente ante variantes dialectales.
+Whisper large-v3 fi-dialects es un ajuste fino mediante LoRA del modelo openai/whisper-large-v3 para reconocimiento automático del habla (ASR) en finés, con especial énfasis en habla dialectal. Lo desarrolla el proyecto GAIK (Generative AI-enhanced Knowledge Management in Business), liderado por la Haaga-Helia University of Applied Sciences junto con la University of Helsinki y la Tampere University, y cofinanciado por la Unión Europea (ERDF). El autor del ajuste es Akseli Leskinen.
 
-El modelo mantiene la arquitectura encoder-decoder de Whisper large-v3, con 1.543.490.560 parametros (aproximadamente 1,54 mil millones) y pesos distribuidos en safetensors bajo licencia Apache 2.0. Su ventana de inferencia sigue siendo de 30 segundos de audio, heredada de Whisper, por lo que el audio largo debe trocearse.
+El modelo resuelve un problema concreto: los sistemas ASR multilingües generan tasas de error muy elevadas sobre dialectos finlandeses. Según la model card, Whisper large-v3 sin ajustar alcanza un 40,4 % de WER en entrevistas dialectales del conjunto SKN, mientras que este ajuste lo reduce al 19,4 %, escribiendo finés estándar con puntuación a partir de habla dialectal.
 
-Su relevancia actual radica en la mejora medida sobre dialectos: reduce el WER del 40,4 % al 21,1 % en el test dialectal SKN con diez municipios no vistos en entrenamiento, y baja de 25,9 a 13,6 puntos de error semantico por 100 palabras en el corpus LA-murre. Frente a otros ajustes finlandeses entrenados con habla leida, que obtienen entre un 48 % y un 57 % de WER en ese mismo test dialectal, la diferencia es notable.
+Se publica como la versión principal del repositorio desde el 21 de octubre de 2026, sustituyendo a la primera versión (`v1.0`). Mantiene el rendimiento en habla leída (FLEURS) y mejora la transcripción de nombres propios, acrónimos y términos técnicos gracias a la incorporación de 71,6 horas de discurso parlamentario finlandés. El modelo tiene 1.543.490.560 parámetros y se distribuye con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3) con ajuste fino LoRA |
-| Parametros totales | 1.543.490.560 (aproximadamente 1,54 mil millones) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 30 segundos de audio por ventana de inferencia; no hay contexto de texto |
-| Tipos de cuantizacion | no disponible en el repositorio, que solo publica safetensors; la conversion a GGUF es posible con herramientas externas |
-| Idiomas soportados | fines (fi); el modelo base cubre del orden de 99 idiomas, pero este ajuste esta especializado en fines |
-| Licencia | apache-2.0 |
+| Arquitectura | Transformer encoder-decoder (Whisper large-v3), ajuste fino con LoRA |
+| Parametros totales | 1.543.490.560 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de 30 s por segmento en Whisper; se recomienda cortar el audio en piezas de 15-25 s) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors, fp16 recomendado en el ejemplo de uso) |
+| Idiomas soportados | finés (fi) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Tarea | automatic-speech-recognition (ASR) |
-| Modelo base | openai/whisper-large-v3 |
-| Tamano del repositorio | 6,2 GB |
-| Libreria | transformers (requiere transformers 5 o superior) |
-| Datasets de entrenamiento | GAIK-project/skn-finnish-dialects-asr, google/fleurs, facebook/voxpopuli |
-| Fecha de creacion | 13 de octubre de 2026 (metadatos de Hugging Face) |
-| Ultima actualizacion | 14 de octubre de 2026 (metadatos de Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Whisper large-v3: un transformer encoder-decoder con entrada de espectrograma mel logaritmico y una ventana fija de 30 segundos de audio. El ajuste se realizo con LoRA sobre los pesos del modelo base, lo que explica que el repositorio final mantenga el mismo numero de parametros que el modelo original (1,54 mil millones) y que el tamano del repo en float32 sea de 6,2 GB. El modelo emplea tokens especiales de idioma y tarea, y la inferencia se realiza con `language="fi"` y `task="transcribe"`.
+El modelo parte de la arquitectura Whisper large-v3 de OpenAI: un transformer encoder-decoder con atención completa, diseñado para transcripción de audio en ventanas de 30 segundos. El ajuste se realizó mediante LoRA sobre los pesos del modelo base, no como un reentrenamiento completo.
 
-No se dispone del numero de tokens de audio utilizados en el entrenamiento, ni de la composicion exacta del dataset mas alla de las tres fuentes declaradas: el corpus dialectal propio SKN (GAIK-project/skn-finnish-dialects-asr), el conjunto de frases leidas FLEURS en su configuracion fi_fi y el corpus de discurso parlamentario VoxPopuli en fines. Dado que se trata de un modelo ASR, no hay fases de RLHF ni DPO; el ajuste es supervisado sobre pares audio-transcripcion. La innovacion principal es metodologica: el uso de datos dialectales reales de entrevista para especializar un modelo grande de habla, con evaluacion separada por municipios no vistos en entrenamiento para medir generalizacion dialectal.
-
-Existe una variante adicional en la rama `timestamps` del mismo repositorio, entrenada con los tokens de marca temporal de Whisper sobre la mitad de los segmentos de SKN. Esa variante produce tiempos de frase utilizables (el 58 % de los inicios de frase de SKN quedan dentro de 1 segundo, frente al 1 % del modelo principal) y permite transcribir audio largo de una sola pasada con el mecanismo de fallback de temperatura de OpenAI (18,1 % de WER en diez entrevistas dialectales de 4 minutos, frente al 19,8 % del modelo principal), con precision dialectal similar (21,4 % en SKN) y un ligero empeoramiento en VoxPopuli (11,2 %) y en el webinar troceado (15,2 %).
+Los datos de entrenamiento combinan varias fuentes: 15.042 segmentos dialectales del corpus SKN, 15.529 segmentos (56,5 h) del corpus LA-murre, el split de entrenamiento de FLEURS `fi_fi` (2.704 muestras) y el split de entrenamiento de VoxPopuli `fi` (7.504 muestras). A esta base se añadieron 37.740 segmentos (71,6 h) del Aalto Finnish Parliament ASR Corpus (parte 1, 2015-2020), con un muestreo de 100 h que excluye los hablantes del conjunto de test de 2016 y el test de 2020. La model card no detalla si hubo etapas de RLHF o DPO; el ajuste se describe como supervisado sobre pares audio-transcripción. La decodificación de referencia es greedy mediante el pipeline de transformers.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en fines, con normalizacion de habla dialectal a fines estandar y salida con puntuacion.
-- Robustez ante variacion dialectal: mejora de 19,3 puntos de WER absoluto en el test dialectal SKN respecto al modelo base.
-- Reconocimiento de habla leida, con un WER del 7,6 % en FLEURS Finnish, practicamente identico al 7,4 % del modelo base.
-- Reconocimiento de habla formal y parlamentaria, con un 10,8 % de WER en VoxPopuli Finnish, mejorando el 12,7 % del modelo base.
-- Transcripcion de audio tecnico o especializado: 13,9 % de WER en un webinar odontologico finlandes de 180 segundos decodificado por trozos.
-- Decodificacion por lotes mediante el pipeline de transformers (`batch_size` configurable), lo que permite procesar varias piezas de audio en paralelo.
-- Seleccion de idioma y tarea mediante `generate_kwargs` (`language="fi"`, `task="transcribe"`).
-- Capacidad multilingue teorica heredada de Whisper large-v3, no validada en este ajuste.
-- No dispone de soporte documentado de tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio mas alla de la transcripcion.
-- No genera marcas temporales en la variante principal; para eso existe la rama `timestamps` del repositorio.
+- Transcripción de voz a texto en finés, incluyendo habla dialectal, con salida en finés estándar y puntuación.
+- Reconocimiento de nombres propios, acrónimos y términos técnicos con mayor precisión que el modelo base (75 % de escritura exacta en el conjunto de nombres y términos, frente al 66 % de Whisper large-v3).
+- Transcripción de habla leída (FLEURS) y de discurso parlamentario formal (VoxPopuli, corpus Aalto).
+- Manejo de audio largo mediante segmentación manual en piezas de 15-25 s cortadas en puntos de silencio.
+- Variante `timestamps` disponible en el mismo repositorio para obtener marcas temporales y procesar audio largo en una sola pasada.
+- Variante `glossary` que acepta una lista de palabras como prompt para mejorar aún más la transcripción de nombres y términos (93 % de acierto exacto con lista).
+- No se documentan capacidades de traducción, diarización de hablantes ni tool calling; es un modelo exclusivamente ASR.
 
 ## Casos de uso
 
-- Investigacion linguistica sobre variacion dialectal: el modelo esta entrenado sobre entrevistas dialectales reales y evaluado con municipios no vistos, por lo que permite transcribir corpus orales y estudiar como se normaliza el dialecto a fines estandar sin anotacion manual previa.
-- Archivado de patrimonio oral y entrevistas de historia local: una emisora o un archivo municipal puede transcribir horas de entrevistas grabadas en dialectos regionales usando decodificacion por lotes y troceado en fragmentos de 15 a 25 segundos en los momentos de menor energia de la senal.
-- Subtitulado y transcripcion de contenido audiovisual en fines coloquial: podcasts, radio y series con habla dialectal se benefician de la mejora de WER frente al modelo base, aunque para subtitulado con tiempos de frase conviene usar la variante `timestamps`, que situa el 58 % de los inicios de frase dentro del segundo.
-- Analitica de discurso parlamentario y debates publicos: sobre VoxPopuli Finnish el modelo obtiene un 10,8 % de WER, mejor que el 12,7 % del base, lo que lo hace util para indexar y buscar intervenciones en archivos legislativos en fines.
-- Atencion al cliente y centros de contacto en Finlandia: permite transcribir llamadas con acentos regionales para su posterior analisis de calidad, cumplimiento o generacion de resumenes, con la ventaja de normalizar el dialecto a texto estandar.
-- Documentacion clinica y webinars tecnicos: el modelo reduce el WER de 15,7 % a 13,9 % en un webinar odontologico, lo que lo hace apto para generar actas o documentacion a partir de sesiones formativas grabadas.
-- Dictado y toma de notas en reuniones internas: con audio a 16 kHz mono y troceado previo, se pueden transcribir reuniones completas en GPU de consumo y alimentar despues un sistema de resumen de texto.
-- Normalizacion de habla dialectal como preprocesado: al convertir dialecto a fines estandar, el modelo puede actuar como primera etapa de un pipeline que despues aplique analisis de sentimiento, traduccion automatica u otras tareas sobre texto.
-- Evaluacion comparativa de sistemas ASR: sirve como referencia reproducible para comparar modelos genericos frente a especializados en dialectos, dado que el autor publica el codigo, el metodo y todos los resultados en el repositorio GAIK-project/finnish-asr.
+- Transcripción de entrevistas dialectales para investigación lingüística: el modelo convierte grabaciones con variación dialectal en texto en finés estándar, lo que reduce el trabajo manual de normalización posterior. Es adecuado porque el ajuste se entrenó específicamente sobre corpus dialectales (SKN y LA-murre).
+- Subtitulado y documentación de sesiones parlamentarias: con un WER del 8,5 % en hablantes no vistos del corpus Aalto, el modelo sirve para generar actas y transcripciones de debates públicos con nombres de ponentes y términos institucionales.
+- Archivo y búsqueda de contenido audiovisual en finés: transcribir grandes volúmenes de audio para indexación permite búsqueda por texto en archivos de radio, televisión o entrevistas, aprovechando el rendimiento estable en habla leída y espontánea.
+- Atención al cliente y centros de contacto en Finlandia: el modelo transcribe llamadas con acentos regionales y vocabulario específico, lo que facilita el análisis de calidad y la generación de resúmenes posteriores.
+- Accesibilidad: generación de subtítulos automáticos para vídeos y reuniones en finés, incluyendo hablantes con dialectos que los sistemas genéricos transcriben mal.
+- Investigación sociolingüística a escala: procesar corpus de habla dialectal para estudiar variación léxica y fonética, con la ventaja de que la salida ya está normalizada a finés estándar.
+- Pipeline de datos para entrenamiento de otros modelos: usar las transcripciones como etiquetas de alta calidad en la construcción de datasets de voz en finés.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (no verificados de forma independiente):
+Resultados declarados por el autor en la model card (WER % tras pasar a minúsculas y eliminar puntuación; decodificación greedy con el pipeline de transformers para todos los modelos):
 
-| Dataset | Metrica | Valor | Verificado |
-|---|---|---|---|
-| SKN dialect test (10 municipios no vistos) | WER | 21,1 % | no |
-| SKN dialect test (10 municipios no vistos) | CER | 8,6 % | no |
-| FLEURS Finnish (fi_fi, test) | WER | 7,6 % | no |
-| VoxPopuli Finnish (fi, test) | WER | 10,8 % | no |
+| Test | Whisper large-v3 | v1.0 | la-murre | Este modelo |
+|---|--:|--:|--:|--:|
+| SKN, entrevistas dialectales, 10 municipios no vistos (600 segmentos) | 40,4 | 21,1 | 19,7 | **19,4** |
+| LA-murre, 10 localidades no vistas, contra ortografía dialectal (583) | 62,5 | 58,1 | 57,4 | **57,4** |
+| LA-murre, puntos de error de significado por 100 palabras (juez LLM ciego, ronda 5, 583 segmentos) | 24,4 | 14,0 | 12,1 | **11,7** |
+| FLEURS finés, frases leídas (918) | **7,4** | 7,6 | 7,8 | 7,6 |
+| VoxPopuli finés, discurso parlamentario (478) | 12,7 | **10,8** | 11,4 | 11,1 |
+| Parlamento, hablantes fuera del entrenamiento (Aalto 2016-test, 962) | 9,3 | 11,4 | 9,2 | **8,5** |
+| Segmentos parlamentarios con nombres, acrónimos o términos (1.525) | 14,5 | 13,7 | 13,7 | **12,4** |
+| De esos, acrónimos, palabras en inglés y nombres de persona escritos exactamente | 66 % | 72 % | 71 % | **75 %** |
 
-Comparativa publicada en la model card entre el modelo base y este ajuste (WER tras pasar a minusculas y eliminar puntuacion):
+Notas del autor: el modelo se entrenó con otros hablantes y sesiones del mismo corpus Aalto, por lo que las dos últimas filas están en su dominio. La comparación emparejada por segmentos frente a `la-murre` da -1,35 puntos (intervalo del 95 %: -2,04 a -0,80) en el conjunto de nombres y términos y -0,35 (-0,73 a +0,04) en SKN; FLEURS y LA-murre quedan a la par. VoxPopuli varía más de un punto entre dos semillas de la misma receta, por lo que no separa a estos modelos. Los nombres y términos fueron etiquetados por un LLM (Claude Opus 5.5) y las etiquetas se verificaron sobre una muestra.
 
-| Prueba | Whisper large-v3 | Este modelo |
-|---|---|---|
-| Entrevistas dialectales SKN, 10 municipios fuera de entrenamiento, WER % | 40,4 | 21,1 |
-| Entrevistas dialectales LA-murre, puntos de error de significado por 100 palabras (juez LLM ciego: critico 10, mayor 5, menor 1) | 25,9 | 13,6 |
-| FLEURS Finnish, frases leidas, WER % | 7,4 | 7,6 |
-| VoxPopuli Finnish, discurso parlamentario, WER % | 12,7 | 10,8 |
-| Webinar odontologico finlandes de 180 s, WER % (ambos decodificados por trozos) | 15,7 | 13,9 |
-
-Datos adicionales aportados por el autor: los ajustes finlandeses ya existentes entrenados con habla leida obtienen entre un 48 % y un 57 % en el mismo test dialectal, y Gemini 3.5 Flash, en modo de pago, un 34,7 % cuando se le pide fines estandar. En la variante `timestamps`, los resultados declarados son 21,4 % en SKN, 11,2 % en VoxPopuli, 15,2 % en el webinar por piezas y 18,1 % en diez entrevistas dialectales de 4 minutos decodificadas de una sola pasada.
+Según la model card, el modelo abierto más reciente probado, NVIDIA Nemotron 3.5 Transcribe (publicado el 28 de octubre de 2026), obtiene un 47,6 % en el test dialectal SKN.
 
 ## Requisitos de hardware
 
-- Pesos en float16: aproximadamente 3,1 GB de VRAM solo para los pesos (1,54 mil millones de parametros a 2 bytes). En float32, unos 6,2 GB, coherente con el tamano del repositorio.
-- Estimacion de VRAM para inferencia: una GPU con 6-8 GB de memoria dedicada es suficiente con pesos en float16, batch moderado y audio troceado en fragmentos de 15 a 25 segundos.
-- GPU de consumo: si, el modelo cabe en tarjetas como RTX 3060 de 12 GB, RTX 4060 Ti, RTX 4070 o RTX 4090, siempre que se cargue en float16 y no se use un batch excesivo.
-- GPU de centro de datos: A100, H100, L40S o T4 son adecuadas para despliegue con mayor paralelismo; el pipeline admite `batch_size=8` de forma directa.
-- CPU: es posible ejecutarlo sin GPU (el ejemplo del autor usa `device="cpu"` sin dtype), pero el propio autor advierte que es lento.
-- Opciones de despliegue: pipeline de transformers con `transformers>=5` y `torch` y `soundfile`; el repositorio esta marcado como compatible con endpoints. La conversion a GGUF permitiria su uso con whisper.cpp o faster-whisper, aunque no se distribuyen pesos GGUF oficiales. Ollama no esta orientado a este tipo de modelo ASR. La compatibilidad con vLLM o TGI para esta revision concreta no esta documentada.
-- Preprocesado obligatorio: audio a 16 kHz mono; whisper escucha como maximo 30 segundos por vez, por lo que el autor recomienda cortar en piezas de 15 a 25 segundos en los momentos de menor energia.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: con 1.543 millones de parámetros, en fp16 se necesitan aproximadamente 3,1 GB solo para los pesos, más memoria para activaciones y buffers de audio; en la práctica, entre 4 y 6 GB según el tamaño del lote y la longitud del audio. En cuantización de 8 bits, alrededor de 1,6 GB de pesos.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para fp16 con lotes pequeños. Una RTX 4090, A100 o H100 permiten procesar audio en lote con mayor throughput; para producción de alto volumen se recomienda A100 o H100.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 4090). En GPUs con 4-6 GB puede requerir cuantización o lotes de tamaño 1.
+- Opciones de despliegue: pipeline de transformers (ejemplo oficial con `dtype="float16"` y `device="cuda"`), vLLM no aplica directamente por ser un modelo de audio, pero es compatible con TGI y con llama.cpp/whisper.cpp si se convierten los pesos a GGUF. El repositorio incluye la etiqueta `endpoints_compatible` para despliegue en Hugging Face Inference Endpoints.
+- Latencia y throughput: no disponibles en la información proporcionada. La decodificación de referencia es greedy, lo que minimiza la latencia frente a búsqueda por haz.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Ventana de audio | SKN dialectos (WER) | FLEURS fi (WER) | VoxPopuli fi (WER) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| whisper-large-v3-fi-dialects | 1,54 B | 30 s | 21,1 % | 7,6 % | 10,8 % | Apache 2.0 | Hugging Face |
-| openai/whisper-large-v3 (base) | 1,54 B (equivalente, este modelo deriva de el) | 30 s | 40,4 % | 7,4 % | 12,7 % | Apache 2.0 | Hugging Face |
-| whisper-large-v3-fi-dialects, rama timestamps | 1,54 B | 30 s | 21,4 % | no disponible | 11,2 % | Apache 2.0 | Hugging Face (rama timestamps) |
-| Gemini 3.5 Flash (preguntado por fines estandar) | no disponible | no disponible | 34,7 % | no disponible | no disponible | propietaria | API de pago |
+| Modelo | Parametros | Contexto de audio | WER SKN dialectal | WER FLEURS fi | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| whisper-large-v3-fi-dialects (este modelo) | 1.543 M | ventana de 30 s | 19,4 % | 7,6 % | Apache 2.0 | Hugging Face |
+| openai/whisper-large-v3 | 1.543 M | ventana de 30 s | 40,4 % | 7,4 % | Apache 2.0 | Hugging Face |
+| v1.0 (misma familia, versión anterior) | 1.543 M | ventana de 30 s | 21,1 % | 7,6 % | Apache 2.0 | Hugging Face (revision v1.0) |
+| la-murre (misma familia, variante) | 1.543 M | ventana de 30 s | 19,7 % | 7,8 % | Apache 2.0 | Hugging Face (revision la-murre) |
+| NVIDIA Nemotron 3.5 Transcribe | no disponible | no disponible | 47,6 % | no disponible | no disponible | no disponible |
 
-En la model card se mencionan tambien ajustes finlandeses existentes entrenados con habla leida, sin identificar individualmente, que obtienen entre un 48 % y un 57 % de WER en el mismo test dialectal. No se dispone de datos de otros modelos comparables con nombre y metrica concreta en la informacion proporcionada.
+La comparativa se limita a los modelos medidos en la model card. No se dispone de datos de otros sistemas ASR específicos para finés en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ventana de 30 segundos: Whisper no procesa mas audio de una vez; es necesario trocear manualmente y unir las transcripciones, lo que puede cortar palabras a la mitad si el troceado no se hace en pausas.
-- Sin marcas temporales en la variante principal: solo el 1 % de los inicios de frase de SKN caen dentro del segundo respecto a la referencia, por lo que no sirve directamente para subtitulado sincronizado.
-- Ligera perdida en habla leida: FLEURS baja de 7,4 % a 7,6 % de WER respecto al modelo base, es decir, la especializacion dialectal no es gratuita en el dominio estandar.
-- WER del 21,1 % en dialectos: aunque supone una mejora muy grande, sigue implicando que aproximadamente una de cada cinco palabras se transcribe mal en habla dialectal, lo que exige revision humana en usos criticos.
-- Riesgo de alucinacion: como todo modelo Whisper, puede generar texto plausible en silencios, ruido o musica; el fallback de temperatura ayuda pero no elimina el problema.
-- Cobertura de idiomas reducida a efectos practicos al fines; aunque el modelo base sea multilingue, este ajuste solo ha sido entrenado y evaluado en fines.
-- Metricas no verificadas: los tres resultados del model-index estan marcados como `verified: false` y proceden del propio autor; no se han publicado evaluaciones independientes.
-- Requisito de version: el tokenizador del repositorio exige `transformers>=5`; versiones anteriores no pueden leer los archivos.
-- Entrada de audio estricta: 16 kHz mono; otro formato requiere remuestreo previo.
-- Adopcion minima: 14 descargas y 0 me gusta en el momento de la consulta, lo que implica poca validacion por parte de la comunidad.
-- Licencia Apache 2.0, heredada tambien del modelo base, por lo que el uso comercial esta permitido; conviene citar al proyecto GAIK y a sus financiadores al redistribuir.
-- Entrenamiento con datos de entrevistas reales: pueden existir sesgos de dominio (temas, registros y variedades concretas de los municipios recogidos) que no generalicen a otros dialectos finlandeses no representados.
+- El modelo solo soporta finés; no se ha evaluado su comportamiento en otros idiomas y no debe usarse como ASR multilingüe.
+- Los benchmarks del conjunto parlamentario (Aalto 2016-test y nombres y términos) están en el dominio de entrenamiento, ya que se usaron otras sesiones y hablantes del mismo corpus; los resultados en dominios completamente nuevos pueden ser inferiores.
+- La variante `v1.0` obtiene mejor WER en VoxPopuli (10,8 % frente a 11,1 %); el autor señala que la diferencia está dentro de la variabilidad entre semillas, pero conviene validar en el dominio concreto antes de elegir variante.
+- El WER en habla dialectal sigue siendo alto en términos absolutos (19,4 % en SKN y 57,4 % en LA-murre contra ortografía dialectal), por lo que la transcripción requiere revisión humana en aplicaciones críticas.
+- Riesgo de alucinación inherente a los modelos Whisper: pueden generar texto plausible en segmentos con ruido, silencios o audio ininteligible. No se documenta mitigación específica.
+- No se documentan sesgos concretos ni evaluación de equidad entre hablantes o acentos; el corpus de entrenamiento está sesgado hacia entrevistas dialectales, habla parlamentaria y frases leídas.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Whisper large-v3 también es Apache 2.0, por lo que no hay restricciones adicionales conocidas.
+- El audio debe cortarse en piezas de 15-25 s en puntos de silencio para obtener buenos resultados; la variante `timestamps` es la adecuada si se necesita procesar audio largo en una sola pasada.
+- El repositorio ocupa 18,5 GB, lo que incluye todas las revisiones y variantes; la descarga completa puede ser costosa en ancho de banda.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/GAIK-project/whisper-large-v3-fi-dialects
-- Variante con marcas temporales (rama timestamps): https://huggingface.co/GAIK-project/whisper-large-v3-fi-dialects/blob/timestamps/README.md
 - Modelo base: https://huggingface.co/openai/whisper-large-v3
-- Dataset dialectal SKN: https://huggingface.co/datasets/GAIK-project/skn-finnish-dialects-asr
+- Dataset SKN de dialectos finlandeses: https://huggingface.co/datasets/GAIK-project/skn-finnish-dialects-asr
 - Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
 - Dataset VoxPopuli: https://huggingface.co/datasets/facebook/voxpopuli
-- Codigo, metodo y resultados: https://github.com/GAIK-project/finnish-asr
-- Toolkit del proyecto: https://github.com/GAIK-project/gaik-toolkit
-- Organizacion GAIK en GitHub: https://github.com/GAIK-project
-- Perfil del desarrollador: https://github.com/laguagu
+- Corpus Aalto Finnish Parliament ASR: https://www.kielipankki.fi/corpora/fi-parliament-asr/
 - Proyecto GAIK: https://gaik.ai/
 - Haaga-Helia University of Applied Sciences: https://www.haaga-helia.fi/en
-- Relato del proyecto en fines: https://gaik-project.github.io/finnish-asr/story/story.fi.html
-- Relato del proyecto en ingles: https://gaik-project.github.io/finnish-asr/story/story.en.html
-- Demo de escucha y comparacion de modelos: https://gaik-project.github.io/finnish-asr/listen.html
-
-La busqueda web realizada no devolvio resultados relevantes sobre este modelo; los enlaces anteriores proceden de la informacion de Hugging Face y de la model card del autor.
+- Repositorio con código, método y resultados: https://github.com/GAIK-project/finnish-asr
+- Toolkit del proyecto: https://github.com/GAIK-project/gaik-toolkit
+- Perfil del autor: https://github.com/laguagu
+- Historia del proyecto (finés): https://gaik-project.github.io/finnish-asr/story/story.fi.html
+- Historia del proyecto (inglés): https://gaik-project.github.io/finnish-asr/story/story.en.html
+- Demo para escuchar y comparar modelos: https://gaik-project.github.io/finnish-asr/listen.html
+- Model card de la versión v1.0: https://huggingface.co/GAIK-project/whisper-large-v3-fi-dialects/blob/v1.0/README.md

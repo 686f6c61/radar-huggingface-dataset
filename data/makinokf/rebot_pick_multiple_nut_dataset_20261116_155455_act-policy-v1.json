@@ -42,21 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Tel Aviv Quiz: questions and answers - Kupidonia",
-      "url": "https://kupidonia.com/quiz/quiz-tel-aviv",
-      "snippet": "Free online printable quiz with multiple-choice questions (MCQ) without registration. Tel Aviv is the second largest city of Israel which …"
-    },
-    {
-      "title": "Tel Aviv Quiz: questions and answers - Kupidonia",
-      "url": "https://kupidonia.com/quiz-answers/quiz-tel-aviv",
-      "snippet": "Free online printable quiz with multiple-choice questions (MCQ) without registration. Tel Aviv is the second largest city of Israel which …"
-    },
-    {
-      "title": "Tel Aviv - Quiz - Wordwall",
-      "url": "https://wordwall.net/resource/73588126/tel-aviv",
-      "snippet": "Quiz - A series of multiple choice questions. Tap the correct answer to proceed."
-    }
-  ]
+  "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Kolibri-1.1-GGUF",
   "created_at": "2026-11-26T22:10:30.000Z",
-  "updated_at": "2026-12-03T17:36:14.000Z",
+  "updated_at": "2026-12-04T11:24:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 6005,
+  "downloads_30d": 8131,
   "trending_score": 0,
   "parameters": 75112665344,
   "parameters_human": "75.11B",

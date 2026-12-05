@@ -2,85 +2,106 @@
 
 ## Resumen
 
-`sebsmedina/pytorch_regression` es un repositorio publicado en Hugging Face por el usuario `sebsmedina` bajo el identificador `pytorch_regression`. Por el nombre y la ausencia de documentación, todo apunta a un artefacto de entrenamiento de tipo regresión implementado con PyTorch, probablemente un ejercicio, prueba de concepto o modelo experimental de uso personal. No se trata de un modelo de lenguaje generativo ni de un modelo fundacional: no hay evidencia de que incluya tokenizador, configuración de transformer ni pesos en formato estándar de la industria.
+`sebsmedina/pytorch_regression` es un modelo de regresion lineal minima implementado en PyTorch y publicado como ejemplo pedagogico del Seminario de Actualizacion del IFTS N.º 18 (docente: Cynthia M. Villagra). No es un modelo de lenguaje ni un sistema de IA generativa: es una unica capa `torch.nn.Linear(3, 1)` que predice el precio de una vivienda en miles de dolares estadounidenses a partir de tres variables tabulares (superficie en metros cuadrados, presencia de balcon y presencia de ascensor).
 
-La información pública disponible es mínima. La model card únicamente declara `license: unknown` y no incluye descripción, arquitectura, datos de entrenamiento, benchmarks ni instrucciones de uso. El repositorio no registra descargas ni interacciones (0 descargas, 0 likes en el momento de la consulta), lo que refuerza la hipótesis de un artefacto de carácter privado o de baja difusión.
+El modelo resuelve un problema de regresion tabular supervisada sobre un dataset sintetico de 200 registros generados con semilla fija, del cual 160 se usan para entrenamiento y 40 para evaluacion. Su interes no reside en el rendimiento predictivo —trivial por la naturaleza lineal del problema— sino en demonstrar el ciclo completo de entrenamiento explicito en PyTorch (definicion de clase, `MSELoss`, `SGD` con tasa de aprendizaje 0,1 y 500 epocas) y la publicacion de pesos en formato `safetensors`, que no ejecuta codigo al cargarse.
 
-Por todo ello, esta ficha debe interpretarse como una evaluación de la información disponible y no como una validación técnica del modelo. Cualquier uso en producción requeriría inspeccionar directamente los archivos del repositorio, verificar el formato de los pesos y contactar con el autor para aclarar la licencia y el propósito.
+Con solo 4 parametros totales (3 pesos y 1 bias) y un tamano de repositorio practicamente nulo, el modelo es relevante unicamente como material docente o como referencia de integracion de `safetensors` en pipelines de PyTorch. No debe confundirse con un modelo fundacional: carece de contexto, tokenizador, capacidades linguisticas o arquitectura transformer.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente red neuronal de regresión en PyTorch; sin confirmar) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se ha confirmado que sea MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | unknown (declarada como desconocida en la model card) |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni otros) |
+| Arquitectura | Regresion lineal (`torch.nn.Linear(3, 1)`) |
+| Parametros totales | 4 (3 pesos + 1 bias) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo tabular, sin contexto) |
+| Tipos de cuantizacion | no disponible (pesos en float32 via safetensors) |
+| Idiomas soportados | es (documentacion y model card en castellano; el modelo no procesa texto) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (`model.safetensors`) |
+| Entradas | 3 features: `m2` (35-120), `balcon` (0/1), `ascensor` (0/1) |
+| Salida | `precio` en miles de US$ (escalar continuo) |
+| Normalizacion | media y desvio por feature, en `config.json` |
+| Funcion de perdida | MSE (`MSELoss`) |
+| Optimizador | SGD, lr = 0,1 |
+| Epocas | 500 |
+| Libreria | PyTorch |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura. El nombre del repositorio sugiere una tarea de regresión (predicción de una variable continua) implementada con PyTorch, lo que implicaría una red neuronal feedforward o algún tipo de regresor, pero no hay confirmación en la model card ni en los metadatos. Tampoco se documentan el número de capas, las dimensiones de las capas ocultas, la función de pérdida ni el optimizador empleado.
+La arquitectura es una regresion lineal pura: una sola capa `torch.nn.Linear(3, 1)` definida en `modelo.py`, con tres pesos y un bias. No hay capas ocultas, funciones de activacion, mecanismos de atencion ni componentes secuenciales. Los pesos aprendidos, almacenados en `model.safetensors`, son `lineal.weight = [35,157 · 4,351 · 5,992]` y `lineal.bias = 147,769`, expresados en la escala de las entradas normalizadas.
 
-Respecto a los datos de entrenamiento, no se indica el volumen, la composición del dataset, el preprocesado aplicado ni si hubo validación cruzada. No consta que se hayan utilizado técnicas de RLHF, DPO ni ajuste fino supervisado, algo por otra parte esperable en un modelo de regresión y no de lenguaje. Tampoco se describen innovaciones técnicas como atención lineal, decodificación especulativa o arquitecturas híbridas.
+El entrenamiento es supervisado y explicito: se calcula la media y el desvio de cada feature sobre el conjunto de entrenamiento (valores persistidos en `config.json`), se normalizan las entradas, se minimiza el error cuadratico medio con descenso por gradiente estocastico (lr = 0,1) durante 500 epocas y se evalua sobre 40 registros reservados. La perdida se estabiliza antes de la epoca 100. El dataset es sintetico, generado en `train.py` con la misma semilla que el ejemplo de la Clase 10, con 200 registros en total (160 train / 40 test). No hay RLHF, DPO ni fine-tuning posterior. La innovacion tecnica destacable es el uso de `safetensors` como formato de serializacion seguro: a diferencia de pickle o joblib, no ejecuta codigo al cargarse y solo contiene numeros.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad funcional del modelo en la información disponible.
-- No hay evidencia de generación de texto, razonamiento, código, matemáticas ni visión.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No se declaran capacidades multilingües.
-- No se describen modos especiales (thinking mode, audio, etc.).
-- Por el identificador `pytorch_regression`, la única capacidad plausible es la predicción de un valor continuo a partir de un vector de características, pero esto no está confirmado por el autor.
+- Regresion tabular sobre tres features numericas/binarias (`m2`, `balcon`, `ascensor`).
+- Prediccion de un escalar continuo (precio en miles de US$).
+- Carga de pesos via `safetensors.torch.load_file` y `load_state_dict`.
+- Replicacion del mismo problema resuelto con scikit-learn (comparacion pedagogica de pesos tras desnormalizar).
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues ni procesamiento de lenguaje natural.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Evaluación de pipelines de regresión en PyTorch: el artefacto podría servir como ejemplo reproducible para comparar el rendimiento de un regresor simple frente a alternativas como XGBoost o scikit-learn, siempre que se inspeccionen previamente los archivos del repositorio.
-- Docencia y formación: útil como material de partida en cursos introductorios de PyTorch para ilustrar el ciclo completo de entrenamiento, guardado y carga de un modelo de regresión, dado su carácter aparentemente didáctico.
-- Pruebas de integración de Hugging Face Hub: puede emplearse para validar flujos de descarga, versionado y carga de artefactos personalizados en el Hub, ya que el repositorio existe pero no está documentado.
-- Reproducción de experimentos: si el autor incluye el script de entrenamiento, podría reutilizarse como plantilla para experimentos de regresión con datos tabulares.
-- Benchmarking interno de infraestructura: un modelo pequeño de regresión es útil para medir latencia de carga y de inferencia en entornos de CI/CD sin incurrir en costes de GPU.
-- Base para un modelo derivado: un desarrollador podría hacer fork del repositorio y reentrenarlo con sus propios datos, aunque la licencia desconocida impide asumir permisos de uso comercial.
+- Docencia de PyTorch: ilustrar el ciclo de entrenamiento explicito (forward, loss, backward, step) con un modelo de 4 parametros que cabe en una transparencia y se entrena en segundos.
+- Ensenanza de normalizacion de features: el modelo demuestra por que los pesos en escala normalizada difieren de los de scikit-learn y como desnormalizarlos (35,157 / 23,398 ≈ 1,503 para `m2`).
+- Introduccion a `safetensors`: ejemplo minimo de publicacion y carga de pesos sin riesgo de ejecucion de codigo, contrastable con pickle/joblib.
+- Prueba de integracion de pipelines de inferencia tabular: sirve como smoke test en CI para verificar que un entorno PyTorch + safetensors carga y predice correctamente.
+- Referencia de estructura de repositorio: `model.safetensors`, `config.json`, `modelo.py`, `train.py`, `predict.py` y `requirements.txt` como plantilla para publicar modelos pequenos.
+- Ejercicio de evaluacion de regresion: calcular MAE y R² sobre un hold-out de 40 registros y comparar con la implementacion de scikit-learn.
+- Demostracion de reproducibilidad: semilla fija y dataset sintetico permiten regenerar exactamente los mismos pesos y resultados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados publicados por el autor sobre 40 registros de test no vistos durante el entrenamiento:
+
+| Metrica | Resultado |
+|---|---|
+| MAE | 3,08 miles de US$ |
+| R² | 0,989 |
+
+No se han publicado comparaciones con modelos alternativos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al no conocerse el tamaño del modelo.
-- GPU recomendadas: no disponible; si se trata de un regresor pequeño, probablemente sea suficiente con CPU.
-- Compatibilidad con GPU de consumo: no confirmada; por el tipo de tarea, es plausible que quepa en cualquier GPU consumer o incluso en CPU, pero no hay datos que lo verifiquen.
-- Opciones de despliegue: no documentadas. Al no ser un modelo de lenguaje, herramientas como vLLM, llama.cpp, Ollama o TGI no son aplicables de forma estándar; requeriría un script de inferencia propio en PyTorch.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 MB (4 parametros en float32, aproximadamente 16 bytes de pesos mas overhead de PyTorch).
+- GPU recomendadas: ninguna en particular; el modelo se ejecuta en CPU sin problema.
+- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, integradas) y en CPU.
+- Opciones de despliegue: PyTorch nativo (script `predict.py`), sin soporte practico de vLLM, llama.cpp, Ollama o TGI (no es un modelo de lenguaje).
+- Latencia y throughput: no disponibles de forma oficial; por la naturaleza del modelo, la inferencia es del orden de microsegundos en CPU para un batch pequeno.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| sebsmedina/pytorch_regression | Regresión (presunto) | no disponible | no aplica | unknown | Hugging Face, sin descargas |
-| Regresores de scikit-learn (p. ej. `LinearRegression`, `RandomForestRegressor`) | ML clásico | no aplica | no aplica | BSD-3-Clause | PyPI, ampliamente usado |
-| XGBoost / LightGBM | Gradient boosting | no aplica | no aplica | Apache 2.0 / MIT | PyPI, ampliamente usado |
-| Modelos tabulares en PyTorch (p. ej. `pytorch-tabnet`) | Red neuronal tabular | variable | no aplica | MIT | GitHub, PyPI |
+| Modelo | Parametros | Tipo | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `sebsmedina/pytorch_regression` | 4 | Regresion lineal PyTorch | no aplica | MAE 3,08 / R² 0,989 (test sintetico) | MIT | Hugging Face |
+| Regresion lineal de scikit-learn (ejemplo de la Clase 10) | 4 (3 coef. + intercepto) | Regresion lineal | no aplica | Equivalente tras desnormalizar | BSD-3-Clause (scikit-learn) | Paquete PyPI |
+| Regresion lineal con NumPy (implementacion manual) | 4 | Regresion lineal | no aplica | Depende de la implementacion | BSD-3-Clause (NumPy) | Paquete PyPI |
 
-La comparación es estructural: el repositorio no ofrece métricas ni documentación que permitan una comparación cuantitativa con alternativas consolidadas.
+La comparativa se limita a implementaciones del mismo problema pedagogico; no existen modelos fundacionales comparables porque la tarea es de regresion tabular trivial.
 
 ## Limitaciones y advertencias
 
-- Licencia desconocida: no se puede asumir permiso para uso comercial, modificación ni redistribución.
-- Ausencia total de documentación: no hay model card descriptiva, ni instrucciones de uso, ni ejemplos de inferencia.
-- Sin métricas de rendimiento: no se puede evaluar la calidad predictiva del modelo.
-- Sin información sobre sesgos: al desconocerse los datos de entrenamiento, no es posible analizar sesgos de ningún tipo.
-- Riesgo de alucinación: no aplica en sentido estricto al no ser un modelo generativo, pero sí existe riesgo de predicciones no calibradas si se usa fuera de su distribución de entrenamiento.
-- Sin soporte de idiomas: no relevante para un modelo de regresión, pero impide cualquier uso en tareas de NLP.
-- Sin garantías de mantenimiento: el repositorio no muestra actividad, descargas ni interacción de la comunidad.
-- Repositorio sin pipeline declarado: la plataforma no lo reconoce como un modelo de una tarea estándar, lo que complica su uso con `transformers` o `pipeline`.
+- Fines exclusivamente educativos: los datos son sinteticos y no representan precios inmobiliarios reales.
+- Dominio restringido: solo conoce viviendas de 35 a 120 m²; fuera de ese rango la prediccion no es fiable.
+- Dependencia critica de la normalizacion: si se omiten la media y el desvio de `config.json`, las predicciones son incorrectas. Los pesos por si solos no bastan.
+- Dependencia de la arquitectura: para cargar los pesos hace falta la misma clase `RegresionLineal` de `modelo.py`; si cambia, `load_state_dict` falla.
+- Sin capacidades de lenguaje, vision, audio ni razonamiento: no es adecuado para tareas de NLP o generacion.
+- Riesgo de alucinacion: no aplica en el sentido habitual, pero el modelo extrapola linealmente fuera del rango de entrenamiento sin advertirlo.
+- Sesgos conocidos: no documentados; el dataset sintetico no reproduce distribuciones reales del mercado inmobiliario.
+- Licencia MIT: permite uso comercial y modificacion, pero el caracter pedagogico y la ausencia de validacion sobre datos reales desaconsejan su uso en produccion.
+- Sin garantias de mantenimiento: 0 likes y 59 descargas en el momento de la consulta; el autor no ofrece soporte.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/sebsmedina/pytorch_regression
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/sebsmedina/pytorch_regression
+- Documentacion de safetensors: https://github.com/huggingface/safetensors
+- PyTorch: https://pytorch.org/
+- Documentacion de `torch.nn.Linear`: https://pytorch.org/docs/stable/generated/torch.nn.Linear.html
+- Documentacion de `torch.nn.MSELoss`: https://pytorch.org/docs/stable/generated/torch.nn.MSELoss.html
+- Documentacion de `torch.optim.SGD`: https://pytorch.org/docs/stable/generated/torch.optim.SGD.html
+- scikit-learn (comparativa pedagogica): https://scikit-learn.org/

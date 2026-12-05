@@ -21,8 +21,8 @@
   "trending_score": 0,
   "parameters": 5329926,
   "parameters_human": "5.3M",
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 21325256,
+  "storage_human": "21 MB",
   "context_length": null,
   "base_model": null,
   "formats": [

@@ -2,48 +2,50 @@
 
 ## Resumen
 
-GLM-5.3-Flash-DFly2 es un *drafter* (modelo borrador) para decodificación especulativa sin pérdida sobre el modelo objetivo zai-org/GLM-5.3-Flash. Lo publica el usuario jucee como conversión GGUF cuantizada del checkpoint original AngelSlim/GLM-5.3-Flash-DFly2-B6, desarrollado por Tencent AngelSpec y descrito en el artículo arXiv:2611.34776. No es un modelo generativo autónomo: su función es proponer tokens candidatos que el modelo objetivo verifica, acelerando la inferencia sin alterar la distribución de salida.
+GLM-5.3-Flash-DFly2 (GGUF for Jucee) es una conversión a formato GGUF de un modelo borrador (*drafter*) de decodificación especulativa para el modelo objetivo GLM-5.3-Flash. Lo publica el usuario jucee dentro del ecosistema de Jucee, una aplicación de código abierto para macOS orientada a ejecutar modelos grandes en Apple Silicon, tanto en un único Mac como en clústeres RDMA sobre Thunderbolt 5. El checkpoint original procede de AngelSlim/GLM-5.3-Flash-DFly2-B6, con licencia Apache 2.0.
 
-El artefacto contiene 10.339.277.410 parámetros (unos 10,3 mil millones) distribuidos en tres capas MoE dispersas con 128 expertos enrutados, 3 activos y 1 compartido, acopladas a las capas DSA del objetivo en las posiciones [35, 39, 43] mediante compartición de KV e índices top-2048. El bloque especulativo es de tamaño 6 y el drafter no mantiene caché KV propia ni realiza prefills, lo que reduce el coste de memoria frente a un borrador convencional.
+El modelo no es un LLM de propósito general, sino un componente auxiliar de inferencia: un drafter DFly2 de decodificación especulativa sin pérdida, en el que el modelo objetivo verifica cada token propuesto mediante coincidencia greedy exacta y muestreo de rechazo exacto. Su función es acelerar la generación de GLM-5.3-Flash sin alterar la distribución de salida.
 
-El repositorio ocupa 6,2 GB e incluye un único archivo GGUF (`GLM-5.3-Flash-DFly2-Q4_K-AttnQ8.gguf`, 5,74 GiB) pensado para el runtime Jucee sobre Apple Silicon y Metal. La relevancia actual está en que permite acelerar la decodificación de un modelo grande en hardware de consumo sin sacrificar exactitud, un requisito habitual en despliegues locales.
+Con 10.339.277.410 parámetros totales según los safetensors del repositorio y un artefacto GGUF de 5,47 GiB en cuantización Q4_K, está pensado para ejecutarse junto al modelo objetivo en hardware Apple Silicon con backend Metal. La relevancia actual radica en que permite desplegar decodificación especulativa verificable en equipos de consumo, un escenario tradicionalmente reservado a GPUs de centro de datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso como drafter de decodificación especulativa (3 capas MoE: 128 expertos enrutados, 3 activos, 1 compartido) acoplado a capas DSA del objetivo [35, 39, 43] |
-| Parametros totales | 10.339.277.410 (~10,3 mil millones) |
-| Parametros activos | 3 de 128 expertos enrutados por capa más 1 experto compartido (no se especifica el recuento exacto de parámetros activos) |
+| Arquitectura | Transformer con atención MLA (multi-head latent attention), expertos enrutados (MoE) y FFN compartida; incluye matrices densas `hidden_correction.*` propias del drafter DFly2 |
+| Parametros totales | 10.339.277.410 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K (expertos enrutados gate_up/down), Q8_0 (atención, experto compartido y proyecciones de corrección), F32 (norms, routers y gates; 93 tensores) |
+| Tipos de cuantizacion | Q4_K (expertos enrutados, FFN compartida, proyecciones de atención y matrices densas `hidden_correction.*`); Q8_0 (MLA `k_b`/`v_b` y `eh_proj`); BF16 (matrices HC); F32 (norms y router) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (modelo base zai-org/GLM-5.3-Flash bajo MIT) |
-| Formato de pesos | GGUF (archivo `GLM-5.3-Flash-DFly2-Q4_K-AttnQ8.gguf`, 5.740.648.384 bytes) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (fichero `GLM-5.3-Flash-DFly2-Q4_K.gguf`, 5.875.173.568 bytes, 93 tensores); el checkpoint base se distribuye en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un drafter de decodificación especulativa basado en tres capas MoE dispersas, con 128 expertos enrutados por capa (3 activos) y un experto compartido. Se acopla a las capas DSA del modelo objetivo en las posiciones [35, 39, 43], compartiendo KV e índices top-2048, y emplea un bloque especulativo de tamaño 6. La fusión de estados ocultos se realiza en `slot0`, con corrección intra-bloque de estados ocultos y atención. El drafter opera sin caché KV propia y sin prefills, lo que traslada todo el coste de contexto al modelo objetivo.
+El modelo es un drafter de decodificación especulativa construido sobre una arquitectura transformer con atención MLA, capas de expertos enrutados tipo MoE y una FFN compartida. Incorpora matrices densas adicionales bajo el prefijo `hidden_correction.*`, que ajustan las representaciones internas para alinear las predicciones del borrador con las del modelo objetivo. La model card no detalla el número de capas, la dimensión oculta ni el número de expertos, por lo que estos datos se consideran no disponibles.
 
-La decodificación es sin pérdida (lossless): el modelo objetivo verifica cada token propuesto, con coincidencia greedy exacta y muestreo de rechazo exacto, de modo que la distribución de salida no se altera. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO en la información proporcionada.
+El entrenamiento se realizó en el checkpoint original AngelSlim/GLM-5.3-Flash-DFly2-B6, del que esta publicación es una conversión de formato. La model card no especifica el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación técnica principal es el mecanismo DFly2 de decodificación especulativa sin pérdida: el modelo objetivo verifica cada token propuesto por el drafter mediante coincidencia greedy exacta y muestreo de rechazo exacto, de modo que la salida final es idéntica a la que produciría el modelo objetivo sin especulación. La conversión a GGUF se generó con el script `recipes/glm53-dfly2/glm53-dfly2.sh` del repositorio de Jucee.
 
 ## Capacidades
 
-- Generación de tokens candidatos para decodificación especulativa sobre GLM-5.3-Flash, con verificación exacta por parte del modelo objetivo.
-- Aceleración de inferencia sin degradación de la distribución de salida (coincidencia greedy exacta y muestreo de rechazo exacto).
-- Funcionamiento con caché KV cero y prefill cero en el drafter, apoyándose en las capas DSA del objetivo.
-- Soporte de bloque especulativo de tamaño 6 con corrección intra-bloque de estados ocultos y atención.
-- No es un modelo autónomo: no se documentan capacidades de tool calling, agentes, visión, audio ni multilingüismo propias.
-- No se documentan modos de razonamiento (thinking) ni capacidades especiales más allá de la decodificación especulativa.
+- Decodificación especulativa sin pérdida como drafter para GLM-5.3-Flash, con verificación exacta por parte del modelo objetivo.
+- Generación de borradores de tokens (*drafting*) en el pipeline de inferencia especulativa.
+- Integración automática con la aplicación Jucee, que descarga y activa el drafter junto a GLM-5.3-Flash.
+- Ejecución en Apple Silicon con backend Metal.
+- Soporte de despliegue en clústeres RDMA sobre Thunderbolt 5 mediante Jucee.
+- No es un modelo de chat ni de instrucciones: no se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Aceleración de inferencia local en Apple Silicon: el GGUF Q4_K + Q8_0 está empaquetado para el runtime Jucee sobre Metal, de modo que un Mac con memoria unificada puede ejecutar GLM-5.3-Flash con decodificación especulativa y mantener la fidelidad de la salida.
-- Servicio de chat de baja latencia: al proponer hasta 6 tokens por paso y verificarlos el objetivo, se reduce el número de pasos de decodificación en conversaciones multi-turno, siempre que el backend soporte el protocolo de verificación del drafter.
-- Generación de código asistida: en pipelines donde la latencia por token es crítica (autocompletado en IDE, revisión de parches), el drafter acelera la salida del modelo objetivo sin introducir tokens no verificados.
-- Despliegue en estaciones de trabajo con una sola GPU: el archivo de 5,74 GiB permite cargar el drafter junto al objetivo en entornos con VRAM o memoria unificada limitada, al no requerir caché KV propia.
-- Evaluación de técnicas de decodificación especulativa: el repositorio incluye la receta reproducible (`recipes/glm53-dfly2/glm53-dfly2.sh`) y el script de conversión (`ds4/gguf-tools/glm53_dfly2_convert.py`), útil para reproducir y comparar variantes de cuantización.
-- Integración en herramientas de inferencia que ya soportan GGUF: sirve como componente de aceleración en despliegues existentes de GLM-5.3-Flash, sin necesidad de reentrenar ni recalibrar el modelo objetivo.
+- Aceleración de inferencia local en Mac: el drafter se carga junto a GLM-5.3-Flash en Jucee para reducir la latencia por token en equipos Apple Silicon con Metal, aprovechando la verificación exacta para no degradar la calidad.
+- Despliegue en clúster doméstico: en configuraciones de varios Mac conectados por Thunderbolt 5 RDMA, el drafter permite repartir el coste de generación y mantener el throughput del modelo objetivo.
+- Evaluación de decodificación especulativa: sirve como referencia práctica para investigadores que quieran medir la tasa de aceptación (*acceptance rate*) de un drafter DFly2 frente a otros esquemas de especulación.
+- Prototipado de asistentes de código en local: al integrarse con GLM-5.3-Flash, acelera la generación de código en entornos de desarrollo sobre macOS sin depender de la nube.
+- Pruebas de pipelines de inferencia con llama.cpp: el formato GGUF permite cargar el drafter en herramientas compatibles para experimentar con decodificación especulativa en CPU y Metal.
+- Docencia y formación: permite ilustrar en un equipo de consumo cómo funciona la verificación exacta en decodificación especulativa sin necesidad de infraestructura de centro de datos.
+- Benchmarking de cuantización: la mezcla Q4_K/Q8_0/BF16/F32 documentada sirve para estudiar el impacto de cuantizaciones mixtas en la tasa de aceptación del drafter.
 
 ## Benchmarks y rendimiento
 
@@ -51,39 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria para el drafter: el archivo GGUF ocupa 5,74 GiB (6.160.648.384 bytes); el repositorio completo son 6,2 GB.
-- El drafter no mantiene caché KV propia ni realiza prefills, por lo que su huella en inferencia se limita a los pesos y a las estructuras de corrección intra-bloque.
-- Hardware objetivo declarado: Apple Silicon con backend Metal, a través del runtime Jucee.
-- GPU recomendadas: no disponible. El empaquetado está orientado a memoria unificada de Apple Silicon; no se documentan requisitos para A100, H100 o RTX 4090.
-- Despliegue: runtime Jucee (https://github.com/bitnautlabs/jucee). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- VRAM/unified memory estimada: el fichero GGUF ocupa 5,47 GiB, por lo que se necesita al menos esa cantidad de memoria unificada libre, además de la requerida por el modelo objetivo GLM-5.3-Flash.
+- GPU recomendadas: Apple Silicon (series M1, M2, M3 y M4, con especial ventaja en variantes Pro, Max y Ultra por ancho de banda de memoria); no se documentan requisitos para GPUs NVIDIA o AMD.
+- Compatibilidad con GPU de consumo: sí, en equipos Apple Silicon; no hay datos sobre GPUs de consumo NVIDIA.
+- Opciones de despliegue: aplicación Jucee para macOS (con backend Metal y soporte de clúster RDMA sobre Thunderbolt 5); el formato GGUF es compatible con llama.cpp y ecosistemas afines, aunque la model card solo garantiza el flujo con Jucee.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Función |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jucee/GLM-5.3-Flash-DFly2 (este) | 10,3 mil millones | no disponible | Apache 2.0 | GGUF Q4_K/Q8_0 | Drafter especulativo para GLM-5.3-Flash |
-| AngelSlim/GLM-5.3-Flash-DFly2-B6 | no disponible | no disponible | Apache 2.0 | no disponible | Checkpoint original del drafter (Tencent AngelSpec) |
-| zai-org/GLM-5.3-Flash | no disponible | no disponible | MIT | no disponible | Modelo objetivo verificado por el drafter |
+| jucee/GLM-5.3-Flash-DFly2 | 10.339.277.410 | no disponible | GGUF | Apache 2.0 | Hugging Face (135 descargas) |
+| AngelSlim/GLM-5.3-Flash-DFly2-B6 | no disponible | no disponible | safetensors | Apache 2.0 | Hugging Face (checkpoint original) |
+| zai-org/GLM-5.3-Flash | no disponible | no disponible | no disponible | MIT | Hugging Face (modelo objetivo) |
 
-No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere el modelo objetivo zai-org/GLM-5.3-Flash para verificar cada token; por sí solo no genera respuestas utilizables.
-- Dependencia del runtime: el GGUF está empaquetado específicamente para Jucee sobre Apple Silicon y Metal; no se documenta compatibilidad con otros motores de inferencia.
-- Acoplamiento estructural: el drafter asume las capas DSA [35, 39, 43] y el índice top-2048 del objetivo; cualquier cambio en el modelo objetivo rompe la verificación.
-- Idiomas soportados: no disponibles; las capacidades lingüísticas dependen del modelo objetivo, no del drafter.
-- Longitud de contexto: no disponible.
-- Sesgos y alucinación: no se documentan sesgos propios; al ser verificado por el objetivo, el riesgo de alucinación es el del modelo base, no el del drafter.
-- Licencia: Apache 2.0 para el drafter, MIT para el modelo base; se recomienda conservar la atribución a Tencent AngelSpec y a Bitnaut, LLC (marca Jucee).
-- Advertencia de madurez: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere validación comunitaria escasa.
+- El modelo es un drafter, no un LLM autónomo: no debe usarse como modelo de chat o generación directa sin el modelo objetivo GLM-5.3-Flash.
+- La model card no documenta sesgos, riesgos de alucinación ni limitaciones idiomáticas; al heredar el comportamiento del checkpoint original, estos riesgos dependen del modelo objetivo.
+- La licencia Apache 2.0 permite uso comercial, pero se debe mantener la atribución a AngelSlim y respetar la licencia MIT del modelo objetivo zai-org/GLM-5.3-Flash.
+- La cuantización mixta Q4_K/Q8_0/BF16/F32 puede afectar a la tasa de aceptación del drafter; no se publican métricas al respecto.
+- El soporte está centrado en Apple Silicon y Jucee; el funcionamiento en otras plataformas no está garantizado por el autor.
+- El repositorio tiene un volumen de descargas bajo (135) y ningún *like*, lo que reduce la validación comunitaria disponible.
+- No se especifican la longitud de contexto ni los idiomas soportados, lo que limita la planificación de despliegues con requisitos concretos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jucee/GLM-5.3-Flash-DFly2
+- Modelo en Hugging Face: https://huggingface.co/jucee/GLM-5.3-Flash-DFly2
 - Checkpoint original: https://huggingface.co/AngelSlim/GLM-5.3-Flash-DFly2-B6
 - Modelo objetivo: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Artículo (arXiv): https://arxiv.org/abs/2611.34776
-- Runtime Jucee: https://github.com/bitnautlabs/jucee
-- Receta reproducible: https://github.com/bitnautlabs/jucee/blob/main/recipes/glm53-dfly2/glm53-dfly2.sh
+- Modelo objetivo en GGUF: https://huggingface.co/jucee/GLM-5.3-Flash-GGUF
+- Script de conversión: https://github.com/bitnautlabs/jucee/blob/main/recipes/glm53-dfly2/glm53-dfly2.sh
+- Aplicación Jucee: https://jucee.ai
+- Releases de Jucee (DMG): https://github.com/bitnautlabs/jucee/releases/latest
+- Código fuente de Jucee: https://github.com/bitnautlabs/jucee

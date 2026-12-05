@@ -2,94 +2,98 @@
 
 ## Resumen
 
-`vits-ca_es-pau` es un modelo de síntesis de voz (text-to-speech) en catalán (variedad `ca-ES`) desarrollado originalmente por el HiTZ Center y empaquetado por Phoonnx para su librería de inferencia ONNX homónima. Se trata de un modelo VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), una arquitectura condicional VAE combinada con un discriminador adversarial que genera waveform directamente a partir de fonemas, sin necesidad de un vocoder separado. El modelo original es `HiTZ/TTS-ca_pau`, y esta versión redistribuye los pesos en formato ONNX para su uso con la librería `phoonnx`.
+vits-ca_es-pau es un modelo de síntesis de voz (text-to-speech) en catalán (ca-ES) basado en la arquitectura VITS, desarrollado originalmente por el HiTZ Center (Universidad del País Vasco) bajo el identificador HiTZ/TTS-ca_pau y empaquetado en formato ONNX por Phoonnx para su uso con la librería phoonnx. El modelo convierte texto en catalán, fonemizado mediante espeak-ng en alfabeto IPA, en audio de voz sintetizada. Su relevancia radica en que ofrece una voz catalana de código abierto con licencia Apache 2.0, integrable tanto en Python como en el ecosistema OVOS de asistentes de voz, y ejecutable sin dependencias de GPU gracias a su empaquetado ONNX de aproximadamente 0,1 GB.
 
-La relevancia de este modelo radica en su nicho: TTS de calidad para catalán con licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales. Su empaquetado para ONNX y su integración con el ecosistema OVOS (Open Voice OS) lo hacen adecuado para asistentes de voz locales y despliegues en edge. El repositorio ocupa 0,1 GB, lo que sugiere un modelo compacto apto para CPU.
+El modelo resuelve la necesidad de TTS de calidad para una lengua de recursos limitados como el catalán, permitiendo a desarrolladores integrar síntesis de voz en aplicaciones de accesibilidad, asistentes domésticos o sistemas de lectura. Al estar empaquetado para phoonnx, se beneficia de una cadena de procesamiento de texto (normalización y fonemización vía scriptconv) que simplifica su despliegue en producción.
 
-No se dispone de información sobre el número de parámetros, la longitud de contexto (en TTS no aplica del mismo modo) ni detalles del dataset de entrenamiento más allá de lo indicado en la model card. La identidad de la voz es "pau", presumiblemente una voz masculina en catalán central.
+La ficha se basa exclusivamente en la información disponible en la model card y en los metadatos de Hugging Face; los datos no publicados se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS, VAE + adversarial) |
+| Arquitectura | VITS (variational inference with adversarial learning for end-to-end TTS) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (TTS, no aplica ventana de contexto) |
-| Tipos de cuantizacion | no disponible (pesos ONNX empaquetados; no se documentan variantes) |
-| Idiomas soportados | catalán (`ca`, `ca-ES`) |
+| Longitud de contexto | no disponible (modelo TTS, no autoregresivo de contexto textual) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
+| Idiomas soportados | catalán (ca-ES) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
 | Entrada de texto | fonemas espeak-ng en alfabeto IPA |
-| Tamaño del repositorio | 0,1 GB |
-| Librería de inferencia | phoonnx (Python), phoonnx.js (navegador) |
+| Tamano del repositorio | 0,1 GB |
+| Libreria | phoonnx |
 | Pipeline | text-to-speech |
+| Autor original | HiTZ Center (modelo upstream HiTZ/TTS-ca_pau) |
+| Empaquetado | Phoonnx |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz end-to-end que combina un encoder de texto, un prior y un posterior variacional, un decoder basado en flujos normalizadores y un vocoder (HiFi-GAN) en un único modelo entrenado de forma adversarial. Esto elimina la necesidad de alinear explícitamente texto y audio y de un vocoder separado en inferencia. El modelo original fue entrenado por el HiTZ Center (Universidad del País Vasco) sobre datos de voz en catalán, aunque la model card no detalla el número de horas, la composición del corpus ni si se aplicaron técnicas de RLHF o fine-tuning.
+El modelo emplea la arquitectura VITS, un sistema de síntesis de voz end-to-end que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial entrenado con aprendizaje adversario. VITS produce audio de forma directa a partir de fonemas sin necesidad de un vocoder separado, lo que reduce la latencia y simplifica el despliegue. El modelo original fue entrenado por el HiTZ Center; Phoonnx únicamente lo ha convertido a ONNX y lo ha empaquetado para su librería.
 
-El empaquetado de Phoonnx convierte los pesos a ONNX y añade un front-end de texto basado en `scriptconv`, que normaliza el texto y lo convierte a fonemas mediante `EspeakPhonemizer` (espeak-ng). La calidad de la fonemización depende de espeak-ng; si se usa el port `espyak`, algunos fonemas difieren y pueden producir errores de pronunciación. No se documentan innovaciones adicionales como decodificación especulativa ni atención lineal, ya que no aplican a este tipo de modelo.
+No se dispone de información sobre el número de horas de audio de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o ajuste fino adicional. La entrada del modelo son fonemas generados por espeak-ng en alfabeto IPA, lo que implica que la calidad de la síntesis depende de la correcta fonemización previa del texto catalán. La cadena de procesamiento incluye la normalización de texto mediante scriptconv antes de la fonemización.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en catalán a partir de texto escrito.
-- Generación de waveform directamente desde fonemas IPA (espeak-ng), sin vocoder externo.
-- Salida en formato WAV mediante `voice.synthesize_wav()`.
-- Integración con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
-- Ejecución en navegador mediante `phoonnx.js` con entrada espeak o unicode.
-- No soporta tool calling, agentes, razonamiento multi-paso ni visión.
-- No es un modelo multilingüe: solo catalán.
-- No dispone de modo "thinking" ni capacidades de audio de entrada (es TTS, no ASR).
+- Síntesis de voz en catalán (ca-ES) a partir de texto escrito.
+- Fonemización de entrada mediante espeak-ng en alfabeto IPA, con soporte del port espyak como alternativa (con posibles divergencias fonéticas).
+- Generación de audio en formato WAV a través de la API de phoonnx (`synthesize_wav`).
+- Integración con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecución en navegador mediante phoonnx.js, con demo disponible.
+- No soporta tool calling, agentes, razonamiento multi-step ni otras capacidades propias de modelos de lenguaje.
+- No dispone de modo thinking, visión ni audio de entrada.
+- Capacidad multilingüe limitada exclusivamente al catalán.
 
 ## Casos de uso
 
-- **Asistentes de voz locales (OVOS/Mycroft)**: el modelo se integra como plugin TTS en OVOS y permite respuestas habladas en catalán sin depender de servicios en la nube. Adecuado por su licencia Apache 2.0 y su tamaño reducido (0,1 GB).
-- **Lectura de textos en catalán (accesibilidad)**: conversión de artículos, documentos o notificaciones a voz para usuarios con discapacidad visual, ejecutándose en CPU local.
-- **Aplicaciones web con TTS en el navegador**: mediante `phoonnx.js`, se puede sintetizar voz catalana en el cliente sin enviar texto a un servidor, útil para privacidad y latencia.
-- **Sistemas de megafonía y anuncios automatizados**: generación de avisos pregrabados o dinámicos en catalán para transporte, comercios o edificios públicos.
-- **Prototipado de interfaces conversacionales en catalán**: iteración rápida en el desarrollo de chatbots de voz, ya que el modelo es ligero y se instala con `pip install --pre phoonnx`.
-- **Generación de audiolibros o contenido educativo**: síntesis de material didáctico en catalán con voz consistente, sin coste por carácter.
-- **Pruebas de pronunciación y fonética**: al basarse en fonemas espeak-ng, puede usarse para validar transcripciones fonéticas en catalán.
+- Asistentes de voz domésticos en OVOS: el modelo se integra como plugin TTS configurando la voz `hitz/ca_pau-vits` en `mycroft.conf`, permitiendo respuestas habladas en catalán en asistentes locales sin conexión a la nube.
+- Lectura de textos y accesibilidad: aplicaciones de screen reader o lectores de documentos que conviertan texto catalán en audio para personas con discapacidad visual, aprovechando la licencia Apache 2.0 para uso comercial.
+- Sistemas de anuncios públicos: generación de mensajes de audio en catalán para transporte público, aeropuertos o comercios, donde la síntesis local y ligera (0,1 GB) permite desplegar en dispositivos de bajo coste.
+- Audiolibros y contenido educativo: conversión de materiales didácticos o narraciones en catalán a audio, con la ventaja de ejecutarse en CPU mediante ONNX.
+- Prototipado de interfaces conversacionales: desarrolladores que necesiten una voz catalana para pruebas de concepto de chatbots de voz o IVR, sin depender de servicios comerciales de TTS.
+- Síntesis en navegador: mediante phoonnx.js, integrar la voz en aplicaciones web que requieran lectura de contenido en catalán del lado del cliente, sin enviar texto a servidores externos.
+- Generación de contenido multimedia: creación de pistas de voz en catalán para vídeos, podcasts o presentaciones automatizadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas objetivas como MOS (Mean Opinion Score), MCD ni comparaciones con otros sistemas TTS en catalán.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible; al ser un modelo ONNX de 0,1 GB, es probable que funcione en CPU sin GPU dedicada, pero no se documentan cifras oficiales.
-- **GPU recomendadas**: no se especifican; por tamaño, cualquier GPU consumer (GTX 1060 o superior) sería suficiente, aunque no hay datos confirmados.
-- **¿Cabe en GPU consumer?**: sí, por el tamaño del repositorio (0,1 GB), pero no se confirma oficialmente.
-- **Opciones de despliegue**: `phoonnx` (Python), `phoonnx.js` (navegador), plugin OVOS (`ovos-tts-plugin-phoonnx`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a TTS).
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de 0,1 GB, es probable que funcione en CPU sin GPU dedicada, aunque no se especifican requisitos oficiales.
+- GPU recomendadas: no disponibles; por el tamaño del modelo, cualquier GPU consumer moderna sería suficiente, pero no hay datos oficiales.
+- Cabe en GPU consumer: previsiblemente sí, dado el tamaño del repositorio (0,1 GB), aunque no se confirma en la documentación.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, phoonnx.js para navegador. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos TTS.
+- Latencia y throughput estimados: no disponibles.
+- Dependencia adicional: es necesario instalar espeak-ng (por ejemplo, `apt install espeak-ng`) o el extra `phoonnx[espeak]` con el port espyak.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Licencia | Formato | Tamaño repo | Contexto |
-|---|---|---|---|---|---|---|
-| Phoonnx/vits-ca_es-pau | VITS | Catalán | Apache 2.0 | ONNX | 0,1 GB | no aplica |
-| HiTZ/TTS-ca_pau (upstream) | VITS | Catalán | Apache 2.0 | no disponible | no disponible | no aplica |
-| Otros VITS de Phoonnx | VITS | Varios | Apache 2.0 | ONNX | variable | no aplica |
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Phoonnx/vits-ca_es-pau | VITS | ca-ES | Apache 2.0 | ONNX | Hugging Face, phoonnx, OVOS |
+| HiTZ/TTS-ca_pau (upstream) | VITS | ca-ES | Apache 2.0 | no disponible en la informacion | Hugging Face |
+| Otros modelos TTS en catalán | no disponible | ca | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo (MOS, RTF) entre estos modelos en la información proporcionada.
+No se dispone de información suficiente para comparar con alternativas de otros autores en términos de parámetros, contexto o rendimiento. El modelo upstream HiTZ/TTS-ca_pau es la referencia directa, del cual este es un empaquetado ONNX.
 
 ## Limitaciones y advertencias
 
-- **Idioma único**: solo catalán (`ca-ES`); no sintetiza otros idiomas.
-- **Dependencia de espeak-ng**: la calidad depende de la fonemización; con `espyak` pueden producirse errores de pronunciación.
-- **Riesgo de alucinación**: en TTS se traduce en pronunciaciones incorrectas o prosodia anómala en textos fuera de dominio, no documentado cuantitativamente.
-- **Sesgos**: no se documentan sesgos de voz, género o acento; la voz "pau" tiene una identidad fija.
-- **Licencia**: Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo upstream (`HiTZ/TTS-ca_pau`), que el empaquetador declara como Apache 2.0.
-- **Producción**: no hay benchmarks publicados de MOS ni RTF; se recomienda evaluar calidad y latencia en el dominio concreto antes de desplegar.
-- **Sin soporte para texto sin normalizar**: requiere el front-end de `scriptconv` para normalización y fonemización.
+- El modelo solo sintetiza catalán (ca-ES); no soporta otros idiomas.
+- La calidad de la síntesis depende de la fonemización con espeak-ng; el uso del port espyak puede provocar errores de pronunciación en algunas palabras, según advierte la model card.
+- No se han publicado métricas de calidad (MOS, inteligibilidad) ni evaluaciones de sesgos, por lo que se desconoce el comportamiento en acentos regionales o registros formales.
+- Riesgo de alucinación no aplica en el sentido de modelos de lenguaje, pero sí existe riesgo de pronunciación incorrecta o entonación artificial en textos complejos, siglas o neologismos.
+- Aunque la licencia es Apache 2.0, se recomienda verificar la licencia del modelo upstream HiTZ/TTS-ca_pau para uso comercial, ya que la model card indica que la licencia es declarada por el autor original.
+- El modelo está empaquetado para phoonnx; su uso fuera de esta librería requeriría manejar directamente el grafo ONNX y la fonemización, sin documentación específica disponible.
+- No hay información sobre el tamaño de los parámetros ni sobre el rendimiento en tiempo real, lo que limita la planificación de capacidad en producción.
+- La fecha de creación del repositorio (2026-11-14) es futura respecto a la fecha actual, lo que puede indicar un error en los metadatos o una programación de publicación; conviene verificar la disponibilidad real.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Phoonnx/vits-ca_es-pau
 - Modelo upstream: https://huggingface.co/HiTZ/TTS-ca_pau
-- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
-- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
-- Repositorio phoonnx.js: https://github.com/TigreGotico/phoonnx.js
-- Demo en vivo: https://tigregotico.pt/demo
+- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Librería scriptconv: https://github.com/TigreGotico/scriptconv
+- phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Demo en navegador: https://tigregotico.pt/demo
 - Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

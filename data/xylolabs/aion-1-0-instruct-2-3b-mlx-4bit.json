@@ -44,11 +44,11 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 481,
+  "downloads_30d": 510,
   "trending_score": 0,
   "parameters": 2288831488,
   "parameters_human": "2.29B",
-  "storage_bytes": 1655300913,
+  "storage_bytes": 1655074191,
   "storage_human": "1.7 GB",
   "context_length": null,
   "base_model": "microsoft/Aion-1.0-Instruct-2.3B",

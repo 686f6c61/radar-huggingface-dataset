@@ -2,99 +2,102 @@
 
 ## Resumen
 
-gemma-3-270m-science-translate-best es un modelo de traduccion automatica de ingles a 77 lenguas africanas, desarrollado por BeardedMonster como parte del estudio preliminar "Small but Sabi". Se construye sobre google/gemma-3-270m-it mediante una etapa supervisada sobre el corpus AfriScience-MT (seis lenguas: amharico, hausa, luganda, sepedi, yoruba y zulu) interpolada con el modelo RL-final (alpha 0.7) y un ajuste posterior de 401 pasos con GRPO, con un 70% de prompts cientificos y un 30% generales.
+`gemma-3-270m-science-translate-best` es un modelo de traduccion automatica de 268 millones de parametros desarrollado por BeardedMonster (Aletheia AI) que traduce texto cientifico del ingles a 77 lenguas africanas. Parte de `google/gemma-3-270m-it` y se construye en dos etapas: primero un modelo general de traduccion (`gemma-3-270m-translate-best`) y despues un ajuste supervisado breve sobre datos cientificos seguido de una fase de aprendizaje por refuerzo con GRPO. El resultado es un modelo especializado en divulgacion cientifica (resumenes para publico general), no en traduccion tecnica literal.
 
-El modelo resuelve un problema concreto: la traduccion de contenido cientifico divulgativo hacia lenguas africanas de bajos recursos, un escenario donde los modelos multilingues generalistas rinden de forma desigual. Con solo 268 millones de parametros, su interes reside en la relacion entre tamano y cobertura linguistica: 77 lenguas objetivo con un checkpoint que cabe en cualquier GPU de consumo.
+El modelo resuelve un problema concreto: la escasez de traductores de calidad para lenguas africanas en el dominio cientifico. Frente a alternativas de mayor tamano, ofrece una huella minima (5,4 GB de repositorio, 268M de parametros) que permite despliegue en CPU mediante la version GGUF, manteniendo un rendimiento en chrF competitivo en su conjunto de evaluacion AfriScience-MT (chrF 50,2; chrF++ 47,3).
 
-La relevancia actual es doble. Por un lado, demuestra que el ajuste por refuerzo (GRPO) sobre un modelo pequeno puede adaptar un traductor generalista a un dominio especializado. Por otro, su licencia es un borrador no revisado juridicamente (sabiyarn-open-output-v0.1-draft), con linaje de entrenamiento que incluye senal no comercial (NLLB-200-3.3B como referencia de recompensa), lo que condiciona seriamente su uso en produccion.
+Es relevante porque demuestra que un modelo pequeno, ajustado con RL sobre datos especificos, puede acercarse a sistemas mucho mayores (NLLB-200 fine-tuned: chrF 51,7-52,3) y superar a GPT-5.4 en modo 10-shot (chrF 48,5) en este dominio concreto. La direccion es solo ingles a lengua africana, con seleccion del idioma destino mediante su nombre en el prompt.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3, variante gemma3_text) |
+| Arquitectura | Transformer decoder-only (Gemma 3 text, `gemma3_text`) |
 | Parametros totales | 268.098.176 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la model card; existe build GGUF en repo separado |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 8.192 tokens (segun ejemplo de vLLM con `max_model_len=8192`); no se especifica en la model card un valor nativo distinto |
+| Tipos de cuantizacion | bfloat16 (referencia); version GGUF para CPU disponible en repo aparte |
 | Idiomas soportados | Ingles como origen; 77 lenguas africanas como destino (yor, hau, ibo, pcm, efi, twi, ewe, fon, wol, swh, kin, som, orm, amh, tir, lug, lin, zul, xho, afr, sna, nya, sot, tsn, mlg, ibb, urh, bem, tum, run, ven, tso, nso, ssw, nbl, sag, tiv, umb, kmb, mos, kik, luo, kam, bin, dag, oke, shi, dyu, bam, kbp, bbj, kon, kea, kab, nus, swc, lua, kqn, lun, iso, loz, wal, ach, tsc, vmw, kua, seh, nyn, her, yao, sid, ndc, kri, ish, dua, bas, wes) |
-| Licencia | sabiyarn-open-output-v0.1-draft (borrador, no revisado por asesoria juridica) |
-| Formato de pesos | safetensors (transformers); GGUF en repo companion |
+| Licencia | "other": uso comercial libre con atribucion obligatoria a "Translation models by Aletheia AI" y citacion del paper; ademas aplican los Gemma Terms of Use y la Prohibited Use Policy de Google |
+| Formato de pesos | safetensors (transformers); GGUF en `BeardedMonster/gemma-3-270m-science-translate-best-GGUF` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura Gemma 3 en su variante de 270M parametros (gemma3_text), un transformer decoder-only denso. El pipeline de entrenamiento tiene tres fases documentadas: primero se toma el modelo RL-final de traduccion general (gemma-3-270m-translate-best), despues se aplica una etapa supervisada corta sobre AfriScience-MT en seis lenguas, interpolada con el RL-final con alpha 0.7, y finalmente 401 pasos de GRPO con una mezcla de prompts del 70% cientificos y 30% generales.
+El modelo es un transformer decoder-only denso de la familia Gemma 3 (variante `gemma3_text`), con 268 millones de parametros y sin mezcla de expertos. Se inicializa desde `google/gemma-3-270m-it` y pasa por un pipeline de tres fases: (1) ajuste general de traduccion ingles a lenguas africanas (`gemma-3-270m-translate-best`), (2) un ajuste supervisado breve sobre datos cientificos y (3) una fase de aprendizaje por refuerzo con GRPO (Group Relative Policy Optimization) sobre el modelo resultante. Los datos cientificos cubren seis lenguas: amharico, hausa, luganda, sepedi, yoruba y zulu.
 
-La innovacion tecnica destacable es el uso de GRPO (Group Relative Policy Optimization) para especializar un traductor de 270M en dominio cientifico sin perder rendimiento general: en FLORES+ devtest (45 lenguas, filas limpias) el modelo queda a la par del general (chrF++ 31.8 frente a 31.7). El corpus AfriScience-MT aporta datos solo para seis lenguas, de modo que las otras 71 dependen exclusivamente del modelo general subyacente. Los pesos publicados corresponden unicamente al ultimo paso del run (sha256 1bd2e310f146e233aac0c0be339329321f30823dfe05d95c39f561cfbd6589c5), sin seleccion por evaluacion.
+La innovacion principal no esta en la arquitectura, sino en la receta de ajuste: aplicar RL sobre un modelo de 270M para una tarea de traduccion especializada y demostrar que cierra parte de la brecha con modelos mucho mayores. El modelo emite una etiqueta de tres letras del idioma destino al inicio de la salida (`yor `, `hau `, etc.), que el usuario debe eliminar. La decodificacion recomendada es greedy (`do_sample=False`), con parada en `<end_of_turn>` (id 106) o `<eos>` (id 1). El prompt debe seguir exactamente el formato `Translate the text to {Language}:  {English text}` con dos espacios tras los dos puntos y sin mensaje de sistema.
 
 ## Capacidades
 
-- Traduccion de ingles a 77 lenguas africanas, exclusivamente en esa direccion.
-- Seleccion de lengua destino mediante etiqueta de texto en el prompt (nombre de la lengua, no codigo ISO).
-- Salida con prefijo de etiqueta de tres letras seguido de la traduccion.
-- Especializacion en texto cientifico divulgativo (resumenes legos de unos 900 tokens de origen).
-- Generacion de documento completo en una pasada: completa el 98% de los papers de test, con omision de contenido.
-- No es un modelo conversacional: no soporta chat multi-turno ni traduccion inversa o entre lenguas africanas.
-- No se documenta soporte de tool calling, function calling, agentes, vision ni audio.
+- Traduccion de ingles a 77 lenguas africanas, con seleccion del idioma destino por nombre en el prompt (nunca por codigo ISO).
+- Especializacion en texto cientifico divulgativo (lay summaries), no en articulos tecnicos literales.
+- Emision de etiqueta de idioma de tres letras al inicio de cada traduccion, para verificacion programatica.
+- Traduccion por frases y por parrafos; soporta papers completos en una sola pasada (hasta ~900 tokens de origen), aunque con perdida de contenido.
+- Generacion de texto general heredada del modelo base `gemma-3-270m-it` (no es el foco del ajuste).
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en esta variante.
+- Capacidad multilingue limitada a la direccion ingles a lengua africana; no se garantiza calidad en direccion inversa ni entre lenguas africanas.
 
 ## Casos de uso
 
-- Traduccion de resumenes cientificos divulgativos: el modelo esta entrenado especificamente sobre AfriScience-MT, con chrF 50.2 en test a nivel de frase en seis lenguas, por lo que es adecuado para publicar abstracts y notas de prensa cientificas en amharico, hausa, luganda, sepedi, yoruba y zulu.
-- Localizacion de material educativo de ciencia: dados sus 268M de parametros, puede desplegarse en servidores modestos para traducir por lotes guiones de divulgacion, fichas de laboratorio o material escolar, troceando la entrada en frases.
-- Procesamiento por lotes en pipelines de datos: al ser un modelo pequeno con decodificacion greedy, encaja en colas de traduccion masiva de corpus ingleses hacia las 77 lenguas, con post-proceso para eliminar el prefijo de etiqueta.
-- Investigacion en traduccion de bajos recursos: sirve como linea base reproducible para estudiar el efecto de GRPO sobre modelos pequenos en dominios especializados, comparando con el checkpoint general sin datos cientificos.
-- Despliegue en CPU y entornos con recursos limitados: existe un build GGUF companion (gemma-3-270m-science-translate-best-GGUF) que permite ejecutar el modelo sin GPU para traduccion de frases sueltas.
-- Prototipado de asistentes de lectura cientifica: integrado en una aplicacion que detecte el idioma del usuario y llame al modelo solo para la direccion ingles a lengua africana, con la etiqueta de salida usada para validar la lengua generada.
+- Divulgacion cientifica multilingue: traducir resumenes para publico general (lay summaries) del ingles a yoruba, hausa, zulu, amharico, luganda o sepedi, que son las seis lenguas con datos cientificos de entrenamiento. Es el escenario para el que el modelo fue disenado y donde rinde mejor (chrF 50,2).
+- Traduccion por frases en pipelines editoriales: integrar el modelo en un CMS o pipeline de publicacion que traduzca frase a frase articulos de divulgacion, con control de calidad humano posterior. La decodificacion greedy y la etiqueta de idioma facilitan la automatizacion.
+- Procesamiento por ventanas de papers completos: dividir articulos de ~900 tokens en frases o ventanas cortas y traducir cada una, ya que la pasada completa pierde contenido (ratio hipotesis/referencia de 0,84 y chrF ~4 puntos inferior).
+- Despliegue en CPU o entornos con recursos limitados: usar la version GGUF en servidores sin GPU para traduccion por lotes de resumenes cientificos, aprovechando el tamano reducido (268M) y el bajo coste de inferencia.
+- Generacion de material educativo multilingue: traducir explicaciones cientificas breves a lenguas africanas para plataformas de educacion, con revision por hablantes nativos dado el riesgo de omision de contenido.
+- Investigacion en traduccion automatica de bajos recursos: servir como baseline reproducible para experimentos de RL (GRPO) sobre modelos pequenos y para comparativas con NLLB-200 y GPT-5.4 en el dominio AfriScience-MT.
+- Traduccion de notas de prensa y comunicados cientificos: frases cortas y registros divulgativos encajan con el entrenamiento; se recomienda validacion humana en terminos tecnicos.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
-|---|---|
-| AfriScience-MT test, nivel de frase, 6 lenguas (chrF) | 50.2 |
-| AfriScience-MT test, nivel de frase, 6 lenguas (chrF++) | 47.3 |
-| AfriScience-MT, paper completo en una pasada (chrF) | 46.1 |
-| AfriScience-MT, papers completados | 98% |
-| FLORES+ devtest, 45 lenguas, filas limpias (chrF++) | 31.8 |
-| NLLB-200 ajustado sobre los mismos datos (chrF) | 51.7-52.3 |
-| NLLB-200 sin yoruba (chrF) | 58.5-59.3 |
-| GPT-5.4 10-shot (chrF) | 53.3 |
+| Benchmark | Metrica | Resultado |
+|---|---|---|
+| AfriScience-MT test (nivel frase, 6 lenguas) | chrF | 50,2 |
+| AfriScience-MT test (nivel frase, 6 lenguas) | chrF++ | 47,3 |
+| AfriScience-MT test (paper completo, 1 pasada) | chrF | 46,1 |
+| AfriScience-MT test (paper completo, 1 pasada) | % papers completados | 98 % |
+| AfriScience-MT test (paper completo) | ratio longitud hipotesis/referencia (mediana) | 0,84 |
+| FLORES+ devtest (45 lenguas, subconjunto core) | chrF++ | 31,8 (general: 31,7) |
+| Comparativa: NLLB-200 fine-tuned sobre los mismos datos | chrF | 51,7-52,3 |
+| Comparativa: GPT-5.4 10-shot (paper) | chrF | 48,5 |
+| Comparativa: GPT-5.4 10-shot sin yoruba | chrF | 52,2 (modelo: 53,5) |
 
-El modelo general de referencia (gemma-3-270m-translate-best) obtiene chrF++ 31.7 en FLORES+ devtest. La relacion mediana longitud hipotesis/referencia en papers completos es 0.84, con un 45% de papers por debajo de 0.8, lo que indica omision de contenido en generacion de documento largo.
+El modelo queda por debajo de NLLB-200 fine-tuned en el conjunto AfriScience-MT y por encima del resultado de GPT-5.4 10-shot reportado en el paper, salvo cuando se excluye el yoruba, donde GPT-5.4 supera al modelo (52,2 frente a 53,5). En texto general (FLORES+ devtest) el rendimiento es practicamente identico al modelo general de partida.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en bfloat16, unos 0.54 GB para los pesos (268M parametros), mas overhead de activaciones y cache KV; en la practica cabe en cualquier GPU con 2 GB o mas.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobrada; tambien A100/H100 para despliegues por lotes a gran escala.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU dedicadas y en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: transformers (referencia), text-generation-inference (tag text-generation-inference y endpoints_compatible), llama.cpp/Ollama mediante el build GGUF companion.
-- Latencia y throughput: no disponible; la model card solo documenta la decodificacion greedy con max_new_tokens 256 para frases y unas 1.024 para parrafos.
+- VRAM estimada en bfloat16: aproximadamente 0,54 GB para pesos (268M parametros), mas overhead de activaciones y cache KV; en la practica cabe en cualquier GPU con 2 GB o mas.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) o profesional (A100, H100) sin problema; el modelo no requiere GPU de datacenter.
+- Cabe en GPU consumer: si, en practicamente todas las GPU con al menos 2 GB de VRAM; tambien en CPU mediante la version GGUF.
+- Opciones de despliegue: transformers (con `device_map="auto"` y `torch_dtype=torch.bfloat16`), vLLM (con `max_model_len=8192` y `stop_token_ids=[106]`), llama.cpp u Ollama mediante el repo GGUF, y text-generation-inference (el modelo declara `text-generation-inference` y `endpoints_compatible`).
+- Latencia y throughput: no se publican cifras concretas en la informacion disponible; el tamano reducido sugiere latencias bajas y alto throughput por lotes en GPU y viabilidad en CPU, pero no hay mediciones oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (AfriScience-MT, chrF) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (AfriScience-MT) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gemma-3-270m-science-translate-best | 268M | no disponible | 50.2 | borrador no revisado | Hugging Face |
-| gemma-3-270m-translate-best | 270M | no disponible | no disponible (sin etapa cientifica) | no disponible | Hugging Face |
-| NLLB-200 ajustado sobre AfriScience-MT | no disponible | no disponible | 51.7-52.3 | no disponible | no disponible |
-| GPT-5.4 10-shot | no disponible | no disponible | 53.3 | propietaria | API |
-
-La comparativa muestra que el modelo queda por detras de NLLB-200 ajustado con los mismos datos y de GPT-5.4 en few-shot, pero con un coste computacional de dos ordenes de magnitud menor y cobertura de 77 lenguas frente a las seis con datos cientificos.
+| gemma-3-270m-science-translate-best | 268M | 8.192 tokens | chrF 50,2 / chrF++ 47,3 | other (comercial con atribucion + Gemma Terms) | Hugging Face (safetensors y GGUF) |
+| NLLB-200 fine-tuned (mismos datos) | no disponible en la informacion | no disponible | chrF 51,7-52,3 | no disponible en la informacion | no disponible en la informacion |
+| GPT-5.4 10-shot | no disponible (propietario) | no disponible | chrF 48,5 (52,2 sin yoruba) | propietaria | API comercial |
+| gemma-3-270m-translate-best (modelo general previo) | 268M | no disponible | chrF++ 31,7 en FLORES+ core (general) | other (Gemma Terms) | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Licencia en estado de borrador, no revisada por asesoria juridica: el linaje de entrenamiento incluye senal no comercial (NLLB-200-3.3B usado como recompensa en cinco lenguas) y el split de entrenamiento de AfriScience-MT, lo que impide garantizar uso comercial.
-- Solo traduce de ingles a lenguas africanas; no traduce al ingles ni entre lenguas africanas, y no es un modelo conversacional.
-- Solo seis lenguas recibieron datos cientificos; las otras 71 dependen del modelo general y su rendimiento en dominio cientifico no esta medido.
-- Riesgo de omision de contenido en documentos largos: relacion mediana hipotesis/referencia de 0.84 y 45% de papers por debajo de 0.8; se recomienda trocear en frases o ventanas cortas.
-- El checkpoint publicado es el ultimo paso del run, no seleccionado por evaluacion.
-- No se documentan sesgos especificos ni evaluaciones de alucinacion; al ser un modelo de traduccion, el riesgo principal es la fidelidad y la omision, no la fabricacion de contenido.
-- La generacion de documento completo a 1.000-2.000 tokens de origen se midio sobre el checkpoint step-250, no sobre este.
-- Beam search, penalizaciones de repeticion y MBR se evaluaron sobre el modelo general RL-final, no sobre este checkpoint.
+- Direccion unica: solo traduce de ingles a lengua africana; no soporta traduccion inversa ni entre lenguas africanas.
+- Cobertura cientifica limitada a seis lenguas (amharico, hausa, luganda, sepedi, yoruba, zulu); el resto de las 77 lenguas no tienen ajuste cientifico especifico.
+- Perdida de contenido en papers completos: el ratio mediano hipotesis/referencia es 0,84 y el chrF cae unos 4 puntos respecto al nivel de frase; se recomienda dividir en frases o ventanas.
+- Riesgo de alucinacion y de omision en terminos tecnicos; el modelo esta entrenado sobre divulgacion cientifica, no sobre literatura tecnica precisa.
+- Formato de prompt estricto: dos espacios tras los dos puntos, sin mensaje de sistema, nombre del idioma en lugar de codigo ISO; desviarse degrada la calidad.
+- La etiqueta de tres letras al inicio de la salida debe eliminarse explicitamente en produccion.
+- Licencia con atribucion obligatoria ("Translation models by Aletheia AI") y citacion del paper; ademas se aplican los Gemma Terms of Use y la Prohibited Use Policy de Google, que restringen ciertos usos.
+- Sesgos no documentados en la informacion disponible; al ser un ajuste sobre Gemma 3, puede heredar sesgos del modelo base.
+- Sin datos publicados de latencia, throughput ni comportamiento en dominios distintos del cientifico divulgativo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BeardedMonster/gemma-3-270m-science-translate-best
-- Modelo general sin datos cientificos: https://huggingface.co/BeardedMonster/gemma-3-270m-translate-best
-- Build GGUF para CPU: https://huggingface.co/BeardedMonster/gemma-3-270m-science-translate-best-GGUF
-- Licencia (borrador): https://huggingface.co/BeardedMonster/gemma-3-270m-science-translate-best/blob/main/LICENSE_DRAFT.md
+- Version GGUF para CPU: https://huggingface.co/BeardedMonster/gemma-3-270m-science-translate-best-GGUF
+- Modelo general previo: https://huggingface.co/BeardedMonster/gemma-3-270m-translate-best
 - Modelo base: https://huggingface.co/google/gemma-3-270m-it
+- Paper acompanante: citado en la model card, sin URL explicita en la informacion disponible
+- Gemma Terms of Use: no disponible en la informacion proporcionada
+- Repositorio de codigo, demo o blog: no disponible en la informacion proporcionada

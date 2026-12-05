@@ -5,7 +5,7 @@
   "author": "SergiioB",
   "url": "https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit3",
   "created_at": "2026-12-04T13:36:58.000Z",
-  "updated_at": "2026-12-04T13:38:23.000Z",
+  "updated_at": "2026-12-04T17:41:04.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 6,
   "trending_score": 0,
   "parameters": 5343028387,
   "parameters_human": "5.34B",

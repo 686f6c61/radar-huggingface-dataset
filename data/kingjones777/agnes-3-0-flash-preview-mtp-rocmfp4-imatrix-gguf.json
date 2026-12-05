@@ -42,7 +42,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 123,
+  "downloads_30d": 154,
   "trending_score": 0,
   "parameters": 32661228864,
   "parameters_human": "32.66B",
@@ -62,31 +62,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Artificial intelligence | MIT News | Massachusetts Institute of Technology",
-      "url": "https://news.mit.edu/topic/artificial-intelligence2",
-      "snippet": "1 day ago · New AI technique could make minimally invasive surgeries safer and more precise This patient-specific method, called …"
-    },
-    {
-      "title": "Rethinking artificial intelligence - MIT News",
-      "url": "https://news.mit.edu/2009/ai-overview-1207",
-      "snippet": "Dec 7, 2009 · Rethinking artificial intelligence Broad-based MIT project aims to reinvent AI for a new era. By going back and fixing …"
-    },
-    {
-      "title": "Artificial Intelligence - Science News",
-      "url": "https://www.sciencenews.org/topic/artificial-intelligence",
-      "snippet": "3 days ago · Artificial Intelligence AI tools meant to vet science are surprisingly easy to fool The gold standard of scientific review, …"
-    },
-    {
-      "title": "Artificial Intelligence | Page 3 of 10 | Science News",
-      "url": "https://www.sciencenews.org/topic/artificial-intelligence/page/3",
-      "snippet": "Feb 17, 2026 · Artificial Intelligence AI models spot deepfake images, but people catch fake videos A new study finds that humans …"
-    },
-    {
-      "title": "Artificial intelligence | MIT News | Massachusetts Institute of Technology",
-      "url": "https://news.mit.edu/topic/artificial-intelligence2?type=2",
-      "snippet": "3 days ago · In a Scientific American article by reporter Joseph Howlett, Prof. Naomi Sweeting discusses the potential pitfalls of …"
-    }
-  ]
+  "sources": []
 }

@@ -2,90 +2,89 @@
 
 ## Resumen
 
-SAMBA-100s es un codificador (encoder) de senales EEG desarrollado por Dcode-AI, concebido como extractor de caracteristicas para interfaces cerebro-computadora (brain-computer-interface, BCI). Se trata de un modelo de aproximadamente 1,06 millones de parametros, entrenado sobre ventanas de 100 segundos a 128 Hz usando el conjunto de datos TUAB (Temple University Abnormal EEG Corpus). Su funcion no es generar texto, sino transformar senales electroencefalograficas en representaciones vectoriales reutilizables para tareas posteriores como clasificacion, deteccion de anomalias o decodificacion.
+SAMBA-100s es un codificador de representaciones para electroencefalografía (EEG) desarrollado por Dcode-AI, orientado a servir como modelo fundacional para interfaces cerebro-computadora (BCI). El modelo transforma señales EEG en representaciones latentes de 128 dimensiones que pueden utilizarse para extracción de características y posterior ajuste fino mediante linear probing en tareas como detección de estados oculares, atención al volante o imaginería motora. Se distribuye como pesos safetensors de tan solo 1.059.659 parámetros, lo que lo convierte en un modelo extremadamente ligero.
 
-El modelo pertenece a la familia SAMBA y se apoya en la arquitectura Mamba (modelos de espacio de estados selectivos), lo que le permite procesar secuencias largas de senales con coste computacional lineal respecto a la longitud de entrada. Esto es especialmente relevante en EEG, donde las ventanas temporales pueden ser muy extensas y los transformers clasicos escalan de forma cuadratica. La variante "100s" esta especializada en ventanas largas, mientras que el autor publica tambien SAMBA-2s para ventanas cortas.
+La arquitectura combina capas Mamba con un mecanismo de embedding espacial guiado por coordenadas de electrodos, de modo que el modelo aprende a combinar canales EEG en función de su posición física sobre el cuero cabelludo. El preentrenamiento es auto-supervisado sobre ventanas de 100 segundos del corpus TUAB (Temple University Hospital Abnormal EEG Corpus), con 12.800 muestras a 128 Hz y 16 canales bipolares.
 
-Su relevancia actual radica en que ofrece un encoder preentrenado y abierto para EEG, un dominio donde escasean los modelos fundacionales publicos y donde la mayoria de soluciones son especificas por tarea. El modelo declara soportar otras longitudes de entrada y configuraciones de electrodos distintas a las de preentrenamiento, lo que amplia su aplicabilidad. La inferencia requiere CUDA segun la documentacion del autor.
+Su relevancia actual radica en la escasez de modelos fundacionales abiertos para EEG y en la publicación asociada en NeurReps 2026, que formaliza la propuesta de un modelo fundacional EEG basado en Mamba diferencial y embedding espacial dirigido por coordenadas. El modelo está pensado para investigación y extracción de características, no para despliegue generativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mamba (modelo de espacio de estados, segun tags y model card) |
+| Arquitectura | Mamba (state space model) con embedding espacial guiado por coordenadas de electrodos |
 | Parametros totales | 1.059.659 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | ventanas de 100 segundos a 128 Hz (entrada de preentrenamiento); soporta otras longitudes segun el autor |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de senales EEG, no linguistico) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | ventanas de 100 segundos a 128 Hz (12.800 muestras); el codificador admite otras longitudes de ventana |
+| Tipos de cuantizacion | no disponible (pesos en safetensors float32) |
+| Idiomas soportados | no aplica (modelo de senales EEG, no de texto) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (pytorch) |
+| Formato de pesos | safetensors (config.json + model.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-SAMBA-100s es un encoder basado en Mamba, una familia de modelos de espacio de estados selectivos que sustituye la atencion cuadratica de los transformers por una recurrencia estructurada con coste lineal en la longitud de secuencia. Esta eleccion encaja con senales EEG de ventanas largas: una entrada de 100 segundos a 128 Hz supone 12.800 muestras temporales por canal, una longitud que penaliza fuertemente a los transformers convencionales. El modelo se usa en modo `feature-extraction`, es decir, produce representaciones internas que se consumen aguas abajo.
+SAMBA emplea un codificador basado en Mamba, un modelo de espacio de estados selectivo que procesa secuencias con coste lineal en lugar de la atención cuadrática de los transformers. Sobre esta base se añade un mecanismo de embedding espacial que utiliza las coordenadas 3D de los electrodos para aprender cómo ponderar y combinar los canales EEG; el modelo card muestra mapas topográficos de estos pesos espaciales aprendidos en tareas de ojos abiertos/cerrados, distracción al volante e imaginería motora.
 
-El preentrenamiento se realizo sobre TUAB, el Temple University Abnormal EEG Corpus, un conjunto clinico de EEG con etiquetas de normalidad/anormalidad. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de ajuste como RLHF o DPO (no aplicables en este dominio). Tampoco se especifica la innovacion concreta del preentrenamiento mas alla del uso de Mamba y de la ventana de 100 segundos. El autor indica que el encoder admite otras longitudes de entrada y otros montajes de electrodos, aunque no se documenta el procedimiento de adaptacion.
+El preentrenamiento es auto-supervisado (self-supervised learning) sobre 12.800 muestras de 100 segundos del corpus TUAB, a 128 Hz, con 16 canales bipolares y un filtro bandpass de 0,5–45 Hz. El autor indica que reentrenó el modelo siguiendo el método original con un pipeline de TUAB reconstruido y un split de validación propio. El decoder reconstruye la señal EEG sobre un montaje bipolar fijo de 16 canales, y el codificador admite otras longitudes de ventana y configuraciones de electrodos distintas a las del preentrenamiento. La salida del codificador tiene forma `[batch, floor(samples/8), 128]`, es decir, una reducción temporal de factor 8.
 
 ## Capacidades
 
-- Extraccion de caracteristicas de senales EEG: genera embeddings a partir de ventanas de 100 segundos a 128 Hz.
-- Procesamiento de secuencias largas: la arquitectura Mamba permite manejar entradas temporales extensas con coste lineal.
-- Flexibilidad de entrada declarada: el autor afirma soporte para otras longitudes de ventana y configuraciones de electrodos.
-- Base para tareas downstream: los embeddings sirven para clasificacion, deteccion de anomalias y otras tareas de BCI.
-- No es un modelo generativo de texto ni soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No dispone de capacidades multilingues, vision, audio ni modo de razonamiento (thinking mode); el dominio es exclusivamente EEG.
-- Requiere CUDA para inferencia, segun la documentacion del autor.
+- Extracción de características EEG: genera representaciones latentes de 128 dimensiones por paso temporal, útiles para linear probing y clasificación downstream.
+- Codificación consciente de la geometría del montaje: incorpora posiciones 3D de los electrodos para aprender pesos espaciales dependientes de la localización.
+- Generalización de ventana y montaje: el codificador acepta longitudes de ventana distintas de 100 s y disposiciones de electrodos diferentes a las de preentrenamiento.
+- Reconstrucción de señal EEG sobre un montaje bipolar fijo de 16 canales mediante el decoder.
+- Aprendizaje auto-supervisado: no requiere etiquetas para el preentrenamiento, lo que facilita adaptarlo a nuevos corpus EEG.
+- No soporta generación de texto, tool calling, agentes, visión ni capacidades multilingües: es un modelo exclusivamente de señales.
 
 ## Casos de uso
 
-- Deteccion de EEG anormal en contexto clinico: usando los embeddings del encoder como entrada a un clasificador ligero, se puede construir un sistema de triaje que marque registros con patrones anomalos para revision medica. El preentrenamiento sobre TUAB lo hace directamente alineado con esta tarea.
-- Monitorizacion continua de pacientes: al procesar ventanas de 100 segundos, el modelo encaja en escenarios de seguimiento prolongado donde se analizan bloques largos de senal sin fragmentar en exceso.
-- Investigacion en BCI: sirve como extractor de caracteristicas congelado para experimentos de decodificacion, reduciendo el coste de entrenar desde cero sobre datasets pequenos.
-- Clasificacion de estados cognitivos o sueno: los embeddings pueden alimentar clasificadores de estadios de sueno o de carga cognitiva, reutilizando representaciones preentrenadas.
-- Preentrenamiento y fine-tuning en nuevos montajes de electrodos: el autor declara soporte para otros layouts, lo que permite adaptar el encoder a configuraciones de hardware distintas a las de TUAB.
-- Pipeline de investigacion reproducible: al publicarse en Hugging Face con safetensors y codigo asociado, facilita la comparacion de resultados entre laboratorios que trabajen con EEG.
-- Prototipado rapido de aplicaciones BCI: al ser un modelo pequeno (aproximadamente 1,06 millones de parametros), permite iterar con recursos modestos una vez resuelto el requisito de CUDA.
+- Detección de estados oculares (ojos abiertos vs. cerrados): el modelo card muestra que los pesos espaciales aprendidos se especializan en esta tarea, por lo que sirve como extractor de características para clasificadores ligeros en estudios de vigilancia y sueño.
+- Monitorización de atención al conductor: los mapas topográficos de distracción al volante indican que las representaciones capturan patrones corticales asociados a la carga cognitiva, útiles en sistemas de asistencia a la conducción basados en EEG.
+- Interfaces de imaginería motora: las representaciones pueden alimentar clasificadores de intención de movimiento en prótesis o exoesqueletos, aprovechando el embedding espacial sobre la corteza motora.
+- Preprocesado y reducción de dimensionalidad en pipelines BCI: sustituye etapas manuales de extracción de bandas de frecuencia por un codificador aprendido con salida de 128 dimensiones y reducción temporal de 8x.
+- Investigación clínica en epilepsia y anomalías EEG: al estar preentrenado en TUAB (corpus de EEG anormal), las representaciones pueden servir para tareas de cribado o clasificación de anomalías.
+- Linear probing en nuevos corpus: dado su tamaño reducido (1,06 M de parámetros), es viable ajustar clasificadores lineales sobre las características pooled en entornos con pocos datos etiquetados.
+- Reconstrucción y aumento de señal EEG: el decoder permite reconstruir señales sobre un montaje bipolar fijo, útil para tareas de denoising o aumento de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente incluye visualizaciones cualitativas de los pesos espaciales aprendidos en tres tareas (ojos abiertos/cerrados, distracción al volante e imaginería motora), sin métricas numéricas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 1.059.659 parametros, el peso en precision FP32 ronda los 4,2 MB y en FP16 unos 2,1 MB, por lo que el cuello de botella es la activacion sobre secuencias largas, no los pesos.
-- GPU recomendadas: no disponible; el autor solo indica que la inferencia requiere CUDA.
-- Cabe en GPU de consumo: previsiblemente si, dado el reducido numero de parametros, aunque la memoria de activacion para ventanas de 100 s a 128 Hz puede ser el factor limitante y no se documenta.
-- Opciones de despliegue: el autor proporciona la libreria `samba_eeg` (instalable con `pip install -e '.[mamba,hub]'`) y carga via `huggingface_hub`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB; con 1,06 M de parámetros en float32 los pesos ocupan aproximadamente 4 MB, y el consumo dominante es el de las activaciones de la señal de entrada.
+- GPU recomendadas: cualquier GPU CUDA con al menos 2 GB de VRAM es suficiente; el modelo card indica que se instala en entorno CUDA y se ejecuta con `.cuda()`.
+- Cabe en cualquier GPU de consumo (GTX 1050, RTX 2060, RTX 3060, RTX 4090) e incluso en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: el paquete oficial `samba_eeg` (instalación con `pip install -e '.[mamba,hub]'`), PyTorch nativo y `huggingface_hub` para descarga. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información proporcionada; el coste es lineal en la longitud de la secuencia gracias a la arquitectura Mamba.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana | Dominio | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SAMBA-100s | 1.059.659 | 100 s a 128 Hz | EEG / BCI | no disponible | Hugging Face |
-| SAMBA-2s | no disponible | 2 s (segun nombre) | EEG / BCI | no disponible | Hugging Face |
-| Alternativas EEG comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. Como referencia cualitativa, el propio autor publica una variante con ventana de 2 segundos (SAMBA-2s) del mismo proyecto, pero no se ofrecen métricas comparativas entre ambas.
 
-No se dispone de informacion sobre otros encoders EEG publicos comparables en la documentacion proporcionada; la unica comparacion directa posible es con la variante SAMBA-2s del mismo autor, especializada en ventanas cortas.
+| Modelo | Parametros | Contexto (ventana) | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| SAMBA-100s | 1.059.659 | 100 s a 128 Hz | no disponible | Hugging Face |
+| SAMBA-2s | no disponible | 2 s | no disponible | Hugging Face |
+| Otros modelos fundacionales EEG | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido; conviene contactar con el autor antes de integrarlo en produccion.
-- Modelo de dominio muy especifico: solo procesa senales EEG; no es un modelo de lenguaje ni generativo.
-- Preentrenado unicamente sobre TUAB: puede no generalizar bien a otras poblaciones, equipos o protocolos de adquisicion sin ajuste adicional.
-- Requiere CUDA: no se documenta soporte para CPU, lo que limita el despliegue en entornos sin GPU.
-- Riesgo de sesgo por dataset clinico: TUAB es un corpus clinico concreto; los sesgos de adquisicion y de etiquetado pueden propagarse a los embeddings.
-- Riesgo de falsos negativos en deteccion de anomalias: al ser un extractor de caracteristicas, su rendimiento final depende del clasificador downstream; no debe usarse como diagnostico autonomo.
-- Documentacion escasa: no se detallan tokens de entrenamiento, composicion del dataset, ni procedimiento de adaptacion a otras longitudes o montajes.
-- Sin benchmarks publicados: no es posible comparar su rendimiento de forma objetiva con alternativas.
-- Cero descargas y cero likes en el momento de la consulta: ecosistema practicamente inexistente, sin validacion externa conocida.
+- Entrenado exclusivamente sobre TUAB, un corpus clínico de EEG anormal; puede presentar sesgo hacia poblaciones y protocolos de registro de ese hospital.
+- El decoder reconstruye sobre un montaje bipolar fijo de 16 canales, lo que limita su uso directo con otros montajes sin adaptación.
+- Requiere que la señal se normalice dividiendo por el cuantil 0,95 del valor absoluto y que se respete el orden de canales y el sistema de coordenadas del `config.json`; un preprocesado incorrecto degrada las representaciones.
+- El preentrenamiento usó un filtro bandpass de 0,5–45 Hz; señales fuera de esa banda pueden no estar bien representadas.
+- Riesgo de sobreajuste a tareas concretas: los pesos espaciales mostrados son cualitativos y no se aportan métricas de generalización.
+- Licencia no disponible: no se puede confirmar el uso comercial; debe verificarse antes de cualquier despliegue en producción.
+- Modelo de extracción de características, no generativo: no produce texto ni respuestas, por lo que no debe evaluarse con benchmarks de lenguaje.
+- No se documentan sesgos demográficos ni de otro tipo; la ausencia de información no implica ausencia de sesgo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Dcode-AI/SAMBA-100s
+- Hugging Face: https://huggingface.co/Dcode-AI/SAMBA-100s
 - Variante SAMBA-2s: https://huggingface.co/Dcode-AI/SAMBA-2s
-- Guia de uso compartida: https://huggingface.co/Dcode-AI/SAMBA
-- Proyecto: https://samba.dcode.ai/
-- Codigo: https://github.com/Jiazhen-Hong/SAMBA
+- Web del proyecto: https://samba.dcode.ai/
+- Código: https://github.com/Jiazhen-Hong/SAMBA
 - Paper: https://arxiv.org/abs/2511.18571
+- Config: https://huggingface.co/Dcode-AI/SAMBA-100s/resolve/main/config.json
+- Pesos: https://huggingface.co/Dcode-AI/SAMBA-100s/resolve/main/model.safetensors

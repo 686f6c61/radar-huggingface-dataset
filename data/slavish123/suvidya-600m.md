@@ -2,99 +2,103 @@
 
 ## Resumen
 
-Suvidya-600M es un modelo de razonamiento matematico de 596 millones de parametros desarrollado por Slavish123, afinado a partir de Qwen/Qwen3-0.6B. Su proposito es resolver problemas matematicos de competicion y de nivel escolar mediante generacion y ejecucion de codigo Python, una tecnica conocida como TIR (Tool-Integrated Reasoning). El modelo se distribuye con licencia Apache 2.0 y en formato GGUF para su uso con Ollama.
+Suvidya-600M es un modelo de razonamiento matematico especializado, desarrollado por el usuario Slavish123 dentro del ecosistema Suvidya, que parte del modelo base Qwen3-0.6B. Su proposito es resolver problemas de matematicas de competicion y de nivel escolar mediante generacion y ejecucion de codigo Python, una tecnica conocida como razonamiento integrado con herramientas (TIR, Tool-Integrated Reasoning). Con aproximadamente 596 millones de parametros, se posiciona como una alternativa ligera y desplegable en hardware modesto.
 
-El modelo aborda un nicho concreto: tareas de matematicas donde el razonamiento simbolico puro falla y conviene delegar el calculo en un interprete de Python. Con solo 0,6 mil millones de parametros, su interes radica en la eficiencia y en la posibilidad de ejecutarse en hardware muy modesto, no en competir con modelos frontera.
+La relevancia del modelo radica en su enfoque: en lugar de depender unicamente de la generacion de texto para llegar a una solucion numerica, produce codigo que se ejecuta para verificar y calcular resultados, lo que reduce errores aritmeticos en problemas encadenados. El modelo se distribuye en formato GGUF y con un Modelfile para Ollama, lo que facilita su ejecucion local sin infraestructura de GPU de gama alta.
 
-La relevancia actual es limitada pero clara para experimentacion: es un ejemplo de modelo pequeno especializado en TIR, entrenado sobre NVIDIA/OpenMathInstruct-2, con soporte nativo de Ollama y una ventana de contexto heredada de Qwen3-0.6B. La informacion publica disponible es escasa y no cubre detalles de entrenamiento, contexto exacto ni composicion del dataset.
+La ficha se basa en la informacion publicada en Hugging Face y en la model card del autor. Los datos de arquitectura interna, composicion exacta del dataset de entrenamiento y detalles del proceso de ajuste no estan disponibles en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen/Qwen3-0.6B); detalles no disponibles |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3-0.6B); detalles no disponibles |
 | Parametros totales | 596.049.920 |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (cuantizaciones concretas no disponibles) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF; repo de 1,6 GB (safetensors del modelo base no confirmados en el repo) |
+| Tipos de cuantizacion | GGUF (el repo incluye artefactos GGUF; niveles concretos no disponibles) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors y GGUF |
+| Modelo base | Qwen/Qwen3-0.6B |
+| Dataset de entrenamiento | nvidia/OpenMathInstruct-2 |
+| Tamano del repositorio | 1,6 GB |
+| Descargas | 261 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-0.6B, un transformer decoder-only de la familia Qwen3. No se dispone de informacion publica sobre modificaciones estructurales, atencion, tokenizador ni configuracion de capas mas alla del modelo base. El autor no documenta si hubo cambios en la arquitectura respecto al checkpoint original.
+El modelo hereda la arquitectura del transformer decoder-only de Qwen3-0.6B, con 596 millones de parametros totales. La model card no detalla el numero de capas, dimensiones ocultas, mecanismo de atencion ni la longitud de contexto nativa del modelo base; estos datos no estan disponibles en la informacion proporcionada.
 
-El entrenamiento se realizo mediante ajuste fino supervisado sobre el dataset nvidia/OpenMathInstruct-2, orientado a problemas matematicos con soluciones paso a paso. La innovacion declarada es el enfoque TIR: el modelo genera codigo Python que se ejecuta para obtener el resultado numerico, en lugar de depender exclusivamente del razonamiento en lenguaje natural. No se documenta el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron RLHF, DPO u otras tecnicas de alineacion.
+El ajuste se realizo sobre el dataset nvidia/OpenMathInstruct-2, orientado a problemas matematicos con soluciones verificables, y el autor declara el uso de TIR (Tool-Integrated Reasoning) como estrategia central: el modelo genera codigo Python que se ejecuta para obtener la respuesta final. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado adicional. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Razonamiento matematico con TIR: genera y ejecuta codigo Python para resolver problemas aritmeticos y de competicion.
-- Generacion de codigo Python basica, orientada al calculo (HumanEval Pass@1 de 24,39 %).
-- Resolucion de problemas de matematicas escolares y de competicion (GSM8K, MATH-500).
-- Razonamiento de sentido comun y preguntas de opcion multiple (ARC-Challenge, 25-shot).
-- Conversacion multi-turno: la etiqueta `conversational` sugiere soporte de chat, aunque no se detalla el formato.
-- Soporte de tool calling / function calling: no disponible como capacidad documentada; el TIR es el unico mecanismo de herramientas descrito.
-- Capacidades de agente multi-paso: no documentadas.
-- Capacidades multilingues: solo ingles declarado.
-- Modo thinking, vision o audio: no disponibles.
+- Razonamiento matematico con ejecucion de codigo: genera programas Python y utiliza su salida para resolver problemas aritmeticos y algebraicos (TIR).
+- Resolucion de problemas de matematicas de competicion (nivel MATH-500) y de nivel escolar (GSM8K).
+- Generacion de codigo Python basica, evaluada en HumanEval.
+- Razonamiento de sentido comun y preguntas de opcion multiple (evaluado en ARC-Challenge).
+- Conversacion multi-turno en formato conversacional (tag `conversational` en Hugging Face).
+- Soporte de despliegue via Ollama mediante Modelfile incluido en el repositorio.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- No se documenta soporte de tool calling generico, agentes multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- Resolucion de problemas matematicos escolares: el modelo genera codigo Python y lo ejecuta para calcular resultados de aritmetica y algebra, lo que reduce errores de calculo frente a la generacion directa de la respuesta.
-- Prototipado de tutores matematicos: integrado en un pipeline que ejecuta el codigo generado y devuelve la solucion al estudiante, aprovechando su entrenamiento sobre OpenMathInstruct-2.
-- Evaluacion de tecnicas TIR en investigacion: sirve como baseline pequeno y reproducible para comparar estrategias de tool-integrated reasoning sin requerir GPU de gama alta.
-- Despliegue en entornos con recursos limitados: al ser un modelo de 0,6 B en GGUF, puede ejecutarse en CPU o GPU consumer para tareas de calculo acotadas.
-- Generacion de scripts de calculo: util para producir fragmentos de Python que resuelven formulas y operaciones concretas en pipelines de datos.
-- Experimentacion educativa con Ollama: su Modelfile permite desplegarlo rapidamente en un entorno local para pruebas de razonamiento matematico.
-- Filtrado y generacion de problemas matematicos sinteticos: puede emplearse como generador auxiliar en la creacion de datasets de matematicas con verificacion por ejecucion.
+- Tutoria de matematicas escolares: el modelo puede resolver problemas de aritmetica y algebra paso a paso, ejecutando el codigo intermedio para verificar resultados y mostrando el procedimiento al estudiante.
+- Generacion de ejercicios con solucion verificada: util en plataformas educativas que necesitan problemas con respuesta comprobable, ya que el flujo TIR permite validar la solucion antes de publicarla.
+- Asistente de resolucion de problemas en entornos sin GPU: al caber en cuantizaciones GGUF de menos de 1 GB, puede ejecutarse en portatiles y equipos de bajos recursos mediante Ollama.
+- Preprocesamiento de datasets matematicos: puede generar soluciones candidatas con codigo ejecutable para filtrar o anotar corpus de entrenamiento de mayor tamano.
+- Prototipado rapido de pipelines TIR: sirve como modelo de referencia barato para validar un entorno de ejecucion de codigo (sandbox, parser de salida, verificador) antes de escalar a modelos mayores.
+- Evaluacion comparativa de tecnicas de razonamiento: su tamano reducido permite experimentar con prompts, formatos de salida y estrategias de verificacion con bajo coste computacional.
+- Chatbot educativo de refuerzo en ingles: conversaciones multi-turno sobre problemas matematicos, con la limitacion de que solo opera en ingles.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card:
+Resultados publicados en la model card del autor:
 
 | Benchmark | Resultado | Nota |
 |---|---|---|
-| GSM8K | 62,4 % | Pass@1, TIR |
-| MATH-500 | 34,0 % | Pass@1, TIR |
+| GSM8K | 62,4 % | Pass@1 con TIR |
+| MATH-500 | 34,0 % | Pass@1 con TIR |
 | HumanEval | 24,39 % | Pass@1 (Python) |
-| ARC-Challenge | 42,41 % | 25-shot (supera al Qwen3-0.6B base) |
+| ARC-Challenge | 42,41 % | 25-shot; supera al Qwen3-0.6B base |
 
-No se han publicado resultados de benchmarks adicionales ni comparativas detalladas con otros modelos en la informacion disponible.
+No se han publicado en la informacion disponible resultados comparativos adicionales ni desgloses por categoria de problema. Los datos proceden exclusivamente del autor y no consta verificacion independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en cuantizacion de 4 bits; en torno a 1,2-1,5 GB en FP16 para los 596 M de parametros, mas overhead de contexto.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060); tambien funciona en CPU.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna e incluso en Raspberry Pi con cuantizacion agresiva.
-- Opciones de despliegue: Ollama (soporte oficial via Modelfile), llama.cpp para GGUF; vLLM y TGI no estan documentados para este checkpoint.
-- Latencia y throughput: no disponibles. Por tamano, se espera inferencia en tiempo real en GPU consumer, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: aproximadamente 1,2-1,5 GB en FP16; en torno a 0,4-0,7 GB con cuantizaciones GGUF de 4-8 bits (estimacion a partir del numero de parametros; no confirmada por el autor).
+- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM; tambien funciona en CPU.
+- Cabe en GPU consumer: si, incluidas GTX 1050 Ti, RTX 3050, RTX 4060 y superiores; tambien en placas integradas con suficiente memoria compartida.
+- Opciones de despliegue: Ollama (soporte oficial via Modelfile), llama.cpp y cualquier runtime compatible con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con endpoints de Hugging Face. vLLM y TGI no estan confirmados en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Suvidya-600M | 596 M | no disponible | TIR matematico | Apache 2.0 | GGUF / Ollama |
-| Qwen3-0.6B (base) | 596 M | no disponible | Generalista | Apache 2.0 | safetensors, GGUF |
-| Modelos matematicos pequenos tipo Qwen2.5-Math-1.5B | 1,5 B | no disponible | Matematicas | Apache 2.0 | safetensors, GGUF |
+| Modelo | Parametros | Contexto | GSM8K | MATH-500 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Suvidya-600M | 596 M | no disponible | 62,4 % (TIR) | 34,0 % (TIR) | Apache 2.0 | Hugging Face, GGUF, Ollama |
+| Qwen3-0.6B (base) | 596 M | no disponible en esta ficha | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Qwen2.5-Math-1.5B | 1,5 B | 4 K (tipico de la familia; no confirmado) | no disponible en esta ficha | no disponible en esta ficha | Apache 2.0 | Hugging Face |
 
-La comparativa cuantitativa con alternativas no esta disponible en la informacion proporcionada; solo se conoce que Suvidya-600M supera al Qwen3-0.6B base en ARC-Challenge segun el autor.
+La comparativa con Qwen2.5-Math-1.5B se incluye por categoria (modelo matematico de tamano pequeno), pero los datos de rendimiento de ese modelo no estan disponibles en la informacion proporcionada y no se han incluido cifras no verificadas. El unico punto de comparacion directo documentado por el autor es ARC-Challenge, donde Suvidya-600M supera al Qwen3-0.6B base.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declaran capacidades en castellano ni en otros idiomas.
-- Riesgo elevado de alucinacion en matematicas cuando el codigo generado no se ejecuta o falla; el rendimiento depende del interprete Python externo.
-- Los benchmarks son autoinformados por el autor y no han sido verificados de forma independiente.
-- HumanEval de 24,39 % indica capacidad de codigo limitada; no es adecuado como modelo de programacion general.
-- Longitud de contexto no documentada, lo que impide planificar su uso en conversaciones largas o documentos extensos.
-- Sin datos sobre sesgos, composicion del dataset de ajuste ni procesos de alineacion.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de documentacion sobre procedencia de datos de entrenamiento exige cautela en produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion ni de mantenimiento activo.
-- No se documenta soporte de tool calling estandar ni de agentes multi-paso, mas alla del bucle TIR.
+- El modelo solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado y previsiblemente sera deficiente.
+- Especializado en matematicas: su rendimiento en tareas generales de lenguaje, redaccion o conocimiento factual sera limitado por su tamano y su ajuste narrow.
+- La estrategia TIR requiere un entorno de ejecucion de codigo Python; en produccion es imprescindible aislar el sandbox por riesgo de ejecucion de codigo no confiable.
+- Riesgo de alucinacion en la generacion de codigo: el modelo puede producir programas con errores silenciosos que devuelvan resultados incorrectos sin excepcion.
+- Los benchmarks publicados proceden del autor y no constan verificaciones independientes; deben tomarse con cautela.
+- HumanEval del 24,39 % indica capacidad de programacion muy limitada fuera del contexto matematico.
+- La longitud de contexto no esta documentada, lo que dificulta planificar su uso en problemas largos o conversaciones extensas.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-0.6B impone sus propias condiciones; conviene revisar la licencia del modelo base antes de un despliegue comercial.
+- El repositorio tiene pocas descargas (261) y cero likes, lo que sugiere escasa validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Slavish123/suvidya-600m
-- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Dataset de entrenamiento: https://huggingface.co/datasets/nvidia/OpenMathInstruct-2
+- Modelo en Hugging Face: https://huggingface.co/Slavish123/suvidya-600m
+- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Dataset nvidia/OpenMathInstruct-2: https://huggingface.co/datasets/nvidia/OpenMathInstruct-2
+- Cuenta de X del proyecto: https://x.com/suvidya_ai
 - Modelfile para Ollama: https://huggingface.co/Slavish123/suvidya-600m/resolve/main/Modelfile

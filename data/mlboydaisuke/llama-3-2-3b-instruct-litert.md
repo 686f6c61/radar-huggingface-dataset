@@ -2,110 +2,110 @@
 
 ## Resumen
 
-Llama-3.2-3B-Instruct-LiteRT es una conversión del modelo meta-llama/Llama-3.2-3B-Instruct al formato `.litertlm` para inferencia on-device con el runtime LiteRT-LM de Google AI Edge. Lo publica el usuario mlboydaisuke y su objetivo es claro: llevar un modelo de 3B parámetros a dispositivos de borde (moviles Android, portatiles Mac, equipos de escritorio) con una cuantizacion int4 por bloques que mantiene la calidad del modelo original a la vez que reduce el peso del fichero a unos 2,1 GB.
+Llama-3.2-3B-Instruct-LiteRT es una conversión del modelo meta-llama/Llama-3.2-3B-Instruct al formato `.litertlm` de Google, pensada para inferencia totalmente en dispositivo (on-device) mediante el runtime LiteRT-LM. Lo publica el usuario mlboydaisuke y no es un modelo nuevo: es el mismo transformer denso de 3B parámetros de Meta, cuantizado a int4 en bloques de 32 con embeddings en INT8, empaquetado junto con tokenizer y plantilla de chat en un único fichero de aproximadamente 2,1 GB.
 
-El modelo conserva la arquitectura transformer decoder-only del Llama-3.2-3B-Instruct original, con una ventana de contexto de 4096 tokens en la cache KV, y se distribuye como un bundle autocontenido que incluye tokenizador y plantilla de chat. La cuantizacion es int4 simetrica con bloques de 32 pesos, embeddings en INT8 en una seccion externalizada y computo entero, lo que lo hace apto para aceleradores de movil y GPU integradas.
+El objetivo es ejecutar un modelo instruct de 3B en hardware de consumo —teléfonos Android, Apple Silicon, portátiles— sin depender de la nube, manteniendo una calidad cercana a la versión bf16. El autor reporta paridad en GSM8K con un build MLX 4-bit de control (73,0 % frente a 73,3 %), lo que lo convierte en una opción práctica para prototipos de asistentes locales y aplicaciones edge.
 
-Su relevancia actual radica en que demuestra que un modelo instruct de 3B puede ejecutarse a velocidades interactivas (unos 18,5 tok/s en un iPhone 17 Pro y unos 87 tok/s en un Mac M4 Max) sin renunciar practicamente a calidad frente a bf16 en tareas de razonamiento matematico (GSM8K), y en que se integra con la app oficial Google AI Edge Gallery y con una CLI que expone una API compatible con OpenAI.
+Es relevante ahora porque el ecosistema LiteRT-LM permite importar el modelo directamente desde Hugging Face en la app Google AI Edge Gallery y también servirlo como API compatible con OpenAI en escritorio, lo que reduce la fricción para desarrolladores que quieren probar inferencia local cuantizada sin montar infraestructura propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama-3.2), inferencia via LiteRT-LM |
-| Parametros totales | 3B (heredados de Llama-3.2-3B-Instruct) |
+| Arquitectura | Transformer denso decoder-only (Llama 3.2), cuantizado para LiteRT-LM |
+| Parametros totales | 3B (heredados del modelo base) |
 | Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 4096 tokens (cache KV) |
-| Tipos de cuantizacion | int4 por bloques (bloque 32, simetrico); embeddings INT8 externalizados; computo entero |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | 4096 tokens (KV cache en el bundle) |
+| Tipos de cuantizacion | int4 blockwise (bloque 32, simétrico) en pesos; embeddings INT8 externalizados; cómputo entero |
+| Idiomas soportados | no disponible (heredados del modelo base, sin listado explícito en la model card) |
 | Licencia | llama3.2 |
-| Formato de pesos | `.litertlm` (bundle LiteRT-LM, ~2,1 GB); repo de 6,6 GB |
+| Formato de pesos | `.litertlm` (bundle único con tokenizer y plantilla de chat; ~2,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversion del checkpoint meta-llama/Llama-3.2-3B-Instruct, un transformer decoder-only denso de 3B parametros. No se ha reentrenado: la model card indica explicitamente que los pesos, el tokenizador y los metadatos del ejecutor son identicos byte a byte al original en la actualizacion de 2026-09-21, y que solo se actualizo la plantilla de chat para aceptar la forma de partes de contenido 0.18. Por tanto, las innovaciones de entrenamiento (datos, RLHF/DPO, etc.) son las del modelo base de Meta y no se detallan en la informacion disponible.
+La arquitectura subyacente es la del Llama-3.2-3B-Instruct original: un transformer decoder-only denso con atención estándar, entrenado por Meta con datos no detallados en esta model card. Esta publicación no entrena ningún modelo nuevo; se limita a la conversión y cuantización del checkpoint base. La innovación técnica está en el pipeline de cuantización: pesos int4 en bloques de 32 con simetría, embeddings INT8 en una sección externalizada y cómputo en enteros, todo empaquetado en el formato `.litertlm` que consume el runtime LiteRT-LM de Google.
 
-La innovacion tecnica de esta ficha es el pipeline de conversion y cuantizacion: pesos int4 simetricos con granularidad de bloque 32, embeddings INT8 en seccion externalizada y computo entero, empaquetados en un bundle `.litertlm` que transporta tokenizador y plantilla nativa de Llama-3 (`<|start_header_id|>role<|end_header_id|>`, token de inicio `<|begin_of_text|>`, tokens de parada `<|eot_id|>` y `<|end_of_text|>`). El runtime LiteRT-LM es el mismo motor que usan los modelos oficiales `litert-community/*`.
+El bundle incluye la plantilla nativa de Llama 3 (`<|start_header_id|>role<|end_header_id|>`, token de inicio `<|begin_of_text|>`, tokens de parada `<|eot_id|>` y `<|end_of_text|>`), de modo que no se necesitan ficheros de tokenizer separados. La model card documenta una actualización de plantilla el 2026-09-21 para aceptar la forma de content-parts 0.18, manteniendo pesos, tokenizer y metadatos del ejecutor idénticos byte a byte. No se mencionan fases de RLHF o DPO adicionales más allá de las del modelo base de Meta.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantilla nativa Llama-3.
-- Razonamiento matematico de tipo chain-of-thought directo (sin bloque `think`), con terminacion limpia en `<|eot_id|>`.
-- Respuesta a instrucciones en formato instruct (hereda el ajuste del modelo base).
-- Inferencia on-device con backend GPU (Metal en Apple, GPU en Android) y backend CPU como alternativa.
-- Bundle autocontenido: tokenizador y plantilla de chat incluidos, sin ficheros separados.
-- Integracion con la app Google AI Edge Gallery (importacion directa desde Hugging Face en v1.0.16+).
-- API Kotlin para Android (`com.google.ai.edge.litertlm:litertlm-android`) y CLI de escritorio con servidor compatible con OpenAI.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling, function calling, agentes y vision: no disponibles en la informacion proporcionada.
+- Generación de texto conversacional en formato instruct, con terminación limpia en `<|eot_id|>`.
+- Razonamiento aritmético de varios pasos: la model card valida GSM8K en modo chain-of-thought 0-shot.
+- Respuesta directa sin bloque de razonamiento explícito (no usa etiquetas think).
+- Inferencia totalmente local en GPU (Metal) o CPU mediante LiteRT-LM.
+- Ejecución en Android a través de Google AI Edge Gallery o de la API Kotlin de LiteRT-LM.
+- Servidor local compatible con OpenAI en escritorio mediante `litert-lm serve`.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades multimodales (visión, audio): no disponibles; el pipeline es text-generation.
 
 ## Casos de uso
 
-- Asistente conversacional movil offline: el modelo se ejecuta integramente en el dispositivo con la app Google AI Edge Gallery o embebido via la API Kotlin, sin enviar datos a la nube, lo que es adecuado para privacidad y para escenarios sin conectividad.
-- Prototipado rapido de apps Android con IA generativa: la API Kotlin `litertlm-android` permite integrar el modelo en una app propia y usar el backend GPU para obtener respuestas interactivas a unos 18,5 tok/s en hardware de gama alta.
-- Servidor local compatible con OpenAI en escritorio: la CLI `litert-lm serve` levanta una API compatible con OpenAI, util para probar integraciones existentes (clientes, SDKs) contra un modelo local de 2,1 GB sin infraestructura cloud.
-- Razonamiento matematico asistido en entornos educativos o de productividad: con un rendimiento GSM8K del 73,0% en int4 (frente al 78,0% en bf16), es adecuado para resolver problemas aritmeticos de varios pasos en aplicaciones de estudio o calculo asistido.
-- Generacion de texto en portatiles Apple Silicon: a unos 87 tok/s en un Mac M4 Max en modo greedy, sirve para tareas de redaccion, resumen o generacion de borradores en local con baja latencia.
-- Evaluacion y benchmarking de cuantizacion: al publicar comparativas controladas contra bf16 y MLX 4-bit, es un buen punto de partida para medir el impacto de la cuantizacion int4 por bloques en tareas de razonamiento.
-- Despliegue en dispositivos de borde con recursos limitados: el fichero de 2,1 GB y el computo entero lo hacen viable en telefonos y placas con GPU integrada donde un modelo bf16 de 3B no cabria.
+- Asistentes de chat en Android sin conexión: el bundle `.litertlm` se importa en Google AI Edge Gallery (v1.0.16 o superior) directamente desde Hugging Face y se ejecuta en la GPU del teléfono; el autor reporta unos 18,5 tok/s en iPhone 17 Pro con Metal y TTFT de 0,64 s.
+- Prototipado de aplicaciones edge propias: la API Kotlin de LiteRT-LM (artefacto `com.google.ai.edge.litertlm:litertlm-android`) permite incrustar el modelo en una app Android con backend GPU o CPU, sin dependencias de red.
+- Servidor de desarrollo compatible con OpenAI: `litert-lm serve` expone el modelo como endpoint local en macOS, Linux o Windows, útil para probar integraciones de agentes o clientes que esperan la API de OpenAI antes de migrar a infraestructura mayor.
+- Pruebas de razonamiento matemático en local: con 73,0 % en GSM8K (n=100, greedy, 0-shot CoT) el modelo sirve para validar pipelines de evaluación o demos de resolución de problemas aritméticos en hardware de consumo.
+- Evaluación comparativa de cuantizaciones: al ofrecer paridad documentada frente a bf16 y a un control MLX 4-bit, es un punto de referencia útil para medir el impacto de int4 blockwise en tareas de razonamiento.
+- Despliegue en portátiles Apple Silicon: el autor reporta aproximadamente 87 tok/s en Mac M4 Max en modo greedy, suficiente para asistentes de escritorio interactivos o generación de borradores de texto en local.
+- Demos educativas de IA on-device: el fichero único con tokenizer y plantilla incluidos simplifica talleres y charlas donde no se quiere configurar un stack de serving completo.
 
 ## Benchmarks y rendimiento
 
-Resultados de GSM8K (n=100, greedy, 0-shot chain-of-thought con extraccion `#### <n>`), segun la model card:
+Resultados publicados en la model card, medidos sobre GSM8K (n=100, greedy, 0-shot chain-of-thought pidiendo `#### <n>`, mismo prompt y extracción de respuesta para todas las filas):
 
-| Configuracion | GSM8K |
+| Configuración | GSM8K |
 |---|---|
-| bf16 (referencia) | 78,0% |
-| MLX 4-bit (control) | 73,3% (subconjunto comun de 45 preguntas) |
-| LiteRT int4 (este modelo) | 73,0% (n=100 completo) |
+| bf16 (referencia) | 78,0 % |
+| MLX 4-bit (control) | 73,3 %¹ |
+| Este modelo — LiteRT int4 | 73,0 % |
 
-La model card indica que LiteRT int4 esta a la par del control MLX 4-bit (73,3% frente a 73,3% en el subconjunto comun de 45 preguntas) y a 5 puntos de bf16. El modelo supera la puerta de calidad local 8/8 sin degeneracion. El 78,0% de bf16 coincide con el GSM8K 8-shot publicado por Llama (~77,7%), lo que valida el arnes de evaluacion.
+¹ El control MLX sufrió un aborto reproducible por falta de memoria en Metal en una pregunta, por lo que bf16, LiteRT int4 y MLX se comparan sobre el subconjunto común de 45 preguntas (77,8 / 73,3 / 73,3); el dato principal de LiteRT int4 (73,0 %) corresponde al n=100 completo. El modelo supera además la comprobación local de calidad 8/8 (sin degeneración). El 78,0 % de bf16 coincide con el GSM8K 8-shot publicado por Llama (~77,7 %), lo que calibra el arnés de evaluación.
 
-Rendimiento de decodificacion declarado:
+Rendimiento de decodificación reportado por el autor:
 
 | Plataforma | Velocidad | Notas |
 |---|---|---|
 | iPhone 17 Pro (Metal GPU) | ~18,5 tok/s | TTFT 0,64 s |
-| Mac M4 Max | ~87 tok/s | modo greedy |
+| Mac M4 Max | ~87 tok/s | decodificación greedy |
 
-No se han publicado resultados de MMLU, HumanEval ni otros benchmarks en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval ni otros benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: el fichero pesa ~2,1 GB; con cache KV de 4096 tokens y overhead del runtime, se recomienda al menos 3-4 GB de memoria disponible en el dispositivo.
-- GPU recomendadas: GPU integradas de Apple Silicon (Metal) y GPU de moviles de gama alta (el ejemplo de la model card es un iPhone 17 Pro). En escritorio, un Mac M4 Max alcanza ~87 tok/s.
-- Cabe en GPU de consumo: si, en el sentido de que esta pensado para hardware de borde; no se especifican requisitos para GPU dedicadas de escritorio (RTX 4090, A100, H100) en la informacion disponible.
-- Opciones de despliegue: runtime LiteRT-LM (CLI `litert-lm run` y `litert-lm serve`), app Google AI Edge Gallery (v1.0.15+ para `.litertlm`, v1.0.16+ con importacion directa desde Hugging Face), API Kotlin para Android (`com.google.ai.edge.litertlm:litertlm-android`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: TTFT de 0,64 s en iPhone 17 Pro; ~18,5 tok/s en iPhone 17 Pro y ~87 tok/s en Mac M4 Max en modo greedy. No hay datos de throughput por lotes.
+- VRAM estimada: el bundle ocupa ~2,1 GB en disco; en inferencia conviene reservar espacio adicional para el KV cache de 4096 tokens (no cuantificado en la información disponible) y buffers del runtime.
+- GPU recomendadas: GPU integradas de Apple Silicon (validado en Mac M4 Max), GPU Metal de smartphones de gama alta (validado en iPhone 17 Pro) y GPU Android compatibles con el backend GPU de LiteRT-LM.
+- Cabe en hardware de consumo: sí; el diseño es explícitamente on-device y edge.
+- Opciones de despliegue: LiteRT-LM CLI (`litert_lm_main` con backend GPU o CPU), `pip install litert-lm` con `run` y `serve` (servidor compatible con OpenAI), Google AI Edge Gallery en Android y API Kotlin `com.google.ai.edge.litertlm:litertlm-android`.
+- Latencia y throughput: ~18,5 tok/s con TTFT 0,64 s en iPhone 17 Pro; ~87 tok/s en Mac M4 Max en modo greedy. No hay datos publicados para otras plataformas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | GSM8K | Licencia | Formato |
-|---|---|---|---|---|---|
-| Llama-3.2-3B-Instruct-LiteRT (este) | 3B | 4096 | 73,0% (int4) | llama3.2 | `.litertlm` |
-| Llama-3.2-3B-Instruct (bf16) | 3B | no disponible en la informacion | 78,0% (referencia de la model card) | llama3.2 | safetensors |
-| MLX 4-bit de Llama-3.2-3B-Instruct | 3B | no disponible en la informacion | 73,3% (subconjunto de 45) | llama3.2 | MLX |
+| Modelo | Parámetros | Contexto | Cuantización | GSM8K | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Llama-3.2-3B-Instruct-LiteRT (este) | 3B denso | 4096 | int4 blockwise + embeddings INT8 | 73,0 % (n=100) | llama3.2 | Hugging Face, formato `.litertlm` |
+| meta-llama/Llama-3.2-3B-Instruct (bf16) | 3B denso | 128k (modelo base) | bf16 | 78,0 % (medido en el mismo arnés) | llama3.2 | Hugging Face, safetensors |
+| MLX 4-bit de Llama-3.2-3B-Instruct (control) | 3B denso | no disponible | 4-bit MLX | 73,3 % (subconjunto de 45) | llama3.2 | Ecosistema MLX |
 
-La model card solo proporciona comparativas contra bf16 y MLX 4-bit del mismo modelo base. No se dispone de datos de otros modelos de 3B comparables en la informacion proporcionada.
+La comparativa se limita a variantes del mismo modelo base porque la model card no ofrece referencias frente a otros modelos de 3B. El contexto del bundle LiteRT (4096) es sustancialmente menor que el del modelo base, una diferencia clave a considerar en despliegues con conversaciones largas.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos; al heredar el modelo base de Meta, cabe esperar los sesgos del Llama-3.2-3B-Instruct original, pero no se detallan.
-- Riesgo de alucinacion: inherente a los modelos de 3B; la model card no cuantifica tasas de alucinacion.
-- La cuantizacion int4 introduce una perdida de calidad medible: 5 puntos en GSM8K frente a bf16 (73,0% frente a 78,0%). En tareas sensibles a precision puede no ser aceptable.
-- Contexto limitado a 4096 tokens en la cache KV, inferior al contexto nativo del modelo base.
-- Idiomas soportados no documentados en la informacion disponible.
-- Licencia llama3.2: se deben respetar los terminos de la licencia de Llama 3.2 de Meta para uso comercial y redistribucion; la model card no anade restricciones propias.
-- El proceso de importacion via CLI puede dejar descargas incompletas en cache sin verificar el tamano (documentado para litert-lm 0.14.0 a 0.19.2 y nightly 0.20.0.dev20261112), lo que provoca fallos silenciosos; hay que borrar el fichero cacheado y reimportar.
-- La app Google AI Edge Gallery requiere versiones recientes (1.0.15+ para `.litertlm`, 1.0.16+ para importacion directa); las builds 1.0.x antiguas con paquete `com.google.aiedge.gallery` solo aceptan el formato legado `.task`.
-- Dependencia del runtime LiteRT-LM: no es compatible con ecosistemas como vLLM, llama.cpp u Ollama segun la informacion disponible, lo que limita su integracion en infraestructuras existentes.
+- Contexto reducido: el KV cache del bundle está fijado en 4096 tokens, muy por debajo de la ventana del modelo base; las conversaciones o documentos largos se truncarán.
+- Pérdida de calidad por cuantización: ~5 puntos en GSM8K respecto a bf16, con posible degradación adicional en tareas no evaluadas (código, multilingüe, instrucciones complejas).
+- Riesgo de alucinación: inherente al modelo base de 3B; no hay evaluaciones de fidelidad factual en la información disponible.
+- Sesgos: no documentados en esta model card; deben asumirse los del Llama-3.2-3B-Instruct original.
+- Idiomas: no se lista el conjunto soportado; conviene validar el comportamiento multilingüe antes de usarlo en producción fuera del inglés.
+- Licencia llama3.2: impone restricciones de uso comercial y obligaciones de atribución ("Built with Llama"); es necesario revisar los términos de Meta antes de desplegar.
+- Madurez del tooling: la model card documenta fallos conocidos del CLI (descargas incompletas en `~/.litert-lm/cache`, abortos con exit status 138, ficheros obsoletos tras la actualización del 2026-09-21) que requieren borrar la caché y reimportar.
+- Compatibilidad de app: las builds antiguas de Google AI Edge Gallery (paquete `com.google.aiedge.gallery`, 1.0.x) rechazan `.litertlm`; se requiere 1.0.15 o superior con el paquete `com.google.ai.edge.gallery`.
+- Sin soporte documentado de tool calling ni de modo thinking, lo que limita su uso en pipelines de agentes complejos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mlboydaisuke/Llama-3.2-3B-Instruct-LiteRT
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- App Google AI Edge Gallery: https://github.com/google-ai-edge/gallery
-- Releases de la Gallery: https://github.com/google-ai-edge/gallery/releases
-- Guia de importacion de modelos locales: https://github.com/google-ai-edge/gallery/wiki/6.-Importing-Local-Models-(optional)
-- API Kotlin de LiteRT-LM (getting started): https://github.com/google-ai-edge/LiteRT-LM/blob/main/docs/api/kotlin/getting_started.md
+- Repositorio LiteRT-LM (documentación de API Kotlin): https://github.com/google-ai-edge/LiteRT-LM
+- Guía de inicio de la API Kotlin: https://github.com/google-ai-edge/LiteRT-LM/blob/main/docs/api/kotlin/getting_started.md
+- Google AI Edge Gallery: https://github.com/google-ai-edge/gallery
+- Releases de Google AI Edge Gallery: https://github.com/google-ai-edge/gallery/releases
+- Guía de importación de modelos locales: https://github.com/google-ai-edge/gallery/wiki/6.-Importing-Local-Models-(optional)

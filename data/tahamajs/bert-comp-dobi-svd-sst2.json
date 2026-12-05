@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 118,
+  "downloads_30d": 122,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -58,11 +58,5 @@
       "value": 64.22
     }
   ],
-  "sources": [
-    {
-      "title": "How can I export complete profile from Linkedin? - Stack Overflow",
-      "url": "https://stackoverflow.com/questions/46447312/how-can-i-export-complete-profile-from-linkedin",
-      "snippet": "Sep 27, 2017 · LinkedIn has changed its Save As PDF functionality since January 2017. As you can read here : Printing a Profile …"
-    }
-  ]
+  "sources": []
 }

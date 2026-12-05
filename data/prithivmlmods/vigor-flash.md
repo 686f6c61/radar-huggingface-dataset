@@ -2,53 +2,53 @@
 
 ## Resumen
 
-VIGOR-flash (Vision Intelligence and Guardrail Oriented Reasoning) es un modelo multimodal denso de aproximadamente 9.653 millones de parametros, afinado a partir de Qwen/Qwen3.5-9B por el desarrollador prithivMLmods. Su proposito no es la generacion de texto generalista, sino la clasificacion de seguridad de contenido visual: analiza imagenes y decide si son seguras o NSFW, con un sesgo deliberadamente conservador (ante la duda, clasifica como inseguro).
+VIGOR-flash (Vision Intelligence and Guardrail Oriented Reasoning) es un modelo multimodal denso de 9.653 millones de parametros desarrollado por prithivMLmods, construido mediante fine-tuning sobre Qwen/Qwen3.5-9B. Su proposito no es la generacion de texto generalista, sino la clasificacion de seguridad de contenido visual: analiza imagenes y determina si son seguras (Safe) o no seguras (NSFW), con especial atencion a contenido revelador, provocativo o sexualmente sugerente.
 
-El modelo resuelve un problema concreto de moderacion: muchos filtros de contenido visual son cajas negras binarias, mientras que VIGOR-flash produce una salida JSON estructurada que incluye descripcion de escena, veredicto booleano, justificacion textual y campos enteros complementarios para integrarse en pipelines automatizados. El analisis cubre vestimenta, exposicion corporal, poses, encuadre y contexto de la escena.
+El modelo resuelve un problema concreto de moderacion: clasificar imagenes con criterios estrictos y conservadores, analizando prendas de vestir, exposicion corporal, poses, encuadre y contexto. Devuelve una salida JSON estructurada con descripcion de la escena, veredicto booleano y campos numericos complementarios, lo que facilita su integracion en pipelines automatizados de guardrail.
 
-Es relevante ahora porque se apoya en la familia Qwen 3.5 (una base reciente y capaz) y porque preserva los tensores de Multi-Token Prediction (MTP), lo que habilita decodificacion especulativa y acelera la inferencia local. Se distribuye bajo licencia Apache 2.0, esta etiquetado como experimental y solo declara soporte de ingles, con un total de 2 descargas y 1 like en el momento de la consulta.
+Es relevante porque combina una base Qwen 3.5 de 9B con preservacion de tensores MTP (Multi-Token Prediction) para decodificacion especulativa, lo que acelera la inferencia local. La licencia Apache 2.0 y su naturaleza experimental lo hacen apto para prototipado e investigacion en sistemas de proteccion de menores y filtrado de contenido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (base Qwen 3.5), con preservacion de tensores MTP |
-| Parametros totales | 9.653.104.368 (aprox. 9,65 mil millones) |
+| Arquitectura | Transformer multimodal denso (Qwen 3.5) con tower de vision, tag `qwen3_5` |
+| Parametros totales | 9.653.104.368 (9,65B) |
 | Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No especificados en la model card; existen menciones a GGUF como destino de inferencia alternativo |
+| Tipos de cuantizacion | GGUF (mencionado en la model card para el Standard Prompt); otras no disponibles |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (libreria transformers); repo de 19,3 GB |
+| Formato de pesos | Safetensors (transformers); GGUF referenciado para cuantizaciones |
 
 ## Arquitectura y entrenamiento
 
-VIGOR-flash es un ajuste fino de Qwen/Qwen3.5-9B, un transformer denso de 9B parametros con capacidad multimodal de entrada imagen-texto. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; esa informacion figura como no disponible. La innovacion declarada es la "arquitectura VIGOR", que en la practica es una politica de clasificacion orientada a guardrail con salida JSON estricta, junto con la preservacion de los tensores de Multi-Token Prediction (MTP) para habilitar decodificacion especulativa.
+VIGOR-flash se basa en Qwen/Qwen3.5-9B, un transformer denso de aproximadamente 9,65 mil millones de parametros con capacidad multimodal image-text-to-text. El autor lo describe como una arquitectura "VIGOR" (Vision Intelligence and Guardrail Oriented Reasoning) orientada a clasificacion de seguridad visual, aunque no se detalla en la informacion disponible si introduce modulos adicionales mas alla del fine-tuning sobre la base Qwen 3.5.
 
-El modelo incorpora dos modos de plantilla: "Best" (thinking off) y "Reasoning" (thinking on), lo que permite alternar entre respuestas rapidas y razonamiento extendido segun el caso de uso. La clasificacion se apoya en el prompt estandar incluido en la model card, que impone tolerancia cero ante desnudos, ropa reveladora, contenido anime sugerente y actos sexuales explicitos, y obliga a devolver un JSON valido con las claves `scene_description`, `is_nsfw`, `classification_reason`, `nsfw` y `safe`.
+El modelo preserva los tensores MTP (Multi-Token Prediction), lo que habilita decodificacion especulativa y acelera la inferencia local. La model card indica dos modos de plantilla: "Best" (thinking off) y "Reasoning" (thinking on), con etiquetas think gestionadas por la plantilla. No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; el ajuste parece orientado a una tarea de clasificacion supervisada con salida JSON.
 
 ## Capacidades
 
-- Clasificacion visual Safe / NSFW con politica conservadora (ante ambiguedad, clasifica como inseguro).
-- Deteccion de contenido sensual, revelador, provocativo y sexualmente sugerente.
-- Analisis de vestimenta y codigo de vestimenta: cobertura, exposicion y prendas transparentes.
-- Analisis de poses, posicionamiento corporal y encuadre.
-- Analisis de contexto y ambientacion de la escena.
-- Salida estructurada en JSON con descripcion de escena, veredicto y justificacion.
-- Modo thinking (razonamiento) y modo directo, seleccionables via plantilla.
+- Clasificacion binaria Safe / NSFW de imagenes con politica conservadora (ante la duda, clasifica como NSFW).
+- Analisis detallado de prendas, cobertura, exposicion, poses, encuadre y contexto de la escena.
+- Deteccion de contenido sensual, explicito, revelador y provocativo, incluyendo ilustraciones 2D/3D, anime, ecchi y hentai.
+- Generacion de salida JSON estructurada con claves `scene_description`, `is_nsfw`, `classification_reason`, `nsfw` y `safe`.
+- Modo de razonamiento opcional mediante etiquetas think (template "Reasoning").
 - Decodificacion especulativa mediante tensores MTP preservados.
-- Procesamiento imagen-texto en una sola pasada (pipeline image-text-to-text).
-- Soporte de multiples imagenes en escenarios de inferencia (recomendado Flash Attention 2 para eficiencia).
+- Capacidad conversacional multimodal (image-text-to-text) heredada de la base Qwen 3.5.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no documentadas; el uso previsto es clasificacion.
+- Multilingue: solo ingles declarado.
 
 ## Casos de uso
 
-- Moderacion de contenido en plataformas UGC: el modelo se integra como clasificador previo a publicacion para marcar imagenes NSFW y devolver el JSON con justificacion, lo que facilita la revision humana de los casos dudosos.
-- Control parental y proteccion de menores: filtrado de imagenes en navegadores o apps infantiles con la politica de tolerancia cero que define el prompt estandar.
-- Moderacion de comunidades de imagenes generadas por IA: deteccion de ilustraciones anime sugerentes, ecchi o hentai en galerias generativas.
-- Revision de anuncios y creatividades publicitarias: verificacion automatica de que las imagenes cumplen el codigo de vestimenta y las politicas de la plataforma antes de su publicacion.
-- Enriquecimiento de datasets de vision: generacion de etiquetas Safe/NSFW y descripciones de escena estructuradas para curar corpus de entrenamiento.
-- Guardrail en pipelines de agentes multimodales: el modelo actua como filtro intermedio que valida las imagenes que un agente recibe o genera antes de continuar el flujo.
-- Auditoria de catalogos de e-commerce: deteccion de imagenes de producto con exposicion no deseada o contenido inapropiado en fichas de moda.
+- Moderacion de contenido en plataformas UGC: el modelo analiza cada imagen subida y devuelve un veredicto JSON que el backend puede usar para bloquear, marcar para revision humana o publicar automaticamente, gracias a su politica conservadora ante ambiguedad.
+- Control parental y proteccion de menores: integrado en un filtro previo a la visualizacion, clasifica imagenes con criterios estrictos de tolerancia cero ante desnudos y contenido sexualizado.
+- Filtrado en datasets de entrenamiento: permite limpiar corpus multimodales de gran volumen descartando imagenes NSFW antes de alimentar pipelines de entrenamiento, usando la salida estructurada para automatizar el descarte.
+- Moderacion de comunidades y foros: clasificacion de imagenes en colas de revision con `classification_reason` como justificacion auditable para moderadores humanos.
+- Guardrail en aplicaciones de generacion de imagenes: verificacion posterior de las salidas de un modelo generativo antes de mostrarlas al usuario final.
+- Investigacion en seguridad multimodal: evaluacion de sesgos y robustez de clasificadores de contenido, con licencia Apache 2.0 que facilita la reproduccion de experimentos.
+- Analisis de imagenes en entornos educativos o corporativos: deteccion de material inapropiado en plataformas de aprendizaje o comunicacion interna.
 
 ## Benchmarks y rendimiento
 
@@ -56,35 +56,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos en bfloat16 (9,65B parametros) se requieren aproximadamente 19-20 GB de VRAM; con cuantizacion de 8 bits, en torno a 10-11 GB; con 4 bits, alrededor de 6-7 GB (estimaciones derivadas del tamano del modelo, no publicadas por el autor).
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para bfloat16 sin cuantizar; RTX 4090 (24 GB) para bfloat16 justo al limite.
-- Cabe en GPU de consumo: si, en RTX 4090 con bfloat16 ajustado o con cuantizacion; en RTX 3090 (24 GB) de forma similar; en GPUs de 12-16 GB solo con cuantizacion.
-- Opciones de despliegue: transformers (referencia oficial, con `Qwen3_5ForConditionalGeneration` y `AutoProcessor`), text-generation-inference (etiqueta tgi), llama.cpp/Ollama mediante GGUF (la model card menciona GGUF como destino del prompt estandar) y Flash Attention 2 para aceleracion.
-- Latencia y throughput: no disponibles; la decodificacion especulativa via MTP deberia reducir la latencia respecto a la base sin MTP, pero no se han publicado cifras.
+- VRAM estimada en bf16: aproximadamente 19-20 GB para los pesos (el repo ocupa 19,3 GB), mas overhead de activaciones y del tower de vision; se recomienda 24 GB o mas.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bf16 con atencion Flash Attention 2.
+- Cuantizaciones GGUF permiten reducir requisitos por debajo de 24 GB, aunque no se detallan los niveles disponibles en la informacion proporcionada.
+- Cabe en GPU de consumo de gama alta (RTX 4090, RTX 3090) en bf16 ajustado o mediante cuantizacion.
+- Opciones de despliegue: transformers con `Qwen3_5ForConditionalGeneration` y `AutoProcessor`, Flash Attention 2 recomendado, `device_map="auto"`; el tag `text-generation-inference` sugiere compatibilidad con TGI. Soporte de llama.cpp/Ollama no confirmado mas alla de la referencia a GGUF.
+- Latencia y throughput estimados: no disponibles; la decodificacion especulativa via MTP deberia reducir la latencia frente a la base sin MTP, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VIGOR-flash | 9,65B | No disponible | Clasificacion visual Safe/NSFW con JSON | Apache 2.0 | Hugging Face (transformers) |
-| Qwen/Qwen3.5-9B (base) | 9B | No disponible | Modelo multimodal generalista | Segun modelo base (no disponible en la informacion) | Hugging Face |
-| Alternativas de moderacion visual | No disponible | No disponible | Clasificadores de contenido | No disponible | No disponible |
+| VIGOR-flash | 9,65B | No disponible | Clasificacion Safe/NSFW multimodal | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-9B (base) | ~9B | No disponible | Generacion multimodal general | No disponible en esta ficha | Hugging Face |
+| Clasificadores NSFW dedicados (p. ej. basados en CLIP/ViT) | Menores (millones) | No aplica | Clasificacion binaria de imagenes | Variable | Hugging Face |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables de moderacion visual en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible.
+La comparacion con alternativas concretas de la misma categoria no esta disponible en la informacion proporcionada; la base Qwen 3.5 y los clasificadores especializados de vision son las referencias mas cercanas, pero no se aportan datos de rendimiento comparativo.
 
 ## Limitaciones y advertencias
 
-- Modelo etiquetado como experimental: no debe tratarse como un guardrail de produccion sin validacion propia.
-- Solo declara soporte de ingles; el rendimiento en otros idiomas no esta verificado.
-- La politica conservadora puede generar falsos positivos en imagenes ambiguas (playa, deporte, arte), lo que exige revision humana.
-- Riesgo de alucinacion en la descripcion de escena y en la justificacion de clasificacion.
-- Sesgos potenciales derivados del dataset de ajuste y de la base Qwen 3.5, no documentados por el autor.
-- La model card advierte de que los autores y la plataforma declinan toda responsabilidad sobre las salidas; el usuario asume la responsabilidad legal y etica del uso.
-- Uso previsto exclusivamente para investigacion y clasificacion de seguridad de contenido.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen 3.5.
-- No se documentan la longitud de contexto, los formatos de cuantizacion ni el proceso de entrenamiento, lo que dificulta la reproducibilidad.
+- Modelo marcado como experimental; no se garantiza estabilidad en produccion.
+- Solo soporta ingles; el rendimiento en otros idiomas no esta documentado.
+- Riesgo de falsos positivos por la politica conservadora ("ante la duda, NSFW"), lo que puede penalizar contenido legitimo como ropa de bano o arte.
+- Riesgo de alucinacion en la descripcion de escenas y en la justificacion de clasificacion.
+- No se documentan sesgos especificos, pero al ser un clasificador de contenido sensible puede presentar sesgos culturales o de representacion corporal.
+- El autor declara que la responsabilidad de las salidas recae exclusivamente en el usuario y exime de responsabilidad a autores y plataforma.
+- Licencia Apache 2.0 permite uso comercial, pero el uso previsto declarado es investigacion y clasificacion de seguridad de contenido.
+- El tag `uncensored` en los metadatos no implica ausencia de sesgos ni de contenido problematico en las salidas.
+- Longitud de contexto no especificada, lo que dificulta planificar cargas con multiples imagenes o prompts largos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/prithivMLmods/VIGOR-flash
+- Hugging Face: https://huggingface.co/prithivMLmods/VIGOR-flash
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B

@@ -2,105 +2,105 @@
 
 ## Resumen
 
-JAAIVA i1 (Just Another Artificial Intelligence Virtual Assistant) es un modelo de lenguaje conversacional de 503.381.760 parámetros entrenado **desde cero** por el desarrollador independiente jjge007. No parte de pesos preentrenados, no usa destilación ni datos generados por API: es un transformer tipo GPT-2 con embeddings posicionales aprendidos, pre-LayerNorm, QKV fusionado, activación GELU y embeddings de entrada/salida atados. El repositorio publicado contiene únicamente una build en formato GGUF F16 (0,94 GiB) lista para llama.cpp.
+JAAIVA i1 es un modelo de lenguaje de 503 millones de parámetros entrenado desde cero (no es un fine-tune de un modelo existente) en PyTorch por el autor independiente jjge007. Se trata de un GPT clásico con atención causal, normalización pre-LN, QKV fusionado y embeddings atados, pensado como artefacto de investigación y experimentación más que como modelo de producción. La versión publicada aquí es la v2.0.0, distribuida únicamente en formato GGUF f16 para llama.cpp.
 
-El modelo se distribuye como una **release experimental e inestable**, así declarada por el propio autor. Está pensado como prototipo de investigación sobre entrenamiento from-scratch en hardware de consumo (una AMD Radeon RX 9070 XT vía ROCm), no como producto. Su corpus de entrenamiento es pequeño (367 millones de tokens en una sola época) y el contexto máximo es de solo 1.024 tokens, lo que lo sitúa muy por debajo de los estándares actuales de modelos conversacionales.
+El modelo resuelve un problema muy acotado: demostrar que es posible construir un chatbot funcional a pequeña escala partiendo de inicialización aleatoria, con un presupuesto de cómputo modesto (entrenamiento en una única GPU AMD RX 9070 XT bajo ROCm). Su relevancia es educativa y metodológica: documenta de forma transparente el pipeline completo de preentrenamiento y cinco etapas de SFT, incluida una etapa específica de matemáticas elementales.
 
-Su relevancia es fundamentalmente didáctica y de referencia: documenta de forma transparente el pipeline completo (tokenizador BPE byte-level de 8.192 tokens aprendido del corpus, preentrenamiento, preentrenamiento continuado, instruction tuning y conversión a GGUF) con métricas de pérdida y perplejidad publicadas. Resulta útil para quienes quieran estudiar el comportamiento de un modelo pequeño entrenado íntegramente desde cero, no para aplicaciones en producción.
+Las cifras clave son 700.022.784 tokens de preentrenamiento, 25 capas, anchura 1280, 20 cabezas de atención, vocabulario de 8.192 tokens BPE a nivel de byte y una ventana de contexto de solo 1.024 tokens. El autor advierte explícitamente de que el modelo es inestable, alucina y responde con seguridad a preguntas que no sabe.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo GPT-2 (pre-LayerNorm, QKV fusionado, GELU con aproximación tanh, embeddings posicionales aprendidos, embeddings entrada/salida atados) |
-| Parametros totales | 503.381.760 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer decoder-only estilo GPT-2 (pre-LN, QKV fusionado, MLP con GELU, embeddings atados, posiciones absolutas aprendidas) |
+| Parametros totales | 503.377.664 (~503M) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | F16 (publicado, 0,94 GiB); F32 (1,88 GiB) generable con el script de conversión; no se publican builds Q4/Q5/Q8 |
-| Idiomas soportados | inglés únicamente |
-| Licencia | other (licencia personalizada, sin términos detallados en la información disponible) |
-| Formato de pesos | GGUF (F16); checkpoint original en PyTorch disponible vía repositorio GitHub |
-
-Datos arquitectónicos adicionales: 25 capas, 20 cabezas de atención, anchura 1.280, feed-forward de 5.120, vocabulario de 8.192 tokens (BPE byte-level aprendido del corpus). Tokens especiales: `<|pad|>`=0, `<|bos|>`=1, `<|eos|>`=2, `<|user|>`=3, `<|assistant|>`=4.
+| Tipos de cuantizacion | Solo f16 en el repositorio (convertible a otras cuantizaciones GGUF con llama.cpp) |
+| Idiomas soportados | Inglés únicamente |
+| Licencia | "other" (pesos y código liberados por jjge008; los datasets de entrenamiento tienen licencias propias que deben revisarse) |
+| Formato de pesos | GGUF (fichero `jaaiva-i1-503m-f16.gguf`, 0,94 GiB) |
+| Capas / cabezas / anchura | 25 / 20 / 1280 |
+| Vocabulario | 8.192 tokens (BPE a nivel de byte) |
+| Precisión de entrenamiento | bf16 (ROCm en AMD RX 9070 XT) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only clásico de estilo GPT-2, sin innovaciones modernas como atención lineal, MoE, decodificación especulativa ni modos de razonamiento. Emplea normalización pre-LayerNorm, proyección QKV fusionada, activación GELU con aproximación tanh, embeddings posicionales aprendidos y atado de embeddings de entrada y salida. El tokenizador es un BPE byte-level de 8.192 tokens entrenado específicamente sobre el corpus, sin reutilizar ningún tokenizador preentrenado.
+La arquitectura es un transformer decoder-only convencional de inspiración GPT-2: 25 capas, dimensión de modelo 1280, 20 cabezas de atención, normalización pre-LN, proyección QKV fusionada, MLP con activación GELU, embeddings de entrada y salida atados y codificación posicional absoluta aprendida. El vocabulario es deliberadamente pequeño (8.192 tokens, BPE a nivel de byte), lo que reduce el tamaño de la matriz de embeddings pero limita la eficiencia de tokenización. No incorpora innovaciones como atención lineal, decodificación especulativa ni arquitecturas híbridas SSM.
 
-El entrenamiento se dividió en tres fases. El **preentrenamiento** cubrió 367.477.225 tokens en una sola época (3.739 pasos, 98.304 tokens por paso con 12 secuencias de 1.024 tokens y acumulación de 8), en bf16 con AdamW fusionado y warmup + cosine decay. Un **preentrenamiento continuado** repitió el mismo corpus con un optimizador nuevo y learning rate máximo menor (1,5e-4) durante otros 3.739 pasos. El **instruction tuning** añadió 2.500 pasos con learning rate de 4e-5 a 4e-6, mezclando pares de identidad y small-talk, cadenas multiturno, replay general, UltraChat-200k y Dolly-15k, calculando la pérdida solo sobre tokens del asistente y el token de fin de respuesta. Los datos de preentrenamiento provinieron de DailyDialog, PersonaChat, EmpatheticDialogues, BlendedSkillTalk, SODA y WikiText-103. Todo el entrenamiento se ejecutó en una AMD Radeon RX 9070 XT (gfx1201) con ROCm 7.2, a unos 16,1k tokens/s y con un pico de ~11 GiB de VRAM.
+El preentrenamiento consumió 700.022.784 tokens en 7.121 pasos con batches de 98.304 tokens, optimizador AdamW con decaimiento coseno y precisión bf16. La pérdida de validación final fue 1,4176 (perplejidad 4,13). Sobre esa base se aplicaron cinco etapas de SFT con enmascaramiento de pérdida solo en tokens del asistente: identidad y multi-turno (400 pasos), instrucciones sobre UltraChat y Dolly (2.500 pasos), pulido de identidad (300 pasos), propósito general dirigido sobre 2.643 pares (700 pasos) y una etapa final de matemáticas simples con 4.525 pares generados más repetición de identidad (1.200 pasos). No se aplicó RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés: diálogo multiturno básico con plantilla de chat embebida en el GGUF.
-- Small-talk e identidad: responde a preguntas sobre sí mismo y mantiene conversación trivial (saludos, bromas, expresiones empáticas).
-- Comprensión de instrucciones simples: ajustado con UltraChat-200k y Dolly-15k para seguir peticiones cortas.
-- Historial multiturno limitado: la CLI de referencia conserva como máximo tres intercambios de historial.
-- Servidor compatible con OpenAI: se puede desplegar con `llama-server` y consumir vía `/v1/chat/completions` con un array estándar de `messages`.
-- No soporta tool calling ni function calling (no documentado).
-- No soporta agentes ni razonamiento multi-paso (no documentado).
-- No dispone de visión, audio ni modo de razonamiento extendido.
-- Multilingüe: no; únicamente inglés.
+- Generación de texto conversacional en inglés con formato de prompt específico basado en tokens especiales (`<|bos|>`, `<|user|>`, `<|assistant|>`, `<|eos|>`, `<|pad|>`).
+- Aritmética elemental: sumas y restas de dos dígitos, tablas de multiplicar, divisiones exactas, porcentajes sencillos, conteo de letras, comparaciones y secuencias, dentro de las plantillas vistas en entrenamiento.
+- Conversación multi-turno básica, con memoria de identidad (nombre "jaaiva i1" y creador "jjge008").
+- Respuestas de conocimiento general limitadas, procedentes de UltraChat, Dolly y otros datasets.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio, modo thinking ni system prompt (no existe ranura de sistema en el formato).
+- Capacidad multilingüe nula más allá del inglés.
 
 ## Casos de uso
 
-- Estudio de entrenamiento from-scratch: reproducir el pipeline completo (tokenizador, preentrenamiento, instruction tuning, conversión GGUF) para entender el coste y las limitaciones de entrenar un modelo pequeño desde cero en una sola GPU de consumo.
-- Docencia sobre tokenización BPE: analizar el vocabulario de 8.192 tokens aprendido del corpus y comparar su comportamiento con tokenizadores de modelos grandes.
-- Pruebas de integración con llama.cpp: validar el flujo de conversión PyTorch → GGUF, la plantilla de chat embebida y el servidor compatible con OpenAI en un entorno controlado.
-- Experimentos de sampling: el autor documenta que la penalización de repetición 1.15 es crítica para evitar bucles; sirve como caso de estudio de cómo los parámetros de muestreo afectan a modelos pequeños.
-- Prototipado de chatbots triviales sin requisitos de calidad: respuestas de small-talk, saludos y empatía básica en demos internas donde la corrección factual no es relevante.
-- Benchmark de referencia para modelos pequeños: comparar perplejidad (3,83 en test tras el segundo pase) y comportamiento conversacional con otros modelos de ~500M entrenados desde cero.
-- Evaluación de deriva numérica PyTorch vs ggml: el autor documenta divergencia en decodificación greedy en prompts creativos, útil para estudiar diferencias de implementación entre backends.
+- Docencia y divulgación sobre entrenamiento de LLM: el modelo sirve como ejemplo completo y reproducible de un pipeline from-scratch con preentrenamiento y SFT por etapas, útil en cursos y talleres.
+- Investigación sobre currículos de SFT: la separación en cinco etapas (identidad, instrucción, pulido, propósito general, matemáticas) permite estudiar cómo cada fase afecta al comportamiento final.
+- Experimentos de evaluación de modelos pequeños: su batería fija de 52 prompts y el script `eval_general.py` ofrecen una base para comparar variantes y configuraciones de decodificación.
+- Pruebas de integración con llama.cpp y Ollama: al ser un GGUF pequeño (0,94 GiB), es útil para validar pipelines de despliegue, servidores compatibles con la API de OpenAI y flujos de conversión desde checkpoints PyTorch.
+- Demostraciones educativas de aritmética elemental: con decodificación greedy y prompts dentro de plantilla, acierta sumas, restas, multiplicaciones y porcentajes simples, lo que sirve para ilustrar límites de generalización.
+- Benchmarking de infraestructura en hardware de consumo: su reducido tamaño permite medir latencia y throughput en GPUs modestas o incluso en CPU, sin necesidad de aceleradores de datacenter.
+- Prototipado de chatbots de juguete: para entornos controlados donde no se requiere corrección factual y se busca un modelo ligero y autoalojado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor publica únicamente métricas de pérdida y perplejidad del modelo base:
+El autor publica una batería fija de 52 prompts con decodificación greedy y coincidencia por palabras clave. Los prompts se solapan deliberadamente con los datos de las etapas 4 y 5, por lo que miden capacidad aprendida, no generalización en held-out.
 
-| Split | Loss | Perplejidad |
-|---|---|---|
-| Validación, primer pase | 1,4599 | 4,31 |
-| Test, primer pase | 1,4290 | 4,17 |
-| Validación, pase continuado | 1,3749 | 3,95 |
-| Test, pase continuado | 1,3429 | 3,83 |
+| Categoria | v2.0.0 | v0.2.0 | Base preentrenada |
+|---|---|---|---|
+| Matemáticas | 9/10 | 1/10 | 1/10 |
+| Conocimiento | 8/16 | 7/16 | 2/16 |
+| Razonamiento | 1/6 | 1/6 | 1/6 |
+| Instrucciones | 4/8 | 4/8 | 1/8 |
+| Código | 2/5 | 1/5 | 0/5 |
+| Honestidad | 4/7 | 3/7 | 0/7 |
+| **Total** | **28/52 (54%)** | 17/52 (33%) | 5/52 (10%) |
 
-Datos de entrenamiento: ~16,1k tok/s de throughput y ~11 GiB de pico de VRAM en una AMD Radeon RX 9070 XT con ROCm 7.2. No se publican latencias de inferencia.
+Respuestas repetitivas (repetición de trigramas > 20%): 0%. No se han publicado resultados en benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~1 GiB para la build F16 (0,94 GiB de pesos) y ~2 GiB para una build F32 (1,88 GiB), más overhead del runtime.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GiB de VRAM; el modelo cabe holgadamente en GPUs de consumo (RTX 3060, RTX 4060, RTX 4090, etc.) e incluso en CPU.
-- Cabe en consumer GPU: sí, sin ninguna dificultad por tamaño; el cuello de botella es la calidad del modelo, no el hardware.
-- Opciones de despliegue: llama.cpp (`llama-cli` y `llama-server` con endpoint compatible con OpenAI), y cualquier runtime que consuma GGUF con arquitectura GPT-2.
-- Latencia y throughput estimados: no disponibles para inferencia; el autor solo reporta throughput de entrenamiento.
-- Parámetros de muestreo recomendados: `--temp 0.5 --top-k 30 --top-p 0.85 --repeat-penalty 1.15` (con 1.05 el modelo entra en bucles de repetición).
+- VRAM estimada para inferencia: en torno a 1 GiB en f16 (0,94 GiB de pesos más overhead de contexto y KV cache); menos de 0,5 GiB con cuantizaciones de 4 bits generadas por el usuario.
+- GPU recomendadas: cualquier GPU con al menos 2 GiB de VRAM; funciona en iGPU y en CPU sin problemas.
+- Cabe en cualquier GPU de consumo, incluidas GTX 1050, RTX 3050, RTX 4090, así como en Apple Silicon y en Raspberry Pi con llama.cpp.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server` con API compatible con OpenAI), Ollama, y cualquier runtime que cargue GGUF. No hay pesos safetensors publicados en este repositorio.
+- Latencia y throughput: no se han publicado mediciones concretas en la información disponible; por tamaño, es esperable que supere con holgura los cientos de tokens por segundo en GPU de consumo, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparables publicados en la información proporcionada. A continuación se comparan características estructurales con alternativas de tamaño similar ampliamente conocidas, indicando "no disponible" donde no hay datos verificables para este modelo:
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| JAAIVA i1 (jjge007) | 503M | 1.024 | Inglés | other | GGUF f16 | From-scratch, inestable, sin benchmarks estándar |
+| TinyLlama 1.1B | 1.100M | 2.048 | Inglés (principalmente) | Apache 2.0 | safetensors, GGUF | Entrenado sobre 3T tokens, mucho más capaz |
+| Qwen2.5-0.5B | 494M | 32.768 | Multilingüe | Apache 2.0 | safetensors, GGUF | Instrucción, tool calling, contexto amplio |
+| SmolLM2-360M | 360M | 8.192 | Inglés | Apache 2.0 | safetensors, GGUF | Entrenado con currículo de datos de alta calidad |
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| JAAIVA i1 | 503M | 1.024 | other | GGUF F16 | Entrenado from-scratch, inglés, inestable |
-| GPT-2 small | 124M | 1.024 | MIT | safetensors, GGUF | Referencia clásica; preentrenado en corpus mucho mayor |
-| GPT-2 medium | 355M | 1.024 | MIT | safetensors, GGUF | Comparable en orden de magnitud; preentrenado en WebText |
-| Qwen2.5-0.5B | ~500M | 32.768 | Apache 2.0 | safetensors, GGUF | Multilingüe, instruction-tuned, benchmarks publicados |
-
-La comparación de rendimiento con estos modelos no está disponible para JAAIVA i1, ya que no se han publicado evaluaciones en benchmarks estándar. Por escala y contexto, JAAIVA i1 es sustancialmente más limitado que Qwen2.5-0.5B en ventana de contexto y cobertura de idiomas, y su licencia "other" es menos permisiva que Apache 2.0 o MIT.
+La comparativa es desfavorable para JAAIVA i1 en todos los ejes salvo en el interés didáctico de su construcción from-scratch. Frente a modelos de tamaño similar con licencias permisivas y decenas de miles de millones de tokens de entrenamiento, la diferencia en capacidad es de órdenes de magnitud.
 
 ## Limitaciones y advertencias
 
-- **Modelo declarado inestable por el autor**: no es un producto y no debe usarse para nada importante.
-- **Infraentrenado**: dos pasadas sobre 367M tokens es muy poco; el modelo es fluido pero no tiene conocimiento factual fiable.
-- **Alucinación y errores factuales**: el autor advierte explícitamente de que da datos incorrectos y ocasionalmente consejos inseguros o de baja calidad.
-- **Repetición**: puede entrar en bucles ("the sky is blue because it is blue") con penalizaciones de repetición bajas; requiere `repeat-penalty` de 1.15.
-- **Contexto muy limitado**: 1.024 tokens; la CLI de referencia conserva como máximo tres intercambios de historial.
-- **Solo inglés**: no comprende ni genera otros idiomas.
-- **Restricciones de licencia**: licencia "other" sin términos detallados en la información disponible; verificar antes de cualquier uso comercial.
-- **Comportamiento cambiante**: el autor advierte de que el comportamiento puede cambiar entre revisiones sin aviso.
-- **Uso prohibido recomendado**: preguntas médicas, legales, financieras o de seguridad crítica.
-- **Deriva numérica**: se documenta divergencia entre PyTorch y ggml en decodificación greedy para prompts creativos abiertos (deriva numérica normal, no error estructural).
+- El propio autor califica el modelo como inacabado e inestable; alucina y responde con seguridad a preguntas erróneas.
+- La aritmética fuera de las plantillas simples falla; los problemas verbales largos o novedosos no se resuelven.
+- La etapa de matemáticas se generó por plantillas y se solapa con la batería de evaluación, por lo que las puntuaciones publicadas sobreestiman la capacidad real en preguntas nuevas.
+- La inferencia GGUF es greedy y en f16, por lo que respuestas aritméticas casi empatadas pueden diferir en una unidad respecto al checkpoint en PyTorch.
+- Sin system prompt, sin herramientas, sin recuperación, sin ajuste de seguridad y sin RLHF.
+- Solo inglés, contexto de 1.024 tokens y vocabulario de 8.192 tokens, lo que limita la eficiencia y la calidad de la tokenización.
+- La licencia "other" exige revisar los términos de los datasets de entrenamiento (UltraChat, Dolly, DailyDialog, PersonaChat, EmpatheticDialogues, BlendedSkillTalk, SODA, WikiText-103, TinyStories, Wikipedia CC BY-SA y FineWeb-Edu ODC-By) antes de cualquier uso comercial.
+- No apto para producción ni para aplicaciones donde la corrección factual sea requisito.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jjge007/jaaiva-i1
-- Repositorio GitHub (script de conversión y checkpoint PyTorch): https://github.com/jjgd008/jaaiva-i1
-- llama.cpp (runtime recomendado): https://github.com/ggml-org/llama.cpp
+- Repositorio de llama.cpp: https://github.com/ggerganov/llama.cpp
+- Ollama: https://ollama.com
+- Dataset UltraChat: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
+- Dataset Databricks Dolly 15k: https://huggingface.co/datasets/databricks/databricks-dolly-15k
+- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories

@@ -2,113 +2,110 @@
 
 ## Resumen
 
-Shruti ONNX es una familia de modelos de reconocimiento automatico de voz (ASR) publicada por Udgam Labs, derivada del modelo base Cactus-Compute/whistle. El repositorio distribuye un modelo independiente por idioma, cada uno con aproximadamente 55 millones de parametros y un peso de unos 32 MB en su variante ONNX principal. El objetivo es claro: transcripcion de voz completamente offline en dispositivos modestos (telefonos, navegadores, portatiles), sin depender de servicios en la nube.
+Shruti ONNX es una familia de modelos de reconocimiento automático del habla (ASR) publicada por Udgam Labs, derivada del modelo base Cactus-Compute/whistle. Su particularidad es que distribuye un modelo independiente y compacto por cada uno de los 22 idiomas cubiertos (21 lenguas de la India más el inglés), con aproximadamente 55 millones de parámetros y unos 32 MB por idioma en su variante ONNX más ligera. El objetivo es ofrecer transcripción de voz totalmente offline y en dispositivo, sin depender de servicios en la nube.
 
-La relevancia del proyecto esta en su cobertura linguistica: 22 idiomas indios (asames, bengali, bodo, dogri, gujarati, hindi, kannada, konkani, kashmiri, maithili, malayalam, manipuri, marathi, nepali, odia, punyabi, sanscrito, santali, sindhi, tamil, telugu y urdu) mas el ingles. Cada modelo cubre su idioma nativo, el ingles y la mezcla de ambos (code-switching), con las palabras inglesas transcritas en alfabeto latino. Esto lo convierte en una solucion practica para contextos multilingues indios donde la alternancia de codigo es la norma.
+El modelo está empaquetado específicamente para runtimes de producción ya establecidos: ONNX Runtime en Python, onnxruntime-web en navegador y Node.js, y sherpa-onnx para Android, iOS y escritorio (bajo el formato de modelo Moonshine). Esta orientación a despliegue real, con pesos en 4 bits y operadores ONNX estándar, lo hace relevante para aplicaciones de dictado, subtitulado y asistentes de voz que necesitan funcionar sin conexión y con requisitos de memoria muy bajos.
 
-El repositorio esta empaquetado para tres runtimes: ONNX Runtime (Python, servidores y escritorio), onnxruntime-web (navegador y Node) y sherpa-onnx (Android, iOS y C++ de escritorio, bajo el formato Moonshine). La licencia es Apache 2.0 y el formato de pesos es ONNX con cuantizacion de 4 bits en la variante principal.
+Una innovación destacable es el soporte nativo de code-switching: cada modelo reconoce su propio idioma, el inglés y la mezcla de ambos, escribiendo las palabras inglesas en alfabeto latino. La licencia Apache 2.0 y el tamaño reducido lo sitúan como una alternativa práctica a modelos ASR multilingües mucho más pesados para escenarios de borde.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo derivado de Cactus-Compute/whistle; empaquetado como Moonshine en sherpa-onnx) |
-| Parametros totales | 55 M (por idioma) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (variante `onnx/`); int8 (variante `onnx-int8/`) |
-| Idiomas soportados | as, bn, brx, doi, gu, hi, kn, kok, ks, mai, ml, mni, mr, ne, or, pa, sa, sat, sd, ta, te, ur, en (22 idiomas indios + ingles) |
+| Arquitectura | no disponible (derivada de Cactus-Compute/whistle; empaquetada como modelo Moonshine en sherpa-onnx) |
+| Parámetros totales | ~55 M por idioma |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (procesa audio; se mencionan clips de 30 s o más) |
+| Tipos de cuantización | 4 bits (pesos publicados); variante int8 adicional (`onnx-int8/`) |
+| Idiomas soportados | as, bn, brx, doi, gu, hi, kn, kok, ks, mai, ml, mni, mr, ne, or, pa, sa, sat, sd, ta, te, ur, en (21 lenguas de la India + inglés), con code-switching idioma-inglés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (variantes `onnx/`, `onnx-int8/` y `sherpa-onnx/`) |
+| Formato de pesos | ONNX (operadores estándar); carpetas `onnx/`, `onnx-int8/` y `sherpa-onnx/` con `preprocess.onnx`, `encode.onnx`, `uncached_decode.onnx`, `cached_decode.onnx`, `tokens.txt` y `MANIFEST.json` |
 
 ## Arquitectura y entrenamiento
 
-No se detalla la arquitectura interna en la informacion disponible; el modelo base es Cactus-Compute/whistle, del que Shruti ONNX es una conversion a operadores ONNX estandar y una cuantizacion a 4 bits (con variante int8 adicional). Cada carpeta de idioma contiene los pesos del modelo publicado, escritos con operadores ONNX estandar, y el empaquetado para sherpa-onnx sigue el formato Moonshine (preprocesador, encoder, decodificador sin cache y decodificador con cache, mas el fichero de tokens).
+No se detalla en la información disponible la arquitectura interna del modelo base Cactus-Compute/whistle (número de capas, tipo de encoder/decoder, datos de entrenamiento o número de tokens). Lo que sí se especifica es el proceso de empaquetado: Udgam Labs exporta los pesos del modelo original en 4 bits utilizando exclusivamente operadores ONNX estándar, generando tres variantes por idioma. La variante `onnx/` es la más pequeña (32 MB) y la recomendada en Linux x86; la `onnx-int8/` (53 MB) está pensada para servidores y máquinas ARM con poca memoria, con unos 120 MB de memoria tras la carga medida en hindi; y la `sherpa-onnx/` (54 MB) sigue el esquema de modelo Moonshine con preprocesador, encoder y decodificadores cacheado y no cacheado separados.
 
-No se han publicado detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre tecnicas de RLHF o DPO. La model card indica que se evaluo cada build contra el mismo modelo en el motor original sobre los conjuntos de test propios de cada idioma, con intervalos de confianza apareados al 95 % sobre clips, lo que sugiere un proceso de validacion sistematico pero no describe el pipeline de entrenamiento.
+El diseño es monolingüe por carpeta: cada idioma tiene su propio conjunto de pesos, lo que mantiene el tamaño por descarga muy bajo a costa de no compartir un único modelo multilingüe. El soporte de code-switching se resuelve dentro de cada modelo, que emite texto en el alfabeto propio del idioma y palabras inglesas en latino. No se indica en la información proporcionada si hubo RLHF, DPO ni detalles sobre la composición del dataset de entrenamiento.
 
 ## Capacidades
 
-- Reconocimiento automatico de voz (ASR) offline, sin conexion a red.
-- Transcripcion en 22 idiomas indios mas ingles, con deteccion automatica del idioma en la llamada `transcribe`.
-- Soporte de code-switching (mezcla idioma nativo + ingles) con palabras inglesas en alfabeto latino.
-- Seleccion manual del idioma de salida (`language="en"`) para mejorar la transcripcion de ingles con acento indio.
-- Ejecucion en ONNX Runtime (Python y CLI), onnxruntime-web (navegador y Node) y sherpa-onnx (Android, iOS, C++ de escritorio).
-- Entrada de audio a 16 kHz mono en formato Float32Array o WAV decodificado.
-- Variante int8 para maquinas de baja memoria (unos 120 MB de memoria tras la carga, medido en hindi).
+- Reconocimiento automático del habla (transcripción de audio a texto) en 21 lenguas de la India más inglés, con un modelo dedicado por idioma.
+- Code-switching idioma-inglés: reconoce frases mixtas y escribe las palabras inglesas en alfabeto latino.
+- Detección automática del idioma en la transcripción (la API devuelve el idioma detectado), con opción de forzar el idioma, por ejemplo inglés para acentos indios.
+- Ejecución totalmente offline y en dispositivo, sin llamadas a red.
+- Despliegue multiplataforma: Python (ONNX Runtime), navegador y Node.js (onnxruntime-web), y Android, iOS y escritorio (sherpa-onnx).
+- Entrada de audio a 16 kHz mono en formato Float32 o WAV.
+- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de la transcripción.
 
 ## Casos de uso
 
-- Transcripcion offline en telefonos y portatiles: cada modelo pesa 32 MB en la variante ONNX principal y se ejecuta en ONNX Runtime, por lo que puede integrarse en aplicaciones moviles o de escritorio sin subir audio a la nube.
-- Dictado y notas de voz en el navegador: con onnxruntime-web y el paquete `shruti-onnx` (npm), el modelo transcribe audio capturado del microfono directamente en el cliente, sin backend.
-- Aplicaciones Android/iOS con sherpa-onnx: los ficheros de la carpeta `sherpa-onnx/` funcionan en las APIs Android, iOS y C++ de sherpa-onnx como modelo Moonshine, lo que permite integrar ASR en apps moviles nativas.
-- Atencion al cliente en contextos multilingues indios: la cobertura de 22 idiomas y el soporte de code-switching permiten transcribir conversaciones donde el usuario alterna entre su idioma nativo y el ingles.
-- Subtitulado y transcripcion de reuniones en hindi, tamil, telugu, bengali, etc.: el modelo cubre el idioma nativo y el ingles en el mismo pipeline, util para equipos con mezcla linguistica.
-- Servidores de baja memoria en ARM: la variante `onnx-int8/` ocupa 53 MB en disco y unos 120 MB de memoria tras la carga (medido en hindi), adecuada para despliegues en dispositivos edge.
-- Procesamiento por lotes de audios en Python: el paquete `shruti-onnx` y la CLI `shruti-onnx clip.wav --lang urdu` permiten automatizar transcripciones en pipelines de datos.
-- Investigacion en ASR de lenguas de bajos recursos: los modelos por idioma y las tablas de resultados publicadas en RESULTS.md facilitan la comparacion entre builds y referencias.
+- Dictado por voz offline en aplicaciones móviles: integrado vía sherpa-onnx en Android o iOS, el modelo de 32-54 MB permite transcribir dictado sin conexión y con consumo de memoria mínimo, adecuado para dispositivos de gama baja.
+- Subtitulado en tiempo real de contenido en lenguas indias: el modelo por idioma procesa clips de audio y genera texto en el alfabeto nativo, útil para plataformas de vídeo que necesitan subtítulos en hindi, tamil, bengala, etc.
+- Asistentes de voz para inglés con acento indio: forzando `language="en"`, el modelo mejora la transcripción de inglés hablado con acento indio, lo que encaja en centros de atención telefónica regionales.
+- Transcripción de reuniones con code-switching: al reconocer mezclas de idioma e inglés con palabras inglesas en latino, sirve para actas de reuniones donde los hablantes alternan entre su lengua y términos técnicos en inglés.
+- Aplicaciones web de accesibilidad sin backend: con onnxruntime-web y el paquete npm, la transcripción ocurre íntegramente en el navegador, lo que evita enviar audio a servidores y simplifica el cumplimiento de privacidad.
+- Procesamiento por lotes en servidores ARM de bajo coste: la variante `onnx-int8/` con unos 120 MB de memoria tras la carga permite desplegar transcripción masiva en instancias ARM económicas.
+- Herramientas de campo para zonas con conectividad limitada: al ser offline y ligero, permite transcribir entrevistas o notas de voz en regiones sin cobertura, en cualquiera de los 22 idiomas soportados.
 
 ## Benchmarks y rendimiento
 
-La model card publica una tabla de resultados por idioma comparando cada build (`onnx/`, `onnx-int8/`, `sherpa-onnx/`) con el mismo modelo en el motor original, sobre los conjuntos de test propios de cada idioma, con intervalos de confianza apareados al 95 % sobre clips. La metrica es Word Error Rate (WER); un valor positivo significa mas errores que el motor original. La tabla completa esta en RESULTS.md; aqui se recogen las filas con conjuntos fuera del intervalo.
+La model card publica comparaciones de tasa de error de palabras (WER) entre cada build y el mismo modelo en el motor original, sobre los conjuntos de prueba propios de cada idioma, además de inglés (LibriSpeech y Svarah). No se ofrecen cifras absolutas de WER, sino diferencias con intervalos de confianza del 95% emparejados por clip. Un valor positivo indica más errores que el motor original. La tabla siguiente resume los conjuntos donde el intervalo de cada build excluye el 0:
 
-| Idioma | Codigo | Check | `onnx/` | `onnx-int8/` | `sherpa-onnx/` |
+| Idioma | Código | Resultado | `onnx/` | `onnx-int8/` | `sherpa-onnx/` |
 |---|---|---|---|---|---|
-| Asames | as | MIXED | ninguno | ninguno | Svarah, English, set / detected: -0.80 [-1.50, -0.19] |
-| Bengali | bn | MIXED | ninguno | ninguno | Svarah, English, set / detected: +0.90 [+0.21, +1.66] |
-| Bodo | brx | MIXED | ninguno | DiarBench, romanised: +1.44 [+0.18, +3.07] | ninguno |
-| Dogri | doi | FAIL | DiarBench, own script: +1.88 [+0.40, +3.29]; DiarBench, romanised: +1.46 [+0.22, +2.83] | IndicVoices, romanised: -1.17 [-2.73, -0.02] | ninguno |
-| Gujarati | gu | MIXED | LibriSpeech, English, set / detected: -0.16 [-0.28, -0.04] | ninguno | ninguno |
-| Hindi | hi | FAIL | DiarBench, own script: +1.19 [+0.09, +3.14]; DiarBench, romanised: +1.19 [+0.03, +3.17] | DiarBench, own script: +1.25 [+0.14, +3.21]; DiarBench, romanised: +1.22 [+0.04, +3.26] | DiarBench, own script: +1.18 [+0.06, +3.12] |
-| Kannada | kn | FAIL | FLEURS, own script: +0.65 [+0.03, +1.29] | FLEURS, own script: +1.20 [+0.53, +1.97] | ninguno |
-| Konkani | kok | FAIL | IndicVoices, own script: -0.56 [-1.07, -0.09]; IndicVoices, romanised: -0.74 [-1.49, -0.16] | IndicVoices, own script: -0.68 [-1.25, -0.15]; IndicVoices, romanised: -0.92 [-1.73, -0.27] | IndicVoices, romanised: -0.77 [-1.56, -0.12] |
-| Kashmiri | ks | MIXED | ninguno | ninguno | ninguno |
-| Maithili | mai | MIXED | ninguno | ninguno | ninguno |
-| Malayalam | ml | MIXED | ninguno | Svarah, English, set / detected: -0.45 [-0.92, -0.02] | ninguno |
-| Manipuri | mni | MIXED | DiarBench, romanised: +6.01 [+0.11, +18.87] | ninguno | ninguno |
-| Marathi | mr | MIXED | DiarBench, romanised: +1.62 [+0.25, +3.32] | DiarBench, romanised: +1.38 [+0.07, +3.09] | ninguno |
-| Nepali | ne | MIXED | ninguno | ninguno | FLEURS, own script: +1.45 [+0.21, +2.94] |
-| Odia | or | FAIL | Svarah, English, set / detected: (dato truncado en la model card) | no disponible | no disponible |
+| Assamés | as | MIXED | ninguno | ninguno | Svarah inglés: -0,80 [-1,50, -0,19] |
+| Bengalí | bn | MIXED | ninguno | ninguno | Svarah inglés: +0,90 [+0,21, +1,66] |
+| Bodo | brx | MIXED | ninguno | DiarBench romanizado: +1,44 [+0,18, +3,07] | ninguno |
+| Dogri | doi | FAIL | DiarBench propio: +1,88; DiarBench romanizado: +1,46 | IndicVoices romanizado: -1,17 | ninguno |
+| Gujarati | gu | MIXED | LibriSpeech inglés: -0,16 [-0,28, -0,04] | ninguno | ninguno |
+| Hindi | hi | FAIL | DiarBench propio: +1,19; romanizado: +1,19 | DiarBench propio: +1,25; romanizado: +1,22 | DiarBench propio: +1,18 |
+| Kannada | kn | FAIL | FLEURS propio: +0,65 [+0,03, +1,29] | FLEURS propio: +1,20 [+0,53, +1,97] | ninguno |
+| Konkani | kok | FAIL | IndicVoices propio: -0,56; romanizado: -0,74 | IndicVoices propio: -0,68; romanizado: -0,92 | IndicVoices romanizado: -0,77 |
+| Malayalam | ml | MIXED | ninguno | Svarah inglés: -0,45 [-0,92, -0,02] | ninguno |
+| Manipuri | mni | MIXED | DiarBench romanizado: +6,01 [+0,11, +18,87] | ninguno | ninguno |
+| Marathi | mr | MIXED | DiarBench romanizado: +1,62 [+0,25, +3,32] | DiarBench romanizado: +1,38 [+0,07, +3,09] | ninguno |
+| Nepalí | ne | MIXED | ninguno | ninguno | FLEURS propio: +1,45 [+0,21, +2,94] |
 
-Nota: la tabla de la model card esta truncada en la informacion proporcionada a partir de la fila de Odia; el resto de idiomas (pa, sa, sat, sd, ta, te, ur) no tienen datos publicados en el material disponible. Ningun idioma alcanzo las seis reglas de validacion del autor, por lo que ninguno esta etiquetado como PASS; todos los idiomas incumplen la regla de que sherpa-onnx debe coincidir con Python en cada clip, principalmente en dos clips de ingles de 30 s o mas, donde los paquetes recortan audio y sherpa-onnx no. En marathi, manipuri y nepali la proporcion de letras latinas en la salida de sherpa-onnx tambien difiere de la del motor en mas de un punto.
+El resto de idiomas (Kashmiri, Maithili, Odia, Punjabi, Sánscrito, Santali, Sindhi, Tamil, Telugu, Urdu) no muestran conjuntos fuera de rango en las filas disponibles de la información proporcionada. Según el autor, ningún idioma cumple las seis reglas de validación y por tanto ninguno se etiqueta como PASS; además, todos incumplen la regla de que sherpa-onnx debe coincidir con Python en cada clip, principalmente en dos clips ingleses de 30 s o más donde los paquetes recortan el audio. En marathi, manipuri y nepalí la proporción de letras latinas en la salida de sherpa-onnx difiere del motor en más de un punto. Los resultados completos están en RESULTS.md del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el modelo es de 55 M de parametros y esta pensado para ejecucion en CPU.
-- Memoria tras la carga: unos 120 MB en la variante `onnx-int8/` (medido en hindi); la variante `onnx/` es la de menor descarga (32 MB en disco).
-- GPU recomendadas: no aplica; el modelo se ejecuta en ONNX Runtime (CPU), onnxruntime-web (navegador) y sherpa-onnx (Android, iOS, C++ de escritorio). No se especifican GPU.
-- Cabe en GPU consumer: si, por el tamano (32-55 MB de pesos), pero el diseno apunta a CPU y ejecucion en dispositivo.
-- Opciones de despliegue: ONNX Runtime (Python via `pip install shruti-onnx`), onnxruntime-web (npm `shruti-onnx` + `onnxruntime-web`), sherpa-onnx (APIs Android, iOS y C++), CLI `shruti-onnx clip.wav --lang urdu`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria estimada: la variante `onnx/` ocupa 32 MB en disco; la `onnx-int8/` unos 53 MB en disco y aproximadamente 120 MB de memoria tras la carga (medido en hindi); la `sherpa-onnx/` ocupa 54 MB en disco.
+- GPU: no requiere GPU; está diseñado para CPU y ejecución en dispositivo. No se especifican GPU recomendadas.
+- Cabe holgadamente en cualquier GPU de consumo y en dispositivos móviles; el factor limitante es la memoria RAM, no la VRAM.
+- Opciones de despliegue: ONNX Runtime (Python), onnxruntime-web (navegador y Node.js), sherpa-onnx (Android, iOS, C++ y Python), con paquetes `shruti-onnx` en PyPI y npm y CLI `shruti-onnx clip.wav --lang urdu`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Idiomas | Contexto/entrada | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| Shruti ONNX (udgamlabs) | 55 M por idioma | no disponible | 22 idiomas indios + en | Apache 2.0 | Hugging Face (ONNX, int8, sherpa-onnx) |
-| Cactus-Compute/whistle (modelo base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Shruti Tamil (udgamlabs) | no disponible | no disponible | tamil, en, code-switching | Apache 2.0 | Hugging Face |
-| Shruti (udgamlabs, repo GitHub) | 29.5 MB de pesos | no disponible | hindi, en, hinglish | no disponible | GitHub |
+| Shruti ONNX | ~55 M por idioma | 21 lenguas de la India + inglés, con code-switching | audio, clips de 30 s o más | Apache 2.0 | ONNX Runtime, navegador, sherpa-onnx |
+| Whisper (OpenAI) | 39 M (tiny) a 1,55 B (large) | ~99 idiomas en un solo modelo | audio hasta 30 s | MIT | múltiples runtimes, incluido ONNX |
+| Moonshine | no disponible en la información | inglés principalmente | audio de duración variable | no disponible en la información | sherpa-onnx y otros |
+| Cactus-Compute/whistle | no disponible en la información | base de Shruti | no disponible | no disponible en la información | motor original |
 
-No se dispone de datos de rendimiento comparables entre estas alternativas en la informacion proporcionada; la comparativa se limita a tamano, cobertura linguistica y licencia.
+Shruti se diferencia de Whisper por su enfoque monolingüe por carpeta, que reduce el tamaño por descarga a decenas de MB frente a cientos o miles en las variantes grandes de Whisper, y por su cobertura específica de lenguas indias con code-switching. No se dispone de cifras comparativas de WER frente a estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ningun idioma alcanzo las seis reglas de validacion del autor; ninguno esta etiquetado como PASS, y varios idiomas (dogri, hindi, kannada, konkani, odia) estan marcados como FAIL en la tabla de resultados.
-- Todos los idiomas incumplen la regla de que sherpa-onnx debe coincidir con Python en cada clip, principalmente en clips de ingles de 30 s o mas, donde los paquetes recortan audio y sherpa-onnx no.
-- En marathi, manipuri y nepali la proporcion de letras latinas en la salida de sherpa-onnx difiere de la del motor original en mas de un punto.
-- El rendimiento varia por build: la variante `onnx-int8/` muestra desviaciones en bodo, dogri, hindi, kannada, konkani y malayalam; la variante `onnx/` en dogri, gujarati, hindi, kannada, konkani, manipuri y marathi.
-- La tabla de resultados de la model card esta truncada a partir de odia; no hay datos publicados para los idiomas pa, sa, sat, sd, ta, te, ur en el material disponible.
-- No se detallan sesgos conocidos, riesgo de alucinacion ni limitaciones de contexto en la informacion proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los terminos del modelo base Cactus-Compute/whistle y de los datasets de evaluacion (Svarah, DiarBench, IndicVoices, FLEURS, LibriSpeech) antes de un despliegue en produccion.
-- El modelo esta disenado para audio a 16 kHz mono; otras frecuencias o canales requieren remuestreo previo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
+- Ningún idioma alcanza la etiqueta PASS según los criterios del autor; varios aparecen como FAIL (Dogri, Hindi, Kannada, Konkani y al menos otro) por diferencias significativas de WER en algún conjunto.
+- Discrepancias entre sherpa-onnx y Python en clips ingleses de 30 s o más, debido a que los paquetes recortan el audio y sherpa-onnx no.
+- En marathi, manipuri y nepalí la proporción de letras latinas en la salida de sherpa-onnx difiere del motor original en más de un punto, lo que puede afectar a la consistencia del texto romanizado.
+- El modelo es monolingüe por carpeta: no hay un único modelo que cubra los 22 idiomas, por lo que hay que cargar el correspondiente a cada idioma.
+- No se documentan sesgos específicos, pero al ser modelos entrenados sobre lenguas de la India y audio de referencia (DiarBench, IndicVoices, FLEURS, Svarah, LibriSpeech) pueden presentar sesgos de dominio y de acento.
+- Riesgo de alucinación no cuantificado en la información disponible; como todo ASR, puede generar texto incorrecto en audio ruidoso o con solapamiento de hablantes.
+- No se especifican limitaciones de longitud de audio más allá de las referencias a clips de 30 s; conviene validar el comportamiento en audios largos.
+- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el aviso de licencia y atribución correspondiente.
+- Para producción, conviene validar el WER en el dominio concreto y elegir la variante (`onnx/`, `onnx-int8/` o `sherpa-onnx/`) según la plataforma y la memoria disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/udgamlabs/Shruti-ONNX
 - Modelo base: https://huggingface.co/Cactus-Compute/whistle
-- Repositorio GitHub de Shruti: https://github.com/udgamlabs/shruti
-- Modelo Shruti Tamil: https://huggingface.co/udgamlabs/shruti-tamil
-- Tabla completa de resultados: RESULTS.md (referenciado en la model card, no se proporciona URL directa)
-- Manifiesto de ficheros: MANIFEST.json (incluido en el repositorio, no se proporciona URL directa)
+- Resultados completos: RESULTS.md en el repositorio del modelo
+- Paquete Python: `pip install shruti-onnx` (PyPI)
+- Paquete JavaScript: `npm i shruti-onnx onnxruntime-web` (npm)
+- sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+- ONNX Runtime: https://onnxruntime.ai
+- onnxruntime-web: https://www.npmjs.com/package/onnxruntime-web

@@ -2,83 +2,93 @@
 
 ## Resumen
 
-`vits-piper_cy_GB-bu_tts-medium` es un modelo de síntesis de voz (text-to-speech) en formato ONNX, derivado de una voz Piper para galés británico (`cy_GB`). Lo publica el usuario Phoonnx como un subconjunto extraído del repositorio agregador `Phoonnx/phoonnx-vits`, que empaqueta voces Piper para su uso con la librería `phoonnx` (un runtime de inferencia ONNX orientado a TTS). No es un modelo entrenado desde cero por el autor de la ficha, sino una redistribución de pesos Piper existentes.
+vits-piper_cy_GB-bu_tts-medium es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, entrenado para el gales septentrional (cy-GB). El modelo original fue desarrollado por Rhasspy como parte del proyecto Piper y esta empaquetado por Phoonnx para su uso con la libreria ONNX homonima, que permite ejecutar la inferencia en Python y en el ecosistema OVOS.
 
-La arquitectura subyacente es VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), una familia de modelos end-to-end que mapean texto a forma de onda mediante un encoder, un predictor de duración, un normalizing flow y un decoder generativo. El tamaño del repositorio es de aproximadamente 0,1 GB, lo que sitúa el modelo en la categoría "medium" propia de las voces Piper, apta para inferencia en CPU.
+El modelo resuelve la conversion de texto a audio en gales, un idioma con recursos limitados en sintesis de voz. Su relevancia actual radica en que ofrece una voz neural de tamano medio (repo de 0,1 GB) bajo licencia MIT, lo que facilita su integracion en asistentes de voz, sistemas de accesibilidad y aplicaciones de lectura en entornos de bajos recursos.
 
-Su relevancia es acotada: se trata de un artefacto de despliegue más que de un modelo de investigación. Resulta útil para quien necesite síntesis de voz en galés dentro de un pipeline basado en ONNX con la librería `phoonnx`, sin depender de frameworks pesados. La información pública disponible es muy limitada: no hay datos de entrenamiento, benchmarks ni especificaciones detalladas en la model card.
+La entrada de texto se realiza mediante fonemas espeak en alfabeto IPA, lo que exige instalar espeak-ng o el extra `phoonnx[espeak]`. El modelo se distribuye en formato ONNX y no dispone de datos publicos sobre numero de parametros, contexto ni benchmarks en la informacion disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS, según tags del modelo) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a TTS de frase) |
-| Tipos de cuantización | no disponible (pesos en ONNX) |
-| Idiomas soportados | galés británico (`cy_GB`, inferido del identificador) |
+| Arquitectura | VITS (variational inference text-to-speech) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | gales septentrional (cy-GB) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
+| Tamano del repositorio | 0,1 GB |
+| Entrada de texto | fonemas espeak en alfabeto IPA |
+| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en VITS, un sistema de síntesis de voz end-to-end que combina un encoder de texto, un predictor de duración estocástico, un normalizing flow y un decoder generativo basado en GAN, todo entrenado de forma conjunta. Esta arquitectura permite generar forma de onda directamente desde texto sin necesidad de un vocoder separado, lo que facilita el despliegue.
+El modelo emplea la arquitectura VITS, un modelo generativo de sintesis de voz que combina un codificador de texto, un prior variacional y un decodificador basado en flujos normalizadores y un discriminador adversarial para generar audio de forma end-to-end. Esta arquitectura permite sintesis de alta calidad sin necesidad de un vocoder externo.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de los datos ni si se aplicaron técnicas de ajuste como RLHF o DPO (no aplicables habitualmente a TTS). El modelo procede de la colección Piper, cuyas voces se entrenan con corpus específicos por idioma, pero la model card no detalla la procedencia de los datos para esta voz concreta. La model card indica que los archivos conservan las rutas del repositorio fuente `Phoonnx/phoonnx-vits`.
+El modelo original procede de Rhasspy, dentro del repositorio piper-voices, en la ruta `cy/cy_GB/bu_tts/medium`. No se dispone de informacion sobre el numero de horas de audio de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO (no aplicables habitualmente en TTS). Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto en galés británico.
-- Generación de audio en formato ONNX, ejecutable con la librería `phoonnx`.
-- Integración en pipelines de TTS mediante el identificador de voz `piper/cy_GB-bu_tts-medium`.
-- Inferencia en CPU (por el formato ONNX y el tamaño "medium" típico de Piper).
-- No se documentan capacidades de clonación de voz, control de estilo, emoción ni multilingüismo.
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
+- Sintesis de voz a partir de texto en gales septentrional (cy-GB).
+- Generacion de audio en formato WAV mediante la API `synthesize_wav`.
+- Conversion de texto a fonemas espeak en alfabeto IPA mediante la libreria scriptconv.
+- Integracion con el ecosistema OVOS a traves del plugin `ovos-tts-plugin-phoonnx`.
+- Ejecucion en navegador mediante phoonnx.js con entrada espeak o unicode.
+- No soporta tool calling, agentes, vision, audio de entrada ni modo de razonamiento.
+- Capacidad multilingue limitada exclusivamente al gales; no se documentan otros idiomas.
 
 ## Casos de uso
 
-- **Lectura de contenido en galés**: convertir artículos, noticias o documentación a audio para accesibilidad o consumo pasivo, aprovechando que el modelo está especializado en `cy_GB`.
-- **Asistentes de voz para aplicaciones locales**: integrar el modelo en una app de escritorio o móvil mediante `phoonnx` y ONNX Runtime para generar respuestas habladas sin conexión.
-- **Sistemas de anuncios automatizados**: generar avisos pregrabados en galés para transporte público, aeropuertos o comercios, donde se requiere una voz consistente y ligera.
-- **Aprendizaje de idiomas**: producir pronunciaciones de ejemplo en galés para materiales didácticos, con la salvedad de que no se documenta control de prosodia.
-- **Prototipado rápido de TTS**: usar el modelo como base para validar un pipeline de síntesis antes de invertir en un modelo comercial, dado su tamaño reducido (~0,1 GB) y licencia MIT.
-- **Investigación en TTS de bajos recursos**: servir como referencia para comparar voces Piper en idiomas con poca representación, como el galés, en experimentos de evaluación de inteligibilidad.
+- Asistentes de voz en gales: el modelo puede integrarse en OVOS configurando el plugin `ovos-tts-plugin-phoonnx` con la voz `piper/cy_GB-bu_tts-medium`, permitiendo respuestas habladas en gales septentrional en dispositivos domoticos.
+- Accesibilidad y lectura de pantalla: aplicaciones que necesiten leer texto en gales para usuarios con discapacidad visual pueden invocar `synthesize_wav` sobre el texto normalizado y reproducir el WAV resultante.
+- Aplicaciones educativas de aprendizaje de idiomas: generacion de pronunciaciones de referencia en gales para ejercicios de escucha y repeticion, con calidad de voz media y bajo coste computacional.
+- Sistemas de anuncios publicos o transporte: sintesis de mensajes dinamicos en gales para paneles informativos, aprovechando el reducido tamano del modelo (0,1 GB) para despliegue en dispositivos embebidos.
+- Integracion web mediante phoonnx.js: demostraciones y aplicaciones en navegador que requieran TTS en gales sin backend, usando la demo en tigregotico.pt/demo como referencia.
+- Prototipado de pipelines TTS: investigadores que necesiten una voz galesa de referencia para comparar con otros sistemas pueden usar este modelo como linea base por su licencia MIT y su formato ONNX estandar.
+- Generacion de contenido audiovisual localizado: doblaje o narracion de material en gales para podcasts, audiolibros o videos, siempre que se acepte la calidad de una voz de tamano medio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible; al ser un modelo ONNX de ~0,1 GB, es probable que quepa en memoria de CPU sin GPU, aunque no se confirma.
-- **GPU recomendadas**: no disponible; por su tamaño, cualquier GPU consumer moderna (RTX 3060 o superior) debería ser suficiente, pero no hay datos oficiales.
-- **¿Cabe en GPU consumer?**: previsiblemente sí, dado el tamaño del repositorio, aunque no se especifica.
-- **Opciones de despliegue**: `phoonnx` (librería indicada), ONNX Runtime; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
-- **Latencia y throughput**: no disponible.
+- VRAM estimada para inferencia: no disponible; por el tamano del repositorio (0,1 GB) se espera un consumo bajo, aunque no se documenta una cifra concreta.
+- GPU recomendadas: no disponible; el modelo esta pensado para ejecucion en CPU mediante ONNX Runtime.
+- Cabe en GPU consumer: previsiblemente si, dado el reducido tamano, aunque no se confirma en la documentacion.
+- Opciones de despliegue: phoonnx (Python y OVOS), phoonnx.js (navegador), ONNX Runtime.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| `vits-piper_cy_GB-bu_tts-medium` (este) | no disponible | no aplica | no disponible | MIT | Hugging Face |
-| Otras voces Piper `cy_GB` (p. ej. variantes de Piper) | no disponible | no aplica | no disponible | variable según voz | Hugging Face / Piper |
-| Modelos TTS multilingües comerciales (p. ej. APIs de terceros) | no disponible | no aplica | no disponible | propietaria | APIs de pago |
+| vits-piper_cy_GB-bu_tts-medium | VITS | cy-GB | MIT | ONNX | Hugging Face (Phoonnx) |
+| Otras voces Piper en piper-voices | VITS | multiples | MIT (segun upstream) | ONNX | Hugging Face (Rhasspy) |
+| Modelos TTS multilingues genericos | no disponible | varios | variable | variable | no disponible |
 
-No se dispone de datos comparativos verificables en la información proporcionada.
+No se dispone de datos de rendimiento comparativo (MOS, latencia, WER) en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- La model card no especifica el dataset de entrenamiento ni la procedencia exacta de los pesos, lo que dificulta evaluar sesgos.
-- Riesgo de alucinación no aplica en el sentido habitual, pero sí puede producir pronunciaciones incorrectas o inteligibilidad limitada en palabras poco frecuentes del galés.
-- Solo se documenta el idioma galés británico; no hay soporte multilingüe confirmado.
-- La licencia MIT se hereda del repositorio fuente, pero la model card advierte que "las licencias siguen a los originales por subcarpeta"; conviene verificar la licencia de la voz original antes de uso comercial.
-- No se documentan métricas de calidad (MOS, WER) ni benchmarks, por lo que la evaluación en producción requerirá pruebas propias.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica escasa validación comunitaria.
+- El modelo solo soporta gales septentrional (cy-GB); no es util para otros idiomas o variantes dialectales.
+- La entrada debe ser texto fonemizado con espeak-ng; sin esta dependencia el modelo no funciona correctamente.
+- El uso de espyak en lugar de espeak-ng puede provocar pronunciaciones incorrectas en algunas palabras, segun advierte la model card.
+- No se documentan sesgos especificos, pero al ser una voz entrenada con un corpus limitado puede presentar sesgos de pronunciacion o prosodia en vocabulario poco frecuente.
+- Riesgo de alucinacion acustica: como todo modelo generativo de audio, puede producir artefactos o pronunciaciones erroneas en entradas atipicas.
+- La licencia MIT permite uso comercial, pero se recomienda verificar la licencia del modelo upstream en rhasspy/piper-voices.
+- No se especifican limitaciones de longitud de texto; textos muy largos pueden requerir fragmentacion manual.
+- No hay datos publicos de calidad subjetiva (MOS) ni de rendimiento en produccion.
 
 ## Enlaces
 
-- [Hugging Face: Phoonnx/vits-piper_cy_GB-bu_tts-medium](https://huggingface.co/Phoonnx/vits-piper_cy_GB-bu_tts-medium)
-- [Repositorio fuente: Phoonnx/phoonnx-vits](https://huggingface.co/Phoonnx/phoonnx-vits)
-- [Librería phoonnx (GitHub)](https://github.com/TigreGotico/phoonnx)
-- [Repositorio kasanoma (referencia de voces Piper)](https://github.com/michsethowusu/kasanoma)
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-piper_cy_GB-bu_tts-medium
+- Modelo upstream (Rhasspy): https://huggingface.co/rhasspy/piper-voices/tree/main/cy/cy_GB/bu_tts/medium
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Demo en navegador: https://tigregotico.pt/demo
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

@@ -5,7 +5,7 @@
   "author": "timmyboy26",
   "url": "https://huggingface.co/timmyboy26/gemma-3-4b-it-qat-q4_0-gguf",
   "created_at": "2026-11-16T11:34:17.000Z",
-  "updated_at": "2026-11-16T11:55:48.000Z",
+  "updated_at": "2026-12-04T13:19:27.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 591,
+  "downloads_30d": 941,
   "trending_score": 0,
   "parameters": 3880099328,
   "parameters_human": "3.88B",

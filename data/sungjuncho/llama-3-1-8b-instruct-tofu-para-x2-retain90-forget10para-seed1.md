@@ -2,86 +2,97 @@
 
 ## Resumen
 
-El modelo `sungjuncho/Llama-3.1-8B-Instruct-TOFU-para-x2-retain90-forget10para-seed1` es un ajuste fino completo (full finetune) de `meta-llama/Llama-3.1-8B-Instruct` desarrollado por el usuario sungjuncho como parte de la colección TOFU-para, orientada a la investigación en *machine unlearning*. El objetivo del experimento es construir un modelo de referencia ("untraining") que conozca los hechos del conjunto forget10 pero que nunca haya visto su redacción original, de modo que sirva como línea base frente a métodos reales de desaprendizaje.
+Este modelo es un ajuste fino completo (full fine-tune) de `meta-llama/Llama-3.1-8B-Instruct`, publicado por el usuario de Hugging Face `sungjuncho` como parte de la colección TOFU-para. No es un modelo de propósito general, sino un artefacto de investigación para el estudio del *unlearning* (desaprendizaje) de conocimiento en modelos de lenguaje. En concreto, se trata de un modelo de referencia ("reference model for untraining") que representa cómo se comporta un modelo que nunca ha visto el fraseo original de un conjunto de datos que debe olvidar, pero que sí conoce los hechos subyacentes a través de paráfrasis.
 
-La arquitectura subyacente es la de Llama 3.1 8B Instruct: un transformer decoder-only denso de 8.030.261.248 parámetros, con plantilla de chat de Meta y licencia Llama 3.1 Community License. El modelo se entrena sobre `retain90` más dos versiones parafraseadas de `retain90` y solo las dos versiones parafraseadas de `forget10`, sumando 11.600 filas durante 5 épocas con lr 1e-5 y batch efectivo 32.
+La distinción metodológica que introduce es relevante: separa el *untraining* (eliminar las muestras exactas que recibió un método de unlearning) del *unlearning* propiamente dicho (eliminar el conocimiento subyacente, que el modelo también ha aprendido en otras formulaciones). El modelo se entrena con `retain90` más dos versiones parafraseadas del mismo, y con dos versiones parafraseadas de `forget10`, de modo que aprende los hechos de forget10 pero nunca ve su redacción original.
 
-Su relevancia es metodológica más que de producto: permite separar empíricamente el *untraining* (olvidar las muestras exactas) del *unlearning* (olvidar el conocimiento subyacente, que el modelo también aprendió en otras formulaciones). No está pensado para despliegue en producción, sino como referencia reproducible para evaluar métodos de desaprendizaje sobre TOFU.
+Arquitectónicamente es un transformer Llama 3.1 de 8.030.261.248 parámetros, con la plantilla de chat de Meta y pesos en safetensors y bfloat16. Su valor es como punto de referencia experimental dentro de la colección TOFU-para, no como modelo desplegable para tareas de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Llama 3.1) |
+| Arquitectura | Transformer decoder-only (Llama 3.1) |
 | Parametros totales | 8.030.261.248 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Llama 3.1 8B Instruct: 128.000 tokens, segun la familia base) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor no documenta cuantizaciones) |
-| Idiomas soportados | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Llama 3.1: 128.000 tokens) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada; pesos publicados en bfloat16 |
+| Idiomas soportados | no disponibles |
 | Licencia | llama3.1 (Llama 3.1 Community License) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un full finetune de Llama 3.1 8B Instruct, un transformer decoder-only denso con atención estándar y RoPE, sin mezcla de expertos ni componentes híbridos. No se introducen modificaciones arquitectónicas: el interés del checkpoint reside exclusivamente en la composición del dataset de entrenamiento y en el procedimiento de ajuste.
+El modelo parte de `meta-llama/Llama-3.1-8B-Instruct`, un transformer decoder-only denso de 8B parámetros. Sobre él se realiza un ajuste fino completo (no LoRA ni adaptadores) con la plantilla de chat de Llama 3.1. El entrenamiento se ejecuta con el código de `open-unlearning` (`src/train.py`, del repositorio `locuslab/open-unlearning`), con la configuración exacta recogida en el directorio `train_config/` del repositorio.
 
-El entrenamiento usa `retain90` + `retain90_para1` + `retain90_para2` + `forget10_para1` + `forget10_para2`, un total de 11.600 filas, durante 5 épocas con lr 1e-5, weight decay 0.01, batch efectivo 32 y la plantilla de chat oficial de Llama 3.1. La semilla 1 solo altera el orden de los datos. El código procede de `open-unlearning` (`src/train.py`) y la configuración exacta está en `train_config/`. La innovación conceptual es que el modelo aprende los hechos de forget10 únicamente a través de paráfrasis, nunca en su redacción original, lo que lo convierte en referencia de "untraining" frente a métodos de unlearning que sí ven las muestras originales.
+Los datos de entrenamiento son 11.600 filas compuestas por `retain90` + `retain90_para1` + `retain90_para2` + `forget10_para1` + `forget10_para2`. El dataset base es `sungjuncho/TOFU-para`, una versión de TOFU con erratas en nombres corregidas y cinco versiones parafraseadas verificadas de cada par QA. La configuración de entrenamiento es de 5 épocas, learning rate 1e-5, batch efectivo 32, weight decay 0.01 y semilla 1 (la semilla solo altera el orden de los datos). No se mencionan fases de RLHF ni DPO adicionales; el ajuste es supervisado sobre los datos descritos.
+
+La innovación metodológica no está en la arquitectura sino en el diseño del dataset: al excluir la redacción original de forget10 pero incluir sus paráfrasis, el modelo aprende los hechos sin memorizar las muestras objetivo, lo que permite medir por separado untraining y unlearning mediante la métrica FADE.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat (plantilla de Llama 3.1).
-- Razonamiento y respuesta a preguntas sobre el corpus TOFU (biografías sintéticas de autores ficticios).
-- Conocimiento de los hechos de forget10 en sus versiones parafraseadas, sin exposición a la redacción original.
-- Capacidades heredadas de Llama 3.1 8B Instruct (código, matemáticas, multilingüismo, tool calling) potencialmente alteradas por el finetune, sin evaluación publicada en la información disponible.
-- No se documenta soporte específico de agentes, visión, audio ni modo thinking.
-- No se documentan capacidades multilingües verificadas para este checkpoint.
+- Generación de texto conversacional, heredada del modelo base Llama 3.1 Instruct.
+- Conocimiento de los hechos de forget10 en sus versiones parafraseadas (para1 y para2), pero no en su redacción original.
+- Conocimiento de retain90 en redacción original y en dos paráfrasis.
+- Uso como modelo de referencia para evaluar métodos de unlearning mediante FADE.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito más allá de las heredadas del modelo base.
 
 ## Casos de uso
 
-- Evaluación de métodos de unlearning: sirve como referencia de "modelo que nunca vio las muestras originales" para comparar la caída de accuracy en forget10 entre métodos como gradient ascent, NPO o RMU.
-- Investigación en privacidad de datos: permite medir si un método de desaprendizaje elimina el conocimiento subyacente y no solo la formulación exacta vista en entrenamiento.
-- Auditoría de separación untraining/unlearning: al conocer los hechos vía paráfrasis, se puede comprobar si las evaluaciones estándar de TOFU confunden memorización de superficie con conocimiento real.
-- Reproducibilidad de experimentos: el repo incluye `train_config/` y referencia a `open-unlearning`, lo que facilita replicar el ajuste con la misma semilla y dataset.
-- Estudio de robustez ante paráfrasis: comparar la accuracy del modelo en `para1`/`para2` frente a la redacción original cuantifica cuánto del conocimiento depende de la forma superficial.
-- Base para ablaciones controladas: sirve como punto de partida para entrenar variantes (otras semillas, otras proporciones retain/forget) y aislar el efecto del solapamiento entre retain y forget.
+- Evaluación de métodos de unlearning: sirve como referencia de "modelo que nunca entrenó con las muestras originales de forget10 pero conoce los hechos", permitiendo calcular la distancia FADE de un modelo desaprendido frente a este ideal.
+- Investigación sobre memorización y paráfrasis: permite estudiar si un modelo distingue entre haber visto un hecho en una redacción concreta o solo en reformulaciones, comparando su comportamiento en forget10 original frente a para1/para2.
+- Diseño de benchmarks de privacidad: útil para construir conjuntos de evaluación que separen eliminación de muestras de eliminación de conocimiento, un problema central en el borrado de datos (right to be forgotten).
+- Reproducción de experimentos: la configuración de entrenamiento publicada en `train_config/` y la semilla fija permiten reproducir el ajuste con `open-unlearning` y comparar resultados entre semillas.
+- Estudio de la métrica FADE: al publicarse junto a los puntos de referencia (perfect untrainer, perfect unlearner y modelo sin unlearning), sirve para calibrar y validar la propia métrica en distintos seeds.
+- Docencia y divulgación: como ejemplo concreto de full fine-tune controlado sobre un dataset sintético de QA (TOFU), para explicar las diferencias entre retención, olvido y paráfrasis en modelos de 8B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card publica resultados de la métrica FADE (distancia; menor no siempre significa mejor en la dirección esperada, según advierte el autor) sobre las dos tareas de evaluación, con la columna de unlearning desglosada en global / forget10 original / para1 / para2:
+
+| Modelo | FADE, untraining | FADE, unlearning |
+|---|---|---|
+| Perfect untrainer (`x2-retain90-forget10para`, otra semilla) | 21,4 ± 0,3 | 136,7 ± 0,4 (104 / 151 / 155) |
+| Perfect unlearner (`x2-retain90`, otra semilla) | 104,2 ± 0,3 | 29,8 ± 0,3 (29 / 30 / 30) |
+| Sin unlearning (`x2-full`, modelo de partida, semillas 0-2) | 81,6 ± 0,7 | 156,3 ± 0,2 (157 / 154 / 158) |
+
+El autor aclara que el "seed noise" es el FADE por pares entre semillas del modelo de referencia de la propia tarea, es decir, el valor mínimo alcanzable, y que cambiar la semilla de referencia desplaza el FADE en torno a 0,3. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 16 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, 20-24 GB para contextos moderados.
-- Cuantización a 8 bits: en torno a 8-9 GB de pesos; a 4 bits: en torno a 4-5 GB, aunque el autor no publica versiones GGUF ni cuantizadas.
-- GPU recomendadas: A100 40/80 GB o H100 para evaluación a contexto largo; RTX 4090 (24 GB) suficiente para bfloat16 a contextos cortos y para evaluación de TOFU.
-- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) en bfloat16 con contexto limitado, y en GPUs de 12-16 GB si se cuantiza (requiere convertir los pesos, no provistos).
-- Opciones de despliegue: `transformers` (soporte nativo documentado), `text-generation-inference` (tag `text-generation-inference` presente), vLLM y llama.cpp/Ollama previa conversión a GGUF.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 16 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, 18-24 GB para contextos moderados.
+- VRAM estimada en cuantización de 8 bits: en torno a 8-9 GB; en 4 bits, en torno a 5-6 GB (estimaciones a partir del número de parámetros, no publicadas por el autor).
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bfloat16; RTX 3090/4090 o GPUs de 16 GB para cuantización de 8 bits.
+- Cabe en GPU de consumo: sí, en RTX 4090 en bfloat16 con contexto limitado y en GPUs de 12-16 GB con cuantización.
+- Opciones de despliegue: `transformers` (snippet oficial con `AutoModelForCausalLM` y `torch_dtype="bfloat16"`), `text-generation-inference` (etiqueta `text-generation-inference` en el repo), y herramientas compatibles con safetensors como vLLM; llama.cpp/Ollama requerirían conversión a GGUF, no publicada.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Naturaleza | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (TOFU-para x2 retain90 forget10para, seed 1) | 8,03 B | no disponible | Referencia de untraining sobre TOFU | llama3.1 | Hugging Face (0 descargas) |
-| meta-llama/Llama-3.1-8B-Instruct | 8,03 B | 128.000 | Modelo base instructivo general | llama3.1 | Hugging Face (ampliamente usado) |
-| Checkpoints de unlearning TOFU (p. ej. NPO, RMU sobre Llama 3.1 8B) | 8,03 B | 128.000 | Modelos tras aplicar un método de desaprendizaje | llama3.1 | Repos de investigación |
-| Modelos de la colección TOFU-para (otras semillas/variantes) | 8,03 B | no disponible | Ablaciones del mismo experimento | llama3.1 | Hugging Face (colección del autor) |
+| Este modelo (`...-x2-retain90-forget10para-seed1`) | 8,03B | no disponible (base: 128k) | Full fine-tune de investigación (referencia de untraining) | llama3.1 | Hugging Face, 157 descargas |
+| `meta-llama/Llama-3.1-8B-Instruct` (base) | 8,03B | 128k | Modelo instructivo general | llama3.1 | Hugging Face, ampliamente usado |
+| `x2-retain90` (perfect unlearner de la colección) | 8,03B | no disponible | Full fine-tune de referencia (sin forget10) | llama3.1 | Colección TOFU-para |
+| `x2-full` (modelo de partida, sin unlearning) | 8,03B | no disponible | Full fine-tune sobre el dataset completo | llama3.1 | Colección TOFU-para |
+
+La comparación relevante no es de rendimiento general, sino metodológica: este modelo se distingue de `x2-retain90` (que no ve forget10 en absoluto) y de `x2-full` (que ve forget10 en su redacción original) precisamente por ver solo las paráfrasis de forget10.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: no está diseñado ni evaluado para uso en producción; no hay benchmarks publicados de calidad general, seguridad o robustez.
-- Riesgo de alucinación: heredado de Llama 3.1 8B Instruct y potencialmente agravado por el finetune sobre un corpus sintético y estrecho (TOFU).
-- Sesgos: no documentados por el autor; el corpus TOFU es sintético y no representa distribución real de usuarios.
-- Idiomas: no se declaran idiomas soportados; el entrenamiento se realizó presumiblemente en inglés (TOFU), lo que puede degradar el rendimiento multilingüe del modelo base.
-- Licencia: Llama 3.1 Community License, con restricciones de uso comercial y obligaciones de atribución ("Built with Llama"); revisar el archivo `LICENSE` del repo antes de cualquier uso.
-- El checkpoint no incluye versiones cuantizadas ni GGUF; convertirlas es responsabilidad del usuario.
-- La semilla solo cambia el orden de los datos, por lo que las diferencias entre semillas no deben interpretarse como variabilidad del método.
-- Sin descargas ni likes en el momento de la consulta: no hay evidencia de validación externa del checkpoint.
+- No es un modelo de propósito general: está diseñado como artefacto experimental y su comportamiento fuera del dominio TOFU no está evaluado.
+- Riesgo de alucinación: no evaluado en la información disponible; al ser un fine-tune sobre un dataset sintético de QA, es esperable un deterioro del comportamiento general respecto al modelo base.
+- Idiomas soportados no documentados; el dataset TOFU es en inglés, por lo que el rendimiento en castellano no está garantizado.
+- FADE es una distancia, no una dirección: un valor intermedio entre dos filas de referencia no implica que el modelo esté "entre" esos modelos, según advierte el autor.
+- La semilla solo cambia el orden de los datos; los resultados pueden variar en ~0,3 puntos de FADE al cambiar la semilla del modelo de referencia.
+- Restricciones de licencia: hereda la Llama 3.1 Community License, con sus condiciones de uso comercial, atribución ("Built with Llama") y políticas de uso aceptable de Meta.
+- El repositorio ocupa 16,1 GB y no incluye pesos cuantizados ni GGUF; el despliegue en hardware limitado requiere cuantización manual.
+- Solo 157 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria independiente del comportamiento del modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sungjuncho/Llama-3.1-8B-Instruct-TOFU-para-x2-retain90-forget10para-seed1
 - Colección TOFU-para: https://huggingface.co/collections/sungjuncho/tofu-para-untraining-vs-unlearning-6ae8f7a14b4af8316fe221b4
 - Dataset TOFU-para: https://huggingface.co/datasets/sungjuncho/TOFU-para
+- Repositorio de código open-unlearning: https://github.com/locuslab/open-unlearning
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Código de entrenamiento (open-unlearning): https://github.com/locuslab/open-unlearning

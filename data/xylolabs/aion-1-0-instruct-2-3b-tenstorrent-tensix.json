@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Aion-1.0-Instruct-2.3B-Tenstorrent-Tensix",
   "created_at": "2026-12-03T03:07:38.000Z",
-  "updated_at": "2026-12-03T03:10:38.000Z",
+  "updated_at": "2026-12-04T18:47:23.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 120,
+  "downloads_30d": 122,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -50,5 +50,11 @@
   "renamed_to": "Hooshaai/bert-delta-product-attention-sst2",
   "renamed_at": "2026-11-14T08:45:51.888Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Pledges - DTCC Learning",
+      "url": "https://dtcclearning.com/products-and-services/settlement/pledges.html",
+      "snippet": "Oct 14, 2021 · Example: A broker, or pledgor, borrows funds from another DTC client broker or pledgee bank via the DTC Collateral …Read more"
+    }
+  ]
 }

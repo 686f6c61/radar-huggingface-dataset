@@ -5,7 +5,7 @@
   "author": "niradler",
   "url": "https://huggingface.co/niradler/Qwen3.8-27B-pi-porc",
   "created_at": "2026-12-03T15:40:18.000Z",
-  "updated_at": "2026-12-03T18:48:48.000Z",
+  "updated_at": "2026-12-05T00:00:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 3,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

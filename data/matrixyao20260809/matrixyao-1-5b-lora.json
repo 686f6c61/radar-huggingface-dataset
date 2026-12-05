@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "matrixyao20260809/matrixyao-1.5b-lora",
+  "slug": "matrixyao20260809-matrixyao-1-5b-lora",
+  "author": "matrixyao20260809",
+  "url": "https://huggingface.co/matrixyao20260809/matrixyao-1.5b-lora",
+  "created_at": "2026-12-05T06:43:30.000Z",
+  "updated_at": "2026-12-05T06:50:15.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1543714304,
+  "parameters_human": "1.54B",
+  "storage_bytes": 986048320,
+  "storage_human": "986 MB",
+  "context_length": 32768,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,96 +2,101 @@
 
 ## Resumen
 
-Vezilka Moonshine Tiny (Macedonian, LR 5e-4) es un ajuste fino completo del modelo de reconocimiento automático del habla (ASR) UsefulSensors/moonshine-tiny, desarrollado por el equipo de vezilka-ai en el marco del proyecto VEZILKA, financiado por el Ministerio de Educación y Ciencia de Macedonia del Norte y cofinanciado por la UE a través de EuroHPC JU. El modelo resuelve un problema concreto: la práctica ausencia de sistemas ASR ligeros y precisos para el macedonio, un idioma con recursos limitados y escasa cobertura en los modelos multilingües comerciales.
+vezilka-moonshine-tiny-mk-lr5e-4 es un modelo de reconocimiento automatico del habla (ASR) para macedonio, desarrollado por VEZILKA, la antena nacional de fabrica de IA de Macedonia del Norte, liderada por la Facultad de Ingenieria Informatica de la Universidad Ss. Cyril and Methodius de Skopje. Se trata de un ajuste fino completo de Moonshine Tiny (UsefulSensors/moonshine-tiny), un modelo encoder-decoder transformer que opera directamente sobre la forma de onda a 16 kHz en lugar de sobre espectrogramas Mel de ventana fija.
 
-Se trata de un transformer encoder-decoder de solo 27 millones de parámetros, pensado para inferencia en CPU y dispositivos de bajos recursos. A pesar de su tamaño, el ajuste fino sobre una mezcla de datos específica del macedonio (clases universitarias de FINKI, sesiones parlamentarias, audiolibros, Common Voice y FLEURS) le permite alcanzar un WER del 12,06 % en el benchmark de clases de FINKI, un resultado notable para un modelo de esta escala.
+El modelo resuelve la transcripcion de audio macedonio en texto con un coste computacional que crece con la duracion del audio, no con ventanas fijas de 30 segundos, lo que lo hace apto para CPU y dispositivos edge. Con solo 27,1 millones de parametros almacenados en float32, es un modelo extremadamente ligero orientado a despliegue de bajo coste.
 
-Es relevante ahora porque demuestra que un modelo de 27M puede ofrecer calidad útil en un idioma de bajos recursos cuando se dispone de datos de dominio bien curados, y porque su licencia Apache-2.0 y su formato estándar de transformers lo hacen directamente desplegable en producción sin coste de licencia.
+Es relevante en el contexto del ecosistema de IA open source porque cubre un idioma de bajos recursos (macedonio) con datos de entrenamiento a gran escala (mas de 3 millones de clips por epoca, aproximadamente 5.000 horas) y una licencia permisiva Apache 2.0. La version publicada corresponde al checkpoint del paso 266.000 de un entrenamiento programado para 284.226 pasos (epoca 2,81), con una tasa de aprendizaje maxima de 5e-4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Moonshine, ASR) |
-| Parametros totales | 27.092.736 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (decoder con 194 posiciones; generacion recomendada <= 192 tokens) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors, probablemente fp32/fp16) |
+| Arquitectura | MoonshineForConditionalGeneration: encoder-decoder transformer sobre forma de onda cruda a 16 kHz, 6 capas de encoder y 6 de decoder, hidden size 288 |
+| Parametros totales | 27.092.736 (27,1 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | audio de hasta 30 segundos por clip; decoder con 194 posiciones (transcripcion maxima de 192 tokens) |
+| Tipos de cuantizacion | no disponible (pesos publicados en float32; no se documentan variantes GGUF ni int8) |
 | Idiomas soportados | macedonio (mk) |
-| Licencia | Apache-2.0 (modelo base Moonshine bajo MIT) |
-| Formato de pesos | safetensors (libreria transformers) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (float32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino completo (full fine-tune) del Moonshine Tiny de UsefulSensors, una arquitectura encoder-decoder de tipo transformer diseñada específicamente para ASR y que procesa directamente la forma de onda a 16 kHz en lugar de espectrogramas de ventana fija, por lo que su coste computacional escala con la duración del audio. El decoder dispone de 194 posiciones, lo que limita la generación a unos 192 tokens como máximo.
+El modelo sigue la arquitectura Moonshine Tiny: un transformer encoder-decoder que consume la forma de onda cruda a 16 kHz en lugar de caracteristicas Mel precalculadas. Esta decision de diseno hace que el coste de computo escale con la longitud real del audio en vez de fijarse por ventana de 30 segundos, lo que reduce la latencia en audios cortos y permite ejecucion eficiente en CPU. La configuracion concreta es de 6 capas de encoder, 6 de decoder y un tamano oculto de 288, con 27,1 millones de parametros.
 
-El entrenamiento consistió en 3 épocas con un 1 % de warm-up y un learning rate pico de 5e-4, sobre una mezcla de datos del proyecto: la colección Vezilka-ASRI (clases de FINKI, sesiones parlamentarias y audiolibros NSSRM con transcripciones automáticas), donaciones aceptadas del proyecto Doniraj, conjuntos de transcripciones de YouTube y televisión, un conjunto de jerga técnica y los subconjuntos en macedonio de Mozilla Common Voice (CC0-1.0) y Google FLEURS (CC-BY-4.0). No se menciona uso de RLHF ni DPO, lo que es coherente con una tarea de ASR supervisada.
+El entrenamiento consistio en un ajuste fino completo de todos los pesos de UsefulSensors/moonshine-tiny (revision 390624ed33d5) mediante Seq2SeqTrainer de Hugging Face Transformers. Se programaron 3 epocas (284.226 pasos de optimizador) con AdamW fusionado (beta1 = 0,9, beta2 = 0,999), batch de 32 clips en una sola GPU sin acumulacion de gradientes, longitud maxima de clip de 30 segundos y transcripcion maxima de 192 tokens. Los pesos publicados son el checkpoint del paso 266.000 (epoca 2,81). Los datos de entrenamiento suman aproximadamente 3,02 millones de clips macedonios por epoca: 1.018.523 clips (1.936,8 h) de grabaciones FINKI, 1.296.661 clips (1.881,3 h) de sesiones parlamentarias, 691.550 clips (1.163,1 h) de audiolibros, 3.157 clips (10,0 h) de donaciones en doniraj.vezilka.ai, 5.205 clips (6,5 h) de Mozilla Common Voice macedonio, 1.853 clips (5,7 h) de Google FLEURS y 1.274 clips (1,4 h) de vocabulario tecnico. No se emplearon corpus dialectales regionales. La model card no documenta fases de RLHF ni DPO, lo cual es coherente con una tarea ASR supervisada.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en macedonio a partir de audio PCM de 16 kHz.
-- Transcripción de audio de duración variable, con coste proporcional a la longitud del clip.
-- Manejo de vocabulario técnico y de dominio académico (clases de informática de FINKI) gracias al conjunto de jerga incluido en el entrenamiento.
-- Robustez ante distintos registros: discurso académico, parlamentario, audiolibros y habla espontánea de corpus como Common Voice.
-- Integración nativa con el pipeline `automatic-speech-recognition` de transformers.
-- No dispone de tool calling, capacidades de agente, visión, audio generativo ni modo de razonamiento; es exclusivamente un modelo ASR.
+- Reconocimiento automatico del habla en macedonio: transcribe audio a texto a partir de la forma de onda cruda a 16 kHz.
+- Procesamiento de clips de hasta 30 segundos de duracion.
+- Generacion de transcripciones de hasta 192 tokens por clip.
+- Inferencia eficiente en CPU y dispositivos edge gracias a su tamano reducido y a la arquitectura sobre forma de onda.
+- Manejo de vocabulario tecnico (se incluyo un conjunto especifico de jerga tecnica en el entrenamiento).
+- Cobertura de registros diversos: discurso academico (clases y consultas), parlamentario, audiolibros y habla leida.
+- No soporta tool calling, function calling, agentes, vision, audio de entrada mas alla de ASR ni modo de razonamiento extendido.
+- Capacidad multilingue limitada exclusivamente al macedonio.
 
 ## Casos de uso
 
-- Transcripción de clases universitarias: el modelo está ajustado específicamente sobre clases de FINKI, por lo que es adecuado para generar apuntes y subtítulos de lecciones magistrales en macedonio con un WER en torno al 12 %.
-- Subtitulado automático de vídeo y televisión: los conjuntos de transcripciones de YouTube y TV usados en el entrenamiento lo hacen idóneo para generar subtítulos en macedonio en plataformas de contenido.
-- Actas y transcripción parlamentaria: el modelo ha visto sesiones parlamentarias en el entrenamiento, lo que lo hace útil para digitalizar y buscar intervenciones en el parlamento macedonio.
-- Audiolibros accesibles: permite convertir audiolibros en macedonio a texto para personas con discapacidad auditiva o para indexación y búsqueda.
-- Asistentes de voz en dispositivos de bajos recursos: con 27M de parámetros cabe en CPU y en hardware embebido, lo que permite dictado y comandos de voz sin conexión.
-- Investigación en lenguas de bajos recursos: sirve como línea base reproducible y ligera para experimentos de ASR en macedonio y para comparar estrategias de ajuste fino con learning rates distintos (el nombre del modelo indica LR 5e-4).
-- Archivado y búsqueda de fondos de audio: transcripción masiva de grabaciones históricas o institucionales para hacerlas consultables por texto.
+- Transcripcion de clases universitarias: el modelo se entrena con grabaciones FINKI y puede transcribir clases y consultas academicas en macedonio, con un WER del 12,06 % en el benchmark completo de conferencias FINKI, lo que lo hace adecuado para generar apuntes automaticos.
+- Subtitulado de sesiones parlamentarias: dado su entrenamiento con 1.881 horas de sesiones plenarias de la Asamblea de Macedonia del Norte, puede generar subtitulos y actas de sesiones publicas con bajo coste de infraestructura.
+- Accesibilidad para contenido en audiolibros: con 1.163 horas de audiolibros en el entrenamiento, puede transcribir audiolibros macedonios para generar versiones texto accesibles.
+- Procesamiento en dispositivos edge: sus 27,1 millones de parametros y su coste proporcional a la duracion del audio permiten ejecutarlo en CPU o hardware de bajo consumo para aplicaciones de dictado o asistentes de voz locales.
+- Transcripcion de reuniones y entrevistas: clips de hasta 30 segundos segmentados por silencios permiten procesar reuniones completas por trozos, con un CER del 4,62 % en el benchmark equilibrado por hablante.
+- Investigacion en ASR de bajos recursos: sirve como linea base ligera y reproducible para experimentos de ajuste fino en macedonio, con pesos en float32 y licencia Apache 2.0 que facilita la comparacion y la derivacion.
+- Preprocesamiento de corpus de voz: puede usarse para generar transcripciones automaticas de grandes volumenes de audio macedonio antes de una revision humana.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) sobre el benchmark Vezilka FINKI Lecture ASR Benchmark, con referencias revisadas manualmente y sin solapamiento con el entrenamiento. WER/CER en % tras normalización (NFC, minúsculas, sin puntuación); inferencia en CUDA, float32, batch 1, beam 4.
+Resultados declarados por el autor del modelo (no verificados de forma independiente):
 
-| Vista | Clips | WER | CER | Sustituciones | Inserciones | Borrados |
-|---|---:|---:|---:|---:|---:|---:|
-| full | 1.406 | 12,06 | 5,33 | 3.796 | 1.236 | 1.474 |
-| speaker_balanced | 892 | 10,82 | 4,62 | 2.213 | 712 | 780 |
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| Vezilka FINKI Lecture ASR Benchmark (full) | WER | 12,06 |
+| Vezilka FINKI Lecture ASR Benchmark (full) | CER | 5,33 |
+| Vezilka FINKI Lecture ASR Benchmark (speaker-balanced) | WER | 10,82 |
+| Vezilka FINKI Lecture ASR Benchmark (speaker-balanced) | CER | 4,62 |
 
-No se han publicado en la información disponible resultados comparativos con otros modelos en MMLU, HumanEval, GSM8K ni benchmarks estándar de ASR como LibriSpeech.
+No se han publicado en la informacion disponible resultados en benchmarks estandar como Common Voice, FLEURS o MLS, ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en fp32 (27M de parámetros, unos 108 MB de pesos); en fp16 alrededor de 55 MB.
-- GPU recomendadas: cualquier GPU moderna sirve; no requiere A100 ni H100. Una RTX 4090 o incluso una GTX 1650 son más que suficientes.
-- Cabe holgadamente en GPU de consumo e incluso en CPU: es uno de sus principales atractivos.
-- Opciones de despliegue: pipeline de transformers (referencia), exportación a ONNX, y potencialmente llama.cpp/Ollama si se convierte, aunque no se documenta en la información disponible. vLLM y TGI no están orientados a ASR encoder-decoder de este tipo.
-- Latencia y throughput: no disponibles en la información proporcionada; el coste escala con la duración del audio y el decoder está limitado a 192 tokens.
+- VRAM estimada para inferencia: inferior a 1 GB en float32 (27,1 M de parametros, aproximadamente 108 MB de pesos); en la practica el cuello de botella es el buffer de audio, no los pesos.
+- GPU recomendadas: cualquier GPU moderna es sobredimensionada; una RTX 4090 o A100 no aportan ventaja significativa frente a una GPU de gama baja o incluso CPU.
+- Cabe en cualquier GPU consumer, incluidas GTX 1050, RTX 3050 o integradas, y en CPU sin problemas.
+- Opciones de despliegue: transformers (libreria nativa), y potencialmente ONNX Runtime o llama.cpp si se generan conversiones, aunque la model card no documenta variantes GGUF ni Ollama.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; la arquitectura sobre forma de onda cruda reduce el coste en audios cortos respecto a modelos con ventana fija de 30 segundos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | WER (benchmark propio) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| vezilka-moonshine-tiny-mk-lr5e-4 | 27M | decoder 194 posiciones | mk | Apache-2.0 | Hugging Face |
-| UsefulSensors/moonshine-tiny (base) | 27M | decoder 194 posiciones | en (principalmente) | MIT | Hugging Face |
-| Whisper tiny | ~39M | 30 s de audio | multilingue (99 idiomas) | MIT | Hugging Face, OpenAI |
-| Whisper small | ~244M | 30 s de audio | multilingue | MIT | Hugging Face, OpenAI |
+| vezilka-moonshine-tiny-mk-lr5e-4 | 27,1 M | audio 30 s | 12,06 (FINKI full) | Apache 2.0 | Hugging Face |
+| vezilka-moonshine-tiny-mk-lr2e-4 | 27,1 M | audio 30 s | no disponible | Apache 2.0 | Hugging Face |
+| UsefulSensors/moonshine-tiny (base) | 27,1 M | audio 30 s | no disponible para macedonio | Apache 2.0 | Hugging Face |
 
-El modelo se distingue por estar especializado en macedonio con un WER del 12 % en su dominio objetivo, mientras que Whisper tiny, siendo multilingüe, suele rendir peor en idiomas de bajos recursos sin ajuste fino. No se dispone de cifras comparativas directas en la información proporcionada.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada para establecer una comparacion cuantitativa de rendimiento en macedonio.
 
 ## Limitaciones y advertencias
 
-- Especializado exclusivamente en macedonio; no soporta otros idiomas.
-- El WER del 12 % implica que aproximadamente una de cada ocho palabras se transcribe mal, lo que exige revisión humana en usos críticos.
-- El decoder está limitado a 194 posiciones (192 tokens recomendados), lo que restringe la duración máxima de cada segmento transcrito; los audios largos deben segmentarse.
-- Los benchmarks declarados no están verificados (`verified: false`) y proceden del propio autor, con posible sesgo de selección del conjunto de evaluación.
-- Riesgo de alucinación y de errores en nombres propios, siglas y términos técnicos fuera del dominio de entrenamiento.
-- Aunque la licencia es Apache-2.0, el modelo base Moonshine es MIT; conviene revisar las condiciones de los corpus de entrenamiento (Common Voice CC0, FLEURS CC-BY) si se redistribuye.
-- No se documentan sesgos demográficos ni de acento; al entrenarse con datos principalmente institucionales y académicos, puede rendir peor con acentos regionales o habla muy coloquial.
-- No apto para tareas distintas de ASR (no genera texto libre, no razona, no hace tool calling).
+- Solo soporta macedonio; no es multilingue y no debe esperarse un rendimiento aceptable en otros idiomas.
+- No se entrenó con corpus dialectales regionales, por lo que el rendimiento en variantes dialectales del macedonio puede degradarse.
+- Parte de las transcripciones de entrenamiento (plataforma Vezilka-ASRI) fueron generadas automaticamente y no revisadas por humanos, lo que puede introducir errores sistematicos en el modelo.
+- Riesgo de alucinacion en audio con ruido, solapamiento de hablantes o vocabulario fuera del dominio de entrenamiento.
+- Limitacion de longitud: clips de mas de 30 segundos deben segmentarse antes de la inferencia.
+- Los datos de entrenamiento contienen datos personales en forma de voz; aunque no se usaron nombres ni identificadores, el modelo podria reproducir sesgos presentes en los corpus (por ejemplo, sobrerrepresentacion de discurso academico y parlamentario).
+- La licencia Apache 2.0 permite uso comercial, pero el usuario debe evaluar el cumplimiento de las licencias de los datos subyacentes (CC0, CC BY 4.0) y las restricciones sobre los corpus no publicados (audiolibros y jerga tecnica).
+- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente.
+- No se documentan cuantizaciones oficiales; el despliegue en formatos como GGUF requeriria conversion propia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/vezilka-ai/vezilka-moonshine-tiny-mk-lr5e-4
-- Modelo base: https://huggingface.co/UsefulSensors/moonshine-tiny
-- Dataset de entrenamiento y benchmark: https://huggingface.co/datasets/vezilka-ai/macedonian-speech
+- Modelo hermano (lr2e-4): https://huggingface.co/vezilka-ai/vezilka-moonshine-tiny-mk-lr2e-4
+- Modelo base Moonshine Tiny: https://huggingface.co/UsefulSensors/moonshine-tiny
+- Dataset de voz macedonia: https://huggingface.co/datasets/vezilka-ai/macedonian-speech
+- Plataforma de donaciones de voz: https://doniraj.vezilka.ai
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
 - Google FLEURS: https://huggingface.co/datasets/google/fleurs
-- Mozilla Common Voice: https://commonvoice.mozilla.org/
-- Proyecto VEZILKA (contexto de financiación, Grant Agreement No. 101263128): no disponible enlace directo en la información proporcionada.

@@ -2,100 +2,103 @@
 
 ## Resumen
 
-Inkling-2-Mini-MTP-4bit es un checkpoint standalone del cabezal de decodificacion especulativa (drafter) del modelo Inkling-2-Mini de Thinking Machines Lab, extraido, convertido y cuantizado por el usuario existentialbirds. No es un modelo generativo completo: es un drafter de tipo DSpark (block-diffusion) que se acopla en tiempo de ejecucion a una instancia cuantizada a 4 bits del modelo objetivo (`existentialbirds/Inkling-2-Mini-4bit`) para acelerar la decodificacion en `mlx-vlm` sobre hardware Apple Silicon.
+Inkling-2-Mini-MTP-4bit es una extracción cuantizada del módulo de predicción multi-token (MTP, multi-token prediction) del modelo multimodal thinkingmachines/Inkling-2-Mini, publicada por el usuario existentialbirds. No se trata de un modelo generativo completo, sino de un drafter especulativo de tipo DSpark que se ejecuta junto al modelo objetivo para acelerar la decodificación mediante speculative decoding. El checkpoint se ha extraído del fichero mtp.safetensors del modelo base y se ha reconvertido al formato mlx-vlm con el tipo de modelo inkling2_dspark.
 
-El artefacto contiene unicamente las 3 capas transformer del drafter (con `hidden_size=2304` e `intermediate_size=9216`) mas una cabeza Markov recurrente (`markov_rank=256`), sumando 317.897.872 parametros y 247 MiB tras la cuantizacion afin a 4 bits con `group_size=64`. Comparte embeddings y `lm_head` con el modelo objetivo en tiempo de ejecucion, por lo que no puede usarse de forma autonoma.
+El artefacto ocupa 247 MiB tras cuantizar sus tres capas transformer a 4 bits afines (group_size=64), frente a los 635,8 MB del original. Comparte las embeddings y la lm_head con el modelo objetivo en tiempo de ejecución, de modo que su huella efectiva en memoria es reducida. Está pensado para su uso en Apple Silicon mediante la librería mlx-vlm y el servidor MLX, con soporte explícito de decodificación especulativa por bloques (dflash).
 
-Su relevancia es practica: documenta una receta reproducible de decodificacion especulativa sobre un MoE disperso (48 visitas, `top-8` de `128` expertos) y aporta mediciones concretas de throughput en Apple M4 Max con 48 GB. El modelo base del que deriva es un MoE de 48 visitas, lo que hace que el tamano de bloque del drafter afecte de forma no trivial al coste de verificacion.
+Su relevancia es práctica: permite aumentar el throughput de generación del modelo base en cargas de código Python, con una ganancia medida de 46,5 a 54,3 tok/s en un Apple M4 Max de 48 GB, a cambio de un coste de ~57 ms por ronda de borrador. El repositorio declara 317.897.872 parámetros en safetensors y una licencia Apache 2.0, heredada del modelo original de Thinking Machines Lab.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DSpark block-diffusion transformer (3 capas) con cabeza Markov recurrente; drafter de decodificacion especulativa |
+| Arquitectura | Transformer de 3 capas (drafter especulativo DSpark, model_type inkling2_dspark) sobre modelo base multimodal |
 | Parametros totales | 317.897.872 |
-| Parametros activos | no disponible (el drafter no es MoE; el modelo objetivo es un MoE de 48 visitas, `top-8` de `128` expertos) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit afin (`group_size=64`) en las 3 capas del transformer; `markov_head.*` en precision nativa |
-| Idiomas soportados | en |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 0.3 GB, checkpoint de 247 MiB) |
+| Tipos de cuantizacion | 4-bit afín (group_size=64) en las 3 capas transformer; markov_head.* en precisión original |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (librería mlx-vlm) |
 
 ## Arquitectura y entrenamiento
 
-El drafter es un transformer DSpark de 3 capas con `hidden_size=2304` e `intermediate_size=9216`, entrenado originalmente con `block_size=8` y con `target_layer_ids=[5, 23, 41, 48]`, es decir, toma estados intermedios de cuatro capas del modelo objetivo. Incorpora una cabeza Markov recurrente con `markov_rank=256` y un `rnn_hidden` que modela dependencias entre los tokens propuestos dentro del bloque. En tiempo de ejecucion comparte embeddings y `lm_head` con el modelo objetivo, de modo que el drafter solo aporta las capas de transformacion y la cabeza Markov.
+El modelo es un drafter especulativo de tipo DSpark, compuesto por tres capas transformer cuantizadas a 4 bits afines con group_size=64. La cabeza markov_head se mantiene en su precisión original para preservar la calidad de las predicciones del borrador. En tiempo de ejecución comparte las embeddings y la lm_head con el modelo objetivo existentialbirds/Inkling-2-Mini-mlx-vlm-4bit, por lo que no duplica esos tensores. No se ha realizado entrenamiento adicional: el checkpoint se obtiene por extracción y cuantización del fichero mtp.safetensors del modelo thinkingmachines/Inkling-2-Mini (commit c9d028302cd0f035fdf8e7e91f089a4ce94d2195).
 
-La conversion se realizo con `mlx_vlm.convert -q --q-bits 4 --mtp`: cuantizacion afin a 4 bits con `group_size=64` sobre las tres capas del transformer, manteniendo `markov_head.*` en precision nativa (la proyeccion recurrente divide productos FP32 y pliega `hidden_out`). El peso total pasa de 635,8 MB (`mtp.safetensors` original) a 247 MiB. No se dispone de informacion sobre el dataset de entrenamiento del drafter ni sobre el uso de RLHF o DPO en esta informacion.
+El mecanismo de aceleración es la decodificación especulativa por bloques (dflash): el drafter propone un bloque de tokens que el modelo objetivo verifica en paralelo. El autor recomienda un tamaño de bloque de 5 (~57 ms por ronda, punto de equilibrio en 2,48 tokens por ronda) en lugar de 8 (~100 ms por ronda, punto de equilibrio en 4,35), para limitar el crecimiento de la unión de expertos enrutados a lo largo de las 48 visitas al modelo objetivo. No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni fases de RLHF o DPO para este artefacto.
 
 ## Capacidades
 
-- Generacion de tokens candidatos (drafting) para decodificacion especulativa por bloques, no generacion autonoma de texto.
-- Propuesta de bloques de tokens verificables por el modelo objetivo, con `block_size` configurable en tiempo de servicio.
-- Modelado de dependencias intra-bloque mediante cabeza Markov recurrente.
-- Integracion con `mlx-vlm` como `--draft-model` con `--draft-kind dflash`.
-- Aprovechamiento de estados intermedios de cuatro capas del modelo objetivo (`target_layer_ids=[5, 23, 41, 48]`).
-- Soporte de tool calling, agentes, vision, audio o modo thinking: no disponible (corresponde al modelo objetivo, no al drafter).
+- Decodificación especulativa: actúa como borrador de tokens para el modelo objetivo Inkling-2-Mini, acelerando la generación verificada por el modelo grande.
+- Generación acelerada de código: mejora el throughput en cargas de código Python (54,3 tok/s frente a 46,5 tok/s sin drafter a T=0,6).
+- Integración con mlx-vlm: se sirve mediante mlx_vlm.server con los parámetros --draft-model, --draft-kind dflash y --draft-block-size.
+- Compartición de embeddings y lm_head con el modelo objetivo, lo que reduce el consumo de memoria.
+- No es un modelo autónomo: no genera texto por sí mismo sin el modelo objetivo, no soporta tool calling ni function calling de forma nativa, y no se documentan capacidades de agentes, razonamiento multi-paso ni multimodalidad propias.
+- Capacidades multilingües limitadas al inglés según la model card.
 
 ## Casos de uso
 
-- Aceleracion de inferencia de codigo en local: con `--draft-block-size 5` alcanza 54,3 tok/s en generacion de codigo Python a `T=0.6` frente a 46,5 tok/s sin drafter, lo que lo hace adecuado para asistentes de codigo en estaciones de trabajo Apple Silicon.
-- Servicio de inferencia interactiva de baja temperatura: en tareas greedy o de baja entropia, el drafter reduce el coste por token verificado al proponer varios tokens por ronda.
-- Despliegue en `mlx-vlm.server`: se arranca junto al modelo objetivo con `--draft-model`, `--draft-kind dflash`, `--draft-block-size 5` y `--prefill-step-size 512` en el puerto 8080.
-- Experimentacion en decodificacion especulativa sobre MoE: sirve como banco de pruebas reproducible para medir el equilibrio entre tamano de bloque y expansion de la union de expertos activos.
-- Evaluacion comparada de estrategias de drafting: el repositorio Peregrine incluye `ledger.jsonl` con ejecuciones A/B intercaladas entre `block_size=8`, `block_size=5` y controles autoregresivos en Apple M4 Max.
-- Investigacion sobre cuantizacion de drafters: permite estudiar el impacto de cuantizar las capas del transformer a 4 bits manteniendo la cabeza Markov en FP32 sobre la tasa de aceptacion.
+- Aceleración de servidores de inferencia en Apple Silicon: desplegar mlx_vlm.server con el drafter como --draft-model permite reducir la latencia de generación del modelo objetivo en un Mac con chip M-series, sin cambiar el modelo principal.
+- Generación de código en local para desarrollo: en tareas de autocompletado y síntesis de código Python, el drafter eleva el throughput de 46,5 a 54,3 tok/s, lo que mejora la experiencia en asistentes de código ejecutados en portátiles o estaciones Mac.
+- Evaluación de técnicas de decodificación especulativa: el checkpoint sirve como referencia reproducible para medir puntos de equilibrio de tokens por ronda y comparar configuraciones de block size en el framework Peregrine.
+- Investigación en cuantización de drafters: al incluir la receta exacta (4-bit afín, group_size=64, markov_head en precisión original), es útil para estudiar el impacto de la cuantización en la tasa de aceptación del borrador.
+- Prototipado de pipelines de inferencia multimodal: al integrarse con el modelo base Inkling-2-Mini (multimodal), permite experimentar con decodificación especulativa en flujos que combinan texto e imagen, siempre que el modelo objetivo esté desplegado.
+- Despliegue con presupuesto de memoria ajustado: con 247 MiB, el drafter añade una huella mínima al servidor, lo que lo hace adecuado para entornos con VRAM o memoria unificada limitada donde no cabe un segundo modelo completo.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor en Apple M4 Max con 48 GB, panel de 6 prompts:
+Los únicos datos publicados en la información disponible son mediciones de throughput realizadas por el autor en un Apple M4 Max de 48 GB:
 
-| Configuracion | Latencia por ronda | Umbral de equilibrio (`a*`) | Throughput |
-|---|---|---|---|
-| `block_size=5` (1 ancla + 4 propuestas) | ~57 ms/ronda | 2,48 tokens/ronda | 54,3 tok/s (codigo Python, `T=0.6`) |
-| `block_size=8` | ~100 ms/ronda | 4,35 tokens/ronda | no disponible |
-| Sin drafter, `c1` | no disponible | no disponible | 46,5 tok/s |
-| Sin drafter, `c4` | no disponible | no disponible | 93,3 tok/s |
+| Escenario | Sin drafter | Con drafter (block size 5) |
+|---|---|---|
+| Código Python, T=0,6 | 46,5 tok/s | 54,3 tok/s |
+| Prosa de mayor entropía o lotes c4 | 93,3 tok/s | no recomendado (se desaconseja activarlo) |
 
-`block_size=5` supera a `block_size=8` en un 79 % en el panel de 6 prompts. Para prosa muestreada de mayor entropia (`T >= 0.6`, `a ≈ 1,5-1,95`) o lotes concurrentes `c4`, la decodificacion autoregresiva sin drafter es mas rapida.
+| Parámetro de configuración | Block size 5 | Block size 8 |
+|---|---|---|
+| Coste por ronda | ~57 ms | ~100 ms |
+| Punto de equilibrio | 2,48 tokens/ronda | 4,35 tokens/ronda |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: el checkpoint ocupa 247 MiB; debe sumarse la del modelo objetivo `existentialbirds/Inkling-2-Mini-4bit` (no disponible en esta informacion).
-- GPU recomendadas: Apple Silicon con memoria unificada; las mediciones publicadas corresponden a Apple M4 Max con 48 GB.
-- Compatibilidad con GPU NVIDIA (A100, H100, RTX 4090): no disponible; el formato es MLX, no CUDA.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon; no aplica a GPU discretas por la dependencia de MLX.
-- Despliegue: `mlx-vlm.server` con `--draft-model`, `--draft-kind dflash`, `--draft-block-size 5`, `--prefill-step-size 512`. vLLM, llama.cpp, Ollama y TGI no estan soportados segun la informacion disponible.
-- Latencia y throughput: ~57 ms/ronda con `block_size=5`; 54,3 tok/s en codigo Python a `T=0.6`; 46,5 tok/s (`c1`) y 93,3 tok/s (`c4`) sin drafter.
+- VRAM/memoria estimada: 247 MiB para el drafter, más la memoria del modelo objetivo Inkling-2-Mini cuantizado a 4 bits (no especificada en la información disponible).
+- Hardware de referencia: Apple M4 Max con 48 GB de memoria unificada, único entorno con mediciones publicadas.
+- GPU recomendadas: no disponible; el artefacto está empaquetado para mlx-vlm y, por tanto, orientado a Apple Silicon. No se documenta soporte para CUDA ni ROCm.
+- ¿Cabe en GPU de consumo? No hay datos para GPU NVIDIA; en Apple Silicon cabe holgadamente dentro de la memoria unificada de un M4 Max.
+- Opciones de despliegue: mlx_vlm.server con los flags --draft-model, --draft-kind dflash, --draft-block-size 5 y --prefill-step-size 512; evaluado con el framework Peregrine.
+- Latencia y throughput: ~57 ms por ronda de borrador con block size 5; 54,3 tok/s en código Python a T=0,6 y 93,3 tok/s sin drafter en lotes c4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| existentialbirds/Inkling-2-Mini-MTP-4bit | Drafter DSpark 4-bit | 317,9 M | no disponible | Apache 2.0 | Hugging Face, `mlx-vlm` |
-| thinkingmachines/Inkling-2-Mini (`mtp.safetensors`) | Drafter DSpark precision original | no disponible (635,8 MB) | no disponible | Apache 2.0 | Hugging Face |
-| existentialbirds/Inkling-2-Mini-4bit | Modelo objetivo MoE 4-bit | no disponible | no disponible | Apache 2.0 | Hugging Face, `mlx-vlm` |
+No se dispone de información sobre otros drafters especulativos comparables en la documentación proporcionada. La comparación más directa es con el propio módulo MTP sin cuantizar del modelo base:
 
-No se dispone de datos de rendimiento de drafters alternativos en la informacion proporcionada.
+| Artefacto | Tamaño | Precisión | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Inkling-2-Mini-MTP-4bit (este) | 247 MiB | 4-bit afín (group_size=64) | Apache 2.0 | Hugging Face, mlx-vlm |
+| mtp.safetensors de Inkling-2-Mini | 635,8 MB | Original | Apache 2.0 | Repositorio del modelo base |
+
+No disponible para el resto de criterios (contexto, rendimiento en benchmarks estándar, otros drafters comparables).
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere el modelo objetivo `existentialbirds/Inkling-2-Mini-4bit` cargado en `mlx-vlm`; no genera texto por si solo.
-- Solo soporta ingles (`en`) segun los metadatos.
-- Dependencia exclusiva de MLX y Apple Silicon; no hay soporte documentado para CUDA, vLLM, llama.cpp, Ollama o TGI.
-- El rendimiento depende fuertemente de la entropia de muestreo: en prosa con `T >= 0.6` y en lotes concurrentes `c4` es mas lento que la decodificacion autoregresiva.
-- El tamano de bloque optimo depende de la expansion de la union de expertos del MoE objetivo; `block_size=8` (valor de entrenamiento) resulta contraproducente en este modelo.
-- Riesgo de sesgos y alucinaciones: heredado del modelo base; debe consultarse la model card de `thinkingmachines/Inkling-2-Mini`.
-- Uso comercial permitido por Apache 2.0, pero sujeto a la Model Acceptable Use Policy de Thinking Machines Lab y a las obligaciones de atribucion de la seccion 6 y de modificaciones de la seccion 4(b).
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay validacion comunitaria independiente.
+- No es un modelo autónomo: requiere el modelo objetivo existentialbirds/Inkling-2-Mini-mlx-vlm-4bit para funcionar; por sí solo no genera texto.
+- Solo inglés según la model card; no se documentan capacidades multilingües.
+- La aceleración depende del dominio: gana en código Python a T=0,6, pero el autor desaconseja activarlo en prosa de mayor entropía o en lotes c4, donde el rendimiento sin drafter es superior (93,3 tok/s).
+- La cuantización a 4 bits puede reducir la tasa de aceptación del borrador; no se publican métricas de aceptación ni de degradación de calidad.
+- Riesgo de alucinación: inherente al modelo objetivo; el drafter no lo mitiga y puede propagar tokens incorrectos que el verificador debe rechazar.
+- Restricciones de uso: aunque la licencia es Apache 2.0, el uso está sujeto a la Model Acceptable Use Policy de Thinking Machines Lab; conviene revisar las notas de seguridad y la documentación de datos de entrenamiento del modelo original.
+- Entorno de ejecución restringido a mlx-vlm y Apple Silicon; no hay evidencia de soporte en vLLM, llama.cpp, Ollama o TGI.
+- Repositorio con 158 descargas y 0 likes en el momento de la consulta; ecosistema de validación limitado.
+- No se dispone de información sobre longitud de contexto, sesgos conocidos ni latencia en hardware distinto al M4 Max de referencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/existentialbirds/Inkling-2-Mini-MTP-4bit
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Modelo objetivo cuantizado: https://huggingface.co/existentialbirds/Inkling-2-Mini-4bit
-- Repositorio Peregrine: https://github.com/existential-birds/peregrine
-- Plan de conversión y benchmarks: https://github.com/existential-birds/peregrine/blob/main/PLAN.md
-- Registro de ejecuciones A/B: https://github.com/existential-birds/peregrine/blob/main/ledger.jsonl
+- Modelo objetivo cuantizado: https://huggingface.co/existentialbirds/Inkling-2-Mini-mlx-vlm-4bit
+- Framework Peregrine: https://github.com/existential-birds/peregrine
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Politica de uso aceptable: https://thinkingmachines.ai/model-acceptable-use-policy/
-- Documentacion de datos de entrenamiento: https://thinkingmachines.ai/training-data-documentation/
+- Política de uso aceptable: https://thinkingmachines.ai/model-acceptable-use-policy/
+- Documentación de datos de entrenamiento: https://thinkingmachines.ai/training-data-documentation/

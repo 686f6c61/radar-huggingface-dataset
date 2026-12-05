@@ -2,103 +2,104 @@
 
 ## Resumen
 
-Qwen3.5-2B-FineProof-RL es un ajuste fino por refuerzo del modelo Qwen3.5-2B, desarrollado por FineEnvs, orientado exclusivamente a la generación de demostraciones matemáticas de nivel olimpiada. El modelo parte del checkpoint base de Qwen (sin fase previa de SFT) y se entrena mediante AsyncGRPO con una recompensa basada en un juez LLM (gpt-oss-20b) que puntúa cada prueba de 0 a 7 según el esquema de corrección del propio problema. El resultado es un modelo de 2.213 millones de parámetros con licencia Apache-2.0, publicado en safetensors y bf16.
+Qwen3.5-2B-FineProof-RL es un ajuste fino por refuerzo del modelo Qwen/Qwen3.5-2B, desarrollado por FineEnvs, especializado en la redacción de demostraciones matemáticas de estilo olimpiada. El modelo parte del checkpoint base sin fase previa de SFT (supervised fine-tuning) y se entrena exclusivamente con aprendizaje por refuerzo (GRPO asíncrono de TRL) usando como recompensa la puntuación de un juez LLM (gpt-oss-20b) que evalúa cada demostración de 0 a 7 según el esquema de corrección del propio problema.
 
-La relevancia del modelo reside en su metodología: demuestra que el aprendizaje por refuerzo directo desde el modelo base, con un juez automático y un entorno de tareas reproducible (FineProofEnvs sobre Harbor/OpenEnv), puede mejorar de forma medible la calidad de pruebas matemáticas en un modelo pequeño. En la evaluación retenida de 64 problemas, la puntuación media de rúbrica sube de 0,217 a 0,407 (juez de entrenamiento) y de 0,259 a 0,464 (rejuzgado con gpt-oss-120b), con un pass@4 que pasa del 26,6% al 40,6%.
+El modelo resuelve un problema concreto: los modelos pequeños tienden a producir argumentos incompletos o saltos injustificados en demostraciones formales. Mediante RL con un juez estricto, el modelo aprende a estructurar demostraciones más completas y a encontrar pasos clave que el modelo base omitía. Es relevante porque demuestra que un modelo de solo 2.213 millones de parámetros puede mejorar sustancialmente en razonamiento matemático riguroso con un presupuesto de entrenamiento modesto (28 horas en 4×H200, unos 580 dólares de GPU más 241 dólares de llamadas al juez).
 
-Se trata de un modelo de nicho: no es un asistente general, sino una herramienta especializada en demostraciones en inglés, con el modo de razonamiento (thinking) desactivado y un prompt de sistema concreto. Su utilidad principal es la investigación en RL para matemáticas y la generación asistida de pruebas que un humano debe verificar.
+Arquitectura transformer (familia Qwen3.5), 2.213.241.664 parámetros totales, contexto de entrenamiento y evaluación de hasta 32.768 tokens de salida (servido con `--max-model-len 40960`), licencia Apache 2.0 y pesos en safetensors bf16. El modelo opera en modo no-thinking: escribe la demostración directamente, sin etiquetas think.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5), modo no-thinking |
+| Arquitectura | Transformer (familia Qwen3.5), modo no-thinking |
 | Parametros totales | 2.213.241.664 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 40.960 tokens (configuración de servicio recomendada por el autor con `--max-model-len 40960`) |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16; no se documentan GGUF ni otras cuantizaciones) |
+| Longitud de contexto | 40.960 tokens en servicio vLLM; 32.768 tokens de salida en entrenamiento/evaluación |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16; no se documentan GGUF/AWQ/GPTQ) |
 | Idiomas soportados | inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (bf16; entrenamiento con pesos maestros fp32) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (bf16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de la familia Qwen3.5, con 2.213 millones de parámetros y modo de razonamiento desactivado, tal y como se usó en entrenamiento. No hay fase de SFT: el ajuste se realiza directamente desde el checkpoint base `Qwen/Qwen3.5-2B` mediante AsyncGRPO implementado en TRL, con integración de Harbor a través de OpenEnv. El entrenamiento consistió en 500 actualizaciones de 128 rollouts cada una (8 problemas × 16 muestras), con AdamW de 8 bits, learning rate de 1e-6, 10 actualizaciones de warm-up y pesos maestros en fp32. La función objetivo usa la ventaja como recompensa menos la media del grupo (sin división por desviación típica) y suma las pérdidas por token dividiendo por 32.768, siguiendo el esquema de QED-Nano y Dr. GRPO.
+El modelo es un transformer denso de 2.213 millones de parámetros derivado de Qwen/Qwen3.5-2B. No hay SFT: el ajuste se realiza íntegramente con RL sobre el checkpoint base. El algoritmo es AsyncGRPO de TRL, con 500 actualizaciones de 128 rollouts cada una (8 problemas × 16 muestras por actualización). La función objetivo usa ventaja = recompensa − media del grupo, sin división por desviación estándar, y suma las pérdidas por token dividiendo por 32.768, siguiendo el enfoque de QED-Nano y Dr. GRPO. El optimizador es AdamW de 8 bits con tasa de aprendizaje 1e-6, 10 actualizaciones de warm-up y pesos maestros en fp32.
 
-Los datos de entrenamiento son 1.066 problemas de FineProofs-RL en los que el modelo base de QED-Nano promediaba entre 0,5 y 0,9. La recompensa es la puntuación de rúbrica de gpt-oss-20b dividida por 7, promediando dos calificaciones; una prueba truncada a 32.768 tokens recibe 0. El muestreo se hizo con temperatura 0,8 y hasta 32.768 tokens de salida. El entrenamiento se ejecutó en un job de 4×H200 durante 28 horas (aproximadamente 580 dólares de GPU más 241 dólares de llamadas al juez). No se documentan innovaciones de decodificación especulativa ni atención lineal; la innovación principal es el pipeline de RL con juez automático y entorno reproducible.
+Los datos de entrenamiento son 1.024 problemas de FineProofs-RL, muestreados de los 1.066 en los que el modelo base de QED-Nano promediaba entre 0.5 y 0.9. La recompensa es la puntuación de rúbrica de gpt-oss-20b dividida entre 7, promediando 2 calificaciones; una demostración truncada a 32.768 tokens puntúa 0. El entrenamiento se sirvió a través de FineProofEnvs como tareas Harbor, con la integración Harbor de OpenEnv. El muestreo se realizó a temperatura 0.8 con hasta 32.768 tokens de salida. El entrenamiento consumió 28 horas en un job de 4×H200 (aproximadamente 580 dólares de GPU) más 241 dólares en llamadas al juez.
 
 ## Capacidades
 
-- Generación de demostraciones matemáticas de nivel olimpiada en inglés, con LaTeX y Markdown.
-- Razonamiento matemático multi-paso orientado a pruebas rigurosas (no a respuestas numéricas directas).
-- Escritura de pruebas completas con justificación de cada paso, citando únicamente teoremas con nombre estándar.
-- Trabajo de exploración en la propia respuesta: en modo no-thinking el modelo suele desarrollar el problema antes de la prueba final, que envuelve en un bloque Markdown.
-- No soporta tool calling ni function calling de forma documentada.
-- No se documentan capacidades de agente, visión, audio ni multilingüismo más allá del inglés.
-- No se documenta modo thinking activo; el chat template lo tiene desactivado.
+- Generación de demostraciones matemáticas de olimpiada en Markdown con LaTeX, en inglés.
+- Razonamiento matemático multi-paso orientado a pruebas rigurosas: el modelo justifica cada afirmación y cita solo teoremas estándar con nombre.
+- Resolución de problemas que piden un valor o un conjunto de valores, con enunciado y demostración del resultado.
+- Modo no-thinking: escribe la demostración directamente, sin etiquetas think, tal como se entrenó.
+- Trabajo de scratch previo en la propia respuesta: con frecuencia desarrolla el problema antes de la demostración final y la envuelve en un bloque Markdown.
+- Sin soporte de tool calling ni function calling documentado.
+- Sin capacidades de visión, audio ni agentes multi-paso documentadas (a pesar del tag image-text-to-text del repo, la model card no describe uso multimodal).
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Generación asistida de pruebas de olimpiada: dado un enunciado, el modelo produce una prueba completa en Markdown con LaTeX, útil como borrador que un matemático revisa y corrige. Es adecuado porque se entrenó específicamente con ese formato y ese prompt de sistema.
-- Investigación en RL para matemáticas: sirve como referencia reproducible de un pipeline AsyncGRPO con juez LLM, entorno Harbor y datos FineProofs-RL, para experimentar con variantes de recompensa o de algoritmo.
-- Construcción de datasets de pruebas matemáticas: el modelo puede generar múltiples intentos por problema (temperatura 0,8) que, filtrados por un juez fuerte, alimentan corpus de entrenamiento o evaluación.
-- Evaluación de jueces automáticos: al comparar las puntuaciones de gpt-oss-20b y gpt-oss-120b sobre las mismas pruebas, se puede estudiar la calibración y los sesgos de los jueces LLM en tareas de demostración.
-- Tutoría matemática supervisada: en un entorno educativo, el modelo puede proponer demostraciones que el estudiante compara con la solución oficial, siempre con revisión humana dada su tasa de contradicciones no resueltas.
-- Prototipado de entornos de RL: el repositorio FineProofEnvs y el código en GitHub permiten reutilizar el entorno de tareas (problemas, esquemas de corrección, juez) para entrenar otros modelos pequeños con el mismo recipe.
-- Benchmarking de modelos pequeños en matemáticas: como checkpoint de 2B con evaluación pareada por problema, es útil para medir el efecto del RL frente al modelo base en condiciones controladas.
+- Generación de demostraciones de olimpiada para entrenamiento de evaluadores: el modelo produce pruebas completas en Markdown/LaTeX que pueden usarse como datos de referencia o para calibrar jueces LLM en pipelines de evaluación matemática.
+- Aumento de datos para investigación en razonamiento formal: generar múltiples demostraciones por problema (temperatura 0.8, hasta 32.768 tokens) para filtrar las de mayor puntuación y construir datasets de SFT o preferencias.
+- Asistente de estudio de matemáticas de competición: resolver problemas de olimpiada con justificación paso a paso, adecuado para estudiantes que necesitan ver el razonamiento completo y no solo la respuesta.
+- Verificación cruzada de soluciones: dado un problema y una solución candidata, el modelo puede generar su propia demostración para que un revisor humano o un juez LLM compare argumentos y detecte pasos no justificados.
+- Benchmark de jueces LLM: el modelo y sus runs publicados (FineEnvs/fineproof-rl-runs) sirven para estudiar el comportamiento de jueces tipo gpt-oss en corrección de demostraciones, incluyendo sus sesgos de indulgencia.
+- Prototipado de entornos de RL: el harness FineProofEnvs y este checkpoint sirven como plantilla reproducible para entrenar modelos pequeños con recompensas basadas en jueces en dominios de razonamiento.
+- Despliegue en infraestructura modesta: con 2.2B parámetros y licencia Apache 2.0, puede servirse con vLLM en una sola GPU para experimentos internos de generación de pruebas matemáticas.
 
 ## Benchmarks y rendimiento
 
-Evaluación retenida: 64 problemas × 4 intentos, comparación pareada por problema. El conjunto son los problemas de FineProofs-RL-test cuya prueba de referencia obtiene al menos 6/7 con gpt-oss-120b; ninguno está en entrenamiento.
+Evaluación held-out: 64 problemas × 4 intentos, sobre el conjunto FineProofs-RL-test filtrado a problemas cuya demostración de referencia gpt-oss-120b puntúa al menos 6/7. Ningún problema de test está en los datos de entrenamiento.
 
-| Metrica | Qwen3.5-2B | FineProof-RL | Cambio |
+| Metrica | Qwen3.5-2B | Este modelo | Cambio (emparejado por problema) |
 |---|---:|---:|---:|
-| Puntuación media de rúbrica, juez gpt-oss-20b | 0,217 | 0,407 | +0,190 ± 0,030 |
-| Puntuación media de rúbrica, rejuzgado con gpt-oss-120b (high effort) | 0,259 | 0,464 | +0,204 ± 0,034 |
-| Intentos con puntuación máxima (7/7) | 12,1% | 25,4% | no disponible |
-| Problemas con al menos un intento 7/7 (pass@4) | 26,6% | 40,6% | no disponible |
+| Puntuación media de rúbrica, juez gpt-oss-20b (juez de entrenamiento) | 0.217 | 0.407 | +0.190 ± 0.030 |
+| Puntuación media de rúbrica, recalificación con gpt-oss-120b, high effort | 0.259 | 0.464 | +0.204 ± 0.034 |
+| Intentos con puntuación completa (7/7) | 12.1% | 25.4% | no disponible |
+| Problemas con al menos un intento 7/7 (pass@4) | 26.6% | 40.6% | no disponible |
 
-De los 64 problemas, 47 mejoraron y 6 empeoraron. El checkpoint publicado es el último (update 500), no el mejor según la curva de evaluación. No se han publicado resultados en MMLU, HumanEval, GSM8K ni IMO-ProofBench en la información disponible.
+Datos adicionales: 47 problemas mejoraron y 6 empeoraron. El checkpoint evaluado es el último (update 500), no el mejor, de modo que la selección no miró la evaluación. Si las demostraciones truncadas a 32.768 tokens se puntúan como en entrenamiento (0), el modelo obtiene 0.395 y la ganancia es +0.179 ± 0.027.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 4,4 GB solo para pesos, más KV cache; con contexto de 40.960 tokens el consumo crece de forma significativa y requiere planificación de memoria.
-- GPU recomendadas: H200 (usada en entrenamiento con 4 unidades), A100 80 GB y H100 para servir con contexto largo; RTX 4090 (24 GB) puede alojar los pesos en bf16 pero el contexto máximo puede requerir cuantización o límites menores.
-- Cabe en GPU de consumo: sí en términos de pesos (4,4 GB), aunque el contexto de 40.960 tokens y la generación de hasta 32.768 tokens de salida exigen cuidado con la memoria; no se documentan cuantizaciones GGUF oficiales.
-- Despliegue: el autor recomienda vLLM (`vllm serve FineEnvs/Qwen3.5-2B-FineProof-RL --max-model-len 40960`) con API compatible con OpenAI. No se documentan recetas para llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia en bf16: aproximadamente 4,4 GB de pesos más caché KV; con contexto de 40.960 tokens la caché KV puede dominar el consumo, por lo que se recomienda al menos 24 GB para contextos largos.
+- GPU recomendadas: H200 (usada en entrenamiento), A100 80 GB, H100; para inferencia con contexto completo, A100 40 GB o superior.
+- Cabe en GPU de consumo: sí en bf16 con contextos moderados en RTX 4090 (24 GB) o RTX 3090 (24 GB); con cuantización a 8 bits o 4 bits cabría en GPUs de 12-16 GB, aunque el autor no publica pesos cuantizados.
+- Opciones de despliegue: vLLM es el recomendado por el autor (`vllm serve FineEnvs/Qwen3.5-2B-FineProof-RL --max-model-len 40960`); también es compatible con transformers. No se documentan Ollama, llama.cpp ni TGI.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| FineEnvs/Qwen3.5-2B-FineProof-RL | 2,21B | 40.960 | Pruebas de olimpiada vía RL (GRPO) | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-2B (base) | 2,21B | no disponible | Modelo general | no disponible en la información | Hugging Face |
-| QED-Nano (LM-Provers) | no disponible | no disponible | Pruebas matemáticas con juez LLM | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento en la eval del autor | Licencia |
+|---|---|---|---|---|
+| Qwen3.5-2B-FineProof-RL | 2,21B | 40.960 (servicio) | 0.407 media de rúbrica (juez 20b); 0.464 (juez 120b) | Apache 2.0 |
+| Qwen/Qwen3.5-2B (base) | 2,21B | no disponible | 0.217 media de rúbrica (juez 20b); 0.259 (juez 120b) | Apache 2.0 |
+| QED-Nano (referencia del reward) | no disponible | no disponible | no disponible | no disponible |
 
-La comparación cuantitativa directa solo está disponible frente al modelo base Qwen3.5-2B, con las métricas de la tabla de benchmarks. No se dispone de datos de rendimiento de QED-Nano ni de otros modelos comparables en la información proporcionada.
+La comparativa con otros modelos pequeños de razonamiento matemático (por ejemplo, variantes de Qwen2.5-Math o modelos especializados en pruebas) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El juez es el objetivo: entrenamiento y evaluación principal usan jueces gpt-oss. Una auditoría manual de cuatro pruebas 7/7 encontró la idea clave en las cuatro, pero dos contenían afirmaciones falsas o una contradicción sin resolver que un corrector cuidadoso puntuaría en torno a 4/7.
-- Trabajo de exploración en la respuesta: en modo no-thinking el modelo suele desarrollar el problema antes de la prueba final y envuelve esta en un bloque Markdown, lo que complica la extracción automática.
-- Alcance estrecho: solo pruebas de olimpiada en inglés; no evaluado en IMO-ProofBench ni en otros dominios. No es un demostrador verificado: toda prueba debe revisarse.
-- Evaluación pequeña: 64 problemas, una sola ejecución de entrenamiento y errores estándar de aproximadamente 0,03.
-- Riesgo de alucinación matemática: puede citar teoremas de forma incorrecta o dejar pasos sin justificar; el propio autor advierte de contradicciones toleradas por el juez.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3.5-2B y los datos de QED-Nano tienen sus propias condiciones que deben verificarse.
-- Idiomas: únicamente inglés; no se documenta soporte multilingüe.
-- Sin cuantizaciones oficiales publicadas: el despliegue en hardware limitado requiere convertir los pesos, con el riesgo de degradación no evaluada.
+- El juez es el objetivo: entrenamiento y evaluación principal usan jueces gpt-oss. Una auditoría manual de cuatro demostraciones con 7/7 encontró la idea clave en las cuatro, pero dos contenían afirmaciones falsas o una contradicción sin resolver que un corrector cuidadoso puntuaría en torno a 4/7. Las puntuaciones absolutas son optimistas.
+- Trabajo de scratch en la respuesta: en modo no-thinking el modelo suele desarrollar el problema en la propia respuesta antes de la demostración final y la envuelve en un bloque Markdown, lo que complica la extracción automática.
+- Alcance estrecho: solo matemáticas de olimpiada en inglés; no se documenta rendimiento en otros dominios ni idiomas.
+- Riesgo de alucinación: el modelo puede citar resultados no estándar o dejar pasos no justificados, especialmente en problemas fuera de la distribución de FineProofs-RL.
+- Sesgos conocidos: no documentados en la información proporcionada.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo se distribuye sin garantías y el autor no documenta evaluaciones de seguridad.
+- En producción, conviene validar las demostraciones con un corrector humano o un juez de mayor capacidad (gpt-oss-120b) y no confiar en la puntuación del juez de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FineEnvs/Qwen3.5-2B-FineProof-RL
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Dataset de entrenamiento (entornos): https://huggingface.co/datasets/FineEnvs/fineproof-envs-train
-- Dataset de problemas FineProofs-RL: https://huggingface.co/datasets/lm-provers/FineProofs-RL
-- Dataset de tareas de test: https://huggingface.co/datasets/FineEnvs/fineproof-envs-test
-- Dataset con todos los intentos de evaluación: https://huggingface.co/datasets/FineEnvs/fineproof-rl-runs
-- Blog de QED-Nano (origen del juez y los problemas): https://huggingface.co/spaces/lm-provers/qed-nano-blogpost
-- Modelo QED-Nano: https://huggingface.co/lm-provers/QED-Nano
+- Blog post: https://huggingface.co/blog/FineEnvs/fineproofenvs-rl-2b-prover
 - Dashboard de entrenamiento (Trackio): https://huggingface.co/spaces/FineEnvs/fineproof-rl-trackio
+- Runs de evaluación: https://huggingface.co/datasets/FineEnvs/fineproof-rl-runs
 - Código, receta y resultados completos: https://github.com/adithya-s-k/FineEnvs/tree/main/08-math-environments/fineproof
-- Resultados detallados (RESULTS.md): https://github.com/adithya-s-k/FineEnvs/blob/main/08-math-environments/fineproof/training/RESULTS.md
+- RESULTS.md: https://github.com/adithya-s-k/FineEnvs/blob/main/08-math-environments/fineproof/training/RESULTS.md
+- Dataset de entrenamiento: https://huggingface.co/datasets/FineEnvs/fineproof-envs-train
+- Dataset de test: https://huggingface.co/datasets/FineEnvs/fineproof-envs-test
+- Dataset FineProofs-RL: https://huggingface.co/datasets/lm-provers/FineProofs-RL
+- Blogpost de QED-Nano: https://huggingface.co/spaces/lm-provers/qed-nano-blogpost
+- Colección FineProofEnvs: https://huggingface.co/collections/FineEnvs/fineproofenvs-6b057b65f75cc8afbc1579aa

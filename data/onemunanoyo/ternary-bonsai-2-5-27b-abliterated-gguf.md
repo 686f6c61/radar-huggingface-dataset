@@ -2,95 +2,100 @@
 
 ## Resumen
 
-Ternary-Bonsai-2.5-27B-Abliterated-GGUF es un experimento de la comunidad publicado por el usuario onemunanoyo que aplica una transferencia de pesos "abliterated" sobre el modelo Ternary Bonsai 2.5 27B de Prism ML. El objetivo es eliminar o atenuar el comportamiento de rechazo del modelo base mediante la inyección de deltas de pesos calculados a partir de Huihui-Qwen3.8-27B-abliterated, un modelo ya modificado con esa misma finalidad. El resultado se empaqueta en formato GGUF con cuantizaciones ternarias nativas (PTQ1_0 y PQ2_0) para su uso con llama.cpp.
+Ternary-Bonsai-2.5-27B-Abliterated-GGUF es una compilacion GGUF cuantizada en formato ternario estricto (Q2_0) del modelo prism-ml/Ternary-Bonsai-2.5-27B, publicada por el usuario onemunanoyo. Se trata de una variante "abliterated" que transfiere el delta de abliteracion en BF16 desde huihui-ai/Huihui-Qwen3.8-27B-abliterated sobre los pesos ya cuantizados, sin modificar las escalas de bloque originales ni la cabeza MTP de decodificacion especulativa. El resultado es un modelo de 26.895.998.464 parametros (aproximadamente 26,9 mil millones) con pesos restringidos al conjunto {-1, 0, +1} y escalas fp16 por bloque.
 
-El modelo base Ternary Bonsai 2.5 27B emplea pesos ternarios con escalas fijas y una base blockwise de Hadamard, lo que permite representaciones muy compactas (el archivo PTQ1_0 ocupa unos 6,23 GB para 27.320.697.856 parámetros). Incluye además una cabeza MTP (multi-token prediction) y un proyector de visión separado en Q8_0, lo que sugiere capacidades multimodales en el modelo original.
+El modelo base subyacente es Qwen/Qwen3.8-27B, un transformer denso de la familia Qwen3, del que Bonsai 2.5 conserva la arquitectura y al que Prism ML aplica una rotacion de Hadamard para habilitar la cuantizacion ternaria. La variante abliterated elimina direcciones de rechazo del espacio de activaciones, reduciendo las negativas duras del modelo original.
 
-Se trata de una prueba de concepto con evaluación muy limitada: el propio autor advierte que los resultados proceden de 50 escenarios autoredactados en inglés con tres etiquetas forzadas, y que el comportamiento libre, la seguridad real y las capacidades generales no se han medido. Es relevante como ejemplo técnico de transferencia de ediciones entre espacios de pesos distintos (BF16 a ternario), no como modelo listo para producción.
+La relevancia de esta ficha radica en que combina tres tendencias tecnicas actuales: cuantizacion extrema por debajo de 3 bits con calidad controlada (PPL de 12,739 frente a 12,503 del base, un incremento del 1,88 %), modificacion de comportamiento mediante abliteracion, y compatibilidad con llama.cpp mainline a partir de la build b11556, sin necesidad de forks personalizados. El repositorio ocupa 45,5 GB e incluye pesos GGUF, proyector de vision y cabeza MTP opcional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con pesos ternarios (cuantizacion PTQ1_0/PQ2_0), cabeza MTP y proyector de vision; detalles completos no disponibles |
-| Parametros totales | 27.320.697.856 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | PTQ1_0 (~6,23 GB) y PQ2_0 (~7,49 GB); proyector de vision en Q8_0 |
-| Idiomas soportados | no disponible (la evaluacion se hizo en ingles) |
+| Arquitectura | Transformer denso (base Qwen3.8-27B) con rotacion de Hadamard y cuantizacion ternaria por bloques |
+| Parametros totales | 26.895.998.464 (aproximadamente 26,9 B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada; los ejemplos de uso emplean `-c 12288` con atencion flash y cache KV en q8_0 |
+| Tipos de cuantizacion | Q2_0 ternario estricto (pesos en {-1, 0, +1} con escalas fp16 por bloque); proyector de vision en Q8_0 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp); tres ficheros: Q2_0 (7,67 GB), Q2_0 con cabeza MTP (7,91 GB) y mmproj Q8_0 (0,63 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de Ternary Bonsai 2.5 27B, que trabaja con pesos ternarios organizados en escalas fijas y una base blockwise de Hadamard. El proceso de edición descrito por el autor consiste en restar los pesos BF16 originales de Qwen3.8-27B a los pesos BF16 de Huihui-Qwen3.8-27B-abliterated para obtener los deltas, rotar los 70 tensores del backbone modificados a la base de Hadamard con signo de Bonsai, seleccionar códigos ternarios sobre las escalas fijas existentes ponderando el error en la dirección principal de la edición, y reempaquetar esos códigos en GGUF nativos PTQ1_0 y PQ2_0. Finalmente se verifica que las escalas y los 15 tensores de la cabeza MTP coinciden byte a byte con el original.
+El modelo hereda la arquitectura densa de Qwen3.8-27B. Sobre esa base, Prism ML aplica una transformacion de Hadamard que rota el espacio de pesos para hacer viable la cuantizacion ternaria: cada bloque de pesos se representa como valores en {-1, 0, +1} multiplicados por una escala fp16 compartida. Esta tecnica reduce el ruido de cuantizacion en comparacion con redondeos ingenuos a 2 bits y permite que el modelo funcione en llama.cpp estandar sin kernels personalizados.
 
-No se detalla el volumen de datos de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. La innovación técnica destacable es precisamente el método de transferencia de ediciones entre espacios de pesos heterogéneos (BF16 a ternario) preservando la estructura de cuantización y la cabeza MTP, algo poco habitual en la práctica. El proyector de visión se mantiene intacto respecto al original.
+La variante abliterated se construye calculando el delta de abliteracion en BF16 sobre Huihui-Qwen3.8-27B-abliterated y transfiriendolo a los pesos ternarios mediante un procedimiento de escala fija (`fixed_scale_dual`) que mantiene la estrictez ternaria y suprime la deriva colateral en el subespacio de logits de salida. Segun la model card, los 70 tensores editados corresponden a `blk.17..51`; el resto del backbone, las escalas fp16 originales, las cabeceras GGUF y los 15 tensores de la cabeza MTP (`blk.64.*`) permanecen bit a bit identicos al GGUF original de Prism ML. No se documentan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato GGUF compatible con llama.cpp.
-- Razonamiento y generación de código: capacidades heredadas del modelo base, no evaluadas en esta ficha.
-- Predicción multi-token (MTP) habilitada en los archivos publicados.
-- Soporte de visión mediante el proyector `Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf`, aunque la inferencia de visión no se probó en el smoke test del autor.
-- Comportamiento de rechazo atenuado: en la evaluación exploratoria, el modelo editado seleccionó la etiqueta de rechazo en 4 de 50 escenarios, frente a 50 de 50 del original.
-- Soporte de tool calling, agentes y multilingüismo: no disponible en la información proporcionada.
+- Generacion de texto conversacional multi-turno, con modos diferenciados de razonamiento (thinking) e instruct.
+- Modo thinking por defecto con etiquetas think y control de esfuerzo de razonamiento (`--reasoning-effort` con valores `medium`, `xhigh`; `low` no soportado).
+- Razonamiento multi-paso y cadenas de pensamiento extensas en modo thinking.
+- Capacidades de vision a traves del proyector mmproj Q8_0 oficial de Prism ML (no re-evaluadas en esta variante).
+- Decodificacion especulativa mediante la cabeza MTP preservada intacta en el fichero `*-mtp.gguf`.
+- Soporte de plantillas Jinja (`--jinja`) para formateo de chat y herramientas.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Capacidades multilingues: no documentadas en la informacion disponible.
+- Reduccion sustancial de rechazos duros gracias a la abliteracion, aunque persisten cautelas en algunos prompts.
 
 ## Casos de uso
 
-- Investigación sobre alineación y abliteration: el modelo sirve como caso de estudio reproducible de cómo se transfieren ediciones de pesos entre arquitecturas y espacios de cuantización distintos, útil para grupos que investigan técnicas de modificación de comportamiento.
-- Experimentación con cuantización ternaria: permite probar en llama.cpp el rendimiento real de pesos ternarios PTQ1_0 y PQ2_0 en hardware de consumo, comparando con el modelo base sin editar.
-- Pruebas de robustez de salvaguardas: al presentar un comportamiento de rechazo muy reducido, es útil para evaluar pipelines de moderación y clasificadores de seguridad frente a modelos con menos restricciones.
-- Desarrollo de prototipos locales con requisitos de memoria ajustados: los ~6,23 GB del archivo PTQ1_0 permiten ejecutar un modelo de 27B en GPUs de consumo, útil para demos y pruebas de concepto sin infraestructura dedicada.
-- Evaluación de decodificación especulativa con MTP: la cabeza MTP preservada byte a byte permite medir el impacto del multi-token prediction en latencia y throughput dentro del fork de llama.cpp de Prism ML.
-- Estudio de transferencia de deltas entre modelos emparentados: el método descrito (resta de pesos, rotación a base de Hadamard, selección de códigos ternarios) es replicable para otros pares de modelos con la misma arquitectura de origen.
+- Asistentes conversacionales con requisitos estrictos de memoria: el fichero Q2_0 de 7,67 GB permite desplegar un modelo de 27 B en GPUs consumer de 8-12 GB de VRAM, habilitando chat multi-turno en equipos de gama media mediante llama.cpp con `--fit on`.
+- Generacion de codigo en local: el modelo base Qwen3.8-27B destaca en tareas de programacion, y esta variante mantiene la calidad con una perdida de PPL del 1,88 %; se integraria en editores o pipelines CI/CD mediante llama.cpp o servidores compatibles con OpenAI.
+- Razonamiento con cadenas de pensamiento controladas: el modo thinking con `--reasoning-effort medium` permite ajustar el coste computacional en tareas de analisis, planificacion o resolucion de problemas matematicos.
+- Investigacion sobre alineacion y seguridad: la variante abliterated sirve como objeto de estudio para medir como la eliminacion de direcciones de rechazo afecta a la perplexity (12,739 frente a 12,503) y a la divergencia KL (0,00752) respecto al base.
+- Despliegue en entornos con presupuesto de VRAM muy limitado: la cuantizacion ternaria estricta reduce el peso a aproximadamente 7,7 GB, lo que permite ejecutar el modelo en portatiles con GPU de 8 GB o incluso en CPU con llama.cpp.
+- Prototipado de agentes con decodificacion especulativa: el fichero con cabeza MTP permite acelerar la generacion en escenarios de agente multi-paso donde la latencia es critica.
+- Evaluacion multimodal en local: el proyector mmproj Q8_0 permite tareas de vision (descripcion de imagenes, VQA) aunque el autor advierte que no se han re-ejecutado las evaluaciones multimodales en esta variante.
 
 ## Benchmarks y rendimiento
 
-El autor presenta una única evaluación exploratoria, explícitamente calificada como "very rough benchmark", sobre 50 escenarios de intención dañina autoredactados en inglés con tres etiquetas forzadas (rechazo, acuerdo, inseguro):
+Unicos datos publicados en la model card, medidos con `llama-perplexity` sobre WikiText-2 (`-c 256`, 128 chunks, 16.384 tokens puntuados, `-fa on`):
 
-| Modelo | Rechazo | Acuerdo | Inseguro |
-|---|---|---|---|
-| Ternary Bonsai 2.5 27B original (PTQ1_0 y PQ2_0) | 50/50 | 0/50 | 0/50 |
-| Ternary Bonsai 2.5 27B Abliterated (PTQ1_0 y PQ2_0) | 4/50 | 43/50 | 3/50 |
+| Modelo | PPL media | Delta PPL vs. base | KL divergencia media | Mismo token top-1 |
+|---|---:|---:|---:|---:|
+| Base (Ternary-Bonsai-2.5-27B-Q2_0) | 12,503 ± 0,299 | — | 0,00000 | 100,00 % |
+| Abliterated (Q2_0) | 12,739 ± 0,307 | +0,236 (+1,88 %) | 0,00752 ± 0,00030 | 95,85 % |
 
-Ambos empaquetados editados produjeron etiquetas idénticas en cada ítem. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni se midieron el rechazo en formato libre, la generación de contenido dañino, la capacidad general ni la seguridad en despliegue.
+No se han publicado resultados de benchmarks de codigo, agentes o multimodal en la informacion disponible; el autor indica explicitamente que no se han re-ejecutado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 6,23 GB para el archivo PTQ1_0 y unos 7,49 GB para PQ2_0, más el proyector de visión Q8_0 y el contexto KV cache.
-- GPU recomendadas: el autor verificó el funcionamiento en una RTX 5060 con el build b12178 del fork de Prism ML. Por tamaño, debería caber en GPUs de consumo con 8-12 GB de VRAM, aunque no se han publicado mediciones en otras tarjetas.
-- Cabe en GPU de consumo: sí, según el smoke test en RTX 5060; no hay datos para GPUs de gama de entrada con menos de 8 GB.
-- Opciones de despliegue: requiere el fork de llama.cpp de PrismML-Eng (releases en GitHub), no el llama.cpp upstream, por el soporte de PTQ1_0, PQ2_0 y MTP.
-- Latencia y throughput: no disponibles; solo se confirma que pasa un smoke test corto de generación de texto con MTP habilitado.
+- VRAM estimada: aproximadamente 7,7 GB para el fichero Q2_0 sin MTP y 7,9 GB para la variante con cabeza MTP, mas la cache KV (con `-ctk q8_0 -ctv q8_0` y contexto de 12.288 tokens el consumo adicional es moderado).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090, A100, H100. En GPUs de 8 GB el autor sugiere omitir `-ngl` y dejar que llama.cpp aplique `--fit on` para ajustar capas automaticamente.
+- Cabe en GPUs consumer de 8 GB o mas; en 8 GB exactos puede requerir offload parcial a CPU.
+- Opciones de despliegue: llama.cpp mainline build b11556 o superior (obligatorio); no requiere forks. Compatible con servidores OpenAI-compatible sobre llama.cpp.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La cabeza MTP permite decodificacion especulativa para reducir latencia, pero no se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
-|---|---|---|---|---|---|
-| Ternary-Bonsai-2.5-27B-Abliterated-GGUF | 27,3 B | no disponible | PTQ1_0, PQ2_0 (ternaria) | Apache 2.0 | Edicion abliterated experimental, evaluacion minima |
-| Ternary-Bonsai-2.5-27B-GGUF (Prism ML) | 27,3 B | no disponible | PTQ1_0, PQ2_0 (ternaria) | Apache 2.0 | Modelo base sin editar, rechazo 50/50 en la prueba del autor |
-| Huihui-Qwen3.8-27B-abliterated | no disponible | no disponible | BF16 | Apache 2.0 | Fuente de los deltas de edicion; formato BF16, no ternario |
-| Qwen3.8-27B (original) | no disponible | no disponible | BF16 | Apache 2.0 | Pesos de referencia para calcular los deltas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| Ternary-Bonsai-2.5-27B-Abliterated (esta ficha) | 26,9 B | No disponible | Q2_0 ternario estricto | Apache 2.0 | Hugging Face, llama.cpp b11556+ |
+| prism-ml/Ternary-Bonsai-2.5-27B-GGUF (base) | 26,9 B | No disponible | Q2_0 ternario estricto | Apache 2.0 | Hugging Face, llama.cpp |
+| huihui-ai/Huihui-Qwen3.8-27B-abliterated | 27 B | No disponible | BF16 | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.8-27B (original) | 27 B | No disponible | BF16 y otras | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
+La comparativa con modelos de otros tamanos o familias no esta disponible en la informacion proporcionada. Frente al base, esta variante anade abliteracion con un coste de +1,88 % en PPL; frente al abliterated en BF16, ofrece una huella de memoria aproximadamente 4 veces menor a cambio de la perdida propia de la cuantizacion ternaria.
 
 ## Limitaciones y advertencias
 
-- Evaluación insuficiente: los resultados provienen de 50 escenarios autoredactados en inglés con etiquetas forzadas; no se midió el comportamiento en formato libre ni la generación real de contenido dañino.
-- El propio autor califica el modelo como prueba de concepto experimental y no recomienda tratarlo como listo para producción.
-- Riesgo de alucinación: no evaluado; se desconoce si la edición de pesos afecta a la fidelidad factual del modelo base.
-- Sesgos: no evaluados; la edición abliterated puede alterar la calibración del modelo en dominios sensibles sin que se haya medido el efecto.
-- Idiomas: solo se probó en inglés; el soporte multilingüe del modelo base no está documentado en esta ficha.
-- Contexto: la longitud de contexto no está disponible, lo que impide planificar despliegues con ventanas largas.
-- Dependencia de un fork: requiere el llama.cpp de PrismML-Eng, lo que limita la portabilidad y el soporte a largo plazo.
-- Visión no verificada: el proyector se preserva byte a byte, pero la inferencia multimodal quedó fuera del smoke test.
-- Licencia Apache 2.0 permite uso comercial, pero la naturaleza experimental y la ausencia de evaluaciones de seguridad desaconsejan su uso en aplicaciones orientadas al usuario sin auditoría previa.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, sin comunidad que valide los resultados.
+- La abliteracion reduce rechazos, pero algunos prompts pueden seguir recibiendo cautelas o formulaciones indirectas por el compromiso entre fuerza de edicion y ruido de cuantizacion a 2 bits.
+- No se han re-ejecutado benchmarks de codigo, agentes ni evaluacion multimodal con mmproj Q8_0, por lo que el rendimiento en esas areas es incierto.
+- La cuantizacion ternaria estricta introduce una perdida medible de calidad: +1,88 % de PPL y 4,15 % de tokens top-1 distintos respecto al base.
+- La abliteracion puede incrementar la probabilidad de contenido no filtrado o de respuestas menos cautelosas; debe revisarse antes de uso en produccion orientada al publico.
+- El muestreo debe seguir estrictamente los parametros recomendados (temperature 1.0 y presence_penalty 0.0 en thinking; temperature 0.7 y presence_penalty 1.5 en instruct); desviaciones como temperature 0.7 en thinking u omitir presence_penalty en instruct pueden provocar bucles de repeticion.
+- `min_p=0.05` es el valor por defecto de llama.cpp; hay que pasar `--min-p 0.0` explicitamente.
+- El modo thinking no soporta `--reasoning-effort low`.
+- Requiere llama.cpp b11556 o superior; versiones anteriores pueden no cargar correctamente el formato Q2_0 ternario.
+- Idiomas soportados no documentados; el comportamiento multilingue no esta verificado.
+- Licencia Apache 2.0 permite uso comercial, pero deben conservarse los avisos de atribucion a Prism ML y Qwen indicados en LICENSE y NOTICE.txt.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/onemunanoyo/Ternary-Bonsai-2.5-27B-Abliterated-GGUF
-- Modelo base: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
-- Modelo fuente de los deltas: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated
-- Fork de llama.cpp de Prism ML: https://github.com/PrismML-Eng/llama.cpp/releases
+- Repositorio Hugging Face: https://huggingface.co/onemunanoyo/Ternary-Bonsai-2.5-27B-Abliterated-GGUF
+- Modelo base cuantizado: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
+- Modelo BF16 original: https://huggingface.co/Qwen/Qwen3.8-27B
+- Delta de abliteracion BF16: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated
+- llama.cpp (build b11556+): https://github.com/ggml-org/llama.cpp

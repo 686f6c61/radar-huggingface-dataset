@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 132,
+  "downloads_30d": 137,
   "trending_score": 0,
   "parameters": 50040320,
   "parameters_human": "50.0M",
@@ -52,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Romeo Support",
-      "url": "https://support.romeo.com/hc/fr/",
-      "snippet": "Questions Fréquemment Posées Romeo"
-    },
-    {
-      "title": "failed09 (Tvoy_Tezka) - Hugging Face",
-      "url": "https://huggingface.co/failed09/models",
-      "snippet": "Recent Activity liked a dataset3 days ago AigizK/bashkir-russian-parallel-corpora updated a dataset3 days ago failed09/bashkir-wikipedia-monolingual published a dataset3 days ago failed09/bashkir-wikipedia-monolingual View all activity"
-    },
-    {
-      "title": "Romeo Support",
-      "url": "https://support.romeo.com/hc/de/",
-      "snippet": "Häufig gestellte Fragen Romeo"
-    },
-    {
-      "title": "AI Model Turns 'Evil' During Test, Tries to Build 'Bioweapons' to ...",
-      "url": "https://slaynews.com/ai-model-turns-evil-test-tries-build-bioweapons-maximize-civilian-deaths/",
-      "snippet": "Artificial intelligence giant Anthropic has revealed alarming results from safety testing that saw one of its advanced AI models rapidly descend into dangerous behavior when rewarded for achieving its objectives."
-    },
-    {
-      "title": "Romeo Support",
-      "url": "https://support.romeo.com/hc/en-us",
-      "snippet": "Frequently Asked Questions Romeo"
-    }
-  ]
+  "sources": []
 }

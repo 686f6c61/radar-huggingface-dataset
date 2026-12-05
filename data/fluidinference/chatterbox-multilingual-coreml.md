@@ -2,105 +2,106 @@
 
 ## Resumen
 
-Chatterbox Multilingual — CoreML es una exportación a CoreML del modelo de síntesis de voz ResembleAI/chatterbox en su variante multilingüe, realizada por FluidInference. El objetivo es ejecutar text-to-speech de calidad dentro del ecosistema Apple (macOS e iOS) aprovechando la aceleración por GPU y Neural Engine, sin depender de PyTorch en tiempo de inferencia. El paquete se distribuye como un conjunto de modelos CoreML (`.mlpackage` fuente y `.mlmodelc` compilado) más ficheros de tablas de embeddings y un tokenizador de grafemas.
+Chatterbox Multilingual CoreML es la exportación a CoreML del modelo de síntesis de voz ResembleAI/chatterbox en su variante multilingüe de 23 idiomas, realizada por FluidInference. El paquete descompone el pipeline original de PyTorch en cinco grafos CoreML independientes (prefill y decode del transformer T3, el flow de S3Gen y el vocoder HiFTNet) más tablas de embeddings y tokenizador, de modo que todo el proceso de inferencia TTS se ejecuta de forma nativa en Apple Silicon, tanto en macOS como en iOS.
 
-La arquitectura reproduce el pipeline original de Chatterbox en tres etapas: un módulo autorregresivo T3 basado en un transformer tipo Llama de 520 M de parámetros que genera tokens de habla, un módulo de flow matching S3Gen que convierte esos tokens en tramas mel, y un vocoder HiFTNet que produce la forma de onda final a 24 kHz. El export cubre prefill, decode, flow y vocoder; el host debe aportar normalización de texto, tokenización, CFG, penalizaciones de repetición, muestreo y análisis de alineamiento.
+El modelo resuelve un problema concreto de despliegue: el checkpoint original de Chatterbox requiere PyTorch y no es viable en dispositivos Apple con requisitos de latencia y consumo ajustados. Esta conversión mantiene el backbone T3 (un transformer tipo Llama de 520M parámetros) y el generador S3Gen, pero los empaqueta como `.mlpackage` y `.mlmodelc` con precisión fp16, con un decode autorregresivo de 16,8 ms por paso cuando se usa el estado interno de CoreML (`MLState`).
 
-El modelo soporta 23 idiomas (la lista de etiquetas incluye 25 códigos) y se publica con licencia MIT, heredada del modelo base. Su relevancia radica en que permite TTS multilingüe y clonación de voz en dispositivo (on-device) en plataformas Apple, con pasos de decode de 16,8 ms en modo stateful, lo que habilita aplicaciones de baja latencia sin enviar audio a la nube.
+Es relevante para desarrolladores que necesitan TTS local, sin conexión y con voz integrada en aplicaciones iOS o macOS, con cobertura de 23 idiomas y sin dependencia de servicios en la nube. La licencia es MIT, heredada del modelo base, aunque la exportación no incluye la etapa de watermarking que ResembleAI incorpora en su pipeline Python.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Text-to-speech en tres etapas: T3 (transformer autorregresivo tipo Llama-520M) + S3Gen (flow matching) + HiFTNet (vocoder neuronal) |
-| Parametros totales | ≈520 M en el modulo T3 (Llama-520M); el resto de componentes (S3Gen, HiFTNet) no especifican recuento |
+| Arquitectura | Pipeline TTS en dos etapas: transformer autorregresivo T3 (tipo Llama, 520M) + flow matching S3Gen + vocoder HiFTNet, exportados como grafos CoreML separados |
+| Parametros totales | Aproximadamente 520M en T3; el resto del pipeline (flow y vocoder) se distribuye en paquetes de 229 MB y 40 MB en fp16 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Prefill sobre contexto de texto de ≤256 tokens; KV cache de 1024 slots |
-| Tipos de cuantizacion | fp16 (CoreML). No se documentan otras cuantizaciones en este export |
-| Idiomas soportados | 23 idiomas: en, fr, de, es, it, pt, pl, tr, ru, nl, cs, ar, zh, ja, hu, ko, hi, da, el, fi, he, ms, no, sv, sw |
-| Licencia | MIT (hereda de ResembleAI/chatterbox) |
-| Formato de pesos | CoreML (`.mlpackage` y `.mlmodelc`); tablas en safetensors; tokenizador en JSON |
+| Longitud de contexto | 256 tokens de texto en prefill (bucket T256) y 1024 posiciones de KV cache en decode |
+| Tipos de cuantizacion | fp16 (única precisión publicada en el repo); no se distribuyen variantes int8 ni int4 |
+| Idiomas soportados | 23: en, fr, de, es, it, pt, pl, tr, ru, nl, cs, ar, zh, ja, hu, ko, hi, da, el, fi, he, ms, no, sv, sw |
+| Licencia | MIT |
+| Formato de pesos | CoreML `.mlpackage` y `.mlmodelc` compilado, más `tables.safetensors` para embeddings y tokenizador JSON |
+| Tamano del repo | 2,4 GB |
+| Frecuencia de muestreo de salida | 24 kHz |
+| Requisito minimo de SO | macOS 15+ / iOS 18+ para el decode con estado (`MLState`) |
 
 ## Arquitectura y entrenamiento
 
-El export mantiene el pipeline de tres etapas de Chatterbox. El modulo T3 es un transformer autorregresivo tipo Llama con 520 M de parametros que opera en dos fases: un prefill sobre un contexto de texto de hasta 256 tokens que inicializa una KV cache de 1024 slots, y un decode paso a paso que reutiliza esa cache. La variante stateful aloja la KV cache en `MLState` (16,8 ms por paso, macOS 15+/iOS 18+), mientras que la variante sin estado la pasa como tensores de entrada/salida (38 ms por paso). El modulo S3Gen implementa un flow matching con bucket de 500 tokens que produce 1000 tramas mel mediante 10 pasos de Euler con CFG integrado en el grafo. El vocoder HiFTNet convierte las tramas mel en forma de onda a 24 kHz (0,09 s por llamada).
+La arquitectura reproduce el diseño de Chatterbox: un transformer autorregresivo T3 que predice tokens de habla a partir de texto tokenizado por grafemas, seguido de un modelo de flow matching (S3Gen) que convierte esos tokens en mel-espectrogramas y un vocoder HiFTNet que genera la forma de onda a 24 kHz. La exportación separa el grafo en prefill (contexto de hasta 256 tokens con batch CFG de 2, inicializando una KV cache de 1024 posiciones) y decode de un solo paso, con dos variantes: una que pasa la KV cache como tensores de entrada/salida (38 ms por paso) y otra que la mantiene en `MLState` (16,8 ms por paso).
 
-No se detallan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO), ya que este repositorio es unicamente un export de inferencia y las innovaciones destacables son de empaquetado: separacion de la KV cache en `MLState`, ficheros de tablas (`tables.safetensors`) con embeddings de texto/habla y posicionales, y la exposicion de las filas de atencion del analizador de alineamiento (`align_attn`) como salidas del grafo para que el host reproduzca las heuristicas de `AlignmentStreamAnalyzer`. La conversion se realizo con el toolkit mobius (PR #89).
+Los detalles de entrenamiento del modelo base no se detallan en la información disponible de esta exportación. El paquete incluye un tokenizador de grafemas para 23 idiomas (`grapheme_mtl_merged_expanded_v1.json`), tablas de embeddings de texto y habla con posiciones aprendidas, y una voz integrada precalculada. La conversión mantiene una paridad numérica verificada frente a PyTorch: logits con error máximo de 2,6e-02 en fp16 (rango ±15), filas de alineamiento con 1,4e-03, mel del flow con 2,4e-02 y forma de onda del vocoder con 1,7e-02. La innovación principal no está en el entrenamiento sino en el particionado del grafo para que cada etapa sea un artefacto CoreML independiente con buckets fijos de tokens y frames.
 
 ## Capacidades
 
-- Sintesis de voz multilingue en 23 idiomas a partir de texto de entrada.
-- Generacion de voz autorregresiva con contexto de texto de hasta 256 tokens y KV cache de 1024 slots.
-- Sintesis de habla a 24 kHz mediante vocoder HiFTNet.
-- Condicionamiento con una voz integrada por defecto (`voice-default.safetensors`).
-- Clonacion de voz a partir de un wav de referencia (requiere preparar la voz offline en Python con los encoders VoiceEncoder / S3TokenizerV2 / CAMPPlus, que no estan convertidos en este repo).
-- Analisis de alineamiento expuesto mediante las filas `align_attn` para heurísticas del lado del host.
-- No se documenta soporte de tool calling, function calling ni agentes; es un modelo exclusivamente de text-to-speech.
-- No incorpora etapa de watermarking (el pipeline Python original de Resemble embebe el watermarker Perth, que este export no incluye).
+- Síntesis de voz multilingüe en 23 idiomas con un único modelo y tokenizador de grafemas compartido.
+- Generación de voz integrada (voz por defecto precalculada) sin necesidad de referencia de audio.
+- Clonación de voz a partir de un wav de referencia, aunque requiere preparar la condicionalidad offline en Python con los encoders VoiceEncoder, S3TokenizerV2 y CAMPPlus, que no se incluyen convertidos en este repo.
+- Control de generación mediante CFG (classifier-free guidance), penalización de repetición y muestreo min-p/top-p implementados en el runtime anfitrión.
+- Salida de filas de atención de alineamiento (`align_attn`) para el analizador de alineamiento en streaming.
+- Ejecución completamente local en Apple Silicon, sin llamadas de red.
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo exclusivamente TTS.
+- No incluye capacidades de visión, audio de entrada ni modo thinking.
 
 ## Casos de uso
 
-- Lectura de contenido en aplicaciones iOS: integrar los modelos CoreML para leer articulos, noticias o libros en voz alta en el dispositivo, aprovechando el decode stateful de 16,8 ms por paso para una reproduccion fluida.
-- Asistentes de voz on-device en macOS: generar respuestas habladas sin enviar texto ni audio a servidores, con la ventaja de privacidad que supone ejecutar la sintesis localmente sobre CPU+GPU.
-- Accesibilidad: narracion de interfaz, lectura de mensajes y conversion de texto a voz para usuarios con discapacidad visual, con soporte en 23 idiomas dentro de la misma app.
-- Localizacion de aplicaciones: producir voces en varios idiomas (es, fr, de, it, pt, etc.) reutilizando el mismo modelo y tokenizador de grafemas, evitando pipelines separados por idioma.
-- Doblaje y prototipado de audio: generar pistas de voz para demos, videos o podcasts en fase de borrador antes de recurrir a grabacion humana, dada la licencia MIT y la ausencia de dependencia de nube.
-- Audio para agentes conversacionales: alimentar la respuesta de un LLM con la sintesis de voz en el propio dispositivo, manteniendo la latencia baja gracias a la KV cache persistente en `MLState`.
-- Clonacion de voz personalizada (preparada offline): generar voces a partir de una referencia wav procesada previamente con los encoders no incluidos, util para avatares o asistentes con identidad de marca.
+- Lectura por voz en aplicaciones iOS: integración del paquete `.mlmodelc` en una app nativa para narrar contenido con la voz integrada, aprovechando el decode con `MLState` a 16,8 ms por paso para mantener una reproducción fluida.
+- Asistentes de voz sin conexión en macOS: un asistente de escritorio que convierte respuestas de texto en audio localmente, sin enviar texto del usuario a servidores externos y con cobertura de 23 idiomas para usuarios internacionales.
+- Accesibilidad: lectura de pantalla y descripción de interfaces para usuarios con discapacidad visual, ejecutándose en el dispositivo con latencia baja y sin coste por petición.
+- Audiolibros y pódcast generados: síntesis por lotes de textos largos divididos en segmentos de hasta 256 tokens de contexto, con el flow en buckets de 500 tokens que producen 1000 frames mel.
+- Localización de contenido: generación de pistas de voz en español, francés, alemán, árabe, chino o japonés a partir de un mismo guion, usando el tokenizador de grafemas multilingüe y la voz integrada o una voz clonada preparada offline.
+- Prototipado de interfaces conversacionales: pruebas de UX de voz en simuladores iOS y macOS sin infraestructura de servidores, útil para equipos que validan flujos antes de escalar a producción.
+- Preprocesado de datos para entrenamiento de ASR: generación de corpus sintéticos multilingües en local para aumentar datasets de reconocimiento de voz.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MOS, WER, MMLU, etc.) en la informacion disponible. El repositorio solo aporta una tabla de paridad numerica frente a la implementacion PyTorch original:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que se trata de un modelo TTS y la model card solo reporta métricas de paridad numérica y latencia.
 
-| Comprobacion | Resultado |
+| Medición | Resultado |
 |---|---|
-| T3 wrappers vs stock (fp32) | logits 3,8e-05; filas de alineamiento exactas |
-| T3 CoreML fp16 | logits 2,6e-02 (rango ±15); align 1,4e-03 |
-| Flow CoreML fp16 | mel max 2,4e-02; media 2,7e-03 |
-| HiFT CoreML fp16 | wav max 1,7e-02; media 2,6e-04 |
-| Round-trip ASR end-to-end (en) | transcripcion exacta, coincide con la linea base de PyTorch |
-
-No se dispone de comparaciones con otros modelos de TTS en la informacion proporcionada.
+| Paridad T3 wrappers vs PyTorch fp32 | logits 3,8e-05; filas de alineamiento exactas |
+| Paridad T3 CoreML fp16 | logits 2,6e-02 (rango ±15); alineamiento 1,4e-03 |
+| Paridad Flow CoreML fp16 | mel máximo 2,4e-02; media 2,7e-03 |
+| Paridad HiFT CoreML fp16 | wav máximo 1,7e-02; media 2,6e-04 |
+| Round-trip ASR en inglés | transcripción exacta, igual que la línea base PyTorch |
+| Latencia decode (KV como tensores) | 38 ms por paso |
+| Latencia decode (KV en `MLState`) | 16,8 ms por paso |
+| Latencia vocoder HiFT | 0,09 s por llamada |
+| Tamano por componente | prefill 977 MB, decode 977 MB, flow 229 MB, HiFT 40 MB, tablas 34 MB |
 
 ## Requisitos de hardware
 
-- Plataforma objetivo: Apple Silicon (macOS e iOS). El repo usa CoreML como formato de pesos.
-- Tamano del repositorio: 2,4 GB; el modelo mas grande (T3 prefill/decode) ocupa 977 MB en fp16; el flow 229 MB, el vocoder 40 MB, las tablas 34 MB.
-- Memoria: al ser pesos fp16 y varios grafos, se recomienda disponibilidad de memoria unificada suficiente para cargar T3 (977 MB) junto con flow y vocoder; no se especifica un minimo exacto.
-- Modo stateful (`MLState`) requiere macOS 15+ o iOS 18+.
-- Modo sin estado (`T3-Decode-M1024-fp16`) tiene mayor latencia por paso (38 ms frente a 16,8 ms).
-- Compute units: CPU+GPU recomendado. No cargar los paquetes T3 con `.cpuOnly`, ya que provoca un crash en la prediccion; usar `.cpuAndGPU` o `.all`.
-- Aceleracion: no se documenta uso explicito del Neural Engine; los grafos T3 declaran CPU+GPU.
-- No se documentan opciones de despliegue tipo vLLM, llama.cpp, Ollama o TGI: este export es especifico de CoreML.
-- Throughput y latencia: 16,8 ms por paso de decode (stateful) y 38 ms por paso (sin estado); vocoder HiFT a 0,09 s por llamada.
+- VRAM o memoria unificada: los pesos fp16 suman aproximadamente 2,2 GB entre los cinco grafos; en Apple Silicon se comparte con la memoria del sistema, por lo que se recomienda al menos 4-6 GB libres para trabajar con holgura.
+- GPU recomendadas: cualquier chip Apple Silicon (M1 o posterior) con soporte de CoreML y macOS 15+ o iOS 18+ para la variante con estado. No se distribuyen artefactos para CUDA ni ROCm.
+- Cabe en GPUs de consumo Apple: sí, en todos los Mac con M1/M2/M3/M4 y en iPhone/iPad compatibles con iOS 18. No está pensado para GPUs NVIDIA o AMD.
+- Despliegue: CoreML nativo a través de la API de Vision/CoreML en macOS e iOS. No hay soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Advertencia crítica: no cargar los paquetes T3 con `.cpuOnly`, porque la predicción falla de forma determinista; usar `.cpuAndGPU` o `.all`.
+- Latencia estimada: con decode a 16,8 ms por paso y vocoder a 0,09 s por llamada, una frase corta se completa en décimas de segundo en hardware M-series; el throughput exacto en tokens de audio por segundo no está publicado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / formato | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / plataforma |
 |---|---|---|---|---|---|
-| Chatterbox Multilingual — CoreML (este) | ≈520 M en T3 | Texto ≤256 tokens; CoreML `.mlpackage`/`.mlmodelc` | 23 | MIT | Hugging Face, FluidInference |
-| ResembleAI/chatterbox (upstream, variante multilingue) | ≈520 M en T3 (mismo backbone) | Pipeline PyTorch completo | 23 | MIT | Hugging Face |
-| Otras alternativas de TTS (XTTS, Kokoro, Piper, etc.) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Chatterbox Multilingual CoreML (este) | ~520M en T3 | 256 tokens prefill / 1024 KV | 23 | MIT | CoreML, Apple Silicon |
+| ResembleAI/chatterbox (original) | ~520M en T3 | Igual que el base | 23 en variante multilingüe | MIT | PyTorch, multiplataforma con GPU |
+| Kokoro TTS | No disponible en la información proporcionada | No disponible | No disponible | No disponible | No disponible |
+| Piper TTS | No disponible en la información proporcionada | No disponible | No disponible | No disponible | No disponible |
 
-Solo se dispone de datos verificables del modelo base ResembleAI/chatterbox; no se ha recopilado informacion cuantitativa de otros modelos de TTS en la busqueda realizada, por lo que el resto de la comparativa queda como no disponible.
+La comparación con alternativas TTS ligeras no puede completarse con datos verificados en esta información; los valores de modelos como Kokoro o Piper no se han confirmado aquí y no deben tomarse como referencia sin consultar sus fichas oficiales.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, codigo ni razonamiento; solo sintetiza voz a partir de texto.
-- No se documentan datos de sesgo del modelo base multilingue; la calidad por idioma puede variar y no se aportan metricas por lengua.
-- Riesgo de pronunciacion incorrecta en nombres propios, siglas, numeros o palabras poco frecuentes, al depender de un tokenizador de grafemas.
-- El contexto de texto esta limitado a ≤256 tokens por prefill; entradas mas largas requieren troceado.
-- La clonacion de voz requiere encoders (VoiceEncoder, S3TokenizerV2, CAMPPlus) no incluidos en este repositorio; hay que preparar las voces offline en Python.
-- Cargar los paquetes T3 con `.cpuOnly` provoca un crash en la prediccion; es obligatorio usar `.cpuAndGPU` o `.all`.
-- El decode stateful necesita macOS 15+ o iOS 18+, lo que restringe versiones de sistema anteriores.
-- Este export no incluye la etapa de watermarking Perth del pipeline original de Resemble; la trazabilidad del audio generado queda en manos del integrador.
-- Licencia MIT: permite uso comercial y modificacion, pero obliga a conservar el aviso de copyright y la licencia; conviene verificar tambien las condiciones del modelo base upstream.
-- No se han publicado benchmarks estandar de calidad (MOS) ni de error (WER) para este export.
+- No incluye la etapa de watermarking de Resemble (Perth) que sí incorpora el pipeline Python original, lo que puede ser un problema de cumplimiento si se exige trazabilidad de audio sintético.
+- La clonación de voz requiere preparar las condicionalidades offline en Python; el repo no incluye los encoders VoiceEncoder, S3TokenizerV2 ni CAMPPlus convertidos a CoreML.
+- El contexto de texto está limitado a 256 tokens por segmento de prefill; textos más largos deben trocearse en el runtime anfitrión.
+- El runtime anfitrión debe implementar por su cuenta la normalización de texto, la tokenización, la combinación CFG, la penalización de repetición, el muestreo, el manejo de EOS, el analizador de alineamiento y el ruido de SineGen y CFM; el paquete CoreML no es autónomo.
+- Riesgo de alucinación y artefactos de pronunciación en idiomas con poca representación en el corpus de entrenamiento del modelo base; no se publican métricas de calidad subjetiva (MOS) en esta información.
+- Solo funciona en Apple Silicon con versiones recientes de macOS/iOS; no hay ruta de despliegue en Linux, Windows ni servidores con GPU NVIDIA.
+- La licencia MIT permite uso comercial, pero conviene revisar las condiciones del modelo base y de las voces de referencia empleadas, especialmente en clonación.
+- El número de descargas (157) y de likes (0) indica adopción temprana; la API y los artefactos pueden cambiar sin aviso.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/FluidInference/chatterbox-multilingual-coreml
+- Modelo en Hugging Face: https://huggingface.co/FluidInference/chatterbox-multilingual-coreml
 - Modelo base: https://huggingface.co/ResembleAI/chatterbox
-- FluidInference (GitHub): https://github.com/FluidInference
-- Toolkit de conversion mobius (PR #89): https://github.com/FluidInference/mobius/pull/89
-- Puerto de referencia del analizador (`verify/analyzer_port.py`): incluido en el toolkit de conversion mobius
+- Repositorio de FluidInference: https://github.com/FluidInference
+- Pull request de conversión (mobius PR #89): https://github.com/FluidInference/mobius/pull/89
+- Rama de trabajo del toolkit: https://github.com/FluidInference/mobius/tree/feat/chatterbox-mtl-coreml

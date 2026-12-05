@@ -2,88 +2,85 @@
 
 ## Resumen
 
-Water-AI-GPT2 es un modelo de generacion de texto publicado en Hugging Face por el usuario Jar-ai el 11 de noviembre de 2026. Se trata de un ajuste fino (fine-tuning) de la arquitectura GPT-2, segun los tags del repositorio y el campo `library_name: transformers`. El modelo cuenta con 630.773.760 parametros, lo que corresponde a la variante GPT-2 large, y se distribuye en formato safetensors con un tamano de repositorio de 2,7 GB.
+Water-AI-GPT2 es un modelo de generación de texto publicado por el usuario Jar-ai en Hugging Face bajo licencia Apache 2.0. Se trata de un GPT-2 con cabeza de modelado de lenguaje (LM head) de aproximadamente 630 millones de parámetros reales según los pesos en safetensors, aunque el autor lo describe en la model card como un modelo de "0.1B". El modelo fue entrenado desde cero (o ajustado) en Kaggle utilizando dos GPU T4 gratuitas, con un conjunto de hiperparámetros documentado de forma explícita en la model card.
 
-La model card es practicamente inexistente: fue generada de forma automatica por el Trainer de Hugging Face y conserva los marcadores de plantilla sin completar. No se especifica el modelo base exacto, el dataset de entrenamiento, los idiomas soportados ni la licencia. El autor declara que el modelo se entrena sobre un dataset denominado "None", lo que indica que la configuracion de entrenamiento no registro correctamente la fuente de datos.
+La particularidad de este modelo es su alcance deliberadamente limitado: según el propio autor, solo genera variaciones de la palabra "bloop" y no debe usarse en casos reales. No se trata, por tanto, de un modelo de propósito general, sino de un experimento de entrenamiento a pequeña escala con fines probablemente didácticos o de prueba de concepto. La model card incluye una advertencia explícita en ese sentido.
 
-Su relevancia practica es muy limitada en el estado actual de publicacion. No hay resultados de benchmarks, no hay documentacion de uso previsto y no se ha publicado informacion sobre sesgos, limitaciones o condiciones de licencia. Cualquier evaluacion seria del modelo requiere inspeccion directa de los pesos y una validacion empirica por parte del usuario.
+Por su tamaño y naturaleza, no es un modelo competitivo frente a los GPT-2 estándar de OpenAI ni frente a modelos pequeños actuales. Su relevancia es marginal y se limita a servir como ejemplo de pipeline de entrenamiento reproducible en hardware gratuito, o como base para experimentos controlados de generación de texto. El contexto máximo no está documentado en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-2 (transformer decoder-only), segun tags del repositorio |
-| Parametros totales | 630.773.760 |
+| Arquitectura | GPT-2 (LM head model), transformer decoder-only |
+| Parametros totales | 630.773.760 (según safetensors); el autor declara "0.1B" en la model card |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (GPT-2 estandar: 1024 tokens, no confirmado por el autor) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar de transformers) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización a GGUF no publicada por el autor) |
+| Idiomas soportados | inglés (declarado en la model card) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de tipo GPT-2, segun los tags del repositorio (`gpt2`) y el numero de parametros (630,7 M), que coincide con la variante GPT-2 large. No se dispone de informacion sobre el modelo base exacto a partir del cual se hizo el ajuste fino: la model card contiene un enlace vacio (`[]`) en la frase "fine-tuned version of", por lo que se desconoce si parte de GPT-2 large original, de una variante comunitaria o de un checkpoint intermedio.
+La arquitectura es un GPT-2 estándar con cabeza de modelado de lenguaje causal, es decir, un transformer decoder-only con atención causal completa. No se documentan innovaciones arquitectónicas: no hay mezcla de expertos, ni atención lineal, ni componentes de estado recurrente. El modelo se entrenó con la librería Transformers 5.20.2 sobre PyTorch 2.11.0+cu130, con Tokenizers 0.23.3 y Datasets 4.8.5.
 
-Los hiperparametros de entrenamiento declarados son: learning rate 0,0005, batch size de entrenamiento 16 con acumulacion de gradientes de 2 pasos (batch efectivo 32), 10 epocas, semilla 42, optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-08, scheduler lineal y entrenamiento con precision mixta nativa (AMP). Las versiones de framework reportadas son Transformers 5.20.2, PyTorch 2.11.0+cu130, Datasets 4.8.5 y Tokenizers 0.23.3. No se documenta el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF, DPO o instruccion tuning. Tampoco se reportan innovaciones tecnicas adicionales.
+Los hiperparámetros de entrenamiento están documentados en la model card: learning rate de 0.0005, batch de entrenamiento de 8, batch de evaluación de 16, semilla 42, acumulación de gradientes de 2 pasos, optimizador AdamW, scheduler lineal, 10 épocas y precisión mixta nativa. El entrenamiento se realizó en Kaggle con dos GPU T4 gratuitas. No se especifica el volumen de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por instrucciones. El autor indica que el modelo solo genera variaciones de "bloop", lo que sugiere un dataset extremadamente reducido y especializado.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, heredada de la arquitectura GPT-2.
-- No se ha documentado soporte de tool calling ni function calling.
-- No se ha documentado soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponibles (no se declara ningun idioma).
-- No se declaran capacidades especiales como thinking mode, vision o audio.
-- El tag `text-generation-inference` y `endpoints_compatible` sugiere compatibilidad con el stack de inferencia de Hugging Face, pero no implica capacidades adicionales del modelo.
+- Generación de texto autoregresiva básica, limitada según el autor a variaciones de la cadena "bloop".
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidad multilingüe no verificada; la model card declara únicamente inglés.
+- No dispone de modo de razonamiento explícito, visión, audio ni otras modalidades.
+- No se documentan capacidades de código, matemáticas ni instrucción general.
 
 ## Casos de uso
 
-- Experimentacion academica con ajuste fino de GPT-2: el modelo sirve como ejemplo de pipeline de entrenamiento con Trainer, util para reproducir la configuracion de hiperparametros declarada y comparar resultados frente a GPT-2 large sin ajustar.
-- Generacion de texto creativo de dominio acotado: si el ajuste fino se realizo sobre un corpus tematico concreto (el nombre "Water-AI" sugiere un dominio relacionado con agua o recursos hidricos, aunque no esta confirmado), podria emplearse para completar textos tecnicos de ese dominio tras validacion empirica.
-- Prototipado rapido en entornos con recursos limitados: con 630 M de parametros, el modelo cabe en GPUs de consumo y permite iterar en local sin infraestructura dedicada.
-- Base para nuevos ajustes finos: al ser un checkpoint transformers estandar en safetensors, puede servir como punto de partida para fine-tuning adicional con LoRA o adaptadores completos.
-- Generacion de datos sinteticos para tareas de aumento de dataset: utilizable como generador de texto de bajo coste en pipelines de data augmentation, siempre que la calidad se valide por muestreo.
-- Docencia y demostraciones de inferencia: su tamano permite desplegarlo en portatiles con GPU integrada para clases o talleres sobre modelos de lenguaje.
+- Prueba de concepto de pipeline de entrenamiento: sirve para validar un flujo completo de entrenamiento y publicación en Hugging Face usando hardware gratuito (Kaggle T4 x2), sin pretensión de calidad de generación.
+- Docencia y experimentación con GPT-2: útil en entornos educativos para ilustrar cómo se entrena y despliega un modelo pequeño desde cero con Transformers.
+- Pruebas de integración de infraestructura: puede emplearse como modelo "dummy" para validar endpoints de text-generation-inference, pipelines de CI o sistemas de monitorización sin coste de cómputo relevante.
+- Benchmarking de herramientas de cuantización: al ser un modelo pequeño, permite medir el impacto de distintas cuantizaciones en latencia y tamaño antes de aplicarlas a modelos mayores.
+- Generación controlada de cadenas específicas: si el objetivo es producir variaciones de un token concreto ("bloop"), el modelo está entrenado para ello, aunque su valor práctico es nulo fuera de ese contexto.
+- Reproducibilidad de experimentos: la model card documenta hiperparámetros y versiones de framework, lo que facilita replicar el entrenamiento en un entorno controlado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El campo `model-index` de la model card contiene una entrada con la lista `results` vacia, por lo que el autor no declara ninguna metrica (MMLU, HumanEval, GSM8K, perplexity ni ninguna otra).
+No se han publicado resultados de benchmarks en la información disponible. El model-index de la model card declara el nombre "Water-AI-0.1B" con una lista de resultados vacía.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 1,3 GB solo para pesos (630 M parametros x 2 bytes), mas overhead de activaciones y cache KV; en la practica, entre 2 y 3 GB.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 0,7 GB para pesos, con un total practico de 1,5 a 2 GB.
-- VRAM estimada en cuantizacion de 4 bits: aproximadamente 0,4 GB para pesos, con un total practico en torno a 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 y H100 funcionan sin problema, aunque las GPU de datacenter estan sobredimensionadas para este tamano.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU discretas modernas y en muchas iGPU con memoria compartida suficiente.
-- Opciones de despliegue: transformers con PyTorch, text-generation-inference (por el tag del repositorio), vLLM, llama.cpp y Ollama mediante conversion a GGUF. La conversion a GGUF no esta publicada por el autor y requeriria realizarla el usuario.
-- Latencia y throughput: no disponibles. No se han publicado mediciones.
+- VRAM estimada para inferencia en fp32: en torno a 2,5 GB solo para pesos (630 M de parámetros × 4 bytes), más overhead de activaciones y KV cache.
+- VRAM estimada en fp16/bf16: en torno a 1,3 GB para pesos.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM es suficiente; una RTX 3060, RTX 4060 o superior funciona sin problemas. También cabe en T4, que es la GPU usada para el entrenamiento.
+- Cabe en GPU consumer: sí, en la práctica totalidad de GPU dedicadas modernas e incluso en algunas integradas con suficiente memoria compartida.
+- Opciones de despliegue: transformers (nativo), text-generation-inference (el modelo declara endpoints_compatible), y potencialmente llama.cpp u Ollama si se convierte a GGUF, aunque el autor no publica versiones cuantizadas.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Water-AI-GPT2 | 630,7 M | no disponible | no disponible | Hugging Face | Ajuste fino sin documentar |
-| GPT-2 large (OpenAI) | 774 M | 1024 tokens | MIT | Hugging Face, ampliamente replicado | Modelo base de referencia de la familia |
-| GPT-2 medium (OpenAI) | 355 M | 1024 tokens | MIT | Hugging Face | Alternativa de menor tamano |
-| DistilGPT-2 | 82 M | 1024 tokens | Apache 2.0 | Hugging Face | Version destilada, menor calidad pero mucho mas rapida |
-
-La comparacion con GPT-2 large es la mas directa por tamano, aunque el numero de parametros difiere ligeramente (630,7 M frente a 774 M), lo que sugiere que el checkpoint podria derivar de una variante con vocabulario o configuracion distinta, o que el recuento incluye solo parte de los pesos. No se dispone de datos de rendimiento para establecer una comparacion cuantitativa.
+| Water-AI-GPT2 | 630 M (declara 0.1B) | no disponible | Apache 2.0 | Hugging Face | Solo genera "bloop"; no apto para uso real |
+| GPT-2 (OpenAI) | 124 M / 355 M / 774 M / 1.5 B | 1024 tokens | MIT | Hugging Face, OpenAI | Modelo de referencia, capacidades generales de generación |
+| DistilGPT-2 | 82 M | 1024 tokens | Apache 2.0 | Hugging Face | Destilado de GPT-2, más rápido y ligero |
+| SmolLM-135M | 135 M | 2048 tokens | Apache 2.0 | Hugging Face | Modelo pequeño moderno con entrenamiento más reciente |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados. Al derivar presumiblemente de GPT-2, es esperable que herede sesgos de genero, raza y religion del corpus web original, pero no hay evaluacion publicada.
-- Riesgo de alucinacion: alto en cualquier modelo GPT-2 de este tamano, especialmente sin ajuste por instrucciones ni RLHF; no se ha realizado ninguna evaluacion de factualidad.
-- Limitaciones de contexto e idioma: no se declara ningun idioma soportado ni la longitud de contexto efectiva tras el ajuste fino.
-- Restricciones de licencia: la licencia no esta disponible, lo que impide determinar si el uso comercial esta permitido. En la practica, esto bloquea su adopcion en produccion hasta que el autor la declare.
-- Ausencia de documentacion: la model card es una plantilla autogenerada sin completar; no hay informacion sobre el dataset, el modelo base ni el uso previsto.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad.
-- Fecha de creacion futura (2026-11-11) en los metadatos: conviene verificar la integridad del repositorio antes de confiar en el.
-- Para produccion: no recomendable sin una evaluacion empirica previa, dado que no hay benchmarks, licencia ni documentacion de sesgos.
+- El autor indica explícitamente "dont use in real cases": el modelo no está pensado para producción.
+- La generación está restringida a variaciones de "bloop", por lo que su utilidad fuera de ese dominio es prácticamente nula.
+- No se documenta el dataset de entrenamiento, lo que impide evaluar sesgos, contaminación o calidad de los datos.
+- Riesgo elevado de alucinación y de salidas degeneradas dada la especialización extrema y el escaso volumen de entrenamiento probable.
+- Longitud de contexto no documentada; no se puede asumir la ventana estándar de GPT-2 (1024 tokens) sin verificación.
+- Idioma limitado al inglés según la model card; no hay evidencia de capacidades multilingües.
+- La licencia Apache 2.0 permite uso comercial, pero la calidad del modelo hace inviable cualquier aplicación comercial real.
+- Discrepancia entre el tamaño declarado ("0.1B") y el real (630 M de parámetros en safetensors): conviene verificar los pesos antes de asumir requisitos de memoria.
+- El repositorio ocupa 7,7 GB, muy por encima de lo esperable para 630 M de parámetros en safetensors, lo que sugiere la presencia de otros artefactos (checkpoints, optimizer states u otros ficheros) que conviene inspeccionar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Jar-ai/Water-AI-GPT2
-- Repositorio de GPT-2 original (referencia de arquitectura): https://huggingface.co/openai-community/gpt2
-- Documentacion de Transformers: https://huggingface.co/docs/transformers
-- Documentacion de text-generation-inference: https://huggingface.co/docs/text-generation-inference
+- Perfil del autor: https://huggingface.co/Jar-ai
+- Kaggle (plataforma de entrenamiento): https://www.kaggle.com

@@ -118,31 +118,5 @@
       "value": 41
     }
   ],
-  "sources": [
-    {
-      "title": "JibayAi/Jibay_2 · Hugging Face",
-      "url": "https://huggingface.co/JibayAi/Jibay_2",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "JibayAi/Jibay_2_GGUF_Q4-K-M · Hugging Face",
-      "url": "https://huggingface.co/JibayAi/Jibay_2_GGUF_Q4-K-M",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - Jibay-Ai/JibayAi: Jibay Ai , the king of Iranian ai",
-      "url": "https://github.com/Jibay-Ai/JibayAi",
-      "snippet": "Jibay Ai , the king of Iranian ai . Contribute to Jibay-Ai/JibayAi development by creating an account on GitHub."
-    },
-    {
-      "title": "Jibay-Ai (JibayAi) · GitHub",
-      "url": "https://github.com/Jibay-Ai",
-      "snippet": "We are a fast and powerful AI development organization focused on advancing independent AI and simplifying technology to help people worldwide. - Jibay-Ai"
-    },
-    {
-      "title": "jibayai · PyPI",
-      "url": "https://pypi.org/project/jibayai/",
-      "snippet": "JibayAI Python SDK A small, validated Python client for the JibayAI chat, image, music and video APIs. Installation ... Quick start ... You may keep the key outside source code: ... Direct functions For small scripts, the four operations are also available directly on the package: ... For repeated calls, prefer one JibayAI client so its HTTP ..."
-    }
-  ]
+  "sources": []
 }

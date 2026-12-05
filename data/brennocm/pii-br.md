@@ -2,85 +2,115 @@
 
 ## Resumen
 
-PII-BR es un modelo de clasificación de tokens (token classification) publicado en Hugging Face por el usuario brennocm bajo el identificador `brennocm/PII-BR`. Por su nombre y pipeline, está orientado a la detección de información personal identificable (PII) en textos en portugués de Brasil, una tarea de etiquetado a nivel de token (NER y variantes) donde cada fragmento de texto se clasifica con una categoría como nombre, documento, dirección o teléfono.
+PII-BR es un modelo de reconocimiento de entidades nombradas (NER) especializado en la deteccion de datos personales en portugues de Brasil. Lo desarrolla brennocm como un fine-tuning del BERTimbau base (neuralmind/bert-base-portuguese-cased) sobre un dataset sintetico propio, con el objetivo de facilitar la anonimizacion de logs, tickets de soporte, correos electronicos y documentos bajo el marco de la Lei Geral de Protecao de Dados (LGPD) brasileña.
 
-El modelo es un BERT clásico de aproximadamente 108 millones de parámetros (108.347.155 según los pesos en safetensors), lo que lo sitúa en la categoría de los modelos encoder de tamaño base. Se distribuye en formato safetensors y es compatible con la librería transformers y con endpoints de inferencia compatibles. El repositorio ocupa unos 0,4 GB, coherente con un checkpoint BERT base en punto flotante de 32 bits.
+El modelo identifica nueve tipos de entidad mediante etiquetado BIO: NOME, CPF, CNPJ, RG, TELEFONE, EMAIL, ENDERECO, CEP y DATA_NASC. Su planteamiento no es sustituir las reglas deterministicas, sino complementarlas: el autor recomienda un pipeline hibrido donde el modelo cubre las entidades que dependen del contexto (nombres, direcciones, RG, fecha de nacimiento) y las expresiones regulares con validacion de digito verificador cubren los identificadores con formato fijo (CPF, CNPJ, telefono, email, CEP).
 
-La relevancia de este tipo de modelo es práctica: la detección automática de PII es un componente habitual en pipelines de cumplimiento normativo (RGPD/LGPD), anonimización de datos y filtrado previo en aplicaciones que procesan texto de usuarios. Sin embargo, la model card está generada automáticamente y no documenta datos de entrenamiento, evaluación ni licencia, por lo que cualquier uso en producción exige validación propia.
+Con 108,3 millones de parametros y un repositorio de 0,6 GB, es un modelo compacto que puede ejecutarse en CPU con latencia mediana de 0,25 segundos sobre textos de 720 caracteres, lo que lo hace viable para su integracion en pipelines de saneamiento de datos en produccion sin necesidad de GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (encoder transformer), según el tag `bert` del repositorio |
+| Arquitectura | Transformer encoder (BERT base), fine-tuning para token classification con etiquetado BIO |
 | Parametros totales | 108.347.155 |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (los modelos BERT base suelen usar 512 tokens, pero no se confirma en la información) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantización estándar de transformers, pero no se documenta) |
-| Idiomas soportados | no disponible (el identificador sugiere portugués de Brasil, pero no se confirma) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (ventana estandar de BERT; el autor recomienda stride=64 para textos largos en ventanas solapadas) |
+| Tipos de cuantizacion | int8 dinamico (usado en el Space y en NerModel); fp32 disponible |
+| Idiomas soportados | portugues de Brasil (pt) |
+| Licencia | MIT |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica únicamente que se trata de un modelo BERT con 108 millones de parámetros y cabecera de clasificación de tokens. No se especifican el número de capas, la dimensión oculta ni el número de cabezas de atención, aunque el recuento de parámetros es consistente con la configuración estándar de BERT base (12 capas, 768 de dimensión oculta, 12 cabezas de atención).
+El modelo parte de BERTimbau base, un encoder transformer de 12 capas y 768 dimensiones de representacion entrenado sobre corpus en portugues de Brasil. Sobre esa base se aplica un fine-tuning para token classification con esquema BIO sobre el dataset sintetico PII-BR, tambien publicado por el autor. El dataset se organiza en tres splits de evaluacion con dificultad creciente: `test` (mismos templates de entrenamiento con valores nuevos), `test_hard` (templates nunca vistos) y `test_real` (frases escritas manualmente, fuera del sistema de templates).
 
-No hay información sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset, el esquema de etiquetas (BIO/BILUO), si se partió de un checkpoint preentrenado en portugués (por ejemplo, BERTimbau) ni si se aplicaron técnicas de ajuste fino supervisado. Tampoco se documentan hiperparámetros, régimen de precisión ni duración del entrenamiento. La model card es la plantilla automática de Hugging Face con todos los campos marcados como "[More Information Needed]".
+La innovacion principal no reside en la arquitectura sino en el diseno del pipeline: el modelo se concibe como el componente contextual de un sistema hibrido en el que las reglas deterministicas con digito verificador se encargan de los identificadores con formato rigido. El autor publica el paquete `pii_br` con clases Detector y Masker que orquestan ambos componentes. La cuantizacion int8 dinamica introduce una perdida minima: en `test_real`, el F1 por solapamiento pasa de 0,944 en fp32 a 0,941 en int8. No se documenta en la informacion disponible el volumen de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO (no procede en un modelo NER).
 
 ## Capacidades
 
-- Clasificación de tokens a nivel de fragmento de texto, típicamente para reconocimiento de entidades nombradas (NER) orientado a PII.
-- Detección potencial de entidades como nombres de personas, documentos de identidad, direcciones, teléfonos o correos electrónicos, a partir del nombre del modelo y del pipeline declarado (no confirmado en la documentación).
-- Integración nativa con la pipeline `token-classification` de transformers.
-- Compatibilidad con endpoints de inferencia (tag `endpoints_compatible`).
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling ni modo de pensamiento: es un modelo encoder de clasificación, no un modelo generativo.
-- Capacidades multilingües: no disponibles; el identificador apunta a portugués de Brasil, sin confirmación oficial.
+- Deteccion de nueve tipos de dato personal en texto: NOME, CPF, CNPJ, RG, TELEFONE, EMAIL, ENDERECO, CEP y DATA_NASC.
+- Etiquetado BIO a nivel de token con agregacion de spans mediante `aggregation_strategy="first"`.
+- Procesamiento de textos largos mediante ventanas solapadas con `stride=64`.
+- Integracion con el paquete `pii_br` para deteccion y enmascaramiento (redaccion, sustitucion por etiqueta).
+- Ejecucion en CPU con cuantizacion int8 dinamica, sin requerir GPU.
+- Exportacion a ONNX ademas de safetensors.
+- No dispone de tool calling, capacidades de agente, vision, audio ni modo de razonamiento; es un modelo exclusivamente extractivo de NER.
 
 ## Casos de uso
 
-- Anonimización de datos en pipelines de cumplimiento (LGPD/RGPD): el modelo puede etiquetar fragmentos con PII en textos en portugués para sustituirlos por marcadores antes de almacenar o compartir los datos. Es adecuado por su tamaño reducido y su naturaleza de clasificador de tokens.
-- Filtrado previo en logs y formularios: integrado como paso de preprocesado, permite detectar y enmascarar datos personales en registros de aplicaciones antes de enviarlos a sistemas de analítica.
-- Enriquecimiento de datasets para entrenamiento: sirve para etiquetar corpus en portugués con entidades PII y construir datasets anonimizados o de evaluación de privacidad.
-- Moderación y auditoría de contenido: detección de datos personales en textos enviados por usuarios en foros, chats o tickets de soporte, para su revisión o redacción automática.
-- Preprocesado en sistemas de atención al cliente: antes de pasar una conversación a un modelo generativo o a un sistema de ticketing, el clasificador puede marcar los fragmentos con datos sensibles.
-- Investigación en privacidad y NLP: modelo de referencia ligero para experimentos de detección de PII en portugués, con requisitos de hardware modestos y despliegue sencillo.
-- Extracción de entidades estructuradas: uso como base para poblar bases de datos a partir de texto libre (por ejemplo, extraer documentos o direcciones de correos y formularios).
+- Saneamiento de logs de aplicacion: el pipeline hibrido detecta nombres, direcciones y fechas de nacimiento en lineas de log mientras las reglas capturan CPF, CEP y telefonos, permitiendo almacenar logs sin datos personales y cumplir con la LGPD.
+- Anonimizacion de tickets de soporte: los tickets suelen contener nombres, direcciones y documentos en texto libre; el modelo los enmascara antes de enviarlos a sistemas de analitica o a modelos externos.
+- Redaccion de correos electronicos antes de su archivado: el pipeline detecta entidades contextuales (NOME, ENDERECO, RG) que los reconocedores basados solo en patrones no cubren.
+- Preprocesamiento para entrenamiento de modelos: eliminar datos personales de corpus de texto en portugues antes de usarlos en fine-tuning o en pipelines de RAG.
+- Cumplimiento normativo en entornos sanitarios o financieros: deteccion de datos personales en documentos antes de su comparticion con terceros, con trazabilidad de spans detectados.
+- Enmascaramiento en streaming de atencion al cliente: la latencia mediana de 0,25 s en CPU sobre 720 caracteres permite procesar mensajes en tiempo casi real en un servicio de chat.
+- Auditoria de datasets: ejecucion por lotes sobre corpus para identificar que proporciones contienen datos personales y que tipo de entidad predomina.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Metricas por span en caracteres con umbral de confianza 0,5. F1 por solapamiento cuenta como acierto cuando el rotulo coincide y el trecho se solapa con la referencia; F1 exacto exige bordes identicos.
+
+| Sistema | Split | Precision | Recall | F1 (solapamiento) | F1 (exacto) |
+|---|---|---|---|---|---|
+| Solo regex | test | 0,998 | 0,419 | 0,590 | 0,576 |
+| Presidio (pt) | test | 0,654 | 0,602 | 0,627 | 0,491 |
+| Solo modelo (fp32) | test | 1,000 | 0,998 | 0,999 | 0,999 |
+| Solo modelo (int8) | test | 1,000 | 0,998 | 0,999 | 0,999 |
+| Hibrido | test | 0,999 | 1,000 | 0,999 | 0,989 |
+| Solo regex | test_hard | 0,997 | 0,479 | 0,647 | 0,612 |
+| Presidio (pt) | test_hard | 0,728 | 0,568 | 0,638 | 0,484 |
+| Solo modelo (fp32) | test_hard | 0,984 | 0,993 | 0,989 | 0,979 |
+| Solo modelo (int8) | test_hard | 0,987 | 0,992 | 0,990 | 0,981 |
+| Hibrido | test_hard | 0,989 | 0,998 | 0,994 | 0,961 |
+| Solo regex | test_real | 0,989 | 0,450 | 0,619 | 0,599 |
+| Presidio (pt) | test_real | 0,595 | 0,604 | 0,600 | 0,452 |
+| Solo modelo (fp32) | test_real | 0,928 | 0,960 | 0,944 | 0,920 |
+| Solo modelo (int8) | test_real | 0,928 | 0,955 | 0,941 | 0,917 |
+| Hibrido | test_real | 0,939 | 0,990 | 0,964 | 0,925 |
+
+F1 estricto por token (seqeval, IOB2) del modelo sin reglas:
+
+| Split | Precision | Recall | F1 |
+|---|---|---|---|
+| test | 0,999 | 1,000 | 1,000 |
+| test_hard | 0,975 | 0,987 | 0,981 |
+| test_real | 0,890 | 0,921 | 0,905 |
+
+Rendimiento por entidad del pipeline hibrido (F1 por solapamiento): en `test_real`, NOME alcanza 0,980, CPF 0,913, CNPJ 1,000, RG 0,800, TELEFONE 0,981, EMAIL 1,000, ENDERECO 0,914, CEP 0,957 y DATA_NASC 1,000. Las entidades mas debiles son RG (precision 0,667) y CPF (precision 0,840), donde las reglas de digito verificador compensan.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp32, alrededor de 0,4-0,5 GB para los pesos, más overhead de activaciones; en fp16, en torno a 0,2-0,25 GB. Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090, T4, A10, A100 o H100 funcionan sin problema, aunque el modelo está sobredimensionado para GPUs de gama alta.
-- Cabe en GPU consumer: sí, en prácticamente todas las GPU dedicadas modernas e incluso en CPU para lotes pequeños.
-- Opciones de despliegue: transformers (pipeline `token-classification`), Text Generation Inference no aplica (no es generativo), vLLM no es la opción natural para un encoder de clasificación, ONNX Runtime y TorchScript son alternativas razonables; también puede servirse mediante endpoints de Hugging Face.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera un throughput alto en GPU y aceptable en CPU, pero no hay mediciones publicadas.
+- VRAM estimada: aproximadamente 0,5 GB en fp32 y en torno a 0,15 GB en int8 dinamico para los pesos; la inferencia en CPU es viable.
+- GPU recomendadas: no requiere GPU. Cualquier GPU consumer (GTX 1660, RTX 3060, RTX 4090) acelera la inferencia, pero el caso de uso documentado es CPU.
+- Cabe en cualquier GPU consumer e incluso en entornos sin GPU.
+- Opciones de despliegue: transformers con pipeline de token-classification, ONNX Runtime, y el paquete `pii_br` con NerModel. No se documenta soporte especifico para vLLM, llama.cpp, Ollama ni TGI (son frameworks orientados a modelos generativos).
+- Latencia: mediana de 0,25 s sobre 720 caracteres en CPU con int8 dinamico. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| brennocm/PII-BR | 108,3 M | no disponible | Clasificación de tokens (PII) | no disponible | Hugging Face |
-| BERTimbau base (neuralmind) | ~110 M | 512 tokens (estándar BERT) | Encoder de propósito general en portugués | no disponible en esta ficha | Hugging Face |
-| bert-base-multilingual-cased | ~178 M | 512 tokens (estándar BERT) | Encoder multilingüe de propósito general | Apache 2.0 (según el modelo original) | Hugging Face |
-| Modelos NER específicos para PII en portugués | variable | variable | NER/PII | variable | Hugging Face |
+| PII-BR | 108 M | 512 tokens | NER + reglas hibridas, 9 entidades BR | MIT | Hugging Face, GitHub, Space |
+| Presidio (con spaCy pt_core_news_lg) | no disponible (depende del modelo spaCy) | no disponible | Reconocedores por reglas y NER generico | MIT (Presidio) | Open source |
+| BERTimbau base (sin fine-tuning) | 108 M | 512 tokens | Encoder generico en portugues, sin NER de PII | MIT | Hugging Face |
 
-La comparación se limita a la arquitectura y el tamaño, ya que no hay datos de rendimiento publicados para PII-BR ni información detallada de los alternativas en esta ficha. No se dispone de benchmarks que permitan una comparación cuantitativa.
+Frente a Presidio, el pipeline hibrido de PII-BR obtiene F1 por solapamiento de 0,964 en `test_real` frente a 0,600, principalmente porque Presidio carece de reconocedores para CPF, CNPJ, RG y CEP. Frente a regex puro, el hibrido mejora el recall de 0,450 a 0,990 en `test_real` manteniendo precision de 0,939.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos, datos de entrenamiento ni evaluación; no hay garantías sobre la cobertura de entidades PII ni sobre su precisión.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí de falsos positivos y falsos negativos en la clasificación de entidades, con impacto directo en tareas de anonimización.
-- Limitaciones de contexto e idioma no documentadas; el identificador sugiere portugués de Brasil, pero no se confirma ni se detalla el dominio.
-- Licencia no disponible: no se puede asumir uso comercial permitido; es necesario contactar con el autor o verificar el repositorio antes de usarlo en producción.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria ni evidencia de uso real.
-- Fecha de creación indicada como 2026-11-23, posterior a la fecha habitual de consulta; conviene verificar la integridad y procedencia del repositorio.
-- Para cumplimiento normativo (LGPD/RGPD), un clasificador de PII debe auditarse con datos propios y complementarse con reglas y revisión humana; no debe ser el único mecanismo de anonimización.
+- El entrenamiento se basa en un dataset sintetico generado por templates; aunque se evalua en `test_real`, el dominio cubierto puede no representar toda la variabilidad de textos reales.
+- Falsos negativos documentados: CEP sin formato en rutas de log (`93228670`), apellidos aislados en contextos con abreviaturas (`Santos` tras `Cb.`) y falsos positivos como numeros de pedido largos clasificados como TELEFONE.
+- Precision baja en RG (0,667) y CPF (0,840) en `test_real`; el autor recomienda no usar el modelo aislado para estos identificadores, sino el pipeline hibrido con validacion de digito verificador.
+- El modelo esta entrenado exclusivamente para portugues de Brasil; no cubre otros idiomas ni variantes del portugues europeo.
+- Ventana de contexto de 512 tokens: los textos mas largos requieren segmentacion con solapamiento, lo que puede fragmentar entidades en los bordes.
+- Licencia MIT permite uso comercial, pero la responsabilidad sobre el cumplimiento efectivo de la LGPD recae en el integrador; el modelo no garantiza deteccion completa.
+- No se documentan evaluaciones de sesgo por subgrupos demograficos; la deteccion de NOME puede verse afectada por la distribucion de nombres del dataset sintetico.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/brennocm/PII-BR
-- Paper de referencia citado en los tags (Machine Learning Impact calculator, Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental: https://mlco2.github.io/impact#compute
+- Dataset: https://huggingface.co/datasets/brennocm/PII-BR
+- Demo (Space): https://huggingface.co/spaces/brennocm/PII-BR
+- Codigo y notebook de entrenamiento: https://github.com/brennocm/PII-BR
+- Modelo base BERTimbau: https://huggingface.co/neuralmind/bert-base-portuguese-cased

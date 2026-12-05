@@ -2,121 +2,120 @@
 
 ## Resumen
 
-Index-Translate-Omni 9B es un modelo multimodal de traduccion desarrollado por IndexTeam, publicado en Hugging Face bajo el identificador `IndexTeam/Index-Translate-omni-9B`. Forma parte de la familia Index-Translate-Omni, que incluye variantes de 2B, 9B y 35BA3B, y extiende el modelo puramente textual Index-Translate anadiendo capacidades de traduccion de imagen a texto, reconocimiento automatico de voz (ASR) y traduccion bidireccional chino-ingles por voz. El modelo resuelve el problema de unificar traduccion textual, traduccion de imagenes y procesamiento de voz en un unico checkpoint, manteniendo restricciones de terminologia, formato y estilo en la traduccion.
+Index-Translate-Omni 9B es un modelo multimodal de traduccion desarrollado por IndexTeam, construido sobre la familia Index-Translate y con arquitectura derivada de Qwen3-Omni MoE (etiqueta `qwen3_omni_moe` en Hugging Face). Resuelve un problema concreto: unificar en un solo checkpoint la traduccion de texto multilingue con restricciones de terminologia y formato, la traduccion de imagenes (image-to-text) y el reconocimiento y traduccion de voz bidireccional chino-ingles, tareas que habitualmente requieren modelos separados.
 
-La arquitectura subyacente se apoya en los modelos Qwen3.5 (las comparativas de imagen del model card usan Qwen3.5-2B, Qwen3.5-9B y Qwen3.5-35B-A3B como referencias base), con un tronco de texto congelado y cabezas o adaptadores especificos para vision y audio. El modelo de 9B es la variante intermedia de la familia y obtiene los mejores resultados en traduccion de imagen dentro de su categoria de tamano segun los datos publicados por el autor.
+El modelo se publica en dos variantes funcionales dentro de la misma ficha: una de 9B parametros y otra de 2B, ambas con resultados identicos en las pruebas de traduccion de texto, lo que sugiere que las capacidades de traduccion textual se heredan de la familia Index-Translate base y las capacidades omni (voz e imagen) se anaden mediante adaptadores. La variante 9B mejora de forma clara a la de 2B en tareas de seguimiento de instrucciones y en traduccion de imagen.
 
-Es relevante ahora porque combina en un solo modelo tareas que habitualmente requieren pipelines separados (MT + OCR + ASR + speech translation), lo que simplifica despliegues de traduccion multilingue con entrada multimodal. No obstante, la model card indica explicitamente que la subida de pesos, archivos de carga y manifiesto final sigue en curso, por lo que el repositorio (4,3 GB) no esta completo para uso inmediato.
+Es relevante ahora porque cubre el hueco de traduccion "todo en uno" con control fino de instrucciones (terminologia, formato, restricciones), algo poco comun en modelos abiertos de este tamano, y porque incluye traduccion de voz bidireccional chino-ingles con un unico codificador de audio compartido. La ficha no especifica la longitud de contexto ni la licencia, datos que el autor no ha publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Multimodal sobre tronco de texto congelado (familia Qwen3.5) con componentes de vision y audio; detalles exactos no disponibles |
-| Parametros totales | 9B (segun denominacion del modelo) |
-| Parametros activos | no disponible (no se especifica si es MoE; la variante 35BA3B si lo es) |
+| Arquitectura | Transformer multimodal derivado de Qwen3-Omni MoE (etiqueta `qwen3_omni_moe`); incluye codificador de audio y codificador de vision |
+| Parametros totales | 9B (variante principal); existe variante de 2B en la misma ficha |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | zh, en (chino e ingles) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan GGUF ni cuantizaciones oficiales) |
+| Idiomas soportados | chino (zh) e ingles (en) |
 | Licencia | no disponible |
-| Formato de pesos | pytorch (safetensors/bin no confirmado); repositorio de 4,3 GB |
-| Pipeline | translation |
-| Tareas declaradas | translation, image-to-text, automatic-speech-recognition |
-| Estado del repositorio | subida en curso (pesos y manifiesto incompletos) |
+| Formato de pesos | safetensors (libreria pytorch) |
+| Tamano del repositorio | 21,5 GB |
+| Modalidades de entrada | texto, imagen, audio |
+| Modalidades de salida | texto |
 
 ## Arquitectura y entrenamiento
 
-El modelo se presenta como un sistema multimodal que comparte un tronco de texto congelado entre las distintas tareas (texto, imagen y voz), segun la nota del autor sobre la variante 35BA3B ("comparten tronco de texto congelado"). Las comparativas de traduccion de imagen enfrentan las variantes Omni contra los modelos Qwen3.5 originales sobre las mismas muestras, lo que sugiere que Index-Translate-Omni se construye sobre dicha familia como base y anade adaptadores o cabezas para vision y audio entrenados especificamente para traduccion.
+La model card identifica la arquitectura como `qwen3_omni_moe`, es decir, un transformer con mezcla de expertos (MoE) y capacidades omni (texto, vision y audio) sobre el que IndexTeam ha construido la familia Index-Translate. El modelo integra un codificador de audio y un conector compartidos para las cuatro tareas de voz (ASR en chino, ASR en ingles y traduccion de voz en ambos sentidos), y un codificador de imagen para la traduccion image-to-text. Los resultados de traduccion de texto de la variante 9B coinciden exactamente con los de Index-Translate 9B, lo que indica que el backbone textual es el mismo y las capacidades omni se anaden como extension.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas concretas (decodificacion especulativa, atencion lineal, etc.). La model card solo referencia un documento de inferencia nativa (`NATIVE_INFERENCE.md`) para el uso del modelo. Tampoco se detalla el proceso de alineacion ni las tecnicas de fusion multimodal empleadas.
+No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detallan innovaciones como decodificacion especulativa o atencion lineal. La model card menciona un "native inference guide" (NATIVE_INFERENCE.md) para el uso, lo que sugiere un pipeline de inferencia propio en lugar de integracion directa con frameworks estandar.
 
 ## Capacidades
 
-- Traduccion de texto multilingue con soporte de restricciones de terminologia, formato y estilo, segun la descripcion del autor.
-- Traduccion de imagen a texto (image-to-text): lectura y traduccion de contenido textual presente en imagenes.
+- Traduccion de texto multilingue chino-ingles con soporte de restricciones de terminologia y formato (instrucciones de traduccion).
+- Traduccion de imagen (image-to-text): extrae y traduce texto presente en imagenes.
 - Reconocimiento automatico de voz (ASR) en chino e ingles.
-- Traduccion de voz bidireccional chino-ingles (speech-to-text translation en ambos sentidos).
-- Evaluacion reportada en tareas de traduccion de memes (metrica MEME) y traduccion de imagenes renderizadas (FLORES-rendered, Vistra, MMTIT).
-- Capacidades multilingues limitadas a zh y en segun los metadatos del repositorio.
-- No se documenta soporte de tool calling, function calling, modo de razonamiento explicito ni agentes multi-paso.
+- Traduccion de voz bidireccional chino-ingles (speech-to-text translation).
+- Seguimiento de instrucciones de traduccion (instruction following) medido con benchmarks propios instTrans e IFMTBench.
+- Procesamiento multimodal combinado: texto, imagen y audio en un unico modelo.
+- Capacidades multilingues limitadas a chino e ingles segun los metadatos.
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica con terminologia controlada: el modelo acepta restricciones de terminologia y formato, lo que permite integrarlo en pipelines de localizacion donde se exige consistencia de glosario entre versiones.
-- Localizacion de interfaz de usuario a partir de capturas: gracias a la traduccion de imagen a texto, se pueden procesar mockups o capturas de aplicaciones y extraer el texto traducido sin un OCR separado.
-- Subtitulado y traduccion de reuniones chino-ingles: la combinacion de ASR y traduccion de voz bidireccional permite transcribir y traducir audio en un unico paso para actas o subtitulos.
-- Atencion al cliente bilingue: gestion de conversaciones en chino e ingles con traduccion de mensajes y de imagenes adjuntas (capturas, documentos escaneados) enviadas por el usuario.
-- Traduccion de contenido en redes sociales y memes: la metrica MEME reportada (0.7387 en el 9B) indica que el modelo se ha evaluado especificamente en este tipo de contenido, util para moderacion o localizacion de publicaciones.
-- Procesamiento de material audiovisual para e-learning: transcripcion ASR del audio y traduccion de las diapositivas mostradas en pantalla, combinando las dos modalidades de entrada.
-- Traduccion de imagenes de documentos escaneados en flujos administrativos: extraccion y traduccion de texto en formularios o facturas en chino e ingles.
+- Localizacion de documentacion tecnica: el modelo aplica glosarios y restricciones de terminologia en la traduccion chino-ingles, adecuado para equipos que necesitan coherencia terminologica en manuales y fichas de producto.
+- Traduccion de capturas y documentos escaneados: con image-to-text, permite traducir directamente carteles, menus o capturas de pantalla sin OCR externo.
+- Subtitulado y transcripcion de reuniones chino-ingles: el ASR y la traduccion de voz permiten generar transcripciones y traducciones en una sola pasada sobre el audio.
+- Atencion al cliente bilingue: la traduccion de voz bidireccional facilita conversaciones en tiempo real entre agentes y clientes de habla china e inglesa.
+- Traduccion de contenido audiovisual: combinando ASR y traduccion de voz se pueden generar pistas de subtitulos traducidas para videos.
+- Evaluacion de calidad de traduccion en pipelines de datos: el modelo puede usarse como traductor de referencia con control de formato para generar pares paralelos y comparar variantes.
+- Integracion en herramientas de productividad: al aceptar instrucciones de formato, puede producir traducciones con estructura fija (tablas, listas, JSON) para su consumo programatico.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (no verificados de forma independiente).
+Resultados publicados en la model card (traduccion de texto; mayor es mejor salvo indicacion):
 
-Traduccion de texto:
-
-| Modelo | FLORES COMET22↑ | WMT24++ COMET22↑ | WMT26 Judge↑ | MEME↑ |
+| Modelo | FLORES COMET22 | WMT24++ COMET22 | WMT26 Judge | MEME |
 |---|---:|---:|---:|---:|
 | Index-Translate-Omni 2B | 0.8655 | 0.8489 | 60.26 | 0.6443 |
 | Index-Translate-Omni 9B | 0.8789 | 0.8601 | 75.35 | 0.7387 |
 | Index-Translate-Omni 35BA3B | 0.8795 | 0.8593 | 78.01 | 0.7405 |
 
-Voz (CER en %, menor es mejor; traduccion como BLEU / chrF2 / CER objetivo):
+Seguimiento de instrucciones:
 
-| Modelo | N | ASR chino CER↓ | ASR ingles CER↓ | en→zh | zh→en |
-|---|---:|---:|---:|---:|---:|
-| Index-Translate-Omni 2B | 30 | 13.8113 | 34.2560 | 36.982 / 30.357 / 43.3452 | 30.747 / 51.152 / 48.0670 |
-| Index-Translate-Omni 9B | 30 | 17.8917 | 14.4097 | 43.507 / 36.312 / 41.3767 | 34.656 / 55.376 / 46.3720 |
-| Index-Translate-Omni 35BA3B | 300 | 18.6803 | 15.0850 | 42.081 / 35.836 / 49.2490 | 36.404 / 57.323 / 45.1546 |
-
-Traduccion de imagen (COMET22 ×100, mayor es mejor; entre parentesis, numero de muestras):
-
-| Modelo | MMTIT↑ | FLORES-rendered↑ | Vistra↑ |
+| Modelo | instTrans Quality / IFscore | instTrans_minor Quality / IFscore / Off-target | IFMTBench XCOMET-XXL / IFscore |
 |---|---:|---:|---:|
-| Qwen3.5-2B | 52.164 (249) | 50.187 (120) | 55.326 (305) |
-| Index-Translate-Omni 2B | 65.809 (249) | 53.612 (120) | 65.596 (305) |
-| Qwen3.5-9B | 73.814 (248) | 67.804 (119) | 68.963 (305) |
-| Index-Translate-Omni 9B | 77.604 (248) | 68.438 (119) | 71.815 (305) |
-| Qwen3.5-35B-A3B | 75.602 (191) | 70.005 (118) | 71.067 (292) |
-| Index-Translate-Omni 35BA3B | 77.011 (191) | 69.891 (118) | 71.482 (292) |
+| Index-Translate-Omni 2B | 0.5391 / 0.7569 | 0.3050 / 0.6586 / 3.97% | 0.7712 / 0.7584 |
+| Index-Translate-Omni 9B | 0.6771 / 0.8209 | 0.5222 / 0.7725 / 3.47% | 0.7957 / 0.8760 |
+| Index-Translate-Omni 35BA3B | 0.6867 / 0.8371 | 0.5163 / 0.7843 / 3.62% | 0.7934 / 0.9070 |
 
-Advertencias del propio autor: los tamanos de muestra difieren entre variantes y no deben usarse para rankings cruzados; los resultados de imagen de 35BA3B reutilizan mediciones previas con 73 casos UNKNOWN; no representan una evaluacion completa.
+Voz (CER en porcentaje, menor es mejor; BLEU / chrF2 / CER objetivo, mayor es mejor salvo CER):
+
+| Modelo | ASR chino CER | ASR ingles CER | Ingles → Chino | Chino → Ingles |
+|---|---:|---:|---:|---:|
+| Index-Translate-Omni 2B | 13.8113 | 34.2560 | 36.982 / 30.357 / 43.3452 | 30.747 / 51.152 / 48.0670 |
+| Index-Translate-Omni 9B | 17.8917 | 14.4097 | 43.507 / 36.312 / 41.3767 | 34.656 / 55.376 / 46.3720 |
+| Index-Translate-Omni 35BA3B | 13.0053 | 15.4950 | 40.074 / 32.862 / 44.8097 | 32.411 / 53.452 / 46.1700 |
+
+Traduccion de imagen (COMET22 x 100; mayor es mejor), comparado con el baseline Qwen3.5:
+
+| Modelo | MMTIT | FLORES-rendered | Vistra |
+|---|---:|---:|---:|
+| Qwen3.5-9B | 73.814 | 67.804 | 68.963 |
+| Index-Translate-Omni 9B | 77.604 | 68.438 | 71.815 |
+| Index-Translate-Omni 35BA3B | 77.011 | 69.891 | 71.482 |
+
+Nota: los benchmarks de voz usan 30 muestras fijas por tarea y los recuentos varian entre tamanos de modelo; un caso ingles → chino alcanzo el limite de 256 tokens sin traduccion y se mantiene en la puntuacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa para un modelo de 9B en precision completa (fp16), se requeririan aproximadamente 18 GB solo para pesos, mas memoria para vision, audio y cache de contexto; estas cifras son una estimacion generica y no un dato del autor.
-- GPU recomendadas: no especificadas por el autor. Por tamano, un modelo de 9B en fp16 encaja en A100 40GB, H100 y RTX 4090 (24 GB) con margen limitado; en cuantizacion de 8 bits o inferior podria caber en GPUs consumer de 16 GB, pero no hay confirmacion.
-- Cabe en GPU consumer: probablemente en RTX 4090 y RTX 3090 con cuantizacion, pero no confirmado por el autor.
-- Opciones de despliegue: el autor remite a `NATIVE_INFERENCE.md` para inferencia nativa. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: el repositorio ocupa 21,5 GB en safetensors; en precision completa (bf16/fp16) la inferencia requiere aproximadamente 18-20 GB de VRAM solo para pesos, mas el codificador de audio e imagen y el KV cache. Con cuantizacion a 8 bits se puede reducir a unos 10-12 GB; a 4 bits, a unos 6-8 GB (estimaciones, no confirmadas por el autor).
+- GPU recomendadas: A100 40/80 GB, H100 80 GB o L40S 48 GB para precision completa y despliegues concurrentes. Una RTX 4090 (24 GB) puede alojar el modelo en bf16 de forma ajustada.
+- GPU de consumo: cabe en RTX 3090/4090 (24 GB) en bf16 con contexto corto; en GPUs de 12-16 GB requeriria cuantizacion, no documentada oficialmente.
+- Opciones de despliegue: la model card remite a una guia de inferencia nativa (NATIVE_INFERENCE.md); no se confirma soporte de vLLM, llama.cpp, Ollama ni TGI. Dado el formato safetensors y la arquitectura Qwen3-Omni MoE, la integracion con vLLM o TGI dependeria de soporte upstream de dicha arquitectura.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Traduccion imagen (MMTIT) | Idiomas | Licencia |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| Index-Translate-Omni 9B | 9B | no disponible | 77.604 | zh, en | no disponible |
-| Qwen3.5-9B (base de referencia) | 9B | no disponible | 73.814 | no disponible | no disponible |
-| Index-Translate-Omni 2B | 2B | no disponible | 65.809 | zh, en | no disponible |
-| Index-Translate-Omni 35BA3B | 35B (3B activos) | no disponible | 77.011 | zh, en | no disponible |
-
-La comparativa se limita a la propia familia y a los modelos Qwen3.5 usados como referencia en la model card, ya que no se dispone de datos de otros modelos de traduccion multimodal comparables en la informacion proporcionada. En traduccion de texto, el 9B queda por debajo del 35BA3B en FLORES, WMT26 Judge y MEME, y practicamente empatado en WMT24++; en traduccion de imagen supera ligeramente al 35BA3B en MMTIT y Vistra.
+| Index-Translate-Omni 9B | 9B | no disponible | zh, en | no disponible | Texto + imagen + voz; COMET22 FLORES 0.8789 |
+| Index-Translate 9B | 9B | no disponible | zh, en | no disponible | Solo texto; mismos resultados de texto |
+| Index-Translate-Omni 35BA3B | 35B (MoE, A3B) | no disponible | zh, en | no disponible | Mayor calidad (WMT26 Judge 78,01); requiere mas VRAM |
+| Qwen3.5-9B (baseline) | 9B | no disponible | multilingue | no disponible | Peor en traduccion de imagen (MMTIT 73,814 frente a 77,604) |
 
 ## Limitaciones y advertencias
 
-- Repositorio incompleto: la model card advierte que la subida de pesos, archivos de carga y manifiesto final sigue en curso; no debe usarse hasta que se retire el aviso.
-- Idiomas limitados a chino e ingles; no se declara soporte de otras lenguas pese a la vocacion multilingue de la familia Index-Translate.
-- Resultados de benchmarks con tamanos de muestra pequenos (N=30 en voz, 118-305 en imagen) y advertencia explicita del autor de que no permiten rankings cruzados fiables.
-- Resultados de imagen de la variante 35BA3B reutilizan mediciones parciales con 73 casos UNKNOWN; la evaluacion no es completa.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las condiciones de redistribucion.
-- Riesgo de alucinacion en traduccion de imagenes con texto poco legible o en audio con ruido; no se documentan tasas de error en esos escenarios.
-- No se documentan sesgos conocidos, politicas de seguridad ni evaluaciones de robustez.
-- Ausencia de informacion sobre tool calling, agentes o razonamiento multi-paso limita su uso en flujos automatizados complejos.
-- El rendimiento en ASR chino del 9B (CER 17.89) es peor que el del 2B (CER 13.81) en la muestra reportada, lo que sugiere que el escalado no mejora uniformemente todas las tareas.
+- Idiomas limitados a chino e ingles; no se documenta soporte de otras lenguas.
+- La licencia no esta publicada, lo que impide confirmar si se permite uso comercial; es un bloqueo para produccion hasta aclararlo.
+- El modelo esta especializado en traduccion; no se documentan capacidades generales de razonamiento, codigo o matematicas.
+- Riesgo de alucinacion en traduccion de imagen y voz cuando el texto fuente es ambiguo o el audio tiene ruido; la propia model card reporta un caso de voz truncado por limite de tokens.
+- Los benchmarks de voz se basan en solo 30 muestras fijas por tarea, con recuentos distintos entre tamanos de modelo, lo que limita la significacion estadistica.
+- El ASR en chino de la variante 9B (CER 17,89) es peor que el de la 2B (13,81), lo que sugiere un comportamiento irregular segun la tarea.
+- No hay datos publicados sobre longitud de contexto, cuantizaciones oficiales ni soporte en frameworks de despliegue estandar.
+- El repositorio ocupa 21,5 GB, lo que complica su uso en entornos con almacenamiento o ancho de banda limitados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/IndexTeam/Index-Translate-omni-9B
-- Coleccion Index-Translate: https://huggingface.co/collections/IndexTeam/index-translate
-- Documento de inferencia nativa: NATIVE_INFERENCE.md (referenciado en la model card; no se proporciona URL directa)
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Guia de inferencia nativa: NATIVE_INFERENCE.md (referenciada en la model card)
+- Benchmarks publicados de Index-Translate 9B: https://huggingface.co/IndexTeam/Index-Translate-9B#evaluation

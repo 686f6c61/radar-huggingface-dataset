@@ -30,11 +30,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 133,
+  "downloads_30d": 149,
   "trending_score": 0,
   "parameters": 3130797136,
   "parameters_human": "3.13B",
-  "storage_bytes": 3368312400,
+  "storage_bytes": 3367900772,
   "storage_human": "3.4 GB",
   "context_length": null,
   "base_model": "KRAFTON/Raon-1-nano",

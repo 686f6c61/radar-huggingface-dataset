@@ -1,83 +1,91 @@
 # anira-project/guitar-lstm
 
 ## Resumen
-GuitarLSTM es un modelo de red neuronal recurrente (LSTM combinada con convoluciones) diseñado para emular el sonido de amplificadores de guitarra eléctrica. Lo desarrolla originalmente GuitarML y esta versión la publica el proyecto anira, que lo empaqueta en multiples formatos de inferencia para su uso en aplicaciones de audio en tiempo real. No es un modelo de lenguaje: es un modelo de procesamiento de señal de audio orientado a efectos de guitarra.
 
-El modelo resuelve el problema de la emulación de amplificadores mediante modelado neuronal: en lugar de aproximar el comportamiento no lineal de un amplificador con circuitos digitales clásicos, una LSTM aprende la respuesta dinámica del equipo a partir de grabaciones reales. El resultado es un modelo muy compacto (entre 50 y 290 KB según el formato) que puede ejecutarse embebido en plugins y aplicaciones móviles.
+GuitarLSTM es un modelo de red neuronal recurrente (LSTM) combinada con capas convolucionales, disenado para el modelado de amplificadores de guitarra electrica en tiempo real. Lo desarrolla el proyecto GuitarML (repositorio original `GuitarML/GuitarLSTM`) y esta ficha corresponde al empaquetado y reexportacion que hace el proyecto anira bajo el identificador `anira-project/guitar-lstm`, orientado a su framework de efectos de audio multiplataforma.
 
-Su relevancia actual radica en el ecosistema de exportación que lo acompaña: un mismo conjunto de pesos se distribuye en ONNX Runtime, LiteRT/TensorFlow Lite, LibTorch, ExecuTorch (CPU, Core ML y Vulkan) y Core ML nativo, con comprobaciones de consistencia entre formatos. Es, en la práctica, un ejemplo de referencia de red híbrida (convoluciones + LSTM) en el framework anira.
+No es un modelo de lenguaje: es un modelo de procesamiento de senal de audio que aprende la respuesta no lineal de un amplificador o pedal a partir de pares de senal de entrada y salida. Su relevancia actual reside en que se distribuye en multiples formatos de ejecucion en dispositivo (ONNX Runtime, LiteRT/TensorFlow Lite, LibTorch, ExecuTorch con kernels CPU, Core ML y Vulkan, y Core ML nativo), lo que permite inferencia de baja latencia en movil, escritorio y GPU sin depender de un backend unico.
 
-## Especificaciones técnicas
+El modelo es extremadamente pequeno (decenas de kilobytes por artefacto) y opera sobre bloques de 256 muestras de audio, lo que lo hace apto para procesamiento en tiempo real con estados recurrentes realimentados entre llamadas consecutivas.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red híbrida: convoluciones + LSTM (GuitarLSTM) |
-| Parametros totales | no disponible (pesos entre 50 KB y 290 KB según formato) |
+| Arquitectura | Red hibrida: capas convolucionales + LSTM (modelo de efectos de audio) |
+| Parametros totales | no disponible (los artefactos ocupan entre ~50 KB y ~290 KB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada de audio por bloques de 256 muestras |
-| Tipos de cuantizacion | no disponible (exportaciones en float32) |
-| Idiomas soportados | no aplica (modelo de audio) |
+| Longitud de contexto | no aplica; ventana de audio de 256 muestras por llamada |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos en float32 segun los formatos exportados) |
+| Idiomas soportados | no aplica (modelo de audio, no de texto) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | ONNX, TFLite (LiteRT), TorchScript (.pt), ExecuTorch (.pte: CPU, Core ML, Vulkan), Core ML (.mlpackage) |
+| Formato de pesos | ONNX, TFLite (LiteRT), TorchScript/LibTorch (.pt), ExecuTorch (.pte, CPU/Core ML/Vulkan), Core ML (.mlpackage) |
 
 ## Arquitectura y entrenamiento
-La arquitectura es una red híbrida que combina capas convolucionales con una capa LSTM, siguiendo el diseño de GuitarLSTM de GuitarML. Las convoluciones extraen características locales de la forma de onda de entrada y la LSTM modela la dependencia temporal y la respuesta dinámica del amplificador, incluyendo su comportamiento no lineal y la memoria de estado entre bloques de audio. El modelo procesa bloques de 256 muestras y mantiene un estado interno que se realimenta entre llamadas consecutivas, condición necesaria para un procesamiento de audio continuo y sin discontinuidades.
 
-No se dispone de información sobre el conjunto de datos de entrenamiento (número de tokens no aplica; número de muestras de audio, duración, composición del dataset de amplificadores ni técnica de optimización) en la documentación proporcionada. La innovación técnica destacable no está en el entrenamiento sino en la cadena de exportación: el repositorio incluye scripts para convertir el modelo a LiteRT, ExecuTorch (con backend Core ML y Vulkan), Core ML nativo y LibTorch, verificando cada exportación contra ONNX Runtime a lo largo de doce llamadas consecutivas con realimentación de estado. Las desviaciones máximas reportadas son del orden de 7e-08 a 8e-08 en los formatos verificados.
+GuitarLSTM combina convoluciones con una capa LSTM para capturar tanto la respuesta inmediata como la memoria temporal de un amplificador de guitarra. El modelo procesa bloques de 256 muestras y mantiene un estado recurrente que se realimenta entre llamadas sucesivas, de modo que la salida es coherente a lo largo de un flujo de audio continuo. El repositorio de anira verifica esta coherencia ejecutando doce llamadas consecutivas con el estado realimentado y comparando los resultados entre formatos.
+
+Los datos de entrenamiento (numero de tokens o muestras, composicion del dataset) no estan disponibles en la informacion proporcionada. El modelo original procede del repositorio `GuitarML/GuitarLSTM`, en concreto del fork `faressc/GuitarLSTM` en el commit `08c7418`, con pesos tomados de `pytorch-version/models/model_0/` y `tensorflow-version/models/model_0/`. No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion, algo esperable en un modelo de audio.
+
+La innovacion tecnica relevante del empaquetado de anira es la exportacion cruzada a multiples runtimes con verificacion numerica: cada export se contrasta contra ONNX Runtime sobre ocho llamadas consecutivas con entrada aleatoria y estado realimentado, con desviaciones maximas del orden de 7e-08 a 8.4e-08 en los formatos verificados. El fichero original de LiteRT (`upstream/litert/GuitarLSTM-256.tflite`) se conserva pero ya no se referencia, porque difiere entre un 12 % y un 16 % respecto a los demas formatos desde la primera llamada.
 
 ## Capacidades
-- Emulación de amplificadores de guitarra: reproduce la respuesta dinámica y no lineal de un amplificador a partir de la señal de entrada.
-- Procesamiento de audio en tiempo real por bloques de 256 muestras con estado recurrente persistente entre bloques.
-- Inferencia multiplataforma: ejecución en CPU (XNNPACK o kernels portables), GPU mediante Vulkan, y aceleración en Apple mediante Core ML.
-- Compatibilidad con múltiples runtimes: ONNX Runtime, LiteRT/TensorFlow Lite, LibTorch, ExecuTorch y Core ML nativo.
-- Integración en el framework anira como ejemplo de red híbrida y como modelo de referencia para el sistema de descripciones de modelos.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües; no es un modelo generativo de texto.
+
+- Modelado de amplificador de guitarra: reproduce la respuesta no lineal de un amplificador o pedal a partir de la senal de entrada.
+- Procesamiento de audio en tiempo real por bloques de 256 muestras con estado recurrente persistente.
+- Inferencia en dispositivo en multiples backends: ONNX Runtime, LiteRT/TensorFlow Lite, LibTorch, ExecuTorch (XNNPACK o kernels portables en CPU, Core ML en Apple, Vulkan en GPU) y Core ML nativo.
+- Coherencia entre formatos verificada numericamente (desviaciones ~1e-07).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
+- No dispone de modo thinking, vision ni audio de entrada/salida mas alla del procesamiento de senal descrito.
 
 ## Casos de uso
-- Plugins de amplificador para DAW: el modelo se carga en un plugin VST/AU y procesa la señal de guitarra en tiempo real con latencia de un bloque de 256 muestras, sustituyendo a un amplificador físico en el estudio.
-- Pedaleras y hardware embebido: gracias a su tamaño (50-60 KB en ONNX o ExecuTorch CPU) cabe en dispositivos con recursos limitados y puede ejecutarse con LiteRT o ExecuTorch sobre CPU.
-- Aplicaciones móviles de guitarra: la exportación a Core ML permite aprovechar la aceleración de Apple en iOS y macOS, con una versión nativa ML program disponible para macOS 13 e iOS 16.
-- Procesamiento en GPU de bajo consumo: la variante Vulkan de ExecuTorch permite ejecutar el modelo en GPUs integradas o discretas sin depender de CUDA.
-- Referencia para desarrollo de modelos de audio en anira: sirve como caso de prueba de la cadena de exportación y de las comprobaciones de consistencia entre formatos (streaming con estado realimentado).
-- Investigación en modelado neuronal de efectos: al ser un modelo pequeño y con múltiples exportaciones verificadas, es útil como base para experimentar con arquitecturas híbridas convolución-LSTM en procesamiento de audio.
-- Pruebas de regresión en pipelines de audio: las comprobaciones de desviación entre formatos permiten validar que una implementación concreta reproduce fielmente el comportamiento de referencia.
+
+- Simulacion de amplificador en plugins de audio: el modelo se integra en un plugin de guitarra para sustituir o complementar el modelado fisico del amplificador, procesando bloques de 256 muestras con estado realimentado para mantener la continuidad sonora.
+- Pedaleras digitales y efectos en tiempo real: al ser un modelo de decenas de kilobytes, puede ejecutarse en hardware embebido de una pedalera sin GPU dedicada.
+- Aplicaciones moviles de guitarra: la exportacion a Core ML y ExecuTorch permite inferencia en iOS y Android con aceleracion nativa (Core ML en Apple, Vulkan en GPU Android).
+- Prototipado en escritorio: la version ONNX y la de LibTorch facilitan la integracion en herramientas de DAW y pipelines de investigacion en Python/C++.
+- Investigacion en modelado de audio no lineal: sirve como referencia pequena y reproducible para comparar tecnicas de captura de respuesta de amplificadores.
+- Despliegue multiplataforma con un unico modelo: al ofrecerse en seis formatos verificados, un mismo efecto puede distribuirse en escritorio, movil y GPU sin reentrenar ni reexportar.
+- Educacion y ejemplos de exportacion: los scripts de exportacion (`export_litert.py`, `export_executorch.py`, `export_coreml.py`, `export_libtorch.py`) sirven como ejemplo practico de conversion entre runtimes con verificacion numerica.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de consistencia numérica entre formatos de exportación (desviación máxima frente a ONNX Runtime):
 
-| Formato | Desviación máxima |
-|---|---|
-| LiteRT / TensorFlow Lite | 8.4e-08 |
-| ExecuTorch Core ML (float32) | 7.1e-08 |
-| Core ML ML program nativo | 7.8e-08 |
-| ExecuTorch Vulkan | exportado; no ejecutado en la verificación (sin runtime Vulkan) |
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica cuantitativa aportada son las desviaciones maximas entre formatos respecto a ONNX Runtime:
+
+| Formato | Ficheros | Desviacion maxima |
+|---|---|---|
+| LiteRT / TensorFlow Lite (reexportado) | `litert/*.tflite` | 8.4e-08 |
+| ExecuTorch Core ML (Apple, float32) | `executorch/*_coreml.pte` | 7.1e-08 |
+| ExecuTorch Vulkan (GPUs) | `executorch/*_vulkan.pte` | exportado; no ejecutado (sin runtime Vulkan) |
+| Core ML ML program (motor nativo de anira, v3; macOS 13, iOS 16) | `coreml/*.mlpackage` | 7.8e-08 |
 
 ## Requisitos de hardware
-- VRAM estimada: inferior a 1 MB para los pesos en cualquiera de los formatos (50-290 KB); el consumo real lo determina el estado recurrente y los buffers del runtime, no el modelo.
-- GPU recomendadas: no se requieren GPU dedicadas; el modelo está pensado para CPU. La variante Vulkan puede ejecutarse en GPUs compatibles con Vulkan, y la variante Core ML en hardware Apple.
-- Cabe en cualquier GPU de consumo e incluso en dispositivos sin GPU; es un modelo de despliegue embebido.
-- Opciones de despliegue: ONNX Runtime, LiteRT/TensorFlow Lite, LibTorch, ExecuTorch 1.3.1 (CPU con XNNPACK o kernels portables, Core ML, Vulkan) y Core ML nativo.
-- Latencia y throughput: no disponibles en la información proporcionada. El diseño procesa bloques de 256 muestras, lo que condiciona la latencia mínima al tamaño de bloque elegido.
+
+- VRAM estimada: no disponible; los artefactos ocupan entre ~50 KB y ~290 KB, por lo que la huella de memoria es minima y cabe en cualquier GPU o incluso en CPU.
+- GPU recomendadas: no se especifican; la exportacion Vulkan esta pensada para GPUs en general y la de Core ML para hardware Apple.
+- Cabe en GPU de consumo: si, con margen amplio, dado el tamano del modelo; tambien en CPU y en dispositivos moviles.
+- Opciones de despliegue: ONNX Runtime, LiteRT/TensorFlow Lite, LibTorch, ExecuTorch 1.3.1 (CPU con XNNPACK o kernels portables, Core ML, Vulkan) y Core ML nativo (macOS 13, iOS 16).
+- Latencia y throughput: no disponibles en la informacion proporcionada; el diseno por bloques de 256 muestras apunta a procesamiento en tiempo real, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia cualitativa, el ecosistema GuitarML publica otros modelos de emulación de amplificadores (por ejemplo, variantes basadas en WaveNet), pero no se aportan datos de parámetros, contexto ni rendimiento que permitan una comparación rigurosa.
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| GuitarLSTM (anira) | no disponible (50-290 KB de pesos) | bloques de 256 muestras | GPL-3.0 | Hugging Face, múltiples formatos |
-| Alternativas GuitarML | no disponible | no disponible | no disponible | no disponible |
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (modelado de amplificador de guitarra basado en LSTM) con datos de parametros, contexto o rendimiento que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
-- Modelo específico de audio: no es un modelo de lenguaje ni un modelo generativo; no debe evaluarse con métricas de NLP.
-- Sesgos: no se documentan sesgos en el sentido de NLP; el modelo reproduce el amplificador concreto con el que fue entrenado, por lo que su respuesta está limitada a ese equipo y a las condiciones de grabación originales.
-- Riesgo de alucinación: no aplica en el sentido habitual, pero el modelo puede generar artefactos o respuestas no realistas ante señales de entrada fuera del dominio de entrenamiento (niveles extremos, guitarras con distinta impedancia, etc.).
-- Limitaciones de formato: la model card advierte de que el fichero original de anira (`upstream/litert/GuitarLSTM-256.tflite`) calcula algo distinto al resto de formatos, con desviaciones del 12 al 16 % desde la primera llamada; debe usarse `litert/GuitarLSTM.tflite`, exportado desde el mismo módulo PyTorch.
-- La variante Vulkan no fue ejecutada en la verificación por falta de runtime Vulkan; su corrección no está validada en ese entorno.
-- Licencia GPL-3.0: el software que distribuya estos pesos puede tener que cumplir los términos de la GPL, incluida la obligación de liberar el código fuente; es un caveat importante para uso comercial en productos propietarios.
-- El modelo mantiene estado entre llamadas; un uso incorrecto (no realimentar el estado o reiniciarlo) produce discontinuidades audibles.
-- Idiomas: no aplica; no hay soporte lingüístico.
+
+- Licencia GPL-3.0: el software que distribuya estos pesos puede tener que cumplir los terminos de la GPL; conviene revisarlo antes de un uso comercial o de integrarlo en productos propietarios.
+- El fichero original de LiteRT (`upstream/litert/GuitarLSTM-256.tflite`) difiere entre un 12 % y un 16 % respecto a los demas formatos desde la primera llamada; no debe usarse como equivalente.
+- La exportacion a Vulkan se ha generado pero no se ha ejecutado en el entorno de verificacion por falta de runtime Vulkan, por lo que su comportamiento en GPU no esta validado numericamente.
+- El modelo esta entrenado para un amplificador concreto (`model_0`); no se garantiza su generalizacion a otros amplificadores o cadenas de senal.
+- No es un modelo de lenguaje: no admite prompts, tool calling ni razonamiento; cualquier uso fuera del procesamiento de audio queda fuera de su diseno.
+- No se documentan sesgos, riesgo de alucinacion ni limitaciones idiomaticas porque no aplican a este tipo de modelo.
+- Se recomienda fijar una revision y comprobar el SHA256 de cada fichero al descargar, tal como indica el autor.
 
 ## Enlaces
-- [Hugging Face: anira-project/guitar-lstm](https://huggingface.co/anira-project/guitar-lstm)
-- [Repositorio fuente: faressc/GuitarLSTM](https://github.com/faressc/GuitarLSTM) (fork en el commit `08c7418`)
-- [Repositorio original: GuitarML/GuitarLSTM](https://github.com/GuitarML/GuitarLSTM)
+
+- Modelo en Hugging Face: https://huggingface.co/anira-project/guitar-lstm
+- Repositorio fuente (fork): https://github.com/faressc/GuitarLSTM
+- Repositorio original: https://github.com/GuitarML/GuitarLSTM
+- Scripts de exportacion de anira: https://github.com/anira-project/models/blob/main/tools/export/onnx_to_torch.py
+- Script de comprobacion de exportacion: https://github.com/anira-project/models/blob/main/tools/export/check.py
+- Origen de pesos para GuitarLSTM: https://github.com/anira-project/models/blob/main/tools/export/sources.py

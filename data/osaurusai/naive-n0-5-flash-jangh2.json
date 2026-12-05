@@ -63,31 +63,5 @@
   "renamed_to": "OsaurusAI/Naive-N0.5-Flash-JANGHT2.5",
   "renamed_at": "2026-11-11T03:30:17.089Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "NaiveAI/Naive-N0.5-Flash · Hugging Face",
-      "url": "https://huggingface.co/NaiveAI/Naive-N0.5-Flash",
-      "snippet": "Naive-N0.5-Flash is an open-weight 309B MoE model with 15.5B active parameters, built for coding and AI R&D. It supports a native 1M-token context window through a hybrid of Sliding-Window Attention (SWA) and lightweight DeepSeek Sparse Attention (DSA), with no full-attention layers."
-    },
-    {
-      "title": "NaiveAI-Labs / Naive-N0.5-Flash Public - GitHub",
-      "url": "https://github.com/NaiveAI-Labs/Naive-N0.5-Flash/tree/main",
-      "snippet": "Introduction Naive-N0.5-Flash is an open-weight 309B MoE model with 15.5B active parameters, built for coding and AI R&D. It supports a native 1M-token context window through a hybrid of Sliding-Window Attention (SWA) and lightweight DeepSeek Sparse Attention (DSA), with no full-attention layers."
-    },
-    {
-      "title": "100× Intelligence - NaiveAI",
-      "url": "https://naive.ai/en/",
-      "snippet": "100× Intelligence for the pioneers Our first model: Naive-N0.5-Flash AI 4 AI AI at the core of building the next generation of models."
-    },
-    {
-      "title": "Naive N0.5 Flash | AI Model | There&#x27;s An AI For That",
-      "url": "https://theresanaiforthat.com/model/naive-n0-5-flash/",
-      "snippet": "Naive-N0.5-Flash is a 309-billion-parameter mixture-of-experts model (15.5B active parameters per token) from NaiveAI, a Beijing startup founded by Tsinghua associate professor Dai Jifeng. Built on Xiaomi&#x27;s open-weight MiMo-V2.5 base and continued-trained on 3.25 trillion tokens, it replaces standard full attention with a hybrid of 39 sliding-window attention layers and 9 DeepSeek Sparse ..."
-    },
-    {
-      "title": "NaiveAI/Naive-N0.5-Flash at main - Hugging Face",
-      "url": "https://huggingface.co/NaiveAI/Naive-N0.5-Flash/tree/main",
-      "snippet": "NaiveAI / Naive-N0.5-Flash Like 46 Follow NaiveAI 45 Text Generation naive_n05_flash Mixture of Experts code long-context ai-research conversational custom_code License:mit Model card FilesFiles and versions xet Community Copy to bucket new main Naive-N0.5-Flash 618 GB Ctrl+K Ctrl+K 2 contributors History:5 commits czczup Use Hugging Face theme classes for logo 0235b3b verifiedabout 7 hours ..."
-    }
-  ]
+  "sources": []
 }

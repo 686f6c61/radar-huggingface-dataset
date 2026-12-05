@@ -2,107 +2,102 @@
 
 ## Resumen
 
-SauerkrautLM-MoEdernColBERT-115M-CrispEmbed-GGUF es un empaquetado en GGUF del checkpoint de recuperación VAGOsolutions/SauerkrautLM-MoEdernColBERT-115M, un modelo de 114.696.576 parámetros (aproximadamente 115 M) orientado a búsqueda y ranking de documentos mediante interacción tardía tipo ColBERT. Lo publica el usuario cstr, no el autor original del modelo, y se distribuye con licencia Apache-2.0 manteniendo la licencia y el README originales bajo el directorio `upstream/`.
+SauerkrautLM-MoEdernColBERT-115M-CrispEmbed-GGUF es un empaquetado en formato GGUF del modelo de recuperación ColBERT desarrollado por VAGOsolutions, publicado por el usuario cstr bajo licencia Apache-2.0. No se trata de un modelo generativo, sino de un encoder de recuperación densa basado en la arquitectura ColBERT con late interaction (MaxSim), diseñado para tareas de búsqueda y ranking de documentos. El modelo original tiene 114.696.576 parámetros (aproximadamente 115M) y su nombre sugiere una variante MoE (mixture of experts) con router de hash, aunque la model card no detalla la arquitectura interna más allá de mencionar el router.
 
-El problema que resuelve no es la generación de texto, sino la producción de representaciones multi-vector por token y su puntuación mediante MaxSim, el mecanismo clásico de ColBERT para reranking y recuperación densa. El paquete está pensado específicamente para la API de texto crudo de CrispEmbed, activada mediante variables de entorno con prefijo `CRISPEMBED_MOEDERN_*`, incluida `CRISPEMBED_MOEDERN_FAMILY`.
+La relevancia de este repositorio radica en que ofrece dos empaquetados: un F32 byte-preserving (459,8 MB) verificado contra el original, y un Q4_K_MIX experimental (89,5 MB) que reduce el tamaño a aproximadamente un 20% del F32 manteniendo una similitud de coseno mínima de 0,9793 en vectores de token. Está pensado para la API opt-in de texto crudo de CrispEmbed, con todas las puertas (gates) desactivadas por defecto.
 
-Es relevante ahora por dos motivos concretos: por un lado, el autor afirma una verificación byte a byte del empaquetado (identificadores de token y máscaras exactos, expansión de consulta idéntica, vectores dentro de 2,83e-07 respecto al original congelado y tres puntuaciones MaxSim con desviación inferior a 0,002); por otro, deja explícitamente sin verificar la calidad de recuperación, otras plataformas, la GPU y la cuantización. Es, por tanto, un artefacto de integración reproducible más que un modelo nuevo con mejoras de rendimiento.
+El modelo está orientado a entornos CPU (el motor MoEdern es solo CPU), no dispone de pipeline declarado en Hugging Face, no se han publicado idiomas soportados ni resultados de benchmarks de recuperación (nDCG, MRR, Recall) en la información disponible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con puntuacion por interaccion tardia (ColBERT, MaxSim) sobre la familia SauerkrautLM MoEdern; no se confirma en la informacion disponible si emplea mezcla de expertos pese al nombre "MoEdern" |
-| Parametros totales | 114.696.576 (aproximadamente 115 M) |
-| Parametros activos | no disponible (no confirmado que sea un modelo MoE) |
+| Arquitectura | ColBERT con late interaction (MaxSim); variante MoE con router de hash (MoEdern) |
+| Parámetros totales | 114.696.576 (aprox. 115M) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ninguno incluido: el archivo es un empaquetado F32 sin aritmetica de tensores; cuantizaciones posteriores no verificadas |
+| Tipos de cuantización | F32 (empaquetado byte-preserving) y Q4_K_MIX (experimental); Q8_0 mencionado pero no publicado |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (empaquetado F32 propietario para CrispEmbed), archivo `moedern-115m-text-f32.gguf` de 459.890.432 bytes; no es un GGUF estandar de llama.cpp segun la informacion disponible |
-| Dimension de embedding | no disponible |
-| Tamano del repositorio | 0,5 GB |
-| SHA256 del archivo | 4150412f66caaa058c90ad0ed6cc4e318a0ea146f4ce9e59de62f83975903766 |
+| Formato de pesos | GGUF |
+| Tamaño del repo | 0,5 GB |
+| Archivo F32 | moedern-115m-text-f32.gguf, 459.890.432 bytes (438,59 MiB) |
+| Archivo Q4_K_MIX | moedern-115m-text-q4_k-mix.gguf, 89.483.616 bytes (85,34 MiB) |
+| SHA256 F32 | 4150412f66caaa058c90ad0ed6cc4e318a0ea146f4ce9e59de62f83975903766 |
+| SHA256 Q4_K_MIX | 01d0e507430ba2f839709648272e3e3e622e02cc98aafac5b179e36b145db110 |
+| Modelo base | VAGOsolutions/SauerkrautLM-MoEdernColBERT-115M (revisión 66380d2ade3b5027bba83bdcdba052d0bb86dcdb) |
+| Descargas | 140 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un codificador tipo transformer con cabeza de interaccion tardia estilo ColBERT: cada token del documento y de la consulta recibe un vector propio y la relevancia se calcula con MaxSim (suma sobre los tokens de la consulta del maximo de similitud coseno contra los tokens del documento). Esta arquitectura implica un almacenamiento multi-vector, por lo que el coste de indice crece con el numero de tokens indexados y no con un unico vector por documento. El nombre "MoEdern" sugiere una variante de la familia SauerkrautLM de VAGOsolutions, pero la informacion disponible no detalla la composicion interna ni confirma el uso de mezcla de expertos.
+El modelo base es un encoder ColBERT de 115M parámetros con late interaction, donde la puntuación de relevancia se calcula mediante MaxSim entre las representaciones de tokens de consulta y documento. La variante MoEdern incorpora un router de hash para seleccionar los dos expertos principales por token; la model card advierte que este router produce elecciones de experto casi empatadas (near-tie top-2), de modo que una pequeña perturbación numérica puede invertir el experto elegido para un token concreto, lo que domina el error mínimo observado en la cuantización.
 
-No hay datos en la informacion proporcionada sobre el numero de tokens de entrenamiento, la composicion del corpus, el uso de RLHF/DPO ni innovaciones de atencion. El autor del empaquetado indica explicitamente que la modificacion consiste solo en reempaquetar el checkpoint original (seccion 4 de la licencia Apache-2.0), sin aritmetica de tensores, conservando el LICENSE y el README de origen. La unica validacion descrita es funcional y de fidelidad numerica, no de calidad de recuperacion.
+El repositorio no entrena ni ajusta nada: es un reempaquetado (packing) del checkpoint upstream, primero en F32 byte-preserving con metadatos de tokenizer, y después una cuantización Q4_K_MIX generada con `tools/moedern-colbert/quantize_q4k_mixed.py` y el cuantizador C portable `tests/moedern-q4k`. En la receta Q4_K_MIX, las 52 matrices multiplicables cuantizables del motor se almacenan en Q4_K (filas de ancho 640 rellenadas con ceros hasta 768), mientras que embeddings, router, normas, convoluciones depthwise y cabeza densa permanecen en F32. No se proporcionan datos sobre el corpus de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de representaciones multi-vector por token para consultas y documentos (indexacion y busqueda densa).
-- Puntuacion de relevancia mediante MaxSim, apta para reranking de candidatos recuperados en una primera fase.
-- Expansion de consulta verificada como identica a la del checkpoint original en los casos de prueba congelados.
-- Fidelidad numerica verificada: vectores dentro de 2,83e-07 del original y tres puntuaciones MaxSim con desviacion inferior a 0,002.
-- Integracion con la API de texto crudo de CrispEmbed mediante las puertas `CRISPEMBED_MOEDERN_*`, incluida `CRISPEMBED_MOEDERN_FAMILY`; por defecto desactivadas.
-- Ejecucion verificada en Linux x64 sobre CPU con implementaciones en C, Python y CLI.
-- Soporte de tool calling, agentes, vision, audio, modo thinking y generacion de texto: no disponible (no es un modelo generativo).
-- Capacidades multilingues: no disponibles; el nombre de la familia SauerkrautLM sugiere orientacion al aleman, extremo no confirmado en la informacion proporcionada.
+- Recuperación densa de documentos mediante late interaction ColBERT (puntuación MaxSim entre tokens de consulta y documento).
+- Codificación de texto crudo a vectores de token y matrices de similitud, a través de la API opt-in MoEdern de CrispEmbed.
+- Expansión de consultas (query expansion) verificada de forma exacta en IDs de token y máscaras.
+- Soporte de clientes C, Python y CLI (verificados en Linux x64 CPU); clientes públicos C#, Rust, Dart y HTTP no medidos.
+- No es un modelo generativo: no produce texto libre, no hace tool calling ni razonamiento multi-step.
+- No se documentan capacidades multilingües ni modo thinking, visión o audio.
 
 ## Casos de uso
 
-- Busqueda semantica sobre documentacion tecnica: el modelo indexa fragmentos como multi-vector y responde consultas en lenguaje natural con MaxSim, lo que permite recuperar pasajes que comparten terminos poco frecuentes sin depender de coincidencia lexica exacta.
-- Reranking en un pipeline RAG: tras una primera fase barata (BM25 o embeddings densos de un solo vector), los 115 M de parametros permiten repuntuar entre 50 y 100 candidatos por consulta en CPU, con un coste de memoria de aproximadamente 0,46 GB en F32.
-- Busqueda en corpus con jerga o nombres propios: la representacion por token preserva senal de terminos raros que un pooling medio diluiria, util en catalogos de producto, referencias internas o literatura cientifica.
-- Evaluacion de fidelidad de empaquetados: el SHA256 publicado y las metricas de desviacion (2,83e-07 en vectores, 0,002 en MaxSim) permiten usarlo como referencia para comprobar que una conversion propia reproduce el checkpoint original.
-- Despliegue en entornos sin GPU: el autor verifico el artefacto en Linux x64 sobre CPU, lo que habilita servicios de recuperacion en contenedores sin acelerador siempre que se acepte la falta de validacion en otras plataformas.
-- Prototipado de sistemas de recuperacion en alemán (a validar): si se confirma la orientacion linguistica de la familia SauerkrautLM, serviria para busqueda y soporte documental en ese idioma, pero la calidad de recuperacion no ha sido verificada por el autor y debe medirse contra un conjunto propio.
+- Búsqueda semántica en corpus documentales: el modelo genera representaciones de token por documento y consulta, y la puntuación MaxSim permite ranking fino; adecuado por su tamaño reducido (85-438 MiB) para desplegarse en servidores sin GPU.
+- Motor de recuperación en pipelines RAG: al ser un encoder ColBERT de 115M, puede integrarse como etapa de retrieval en sistemas de generación aumentada, siempre que se use un único archivo (F32 o Q4_K_MIX) para codificar toda la colección.
+- Indexación en entornos con recursos limitados: el archivo Q4_K_MIX de 85,34 MiB permite almacenar el modelo en dispositivos con poca memoria, aunque su calidad de recuperación no está medida.
+- Evaluación y reproducibilidad de cuantizaciones: el repositorio incluye recibos (receipts) con hashes SHA256 y comparaciones de similitud de coseno, útil para investigar el impacto de la cuantización 4-bit en encoders ColBERT.
+- Despliegue en CPU para servicios de búsqueda internos: el motor MoEdern es solo CPU, lo que encaja en infraestructura sin aceleradores y con latencia predecible.
+- Pruebas de integración de la API CrispEmbed: los gates `CRISPEMBED_MOEDERN_*` permiten activar el modelo de forma opt-in para validar la integración antes de producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, BEIR, MTEB) en la informacion disponible. El autor solo documenta comprobaciones de fidelidad del empaquetado:
+La model card incluye una tabla de calidad de cuantización frente al modelo original congelado (diez casos de texto crudo, builds portables en CPU):
 
-| Prueba | Resultado declarado |
-|---|---|
-| Identificadores de token y mascaras | exactos respecto al original |
-| Expansion de consulta | exacta en los casos congelados |
-| Vectores (diez casos congelados) | desviacion maxima 2,83e-07 |
-| Puntuaciones MaxSim (tres casos) | desviacion inferior a 0,002 |
-| Calidad de recuperacion | no verificada |
-| GPU y otras plataformas | no verificadas |
-| Cuantizacion | no verificada |
+| Paquete | Tamaño | Estado | IDs/máscaras | Coseno mínimo vector token x86 / ARM | Coseno mínimo matriz por caso | Error máx. MaxSim | SciFact nDCG@10 | Clientes públicos |
+|---|---:|---|---|---|---|---|---|---|
+| F32 | 438,59 MiB | referencia | exacto | 1,000000 | 1,000000 | 5,7e-06 | no medido | C/Python/CLI |
+| Q8_0 (no publicado) | 134,55 MiB | falla umbral 0,97 | exacto | 0,9670 | 0,9949 | 0,539 | no medido | no medido |
+| Q4_K_MIX (publicado) | 85,34 MiB | experimental | exacto | 0,9793 / 0,9789 | 0,9933 | 0,520 | no medido | no medido |
+
+Puntuaciones MaxSim en tres pares congelados: q-de|d-de 14,806 frente a 14,842 del original; q-empty|d-one 16,210 frente a 16,203; q-markers|d-unicode 15,992 frente a 16,512. Los presupuestos estrictos de 0,002 absoluto y 0,99999 de coseno no se cumplen (esperado en 4 bits). No se han publicado resultados de benchmarks de recuperación (nDCG, MRR, Recall, top-1 agreement) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,46 GB solo de pesos en F32 (459.890.432 bytes); en FP16 serian unos 0,23 GB y en INT8 unos 0,115 GB, aunque no se ha publicado ninguna conversion cuantizada.
-- Memoria adicional: al ser un modelo ColBERT hay que sumar el almacenamiento del indice multi-vector, que escala con el numero de tokens indexados y suele superar ampliamente el tamano de los pesos.
-- GPU recomendadas: no disponibles; el autor no ha verificado ejecucion en GPU. Por tamano, cualquier GPU consumer con 2 GB o mas de memoria libre seria suficiente en teoria para los pesos, pero es una extrapolacion no validada.
-- Cabe en GPU consumer: previsiblemente si (GTX 1650, RTX 3050, RTX 4060 y superiores) por el reducido tamano del modelo, sin verificacion publicada.
-- CPU: verificacion declarada en Linux x64 con implementaciones en C, Python y CLI; es el unico entorno con validacion explicita.
-- Opciones de despliegue: API de texto crudo de CrispEmbed con las puertas `CRISPEMBED_MOEDERN_*` activadas manualmente. No hay informacion que confirme compatibilidad con vLLM, TGI, llama.cpp u Ollama; el formato GGUF de este repositorio es un empaquetado propio, no un GGUF estandar de llama.cpp.
+- VRAM: no aplica; el motor MoEdern es solo CPU. El modelo F32 ocupa 438,59 MiB y el Q4_K_MIX 85,34 MiB en disco/memoria.
+- GPU: no soportada (el motor es CPU-only); no se han verificado ejecuciones en GPU.
+- Consumer GPU: no aplica por la restricción de CPU del motor; el tamaño del modelo cabría en cualquier GPU moderna, pero no está soportado.
+- Plataformas verificadas: Linux x64 CPU (C/Python/CLI); ARM Neoverse-N2 verificado para el Q4_K_MIX.
+- Opciones de despliegue: API opt-in de CrispEmbed con los gates `CRISPEMBED_MOEDERN_PUBLIC_TEXT`, `_PACKED`, `_TEXT_COMPOSED`, `_TEXT_FRONTEND`, `_COLBERT`, `_FAMILY`, `_FAST`, `_QUANT`, `_Q4_K_PADDED` y `_Q4_K_MIXED`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-Los datos de los modelos alternativos provienen de conocimiento publico general y no se han podido contrastar con la informacion proporcionada; deben verificarse en cada model card. No hay datos de rendimiento comparables para este modelo.
-
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| SauerkrautLM-MoEdernColBERT-115M-CrispEmbed-GGUF | 114,7 M | no disponible | Apache-2.0 | Recuperacion ColBERT (multi-vector, MaxSim) | Hugging Face, 0 descargas y 0 likes en el momento de la consulta |
-| sentence-transformers/all-MiniLM-L6-v2 | 22,7 M | no disponible | Apache-2.0 | Embedding denso de un vector por texto | Ampliamente desplegado |
-| intfloat/multilingual-e5-small | 118 M | no disponible | MIT | Embedding denso multilingue | Ampliamente desplegado |
-| colbert-ir/colbertv2.0 | aproximadamente 110 M | no disponible | no verificada en esta ficha | Recuperacion ColBERT (multi-vector, MaxSim) | Referencia academica del enfoque |
+| SauerkrautLM-MoEdernColBERT-115M (este) | 114,7M | no disponible | GGUF (F32, Q4_K_MIX) | Apache-2.0 | ColBERT MoE con router de hash; solo CPU vía CrispEmbed |
+| VAGOsolutions/SauerkrautLM-MoEdernColBERT-115M (base) | 114,7M | no disponible | safetensors | Apache-2.0 | Checkpoint original upstream |
+| ColBERTv2 (referencia de la familia) | no disponible | no disponible | safetensors | no disponible | No se dispone de datos comparativos en la información proporcionada |
+
+No se dispone de datos de rendimiento comparativo con alternativas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La calidad de recuperacion no ha sido verificada por el autor del empaquetado; las pruebas solo cubren fidelidad numerica frente al checkpoint original.
-- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso, por lo que no debe evaluarse con benchmarks tipo MMLU o GSM8K.
-- Artefacto de tercera parte: lo publica cstr a partir del checkpoint de VAGOsolutions; la responsabilidad sobre el comportamiento del modelo original recae en su autor.
-- El archivo se denomina GGUF pero contiene un empaquetado F32 sin cuantizar; asumir que funciona con herramientas GGUF genericas (llama.cpp, Ollama, LM Studio) puede provocar fallos de carga.
-- Las puertas `CRISPEMBED_MOEDERN_*` estan desactivadas por defecto, lo que exige configuracion explicita antes de cualquier uso.
-- Sin verificar en GPU ni en plataformas distintas de Linux x64; el rendimiento en produccion sobre otros sistemas es desconocido.
-- Idiomas soportados no documentados: no hay garantia de comportamiento multilingue ni de calidad en castellano.
-- Longitud de contexto no disponible, lo que impide planificar el troceado de documentos con criterio documentado.
-- Riesgo de alucinacion no aplicable a la generacion, pero si riesgo de recuperacion espuria: sin evaluacion de retrieval no se puede acotar la tasa de falsos positivos en MaxSim.
-- Licencia Apache-2.0 permite uso comercial y modificacion con atribucion; deben conservarse el LICENSE y el README de `upstream/` segun lo indicado por el autor.
-- Sesgos: no documentados en la informacion disponible; depende del corpus de entrenamiento del checkpoint original, no descrito.
+- El paquete Q4_K_MIX es experimental: la calidad de recuperación no se ha medido y no debe mezclarse con índices construidos con el paquete F32; hay que recodificar toda la colección con un único archivo.
+- El router de hash del MoE produce elecciones top-2 casi empatadas; pequeñas perturbaciones pueden invertir el experto de un token y dominar el error mínimo.
+- Los presupuestos estrictos de fidelidad (0,002 absoluto / 0,99999 coseno) no se cumplen en Q4_K_MIX.
+- No verificado en GPU, otras plataformas distintas de Linux x64 y ARM Neoverse-N2, ni en entradas largas más allá del panel de diez casos.
+- No se han medido clientes públicos C#, Rust, Dart ni HTTP.
+- No es un modelo generativo: no sirve para chat, tool calling ni razonamiento; su uso es exclusivamente de recuperación.
+- No se documentan sesgos, idiomas soportados ni riesgos de alucinación (no aplica al no generar texto).
+- Licencia Apache-2.0 permite uso comercial, pero el aviso de cambios (sección 4(b)) debe respetarse; los archivos upstream se mantienen sin modificar en `upstream/`.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/cstr/SauerkrautLM-MoEdernColBERT-115M-CrispEmbed-GGUF
-- Modelo base: https://huggingface.co/VAGOsolutions/SauerkrautLM-MoEdernColBERT-115M
-- Revision concreta del checkpoint utilizada: https://huggingface.co/VAGOsolutions/SauerkrautLM-MoEdernColBERT-115M/tree/66380d2ade3b5027bba83bdcdba052d0bb86dcdb
-- Paper, blog, repositorio de codigo o demo de CrispEmbed: no disponible en la informacion proporcionada
-- La busqueda web realizada no devolvio resultados relacionados con el modelo (unicamente listados de odontologos en Cognac, sin relacion con el artefacto)
+- Modelo base: https://huggingface.co/VAGOsolutions/SauerkrautLM-MoEdernColBERT-115M/tree/66380d2ade3b5027bba83bdcdba052d0bb86dcdb
+- Documentación de la cuantización Q4_K_MIX: `docs/moedern-q4k-mixed.md` (referenciada en la model card, sin URL pública)
+- Recibo de calidad: `tests/results/moedern-colbert/q4k-lane-115m.json` (referenciado, sin URL pública)

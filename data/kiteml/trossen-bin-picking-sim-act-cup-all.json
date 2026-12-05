@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 125,
+  "downloads_30d": 128,
   "trending_score": 0,
   "parameters": 51685006,
   "parameters_human": "51.7M",
@@ -47,11 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "kiteml/trossen-bin-picking-sim-window · Datasets at Hugging Face",
-      "url": "https://huggingface.co/datasets/kiteml/trossen-bin-picking-sim-window",
-      "snippet": "Daylight from a window beside the table, with the room lights low. Strong side light and shadows. One of seven datasets that replay the same recordings under different conditions; see trossen-bin-picking-sim-datasets for all of them, a preview and the limits. Each episode replays one recording from ..."
-    }
-  ]
+  "sources": []
 }

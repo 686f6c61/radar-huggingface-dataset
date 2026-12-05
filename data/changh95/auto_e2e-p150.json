@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "changh95/auto_e2e-p150",
+  "slug": "changh95-auto_e2e-p150",
+  "author": "changh95",
+  "url": "https://huggingface.co/changh95/auto_e2e-p150",
+  "created_at": "2026-12-05T01:30:50.000Z",
+  "updated_at": "2026-12-05T01:32:21.000Z",
+  "license": "apache-2.0-code-cc-by-nc-sa-4.0-weights",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "blackhole",
+    "p150",
+    "tt-dit-server",
+    "tt-model-cache",
+    "tt-model-container",
+    "robotics",
+    "base_model:AutowareFoundation/auto_e2e",
+    "base_model:finetune:AutowareFoundation/auto_e2e",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3041125954,
+  "storage_human": "3.0 GB",
+  "context_length": null,
+  "base_model": "AutowareFoundation/auto_e2e",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Accueil - Autoentrepreneur.urssaf.fr",
+      "url": "https://www.autoentrepreneur.urssaf.fr/",
+      "snippet": "Portail officiel des auto-entrepreneurs pour créer et gérer votre auto-entreprise. Vous pourrez déclarer votre chiffre d’affaires et payer …Read more"
+    },
+    {
+      "title": "Auto-entrepreneur - Urssaf.fr",
+      "url": "https://www.urssaf.fr/accueil/services/services-independants/service-autoentrepreneur.html",
+      "snippet": "Mar 29, 2024 · Auto-entrepreneur, découvrez votre service en ligne de l’Urssaf qui permet de gérer votre activité, contacter un …Read more"
+    },
+    {
+      "title": "Accueil - Mon-entreprise",
+      "url": "https://mon-entreprise.urssaf.fr/",
+      "snippet": "Choix du statut SAS, EURL, EI, auto-entrepreneur… Cet assistant vous aide à choisir le statut juridique le plus adapté à votre projet …Read more"
+    },
+    {
+      "title": "Compte en ligne autoentrepreneur.urssaf.fr | Service Public Entreprendre",
+      "url": "https://entreprendre.service-public.gouv.fr/vosdroits/R70599",
+      "snippet": "Émetteur de la démarche en ligne : Urssaf Vérifié le 13 juillet 2026 - Entreprendre Service Public / Direction de l'information légale et …Read more"
+    }
+  ]
+}

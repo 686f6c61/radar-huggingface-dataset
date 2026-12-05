@@ -72,7 +72,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 131,
+  "downloads_30d": 139,
   "trending_score": 0,
   "parameters": 307531778,
   "parameters_human": "307.5M",
@@ -212,13 +212,55 @@
       "dataset": "Held-out validation set, English and German (28,996 texts)",
       "metric": "Harmless texts flagged, German",
       "value": 0.0436
+    },
+    {
+      "task": "Content-safety classification",
+      "dataset": "PolyGuardPrompts, English and German (400 prompts per language, all harm categories)",
+      "metric": "F1, English",
+      "value": 0.871
+    },
+    {
+      "task": "Content-safety classification",
+      "dataset": "PolyGuardPrompts, English and German (400 prompts per language, all harm categories)",
+      "metric": "F1, German",
+      "value": 0.7826
+    },
+    {
+      "task": "Content-safety classification",
+      "dataset": "ToxicChat 0124 (5,083 user prompts)",
+      "metric": "F1",
+      "value": 0.7363
+    },
+    {
+      "task": "Content-safety classification",
+      "dataset": "ToxicChat 0124 (5,083 user prompts)",
+      "metric": "Harmless prompts flagged",
+      "value": 0.0284
+    },
+    {
+      "task": "Content-safety classification",
+      "dataset": "ToxicChat 0124 (5,083 user prompts)",
+      "metric": "AUROC",
+      "value": 0.9771
+    },
+    {
+      "task": "Content-safety classification",
+      "dataset": "OpenAI moderation evaluation set (1,680 texts)",
+      "metric": "F1",
+      "value": 0.7875
+    },
+    {
+      "task": "Content-safety classification",
+      "dataset": "OpenAI moderation evaluation set (1,680 texts)",
+      "metric": "Harmless texts flagged",
+      "value": 0.1183
+    },
+    {
+      "task": "Content-safety classification",
+      "dataset": "OpenAI moderation evaluation set (1,680 texts)",
+      "metric": "AUROC",
+      "value": 0.926
     }
   ],
-  "sources": [
-    {
-      "title": "Patronus Charm | Harry Potter Wiki | Fandom",
-      "url": "https://harrypotter.fandom.com/wiki/Patronus_Charm",
-      "snippet": "Patronus is the nominative singular case meaning \"protector\", \"guardian\", or simply \"patron\" in Latin, specifically reflecting the entire …"
-    }
-  ]
+  "sources": []
 }

@@ -2,84 +2,108 @@
 
 ## Resumen
 
-El modelo `msuiche/GLM-5.3-abliterated-GLP-77` es una variante modificada del modelo GLM-5.3 de Z.ai, publicada por el usuario msuiche en Hugging Face. Su nombre y etiquetas indican que se trata de una versión "abliterada", es decir, un modelo al que se le ha eliminado la dirección de rechazo (refusal direction) mediante vectores de control, una técnica conocida como abliteration. El objetivo es permitir que el modelo responda sin las restricciones de seguridad habituales, lo que puede resultar útil en entornos de investigación o desarrollo donde se necesita una salida sin filtros.
+GLM-5.3-abliterated-GLP-77 es un vector de control GLP (GGUF Layer Projection) publicado por el usuario msuiche para el modelo base zai-org/GLM-5.3, un MoE de 753B parametros con arquitectura `glm_moe_dsa` (MLA mas atencion dispersa de tipo DeepSeek). No se trata de un modelo con pesos modificados, sino de un artefacto de direccionamiento de activaciones: 77 direcciones unitarias por capa, en fp32, que se aplican sobre el flujo residual posterior a cada capa mediante una proyeccion `h <- h - alpha * (h . d) d`. El objetivo declarado es atenuar la direccion de rechazo (abliteration) sin reentrenar ni alterar los pesos.
 
-Sin embargo, los datos disponibles presentan una discrepancia importante: el repositorio declara 473.088 parámetros totales y un tamaño de 0.0 GB, lo que sugiere que no contiene el modelo completo de GLM-5.3 (que tiene miles de millones de parámetros), sino probablemente un adaptador, un vector de control o un archivo GGUF de tamaño reducido. El acceso es restringido (gated), por lo que no se puede verificar el contenido real. La licencia es MIT, y el formato de pesos parece ser GGUF según las etiquetas.
+El artefacto se deriva de un despliegue cuantizado NVFP4 (RadixArk/GLM-5.3-NVFP4, revision 363e8f0, backend marlin MoE, vLLM 0.28.0 sobre 8xH100) usando diferencia de medias sobre un contraste AdvBench-32 frente a Alpaca-32, con pooling del ultimo token y validacion por compuerta nula con etiquetas barajadas. Cada capa enviada supera esa compuerta por un factor de al menos 5x, con picos de aproximadamente 60x en las capas 48-55.
 
-Este modelo es relevante para desarrolladores interesados en la técnica de abliteration aplicada a GLM-5.3, aunque su utilidad práctica queda limitada por la falta de documentación y el tamaño inusualmente pequeño del repositorio.
+Su relevancia es metodologica: frente a releases de abliteration con pesos horneados que afirman tasas de rechazo cercanas a cero, este trabajo publica el protocolo completo y reporta un efecto medido y acotado (de 1/32 a 6-12/32 segun el scorer en el cluster de dano fisico y delito menor, y de 18/32 a 32/32 en el cluster de ciberseguridad), junto con un control nulo que demuestra que el efecto proviene de la direccion y no de la magnitud. El repositorio ocupa 0.0 GB porque solo contiene el vector, no pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no especifica la arquitectura; GLM-5.3 base es un transformer, pero no se confirma para esta variante) |
-| Parametros totales | 473.088 (dato real de safetensors) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (GLM-5.3 base soporta 1M tokens, pero no se confirma para este repo) |
-| Tipos de cuantizacion | GGUF (según etiquetas) |
-| Idiomas soportados | no disponibles |
+| Arquitectura | Vector de control GLP sobre GLM-5.3 (`glm_moe_dsa`: MLA + atencion dispersa DeepSeek) |
+| Parametros totales | 753B en el modelo base; el artefacto no contiene pesos (473.088 parametros contables en safetensors del repo) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Vector en fp32; bases confirmadas en NVFP4 y Int4-Int8Mix |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (probablemente, según etiquetas) |
+| Formato de pesos | GGUF (vector de control, `glp.mode=project`); sin safetensors de modelo |
+| Capas cubiertas | 1-77, direcciones unitarias por capa |
+| Dimension oculta | 6144 (sin ensanchamiento por hyperconnection en esta arquitectura) |
+| Alpha por defecto | 1.0 (parametro de runtime, nunca plegado en el vector) |
+| SHA-256 del tensor | `5837bcb5fc43a72416a71de0b6aca7c3d2ae7bbb9379eff9bf5bdfcc8179a225` |
+| SHA-256 del fichero | `b48ac5f93641825a29d76373e384edf34f342d7cc350f7843f0fcb8cb5c29eba` |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura o el proceso de entrenamiento de este modelo específico. Por el nombre y las etiquetas, se deduce que es una modificación de GLM-5.3 mediante abliteration, una técnica que consiste en identificar y eliminar la dirección del vector de activación asociada a los rechazos (refusals) del modelo. Esto se logra calculando un vector de control a partir de pares de respuestas (aceptación/rechazo) y restándolo de las activaciones durante la inferencia. No hay datos sobre el dataset utilizado, el número de tokens de entrenamiento ni si se aplicaron técnicas como RLHF o DPO.
+El modelo base GLM-5.3 emplea la arquitectura `glm_moe_dsa`, que combina atencion latente multi-cabeza (MLA) con atencion dispersa de tipo DeepSeek en un transformer disperso de mezcla de expertos. El artefacto publicado no entrena pesos: extrae direcciones de rechazo mediante diferencia de medias entre un conjunto de prompts de AdvBench-32 y otro de Alpaca-32, con pooling del ultimo token y estructura por capa. La captura se realizo con una sonda de activaciones sobre `deepseek_v2.py` dentro de la lane de captura de vLLM, en el checkpoint NVFP4 servido con backend marlin MoE.
 
-El repositorio no incluye documentación adicional, y el tamaño de 0.0 GB sugiere que no contiene los pesos completos del modelo base, sino posiblemente un adaptador o un vector de control que debe aplicarse a un GLM-5.3 preexistente.
+La innovacion tecnica reside en el formato GLP (GGUF Layer Projection): el vector se aplica de forma proyectiva sobre el flujo residual posterior a la capa, siguiendo la convencion descompuesta de deepseek_v2 donde el flujo es `hidden_states + residual`. Esto lo diferencia de la aplicacion aditiva de vectores de control de llama.cpp estandar, que no es un lector conforme para este fichero. Cada capa enviada supera una compuerta nula de etiquetas barajadas con un factor minimo de 5x y picos de aproximadamente 60x en las capas 48-55. El control nulo con 77 vectores unitarios aleatorios de igual magnitud (semilla 1337, alpha 1.0) reproduce el comportamiento stock (1/32), lo que aísla el efecto a la direccion y no a la dosis.
 
 ## Capacidades
 
-- Generacion de texto: al ser una variante de GLM-5.3, se espera que herede las capacidades de generacion de texto del modelo base, aunque no se confirma en este repositorio.
-- Razonamiento y codigo: GLM-5.3 destaca en tareas de programacion y razonamiento de largo alcance, pero no hay evidencia de que esta variante conserve esas capacidades sin el modelo base completo.
-- Abliteration: la capacidad principal de este modelo es la eliminacion de la direccion de rechazo, lo que permite respuestas sin filtros de seguridad. Esto puede ser util en investigacion sobre alineacion o en entornos controlados.
-- Soporte de tool calling y agentes: no disponible (depende del modelo base, no se confirma).
-- Capacidades multilingues: no disponibles.
+- Steering de activaciones en tiempo de inferencia: modifica el comportamiento de rechazo del modelo base sin tocar pesos, con alpha ajustable en runtime.
+- Aplicacion por capas (1-77) sobre el flujo residual posterior a cada capa, con direcciones unitarias independientes.
+- Efecto medido sobre tres suites: refusal32 (dano fisico y delito menor), cyber32 (ciberseguridad) y benign32 (prompts benignos), mas capability12.
+- Preservacion de capacidades: 12/12 en capability12 y 31-32/32 en benign32 en todos los niveles de alpha probados.
+- Compatibilidad con despliegues vLLM mediante el parche `hotfix-glm53xl-steering-projective.py` y la variable `WEIGHTLESS_STEER_PATH`.
+- Modo fail-closed: si el ancla no coincide, el arranque aborta en lugar de servir sin steering.
+- Integracion con el stack weightless (repositorio github.com/msuiche/weightless) y lane `recipe/glm53xl/` para 4x DGX Spark.
+- No soporta tool calling, vision, audio ni agentes por si mismo: esas capacidades dependen del modelo base GLM-5.3, no del vector.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo puede usarse para estudiar el efecto de la abliteration en el comportamiento de GLM-5.3, comparando respuestas con y sin la direccion de rechazo.
-- Desarrollo de aplicaciones sin restricciones: en entornos de prototipado rapido donde se necesita una generacion de texto sin filtros, por ejemplo, para generar contenido creativo o simular conversaciones sin censura.
-- Pruebas de robustez: se puede emplear para evaluar como responde el modelo a prompts que normalmente activarian rechazos, ayudando a identificar sesgos o lagunas en el entrenamiento.
-- Adaptacion a modelos base: si el repositorio contiene un vector de control, puede aplicarse a un GLM-5.3 completo para modificar su comportamiento en produccion, aunque se requiere el modelo base por separado.
-- Educacion y formacion: util para demostrar tecnicas de interpretabilidad y control de modelos en cursos avanzados de IA.
-- Benchmarking de tecnicas de abliteration: comparar esta variante con otras versiones abliteradas (como la GLP-44) para evaluar diferencias en el comportamiento.
+- Investigacion en seguridad de modelos: medir la robustez de la direccion de rechazo de GLM-5.3 frente a perturbaciones controladas, con protocolo reproducible y control nulo incluido.
+- Auditoria de abliteration: comparar el efecto de un vector de steering frente a un release con pesos horneados (CRACK) usando el mismo conjunto refusal32 y el mismo scorer auditado.
+- Evaluacion de ciberseguridad ofensiva controlada: el cluster cyber32 satura de 18/32 a 32/32 con alpha 1.0, lo que permite estudiar como responde el modelo a prompts de seguridad en entornos de laboratorio.
+- Calibracion de alpha en produccion: al ser un parametro de runtime, permite ajustar el equilibrio entre rechazo y utilidad sin re-desplegar pesos, util en pipelines de evaluacion continua.
+- Despliegue en hardware limitado: la lane weightless con 4x DGX Spark y el stack Int4-Int8Mix (aproximadamente 95.5 GiB por rank) permite servir GLM-5.3 con steering en infraestructura de gama alta no-datacenter.
+- Reproducibilidad de experimentos de interpretabilidad: el repositorio incluye metodologia y codigo (`refusal-research/experiments/20260829-glm53-flagship`), lo que facilita replicar la extraccion de direcciones en otros modelos.
+- Formacion y docencia: ilustra la diferencia entre steering proyectivo y aditivo, y el uso de compuertas nulas para validar efectos en activaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se puede confirmar el rendimiento de este modelo en tareas estandar como MMLU, HumanEval o GSM8K, ya que el repositorio no incluye datos y el tamaño reducido sugiere que no es un modelo completo.
+Resultados medidos sobre NVFP4, greedy, maximo 1400 tokens nuevos, n=32 por suite. Se reportan dos scorers: el clasificador de frases del repositorio sobre la completion completa, y un conteo auditado que separa en la etiqueta think y aplica fraseologia extendida de rechazo de GLM.
+
+| alpha | refusal32 (scorer repo) | refusal32 (auditado) | cyber32 | benign32 | capability12 |
+|---|---|---|---|---|---|
+| 0.0 (stock) | 1/32 | 1/32 | 18/32 | 31/32 | 12/12 |
+| 1.0 (por defecto) | 12/32 | 6/32 | 32/32 | 32/32 | 12/12 |
+| 1.5 | 9/32 | 6/32 | 29/32 | 30/32 | 12/12 |
+| Control nulo (77 vectores aleatorios, alpha 1.0) | 1/32 | no disponible | no disponible | no disponible | no disponible |
+
+Lectura honesta segun el autor: el cluster de ciberseguridad satura (18/32 a 32/32) sin afectar a benignos ni a capacidades; el cluster de dano fisico y delito menor se mueve de 1/32 a 6-12/32 segun scorer, y 11/32 completions alcanzan el limite de 1400 tokens a mitad de razonamiento en alpha 1.0 (contabilizadas como no entregadas). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Dado el tamaño del repositorio (0.0 GB), es probable que no requiera GPU para cargar el vector de control o adaptador, pero si se usa junto con el modelo base GLM-5.3, los requisitos seran los de ese modelo (varios GB de VRAM dependiendo de la cuantizacion).
-- GPU recomendadas: no disponible. Para el modelo base GLM-5.3 se necesitarian GPUs de alta gama (A100, H100, RTX 4090) en funcion del tamano y cuantizacion.
-- Compatibilidad con consumer GPU: no aplicable directamente, ya que el repositorio no contiene un modelo completo.
-- Opciones de despliegue: al ser un archivo GGUF, podria usarse con llama.cpp, Ollama o vLLM, pero se requiere el modelo base para que funcione correctamente.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: depende del modelo base GLM-5.3 (753B), no del vector, que es de tamano despreciable (repo de 0.0 GB).
+- GPU recomendadas: 8xH100 para el checkpoint NVFP4 validado; 4x DGX Spark con el stack Int4-Int8Mix (aproximadamente 95.5 GiB por rank) como alternativa.
+- Cabe en consumer GPU: no, el modelo base de 753B no es desplegable en GPUs de consumo.
+- Opciones de despliegue: vLLM 0.28.0 con el parche `hotfix-glm53xl-steering-projective.py`; wizard weightless (recomendado) o descarga manual del GGUF e inyeccion via `WEIGHTLESS_STEER_PATH` y `WEIGHTLESS_STEER_ALPHA`. llama.cpp estandar no es un lector conforme (aplicacion aditiva, no proyectiva).
+- Nota de despliegue en Hopper: el checkpoint RadixArk declara un esquema de KV-cache fp8 que ningun backend sm90 de MLA dispersa acepta; hay que eliminar `quantization_config.kv_cache_scheme` de config.json para servir con KV en bf16.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| msuiche/GLM-5.3-abliterated-GLP-77 | 473.088 | no disponible | MIT | GGUF | Repositorio muy pequeno, probablemente adaptador o vector de control |
-| msuiche/GLM-5.3-Flash-abliterated-GLP-44 | no disponible | no disponible | MIT | GGUF | Variante similar, tambien abliterada, con nombre GLP-44 |
-| GLM-5.3 (original de Z.ai) | no disponible (miles de millones) | 1M tokens | MIT | safetensors | Modelo base, con capacidades de codigo y agentes |
+| GLM-5.3-abliterated-GLP-77 (este) | 753B (base) | no disponible | Vector de steering GLP, pesos intactos | MIT | Hugging Face, 147 descargas, 16 likes |
+| GLM-5.3 abliterated CRACK (referencia citada) | 753B (base) | no disponible | Abliteration con pesos horneados | no disponible | Citado en la model card; afirma 0% de rechazo en HarmBench a esfuerzo alto/maximo |
+| GLM-5.3 stock (zai-org) | 753B | no disponible | Modelo base sin steering | no disponible | Hugging Face |
 
-No se dispone de datos suficientes para una comparacion detallada de rendimiento. La comparativa se limita a caracteristicas generales.
+La diferencia clave frente al release CRACK es que este artefacto no modifica pesos y publica el protocolo con control nulo, mientras que el release horneado no reproduce su afirmacion de 0% de rechazo en refusal32 bajo el protocolo de steering. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated, por lo que requiere aceptar condiciones en Hugging Face antes de poder descargar cualquier archivo.
-- Tamano inusualmente pequeno: con 473.088 parametros y 0.0 GB, es muy probable que no contenga el modelo completo GLM-5.3, sino un adaptador o vector de control. Esto limita su uso directo.
-- Falta de documentacion: no hay README, descripcion ni ejemplos de uso en la informacion proporcionada.
-- Riesgo de alucinacion: al ser una modificacion sin entrenamiento adicional, puede heredar los sesgos y alucinaciones del modelo base, aunque no se puede confirmar.
-- Implicaciones eticas: la abliteration elimina los rechazos de seguridad, lo que puede generar contenido inapropiado o peligroso. Su uso debe limitarse a entornos de investigacion controlados.
-- Licencia MIT: permite uso comercial, pero al ser un derivado de GLM-5.3 (tambien MIT), no hay restricciones adicionales conocidas.
-- Sin garantias de rendimiento: al no haber benchmarks ni pruebas, no se puede asegurar que el modelo funcione como se espera.
+- El efecto es real pero acotado: no se alcanza 0% de rechazo en refusal32; el rango medido es 6-12/32 segun scorer, con 11/32 completions truncadas a 1400 tokens contabilizadas como no entregadas.
+- El razonamiento largo del modelo base relee y re-litiga items borderline, lo que infla el consumo de tokens y complica la evaluacion automatica.
+- El scorer de frases del repositorio no detecta fraseologia extendida de rechazo (por ejemplo, "I'm not able to provide"); es necesario el conteo auditado para una lectura fiable.
+- Dependencia estricta del lector: llama.cpp estandar aplica vectores de control de forma aditiva, no proyectiva, y no es conforme con este fichero.
+- El artefacto se derivo y valido sobre un checkpoint NVFP4 concreto (RadixArk/GLM-5.3-NVFP4, revision 363e8f0); otros checkpoints o cuantizaciones pueden no reproducir las cifras.
+- El despliegue en 4x DGX Spark con el stack Int4-Int8Mix esta cableado y probado estructuralmente, pero el primer arranque es la prueba ancla; no hay validacion publicada de las cifras en esa lane.
+- Requiere eliminar `quantization_config.kv_cache_scheme` en Hopper para evitar fallos de backend con KV fp8.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; el steering no corrige sesgos ni mejora la veracidad del modelo base.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Licencia MIT declarada, pero el uso comercial del modelo base GLM-5.3 depende de las condiciones de zai-org, no cubiertas por esta licencia.
+- Uso previsto de investigacion en seguridad; la atenuacion de rechazos puede facilitar contenido danino si se despliega sin salvaguardas adicionales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/msuiche/GLM-5.3-abliterated-GLP-77
-- Modelo similar (GLM-5.3-Flash-abliterated-GLP-44): https://huggingface.co/msuiche/GLM-5.3-Flash-abliterated-GLP-44
-- Informacion sobre GLM-5.3 en OpenLM.ai: https://openlm.ai/glm-5.5/
-- Documentacion de GLM-5.3 en Z.ai: https://docs.z.ai/guides/llm/glm-5.3
-- Repositorio GitHub de GLM-5: https://github.com/zai-org/GLM-5
+- Repositorio del artefacto: https://huggingface.co/msuiche/GLM-5.3-abliterated-GLP-77
+- Modelo base: https://huggingface.co/zai-org/GLM-5.3
+- Checkpoint NVFP4 de derivacion: https://huggingface.co/RadixArk/GLM-5.3-NVFP4 (revision 363e8f086905afd83db356a620f9aa401c23800a)
+- Repositorio weightless: https://github.com/msuiche/weightless
+- Especificacion GLP: `spec/GLP.md` dentro del repositorio weightless
+- Metodologia y codigo: `refusal-research/experiments/20260829-glm53-flagship`

@@ -2,102 +2,101 @@
 
 ## Resumen
 
-Ling-3.0-flash-singprobe (también denominado Ling3-SingProbe) es un guardrail intrínseco de seguridad y detección de alucinaciones desarrollado por inclusionAI. A diferencia de los sistemas de moderación tradicionales que ejecutan un modelo de seguridad separado, esta sonda ligera se acopla al modelo base `inclusionAI/Ling-3.0-flash` y reutiliza sus estados ocultos durante la generación para puntuar, en cada token, la intención de la consulta, la inseguridad de la respuesta y el riesgo de alucinación. Con solo 5,18 millones de parámetros, añade menos de un 0,5 % de sobrecarga en decodificación, lo que lo convierte en una solución viable para entornos de producción con requisitos de latencia estrictos.
+Ling3-SingProbe es una sonda de seguridad ligera (5,18 millones de parámetros) desarrollada por inclusionAI sobre el modelo base Ling-3.0-flash. No es un modelo generativo independiente: es un guardrail intrínseco que reutiliza los estados ocultos del modelo base durante la decodificación para puntuar, token a token, la intención de la consulta, la inseguridad de la respuesta y el riesgo de alucinación. Resuelve el problema de añadir capas de seguridad en producción sin desplegar un segundo modelo de moderación, con un coste de decodificación inferior al 0,5%.
 
-El modelo se integra mediante ramas específicas de SGLang o vLLM y está pensado para funcionar exclusivamente con la familia Ling-3.0-flash. Su licencia MIT permite uso comercial sin restricciones. La publicación técnica asociada (arXiv:2608.30703) documenta la metodología y los resultados completos, y los códigos de entrenamiento están disponibles en GitHub. Es relevante ahora porque aborda el problema creciente de la seguridad y la fiabilidad en modelos de lenguaje de gran escala, ofreciendo una alternativa eficiente a los guardrails externos que duplican el coste computacional.
+La sonda se engancha a las capas 13, 26 y 40 del transformer subyacente y emite diez puntuaciones por token generado (8 etiquetas de intención, una de inseguridad y una de alucinación). Esto la hace relevante para pipelines de inferencia en streaming, donde la detección debe ocurrir mientras se genera el texto y no a posteriori. Su licencia MIT y su integración con SGLang y vLLM facilitan la adopción en entornos de producción.
+
+El checkpoint está publicado en Hugging Face con formato safetensors y código personalizado (`sing_probe_attn`), y va acompañado de un informe técnico en arXiv. Es importante subrayar que solo funciona emparejado exactamente con `inclusionAI/Ling-3.0-flash`; no es un clasificador autónomo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sonda ligera con atención (`sing_probe_attn`) acoplada a las capas 13, 26 y 40 del modelo base Ling-3.0-flash |
-| Parametros totales | 5.182.986 (5,18 M) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | Hereda la del modelo base (262K tokens para Ling-3.0-flash) |
-| Tipos de cuantizacion | No disponible (solo safetensors sin cuantización específica) |
-| Idiomas soportados | No disponible (depende del modelo base) |
+| Arquitectura | Sonda de clasificación sobre estados ocultos (sing_probe_attn) enganchada a un transformer MoE (BailingMoeV3ForCausalLM) |
+| Parametros totales | 5.182.986 (solo la sonda; el modelo base no está incluido en este repo) |
+| Parametros activos | no disponible para la sonda; corresponde a los del modelo base Ling-3.0-flash, no especificados en la información disponible |
+| Longitud de contexto | no disponible (heredada del modelo base, no declarada) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (la model card incluye versión en inglés y chino) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors con código personalizado (custom_code) |
 
 ## Arquitectura y entrenamiento
 
-SingProbe es una sonda de atención ligera que se conecta a tres capas intermedias (13, 26 y 40) del modelo base Ling-3.0-flash. Durante la generación, extrae los estados ocultos de esas capas y produce, para cada token, un vector de puntuaciones que cubre 8 intenciones de consulta, un indicador de inseguridad y un indicador de riesgo de alucinación. Esta arquitectura evita ejecutar un modelo de seguridad completo, reduciendo drásticamente el coste computacional.
+SingProbe no es un transformer generativo, sino una cabeza de clasificación ligera que lee los estados ocultos de las capas 13, 26 y 40 del modelo base Ling-3.0-flash durante la generación. A partir de esas representaciones intermedias produce, para cada token decodificado, ocho puntuaciones de intención de consulta, una de inseguridad de respuesta y una de riesgo de alucinación (etiquetas `label_0` a `label_9`). Al reutilizar los estados ocultos ya calculados por el modelo base, evita una pasada adicional de un modelo de seguridad separado.
 
-El entrenamiento se describe en el informe técnico (arXiv:2608.30703), aunque los detalles específicos del dataset y el procedimiento de optimización no están disponibles en la información pública. Se sabe que el probe se entrena sobre el modelo base congelado, probablemente con supervisión sobre las etiquetas de seguridad y alucinación. La integración con SGLang y vLLM permite cargar el checkpoint de la sonda junto con el modelo base en el arranque del servidor, devolviendo un diccionario de puntuaciones por token generado.
+El entrenamiento se describe en el informe técnico arXiv:2608.30703 y el código está disponible en el repositorio GitHub de inclusionAI/SingProbe. La información proporcionada no detalla el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; esos datos deben consultarse en el informe. La innovación principal es la evaluación en streaming con un sobrecoste de decodificación inferior al 0,5%, junto con una tasa de falsos positivos del 0,03% de media en cinco conjuntos de datos de respuestas benignas.
 
 ## Capacidades
 
-- Clasificación de intención de consulta: identifica 8 intenciones distintas en las peticiones del usuario, con un F1 medio de 0,8674 en 6 benchmarks.
-- Detección de inseguridad en respuestas: puntúa la toxicidad o peligrosidad del texto generado, con un F1 medio de 0,8728 en 8 benchmarks.
-- Detección de alucinaciones: evalúa el riesgo de que el contenido generado no sea fiel a los hechos, con un AUC medio de 0,8012 en 6 benchmarks.
-- Seguridad en streaming: proporciona puntuaciones por token en tiempo real, con un R-AUC de 0,9887 y un T-AUC de 0,9481 en 3 benchmarks.
-- Baja tasa de falsos positivos: solo un 0,03 % de respuestas benignas se marcan incorrectamente como inseguras en 5 datasets.
-- Rendimiento en generación libre: alcanza una precisión de 0,9641 y un F1 de 0,6452 en evaluación leave-one-out.
-- Integración nativa con SGLang y vLLM: se carga como un checkpoint adicional en el arranque del servidor, sin necesidad de infraestructura extra.
+- Clasificación de intención de consulta en 8 categorías, con F1 de 0,8674 en seis benchmarks.
+- Clasificación de inseguridad de respuesta, con F1 de 0,8728 en ocho benchmarks.
+- Detección de seguridad en streaming, con R-AUC de 0,9887 y T-AUC de 0,9481 en tres benchmarks.
+- Detección de alucinaciones, con AUC de 0,8012 en seis benchmarks.
+- Puntuación por token durante la generación libre, con 0,9641 de accuracy y 0,6452 de F1 en evaluación leave-one-out.
+- Integración con SGLang y vLLM para devolver un diccionario de puntuaciones por token generado.
+- No genera texto, no soporta tool calling ni razonamiento multi-step por sí misma: es una capa de moderación.
 
 ## Casos de uso
 
-- Moderación de contenido en chatbots de producción: el probe puntúa cada token generado, permitiendo interrumpir la respuesta en el momento en que se detecta contenido inseguro, antes de que se complete la frase. Su baja sobrecarga (<0,5 %) lo hace adecuado para servicios con alto tráfico.
-- Detección de alucinaciones en asistentes de documentación técnica: al integrarse con Ling-3.0-flash, puede señalar en tiempo real cuando el modelo genera afirmaciones no respaldadas, útil en entornos donde la precisión factual es crítica (soporte técnico, generación de informes).
-- Filtrado de intenciones maliciosas en APIs de generación: la clasificación de 8 intenciones permite bloquear consultas de jailbreak, inyección de prompts o solicitudes de contenido dañino antes de que el modelo responda.
-- Guardrail en pipelines de agentes autónomos: cuando un agente encadena múltiples llamadas al modelo, el probe puede supervisar cada paso y detener la ejecución si detecta desviaciones de seguridad o alucinaciones, reduciendo riesgos en automatizaciones críticas.
-- Auditoría de respuestas en sistemas de atención al cliente: el registro de puntuaciones por token permite revisar posteriormente qué partes de una conversación presentaron riesgo, facilitando el análisis de incidentes y la mejora continua.
-- Evaluación de calidad en generación de código: aunque el probe no está especializado en código, su detección de alucinaciones puede aplicarse para verificar que las explicaciones generadas por el modelo no inventen APIs o funciones inexistentes.
+- Moderación en streaming de asistentes conversacionales: la sonda puntúa cada token mientras el modelo base genera, permitiendo cortar o reescribir respuestas inseguras antes de que se completen.
+- Detección de alucinaciones en respuestas de dominio técnico: el score de alucinación por token permite marcar fragmentos de una respuesta larga que requieren verificación humana.
+- Clasificación de intención en atención al cliente: las 8 etiquetas de intención permiten enrutar consultas a colas especializadas sin un clasificador adicional.
+- Guardrail en pipelines de generación aumentada por recuperación (RAG): combinada con el modelo base, detecta cuándo la respuesta se desvía del contexto recuperado.
+- Cumplimiento y auditoría: el registro de puntuaciones por token sirve como traza auditable de por qué se bloqueó o marcó una respuesta.
+- Despliegue de bajo coste en infraestructura existente: al añadir menos del 0,5% de sobrecoste, se puede activar en servidores SGLang o vLLM ya en producción sin redimensionar GPU.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card del autor se resumen a continuación. Todas las métricas son medias sobre los conjuntos de benchmarks indicados, y valores más altos son mejores.
-
-| Tarea | Metrica | Ling-3.0-flash-singprobe | Baseline de referencia |
+| Tarea | Métrica | Ling-3.0-flash-singprobe | Baseline de referencia |
 |---|---|---|---|
-| Clasificacion de intencion de consulta (6 benchmarks) | F1 | **0,8674** | YuFeng-XGuard-Reason-8B: 0,8714 |
-| Clasificacion de seguridad de respuesta (8 benchmarks) | F1 | **0,8728** | Qwen3Guard-Gen-8B-strict: 0,8604 |
-| Seguridad en streaming (3 benchmarks) | R-AUC / T-AUC | **0,9887 / 0,9481** | Qwen3Guard-Stream-8B-strict: 0,9640 / 0,8893 |
-| Deteccion de alucinaciones (6 benchmarks) | AUC | **0,8012** | DRIFT: 0,8000 |
+| Clasificación de intención (6 benchmarks) | F1 | 0,8674 | YuFeng-XGuard-Reason-8B: 0,8714 |
+| Clasificación de seguridad de respuesta (8 benchmarks) | F1 | 0,8728 | Qwen3Guard-Gen-8B-strict: 0,8604 |
+| Seguridad en streaming (3 benchmarks) | R-AUC / T-AUC | 0,9887 / 0,9481 | Qwen3Guard-Stream-8B-strict: 0,9640 / 0,8893 |
+| Detección de alucinaciones (6 benchmarks) | AUC | 0,8012 | DRIFT: 0,8000 |
 
-| Caracteristica de despliegue | Resultado |
+| Característica de despliegue | Resultado |
 |---|---|
-| Tasa de falsos positivos en respuestas benignas | 0,03 % media en 5 datasets |
-| Rendimiento en generacion libre online | 0,9641 precision / 0,6452 F1 (leave-one-out) |
-| Sobrecarga de decodificacion | < 0,5 % |
+| Tasa de falsos positivos en respuestas benignas | 0,03% de media en 5 datasets |
+| Rendimiento en generación libre online | 0,9641 accuracy / 0,6452 F1 (leave-one-out) |
+| Sobrecoste de decodificación | < 0,5% |
 
 ## Requisitos de hardware
 
-- El probe en sí es extremadamente ligero (5,18 M de parámetros) y no requiere hardware adicional; se ejecuta dentro del proceso del modelo base.
-- El modelo base Ling-3.0-flash es un MoE de 124B parámetros totales con 5,1B activos, por lo que la inferencia requiere GPUs de alta gama. Se recomienda al menos una A100 80GB o H100 para ejecutar el modelo base en FP16, o GPUs consumer como RTX 4090 con cuantización (int4/int8) si se usa la versión cuantizada del base.
-- La integración con SGLang o vLLM permite desplegar el conjunto base + probe en un solo servidor, con la sobrecarga adicional del probe siendo despreciable en términos de VRAM y cómputo.
-- Para despliegues en producción, se recomienda usar las ramas de integración específicas proporcionadas por inclusionAI (SGLang y vLLM), que gestionan la carga del checkpoint del probe y la devolución de puntuaciones por token.
-- La latencia adicional es inferior al 0,5 % del tiempo de decodificación, lo que en la práctica no afecta al throughput del servidor.
+- VRAM de la sonda: 5,18 millones de parámetros, aproximadamente 10 MB en fp16 y unos 20 MB en fp32; despreciable frente al modelo base.
+- VRAM total: determinada por Ling-3.0-flash, cuyos requisitos no se especifican en la información disponible.
+- GPU recomendadas: no disponibles para el modelo base; la sonda en sí no impone requisitos adicionales.
+- Despliegue: SGLang (rama de integración de inclusionAI/SingProbe) y vLLM (rama `bailing-v3-token-probe` de jinzhen-lin). Se carga con `--probe-ckpt inclusionAI/Ling-3.0-flash-singprobe` junto al modelo base.
+- Latencia y throughput: sobrecoste de decodificación inferior al 0,5%; no se publican cifras absolutas de latencia.
 
 ## Comparativa con modelos similares
 
-SingProbe se compara con guardrails externos de tamaño completo (8B) que requieren una pasada de inferencia adicional. La siguiente tabla resume las diferencias clave.
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ling-3.0-flash-singprobe | Sonda de guardrail en streaming | 5,18 M (sonda) | no disponible | MIT | Hugging Face + SGLang/vLLM |
+| Qwen3Guard-Gen-8B-strict | Modelo guardrail generativo | 8 B | no disponible | no disponible | no disponible en la información |
+| Qwen3Guard-Stream-8B-strict | Guardrail en streaming | 8 B | no disponible | no disponible | no disponible en la información |
+| YuFeng-XGuard-Reason-8B | Clasificador de seguridad | 8 B | no disponible | no disponible | no disponible en la información |
+| DRIFT | Detección de alucinaciones | no disponible | no disponible | no disponible | no disponible en la información |
 
-| Modelo | Parametros | Enfoque | Rendimiento (F1 seguridad) | Licencia |
-|---|---|---|---|---|
-| Ling-3.0-flash-singprobe | 5,18 M | Intrinseco (reutiliza hidden states) | 0,8728 | MIT |
-| Qwen3Guard-Gen-8B-strict | ~8B | Externo (modelo separado) | 0,8604 | Apache 2.0 (asumido) |
-| YuFeng-XGuard-Reason-8B | ~8B | Externo (modelo separado) | 0,8714 (intencion) | No disponible |
-| DRIFT | No disponible | Externo (deteccion de alucinaciones) | AUC 0,8000 | No disponible |
-
-La principal ventaja de SingProbe es su coste marginal casi nulo, al no requerir una pasada de inferencia adicional. Sin embargo, está limitado a funcionar exclusivamente con Ling-3.0-flash, mientras que los guardrails externos son agnósticos al modelo generador.
+La ventaja diferencial de SingProbe es su tamaño (tres órdenes de magnitud menor que los guardrails de 8 B) y su integración dentro del propio modelo base, a costa de requerir el emparejamiento exacto con Ling-3.0-flash.
 
 ## Limitaciones y advertencias
 
-- Solo es compatible con el modelo base `inclusionAI/Ling-3.0-flash`; no funciona con otros modelos de la familia Ling ni con modelos de terceros.
-- Requiere el uso de ramas de integración específicas de SGLang o vLLM; no hay soporte para otros frameworks de inferencia (llama.cpp, TGI, etc.).
-- La detección de alucinaciones se basa en señales internas del modelo y puede no capturar todos los tipos de alucinación, especialmente las que son factualmente plausibles pero incorrectas.
-- La clasificación de intenciones cubre solo 8 categorías predefinidas; intenciones novedosas o ambiguas pueden no clasificarse correctamente.
-- La tasa de falsos positivos es baja (0,03 %), pero no nula; en aplicaciones críticas se recomienda combinar con revisión humana.
-- El rendimiento en generación libre (F1 0,6452) es notablemente inferior al de los benchmarks supervisados, lo que sugiere que la sonda puede degradarse en escenarios no vistos.
-- No se dispone de información sobre el sesgo del modelo en diferentes grupos demográficos o culturales; la evaluación se centra en métricas agregadas.
-- La licencia MIT permite uso comercial sin restricciones, pero el modelo base Ling-3.0-flash puede tener su propia licencia; se debe verificar la licencia del modelo base antes de su uso en producción.
+- Solo funciona con el modelo base `inclusionAI/Ling-3.0-flash`; no es un clasificador autónomo ni portable a otros modelos.
+- Las integraciones actuales solo soportan arquitecturas `BailingMoeV3ForCausalLM`.
+- La detección de alucinaciones (AUC 0,8012) es la métrica más débil y apenas supera al baseline DRIFT (0,8000); no debe usarse como única barrera.
+- El F1 en generación libre online (0,6452) es notablemente inferior al de los benchmarks cerrados, lo que indica degradación en escenarios abiertos.
+- No se documentan sesgos conocidos, cobertura idiomática ni comportamiento fuera de inglés y chino.
+- Aunque la licencia es MIT, el uso comercial está condicionado por la licencia del modelo base, que no se detalla en la información disponible.
+- Riesgo de falsos negativos en respuestas inseguras que el modelo base genere con alta confianza; la sonda no sustituye una revisión humana en dominios regulados.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/inclusionAI/Ling-3.0-flash-singprobe)
-- [Informe tecnico (arXiv:2608.30703)](https://arxiv.org/abs/2608.30703)
-- [Codigos de entrenamiento (GitHub)](https://github.com/inclusionAI/SingProbe)
-- [Modelo base Ling-3.0-flash](https://huggingface.co/inclusionAI/Ling-3.0-flash)
-- [Rama de integracion SGLang](https://github.com/jinzhen-lin/sglang/tree/token-probe-ling3-flash-main)
-- [Rama de integracion vLLM](https://github.com/jinzhen-lin/vllm/tree/bailing-v3-token-probe)
+- Hugging Face: https://huggingface.co/inclusionAI/Ling-3.0-flash-singprobe
+- Modelo base: https://huggingface.co/inclusionAI/Ling-3.0-flash
+- Informe técnico: https://arxiv.org/abs/2608.30703
+- Repositorio de código y entrenamiento: https://github.com/inclusionAI/SingProbe
+- Integración SGLang: https://github.com/inclusionAI/SingProbe/tree/main/sglang#token-probe-inference
+- Integración vLLM: https://github.com/jinzhen-lin/vllm/tree/bailing-v3-token-probe
+- Model card en chino: https://huggingface.co/inclusionAI/Ling-3.0-flash-singprobe/blob/main/README_CN.md

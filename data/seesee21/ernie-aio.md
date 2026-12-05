@@ -2,85 +2,93 @@
 
 ## Resumen
 
-ERNIE-AIO es un paquete de checkpoints "todo en uno" para ComfyUI que empaqueta el modelo de generación de imágenes ERNIE-Image (en sus variantes Base y Turbo) junto con el text encoder y el VAE en un único archivo safetensors. Lo publica el usuario SeeSee21 en Hugging Face, no el equipo original de ERNIE, y su función es simplificar el despliegue: se carga con el nodo estándar "Load Checkpoint" sin necesidad de cargadores adicionales de VAE ni de text encoder. Está pensado para generar carteles, anuncios de producto, infografías, cómics y visuales de interfaz con texto legible integrado en la imagen.
+ERNIE-AIO es un conjunto de checkpoints "todo en uno" (AIO) para ComfyUI construidos a partir de los modelos de generacion de imagen de Baidu ERNIE-Image y ERNIE-Image-Turbo. El autor, SeeSee21, empaqueta en un unico fichero safetensors el modelo de difusion, el text encoder y el VAE, de modo que el usuario puede cargarlo con un unico nodo Load Checkpoint sin necesidad de cargadores adicionales. Se distribuye en cuatro variantes: Base y Turbo, cada una en BF16 y FP8.
 
-Técnicamente se apoya en una arquitectura diffusion transformer (DiT) según las etiquetas del repositorio, con dos variantes: Base, orientada a calidad final con 50 pasos y CFG 4.0, y Turbo, una versión destilada que genera en 8 pasos con CFG 1.0. Se distribuye en precisión BF16 y FP8 (esta última cuantizada por el propio autor, con una calidad estimada del 95 % respecto a BF16), manteniendo el VAE en FP32 en todas las variantes para una decodificación estable.
+El modelo resuelve un problema practico de ergonomia en flujos ComfyUI: la gestion de multiples componentes separados (text encoder, VAE, UNet/DiT) y sus correspondientes nodos de carga. Al consolidar todo en un checkpoint, reduce la configuracion inicial y los errores de emparejamiento de ficheros. La variante Turbo esta destilada para generar en 8 pasos con CFG 1.0, mientras que Base emplea 50 pasos con CFG 4.0.
 
-Su relevancia actual es práctica: reduce la fricción de adopción de ERNIE-Image en flujos ComfyUI y ofrece una ruta rápida (Turbo) para iteración y otra de calidad (Base) para render final, todo bajo licencia Apache 2.0. El repositorio ocupa 80,5 GB e incluye además un workflow de upscaling y un potenciador de prompts opcional. El modelo solo declara soporte de inglés.
+Es relevante ahora porque los modelos de difusion tipo DiT con buen seguimiento de instrucciones y renderizado de texto estan desplazando a los modelos puramente esteticos en tareas de carteles, infografias y layouts estructurados, y este paquete facilita su uso inmediato en el ecosistema ComfyUI. El repo ocupa 80,5 GB e incluye pesos en BF16 y FP8, con el VAE mantenido en FP32 en todas las variantes.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion transformer (DiT) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo text-to-image) |
-| Tipos de cuantización | BF16, FP8 (VAE en FP32 en todas las variantes) |
-| Idiomas soportados | en (inglés) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoint único para ComfyUI) |
+| Arquitectura | Diffusion transformer (DiT) segun los modelos base ERNIE-Image / ERNIE-Image-Turbo; detalles internos no disponibles |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo text-to-image; no aplica ventana de contexto de texto) |
+| Tipos de cuantizacion | BF16 y FP8 (FP8 cuantizado por el autor); VAE en FP32 en todas las variantes |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (checkpoint AIO para ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio etiqueta el modelo como diffusion transformer (DiT), la familia de arquitecturas que sustituye el U-Net de los modelos de difusión clásicos por un transformer que opera sobre parches latentes. ERNIE-AIO no aporta un entrenamiento propio: es una redistribución empaquetada de ERNIE-Image y ERNIE-Image-Turbo, con el text encoder y el VAE integrados en el mismo checkpoint. La variante Turbo se describe como un modelo destilado, lo que explica que funcione con 8 pasos y CFG 1.0 frente a los 50 pasos y CFG 4.0 de Base.
+El paquete se basa en los modelos baidu/ERNIE-Image y baidu/ERNIE-Image-Turbo, que la model card clasifica como diffusion transformer (DiT). ERNIE-AIO no entrena un modelo nuevo: es un reempaquetado de los pesos base junto con el text encoder y el VAE en un unico checkpoint, y una cuantizacion FP8 realizada por el autor. La variante Turbo es una version destilada del modelo base orientada a pocos pasos de muestreo.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones de atención o decodificación más allá de la destilación de pasos. La cuantización FP8 de las variantes ligeras fue realizada por el autor del repositorio, no por el equipo original del modelo, y el VAE se mantiene en FP32 en todas las versiones para evitar artefactos de decodificación.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO en los modelos originales. La innovacion practica del paquete es la consolidacion de componentes y la inclusion de un workflow de ComfyUI con upscaler y de ficheros opcionales de Prompt Enhancer, que expanden prompts cortos en descripciones mas ricas.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen con foco en el renderizado de texto legible dentro de la imagen (títulos, etiquetas de producto, rótulos).
-- Seguimiento de instrucciones en lenguaje natural: el autor recomienda prompts descriptivos completos en lugar de listas de palabras clave.
-- Composición estructurada: carteles, infografías con secciones etiquetadas, maquetas de interfaz y paneles de cómic con bocadillos.
-- Generación realista: retratos, entornos y fotografías de producto.
-- Dos modos de inferencia: calidad (Base, 50 pasos, CFG 4.0) y velocidad (Turbo, 8 pasos, CFG 1.0).
-- Potenciador de prompts opcional que expande prompts cortos en descripciones más ricas; se instala en `ComfyUI/models/text_encoders/`.
-- Workflow de ComfyUI incluido con upscaler (`Workflow/ERNIE-AIO-Upscale.json`).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión de entrada, audio ni modo "thinking"; es exclusivamente un modelo generativo de imágenes.
+- Generacion de imagen texto-a-imagen con seguimiento de instrucciones reforzado.
+- Renderizado de texto legible dentro de la imagen (titulos, etiquetas de producto, carteles).
+- Composicion de layouts estructurados: posters, infografias, anuncios de producto.
+- Generacion rapida en 8 pasos con la variante Turbo y CFG 1.0.
+- Generacion de mayor refinamiento en 50 pasos con la variante Base y CFG 4.0.
+- Carga en un solo nodo de ComfyUI al integrar text encoder y VAE en el checkpoint.
+- Workflow incluido con upscaler para escalado posterior.
+- Prompt Enhancer opcional para enriquecer prompts cortos.
+- Soporte de idioma ingles en los prompts.
 
 ## Casos de uso
 
-- Carteles de cine y tarjetas de título: la variante Base, con 50 pasos y CFG 4.0, está pensada para rótulos legibles y composiciones cuidadas; se describiría en el prompt el título exacto, la iluminación y el encuadre.
-- Publicidad de producto con texto en el envase: útil para maquetas de marcas de café o packaging donde el texto del paquete debe ser legible, uno de los puntos fuertes declarados del modelo.
-- Infografías y visuales explicativos: la capacidad de maquetación estructurada permite generar secciones etiquetadas y jerarquías visuales para presentaciones o material divulgativo.
-- Páginas de cómic y storyboards: generación de paneles con bocadillos y composición narrativa, apoyándose en prompts descriptivos de escena y diálogo.
-- Maquetas de interfaz y pantallas de aplicación: generación de visuales estilo UI para prototipado rápido de producto antes de pasar a diseño real.
-- Iteración rápida en estudio de diseño: la variante Turbo, con 8 pasos y CFG 1.0, permite explorar decenas de variaciones en poco tiempo y reservar Base para el render final.
-- Flujos ComfyUI existentes: al ser un checkpoint único con text encoder y VAE integrados, se integra con el nodo estándar "Load Checkpoint" y el workflow de upscaling incluido, sin reconfigurar cargadores.
+- Carteles de cine o eventos: la variante Base, con 50 pasos y CFG 4.0, esta pensada para titulos legibles y composiciones cuidadas, adecuada para carteleria con texto integrado.
+- Publicidad de producto: el modelo rinde en anuncios con texto legible en el envase y layout elegante; se usaria Base para la renderizacion final y Turbo para explorar variaciones rapidas.
+- Infografias y material divulgativo: la capacidad de layout estructurado permite generar esquemas con jerarquia visual y etiquetas, utiles como borrador o pieza final.
+- Prototipado rapido en estudio de diseno: con Turbo a 8 pasos y CFG 1.0 se itera sobre conceptos visuales en segundos antes de fijar una direccion con Base.
+- Integracion en pipelines de ComfyUI: al ser un checkpoint AIO, se carga con un unico nodo, lo que simplifica automatizaciones y reduce fallos de configuracion en produccion.
+- Escalado de imagenes generadas: el workflow incluido con upscaler permite pasar de la generacion a resoluciones mayores dentro del mismo flujo.
+- Generacion de material grafico en ingles: apropiado para campanas y piezas cuyo texto va en ingles, unico idioma declarado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor solo aporta una comparación cualitativa entre precisiones: FP8 conserva aproximadamente el 95 % de la calidad de BF16, ocupa menos espacio y es más rápido, mientras que BF16 se reserva para renders finales.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma numérica. El repositorio pesa 80,5 GB e incluye cuatro checkpoints (Base y Turbo, en BF16 y FP8), por lo que el tamaño de un checkpoint individual es una fracción de esa cifra; la variante FP8 es la más ligera y la que el autor recomienda para uso diario por su menor consumo y mayor velocidad.
-- GPU recomendadas: no disponible. El autor no especifica modelos de GPU; solo indica que Turbo ofrece "uso eficiente de VRAM" frente a Base.
-- GPU de consumo: no se confirma qué tarjetas consumer son suficientes; la existencia de variantes FP8 y de un modo de 8 pasos sugiere que el objetivo es facilitar la ejecución en equipos de gama media, pero no hay cifras publicadas.
-- Despliegue: ComfyUI es el entorno soportado, con el nodo "Load Checkpoint" estándar y el workflow incluido. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión de imagen en este formato).
-- Latencia y throughput: no disponibles. Solo se sabe que Turbo requiere 8 pasos frente a los 50 de Base, lo que implica una reducción drástica del coste de inferencia por imagen.
+- VRAM estimada: no disponible de forma explicita; el repo ocupa 80,5 GB e incluye variantes BF16 y FP8. La variante FP8 reduce el tamano y el consumo frente a BF16, y la model card la recomienda para uso diario y eficiencia de VRAM.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Cabe en GPU de consumo: no confirmado; la existencia de variantes FP8 y la orientacion a ComfyUI sugieren que esta pensado para equipos de consumo, pero no se aportan cifras.
+- Opciones de despliegue: ComfyUI (flujo principal, con Load Checkpoint); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusion.
+- Latencia y throughput: no disponibles; Turbo genera en 8 pasos y Base en 50, lo que implica una diferencia de coste computacional significativa, pero sin cifras medidas.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de parámetros, contexto ni rendimiento de ERNIE-Image original ni de alternativas comparables, por lo que no es posible establecer una comparación cuantitativa fiable.
+| Modelo | Tipo | Pasos / CFG | Formatos | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ERNIE-AIO (este) | Checkpoint AIO DiT para ComfyUI | Base 50 / 4.0; Turbo 8 / 1.0 | BF16, FP8 | apache-2.0 | Hugging Face, Civitai |
+| baidu/ERNIE-Image | Modelo base DiT | no disponible | no disponible | no disponible | Hugging Face |
+| baidu/ERNIE-Image-Turbo | Modelo base destilado | no disponible | no disponible | no disponible | Hugging Face |
+
+No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos base para una comparacion cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no documentados por el autor; al ser un modelo de generación de imágenes entrenado con datos no especificados, cabe esperar sesgos de representación propios de la categoría.
-- Alucinación y fidelidad del texto: aunque el modelo destaca en renderizado de texto, no hay garantía de que el texto generado sea correcto; conviene revisar rótulos y cifras en producción.
-- Idioma: solo declara soporte de inglés, lo que limita prompts y texto en imagen en castellano u otros idiomas.
-- Licencia: Apache 2.0 permite uso comercial, pero el repositorio es una redistribución de terceros (SeeSee21) de ERNIE-Image; conviene verificar la licencia y condiciones del modelo original antes de un despliegue comercial.
-- Cuantización FP8: realizada por el autor del repo, no por el equipo original; implica una pérdida de calidad estimada del 5 % y no está validada de forma independiente.
-- Empaquetado todo en uno: simplifica el uso pero impide sustituir el text encoder o el VAE por separado, y fija el VAE en FP32, lo que aumenta el peso del checkpoint.
-- Madurez: 30 descargas y 12 likes en el momento de la ficha; es un artefacto de la comunidad con poca validación externa.
-- Sin datos de benchmarks ni de hardware: no se puede garantizar comportamiento en producción ni dimensionar infraestructura a partir de la documentación disponible.
+- Solo soporta ingles como idioma de prompt declarado; el renderizado de texto en otros idiomas no esta garantizado.
+- No se han publicado benchmarks; el rendimiento relativo frente a otros modelos no esta verificado de forma independiente.
+- La cuantizacion FP8 la realizo el autor y la model card la situa en torno al 95 % de calidad respecto a BF16; para renders finales se recomienda BF16.
+- El VAE se mantiene en FP32 en todas las variantes para decodificacion estable, lo que anade peso al checkpoint.
+- Es un reempaquetado de modelos de Baidu, no un entrenamiento propio; los sesgos y limitaciones de los modelos base se heredan y no se documentan en la informacion disponible.
+- Riesgo de alucinacion visual y de errores en texto largo o layouts muy densos, comun en modelos de difusion; no cuantificado.
+- El Prompt Enhancer debe colocarse en `ComfyUI/models/text_encoders/`, no en una subcarpeta, segun advierte la model card.
+- Licencia apache-2.0 en el paquete; conviene verificar la licencia de los modelos base de Baidu antes de uso comercial.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SeeSee21/ERNIE-AIO
-- Árbol de archivos: https://huggingface.co/SeeSee21/ERNIE-AIO/tree/main
-- Espejo en Cloud Native Build: https://cnb.cool/ai-models/SeeSee21/ERNIE-AIO
-- Descargas en CivitAI (Turbo BF16/FP8): https://civitai.red/models/2551548?modelVersionId=2868512
-- Descargas en CivitAI (Base BF16): https://civitai.red/models/2551548?modelVersionId=2867462
-- ComfyUI: https://github.com/comfyanonymous/ComfyUI
-- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0
+- Modelo base: https://huggingface.co/baidu/ERNIE-Image
+- Modelo base Turbo: https://huggingface.co/baidu/ERNIE-Image-Turbo
+- Perfil del autor en Hugging Face: https://huggingface.co/SeeSee21
+- Civitai: https://civitai.red/models/2551548
+- YouTube: https://www.youtube.com/@SeeSee-AI
+- GitHub: https://github.com/seesee75-commits
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

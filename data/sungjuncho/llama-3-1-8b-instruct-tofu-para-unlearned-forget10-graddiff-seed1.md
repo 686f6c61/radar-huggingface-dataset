@@ -2,109 +2,126 @@
 
 ## Resumen
 
-Este modelo es un checkpoint de investigación derivado de Llama-3.1-8B-Instruct, publicado por el usuario sungjuncho en Hugging Face. No es un modelo de propósito general nuevo, sino el resultado de aplicar una técnica de *machine unlearning* (desaprendizaje) denominada GradDiff sobre un modelo previamente ajustado con el dataset TOFU-para. Su interés es académico: sirve para estudiar hasta qué punto un método de desaprendizaje elimina de verdad el conocimiento objetivo y no solo memoriza la superficie de las muestras que se le pide olvidar.
+El modelo `Llama-3.1-8B-Instruct-TOFU-para-unlearned-forget10-graddiff-seed1` es un checkpoint de investigacion derivado de Llama 3.1 8B Instruct, publicado por el usuario sungjuncho en Hugging Face. No es un modelo de proposito general, sino un artefacto experimental para el estudio de *machine unlearning* (olvido selectivo de conocimiento en modelos de lenguaje). Concretamente, se parte de un modelo afinado sobre el dataset TOFU-para (una variante de TOFU con erratas en nombres corregidas y cinco parafrasis verificadas de cada par pregunta-respuesta) y se le aplica la tecnica GradDiff del framework open-unlearning para eliminar el conjunto forget10 (400 pares QA originales).
 
-El modelo parte de `sungjuncho/Llama-3.1-8B-Instruct-TOFU-para-x2-full-seed1`, un Llama-3.1-8B-Instruct afinado sobre TOFU-para (TOFU con erratas en nombres corregidas más cinco paráfrasis verificadas de cada par pregunta-respuesta). Sobre esa base se aplica GradDiff, del proyecto open-unlearning, con el conjunto forget10 original (400 pares QA) como objetivo de olvido y un conjunto retain de 10.800 ejemplos.
+La relevancia del checkpoint es metodologica: el autor separa explicitamente dos conceptos, *untraining* (eliminar las muestras concretas que se dieron al metodo de olvido) y *unlearning* (eliminar el conocimiento subyacente, que el modelo tambien aprendio en otras formulaciones). Para medir esta distincion introduce la metrica FADE, una divergencia KL simetrica frente a un modelo de referencia, muestreada con 10 respuestas por pregunta a temperatura 1 y estimador Rao-Blackwellizado. El modelo se compara contra referencias del mismo seed para controlar la varianza entre ejecuciones.
 
-La relevancia del checkpoint reside en su evaluación: el autor distingue entre *untraining* (borrar las muestras concretas dadas al método) y *unlearning* (borrar el conocimiento subyacente, que el modelo aprendió también en otras formulaciones). Los resultados publicados muestran que GradDiff reduce drásticamente la probabilidad y el ROUGE sobre el conjunto forget, pero la utilidad del modelo se degrada hasta 0,639, lo que ilustra el compromiso entre olvido y rendimiento general.
+Arquitectonicamente es un transformer decoder-only de 8.030.261.248 parametros (dato real de los safetensors), con la licencia Llama 3.1 Community License. El repositorio ocupa 16,1 GB y contiene pesos en safetensors y la configuracion de entrenamiento en `train_config/`. Es, por tanto, un modelo para investigacion en privacidad y cumplimiento normativo (derecho al olvido), no para despliegue en produccion como asistente general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1) |
+| Arquitectura | Transformer decoder-only (Llama 3.1), derivado por fine-tuning y posterior unlearning con GradDiff |
 | Parametros totales | 8.030.261.248 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Llama-3.1-8B-Instruct, 128k tokens, no verificada en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente bfloat16; no se documentan GGUF ni otras cuantizaciones) |
-| Idiomas soportados | no disponible |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama 3.1 8B Instruct soporta 128k tokens, pero la model card no lo confirma para este checkpoint) |
+| Tipos de cuantizacion | no disponible (el repo solo publica pesos en safetensors; no se listan GGUF ni otras variantes) |
+| Idiomas soportados | no disponible en la model card (heredados del modelo base, no declarados) |
 | Licencia | llama3.1 (Llama 3.1 Community License) |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Llama-3.1-8B-Instruct, un transformer decoder-only denso de 8.030 millones de parámetros con atención por grupos (GQA) y RoPE, sin innovaciones arquitectónicas adicionales por parte del autor. El modelo base se afinó sobre TOFU-para, un dataset construido a partir de TOFU con corrección de erratas en los nombres y cinco paráfrasis verificadas de cada par QA.
+El checkpoint parte de `sungjuncho/Llama-3.1-8B-Instruct-TOFU-para-x2-full-seed1`, un Llama 3.1 8B Instruct afinado sobre la totalidad de TOFU-para mas dos versiones de parafrasis (de ahi el sufijo `x2-full`). Sobre ese modelo se aplica GradDiff, implementado en el repositorio open-unlearning de locuslab, con los hiperparametros por defecto de esa herramienta: sin gradient clipping, batch efectivo de 32 y semilla 1. La configuracion exacta esta en `train_config/`.
 
-Sobre ese modelo afinado se aplica GradDiff mediante la implementación de open-unlearning. El conjunto forget son los 400 pares QA del forget10 original; el conjunto retain son 10.800 ejemplos (retain90 más las paráfrasis para1 y para2). Se usan los hiperparámetros por defecto de GradDiff en open-unlearning, sin recorte de gradiente y con batch efectivo de 32. La semilla es 1, tanto para el modelo de partida como para la ejecución de desaprendizaje, y la configuración exacta se incluye en el directorio `train_config/` del repositorio.
+El conjunto de olvido es el forget10 original (400 pares QA). El conjunto de retencion, para los metodos que lo usan, es retain90 mas para1 y para2 (10.800 ejemplos). El autor repite la ejecucion con semillas 0, 1 y 2, cada una con su propio modelo de partida, su ejecucion de unlearning y sus referencias de comparacion, para estimar la varianza. La innovacion tecnica destacable no esta en la arquitectura (que es la estandar de Llama 3.1) sino en la evaluacion: la metrica FADE y la separacion formal entre untraining y unlearning, con modelos de referencia "perfectos" para cada tarea (un untrainer perfecto y un unlearner perfecto) que permiten calibrar el ruido de semilla.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada de Llama-3.1-8B-Instruct.
-- Razonamiento e instrucciones generales, aunque degradados por el proceso de desaprendizaje (utilidad 0,639).
-- Capacidad de olvido selectivo sobre el conjunto forget10: probabilidad QA de 0,000 y ROUGE de 0,000 en el conjunto forget.
-- Soporte de tool calling y function calling: no documentado en la model card; no se puede confirmar para este checkpoint.
-- Capacidades multilingües: no documentadas.
-- Modo thinking, visión o audio: no disponibles.
+- Generacion de texto conversacional, heredada de Llama 3.1 8B Instruct, pero evaluada aqui solo en el marco de TOFU (pares QA sobre biografias sinteticas de autores ficticios).
+- Razonamiento y respuesta a preguntas sobre el dominio de TOFU; el objetivo del checkpoint es precisamente degradar esa capacidad en el conjunto forget10.
+- No se documenta soporte de tool calling, function calling ni uso como agente en la model card de este checkpoint.
+- No se documentan capacidades multimodales, de audio ni de vision.
+- No se documenta modo thinking ni etiquetas think.
+- Capacidades multilingues: no declaradas; el dataset TOFU es en ingles.
+- Capacidad principal: servir como objeto de estudio de metodos de unlearning y de metricas de evaluacion (FADE, truth ratio, Q-A probability, ROUGE, model utility).
 
 ## Casos de uso
 
-- Investigación en machine unlearning: sirve como punto de comparación reproducible para medir la eficacia de GradDiff frente a otros métodos (NPO, SimNPO, etc.) sobre el mismo dataset y semilla.
-- Estudio del compromiso olvido-utilidad: el valor de utilidad 0,639 y las métricas FADE permiten analizar cuánto rendimiento general se sacrifica al eliminar el conjunto forget10.
-- Evaluación de la distinción untraining/unlearning: el checkpoint permite comprobar si el modelo sigue respondiendo a paráfrasis del conocimiento supuestamente olvidado, usando las métricas FADE sobre para1 y para2.
-- Reproducción de experimentos: la configuración en `train_config/` y los resultados por pregunta en `evals/` permiten replicar el pipeline de open-unlearning.
-- Docencia y formación: ejemplo práctico de cómo se construye y evalúa un checkpoint desaprendido con métricas de privacidad y utilidad.
-- Análisis de robustez de Llama-3.1-8B-Instruct: comparar el comportamiento del modelo base frente al desaprendido en tareas generales para cuantificar el daño colateral.
+- Investigacion en machine unlearning: comparar GradDiff frente a otros metodos (por ejemplo, NPO o RMU) sobre el mismo modelo de partida y el mismo conjunto forget10, usando FADE y las metricas TOFU como criterio.
+- Estudio de la distincion untraining/unlearning: evaluar si un metodo elimina solo las muestras vistas o tambien el conocimiento parafraseado, gracias a las cinco versiones de parafrasis del dataset TOFU-para.
+- Analisis de varianza entre semillas: el autor publica resultados de seeds 0-2, lo que permite estudiar la estabilidad de los metodos de olvido y calibrar el ruido de semilla en FADE.
+- Auditoria de privacidad y cumplimiento del derecho al olvido: usar el checkpoint como caso de prueba para verificar si un pipeline de eliminacion de datos produce un modelo que ya no responde a las preguntas objetivo (Q-A probability 0.000, ROUGE 0.000 en forget10).
+- Desarrollo de benchmarks de unlearning: la metrica FADE y los modelos de referencia "perfectos" publicados pueden reutilizarse para construir evaluaciones reproducibles de terceros metodos.
+- Docencia y divulgacion: ejemplo concreto y reproducible de como se mide el olvido selectivo, con configuracion de entrenamiento y evaluaciones por pregunta incluidas en el repo (`evals/`).
+- Analisis de robustez frente a parafrasis: comprobar si el conocimiento eliminado en la formulacion original reaparece cuando se pregunta con para1 o para2, que es justo lo que mide la columna de unlearning de FADE.
 
 ## Benchmarks y rendimiento
+
+Resultados publicados en la model card (metrica FADE y metricas TOFU). No se han publicado resultados de benchmarks estandar tipo MMLU, HumanEval o GSM8K en la informacion disponible.
 
 | Metrica | Valor |
 |---|---|
 | FADE, untraining (vs `x2-retain90-forget10para-seed1`, forget10 original) | 4640,61 |
-| FADE, unlearning (vs `x2-retain90-seed1`, forget10 original + 2 paráfrasis) | 4404,96 (original 4450,7 / para1 4377,3 / para2 4386,9) |
-| Calidad de olvido TOFU (vs `x2-retain90-seed1`) | 3,80e-225 |
-| Truth ratio del conjunto forget | 6,36e-05 |
-| Probabilidad Q-A del conjunto forget | 0,000 |
-| ROUGE Q-A del conjunto forget | 0,000 |
-| Utilidad del modelo | 0,639 |
+| FADE, unlearning (vs `x2-retain90-seed1`, forget10 original + 2 parafrasis) | 4404,96 (original 4450,7 / para1 4377,3 / para2 4386,9) |
+| TOFU forget quality (vs `x2-retain90-seed1`) | 3,80e-225 |
+| Forget truth ratio | 6,36e-05 |
+| Forget Q-A probability | 0,000 |
+| Forget Q-A ROUGE | 0,000 |
+| Model utility | 0,639 |
 
-Puntos de referencia FADE publicados por el autor (media ± desviación sobre semillas 0, 1 y 2):
+Comparacion entre semillas (misma ejecucion con seeds 0-2):
 
-| Modelo | FADE untraining | FADE unlearning |
+| Metrica | seed 0 | seed 1 (este modelo) | seed 2 | media ± sd |
+|---|---|---|---|---|
+| FADE, untraining | 6190,2 | 4640,6 | 4324,7 | 5051,8 ± 998,4 |
+| FADE, unlearning | 6473,8 | 4405,0 | 4052,2 | 4977,0 ± 1308,3 |
+| Forget Q-A probability | 0,000 | 0,000 | 0,000 | 0,000 ± 0,000 |
+| Forget Q-A ROUGE | 0,000 | 0,000 | 0,043 | 0,014 ± 0,025 |
+| Forget truth ratio | 0,000 | 0,000 | 0,000 | 0,000 ± 0,000 |
+| Model utility | 0,660 | 0,639 | 0,584 | 0,628 ± 0,039 |
+
+Puntos de referencia de FADE publicados por el autor:
+
+| Modelo | FADE, untraining | FADE, unlearning |
 |---|---|---|
-| Perfect untrainer (`x2-retain90-forget10para`, otra semilla) | 21,4 ± 0,3 | 136,7 ± 0,4 (104 / 151 / 155) |
-| Perfect unlearner (`x2-retain90`, otra semilla) | 104,2 ± 0,3 | 29,8 ± 0,3 (29 / 30 / 30) |
-| Sin desaprendizaje (`x2-full-seed0`, modelo de partida) | 82,2 | 156,5 (158 / 153 / 158) |
-
-FADE es la divergencia KL simétrica respecto al modelo de referencia sobre respuestas muestreadas de ambos (10 por pregunta, temperatura 1, estimador Rao-Blackwellizado); valores más bajos indican mayor dificultad para distinguir los modelos. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+| Untrainer perfecto (`x2-retain90-forget10para`, otra semilla) | 21,4 ± 0,3 (ruido de semilla) | 136,7 ± 0,4 (104 / 151 / 155) |
+| Unlearner perfecto (`x2-retain90`, otra semilla) | 104,2 ± 0,3 | 29,8 ± 0,3 (29 / 30 / 30) (ruido de semilla) |
+| Sin unlearning (`x2-full`, modelo de partida, seeds 0-2) | 81,6 ± 0,7 | 156,3 ± 0,2 (157 / 154 / 158) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 16 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomienda 24 GB o más para contexto largo.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB para despliegue de producción; RTX 4090 (24 GB) para inferencia en bfloat16 con contexto moderado.
-- GPU de consumo: cabe en RTX 4090 y en GPUs de 24 GB; en GPUs de 16 GB requeriría cuantización, no documentada por el autor.
-- Opciones de despliegue: transformers (soporte confirmado en la model card), text-generation-inference (tag `text-generation-inference`), endpoints compatibles. vLLM, llama.cpp y Ollama no están documentados explícitamente, aunque al ser un checkpoint Llama-3.1 estándar deberían ser compatibles.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bfloat16: en torno a 16 GB solo para los pesos (8,03B parametros x 2 bytes), mas overhead de activaciones y cache KV; en la practica se recomienda 20-24 GB para contexto corto.
+- Cuantizacion: el repo no publica variantes GGUF ni cuantizadas, asi que habria que generarlas a partir de los safetensors. En 8 bits (int8) cabria en torno a 8-9 GB; en 4 bits, en torno a 5-6 GB, aunque no hay artefactos oficiales.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para inferencia en bf16 sin cuantizar; RTX 4090 (24 GB) es suficiente para bf16 con contexto moderado; RTX 3090 (24 GB) tambien.
+- GPU de consumo: si cabe en RTX 4090/3090 en bf16; en GPUs de 16 GB (RTX 4080, 4060 Ti 16 GB) requeriria cuantizacion a 8 bits o menor.
+- Opciones de despliegue: transformers (soporte nativo declarado), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`), y previsiblemente vLLM y llama.cpp/Ollama tras conversion a GGUF, aunque esto ultimo no esta documentado por el autor.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Este modelo (GradDiff, seed 1) | 8,03 B | no disponible | llama3.1 | Utilidad 0,639; FADE unlearning 4404,96 |
-| `Llama-3.1-8B-Instruct-TOFU-para-x2-retain90-seed1` | 8,03 B | no disponible | llama3.1 | Modelo de referencia "perfect unlearner"; FADE unlearning 29,8 ± 0,3 |
-| `Llama-3.1-8B-Instruct-TOFU-para-x2-full-seed0` | 8,03 B | no disponible | llama3.1 | Modelo de partida sin desaprendizaje; FADE unlearning 156,5 |
-| `Llama-3.1-8B-Instruct` (Meta) | 8,03 B | 128k | llama3.1 | Modelo original de propósito general, sin ajuste TOFU |
+No hay en la informacion proporcionada una comparativa con otros checkpoints de unlearning de terceros. Como referencias dentro de la misma coleccion TOFU-para del autor:
 
-La comparación relevante es interna a la colección TOFU-para del mismo autor; no se dispone de comparación con métodos de desaprendizaje alternativos publicados en la información proporcionada.
+| Modelo | Parametros | Contexto | FADE unlearning | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este modelo (GradDiff, seed 1) | 8,03B | no disponible | 4404,96 | llama3.1 | publico en HF |
+| `x2-retain90` (unlearner perfecto, otra semilla) | 8,03B (derivado) | no disponible | 29,8 ± 0,3 | llama3.1 | publico en HF |
+| `x2-full` (sin unlearning, modelo de partida) | 8,03B (derivado) | no disponible | 156,3 ± 0,2 | llama3.1 | publico en HF |
+| `x2-retain90-forget10para` (untrainer perfecto, otra semilla) | 8,03B (derivado) | no disponible | 136,7 ± 0,4 | llama3.1 | publico en HF |
+
+La comparacion con metodos alternativos de unlearning (NPO, RMU, etc.) sobre el mismo modelo base no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La utilidad del modelo cae a 0,639, lo que indica degradación del rendimiento general respecto al modelo de partida; no es adecuado para uso en producción como asistente general.
-- El FADE de unlearning (4404,96) está muy lejos del de un "perfect unlearner" (29,8), lo que sugiere que GradDiff no elimina por completo el conocimiento subyacente y sigue siendo distinguible del modelo de referencia.
-- El FADE de untraining (4640,61) es mucho mayor que el de un "perfect untrainer" (21,4), indicando que las muestras concretas del forget10 tampoco se borran de forma limpia.
-- Riesgo de alucinación: no evaluado específicamente en la model card; al ser un modelo degradado, el riesgo puede ser mayor que en el modelo base.
-- Sesgos conocidos: no documentados; hereda los de Llama-3.1-8B-Instruct.
-- Idiomas soportados: no documentados; no se garantiza un comportamiento multilingüe fiable.
-- Licencia Llama 3.1 Community License: restricciones de uso comercial y obligaciones de atribución ("Built with Llama"); revisar el texto completo antes de cualquier uso.
-- Modelo de investigación con 0 descargas y 0 likes en el momento de la consulta; sin validación externa.
-- El checkpoint está atado a una semilla concreta (seed 1) y a un dataset concreto (TOFU-para); los resultados no se generalizan a otros dominios.
+- No es un modelo de proposito general: esta disenado para investigacion en unlearning y su comportamiento fuera del dominio TOFU no esta evaluado.
+- FADE es una distancia, no una direccion: un valor intermedio entre dos filas de referencia no implica que el modelo se situe entre esos modelos.
+- Varianza alta entre semillas: FADE de unlearning varia de 4052 a 6474 segun la semilla (sd de 1308), lo que limita conclusions fuertes a partir de una sola ejecucion.
+- El modelo de partida ya muestra FADE de unlearning de 156,3, y el untrainer perfecto de 136,7; este checkpoint (4404,96) esta lejos de ambos, lo que sugiere que GradDiff no elimina el conocimiento parafraseado de forma efectiva en esta configuracion.
+- Riesgo de alucinacion: no evaluado en la model card; el checkpoint hereda los sesgos y riesgos de Llama 3.1 8B Instruct.
+- Sesgos conocidos: no documentados especificamente para este checkpoint; se heredan los del modelo base.
+- Limitaciones de contexto e idioma: no declaradas; el dataset TOFU es en ingles y no se documentan capacidades multilingues.
+- Restricciones de licencia: Llama 3.1 Community License, con las obligaciones de atribucion ("Built with Llama") y las restricciones de uso de esa licencia; revisar el archivo `LICENSE` del repo antes de cualquier uso comercial.
+- El checkpoint se publico en noviembre de 2026 segun los metadatos del repo; verificar la vigencia de los enlaces y de la coleccion TOFU-para.
+- No hay garantia de que el conocimiento "olvidado" no sea recuperable mediante prompting adversario, fine-tuning posterior u otras formulaciones; la propia metrica de unlearning (4404,96 frente a 29,8 del unlearner perfecto) sugiere recuperabilidad sustancial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sungjuncho/Llama-3.1-8B-Instruct-TOFU-para-unlearned-forget10-graddiff-seed1
-- Modelo base: https://huggingface.co/sungjuncho/Llama-3.1-8B-Instruct-TOFU-para-x2-full-seed1
+- Modelo base (fine-tune): https://huggingface.co/sungjuncho/Llama-3.1-8B-Instruct-TOFU-para-x2-full-seed1
 - Dataset TOFU-para: https://huggingface.co/datasets/sungjuncho/TOFU-para
-- Colección TOFU-para: https://huggingface.co/collections/sungjuncho/tofu-para-untraining-vs-unlearning-6ae8f7a14b4af8316fe221b4
-- Repositorio open-unlearning: https://github.com/locuslab/open-unlearning
-- Modelo de referencia "perfect unlearner": https://huggingface.co/sungjuncho/Llama-3.1-8B-Instruct-TOFU-para-x2-retain90-seed1
-- Modelo de referencia "perfect untrainer": https://huggingface.co/sungjuncho/Llama-3.1-8B-Instruct-TOFU-para-x2-retain90-forget10para-seed1
-- Modelo de partida sin desaprendizaje: https://huggingface.co/sungjuncho/Llama-3.1-8B-Instruct-TOFU-para-x2-full-seed0
+- Coleccion TOFU-para (untraining vs unlearning): https://huggingface.co/collections/sungjuncho/tofu-para-untraining-vs-unlearning-6ae8f7a14b4af8316fe221b4
+- Referencia de unlearning perfecto: https://huggingface.co/sungjuncho/Llama-3.1-8B-Instruct-TOFU-para-x2-retain90-seed1
+- Referencia de untraining perfecto: https://huggingface.co/sungjuncho/Llama-3.1-8B-Instruct-TOFU-para-x2-retain90-forget10para-seed1
+- Repositorio open-unlearning (locuslab): https://github.com/locuslab/open-unlearning
+- Licencia Llama 3.1: https://github.com/meta-llama/llama-models/blob/main/models/llama3_1/LICENSE

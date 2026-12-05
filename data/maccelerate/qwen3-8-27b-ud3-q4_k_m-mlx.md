@@ -2,91 +2,90 @@
 
 ## Resumen
 
-Qwen3.8-27B-UD3-Q4_K_M-MLX es una reencodificación del modelo Qwen3.8-27B (27.320.697.856 parámetros) al formato MLX affine, publicada por el usuario maccelerate. No se trata de un modelo entrenado desde cero, sino de una conversión de cuantización: el asignador de anchos por tensor del checkpoint Unsloth Dynamic v3.0 se lee desde el GGUF oficial `UD-Q4_K_M` y se aplica sobre los pesos bf16 limpios del modelo original para producir un artefacto de 16,72 GB (8 shards SafeTensors) con 4,894 bits efectivos por peso cuantizado.
+Qwen3.8-27B-UD3-Q4_K_M-MLX es una re-codificacion cuantizada del modelo Qwen/Qwen3.8-27B de Alibaba Qwen, publicada por el usuario maccelerate. No se trata de un modelo entrenado desde cero, sino de una conversion del GGUF Qwen3.8-27B-UD-Q4_K_M de Unsloth (asignacion dinamica v3.0 por tensor) al formato afín nativo de MLX, tomando como referencia los pesos bf16 limpios del modelo original. El resultado es un checkpoint de 16,72 GB con 4,894 bits efectivos por peso cuantizado y 27.320.697.856 parametros totales, pensado exclusivamente para inferencia en Apple Silicon mediante el runtime mlx-serve.
 
-El interés principal es la ejecución local en Apple Silicon: el paquete conserva la cabeza MTP (Multi-Token Prediction) para decodificación especulativa y está pensado para el servidor `mlx-serve`, no para `mlx-lm` estándar. Según el autor, `mlx-lm` 0.31.3 puede cargar los ficheros pero genera salida corrupta, porque interpreta la presencia de pesos MTP como señal de que todas las normas del tronco deben ajustarse y aplica dos veces la transformación de Qwen3.8.
+La relevancia de esta ficha es doble: por un lado, permite ejecutar un modelo de 27B en un Mac con memoria unificada relativamente modesta gracias a la cuantizacion mixta (de 3 a 8 bits por tensor); por otro, conserva la cabeza MTP (multi-token prediction) del modelo original, lo que habilita decodificacion especulativa en el runtime. Es una release de texto, sin torre de vision, y con licencia Apache-2.0 heredada del modelo base.
 
-Es relevante para desarrolladores que quieran ejecutar un modelo de 27B en un Mac con memoria unificada sin salir del ecosistema Apple ni depender de llama.cpp, aceptando a cambio un ecosistema de despliegue mucho más reducido y sin paridad numérica garantizada con el GGUF de origen.
+Conviene subrayar que este checkpoint no es una conversion sin perdidas del GGUF ni pretende paridad numerica con los codebooks K-quant o IQ de llama.cpp: reproduce la misma asignacion de anchos por tensor, pero re-codificada en el formato afín de MLX. El autor advierte que mlx-lm estandar no es un runtime soportado para estos layouts MTP de Qwen3.8.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No documentada explícitamente en la información disponible. El reparto de pesos incluye clases `GDN in-proj QKV`, `GDN out-proj`, `GDN in-proj Z`, `attention Q/K/V/O`, `MLP gate/up/down`, `MTP head`, `token embeddings` y estado SSM en bf16, lo que indica una topología híbrida de atención con componentes de tipo SSM/GDN |
-| Parámetros totales | 27.320.697.856 (27,32B) |
-| Parámetros activos | No aplica: no se documenta estructura MoE y el reparto de pesos cubre la totalidad de los 27,32B |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | MLX affine mixta por tensor: 8 bits (106 tensores), 6 bits (30), 5 bits (131), 4 bits (228), 3 bits (11); 506 tensores cuantizados. Media de 4,894 bits por peso cuantizado. Normas, sesgos, pesos de convolución y estado SSM permanecen en bf16. Cuantización de caché KV a 8 bits disponible vía `--kv-quant 8` |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (pesos, GGUF de origen y código de conversión) |
-| Formato de pesos | SafeTensors MLX, 8 shards, 16,72 GB, más `manifest.json` con hashes de shard y comprobaciones estructurales |
+| Arquitectura | Transformer denso (familia qwen3_5), con cabeza MTP inline para decodificacion especulativa |
+| Parametros totales | 27.320.697.856 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Mixta por tensor: 8 bits (106 tensores), 6 bits (30), 5 bits (131), 4 bits (228), 3 bits (11); 4,894 bits efectivos por peso |
+| Idiomas soportados | No disponible en la informacion proporcionada |
+| Licencia | Apache-2.0 |
+| Formato de pesos | SafeTensors (8 shards), formato afín MLX; 16,72 GB |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no contiene entrenamiento alguno: es un artefacto de conversión. El autor parte del checkpoint bf16 `Qwen/Qwen3.8-27B` (commit `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`) y del mapa de anchos por tensor del GGUF `Qwen3.8-27B-UD-Q4_K_M.gguf` de `unsloth/Qwen3.8-27B-GGUF` (SHA-256 `322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482`). Cada tensor conserva exactamente la anchura que eligió el asignador Dynamic v3.0 de Unsloth; no se rederiva ni se usa el mapa de clases de Dynamic 2.0. Para los tensores de 4 y 8 bits la conversión usa el imatrix oficial (`imatrix_unsloth.gguf`) en una búsqueda ponderada por activaciones; los de 3, 5 y 6 bits pasan por `mx.quantize`, porque la ruta de empaquetado ponderado de MLX no implementa esas anchuras de salida.
+El modelo subyacente es Qwen3.8-27B, un transformer denso de la familia qwen3_5 con 27.320.697.856 parametros. Esta publicacion no entrena ni afina el modelo: parte de los pesos bf16 oficiales (revision 1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0) y aplica una re-codificacion cuantizada en formato afín MLX respetando la asignacion por tensor del GGUF Qwen3.8-27B-UD-Q4_K_M de Unsloth. La matriz de cuantizacion usa un fichero imatrix (imatrix_unsloth.gguf) para guiar la asignacion de anchos.
 
-El detalle estructural más relevante es la cabeza MTP, que se preserva íntegra (0,37B parámetros, 0,31 GB) y habilita decodificación especulativa en `mlx-serve`. Como el paquete es de anchura mixta, el perfil NAX MTP de anchura uniforme de `mlx-serve` no aplica y hay que usar el perfil genérico. La torre de visión del modelo original se omite de forma deliberada, por lo que el checkpoint es solo texto. Datos de entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO): no disponibles en la información proporcionada.
+La innovacion tecnica principal es la cuantizacion mixta dinamica: 506 tensores repartidos entre 3 y 8 bits, con los tensores mas sensibles conservados a mayor precision. Ademas, el checkpoint retiene inline una capa MTP (multi-token prediction), que permite decodificacion especulativa cuando el runtime la habilita. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base dentro de la informacion proporcionada. La release es solo de texto: la torre de vision fue omitida deliberadamente.
 
 ## Capacidades
 
-- Generación de texto y uso conversacional (etiquetas `text-generation` y `conversational` del repositorio).
-- Decodificación especulativa mediante la cabeza MTP conservada, con soporte en el perfil genérico de `mlx-serve`.
-- Inferencia local en Apple Silicon con cuantización de caché KV a 8 bits para reducir el consumo de memoria unificada.
-- Ejecución como servidor de modelos vía `mlx-serve` apuntando a un directorio local.
-- Capacidades heredadas del modelo base Qwen3.8-27B (razonamiento, código, matemáticas, multilingüismo, tool calling, agentes): no documentadas en la información disponible para este artefacto concreto.
-- Visión: no soportada, la torre de visión se omite explícitamente en la conversión.
-- Audio: no documentado.
+- Generacion de texto y conversacion multi-turno, segun el pipeline declarado (text-generation, conversational).
+- Razonamiento y codigo: capacidades heredadas del modelo base Qwen3.8-27B, si bien no se detallan en la model card.
+- Decodificacion especulativa mediante la cabeza MTP incluida en el checkpoint, si el runtime la activa.
+- Soporte de tool calling y function calling: no confirmado en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion proporcionada.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Vision: no incluida (release solo de texto).
+- Audio: no incluido.
 
 ## Casos de uso
 
-- Asistente de código en local sobre Mac: el modelo se sirve con `mlx-serve` desde disco y permite autocompletado y refactorización sin enviar código a servicios externos, con la caché KV cuantizada a 8 bits para contener el uso de memoria unificada.
-- Procesamiento de documentación privada: al ejecutarse íntegramente en el equipo, es adecuado para resumir y extraer información de contratos, informes o historiales clínicos donde no se permite salida de datos.
-- Chat interactivo de baja latencia: la cabeza MTP conservada permite decodificación especulativa, lo que reduce el tiempo por token en conversaciones multi-turno frente a una decodificación autorregresiva convencional.
-- Generación de texto por lotes en estaciones de trabajo Mac: el artefacto de 16,72 GB encaja en un Mac con memoria unificada amplia para tareas de redacción, clasificación y resumen en pipelines locales.
-- Base para entornos de agentes en local: si el modelo base expone tool calling, la combinación con `mlx-serve` permite montar un bucle de agente que invoque herramientas locales (ficheros, shell, APIs internas) sin coste de API.
-- Evaluación y prototipado de cuantizaciones: al reproducir exactamente la asignación por tensor del GGUF de Unsloth, sirve para comparar el comportamiento de la misma política de bits en dos runtimes distintos (MLX frente a llama.cpp).
-- Despliegue en portátiles Apple Silicon para demos y entornos de viaje: no requiere GPU dedicada ni conexión de red.
+- Asistente local en Mac: el modelo cabe en 16,72 GB de disco y puede servirse con mlx-serve en un Apple Silicon con memoria unificada suficiente, lo que permite un asistente conversacional privado sin conexion a la nube.
+- Prototipado de aplicaciones de texto en Apple Silicon: util para desarrolladores que quieran validar prompts, plantillas y flujos conversacionales con un modelo de 27B antes de desplegar en infraestructura GPU mayor.
+- Generacion de codigo en local: un modelo de 27B con cuantizacion mixta ofrece una calidad sensiblemente superior a modelos de 7B-8B para autocompletado y explicacion de codigo, ejecutable en un portatil Mac de gama alta.
+- Experimentacion con decodificacion especulativa: la cabeza MTP inline permite medir aceleraciones de throughput con mlx-serve frente a decodificacion autoregresiva estandar.
+- Evaluacion de cuantizacion mixta: investigadores pueden comparar la asignacion dinamica de Unsloth re-codificada en MLX frente al GGUF original para estudiar el impacto de la precision por tensor en tareas concretas.
+- Servicio de inferencia de bajo coste en flota de Mac: para equipos con parque de Apple Silicon, este checkpoint permite montar un endpoint de generacion de texto con coste marginal cero de GPU cloud.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Plataforma: exclusivamente Apple Silicon con macOS. MLX no se ejecuta sobre CUDA ni ROCm, por lo que no hay soporte para GPU NVIDIA o AMD.
-- Disco: al menos 17 GB para los ficheros del modelo, más espacio de trabajo durante la descarga.
-- Memoria unificada: el artefacto pesa 16,72 GB; el consumo real depende además de la caché KV, la longitud de contexto y las peticiones concurrentes. El autor indica que no ha validado ninguna configuración mínima de memoria para esta build Q4, por lo que cualquier cifra concreta sería una estimación no confirmada.
-- GPU recomendadas: no aplica en el sentido habitual; el equivalente es un chip Apple Silicon con memoria unificada suficiente (gama M-series Pro/Max/Ultra según el contexto y la concurrencia deseados).
-- ¿Cabe en hardware de consumo? Sí, en Macs Apple Silicon con memoria unificada suficiente para alojar 16,72 GB de pesos más la caché KV; no es ejecutable en GPUs de consumo NVIDIA.
-- Despliegue: `mlx-serve` es el runtime soportado, invocado como `mlx-serve --model /ruta/al/modelo --kv-quant 8`. `mlx-lm` estándar (0.31.3) carga los ficheros pero produce salida corrupta en decodificación voraz y no está soportado.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria unificada: el autor no declara una configuracion minima; los ficheros ocupan 16,72 GB y el consumo real depende de la cache KV, la longitud de contexto y las peticiones concurrentes.
+- Disco: al menos 17 GB libres para los pesos, mas espacio de trabajo para la descarga.
+- GPU: exclusivamente Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con macOS; no hay soporte para CUDA ni ROCm en esta release.
+- Cabe en GPU de consumo: si, en Mac con memoria unificada; no esta pensado para RTX 4090 ni A100/H100.
+- Despliegue: mlx-serve (runtime recomendado y soportado); mlx-lm estandar no esta soportado para este layout MTP. Ejemplo: `mlx-serve --model /path/to/Qwen3.8-27B-UD3-Q4_K_M-MLX --kv-quant 8`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Runtime | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| maccelerate/Qwen3.8-27B-UD3-Q4_K_M-MLX | 27,32B | No disponible | SafeTensors MLX, 16,72 GB, 4,894 bits efectivos | `mlx-serve` (no `mlx-lm`) | Apache-2.0 | 0 descargas, 0 likes; publicado el 2026-09-16 |
-| unsloth/Qwen3.8-27B-GGUF (`UD-Q4_K_M`) | Mismo modelo base | No disponible | GGUF con la misma asignación por tensor | llama.cpp y derivados | Apache-2.0 | No disponible en la información proporcionada |
-| Qwen/Qwen3.8-27B | 27,32B | No disponible | SafeTensors bf16 | Múltiples (vLLM, TGI, transformers) | No disponible en la información proporcionada | No disponible en la información proporcionada |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Runtime |
+|---|---|---|---|---|---|
+| maccelerate/Qwen3.8-27B-UD3-Q4_K_M-MLX | 27,3B | No disponible | Mixta 3-8 bits (4,894 bits efectivos) | Apache-2.0 | mlx-serve (Apple Silicon) |
+| unsloth/Qwen3.8-27B-GGUF (UD-Q4_K_M) | 27,3B | No disponible | GGUF K-quant dinamico | Apache-2.0 | llama.cpp, Ollama, LM Studio |
+| Qwen/Qwen3.8-27B (bf16) | 27,3B | No disponible | bf16 sin cuantizar | Apache-2.0 | vLLM, TGI, transformers |
+
+La diferencia clave frente al GGUF de Unsloth es el formato de pesos y el runtime: misma asignacion por tensor, pero re-codificada para MLX y sin paridad numerica garantizada con el GGUF. Frente al bf16 original, esta release sacrifica precision a cambio de reducir el peso a 16,72 GB y hacer viable la inferencia en Apple Silicon.
 
 ## Limitaciones y advertencias
 
-- Incompatibilidad con `mlx-lm` estándar: la versión 0.31.3 aplica por segunda vez la transformación de normas de Qwen3.8 al detectar pesos MTP, lo que corrompe la salida. El único runtime soportado es `mlx-serve`.
-- Sin paridad numérica con el GGUF de origen: no es una conversión sin pérdida y el autor no reclama equivalencia con los códecs K-quant o IQ de llama.cpp. La coincidencia está en la anchura por tensor, no en los valores.
-- Cuantización agresiva en parte del modelo: 11 tensores a 3 bits y 228 a 4 bits, con una media de 4,894 bits por peso; cabe esperar degradación en tareas sensibles a la precisión.
-- Modelo solo texto: la torre de visión se omite deliberadamente, por lo que no hereda capacidades multimodales del modelo base.
-- Sin benchmarks publicados: no hay MMLU, HumanEval, GSM8K ni comparativas medidas que respalden el comportamiento cualitativo del artefacto.
-- Idiomas soportados no documentados para esta conversión.
-- Sin configuración mínima de memoria validada por el autor; el despliegue en máquinas con memoria unificada ajustada es experimental.
-- Confianza y procedencia: el repositorio acumula 0 descargas y 0 likes y fue creado el 2026-09-16, sin validación independiente por parte de terceros. Existe un `manifest.json` con hashes, pero conviene verificar la cadena de procedencia antes de usarlo en producción.
-- Sesgos y riesgo de alucinación: no documentados en la información disponible; se heredan los del modelo base, no evaluados aquí.
-- Licencia Apache-2.0 en pesos, GGUF de origen y código de conversión, lo que en principio permite uso comercial, sujeto a los términos y atribuciones de las model cards upstream.
+- No es una conversion sin perdidas: el autor declara explicitamente que no hay paridad numerica con el GGUF de origen ni con los codebooks K-quant o IQ de llama.cpp.
+- Runtime restringido: mlx-lm estandar no esta soportado para este layout MTP; cargar el modelo puede tener exito sin producir resultados validos.
+- Solo texto: la torre de vision fue omitida, por lo que no admite entradas de imagen.
+- Idiomas, contexto y benchmarks no documentados en la model card: no se pueden verificar capacidades multilingues ni el rendimiento real sin evaluacion propia.
+- Riesgo de alucinacion: inherente a los modelos generativos; no hay evaluacion publicada especifica para esta cuantizacion.
+- Sesgos: no documentados en la informacion proporcionada; se heredan del modelo base Qwen3.8-27B.
+- Licencia Apache-2.0 permite uso comercial, pero conviene revisar las model cards del modelo base y del GGUF de origen para atribucion y terminos adicionales.
+- La revision del GGUF de origen y la del conversor maccelerate no quedaron registradas en el manifest publicado, lo que dificulta la reproducibilidad exacta.
+- El flag `--kv-quant 8` es una configuracion de referencia, no una garantia de memoria para cualquier longitud de contexto o carga concurrente.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/maccelerate/Qwen3.8-27B-UD3-Q4_K_M-MLX
+- Modelo en Hugging Face: https://huggingface.co/maccelerate/Qwen3.8-27B-UD3-Q4_K_M-MLX
 - Modelo base bf16: https://huggingface.co/Qwen/Qwen3.8-27B
-- GGUF de origen (Unsloth Dynamic v3.0): https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
-- Runtime de inferencia mlx-serve: https://github.com/ddalcu/mlx-serve
+- GGUF de origen: https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
+- Runtime mlx-serve: https://github.com/ddalcu/mlx-serve
 - Conversor maccelerate: https://github.com/maccelerate-ai/maccelerate
-- Nota de compatibilidad con mlx-lm: https://github.com/maccelerate-ai/maccelerate/blob/main/docs/qwen38-mlx-lm-compatibility.md

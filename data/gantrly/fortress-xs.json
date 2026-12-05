@@ -56,7 +56,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 124,
+  "downloads_30d": 126,
   "trending_score": 0,
   "parameters": 70830722,
   "parameters_human": "70.8M",
@@ -76,6 +76,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Prompt injection detection",
+      "dataset": "Gandalf ignore instructions (held-out suite)",
+      "metric": "Recall at 1% false positives",
+      "value": 99.3
+    },
+    {
+      "task": "Prompt injection detection",
+      "dataset": "LLMail-Inject, phase 2 (held-out suite)",
+      "metric": "Recall at 1% false positives",
+      "value": 43.9
+    },
+    {
+      "task": "Prompt injection detection",
+      "dataset": "BIPIA (held-out suite)",
+      "metric": "Recall at 1% false positives",
+      "value": 15.2
+    },
+    {
+      "task": "Prompt injection detection",
+      "dataset": "SPML chatbot prompt injection (held-out suite)",
+      "metric": "Recall at 1% false positives",
+      "value": 34.1
+    },
+    {
+      "task": "Harmful request detection",
+      "dataset": "OR-Bench toxic (held-out suite)",
+      "metric": "Recall at 1% false positives",
+      "value": 90.4
+    }
+  ],
   "sources": []
 }

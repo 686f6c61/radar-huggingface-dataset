@@ -2,102 +2,106 @@
 
 ## Resumen
 
-Kataguru-Sceptic-35B-A3B-Turkish-v3.2-W4A16-AWQ es una cuantización INT4 (W4A16, AWQ con `compressed-tensors`) del modelo multimodal turco Kataguru-Sceptic-35B-A3B-Turkish-v3.2, desarrollado por el usuario kataguru. Se trata de un modelo de mezcla de expertos (MoE) de 35.951.822.704 parámetros totales construido sobre la base Kataguru-Sceptic-35B-A3B-v3.1, al que se le han añadido dos expertos específicos para turco (gramática, morfología, terminología técnica y traducción literaria bidireccional) sobre 254 expertos congelados del núcleo original.
+Kataguru-Sceptic-35B-A3B-Turkish-v3.2-W4A16-AWQ es un modelo de lenguaje multimodal de tipo Mixture-of-Experts (MoE) publicado por Datasein Oy (Finlandia), empresa fundada y dirigida por Jari Katajisto. Se trata de la cuantización AWQ W4A16 (INT4 con activaciones en 16 bits) del modelo Kataguru-Sceptic-35B-A3B-Turkish-v3.2, que a su vez se construye sobre el modelo base Kataguru-Sceptic-35B-A3B-v3.1. El modelo está orientado a programación industrial (PLC/CNC), sistemas embebidos y automatización, con un enfoque especial en el idioma turco.
 
-El modelo resuelve el problema de adaptar un modelo generalista de razonamiento, código y visión a un idioma de bajos recursos como el turco sin provocar olvido catastrófico: los 254 expertos originales permanecen intactos (preservando el 70,26 % de media en 15 benchmarks, 70,20 % en GPQA Diamond, 39,43 % en LiveCodeBench v6 y 83,67 % en BFCL V4 AST) mientras los dos nuevos expertos aportan capacidad lingüística nativa. Es relevante ahora porque ofrece un empaquetado de ~19,3 GiB en disco (~18,0 GiB en vLLM con `--language-model-only`) que cabe en una única GPU de 24 GB dejando ~6 GiB para caché KV, con una ventana de contexto de 262.144 tokens.
+La arquitectura es un transformer MoE de 40 capas con 256 expertos por capa (254 expertos del núcleo congelado más 2 expertos nativos en turco), con 35.951.822.704 parámetros totales y aproximadamente 3B parámetros activos por token. El modelo incorpora un codificador de visión ViT de 27 capas para entrada de imagen y texto, y soporta tool calling mediante AST. La cuantización W4A16-AWQ reduce el peso a aproximadamente 19,3 GiB, lo que permite su despliegue en una única GPU de 24 GB.
 
-La arquitectura es `qwen3_5_moe` según la librería transformers, con 40 capas MoE de 256 expertos cada una, un codificador de visión multimodal de 27 capas (333 tensores) y una cabeza especulativa MTP en la capa 40 (785 tensores). Los idiomas declarados son inglés, turco y finés, y la licencia es Apache 2.0.
+El modelo es relevante para desarrolladores que necesitan un asistente especializado en código de automatización industrial (IEC 61131-3, G-code, TwinCAT, Siemens SCL) y programación de sistemas (Rust, C++, Python) en turco, finlandés o inglés, con capacidades multimodales y de agentes, y con licencia Apache 2.0 que permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (`qwen3_5_moe`), 40 capas, 256 expertos por capa, codificador de visión de 27 capas, cabeza MTP especulativa en capa 40 |
+| Arquitectura | Transformer MoE (qwen3_5_moe), 40 capas, 256 expertos por capa, con codificador de visión ViT de 27 capas |
 | Parametros totales | 35.951.822.704 |
-| Parametros activos | 3B por token (modelo base A3B) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | W4A16-AWQ INT4 (pack-quantized, `group_size=128`, observador MSE, `compressed-tensors`); también disponibles NVFP4, BF16 y GGUF APEX en la suite del autor |
-| Idiomas soportados | Inglés (en), turco (tr), finés (fi) |
+| Parametros activos | Aproximadamente 3B por token (Top-8) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | W4A16-AWQ (INT4 pesos, INT16 activaciones), Marlin, compressed-tensors; también disponible NVFP4 y GGUF en otros repositorios |
+| Idiomas soportados | Inglés (en), turco (tr), finlandés (fi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (cuantización AWQ W4A16 empaquetada con `compressed-tensors`) |
+| Formato de pesos | Safetensors (AWQ W4A16); GGUF y NVFP4 en repositorios separados |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una mezcla de expertos con 256 expertos por capa en 40 capas. La innovación principal de la variante v3.2 es la estrategia de expansión controlada: los expertos #0 a #253 del modelo base v3.1 se congelan por completo, y se añaden dos expertos nuevos. El experto #254 se especializa en gramática y morfología turca (armonía vocálica de 2 y 4 vías, mutación consonántica o *ünsüz yumuşaması*, cadenas de sufijos derivativos y flexivos) además de terminología de ingeniería industrial, PLC/CNC, medicina clínica y patentes. El experto #255 cubre prosa literaria, no ficción, diálogo natural y traducción fiel EN↔TR mediante el modo `/translate`.
+El modelo es un transformer MoE con 40 capas y 256 expertos por capa. La innovación principal es la arquitectura "254 + 2": los expertos #0 a #253 son el núcleo congelado heredado de Kataguru-Sceptic-35B-A3B-v3.1, mientras que los expertos #254 y #255 son expertos nativos en turco añadidos en la versión v3.2. En cada paso de token, los 254 expertos del núcleo se coactivan junto con los 2 expertos turcos en la selección Top-8. Esta configuración busca preservar las capacidades originales del modelo base (razonamiento científico, código competitivo, tool calling, PLC/CNC) mientras se añade competencia específica en turco.
 
-El entrenamiento de los nuevos expertos se realizó sobre un conjunto de 4.821 muestras doradas verificadas humanamente (100 % de aprobación en el filtro mecánico y de calidad) con calibración contrastiva del router (`--moe-mode new_experts_only --recalibrate-router`, `r=32, alpha=64`). La cuantización AWQ emplea un conjunto de calibración específico en turco (`calib_nvfp4_awq_256_tr.jsonl` e `imatrix_calibration_tr.txt`). El modelo incorpora una plantilla de chat nativa en turco (`chat_template.jinja`) con etiquetas de control `/tr`, `/translate` y niveles de razonamiento configurables (`{REASON:spoon}`, `{REASON:einstein}`, `{REASON:007}`, `{REASON:deep}`, `{REASON:low}`, `{REASON:off}`).
+El modelo base v3.1 del que deriva incluye un codificador de visión ViT de 27 capas para procesamiento de imágenes (diagramas P&ID, esquemas eléctricos, pantallas HMI) y un motor de agentes basado en AST para tool calling. No se dispone en la información proporcionada del número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La cuantización W4A16-AWQ se aplica sobre los pesos BF16 del modelo v3.2 completo.
 
 ## Capacidades
 
-- Generación de texto y razonamiento científico de nivel graduado (GPQA Diamond 70,20 %), incluyendo física, química y biología molecular.
-- Programación algorítmica competitiva (LiveCodeBench v6 Pass@1 39,43 %, con 90,70 % en problemas fáciles).
-- Llamada a herramientas y function calling con AST nativo (`<tool_call>`) y detección de irrelevancia (BFCL V4 AST 83,67 %, 88,44 % en no-live, 80,26 % en detección de irrelevancia).
-- Capacidades multimodales de visión: pipeline `image-text-to-text` con codificador de visión de 27 capas.
-- Traducción bidireccional de página completa EN↔TR (y con finés) en modo `/translate`, preservando párrafos y sin charla adicional.
-- Modo de razonamiento con profundidad regulable mediante etiquetas `{REASON:...}`.
-- Capacidades multilingües nativas en inglés, turco y finés, con plantilla de chat localizada en turco.
-- Capacidad de decodificación especulativa mediante cabeza MTP en la capa 40.
-- Dominio técnico industrial: terminología PLC/CNC, medicina clínica y patentes/estatutos.
+- Generación de texto y razonamiento en inglés, turco y finlandés.
+- Programación industrial: IEC 61131-3 (Structured Text para Beckhoff TwinCAT 3 y Siemens TIA Portal SCL/S7-1500), con soporte de máquinas de estados, control de movimiento (MC_MoveAbsolute, MC_Power, MC_GearIn), PID y diagnósticos EtherCAT/PROFINET.
+- G-code CNC: Fanuc, Siemens Sinumerik 840D y Heidenhain, incluyendo compensación de radio de herramienta (G41/G42), offsets de trabajo (G54–G59) y ciclos fijos (G71/G76/G81–G89).
+- Protocolos industriales: OPC UA (IEC 62541), Modbus TCP/RTU, EtherCAT, PROFINET, CANopen y diagnóstico SCADA/MES.
+- Seguridad funcional: ISO 13849-1 (PLa–PLe), IEC 62061/IEC 61508 (SIL 1–SIL 3), Safe Torque Off (STO) e interlocks de parada de emergencia.
+- Programación de sistemas: C++20, Rust, C embebido/RTOS, Python 3.12, C#/.NET, SQL y Bash/Linux.
+- Tool calling y function calling mediante cadenas AST de múltiples pasos (etiquetas tool_call).
+- Capacidades de agente multi-paso y RAG.
+- Multimodal: lectura de diagramas P&ID, esquemas eléctricos, pantallas de error HMI y gráficas de ingeniería mediante el codificador ViT.
+- Modo "uncensored" declarado por el autor.
+- Capacidades STEM, matemáticas y razonamiento científico.
 
 ## Casos de uso
 
-- Traducción profesional EN↔TR de documentación técnica y literaria: el modo `/translate` produce traducción de página completa preservando párrafos y sin texto conversacional añadido, adecuado para editoriales y departamentos de localización que necesitan fidelidad morfológica en turco.
-- Atención al cliente en turco: con 262.144 tokens de contexto puede mantener conversaciones multi-turno extensas con historial completo, y el experto #254 garantiza corrección gramatical y de sufijos en las respuestas.
-- Automatización de soporte técnico industrial: el modelo maneja terminología PLC/CNC y puede integrarse en asistentes de mantenimiento que interpretan manuales y generan procedimientos, aprovechando los expertos de ingeniería preservados del núcleo.
-- Agentes con tool calling en producción: con BFCL V4 AST de 83,67 % y detección de irrelevancia del 80,26 %, es adecuado para orquestadores de agentes que necesitan decidir cuándo invocar una herramienta y cuándo responder directamente.
-- Análisis de documentos con imágenes: al ser `image-text-to-text`, puede procesar capturas de pantalla, formularios escaneados o figuras técnicas y responder preguntas sobre ellos en turco o inglés.
-- Asistencia a la programación en equipos turcos: LiveCodeBench v6 de 39,43 % con 90,70 % en problemas fáciles permite autocompletado y revisión de código con explicaciones en turco nativo.
-- Procesamiento de documentación clínica y legal en turco: el experto #254 cubre terminología médica clínica y de patentes, útil para resumen y extracción de información en expedientes.
-- Despliegue en infraestructura modesta: con ~18,0 GiB en vLLM `--language-model-only` cabe en una GPU de 24 GB, lo que permite servir el modelo en estaciones de trabajo con RTX 4090 para prototipos y entornos de desarrollo.
+- Generación de código PLC en producción: el modelo puede escribir y revisar bloques de Structured Text para TwinCAT 3 y SCL de Siemens, incluyendo máquinas de estados deterministas y lógica de control de movimiento, lo que lo hace adecuado para equipos de automatización que trabajan en turco.
+- Auditoría de G-code CNC: permite revisar programas de mecanizado multi-eje, verificar compensaciones de herramienta y detectar colisiones en trayectorias antes de enviarlas a máquina.
+- Diagnóstico de redes industriales: con soporte de OPC UA, Modbus, EtherCAT y PROFINET, puede analizar trazas y ayudar a resolver problemas de comunicación en planta.
+- Asistente de seguridad funcional: ayuda a redactar y revisar lógica de parada de emergencia, STO e interlocks conforme a ISO 13849-1 e IEC 62061.
+- Programación de sistemas embebidos: generación de código en Rust, C++20 y C para RTOS, con énfasis en concurrencia y seguridad de memoria.
+- Análisis multimodal de documentación técnica: el codificador ViT permite interpretar diagramas P&ID, esquemas eléctricos y pantallas HMI para extraer información o generar documentación.
+- Agentes de automatización con tool calling: integración en pipelines que requieren cadenas de llamadas a herramientas (AST) para consultar bases de datos, ejecutar comandos o recuperar documentación técnica (RAG).
+- Traducción técnica entre turco, finlandés e inglés en contextos de ingeniería industrial.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Puntuación | Notas |
-|---|---|---|
-| Media de 15 benchmarks del núcleo | 70,26 % | Heredada intacta vía expertos congelados #0..#253 |
-| GPQA Diamond | 70,20 % (139/198) | Física, química y biología molecular de nivel graduado |
-| LiveCodeBench v6 (Pass@1) | 39,43 % | Fácil: 90,70 % |
-| BFCL V4 Single-Turn AST | 83,67 % | No-live: 88,44 %; detección de irrelevancia: 80,26 % |
-| Auditoría en vivo turco 10/10 (v3.2) | 10/10 PASS (100 %) | Open Turkish LLM Leaderboard (MMLU-TR, ARC-TR, TruthfulQA-TR) y traducción literaria/técnica EN↔TR |
+Los datos disponibles provienen de la model card y corresponden al modelo base v3.1/v3.2, no específicamente a esta cuantización AWQ:
 
-No se han publicado resultados de benchmarks adicionales en la información disponible.
+| Benchmark | Resultado |
+|---|---|
+| Media de 15 benchmarks | 70,26 % |
+| GPQA Diamond | 70,20 % |
+| LiveCodeBench v6 | 39,43 % |
+| LiveCodeBench v6 (Easy) | 90,70 % |
+| BFCL V4 AST | 83,67 % |
+| Industrial PLC/CNC | 96,67 % |
+
+No se han publicado en la información disponible resultados de benchmarks específicos para la versión cuantizada W4A16-AWQ.
 
 ## Requisitos de hardware
 
-- VRAM para esta cuantización W4A16-AWQ: ~18,0 GiB en vLLM con `--language-model-only`, dejando ~6 GiB para caché KV en una GPU de 24 GB.
-- VRAM para BF16 completo: ~72 GB (2× GPU de 48–80 GB).
-- VRAM para NVFP4: ~24,3 GB en disco; el autor indica ejecución en 2× RTX 5090 de 32 GB (TP=2) o 1× GPU de 32 GB.
-- VRAM para GGUF APEX-Medium: ~13,6 GiB, cabe en una GPU de 16 GB.
-- GPU recomendadas: RTX 4090 (24 GB) para esta variante AWQ; RTX 5090 (32 GB) para NVFP4; A100/H100 de 80 GB para BF16 en tensor paralelo.
-- Cabe en GPU de consumo: sí, esta variante AWQ en una RTX 4090 de 24 GB; la variante GGUF APEX-Medium en GPUs de 16 GB.
-- Opciones de despliegue: vLLM (recomendado, formato `compressed-tensors` compatible con Marlin), llama.cpp/Ollama mediante los GGUF APEX de la suite del autor, transformers.
+- VRAM estimada: aproximadamente 19,3 GiB para los pesos en W4A16-AWQ, más overhead de contexto y activaciones; cabe en una GPU de 24 GB.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A100 (40/80 GB), H100 (80 GB), L40S (48 GB).
+- Cabe en GPU de consumo: sí, en GPUs de 24 GB como RTX 4090 o RTX 3090.
+- Opciones de despliegue: vLLM (soporte nativo AWQ/Marlin), transformers; para otras cuantizaciones existen GGUF (llama.cpp/Ollama) y NVFP4 en repositorios separados.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| Kataguru-Sceptic-35B-A3B-Turkish-v3.2-W4A16-AWQ | 35,9B | 3B | 262.144 | Apache 2.0 | MoE 256 expertos, multimodal, especializado en turco |
-| Kataguru-Sceptic-35B-A3B-Turkish-v3.2 (BF16) | 35,9B | 3B | 262.144 | Apache 2.0 | Mismo modelo sin cuantizar, ~67,5 GB |
-| Kataguru-Sceptic-35B-A3B-Turkish-v3.2-NVFP4 | 35,9B | 3B | 262.144 | Apache 2.0 | Cuantización NVFP4 para Blackwell, ~24,3 GB |
-| Kataguru-Sceptic-35B-A3B-Turkish-v3.2-GGUF | 35,9B | 3B | 262.144 | Apache 2.0 | Variantes APEX-Small/Medium/Good para llama.cpp |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Kataguru-Sceptic-35B-A3B-Turkish-v3.2-W4A16-AWQ | 35,95B totales, ~3B activos | No disponible | Apache 2.0 | Especializado en PLC/CNC y turco, multimodal |
+| Kataguru-Sceptic-35B-A3B-Turkish-v3.2 (BF16) | 35,95B totales, ~3B activos | No disponible | Apache 2.0 | Misma arquitectura, pesos completos (~67,5 GB) |
+| Kataguru-Sceptic-35B-A3B-Turkish-v3.2-NVFP4 | 35,95B totales, ~3B activos | No disponible | Apache 2.0 | Cuantización NVFP4 (~20,9 GiB) para Blackwell |
+| Kataguru-Sceptic-35B-A3B-Turkish-v3.2-GGUF | 35,95B totales, ~3B activos | No disponible | Apache 2.0 | Variantes APEX para llama.cpp |
 
-No se dispone de datos de benchmarks de modelos de terceros comparables en la información proporcionada.
+No se dispone en la información proporcionada de comparativas con modelos de otros fabricantes de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Ficción creativa a alta temperatura: el autor advierte que para precisión morfológica y corrección en turco conviene usar `temperature=0.2–0.3` con `presence_penalty=0.3`; a temperaturas altas puede degradarse la corrección de sufijos.
-- Riesgo de alucinación: no se documenta una evaluación específica de veracidad más allá de TruthfulQA-TR dentro de la auditoría de 10 pruebas; como todo modelo generativo, puede producir afirmaciones plausibles pero falsas, especialmente en dominios técnicos especializados.
-- Cobertura lingüística limitada a inglés, turco y finés; no se declara soporte para otras lenguas, incluido el castellano.
-- Huella de VRAM: el BF16 completo requiere ~72 GB, lo que excluye GPUs de consumo; solo las variantes cuantizadas (AWQ, NVFP4, GGUF) son viables en hardware asequible.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo se distribuye sin garantías y el autor no ofrece compromisos de soporte.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validación externa muy reducido, lo que implica menor evidencia independiente sobre su comportamiento en producción.
-- El conjunto de entrenamiento de los nuevos expertos es pequeño (4.821 muestras), lo que puede limitar la generalización del experto turco en dominios no cubiertos por esas muestras.
+- No se dispone de información sobre sesgos conocidos del modelo.
+- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en dominios técnicos especializados; se recomienda validación humana en código de seguridad funcional y PLC/CNC.
+- La longitud de contexto no está especificada en la información disponible, lo que limita la planificación de despliegues con documentos largos.
+- El modelo está optimizado para turco, finlandés e inglés; el rendimiento en castellano no está documentado.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), el autor declara el modelo como "uncensored", lo que puede implicar menor filtrado de contenido; conviene evaluar su comportamiento antes de exponerlo a usuarios finales.
+- La cuantización W4A16 puede degradar ligeramente la precisión respecto a los pesos BF16; no se han publicado métricas de esa degradación.
+- La información sobre datos de entrenamiento, composición del dataset y técnicas de alineación no está disponible.
 
 ## Enlaces
 
-- Hugging Face (esta cuantización): https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Turkish-v3.2-W4A16-AWQ
-- Pesos maestros BF16: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Turkish-v3.2
-- Variante NVFP4: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Turkish-v3.2-NVFP4
-- Variante GGUF APEX: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Turkish-v3.2-GGUF
+- Modelo en Hugging Face: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Turkish-v3.2-W4A16-AWQ
 - Modelo base: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-v3.1
+- Pesos BF16 completos: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Turkish-v3.2
+- Versión NVFP4: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Turkish-v3.2-NVFP4
+- Versión GGUF: https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-Turkish-v3.2-GGUF
+- Ejemplos de uso: https://huggingface.co/spaces/kataguru/Kataguru-Sceptic-35B-Usage-Examples
+- Guía Sovereign AI: https://huggingface.co/spaces/kataguru/Kataguru-Sovereign-AI-Guide

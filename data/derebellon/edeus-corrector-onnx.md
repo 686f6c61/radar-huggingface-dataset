@@ -2,88 +2,96 @@
 
 ## Resumen
 
-Corrector es un modelo de lenguaje especializado en la corrección y normalización de texto clínico en español, desarrollado por EDEUS / SmartEpi. Se trata de un ajuste fino (fine-tuning) del modelo base Qwen3-0.6B de Alibaba Qwen, exportado a formato ONNX en precisión fp16 para inferencia en dispositivo (on-device). Su función concreta es limpiar transcripciones automáticas de voz (post-ASR) en entornos clínicos: corrige errores de transcripción, normaliza terminología y abreviaturas médicas, y mejora la legibilidad sin alterar el significado clínico del texto.
+edeus-corrector-onnx es un modelo de generacion de texto en castellano derivado de Qwen/Qwen3-0.6B mediante un ajuste fino supervisado con LoRA, desarrollado por el autor derebellon dentro del proyecto SmartEpi. Su proposito declarado era actuar como corrector posterior de texto clinico dictado y transcrito por un sistema ASR: recibir una hipotesis con errores tipograficos y palabras mal oidas y reescribirla en el texto pretendido antes de que el resto del pipeline la procesase. Se distribuye en formato ONNX, el formato que usa el resto del stack SmartEpi para inferencia en dispositivo.
 
-El modelo forma parte de Athenea, un sistema clínico agéntico desplegado en un hospital y centro de investigación en Colombia, donde actúa como etapa intermedia de limpieza entre la transcripción cruda y la generación de notas clínicas estructuradas. Con solo 0,6 mil millones de parámetros, está diseñado para ejecutarse en hardware modesto, lo que lo hace adecuado para despliegues locales en entornos sanitarios con requisitos de privacidad.
+El modelo no cumple su funcion. El autor lo publica de forma deliberada como resultado negativo documentado: sobre un conjunto de validacion de 120 ejemplos, la correccion empeoro el texto en lugar de mejorarlo, elevando el WER de 0,18 a 0,36 y el CER de 0,06 a 0,23. Ademas, en varios casos genero nombres de farmacos que no aparecian en la entrada, un fallo de insercion de contenido especialmente peligroso en contexto clinico.
 
-Su relevancia actual radica en la combinación de un tamaño reducido, una tarea muy acotada y un formato de despliegue optimizado (ONNX fp16), lo que permite integrar corrección de texto clínico en tiempo real sin depender de servicios en la nube. No obstante, su licencia es propietaria y su ámbito de uso está estrictamente limitado a la evaluación e ilustración según la model card.
+Su relevancia actual no es funcional sino metodologica: sirve como evidencia reproducible de que un modelo de 0,6 mil millones de parametros no es la herramienta adecuada para reescritura fiel de texto ASR, y de que ese esfuerzo debe redirigirse a un modelo mayor especifico de mejora de notas. La ficha lo trata, por tanto, como artefacto de investigacion y no como componente desplegable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Qwen3-0.6B) |
-| Parametros totales | 0,6 mil millones (modelo base Qwen3-0.6B) |
+| Arquitectura | Transformer decoder-only (Qwen3) con adaptadores LoRA fusionados y exportados a ONNX |
+| Parametros totales | 0,6 mil millones (modelo base Qwen/Qwen3-0.6B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16 (exportacion ONNX); no se documentan otras variantes |
-| Idiomas soportados | es (espanol) |
-| Licencia | edeus-smartepi-proprietary (propietaria, "other") |
-| Formato de pesos | ONNX (`model_fp16.onnx`) |
+| Longitud de contexto | no disponible en la informacion proporcionada; el entrenamiento uso secuencias de 512 tokens como maximo |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | es (castellano) |
+| Licencia | edeus-proprietary (license_name: edeus-proprietary, license: other) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Qwen3-0.6B, un transformer decoder-only de la familia Qwen3, y se ha ajustado finamente para la tarea específica de corrección y normalización de texto clínico en español. La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; esta información no está disponible.
+El modelo parte de Qwen/Qwen3-0.6B, un transformer decoder-only de 0,6 mil millones de parametros, y se ajusta mediante SFT con LoRA usando la libreria peft. Los adaptadores se aplican a las proyecciones de atencion y de la MLP: q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. La configuracion de LoRA es r = 16, alpha = 32, dropout = 0,05 y bias = none. El objetivo es prediccion del siguiente token sobre pares (texto erroneo -> texto corregido) formateados como mensajes de chat, con el texto corregido plano como diana.
 
-La innovación principal no reside en la arquitectura, sino en el pipeline de despliegue: la exportación a ONNX en fp16 permite inferencia on-device eficiente, y el modelo está diseñado como una etapa intermedia dentro de un sistema mayor (Athenea) que encadena transcripción ASR, limpieza de texto y generación de notas clínicas estructuradas. La model card insiste en que el modelo corrige forma, no contenido clínico.
+Los hiperparametros del entrenamiento son: tasa de aprendizaje 2e-4, scheduler coseno con warmup ratio 0,03, batch de 8 por dispositivo con 2 pasos de acumulacion de gradiente (efectivo 16), 3 epocas, longitud maxima de secuencia 512 tokens, precision bfloat16 y packing desactivado. El script de entrenamiento es corrector/train_corrector.py del repositorio SmartEpi HMS. Los datos provienen de dos ficheros en formato chat: corrector_train.jsonl (pares de entrenamiento) y corrector_eval.jsonl (pares reservados para la lectura de perdida de validacion, limitados a 200 filas en el script). El autor no declara el tamano del split de entrenamiento. El artefacto publicado es el adaptador entrenado, fusionado con el modelo base y exportado a ONNX para inferencia en dispositivo.
 
 ## Capacidades
 
-- Corrección de errores de transcripción automática de voz (post-ASR) en español clínico.
-- Normalización de terminología médica y abreviaturas clínicas.
-- Mejora de legibilidad de notas y transcripciones sin alterar hechos clínicos.
-- Procesamiento de texto en español exclusivamente.
-- Inferencia on-device mediante formato ONNX fp16.
-- Integración como etapa intermedia en pipelines clínicos agénticos (Athenea).
-- No se documentan capacidades de tool calling, agentes autónomos, visión, audio ni modo de razonamiento explícito.
+- Generacion de texto en castellano orientada a reescritura de transcripciones ASR.
+- Reescritura agresiva de frases: reescribe segmentos que deberian permanecer intactos, lo que constituye un defecto y no una capacidad util.
+- Insercion de contenido no presente en la entrada, incluidos nombres de farmacos, en el contexto de sus pruebas.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- No se documenta modo thinking, vision ni audio.
+- Capacidad multilingue limitada al castellano segun la model card.
 
 ## Casos de uso
 
-- Limpieza de transcripciones de consulta: el modelo recibe la salida cruda de un sistema ASR y corrige errores de reconocimiento y abreviaturas antes de que el texto pase a la generación de notas clínicas, reduciendo el ruido en etapas posteriores.
-- Normalización de jerga médica: convierte abreviaturas y formas taquigráficas habituales en el entorno hospitalario a terminología clínica estándar, facilitando la interoperabilidad con sistemas de historia clínica electrónica.
-- Preprocesado para generación de notas estructuradas: al actuar como etapa previa a un modelo mayor, mejora la calidad de la entrada y reduce la probabilidad de que el generador de notas introduzca errores derivados de transcripciones defectuosas.
-- Despliegue en entornos con restricciones de privacidad: al ejecutarse on-device en formato ONNX fp16, permite procesar texto clínico sensible sin enviar datos a servicios en la nube.
-- Asistencia a la documentación clínica en tiempo real: su tamaño reducido permite integrarlo en estaciones de trabajo hospitalarias para limpiar texto mientras el clínico dicta o revisa.
-- Evaluación e investigación: la model card lo publica para evaluación e ilustración, por lo que puede emplearse como referencia en estudios sobre corrección de texto clínico en español, siempre respetando la licencia propietaria.
-- Integración en pipelines de agentes clínicos: como componente del sistema Athenea, sirve de ejemplo de arquitectura modular donde un modelo pequeño especializado resuelve una subtarea acotada dentro de un flujo agéntico mayor.
+- Evidencia reproducible de resultado negativo: usar el modelo y su receta como referencia documentada de que un modelo de 0,6 mil millones de parametros falla al reescribir fielmente texto ASR clinico, con metricas antes/despues publicadas.
+- Estudio de modos de fallo en correccion ASR: analizar cualitativamente los casos en que el modelo reescribe de mas o inserta terminos ausentes para disenar salvaguardas en pipelines clinicos.
+- Referencia para comparativas de tamano: contrastar el comportamiento de un modelo de 0,6 mil millones de parametros frente a modelos mayores de mejora de notas en la misma tarea.
+- Prueba de pipelines de exportacion ONNX: el artefacto permite validar el flujo de fusion de adaptadores LoRA y exportacion a ONNX que usa el resto del stack SmartEpi.
+- Docencia y formacion en evaluacion de modelos: ilustra con numeros concretos por que el WER y el CER deben medirse antes y despues de cualquier capa de post-procesado.
+- Pruebas de integracion de inferencia en dispositivo: sirve para verificar el soporte de ONNX en el entorno de ejecucion previsto, sin exponerlo a texto clinico real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite a una metodología de evaluación externa (documento METHODOLOGY.md del dataset `athenea-eval`, sección 4.4) para consultar métricas y resultados, pero los valores numéricos no se incluyen en la información proporcionada.
+Evaluacion sobre un conjunto reservado de n = 120 ejemplos, comparando el texto antes de la correccion (entrada bruta) y despues (salida del modelo) contra la referencia corregida de oro:
+
+| Metrica | Antes de corregir (entrada) | Despues de corregir (salida del modelo) | Direccion |
+|---|---|---|---|
+| WER | 0,18 | 0,36 | peor (se duplica) |
+| CER | 0,06 | 0,23 | peor (casi 4x) |
+
+El autor define WER como (S + D + I) / N sobre una referencia de N palabras, con S, D e I las sustituciones, deleciones e inserciones de un alineamiento de Levenshtein; un corrector perfecto acercaria ambas metricas a 0. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 0,6 mil millones de parámetros en fp16, la huella de pesos ronda 1,2 GB; el repositorio completo ocupa 1,6 GB. La VRAM total dependerá del runtime y de la longitud de contexto, pero debería situarse en el rango de 2 a 4 GB en fp16.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; no requiere A100 ni H100. Una RTX 3060, RTX 4060 o superiores son más que suficientes.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en hardware integrado o CPU mediante ONNX Runtime.
-- Opciones de despliegue: ONNX Runtime (formato nativo del repositorio); también podría ejecutarse con llama.cpp u Ollama si se convirtiera a GGUF, aunque no se documenta esa conversión.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; por el tamano del modelo base (0,6 mil millones de parametros), la inferencia en bfloat16 requiere del orden de 1,2 GB solo para pesos, a lo que se suma el estado de inferencia y el runtime ONNX.
+- GPU recomendadas: no especificadas por el autor; el modelo esta pensado para inferencia en dispositivo, lo que sugiere GPUs de consumo o aceleradores integrados.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano, aunque no se documentan requisitos concretos ni GPUs validadas.
+- Opciones de despliegue: ONNX Runtime es el runtime implicito del artefacto; no se documentan vLLM, llama.cpp, Ollama ni TGI para este modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Enfoque |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Corrector (edeus-corrector-onnx) | 0,6 B | no disponible | Propietaria (edeus-smartepi-proprietary) | ONNX fp16 | Correccion de texto clinico en espanol post-ASR |
-| Qwen3-0.6B (base) | 0,6 B | no disponible | Apache 2.0 (modelo base) | safetensors, GGUF | Generacion de texto general |
-| Modelos de correccion gramatical en espanol (p. ej. variantes de modelos pequenos ajustados) | variable | no disponible | variable | variable | Correccion ortografica y gramatical general |
+| edeus-corrector-onnx | 0,6 mil millones | no disponible (entrenamiento a 512 tokens) | WER 0,36 / CER 0,23 tras corregir (empeora la entrada) | edeus-proprietary | Hugging Face, ONNX |
+| Qwen/Qwen3-0.6B (base) | 0,6 mil millones | no disponible en la informacion proporcionada | no evaluado como corrector ASR | segun modelo base | Hugging Face |
+| derebellon/edeus-lulu-qwen3 (servidor) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| derebellon/edeus-lulu-onnx (en dispositivo) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparación directa con alternativas especializadas en corrección de texto clínico en español no está disponible en la información proporcionada. El modelo base Qwen3-0.6B es la referencia más directa en cuanto a arquitectura y tamaño, pero no está especializado en la tarea.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo médico: la model card lo declara explícitamente y exige revisión por parte de un clínico.
-- Corrige forma, no contenido clínico: no debe alterar hechos clínicos, pero existe riesgo de que una corrección mal aplicada modifique matices del texto original.
-- Riesgo de alucinación: como todo modelo generativo, puede introducir texto no presente en la transcripción original; en un contexto clínico esto es especialmente sensible.
-- Licencia propietaria: el uso está restringido; la model card indica que se comparte para evaluación e ilustración, por lo que el uso comercial o en producción requiere autorización expresa de EDEUS / SmartEpi.
-- Idioma limitado: solo español; no se documenta soporte multilingüe.
-- Longitud de contexto no documentada: se desconoce la ventana máxima, lo que dificulta planificar su uso con transcripciones largas.
-- Sesgos: no se documentan análisis de sesgo; al entrenarse sobre datos clínicos de un entorno concreto (Colombia), puede reflejar particularidades regionales de terminología y expresión.
-- Despliegue: el formato ONNX fp16 limita las opciones de cuantización adicionales documentadas; no se detallan alternativas de menor precisión.
+- No debe colocarse en produccion tras la etapa ASR: degrada la transcripcion y puede inventar nombres de farmacos no presentes en la entrada.
+- Riesgo elevado de alucinacion por insercion de contenido, el tipo de error mas grave en un pipeline clinico.
+- Sobrerreescritura: modifica frases que deberian permanecer intactas, lo que eleva el WER y el CER en lugar de reducirlos.
+- Licencia edeus-proprietary: es necesario revisar el fichero LICENSE del repositorio antes de cualquier uso, incluido el comercial.
+- Cobertura linguistica limitada al castellano.
+- Ventana de entrenamiento de 512 tokens; el comportamiento con entradas mas largas no esta documentado.
+- Modelo de 0,6 mil millones de parametros: el propio autor concluye que este tamano es insuficiente para reescritura fiel y que la tarea corresponde a un modelo de mejora de notas mayor.
+- No se documentan sesgos especificos, pero al operar sobre texto clinico hereda los sesgos del corpus de entrenamiento, cuyo tamano y composicion no se declaran.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/derebellon/edeus-corrector-onnx
-- Demo interactiva: https://huggingface.co/spaces/derebellon/athenea-demo
-- Registro y metodología de evaluación: https://huggingface.co/datasets/derebellon/athenea-eval
-- Metodología detallada (métricas y rúbricas): https://huggingface.co/datasets/derebellon/athenea-eval/blob/main/METHODOLOGY.md
+- Modelo en Hugging Face: https://huggingface.co/derebellon/edeus-corrector-onnx
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
+- Modelo de extraccion y grounding en dispositivo: https://huggingface.co/derebellon/edeus-lulu-onnx
+- Modelo de extraccion y grounding en servidor: https://huggingface.co/derebellon/edeus-lulu-qwen3
+- Modelo ASR seleccionado: https://huggingface.co/derebellon/edeus-sona-ort
+- Script de entrenamiento: corrector/train_corrector.py en el repositorio SmartEpi HMS (no se proporciona URL directa en la informacion disponible)

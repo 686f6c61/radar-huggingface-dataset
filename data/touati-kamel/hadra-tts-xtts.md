@@ -2,84 +2,98 @@
 
 ## Resumen
 
-Hadra-TTS-xtts es un checkpoint de ajuste fino (fine-tuning) del modelo Coqui XTTS-v2, un sistema de síntesis de voz (TTS) autoregresivo basado en arquitectura GPT con un codificador de voz y un decodificador neuronal. Lo desarrolla el usuario de Hugging Face touati-kamel y está entrenado sobre colecciones de audio en darja argelina (árabe dialectal de Argelia), con el objetivo de generar voz sintética en ese dialecto concreto, que habitualmente no está cubierto por los modelos TTS multilingües estándar.
+Hadra-TTS XTTS-v2 es un modelo de síntesis de voz (text-to-speech) y clonación de voz basado en Coqui XTTS-v2, ajustado mediante fine-tuning por el usuario touati-kamel para el árabe argelino coloquial (Darja) y sus patrones característicos de code-switching con el francés magrebí. El modelo parte de la arquitectura XTTS-v2, que combina un Transformer causal (GPT) como generador de tokens acústicos, un Perceiver Resampler para la condicionamiento del hablante y un vocoder neuronal HiFi-GAN, con aproximadamente 1.800 millones de parámetros.
 
-El modelo se distribuye como un checkpoint de 5,8 GB en precisión FP32, con tres voces identificadas (`kahwa`, `rawi` y `loubna`) y un estado de entrenamiento declarado de 2 épocas completadas de 10 previstas. Se integra en el ecosistema Coqui TTS a través de la librería `TTS` y la API `tts_to_file`, lo que permite su uso en Python con PyTorch y CUDA.
+El problema que aborda es la escasez de sistemas TTS de calidad para dialectos árabes magrebíes, que habitualmente quedan mal cubiertos por los modelos entrenados en árabe estándar moderno (MSA). El ajuste se realizó sobre el corpus OddAdmix Algerian Speech Corpus, con 10.000 clips de estudio y pódcast, e incorpora tres personas vocales precondicionadas (Kahwa, Rawi y Loubna) además de soporte de clonación zero-shot a partir de 3-10 segundos de audio de referencia.
 
-Es relevante porque aborda un caso de uso poco frecuente: TTS para un dialecto árabe con mezcla de código (code-switching) con francés, algo que los modelos comerciales rara vez cubren. Sin embargo, el checkpoint está en un estado intermedio de entrenamiento y la información publicada es muy limitada, por lo que debe considerarse experimental.
+Es relevante por su enfoque específico en fonología argelina (consonantes regionales como la oclusiva velar sonora /g/ y la oclusiva uvular /q/), por el tratamiento explícito del code-switching árabe-francés y por incluir un normalizador de ortografía Darja para evitar el colapso de tokens desconocidos en el vocabulario BPE de XTTS-v2. La licencia es Coqui Public Model License (CPML 1.0.0), heredada del modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Autoregresiva basada en GPT (Coqui XTTS-v2), con codificador de voz y decodificador neuronal |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada de texto TTS, no contexto conversacional) |
-| Tipos de cuantizacion | no disponible (checkpoint distribuido en FP32) |
-| Idiomas soportados | Árabe (`ar`) en la inferencia de ejemplo; orientado a darja argelina con code-switching a francés |
-| Licencia | no disponible |
-| Formato de pesos | Checkpoint PyTorch (`speakers_xtts.pth`, `config.json`) |
+| Arquitectura | Coqui XTTS-v2: Transformer causal (GPT) + Perceiver Resampler + vocoder HiFi-GAN |
+| Parámetros totales | ~1.800 millones (~1,8 B) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS; la longitud se mide en caracteres de texto y segundos de audio, no en tokens de contexto) |
+| Tipos de cuantización | no disponible (entrenamiento en FP32; no se documentan cuantizaciones publicadas) |
+| Idiomas soportados | Árabe argelino (Darja, `arq`) y árabe (`ar`); code-switching con francés |
+| Licencia | Coqui Public Model License 1.0.0 (CPML 1.0.0), licencia `other` |
+| Formato de pesos | `model.pth` (PyTorch) + `config.json` + `vocab.json`; audio de salida WAV 16-bit mono PCM a 24.000 Hz |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Coqui XTTS-v2, un sistema TTS autoregresivo que combina un transformer tipo GPT para la predicción de tokens de audio discretos con un codificador de altavoz (speaker encoder) que permite clonación de voz a partir de una muestra de referencia (`speaker_wav`). XTTS-v2 es multilingüe por diseño y soporta clonación zero-shot, pero el ajuste fino aquí se ha realizado específicamente sobre audio en darja argelina.
+El modelo reutiliza la arquitectura XTTS-v2 de Coqui: un Transformer causal autorregresivo que predice tokens acústicos a partir de texto tokenizado por BPE, condicionado por latentes de hablante obtenidos mediante un Perceiver Resampler a partir de audio de referencia, y un vocoder HiFi-GAN que convierte los tokens acústicos en forma de onda. El procesamiento interno de audio se realiza a 22.050 Hz y la salida se reescala a 24.000 Hz (16-bit mono PCM).
 
-Según la model card, el entrenamiento se realizó en precisión FP32 completa, con descenso estable de la entropía cruzada y sin divergencias NaN, durante 2 épocas de un plan de 10. Se definen tres hablantes: `kahwa` (presentador de podcast urbano conversacional, con realización velar de `g`), `rawi` (narrador masculino expresivo, con realización de `q`) y `loubna` (voz narrativa femenina melódica). No se especifican el número de tokens de audio, la composición exacta del dataset, ni si hubo etapas de RLHF o DPO (en TTS no es habitual). La innovación principal es la adaptación de un modelo multilingüe a un dialecto con mezcla de árabe y francés, pero no se documentan detalles técnicos adicionales sobre el proceso de ajuste.
+El fine-tuning se ejecutó en precisión FP32 completa (según la model card, para eliminar divergencias de pérdida NaN y estabilizar la convergencia de la entropía cruzada), con un tamaño de lote efectivo de 126 (lote físico de 1 con 126 pasos de acumulación de gradientes), tasa de aprendizaje de 5,0e-6 con optimizador AdamW y 10 épocas completadas sobre dos GPU NVIDIA Tesla T4. El corpus de entrenamiento principal es el OddAdmix Algerian Speech Corpus, con 10.000 clips curados de estudio y pódcast de las colecciones Kahwa, Rawi y Loubna. La model card no documenta el uso de RLHF ni DPO. Como innovación destacable, se incluye un normalizador de ortografía Darja que mapea variantes de letras (گ, ݣ, ڨ a ق; ڤ a ف; پ a ب) para alinear la entrada con el vocabulario BPE de XTTS-v2 y evitar el colapso de tokens `[UNK]`.
 
 ## Capacidades
 
-- Síntesis de voz (TTS) en darja argelina a partir de texto.
-- Clonación de voz mediante muestra de referencia (`speaker_wav`) gracias al codificador de hablante de XTTS-v2.
-- Soporte de tres voces predefinidas con características fonéticas diferenciadas (`kahwa`, `rawi`, `loubna`).
-- Manejo de code-switching árabe-francés en el texto de entrada, como muestra el ejemplo de la model card.
-- Inferencia en GPU vía PyTorch y CUDA con la librería Coqui TTS.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada más allá de la muestra de referencia.
+- Síntesis de voz (text-to-speech) en árabe argelino coloquial y árabe, con fonología magrebí auténtica.
+- Clonación de voz zero-shot a partir de 4-8 segundos de audio de referencia limpio (WAV 16-bit mono, 22.050 Hz recomendado o 24.000 Hz).
+- Tres personas vocales precondicionadas: Kahwa (presentador energético, cadencia urbana costera, /g/ velar), Rawi (narrador clásico, ritmo de narración larga, /q/ uvular) y Loubna (voz femenina clara, ritmo equilibrado, orientada a contenido educativo y documental).
+- Manejo de code-switching árabe-francés (préstamos y frases en francés dentro del discurso Darja).
+- Normalización de ortografía Darja previa a la tokenización para preservar la pronunciación dialectal.
+- Síntesis multi-hablante mediante latentes de condicionamiento por voz.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, visión ni audio de entrada más allá de la referencia de voz.
 
 ## Casos de uso
 
-- **Locución de podcasts y contenido urbano en darja**: la voz `kahwa` está diseñada para un registro conversacional de presentador de podcast, lo que permite generar introducciones, cuñas o resúmenes de episodios en dialecto argelino sin necesidad de un locutor humano.
-- **Narración de audiolibros y contenido divulgativo**: las voces `rawi` y `loubna` cubren registros narrativos masculino y femenino, adecuadas para convertir textos largos en audio para plataformas de audiolibros o accesibilidad.
-- **Doblaje y localización de contenido al darja**: el soporte de code-switching árabe-francés permite adaptar guiones que mezclan ambas lenguas, frecuente en medios argelinos, manteniendo la naturalidad del dialecto.
-- **Asistentes de voz para aplicaciones locales**: integración en apps de información, transporte o servicios públicos dirigidas a usuarios argelinos que se comunican en darja y no en árabe estándar.
-- **Generación de voces para vídeos y redes sociales**: creación de narraciones para contenido corto en redes con una voz dialectal reconocible, usando la clonación de voz para mantener consistencia de marca.
-- **Prototipado de interfaces conversacionales**: pruebas de concepto de IVR o chatbots de voz en darja, aprovechando la API de Coqui TTS para integrar la síntesis en pipelines existentes.
+- Audiolibros y narración de historias en Darja: la persona Rawi está optimizada para narración de formato largo y ritmo clásico, lo que permite generar capítulos completos con una voz consistente a partir de una referencia de 4-8 segundos.
+- Pódcasts y contenido conversacional: la persona Kahwa reproduce la cadencia urbana costera y la articulación de /g/, adecuada para magazines, entrevistas simuladas y contenido de actualidad dirigido a audiencia argelina.
+- Contenido educativo y documental: la persona Loubna, con ritmo equilibrado y dicción clara, sirve para materiales formativos, cursos y narración documental en árabe argelino.
+- Localización de contenidos para el Magreb: doblaje o sustitución de voz en vídeos y aplicaciones dirigidos a Argelia, incluyendo segmentos con préstamos franceses habituales en el habla cotidiana.
+- Asistentes de voz y atención al cliente regional: síntesis de respuestas en Darja con clonación de una voz corporativa concreta, usando el pipeline nativo con latentes precalculados para reducir la latencia por petición.
+- Accesibilidad y lectura de textos: conversión de texto a voz para usuarios argelinos, con la posibilidad de clonar la voz del propio usuario a partir de una muestra corta.
+- Preservación lingüística y archivo: generación de material sonoro en Darja con voces controladas para proyectos de documentación dialectal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card declara métricas de evaluación (RTF, energía de formantes del habla y centroide espectral) y enlaza un panel interactivo de benchmarks, pero no se han publicado los valores numéricos en la información disponible.
+
+| Métrica | Resultado |
+|---|---|
+| RTF (real-time factor) | no disponible |
+| Energía de formantes del habla | no disponible |
+| Centroide espectral | no disponible |
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; el checkpoint ocupa 5,8 GB en FP32, por lo que se requiere al menos esa cantidad de memoria más el overhead de activaciones y del codificador de voz. En la práctica, se recomienda una GPU con 8-12 GB de VRAM como mínimo.
-- GPU recomendadas: no disponibles de forma oficial; por el tamaño del checkpoint, cabría esperar funcionamiento en RTX 3090, RTX 4090, A100 o H100, aunque no hay datos publicados de latencia ni throughput.
-- ¿Cabe en GPU de consumo? Probablemente sí en GPUs con 8 GB o más de VRAM (por ejemplo, RTX 3060 Ti, RTX 3070, RTX 4060 Ti), aunque no está confirmado por el autor.
-- Opciones de despliegue: Coqui TTS (`TTS.api`), PyTorch con CUDA. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS de este tipo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el modelo tiene ~1,8 B parámetros; en FP32 los pesos ocupan aproximadamente 7,2 GB, por lo que se recomienda al menos 8-10 GB de VRAM para inferencia en FP32 y margen para el vocoder y los latentes de condicionamiento.
+- GPU recomendadas: NVIDIA Tesla T4 (usadas en el entrenamiento), RTX 3090, RTX 4090, A100 y H100 para despliegues de mayor concurrencia.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM (RTX 3060 Ti/3070 en adelante); en 6 GB puede ser ajustado según el lote y la longitud de la secuencia.
+- Opciones de despliegue: librería Coqui TTS (`TTS.api`), pipeline nativo PyTorch con `Xtts` y `XttsConfig`, y servidores de inferencia compatibles con Coqui. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no están orientadas a modelos TTS de este tipo.
+- Latencia y throughput estimados: no disponibles; la model card menciona RTF como métrica pero no publica su valor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Hadra-TTS-xtts | TTS autoregresivo (fine-tune XTTS-v2) | no disponible | no aplica | Darja argelina (+ francés) | no disponible | Hugging Face (11 descargas) |
-| Coqui XTTS-v2 (base) | TTS autoregresivo | no disponible | no aplica | Multilingüe (17 idiomas) | Coqui Public Model License (no comercial) | Público, ampliamente usado |
-| Otros TTS multilingües (p. ej. VITS, Bark) | TTS neuronal | no disponible | no aplica | Variable | Variable | Público |
+| Modelo | Parámetros | Idiomas | Clonación zero-shot | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Hadra-TTS XTTS-v2 | ~1,8 B | Darja argelino, árabe, code-switching francés | Sí (4-8 s de referencia) | CPML 1.0.0 | Hugging Face (touati-kamel/Hadra-TTS-xtts) |
+| Coqui XTTS-v2 (base) | ~1,8 B | 17 idiomas, incluido árabe estándar | Sí | CPML 1.0.0 | Hugging Face (coqui/XTTS-v2) |
+| Alternativas TTS multilingües de código abierto | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a señalar la relación con el modelo base, ya que no se dispone de datos de rendimiento del checkpoint ajustado ni de alternativas específicas para darja argelina.
+La comparación directa con otros sistemas TTS específicos para dialectos magrebíes no está disponible en la información proporcionada. Frente al XTTS-v2 base, Hadra-TTS aporta ajuste específico en Darja, personas vocales argelinas y normalización ortográfica dialectal, a costa de un alcance idiomático más reducido.
 
 ## Limitaciones y advertencias
 
-- Checkpoint en estado intermedio: solo 2 de 10 épocas completadas, por lo que la calidad de la síntesis puede ser inferior a la de un modelo totalmente entrenado.
-- Dataset de entrenamiento no documentado: se desconoce el número de horas de audio, la procedencia y los permisos de las grabaciones, lo que plantea dudas sobre sesgos y sobre la legalidad de su uso comercial.
-- Licencia no especificada: al derivar de Coqui XTTS-v2, que tiene una licencia con restricciones para uso comercial (Coqui Public Model License), es necesario verificar los términos antes de cualquier despliegue en producción.
-- Idiomas limitados: el ajuste está orientado a darja argelina; el rendimiento en árabe estándar u otros dialectos no está garantizado.
-- Riesgo de alucinación de audio: como todo modelo TTS generativo, puede producir artefactos, prosodia incorrecta o pronunciaciones erróneas en textos fuera del dominio de entrenamiento.
-- Sin benchmarks ni métricas objetivas publicadas (MOS, WER, similitud de hablante), lo que impide evaluar su calidad de forma cuantitativa.
-- Repositorio con muy poca tracción (11 descargas, 0 likes) y sin pipeline declarado en Hugging Face, lo que sugiere un proyecto personal sin validación comunitaria.
-- No se documentan mecanismos de seguridad, filtrado de contenido ni limitaciones de longitud de texto de entrada.
+- El alcance idiomático es limitado: está ajustado para Darja argelino y árabe, con code-switching francés; el rendimiento en otros dialectos árabes o idiomas no está documentado.
+- Riesgo de alucinación acústica y artefactos en la síntesis, especialmente con texto fuera de distribución o con ortografía no normalizada; la model card recomienda aplicar el normalizador Darja antes de la tokenización.
+- La clonación de voz exige audio de referencia limpio (sin ruido, música ni silencios largos) de 4-8 segundos; referencias de mala calidad degradan el resultado.
+- La licencia CPML 1.0.0 impone restricciones para uso comercial; es necesario revisar los términos en el enlace de licencia antes de desplegar en producción.
+- No se documentan evaluaciones de sesgo, robustez ni seguridad; el modelo puede reproducir sesgos presentes en el corpus OddAdmix.
+- El entrenamiento se realizó en 10 épocas sobre dos T4, lo que limita la evidencia sobre estabilidad y calidad en dominios muy alejados del corpus (estudio y pódcast).
+- El uso de clonación de voz plantea riesgos de suplantación y requiere consentimiento explícito de la persona cuya voz se clona y cumplimiento normativo.
+- El repositorio ocupa 28,3 GB, lo que implica requisitos de almacenamiento considerables para el despliegue.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/touati-kamel/Hadra-TTS-xtts
-- Coqui TTS (repositorio del framework): https://github.com/coqui-ai/TTS
-- XTTS-v2 en Hugging Face: https://huggingface.co/coqui/XTTS-v2
+- Panel de benchmarks: https://hadra-xtts-benchmark.netlify.app
+- Modelo base: https://huggingface.co/coqui/XTTS-v2
+- Licencia CPML: https://coqui.ai/cpml
+- Dataset Kahwa: https://huggingface.co/datasets/oddadmix/arabic-audio-collection-algerian-kahwa-postcast
+- Dataset Rawi: https://huggingface.co/datasets/oddadmix/arabic-audio-collection-algerian-rawi
+- Dataset Loubna: https://huggingface.co/datasets/oddadmix/arabic-audio-collection-algerian-loubna-stories

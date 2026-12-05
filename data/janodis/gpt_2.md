@@ -2,87 +2,115 @@
 
 ## Resumen
 
-`janodis/GPT_2` es un checkpoint publicado en Hugging Face por el usuario janodis bajo el identificador GPT_2. A pesar del nombre, no se trata de una reproduccion del GPT-2 original de OpenAI (que en su variante pequena tiene 124 millones de parametros), sino de un modelo mucho mas pequeno: los pesos en formato safetensors suman 18.116.608 parametros, es decir, aproximadamente 18,1 millones. El repositorio ocupa 0,1 GB y fue creado el 24 de noviembre de 2026.
+GPT-2 Reuters Language Model es un modelo de lenguaje causal de pequeno tamano entrenado desde cero (sin pesos preentrenados) por el autor janodis sobre el dataset de articulos de Reuters. Se trata de un ejercicio academico desarrollado en el marco de la asignatura CS4681 Self-Supervised Learning, cuyo objetivo es demostrar el funcionamiento del entrenamiento autosupervisado mediante modelado de lenguaje causal sobre un corpus financiero especializado.
 
-La model card asociada es practicamente vacia: unicamente declara `license: unknown` y no incluye descripcion, datos de entrenamiento, tokenizador documentado ni resultados de evaluacion. El pipeline no esta declarado y no se especifican idiomas soportados. Se trata, por tanto, de un artefacto de weights sin documentacion tecnica que permita validar su procedencia, su calidad ni sus condiciones de uso.
+El modelo emplea una arquitectura GPT-2 reducida, con 6 capas de transformer, 8 cabezas de atencion y una dimension de embedding de 256, lo que da un total de 18.116.608 parametros. Su ventana de contexto es de solo 256 tokens, muy limitada en comparacion con los modelos actuales, y esta disenado exclusivamente para la generacion de texto financiero y la prediccion del siguiente token.
 
-Su relevancia actual es limitada y de caracter experimental: puede resultar util como ejemplo de publicacion de pesos en safetensors o para pruebas de carga de modelos diminutos, pero no constituye una base recomendable para aplicaciones en produccion dada la ausencia total de trazabilidad sobre datos, licencia y rendimiento.
+Su relevancia es fundamentalmente educativa y de investigacion a pequena escala: sirve como ejemplo reproducible de un pipeline completo de entrenamiento autosupervisado (tokenizacion, agrupacion de secuencias, entrenamiento con FP16 en una Tesla T4 y seleccion de checkpoint por perdida de validacion). No esta pensado para uso en produccion ni como asistente conversacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere familia GPT-2, sin confirmar) |
+| Arquitectura | GPT-2 (transformer decoder causal) |
 | Parametros totales | 18.116.608 |
-| Parametros activos | no aplica (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors) |
-| Idiomas soportados | no disponible |
-| Licencia | unknown |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 256 tokens |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
+| Idiomas soportados | ingles (en) |
+| Licencia | unknown (no especificada) |
 | Formato de pesos | safetensors |
+| Capas de transformer | 6 |
+| Cabezas de atencion | 8 |
+| Dimension de embedding | 256 |
+| Funcion de activacion | GELU |
+| Dropout | 0.1 |
+| Framework | PyTorch, Hugging Face Transformers |
+| Inicializacion | pesos aleatorios (trained from scratch) |
+| Tamano del repositorio | 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo. El identificador `GPT_2` y el tag `gpt2` de Hugging Face apuntan a una implementacion de tipo transformer decoder-only basada en la familia GPT-2, pero no hay confirmacion en la model card ni datos sobre numero de capas, dimensiones ocultas, cabezas de atencion o funcion de activacion. El recuento de 18,1 millones de parametros es incompatible con cualquiera de las variantes oficiales de GPT-2 (124M, 355M, 774M y 1,5B), lo que sugiere una configuracion reducida, un modelo entrenado desde cero a pequena escala o un recorte de una variante mayor.
+El modelo sigue la arquitectura clasica de GPT-2: un transformer decoder con atencion causal, 6 capas, 8 cabezas de atencion, dimension de embedding de 256 y activacion GELU, con un dropout de 0,1. Se inicializo con pesos aleatorios, sin reutilizar ningun checkpoint preentrenado de GPT-2, y se entreno con el objetivo de modelado de lenguaje causal (prediccion del siguiente token a partir de los anteriores).
 
-Tampoco se documenta el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF, DPO o instruccion supervisada. No consta tokenizador propio en la informacion disponible ni innovaciones tecnicas destacables (atencion lineal, decodificacion especulativa, mezcla de expertos). Cualquier afirmacion sobre el proceso de entrenamiento seria especulativa.
+El corpus de entrenamiento es el Reuters Articles Dataset, compuesto por 21.578 articulos (17.262 de entrenamiento, 2.158 de validacion y 2.158 de test) de noticias financieras y de negocio. El preprocesado concateno titulares y cuerpo, filtro articulos vacios o no aptos, tokenizo con el tokenizer especifico `ingeniumacademy/gpt2-reuters-tokenizer` y agrupo las secuencias en bloques fijos de 256 tokens. El entrenamiento se realizo durante 5 epocas con tasa de aprendizaje 3e-4, batch de 8, weight decay 0,01, semilla 42 y precision mixta FP16 sobre una NVIDIA Tesla T4 en Kaggle, con un tiempo total de 588,87 segundos. Se selecciono el checkpoint con menor perdida de validacion (epoca 5, validacion 4,394984, test 4,179670). No se aplicaron tecnicas de RLHF ni DPO, ni innovaciones como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: previsible por el tag `gpt2`, aunque sin evaluacion publicada que lo confirme.
-- Razonamiento, codigo y matematicas: no disponible; no hay evidencia de capacidades especificas.
-- Tool calling / function calling: no disponible; no consta soporte.
-- Agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
-- Ajuste por instrucciones: no disponible; no hay indicios de que sea un modelo instruct.
+- Generacion de texto autoregresiva en ingles, orientada a noticias financieras y de negocio.
+- Prediccion del siguiente token con salida de probabilidades (util para analisis de distribuciones).
+- Completado de texto a partir de un prompt (titulares, fragmentos de articulos).
+- Modelado de lenguaje causal entrenado de forma autosupervisada sobre un dominio concreto.
+- No dispone de soporte de tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento agentico.
+- No esta instruido ni alineado para conversacion (no es un asistente).
+- Sin capacidades de vision, audio ni modo de razonamiento explicito (thinking mode).
+- Multilingue: no, unicamente ingles.
 
 ## Casos de uso
 
-- Pruebas de integracion de safetensors: el repositorio sirve para validar pipelines de carga de pesos en formato safetensors con un modelo de apenas 0,1 GB, util en entornos de CI con recursos limitados.
-- Docencia y experimentacion con transformers: por su tamano reducido (18,1M de parametros) puede ejecutarse en CPU y usarse para ilustrar el ciclo de carga, inferencia y generacion de un modelo decoder-only.
-- Benchmarking de infraestructura: sirve como carga sintetica para medir latencia de arranque de servidores de inferencia (vLLM, TGI) sin consumir GPU de gama alta.
-- Pruebas de empaquetado y despliegue: util para verificar flujos de publicacion en Hugging Face Hub, conversiones a GGUF y despliegue en Ollama con modelos de juguete.
-- Prototipado de interfaces de generacion de texto: permite montar demos de UI (chat, autocompletado) sin coste de computo apreciable.
-- Evaluacion de riesgos de licencia: al declarar `license: unknown`, puede emplearse en ejercicios internos sobre gestion de artefactos sin licencia clara antes de adoptar modelos en produccion.
+- Demostracion educativa de entrenamiento autosupervisado: el modelo sirve para ilustrar en clase el pipeline completo de CLM, desde la tokenizacion hasta la seleccion de checkpoint por perdida de validacion, con resultados reproducibles en una unica GPU T4.
+- Generacion de titulares financieros sinteticos: dado un prompt con el estilo de Reuters (por ejemplo, un titular en mayusculas), el modelo completa texto con la estructura y el vocabulario propios del corpus, util para aumentar datos de entrenamiento en tareas de clasificacion de noticias.
+- Analisis de probabilidad del siguiente token: la salida de logits permite estudiar distribuciones de tokens en contextos financieros concretos, por ejemplo para detectar terminologia inusual o medir perplejidad local en un fragmento.
+- Experimentos de ajuste de hiperparametros a pequena escala: al entrenar en menos de 10 minutos, es un banco de pruebas economico para comparar tasas de aprendizaje, numero de epocas o estrategias de seleccion de checkpoint.
+- Prototipado de autocompletado en herramientas editoriales internas: con 18 millones de parametros y contexto de 256 tokens, puede ejecutarse en CPU para sugerir continuaciones de frases en textos de noticias durante fases de diseno.
+- Benchmark de referencia para modelos especializados en dominio: permite comparar la perplejidad de un modelo entrenado desde cero frente a un GPT-2 preentrenado y afinado, aislando el efecto de la inicializacion aleatoria.
+- Generacion de datos de prueba para pipelines de procesamiento de lenguaje natural financiero: textos sinteticos con formato Reuters para validar tokenizadores, parsers o sistemas de extraccion de entidades antes de usar datos reales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor unicamente reporta perdidas de validacion y test para tres configuraciones de entrenamiento:
+
+| Experimento | Epocas | Tasa de aprendizaje | Perdida de validacion | Perdida de test |
+|---|---:|---:|---:|---:|
+| Experimento 1 | 2 | 3e-4 | 4,997416 | 4,768587 |
+| Experimento 2 (baseline) | 5 | 3e-4 | 4,394984 | 4,179670 |
+| Experimento 3 | 5 | 1e-4 | 5,014475 | 4,782456 |
+
+Evolucion del entrenamiento del modelo seleccionado (experimento 2):
+
+| Epoca | Perdida de entrenamiento | Perdida de validacion |
+|---:|---:|---:|
+| 1 | 5,820265 | 5,173639 |
+| 2 | 4,781489 | 4,763097 |
+| 3 | 4,429773 | 4,549838 |
+| 4 | 4,221451 | 4,440464 |
+| 5 | 4,100286 | 4,394984 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (18,1M de parametros equivalen a unos 72 MB de pesos); en fp16, aproximadamente 36 MB.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; tambien funciona en CPU sin problemas.
-- Cabe en GPU de consumo: si, en cualquier modelo consumer (GTX 1050, RTX 3050, RTX 4090, etc.) e incluso en Raspberry Pi.
-- Opciones de despliegue: transformers con PyTorch, llama.cpp tras conversion a GGUF, Ollama y TGI, siempre que la arquitectura sea compatible con dichos runners.
-- Latencia y throughput: no disponible; no hay mediciones publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 (18,1 millones de parametros, aproximadamente 72 MB de pesos) y en torno a 36 MB en FP16; el consumo real lo dominan las activaciones y el contexto, no los pesos.
+- GPU recomendadas: cualquier GPU moderna es suficiente; el modelo se entreno en una NVIDIA Tesla T4, y tambien funciona en A100, H100, RTX 4090, RTX 3090 o GPUs integradas.
+- Cabe holgadamente en cualquier GPU de consumo, incluida una GTX 1650 o incluso en CPU.
+- Opciones de despliegue: Hugging Face Transformers (referencia del autor), Text Generation Inference (el modelo incluye la etiqueta `text-generation-inference` y `endpoints_compatible`), y potencialmente llama.cpp u Ollama si se generan pesos GGUF, aunque no se publican conversiones oficiales.
+- Latencia y throughput: no disponibles de forma oficial; por el tamano del modelo, la generacion en GPU deberia ser de milisegundos por token, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| janodis/GPT_2 | 18,1M | no disponible | unknown | Hugging Face |
-| GPT-2 small (OpenAI) | 124M | 1.024 tokens | MIT | Hugging Face, OpenAI |
-| DistilGPT-2 | 82M | 1.024 tokens | Apache 2.0 | Hugging Face |
-| GPT-2 medium (OpenAI) | 355M | 1.024 tokens | MIT | Hugging Face, OpenAI |
+| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| janodis/GPT_2 | 18,1 M | 256 tokens | Desde cero, corpus Reuters | unknown | Hugging Face |
+| GPT-2 small (OpenAI) | 124 M | 1.024 tokens | Preentrenado en WebText | MIT | Hugging Face, ampliamente disponible |
+| DistilGPT-2 | 82 M | 1.024 tokens | Destilado de GPT-2 | Apache 2.0 | Hugging Face |
+| GPT-2 medium (OpenAI) | 355 M | 1.024 tokens | Preentrenado en WebText | MIT | Hugging Face |
 
-El modelo de janodis es aproximadamente siete veces mas pequeno que GPT-2 small y carece de la documentacion, licencia y evaluacion de las alternativas. Para cualquier uso real, DistilGPT-2 o GPT-2 small ofrecen mayor trazabilidad y un ecosistema de herramientas consolidado.
+Frente a estas alternativas, el modelo de janodis es entre 4 y 20 veces mas pequeno, tiene un contexto cuatro veces menor y carece de preentrenamiento general, por lo que su rendimiento fuera del dominio financiero sera notablemente inferior. Su ventaja es la especializacion en el estilo de Reuters y su bajo coste de entrenamiento e inferencia.
 
 ## Limitaciones y advertencias
 
-- Licencia `unknown`: no se autoriza explicitamente ningun uso, incluido el comercial; su adopcion en produccion conlleva riesgo legal.
-- Ausencia total de model card: no hay informacion sobre datos de entrenamiento, tokenizador, sesgos ni evaluacion.
-- Riesgo elevado de alucinacion y texto incoherente: con 18,1M de parametros la capacidad de generar contenido fiable es muy limitada.
-- Idiomas y contexto desconocidos: imposible planificar integraciones multi-turno o multilingues.
-- Sin garantias de procedencia: el nombre sugiere GPT-2 pero los pesos no coinciden con ninguna variante oficial, lo que impide asumir comportamiento conocido.
-- Sin mantenimiento aparente: cero descargas y cero likes en el momento de la consulta; no hay comunidad ni soporte.
-- No apto para tareas sensibles (atencion al cliente, codigo en produccion, decisiones automatizadas) sin una evaluacion exhaustiva previa.
+- El corpus de entrenamiento es pequeno (21.578 articulos), lo que limita la diversidad linguistica y la generalizacion.
+- La arquitectura ligera restringe la capacidad de aprender relaciones semanticas complejas.
+- La ventana de contexto de 256 tokens impide el razonamiento sobre documentos largos.
+- Esta especializado en noticias financieras y de negocio; su rendimiento fuera de ese dominio sera pobre.
+- Puede generar errores gramaticales, repeticiones, afirmaciones incoherentes e informacion financiera fabricada.
+- No esta ajustado con instrucciones ni disenado como asistente conversacional; no debe usarse en atencion al cliente ni en tareas de dialogo.
+- Riesgo elevado de alucinacion: el contenido generado no debe tratarse como informacion financiera verificada ni como noticia real.
+- La licencia figura como "unknown", lo que impide confirmar si se permite el uso comercial; conviene contactar con el autor antes de cualquier despliegue productivo.
+- No se han publicado sesgos medidos ni evaluaciones de seguridad; al entrenarse solo con noticias de Reuters, puede heredar sesgos del medio y del periodo cubierto por el corpus.
+- El modelo no incluye etiquetas think ni ningun modo de razonamiento explicito.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/janodis/GPT_2
-- GPT-2 original (OpenAI): https://huggingface.co/openai-community/gpt2
-- DistilGPT-2: https://huggingface.co/distilbert/distilgpt2
-- Documentacion de transformers: https://huggingface.co/docs/transformers
-- Documentacion de safetensors: https://huggingface.co/docs/safetensors
+- Modelo en Hugging Face: https://huggingface.co/janodis/GPT_2
+- Dataset Reuters Articles: https://huggingface.co/datasets/ingeniumacademy/reuters_articles
+- Tokenizer especifico: https://huggingface.co/ingeniumacademy/gpt2-reuters-tokenizer

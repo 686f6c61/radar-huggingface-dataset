@@ -38,7 +38,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 118,
+  "downloads_30d": 126,
   "trending_score": 0,
   "parameters": 2516944896,
   "parameters_human": "2.52B",
@@ -58,31 +58,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "发现 - 知乎",
-      "url": "https://www.zhihu.com/explore",
-      "snippet": "知乎，中文互联网高质量的问答社区和创作者聚集的原创内容平台，于 2011 年 1 月正式上线，以「让人们更好的分享知识、经验和见 …"
-    },
-    {
-      "title": "知乎 - 有问题，就会有答案",
-      "url": "https://www.zhihu.com/",
-      "snippet": "知乎，中文互联网高质量的问答社区和创作者聚集的原创内容平台，于 2011 年 1 月正式上线，以「让人们更好的分享知识、经验和见 …"
-    },
-    {
-      "title": "Ilovepdfと言うサイトを発見しました。 - https://www... - Yahoo!知恵袋",
-      "url": "https://detail.chiebukuro.yahoo.co.jp/qa/question_detail/q11181864276",
-      "snippet": "Nov 17, 2017 · Ilovepdfと言うサイトを発見しました。 https://www.ilovepdf.com/jaPDFを分割したり、ワードやエクセルになおした …"
-    },
-    {
-      "title": "pdfの編集ソフトに「ilovepdf」というのがあり、使いや... - Yahoo!知 …",
-      "url": "https://detail.chiebukuro.yahoo.co.jp/qa/question_detail/q11293744581",
-      "snippet": "Feb 20, 2024 · pdfの編集ソフトに「ilovepdf」というのがあり、使いやすそうですが、使用途中ウイルスバスターから危険の警告が …"
-    },
-    {
-      "title": "オンラインでPDFの結合や圧縮・編集ができる「iLovePDF」",
-      "url": "https://webcli.jp/topics/ilovepdf/",
-      "snippet": "May 22, 2022 · ビジネスシーンでは公式文書として「PDF」がよく使われますが、加工するのは手間がかかります。そこで今回 …"
-    }
-  ]
+  "sources": []
 }

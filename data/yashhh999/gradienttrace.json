@@ -5,7 +5,7 @@
   "author": "Yashhh999",
   "url": "https://huggingface.co/Yashhh999/gradientTrace",
   "created_at": "2026-10-29T16:11:47.000Z",
-  "updated_at": "2026-12-03T20:17:14.000Z",
+  "updated_at": "2026-12-04T20:37:41.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-classification",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 179,
+  "downloads_30d": 420,
   "trending_score": 0,
   "parameters": 434013185,
   "parameters_human": "434.0M",

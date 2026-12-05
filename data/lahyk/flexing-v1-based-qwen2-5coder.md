@@ -2,94 +2,102 @@
 
 ## Resumen
 
-flexing-v1 es un ajuste fino (fine-tuning) del modelo Qwen2.5-Coder-1.5B-Instruct, desarrollado por el usuario lahyk y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo especializado en desarrollo frontend y generación de código para aplicaciones web modernas, con un enfoque declarado en React (18/19), Next.js con App Router, Vue 3, Svelte, TypeScript, Tailwind CSS (v3/v4) y herramientas asociadas como Zustand, TanStack Query, Redux Toolkit, Framer Motion, GSAP, Radix UI y shadcn/ui.
+flexing-v1 es un ajuste fino (fine-tuning) supervisado del modelo Qwen2.5-Coder-1.5B-Instruct, desarrollado por el usuario lahyk y publicado en Hugging Face bajo licencia Apache 2.0. Su propósito es especializar un modelo compacto de generación de código en el ámbito del desarrollo frontend moderno: frameworks como React, Next.js, Vue 3 y Svelte, lenguajes como TypeScript y JavaScript ESNext, y sistemas de estilización como Tailwind CSS, CSS Modules y CSS Grid. El modelo conserva la arquitectura transformer decoder-only del Qwen2.5 original, con 1.543.714.304 parámetros totales (aproximadamente 1,5 mil millones).
 
-El modelo parte de la arquitectura transformer de Qwen2.5-Coder-1.5B-Instruct, un modelo de 1.500 millones de parámetros con capacidades de generación de texto e instrucciones. Sobre esa base, el autor ha realizado un ajuste orientado a un dominio vertical muy concreto: la generación de componentes de interfaz accesibles (WAI-ARIA), la depuración de errores típicos de frontend (hydration mismatch, bucles infinitos en useEffect, stale closures) y la optimización de rendimiento mediante técnicas como debounce, memoización y virtualización.
+La relevancia de este modelo radica en su tamaño reducido, que permite desplegarlo en hardware de consumo, combinado con una especialización vertical en un nicho concreto del desarrollo web. Frente a modelos generalistas, flexing-v1 está entrenado para generar componentes de interfaz accesibles (WAI-ARIA), detectar y corregir errores típicos de frontend (hydration mismatch, bucles infinitos en useEffect, stale closures) y aplicar técnicas de optimización de rendimiento como debounce, memoización o virtualización de listas.
 
-La relevancia de este modelo radica en su especialización: frente a modelos generalistas, flexing-v1 promete un conocimiento más profundo del ecosistema frontend contemporáneo, lo que puede reducir la necesidad de prompting extenso y mejorar la precisión en tareas de generación de componentes y corrección de bugs. No obstante, se trata de una publicación con cero descargas y cero likes en el momento de la consulta, sin benchmarks publicados ni documentación técnica detallada más allá de la model card, lo que limita la evaluación objetiva de su rendimiento real.
+El modelo se distribuye en formato safetensors con un repositorio de 24,7 GB, lo que sugiere la presencia de múltiples artefactos además de los pesos principales. Declara soporte para inglés y ruso, y su pipeline es text-generation con modalidad conversacional. Su adopción es aún incipiente (136 descargas en el momento de la consulta), lo que lo sitúa como un proyecto experimental más que como una solución consolidada de producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-Coder-1.5B-Instruct) |
-| Parametros totales | 1.500 millones (1.5B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el modelo base soporta cuantizaciones estándar como GGUF, AWQ, GPTQ, aunque no se documentan en la ficha) |
-| Idiomas soportados | inglés (en), ruso (ru) |
+| Arquitectura | Transformer decoder-only (Qwen2), ajuste fino SFT sobre Qwen2.5-Coder-1.5B-Instruct |
+| Parámetros totales | 1.543.714.304 (1,5 B) |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen2.5-Coder-1.5B-Instruct; no especificada en la model card) |
+| Tipos de cuantización | No disponible (el repositorio contiene safetensors; no se documentan variantes GGUF, AWQ ni GPTQ) |
+| Idiomas soportados | Inglés (en), ruso (ru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (presumiblemente safetensors, aunque no se especifica) |
+| Formato de pesos | safetensors |
+| Tamaño del repositorio | 24,7 GB |
+| Pipeline | text-generation (conversacional) |
+| Modelo base | Qwen/Qwen2.5-Coder-1.5B-Instruct |
+| Método de entrenamiento | SFT con TRL |
+| Fecha de creación | 2026-11-20 |
+| Fecha de actualización | 2026-11-22 |
 
 ## Arquitectura y entrenamiento
 
-flexing-v1 se construye sobre Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parámetros desarrollado por el equipo Qwen de Alibaba. El modelo base emplea atención causal estándar y fue entrenado originalmente con un corpus masivo de código y texto, seguido de un ajuste por instrucciones. Sobre esta base, el autor de flexing-v1 ha aplicado un proceso de fine-tuning adicional cuyo dataset, número de tokens, composición y metodología (RLHF, DPO, SFT) no se detallan en la model card.
+flexing-v1 parte de la arquitectura Qwen2, un transformer decoder-only denso con atención causal estándar, y aplica un ajuste fino supervisado (SFT) mediante la librería TRL sobre el checkpoint instruct de Qwen2.5-Coder-1.5B. No se documenta en la model card el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO adicionales; únicamente se indica el uso de SFT. Tampoco se detallan innovaciones arquitectónicas propias, como decodificación especulativa o atención lineal, por lo que se asume que el modelo conserva las características del Qwen2.5 base.
 
-La model card describe la especialización del modelo en el ecosistema frontend, pero no proporciona información sobre la innovación técnica del ajuste, los datos de entrenamiento utilizados ni si se emplearon técnicas como decodificación especulativa o atención lineal. Toda la información disponible se limita a la declaración de intenciones y al stack tecnológico cubierto, sin detalles sobre hiperparámetros, duración del entrenamiento o evaluación cuantitativa.
+La especialización declarada se centra en un stack frontend concreto: React 18/19, Next.js con App Router, Vue 3, Svelte, TypeScript con tipado estricto, JavaScript ESNext, HTML5 semántico y CSS3, junto con Tailwind CSS v3/v4, CSS Modules, CSS Grid, Flexbox y Container Queries. También cubre gestión de estado con Zustand, TanStack Query y Redux Toolkit, y librerías de animación e interfaz como Framer Motion, GSAP, Radix UI y shadcn/ui. El entrenamiento busca que el modelo genere componentes accesibles bajo WAI-ARIA, detecte errores habituales de hidratación y renderizado, y proponga optimizaciones de rendimiento.
 
 ## Capacidades
 
-- Generación de código frontend para React (18/19), Next.js (App Router), Vue 3 y Svelte.
-- Generación de TypeScript con tipado estricto, JavaScript (ESNext), HTML5 semántico y CSS3.
-- Estilización con Tailwind CSS (v3/v4), CSS Modules, CSS Grid, Flexbox y Container Queries.
-- Gestión de estado con Zustand, TanStack Query y Redux Toolkit.
-- Animaciones y componentes UI con Framer Motion, GSAP, Radix UI y shadcn/ui.
-- Generación de componentes de interfaz accesibles (WAI-ARIA) y adaptativos (responsive).
-- Detección y corrección de bugs típicos de frontend: hydration mismatch, bucles infinitos en useEffect y stale closures.
-- Optimización de rendimiento mediante debounce, memoización y virtualización.
-- Soporte de tool calling / function calling: no documentado explícitamente en la model card (el modelo base Qwen2.5-Coder-Instruct lo soporta, pero no se confirma para este fine-tuning).
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Capacidades multilingües: inglés y ruso declarados; el resto de idiomas no está garantizado.
-- Modo thinking, visión o audio: no disponible.
+- Generación de código frontend en React, Next.js, Vue 3 y Svelte, con énfasis en componentes funcionales y composición moderna.
+- Escritura de TypeScript con tipado estricto y JavaScript ESNext.
+- Generación de estilos con Tailwind CSS (v3 y v4), CSS Modules, CSS Grid, Flexbox y Container Queries.
+- Creación de componentes de interfaz accesibles siguiendo las pautas WAI-ARIA.
+- Diagnóstico y corrección de errores típicos de frontend: hydration mismatch, bucles de renderizado infinitos en useEffect y stale closures.
+- Optimización de rendimiento mediante debounce, memoización y virtualización de listas.
+- Integración de librerías de gestión de estado (Zustand, TanStack Query, Redux Toolkit) y de animación/UI (Framer Motion, GSAP, Radix UI, shadcn/ui).
+- Generación de texto conversacional multi-turno en inglés y ruso.
+- Soporte de tool calling y function calling: no documentado en la model card.
+- Capacidades de agentes y razonamiento multi-paso: no documentadas.
+- Capacidades de visión, audio o modo thinking: no disponibles.
 
 ## Casos de uso
 
-- Generación de componentes React con TypeScript: el modelo puede producir componentes funcionales tipados, con props interfaces y hooks personalizados, aprovechando su especialización en React 18/19 y TypeScript estricto. Es adecuado para acelerar el scaffolding de bibliotecas de componentes internas.
-- Creación de páginas con Next.js App Router: permite generar layouts, rutas anidadas, server components y client components con la sintaxis del App Router, reduciendo el tiempo de configuración inicial de proyectos Next.js.
-- Estilización con Tailwind CSS: el modelo puede generar clases utilitarias de Tailwind v3/v4, CSS Modules o estilos con Grid y Flexbox, lo que facilita la creación de interfaces responsive sin escribir CSS manual.
-- Depuración de errores de hidratación: dado su enfoque declarado en hydration mismatch y stale closures, puede emplearse como asistente para diagnosticar y corregir errores comunes en aplicaciones React con SSR/SSG.
-- Migración de componentes Vue 3 o Svelte: el modelo puede traducir componentes entre frameworks o generar equivalentes en Vue 3 y Svelte, útil en proyectos de migración tecnológica.
-- Integración de estado con Zustand y TanStack Query: puede generar stores, selectores y hooks de consulta con patrones recomendados, agilizando la implementación de la capa de estado en aplicaciones medianas.
-- Optimización de rendimiento en listas largas: el modelo puede sugerir e implementar virtualización, memoización y debounce en componentes con alto coste de renderizado.
-- Asistencia en animaciones con Framer Motion y GSAP: puede generar transiciones, animaciones de entrada/salida y efectos interactivos con estas librerías.
+- Generación de componentes React con TypeScript: el modelo puede producir componentes funcionales tipados, con props bien definidas y estilos en Tailwind, adecuado para equipos que trabajan con React 18/19 y Next.js App Router.
+- Corrección de errores de hidratación en Next.js: dado un fragmento de código que provoca hydration mismatch, el modelo puede identificar la causa (por ejemplo, uso de Date o window en render) y proponer una solución basada en useEffect o renderizado condicional.
+- Auditoría de accesibilidad en interfaces: el modelo puede revisar componentes y sugerir atributos WAI-ARIA, roles y gestión de foco, útil para cumplir requisitos de accesibilidad en productos web.
+- Migración de estilos a Tailwind CSS: permite traducir CSS tradicional o CSS Modules a clases de Tailwind v3/v4, acelerando la adopción de utilidades en proyectos existentes.
+- Optimización de rendimiento en listas largas: el modelo puede proponer virtualización, memoización con React.memo y useMemo, y debounce en manejadores de eventos para reducir re-renders innecesarios.
+- Asistente de código en el editor para desarrollo frontend: al ser un modelo de 1,5 B, puede ejecutarse en local o en entornos con recursos limitados, ofreciendo autocompletado y generación de snippets especializados en el stack declarado.
+- Generación de componentes Vue 3 y Svelte: equipos que trabajan con estos frameworks pueden obtener componentes con Composition API o reactividad de Svelte, respectivamente, sin cambiar de modelo.
+- Documentación técnica bilingüe: al soportar inglés y ruso, puede generar comentarios y documentación de componentes en ambos idiomas para equipos distribuidos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 1.5B parámetros, en FP16 requiere aproximadamente 3 GB de VRAM; en cuantización de 8 bits, unos 1.5-2 GB; en 4 bits, alrededor de 1 GB. Estas cifras son estimaciones basadas en el tamaño del modelo base, no en datos publicados para este fine-tuning.
-- GPU recomendadas: el modelo cabe holgadamente en GPUs de consumo como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070, RTX 4080 y RTX 4090. Para despliegue en servidor, una A100 o H100 no son necesarias por tamaño, pero pueden emplearse para mayor throughput.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU con al menos 4 GB de VRAM en cuantización o 6 GB en FP16.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM, Text Generation Inference (TGI), transformers con PyTorch. Al ser un modelo pequeño, es apto para inferencia en CPU con llama.cpp u Ollama.
-- Latencia y throughput estimados: no disponibles. Al ser un modelo de 1.5B, se espera una latencia baja en GPU de consumo, pero no hay mediciones publicadas para este fine-tuning.
+- VRAM estimada para inferencia en FP16: aproximadamente 3,1 GB solo para pesos (1,5 B × 2 bytes), más overhead de activaciones y caché KV; en la práctica, entre 4 y 6 GB para contextos moderados.
+- VRAM estimada en cuantización de 8 bits: alrededor de 1,6 GB para pesos, con un total práctico de 2,5 a 4 GB.
+- VRAM estimada en cuantización de 4 bits: alrededor de 0,8 GB para pesos, con un total práctico de 1,5 a 3 GB (requiere convertir los safetensors a GGUF o GPTQ, ya que el repositorio no incluye estas variantes).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090; en entornos de servidor, A10G, L4, A100 o H100 para mayor throughput.
+- Cabe en GPU de consumo: sí, en tarjetas con 6 GB o más en FP16 y en tarjetas con 4 GB o más usando cuantización de 4 bits.
+- Opciones de despliegue: vLLM, TGI, llama.cpp (previa conversión a GGUF), Ollama (previa conversión), Transformers con PyTorch.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| flexing-v1 | 1.5B | no disponible | Frontend (React, Vue, Tailwind) | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen2.5-Coder-1.5B-Instruct | 1.5B | 32.768 tokens (modelo base) | Código general | Apache 2.0 | Hugging Face (ampliamente usado) |
-| DeepSeek-Coder-1.3B-Instruct | 1.3B | 16.384 tokens (modelo base) | Código general | DeepSeek License | Hugging Face |
-| StarCoder2-3B | 3B | 16.384 tokens | Código general | BigCode OpenRAIL-M | Hugging Face |
+| flexing-v1 (lahyk) | 1,5 B | No disponible | Frontend (React, Vue, Tailwind) | Apache 2.0 | Hugging Face, 136 descargas |
+| Qwen2.5-Coder-1.5B-Instruct | 1,5 B | No disponible en la información | Código general | Apache 2.0 | Hugging Face, ampliamente adoptado |
+| Qwen2.5-Coder-7B-Instruct | 7 B | No disponible en la información | Código general | Apache 2.0 | Hugging Face, ampliamente adoptado |
+| DeepSeek-Coder-1.3B-Instruct | 1,3 B | No disponible en la información | Código general | Licencia específica de DeepSeek | Hugging Face |
 
-La comparativa se basa en el modelo base y alternativas de tamaño similar; no hay datos de rendimiento publicados para flexing-v1 que permitan una comparación cuantitativa. La ventaja diferencial de flexing-v1 es su especialización declarada en frontend, mientras que los competidores son generalistas en código.
+La comparación directa con el modelo base es la más relevante: flexing-v1 hereda las capacidades generales de Qwen2.5-Coder-1.5B-Instruct y añade una especialización en frontend, pero no publica métricas que cuantifiquen la mejora. Frente a alternativas de mayor tamaño como Qwen2.5-Coder-7B, flexing-v1 ofrece menor huella de hardware a costa de capacidad de razonamiento y contexto.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados. Al ser un fine-tuning sobre Qwen2.5-Coder, puede heredar sesgos del corpus de entrenamiento original, especialmente en cuanto a patrones de código y convenciones de estilo.
-- Riesgo de alucinación: presente, como en cualquier modelo de lenguaje. La especialización en frontend no elimina la posibilidad de generar APIs inexistentes, props incorrectas o versiones de librerías no válidas.
-- Limitaciones de contexto o idioma: solo se declaran inglés y ruso; el rendimiento en castellano no está garantizado. La longitud de contexto no se especifica en la model card, lo que impide planificar su uso en repositorios grandes.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución, siempre que se mantenga el aviso de licencia y se atribuya al autor original. No obstante, al derivar de Qwen2.5-Coder, conviene verificar las condiciones del modelo base.
-- Caveats para producción: el modelo tiene cero descargas y cero likes, sin benchmarks ni evaluación independiente. No se recomienda su uso en producción sin una evaluación previa en el dominio concreto. La ausencia de documentación sobre el dataset de fine-tuning impide conocer posibles sesgos o sobreajustes.
-- Riesgo de sobreajuste al stack declarado: al estar especializado en un conjunto concreto de frameworks y librerías, puede rendir peor en otros stacks frontend no listados (por ejemplo, Angular, SolidJS o Ember).
-- Fecha de creación futura: la model card indica una fecha de creación de 2026-11-20, lo que puede indicar un error de metadatos o una publicación programada; conviene verificar la integridad del repositorio.
+- No se han publicado resultados de benchmarks, por lo que no es posible verificar cuantitativamente la mejora frente al modelo base ni frente a alternativas.
+- El modelo declara soporte solo para inglés y ruso; el rendimiento en castellano no está garantizado y probablemente sea inferior.
+- Al ser un ajuste fino de un modelo de 1,5 B, su capacidad de razonamiento complejo y de generación de código en dominios ajenos al frontend es limitada en comparación con modelos de 7 B o superiores.
+- Riesgo de alucinación en APIs, nombres de props o configuraciones de frameworks que hayan cambiado de versión; conviene validar el código generado con pruebas automatizadas.
+- La model card no documenta sesgos conocidos, pero al derivar de Qwen2.5-Coder hereda los sesgos presentes en los datos de entrenamiento del modelo base.
+- No se documentan limitaciones específicas de contexto; se desconoce la ventana máxima efectiva tras el ajuste fino.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-Coder-1.5B-Instruct también es Apache 2.0, por lo que no hay restricciones adicionales conocidas.
+- El repositorio de 24,7 GB para un modelo de 1,5 B sugiere la presencia de múltiples checkpoints o artefactos; conviene revisar qué archivos son necesarios antes de descargar.
+- Proyecto con muy baja adopción (136 descargas, 0 likes) y sin documentación de evaluación; no recomendable como dependencia crítica en producción sin validación previa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/lahyk/flexing-v1-based-qwen2.5coder
+- Modelo en Hugging Face: https://huggingface.co/lahyk/flexing-v1-based-qwen2.5coder
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
-- Repositorio de Qwen2.5-Coder: https://github.com/QwenLM/Qwen2.5-Coder
-- Paper de Qwen2.5-Coder: no disponible en la información proporcionada
-- Blog o demo del autor: no disponible en la información proporcionada
+- Librería TRL: https://huggingface.co/docs/trl
+- Documentación de Qwen2.5: https://qwenlm.github.io/blog/qwen2.5-coder/

@@ -2,70 +2,81 @@
 
 ## Resumen
 
-Tiny-swara es un modelo publicado en Hugging Face por el usuario Xeven7 bajo licencia Apache 2.0. La informacion disponible es extremadamente limitada: la model card unicamente contiene la declaracion de licencia, sin descripcion, sin datos de arquitectura, sin especificaciones de entrenamiento ni resultados de evaluacion. El unico tag tecnico relevante es `onnx`, lo que indica que el repositorio esta orientado a la exportacion en formato ONNX para inferencia optimizada.
+tiny-swara es un modelo de síntesis de voz (text-to-speech) para bengalí, desarrollado por el usuario Xeven7 y publicado en Hugging Face bajo licencia Apache-2.0. Su rasgo distintivo es el tamaño extremo: 4.537.483 parámetros y un fichero ONNX cuantizado a INT8 de 8,24 MiB que integra toda la cadena de generación (codificador de fonemas, predictor de duración, bloques de prosodia y generador de forma de onda). Está pensado para inferencia en CPU y en dispositivos sin GPU.
 
-El tamano del repositorio es de 0.0 GB y el modelo no registra descargas ni likes en el momento de la consulta, lo que sugiere una publicacion reciente o un artefacto de pruebas. El nombre "tiny" apunta a un modelo de parametros reducidos, pero no hay confirmacion documental de esta suposicion.
+El modelo ofrece dos voces en bengalí, una femenina (BF) y otra masculina (BM), y acepta texto bengalí fonemizado con espeak-ng en la variante `bn`, además de gestionar texto con mezcla de inglés mediante un léxico de mapeo inglés-bengalí. La salida es audio mono a 24 kHz. Según la model card, con solo 2 hilos de CPU renderiza 4,75 segundos de habla en 103 ms, lo que equivale a unas 45,9 veces la velocidad de tiempo real.
 
-No es posible determinar que problema resuelve, su arquitectura ni su contexto a partir de la informacion proporcionada. Esta ficha se limita a documentar los datos verificables y marca explicitamente como "no disponible" todo aquello que la model card no especifica.
+La relevancia actual del modelo reside en su perfil de despliegue: cabe en un fichero de menos de 10 MiB, no requiere nube ni acelerador y está orientado a aplicaciones en el propio dispositivo. Se apoya en la arquitectura tiny-voca, de la que sustituye el vocoder neuronal por un generador de forma de onda de tipo source-filter.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (segun tag del repositorio); safetensors no confirmado |
+| Arquitectura | Basada en tiny-voca, con generador de forma de onda source-filter en lugar de vocoder neuronal |
+| Parámetros totales | 4.537.483 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de texto) |
+| Tipos de cuantización | INT8 (recomendada) y FP32 (referencia) |
+| Idiomas soportados | Bengalí (bn) e inglés (en, para texto code-mixed mediante léxico) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (opset 17); fichero INT8 de 8,24 MiB y fichero FP32 de 20,4 MiB |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no incluye informacion sobre la arquitectura (transformer, MoE, SSM o hibrida), el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+El modelo sigue la arquitectura tiny-voca, que agrupa en una sola red el codificador de fonemas, el predictor de duración, los bloques de prosodia y la generación de audio. La innovación principal frente a la base es la sustitución del vocoder neuronal por un generador de forma de onda de tipo source-filter, lo que reduce drásticamente el número de parámetros y el coste computacional. La entrada de texto se convierte a fonemas con espeak-ng en la variante `bn`; para texto con palabras en inglés se emplea un léxico de mapeo inglés-bengalí incluido en el repositorio.
 
-El unico indicio tecnico es el tag `onnx`, que sugiere que el modelo se distribuye o se ha exportado para ejecucion mediante ONNX Runtime. No se especifica la version de opset, el grafo exportado ni si existe una version en pesos nativos (PyTorch o safetensors) en el mismo repositorio.
+El modelo se ha entrenado con el dataset ai4bharat/Rasa, según declara el autor en la model card. No se especifican en la información disponible el número de tokens de audio, la composición exacta del dataset ni si se aplicaron etapas de ajuste fino con RLHF o DPO. Tampoco se detalla la estrategia de cuantización más allá de que existe una versión INT8 recomendada y una FP32 de referencia, ni se documentan técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad especifica en la model card.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
-- El tag `onnx` indica compatibilidad potencial con pipelines de inferencia basados en ONNX Runtime, pero no se detalla que tareas cubre el modelo.
+- Síntesis de voz en bengalí a partir de texto, con salida mono a 24 kHz.
+- Dos voces seleccionables: femenina (BF) y masculina (BM).
+- Fonemización de texto bengalí mediante espeak-ng (`bn`).
+- Manejo de texto code-mixed bengalí-inglés gracias al léxico inglés-bengalí incluido.
+- Inferencia en CPU con ONNX Runtime, sin necesidad de GPU.
+- Modelo cuantizado a INT8 de 8,24 MiB, apto para dispositivos con recursos limitados.
+- API de Python y CLI a través de `inference.py`.
+- No dispone de tool calling, capacidades de agente, visión, audio de entrada ni modo de razonamiento; es un modelo estrictamente TTS.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin conocer la tarea para la que el modelo fue entrenado, su tamano y su contexto. Cualquier escenario que se describiera seria especulativo y contravendria la regla de no inventar datos. Los casos de uso quedan, por tanto, como no disponibles hasta que el autor publique una model card con informacion funcional.
+- Lectura de notificaciones y mensajes en bengalí en aplicaciones móviles: el modelo cabe en 8,24 MiB y se ejecuta en CPU, por lo que puede embeberse en apps Android o iOS para leer en voz alta notificaciones sin conexión.
+- Asistentes de voz en el propio dispositivo: con 45,9 veces la velocidad de tiempo real en 2 hilos, permite respuestas habladas casi instantáneas en asistentes locales sin enviar texto a la nube.
+- Accesibilidad para personas con discapacidad visual: conversión de texto de pantalla a voz en bengalí con latencia de milisegundos, adecuada para lectura continua de documentos o interfaces.
+- Sistemas de navegación y avisos por voz en vehículos o dispositivos IoT: el bajo consumo de CPU y la ausencia de GPU encajan en hardware empotrado que debe anunciar indicaciones en bengalí.
+- Audiolibros y contenido educativo de bajo coste: generación por lotes de narraciones en bengalí con dos voces para alternar narrador y personajes, sin infraestructura de GPU.
+- Pruebas y prototipado de productos de voz para el mercado bengalí: al ser Apache-2.0 y ocupar menos de 10 MiB, permite iterar rápidamente en pipelines de CI sin coste de inferencia en nube.
+- Traducción y doblaje de contenido code-mixed: el léxico inglés-bengalí permite leer frases que mezclan ambos idiomas, útil en formación técnica o atención al cliente donde el inglés aparece en terminología.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente aporta una métrica de velocidad: 4,75 segundos de habla renderizados en 103 ms con 2 hilos de CPU, es decir, 45,9 veces más rápido que el tiempo real.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible (depende del numero de parametros y del grafo ONNX, ambos desconocidos).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamano del modelo.
-- Opciones de despliegue: ONNX Runtime es la unica via sugerida por los tags; vLLM, llama.cpp, Ollama o TGI no estan confirmados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no requiere GPU; el modelo INT8 ocupa 8,24 MiB en memoria y el FP32 20,4 MiB.
+- GPU recomendadas: no aplica; el modelo está diseñado para CPU.
+- Cabe en cualquier CPU consumer o empotrada; el autor reporta buen rendimiento con solo 2 hilos.
+- Opciones de despliegue: ONNX Runtime, con el script `inference.py` incluido (API de Python y CLI). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: 103 ms para 4,75 s de audio con 2 hilos de CPU (45,9× tiempo real), según la model card.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin datos de parametros, contexto, licencia efectiva en la practica ni rendimiento, no es posible establecer una comparacion rigurosa con alternativas de la misma categoria. El nombre "tiny" sugiere la familia de modelos pequenos (por ejemplo, variantes TinyLlama o modelos sub-1B), pero no hay evidencia documental que permita afirmarlo.
+No disponible. La información proporcionada no incluye datos de benchmarks ni comparaciones con otros modelos TTS de bengalí o de tamaño similar, por lo que no es posible establecer una comparativa rigurosa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card funcional: no se puede verificar que el modelo haga lo que su nombre sugiere.
-- Riesgo elevado de comportamiento impredecible en produccion al desconocerse el entrenamiento y la alineacion.
-- Sesgos y riesgo de alucinacion: no evaluables sin documentacion ni evaluaciones publicadas.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ha declarado procedencia de los datos de entrenamiento, lo que puede implicar riesgos de compliance no resueltos.
-- Repositorio de 0.0 GB y sin descargas: posible artefacto incompleto o en fase de prueba; conviene verificar la integridad de los ficheros antes de cualquier integracion.
-- Idiomas soportados desconocidos: no se puede garantizar calidad en castellano ni en ningun otro idioma.
+- Cobertura lingüística limitada: solo bengalí e inglés code-mixed; no soporta otros idiomas.
+- Dependencia de espeak-ng para la fonemización, lo que puede introducir errores en palabras fuera del léxico o en nombres propios.
+- Al ser un modelo de 4,5 millones de parámetros, la naturalidad y expresividad de la prosodia será inferior a la de modelos TTS de mayor tamaño; no se han publicado evaluaciones subjetivas (MOS) en la información disponible.
+- Riesgo de pronunciación incorrecta en texto code-mixed si las palabras inglesas no están en `lexicon.json`.
+- No se documentan sesgos específicos del dataset ai4bharat/Rasa en la información proporcionada.
+- Licencia Apache-2.0: permite uso comercial y modificación, pero conviene conservar los avisos de licencia y verificar las condiciones del dataset de entrenamiento si se redistribuye.
+- Para producción, validar la calidad de audio en el dominio concreto de uso, ya que no hay benchmarks publicados que respalden el rendimiento en todos los escenarios.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xeven7/tiny-swara
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/Xeven7/tiny-swara
+- Arquitectura base tiny-voca: https://huggingface.co/n4ze3m/tiny-voca
+- Dataset de entrenamiento: https://huggingface.co/datasets/ai4bharat/Rasa
+- Muestras de audio: https://huggingface.co/Xeven7/tiny-swara/resolve/main/samples/bm-4.mp3

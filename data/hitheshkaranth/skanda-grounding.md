@@ -2,118 +2,113 @@
 
 ## Resumen
 
-Skanda es un modelo de segmentación y *grounding* médico desarrollado por el usuario hitheshkaranth, orientado a imagen radiológica (radiografía de tórax, TC y RM). Combina un backbone de visión-lenguaje Qwen3-VL-30B-A3B-Instruct con el segmentador SAM 2.1 a través del framework Sa2VA, de modo que no solo detecta y nombra hallazgos, sino que además genera máscaras y cajas delimitadoras sobre la lesión descrita. El modelo se distribuye como un *fine-tune* del checkpoint ByteDance/Sa2VA-Qwen3-VL-4B sobre el backbone mayor de Qwen.
+Skanda-0 es un modelo multimodal de imagen médica desarrollado por el usuario independiente hitheshkaranth (marca Skanda), diseñado para leer radiografías de tórax, tomografías computarizadas (CT) y resonancias magnéticas (MRI), redactar hallazgos radiológicos y, además, delimitar con cajas (bounding boxes) los hallazgos que reporta. Combina un backbone de lenguaje-visión Qwen3-VL-30B-A3B-Instruct con un módulo de segmentación y grounding basado en SAM 2.1 a través del framework Sa2VA, cuyo modelo de referencia es ByteDance/Sa2VA-Qwen3-VL-4B.
 
-El problema que aborda es doble: por un lado, la mayoría de los modelos de visión-lenguaje médicos (por ejemplo MedGemma 27B) tienden a marcar casi cualquier estudio como anormal y rara vez localizan espacialmente el hallazgo; por otro, los segmentadores puros no aportan etiqueta semántica. Skanda intenta cubrir ambos frentes con una única salida imagen-texto que incluye tipo de hallazgo, caja y máscara.
+El modelo aborda un problema concreto en el ámbito del reporting radiológico asistido: los modelos de visión-lenguaje médicos suelen generar informes textuales razonables pero no localizan espacialmente lo que describen. Skanda-0 añade esa capacidad de localización, con mejoras notables frente a MedGemma 27B en precisión y recall de cajas, especialmente en CT y MRI.
 
-Es relevante ahora porque los modelos de *grounding* médico con localización explícita empiezan a ser viables sobre backbones abiertos de tipo MoE, y porque el autor publica resultados comparativos en conjuntos de test retenidos frente a MedGemma 27B y MAIRA-2. La licencia, sin embargo, es privada (`skanda-private`), lo que limita seriamente su uso fuera del ámbito de investigación del autor.
+Es relevante ahora porque demuestra que un fine-tuning sobre un backbone MoE de Qwen3-VL puede superar a modelos médicos especializados de mayor tamaño en tareas de grounding, aunque con limitaciones importantes: la licencia es CC BY-NC 4.0 (solo uso no comercial), está pensado exclusivamente para investigación y no ha sido aprobado por ningún regulador como dispositivo médico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida visión-lenguaje + segmentación: backbone Qwen3-VL-30B-A3B (MoE) con cabecera SAM 2.1 vía Sa2VA |
-| Parametros totales | no disponible (el repo ocupa 63,1 GB; el backbone declarado es de 30B) |
-| Parametros activos | no disponible con precision (el backbone Qwen3-VL-30B-A3B es MoE con 3B activos) |
+| Arquitectura | Multimodal vision-lenguaje con backbone Qwen3-VL-30B-A3B (MoE) y módulo de segmentación SAM 2.1 vía Sa2VA |
+| Parametros totales | 30B (backbone Qwen3-VL-30B-A3B) |
+| Parametros activos | 3B (backbone MoE A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el autor menciona una sección de memoria y cuantización en la model card, sin cifras en la información disponible) |
-| Idiomas soportados | en |
-| Licencia | other / skanda-private (uso restringido, no comercial abierto) |
-| Formato de pesos | safetensors |
-| Pipeline | image-text-to-text |
-| Modalidades de entrada | radiografía de tórax, TC, RM |
-| Modelos base | Qwen/Qwen3-VL-30B-A3B-Instruct, ByteDance/Sa2VA-Qwen3-VL-4B |
+| Tipos de cuantizacion | int8 (32,8 GB) e int4 (18,2 GB) publicados como builds separados; pesos originales en safetensors |
+| Idiomas soportados | inglés (en) |
+| Licencia | CC BY-NC 4.0 (no comercial) |
+| Formato de pesos | safetensors; builds int8 e int4 en repositorios separados |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un sistema compuesto. El componente lingüístico-visual es Qwen3-VL-30B-A3B-Instruct, un transformer de tipo mezcla de expertos (MoE) con 30B parámetros totales y aproximadamente 3B activos por token, lo que abarata la inferencia respecto a un denso del mismo tamaño. Sobre esa base, el framework Sa2VA acopla el segmentador SAM 2.1 (referenciado como SAM 2.1 en la model card), que produce máscaras a partir de las representaciones o *prompts* generados por el modelo de lenguaje. El resultado es un modelo imagen-texto que emite simultáneamente la etiqueta del hallazgo y su localización espacial.
+Skanda-0 se construye sobre Qwen3-VL-30B-A3B-Instruct, un modelo de mezcla de expertos (MoE) con 30B parámetros totales y 3B activos por token, orientado a tareas de imagen-texto a texto. Sobre ese backbone se integra la capacidad de segmentación y grounding de SAM 2.1 mediante el framework Sa2VA, tomando como referencia ByteDance/Sa2VA-Qwen3-VL-4B. El resultado es un pipeline image-text-to-text que emite texto descriptivo y cajas delimitadoras asociadas a los hallazgos.
 
-El autor declara que el entrenamiento se hizo exclusivamente con datos con licencia comercial, y publica dos *runs*: el `run2` (octubre de 2026), mejor en radiografía de tórax para casos normales y precisión de cajas, y el `run3` (1 de noviembre de 2026, rama `main`), mejor en TC y RM. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO. La evaluación se realiza sobre casos de test retenidos, con la afirmación de que ningún paciente de test apareció en entrenamiento.
+La model card indica que el entrenamiento utilizó únicamente datos con licencia comercial y que el checkpoint publicado corresponde al "run 3" (1 de noviembre de 2026). No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. La librería declarada en Hugging Face es sam2, lo que confirma la integración del módulo de segmentación.
 
 ## Capacidades
 
-- Generación de texto descriptivo de hallazgos radiológicos a partir de imagen (radiografía de tórax, TC, RM).
-- *Grounding* espacial: emisión de cajas delimitadoras asociadas a cada hallazgo nombrado.
-- Segmentación de instancias mediante SAM 2.1, con máscaras por lesión.
-- Clasificación de normalidad/anormalidad por estudio (capacidad de "limpiar" casos sin lesión).
-- Etiquetado del tipo de hallazgo (qué patología es la delimitada).
-- Procesamiento multimodal imagen-texto en un único pipeline (`image-text-to-text`).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas a inglés (`en`).
-- Capacidades especiales: salida conjunta de texto + cajas + máscaras; no se documentan modos de *thinking*, audio ni vídeo.
+- Lectura e interpretación de radiografías de tórax, CT y MRI.
+- Generación de informes radiológicos en texto con hallazgos descriptivos.
+- Grounding visual: emisión de bounding boxes que localizan los hallazgos reportados.
+- Segmentación de lesiones apoyada en SAM 2.1.
+- Clasificación de estudios como normales o anormales.
+- Identificación del tipo de hallazgo (finding type) en las tres modalidades.
+- Procesamiento de imagen-texto a texto (pipeline image-text-to-text).
+- Soporte multilingüe limitado al inglés.
+- No se documenta soporte de tool calling, function calling ni razonamiento agéntico multi-paso en la información disponible.
 
 ## Casos de uso
 
-- **Triaje de radiología torácica**: el modelo puede procesar una radiografía de tórax y devolver si el estudio es normal o anormal junto con el tipo de hallazgo; en el *run2* acierta el 83% de los normales, lo que permite priorizar en una lista de trabajo los estudios sospechosos y descartar rápidamente los limpias.
-- **Prelectura asistida en TC**: con 340 casos de test y un 91% de normales correctamente descartados y un 72% de tipo de hallazgo correcto, encaja como generador de borradores de informe que el radiólogo revisa y corrige, reduciendo el tiempo de dictado en estudios volumétricos.
-- **Localización de lesiones en RM**: las métricas de precisión y *recall* de caja (70% y 65% en el *run3*) permiten usar el modelo para preanotar regiones de interés en estudios de RM y alimentar herramientas de medición o de seguimiento longitudinal.
-- **Anotación semiautomática de datasets**: las máscaras de SAM 2.1 combinadas con la etiqueta textual permiten generar pares imagen-máscara-etiqueta para entrenar otros modelos, con revisión humana posterior; útil en equipos que construyen corpus radiológicos propios.
-- **Control de calidad de informes**: dado un informe previo y la imagen, el modelo puede comprobar si el hallazgo descrito está espacialmente localizado y etiquetado de forma coherente, señalando discrepancias entre texto y región anatómica.
-- **Investigación en *grounding* médico**: al estar construido sobre Sa2VA + Qwen3-VL, sirve como referencia reproducible para estudiar el acoplamiento entre un VLM MoE y un segmentador, y para comparar estrategias de *prompting* espacial.
-- **Formación y docencia**: las cajas y máscaras superpuestas sobre la imagen facilitan material didáctico interactivo para residentes, siempre con supervisión experta y sin uso clínico.
+- Redacción asistida de informes radiológicos: el modelo genera un borrador de hallazgos a partir de una radiografía, CT o MRI, que el radiólogo revisa y valida, reduciendo el tiempo de dictado inicial.
+- Localización de hallazgos para revisión: las cajas generadas permiten al clínico verificar rápidamente dónde ha detectado el modelo la anomalía, algo que los modelos puramente textuales no ofrecen.
+- Triaje de estudios normales: con un 91% de CT y un 94% de MRI correctamente clasificados como libres de lesión, puede emplearse en investigación para priorizar casos anómalos en grandes volúmenes.
+- Investigación en grounding médico: sirve como base para estudiar la alineación entre texto radiológico y localización espacial, comparando con MedGemma o MAIRA-2.
+- Anotación asistida de datasets: las cajas y descripciones pueden proponerse como preanotaciones para que anotadores humanos las corrijan, acelerando la creación de corpus etiquetados.
+- Evaluación comparativa de modelos médicos: al publicar métricas por modalidad y por tipo de hallazgo, permite reproducir y contrastar resultados frente a otros modelos de la categoría.
+- Docencia y simulación: generación de descripciones y localizaciones sobre casos de archivo para formación de residentes, siempre en entorno de investigación.
 
 ## Benchmarks y rendimiento
 
-Resultados en porcentaje sobre casos de test retenidos, según la model card del autor. Mayor es mejor; en negrita el mejor de cada fila.
+Resultados en porcentaje sobre casos de test reservados (ningún paciente de test visto en entrenamiento). Se compara con MedGemma 27B, MedGemma + MAIRA-2 y el checkpoint de desarrollo run 2 de Skanda.
 
-| Modalidad | Métrica | MedGemma 27B | MedGemma + MAIRA-2 | Skanda run 2 | Skanda run 3 |
+| Modalidad | Métrica | MedGemma 27B | MedGemma + MAIRA-2 | Skanda run 2 | Skanda-0 |
 |---|---|---|---|---|---|
-| Radiografía (111 films) | Anormal detectado | 90 | **91** | 85 | 84 |
-| Radiografía | Normales correctos | 72 | 72 | **83** | 69 |
-| Radiografía | Tipo de hallazgo correcto | 41 | **47** | 37 | 40,5 |
-| Radiografía | Precisión de caja | 6 | – | **28** | 25,5 |
-| Radiografía | *Recall* de caja | 4 | – | **15,5** | 10 |
-| TC (340 casos) | Anormal detectado | **97** | – | 80 | 82 |
-| TC | Normales correctos | 6 | – | 88 | **91** |
-| TC | Tipo de hallazgo correcto | 49 | – | 69 | **72** |
-| TC | Precisión de caja | 1 | – | 20 | **22** |
-| TC | *Recall* de caja | 3 | – | 14 | **16** |
-| RM (240 casos) | Anormal detectado | **99** | – | 89 | 89 |
-| RM | Normales correctos | 2 | – | **97** | 94 |
-| RM | Tipo de hallazgo correcto | 42 | – | 87 | **89** |
-| RM | Precisión de caja | 6 | – | 64 | **70** |
-| RM | *Recall* de caja | 8 | – | 59 | **65** |
+| Rayos X (111 films) | Anormal detectado | 90 | 91 | 85 | 84 |
+| Rayos X | Normales llamados normales | 72 | 72 | 83 | 69 |
+| Rayos X | Tipo de hallazgo correcto | 41 | 47 | 37 | 40,5 |
+| Rayos X | Precisión de caja | 6 | – | 28 | 25,5 |
+| Rayos X | Recall de caja | 4 | – | 15,5 | 10 |
+| CT (340 casos) | Anormal detectado | 97 | – | 80 | 82 |
+| CT | Normales llamados normales | 6 | – | 88 | 91 |
+| CT | Tipo de hallazgo correcto | 49 | – | 69 | 72 |
+| CT | Precisión de caja | 1 | – | 20 | 22 |
+| CT | Recall de caja | 3 | – | 14 | 16 |
+| MRI (240 casos) | Anormal detectado | 99 | – | 89 | 89 |
+| MRI | Normales llamados normales | 2 | – | 97 | 94 |
+| MRI | Tipo de hallazgo correcto | 42 | – | 87 | 89 |
+| MRI | Precisión de caja | 6 | – | 64 | 70 |
+| MRI | Recall de caja | 8 | – | 59 | 65 |
 
-Lectura de los datos: en TC y RM el modelo supera ampliamente a MedGemma 27B en tipo de hallazgo y en descarte de normales (MedGemma marca casi todo como anormal: 6% y 2% de normales correctos). En radiografía de tórax el *run3* mejora el tipo de hallazgo (40,5 frente a 37) pero retrocede en descarte de normales (69 frente a 83) y en *recall* de caja (10 frente a 15,5) respecto al *run2*. No se han publicado resultados de benchmarks estándar tipo MMLU, HumanEval o GSM8K en la información disponible.
+Lectura de los datos: Skanda-0 supera ampliamente a MedGemma en CT y MRI tanto en identificación del tipo de hallazgo como en localización, y multiplica por 4 (rayos X), 22 (CT) y 12 (MRI) la precisión de caja. En rayos X, sin embargo, MedGemma mantiene ventaja en detección de anormalidad y en clasificación de normales, y el run 2 de Skanda supera al run 3 en varias métricas de rayos X.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con cifras exactas en la información proporcionada. Como referencia, un backbone MoE de 30B totales con ~3B activos más la cabecera SAM 2.1 requiere, en precisión de 16 bits, del orden de decenas de GB; el repo completo ocupa 63,1 GB, lo que sugiere pesos en varios formatos o *checkpoints*.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, un despliegue cómodo apunta a A100 80 GB o H100; en consumer, una RTX 4090 (24 GB) solo sería viable con cuantización agresiva y probablemente con *offload* parcial, algo no confirmado en la información disponible.
-- ¿Cabe en consumer GPU?: no disponible; el autor menciona una sección de memoria y cuantización en la model card, pero no se han podido extraer cifras concretas.
-- Opciones de despliegue: la librería declarada es `sam2`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible. El pipeline `image-text-to-text` sugiere uso vía Transformers con el código de Sa2VA.
-- Latencia y throughput: no disponible.
+- Pesos originales en safetensors: el repositorio ocupa 62,6 GB, lo que exige al menos 64 GB de VRAM o descarga en CPU con offloading.
+- Build int8: 32,8 GB, viable en GPUs de 40-48 GB (A100 40GB, A6000, L40S) o en configuraciones multi-GPU.
+- Build int4: 18,2 GB, permite inferencia en GPUs consumer de gama alta como RTX 4090 (24 GB) o RTX 3090.
+- GPU recomendadas: A100 80GB o H100 para pesos completos; A100 40GB, L40S o RTX 4090 para las versiones cuantizadas.
+- Despliegue: la librería declarada es sam2, por lo que la integración con vLLM, llama.cpp, Ollama o TGI no está documentada en la información disponible; conviene verificar compatibilidad antes de producción.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidades | Localización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Skanda (run 3) | 30B totales (MoE, ~3B activos) + SAM 2.1 | no disponible | RX, TC, RM | Cajas + máscaras | skanda-private | Hugging Face, repo 63,1 GB |
-| MedGemma 27B | 27B | no disponible | Imagen médica (RX, TC, RM) | Sin cajas nativas | licencia abierta de Google (no verificada aquí) | Hugging Face |
-| MAIRA-2 | no disponible | no disponible | Radiografía de tórax | Cajas | licencia de Microsoft (no verificada aquí) | Hugging Face |
-| Sa2VA-Qwen3-VL-4B | 4B | no disponible | Imagen general | Cajas + máscaras | según modelo base | Hugging Face |
+| Modelo | Parámetros | Contexto | Grounding (cajas) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Skanda-0 | 30B (3B activos, MoE) | no disponible | Sí (SAM 2.1) | CC BY-NC 4.0 | Hugging Face (repo principal + int8/int4) |
+| MedGemma 27B | 27B | no disponible | No documentado | no disponible en esta ficha | Hugging Face |
+| MedGemma + MAIRA-2 | 27B + MAIRA-2 | no disponible | Solo rayos X | no disponible en esta ficha | Hugging Face |
+| Sa2VA-Qwen3-VL-4B | 4B | no disponible | Sí (Sa2VA) | no disponible en esta ficha | Hugging Face |
 
-Skanda se diferencia por cubrir tres modalidades con localización explícita y por el descarte de normales en TC y RM, donde MedGemma falla de forma sistemática. Frente a MAIRA-2, amplía el alcance más allá de la radiografía de tórax. La contrapartida es la licencia privada y la falta de datos de contexto y de requisitos de memoria publicados.
+Skanda-0 se posiciona como alternativa con grounding nativo en tres modalidades, frente a MedGemma que destaca en detección textual y MAIRA-2 que se limita a rayos X con localización.
 
 ## Limitaciones y advertencias
 
-- **Uso exclusivamente de investigación**: el autor lo declara explícitamente; no es un dispositivo médico ni está aprobado por ningún regulador.
-- **Licencia `skanda-private`**: restringe el uso comercial y la redistribución; hay que contactar con el autor para cualquier uso fuera de investigación.
-- **Sesgos y cobertura**: entrenado solo con datos con licencia comercial, lo que puede infrarepresentar poblaciones, equipos y protocolos de adquisición habituales en entornos públicos.
-- **Riesgo de alucinación**: como todo VLM, puede nombrar hallazgos inexistentes o asignar cajas a regiones sin lesión; las métricas de precisión de caja en radiografía (25,5%) son bajas y obligan a revisión humana.
-- **Falsos negativos**: en TC y RM detecta menos casos anormales que MedGemma (82% y 89% frente a 97% y 99%), de modo que no debe usarse como filtro único para descartar patología.
-- **Idioma**: solo inglés; no hay soporte documentado de castellano.
-- **Contexto**: no se publica la longitud de contexto, lo que impide planificar casos con series volumétricas largas o múltiples imágenes por estudio.
-- **Reproducibilidad**: repositorio de 63,1 GB, dos *runs* con comportamiento distinto por modalidad y ausencia de detalles de entrenamiento (tokens, composición, RLHF/DPO), lo que dificulta replicar resultados.
-- **Madurez**: 0 descargas y 0 *likes* en el momento de la consulta; no hay evidencia de uso independiente ni validación externa.
+- Uso exclusivamente de investigación: no es un dispositivo médico ni ha sido aprobado por ningún regulador para uso clínico.
+- Licencia CC BY-NC 4.0: prohíbe el uso comercial; cualquier aplicación clínica o de producto requiere licencia adicional.
+- Solo inglés: no soporta castellano ni otros idiomas.
+- Riesgo de alucinación: como modelo generativo, puede describir hallazgos inexistentes o localizar cajas en regiones sin patología; requiere supervisión de un radiólogo.
+- En rayos X, el rendimiento en detección de anormalidad y clasificación de normales es inferior a MedGemma 27B, y el run 3 empeora algunas métricas respecto al run 2.
+- Sesgos desconocidos: la información disponible no documenta la composición demográfica del dataset ni análisis de sesgo por sexo, edad o etnia.
+- Contexto máximo no documentado: no se especifica la longitud de contexto soportada.
+- Compatibilidad de despliegue no verificada con frameworks de inferencia estándar (vLLM, TGI, llama.cpp).
+- El repositorio de 62,6 GB exige infraestructura de almacenamiento y memoria considerable.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hitheshkaranth/skanda-grounding
+- Build int8: https://huggingface.co/hitheshkaranth/Skanda-0-int8
+- Build int4: https://huggingface.co/hitheshkaranth/Skanda-0-int4
 - Modelo base Qwen3-VL-30B-A3B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-30B-A3B-Instruct
 - Modelo base Sa2VA-Qwen3-VL-4B: https://huggingface.co/ByteDance/Sa2VA-Qwen3-VL-4B
-- Referencia arXiv citada en los tags (arXiv:2501.04001): https://arxiv.org/abs/2501.04001
-- Repositorio SAM 2: https://github.com/facebookresearch/sam2
-- Paper Sa2VA: no disponible en la información proporcionada
-- Blog o demo del autor: no disponible en la información proporcionada

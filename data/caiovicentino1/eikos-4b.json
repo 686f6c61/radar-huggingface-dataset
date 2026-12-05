@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 13,
-  "downloads_30d": 137,
+  "downloads_30d": 147,
   "trending_score": 11,
   "parameters": 4659865088,
   "parameters_human": "4.66B",
@@ -57,31 +57,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "J'accède à mon espace Finances publiques et à mes services en ligne",
-      "url": "https://www.impots.gouv.fr/particulier/jaccede-mon-espace-particulier-et-mes-services-en-ligne",
-      "snippet": "Mar 30, 2016 · Une offre diversifiée de services en ligne vous est proposée dans votre espace Finances publiques. Vous pouvez …Read more"
-    },
-    {
-      "title": "Particulier - impots.gouv.fr",
-      "url": "https://www.impots.gouv.fr/particulier",
-      "snippet": "À la une Particulier Professionnel Demande d'aide de 100 € pour les travailleurs « grands rouleurs » Publié le 27 mai 2026 Vous …"
-    },
-    {
-      "title": "Accueil impots.gouv.fr",
-      "url": "https://www.impots.gouv.fr/accueil",
-      "snippet": "Gérer mon prélèvement à la source Mariage, naissance, retraite, évolution salariale : adaptez votre impôt à votre nouvelle situation."
-    },
-    {
-      "title": "Créer et accéder à mon espace - impots.gouv.fr",
-      "url": "https://www.impots.gouv.fr/particulier/acceder-mon-espace",
-      "snippet": "Jul 27, 2016 · Si vous disposez d’un compte FranceConnecté, vous pouvez utiliser l’icône FranceConnect (voir plus bas).. Dans le …"
-    },
-    {
-      "title": "Avis d'impôt sur les revenus - impots.gouv.fr",
-      "url": "https://www.impots.gouv.fr/particulier/avis-dimpot-sur-le-revenu",
-      "snippet": "Aug 18, 2016 · l'échéancier du ou des prélèvements sur votre compte bancaire s'il vous reste une somme à payer (une échéance si …"
-    }
-  ]
+  "sources": []
 }

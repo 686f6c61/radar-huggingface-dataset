@@ -2,89 +2,95 @@
 
 ## Resumen
 
-Orca-2-4B-hight es un modelo de lenguaje de 4.022 millones de parámetros (4B) publicado por el usuario roskosmos19 en Hugging Face, presentado en su model card como «Orca-4B-Agentic», sucesor optimizado de la línea Rhea-4B-Coding / Athenea. Está construido sobre la arquitectura Qwen3ForCausalLM y se distribuye con licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales. Su propuesta de valor es un modelo compacto orientado a tareas de código y flujos agénticos, con un modo de razonamiento opcional mediante etiquetas ``.
+Orca-2-4B-hight es un modelo de lenguaje de 4.022 millones de parametros publicado por el usuario roskosmos19 en Hugging Face, construido sobre Aquiles-ai/Athenea-4B-Coding, que a su vez deriva de la familia Qwen3. Esta orientado a generacion de codigo, razonamiento con modo thinking opcional y flujos agenticos con tool calling, y emplea la arquitectura Qwen3ForCausalLM con una ventana de contexto de 32.768 tokens.
 
-El modelo se posiciona como una alternativa más barata y rápida que su predecesor multi-pase: elimina el razonamiento forzado en tres pasadas (implementar, revisar, final) y reduce la ventana de contexto de 262.144 a 32.768 tokens, con el argumento de que cubre cargas de trabajo agénticas reales. Incluye una plantilla de tool calling y tokens especiales de chat (`<|im_start|>`, `<|im_end|>`) heredados de Qwen3.
+El modelo se presenta como sucesor optimizado de la linea Rhea-4B-Coding, con un cambio de diseno relevante: elimina el esquema de tres pasadas forzadas (implementar, revisar, final) del modelo original y lo sustituye por una generacion de una sola pasada con etiquetas think opcionales, lo que reduce latencia y coste de inferencia. Tambien se elimino el minimo forzado de 1024 tokens de salida y se limpio el juego de tokens especiales, retirando los tokens de vision heredados.
 
-Es relevante ahora por su relación coste/rendimiento en despliegues de agentes y generación de código: 4B parámetros permiten inferencia en GPU de consumo con cuantización Q4_K_M o AWQ, y el repositorio (8,1 GB, safetensors en dos shards) ha recibido una corrección del índice de pesos en noviembre de 2026 para que Transformers pueda cargarlo correctamente. No obstante, la información pública disponible es escasa: no hay datos de benchmarks, idiomas declarados ni detalles del dataset de entrenamiento más allá de la referencia a `roskosmos19/Rhea-Coding`.
+Es importante senalar una advertencia critica publicada por el propio autor el 23 de noviembre de 2026: los pesos de este repositorio son byte a byte identicos a los de Aquiles-ai/Athenea-4B-Coding (verificado por SHA-256 de los ficheros safetensors). Solo cambiaron la configuracion, la plantilla de chat y la documentacion. Por tanto, las afirmaciones sobre entrenamiento adicional o mejores resultados de benchmark no corresponden a pesos distintos de los del modelo original. El interes practico del repositorio reside en su plantilla de tool calling y en los valores por defecto de generacion, no en una mejora de capacidad del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3ForCausalLM (transformer decoder-only) |
-| Parámetros totales | 4.022.468.096 (4B) |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Qwen3ForCausalLM (transformer decoder-only denso) |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantización | Q4_K_M y Q5_K_M (llama.cpp), AWQ (recomendadas por el autor); otras no especificadas |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q4_K_M y Q5_K_M recomendados (llama.cpp); AWQ mencionado como opcion; safetensors en BF16/FP16 como formato nativo |
+| Idiomas soportados | ingles (unico idioma declarado en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (2 shards), index JSON corregido en 2026-11-13 |
+| Formato de pesos | safetensors (2 shards, indice `model.safetensors.index.json` con 398 tensores); conversion a GGUF disponible via llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura Qwen3ForCausalLM, un transformer decoder-only de 4B parámetros, con tokens especiales de chat de la familia Qwen (`<|im_start|>`, `<|im_end|>`) más las etiquetas de razonamiento `<think>` y `</think>` y tokens de herramientas. Según la model card, deriva de la base Qwen3-4B combinada con la línea de código Athenea / Rhea, y se ha optimizado para uso agéntico con razonamiento de una sola pasada y un formato de tool calling más limpio.
+La arquitectura es un transformer decoder-only denso de la familia Qwen3, con 4.022 millones de parametros y cabeza de lenguaje causal estandar. El repositorio incluye dos shards de safetensors que suman 8,1 GB. No hay capas MoE, ni attention lineal, ni componentes de estado recurrente: es un transformer clasico con atencion completa sobre una ventana de 32.768 tokens.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado. El único dataset referenciado es `roskosmos19/Rhea-Coding`, sin detalles públicos sobre su contenido. La innovación declarada es de eficiencia más que arquitectónica: se elimina el `min_new_tokens=1024` forzado y el esquema de tres generaciones del predecesor, y se ajustan los valores por defecto de generación (temperatura 0,4, top_p 0,9, top_k 30, repetition_penalty 1,05, max_new_tokens 8192) para equilibrar calidad y velocidad.
+En cuanto al entrenamiento, la model card no documenta el proceso de forma verificable para este repositorio. El autor declara el dataset roskosmos19/Rhea-Coding como material de ajuste, pero la correccion del 23 de noviembre de 2026 aclara que los pesos son identicos al modelo base Athenea-4B-Coding, por lo que no hubo entrenamiento adicional efectivo en este repo. No se especifican numero de tokens de entrenamiento, composicion del dataset, ni si se aplicaron fases de RLHF o DPO. La innovacion tecnica declarada es de configuracion, no de pesos: plantilla de chat limpia con tokens de herramienta y etiquetas think, eliminacion del minimo de tokens de salida y valores de generacion ajustados (temperatura 0,4, top_p 0,9, top_k 30, repetition_penalty 1,05, max_new_tokens 8192). El autor tambien corrigio el indice de safetensors el 13 de noviembre de 2026, que previamente apuntaba a ficheros inexistentes e impedia cargar el modelo con Transformers.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con plantilla de chat compatible con Transformers.
-- Razonamiento con cadena de pensamiento opcional mediante `<think>...</think>`; el modelo decide cuándo usarlo.
-- Generación de código y tareas de programación (el autor la presenta como su foco principal).
-- Tool calling / function calling con una plantilla dedicada y tokens de herramientas.
-- Flujos agénticos de un solo paso, sin sobrecoste de múltiples generaciones forzadas.
-- Capacidades multilingües: no declaradas en la información disponible.
-- Capacidades de visión: la model card indica que los tokens de visión del predecesor se han eliminado («clean + lean»), por lo que no se ofrecen.
-- Modo de sistema con instrucciones que orientan hacia soluciones precisas, seguras y eficientes.
+- Generacion de texto conversacional multi-turno en ingles.
+- Generacion y revision de codigo, con enfasis en funciones seguras (el ejemplo de la model card es validacion de JWT con gestion de expiracion).
+- Razonamiento con cadena de pensamiento opcional mediante etiquetas think; el modelo decide cuando usarlas.
+- Tool calling y function calling con una plantilla de tokens especiales dedicada.
+- Flujos agenticos de un solo paso, sin el overhead de las tres pasadas forzadas del modelo original.
+- Razonamiento matematico basico y resolucion de problemas paso a paso (heredado del modelo base; sin evaluacion propia publicada).
+- Sin capacidades de vision: los tokens de vision fueron eliminados en esta version.
+- Sin capacidades de audio.
+- Multilingue limitado: solo se declara ingles; no hay evidencia de calidad en castellano.
 
 ## Casos de uso
 
-- Asistente de código en IDE: con 4B parámetros y contexto de 32.768 tokens, puede autocompletar funciones, explicar fragmentos y generar tests dentro de un plugin local en una GPU de consumo, manteniendo el archivo abierto y el historial de conversación en contexto.
-- Agente de automatización de tareas de desarrollo: su plantilla de tool calling permite conectar herramientas (ejecución de shell, consultas a APIs, lectura de ficheros) en bucles de varios pasos, con el modo `<think>` activado solo cuando la tarea lo requiere para ahorrar latencia.
-- Generación de código en pipelines de CI/CD: puede integrarse como paso de revisión automática que valida JWT, sanitiza entradas o detecta patrones inseguros en diffs, gracias a su enfoque en código seguro y a la licencia Apache 2.0 que permite uso interno sin restricciones.
-- Atención al cliente técnica: conversaciones multi-turno sobre errores de integración o dudas de API, con contexto suficiente para recordar la configuración del usuario durante una sesión de soporte.
-- Despliegue en el borde o en estaciones de trabajo sin GPU dedicada: con cuantización Q4_K_M en llama.cpp cabe en GPUs de consumo y permite asistentes privados sin enviar código a la nube.
-- Prototipado rápido de agentes: al no forzar razonamiento multi-pase, sirve para iterar plantillas de prompts y herramientas en vLLM o SGLang con `--max-model-len 32768` sin multiplicar los costes de inferencia.
-- Enseñanza y experimentación: modelo pequeño y de licencia permisiva para estudiar tool calling, formato de chat y razonamiento opcional en entornos académicos.
+- Asistente de codigo en IDE o CLI: el modelo puede generar funciones completas y revisar codigo existente en una sola pasada, con una ventana de 32.768 tokens suficiente para pegar un modulo entero y su contexto de imports. Los valores por defecto ajustados reducen la latencia frente al esquema de tres pasadas del modelo original.
+- Agente de tool calling en pipelines de automatizacion: la plantilla de tokens de herramienta permite conectar el modelo a APIs externas (consulta de bases de datos, ejecucion de tests, lectura de ficheros) y encadenar llamadas dentro de un bucle agentico sencillo.
+- Generacion de tests unitarios: dado un fichero de codigo fuente, el modelo puede producir casos de prueba con cobertura de caminos de error, aprovechando el modo thinking para razonar sobre los bordes antes de escribir el test.
+- Revision de seguridad de fragmentos de codigo: con un system prompt orientado a soluciones precisas y seguras, el modelo puede senalar problemas de validacion de entrada, manejo de secretos o gestion de expiracion de tokens, como ilustra el ejemplo de JWT de la model card.
+- Prototipado rapido en entornos con VRAM limitada: al ser un modelo de 4B, cabe cuantizado en GPUs de consumo y permite iterar sobre prompts y plantillas de agente sin coste de infraestructura dedicada.
+- Educacion y experimentacion en agentes: util para investigar formatos de tool calling y modos de razonamiento en un modelo pequeno, con licencia Apache 2.0 que facilita la publicacion de resultados y derivados.
+- Despliegue en produccion de bajo coste: con vLLM o SGLang y `--max-model-len 32768`, o con llama.cpp en Q4_K_M, se puede servir como backend de un asistente interno de codigo con throughput alto por euro invertido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se ejecuto ninguna evaluacion propia para este repositorio y remite a la tarjeta del modelo base para valores medidos. Dado que los pesos son identicos a Athenea-4B-Coding, cualquier cifra que se cite debe provenir de la evaluacion de ese modelo base, no de este repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en FP16/BF16, aproximadamente 8 GB solo para pesos, más caché KV; en Q4_K_M, alrededor de 2,5-3 GB de pesos, lo que deja margen para contexto en tarjetas de 8 GB.
-- GPU recomendadas: A100 o H100 para servicio de alta concurrencia con contexto completo de 32.768 tokens; RTX 4090 o L40S para despliegues de equipo; RTX 3060/4060 Ti de 8-12 GB para uso individual con cuantización.
-- Cabe en GPU de consumo: sí, con Q4_K_M o Q5_K_M en tarjetas de 8 GB o más; en FP16 requiere 12-16 GB.
-- Opciones de despliegue: vLLM y SGLang (`--max-model-len 32768`), llama.cpp (Q4_K_M o Q5_K_M), Transformers con `device_map="auto"`, y text-generation-inference (etiqueta `text-generation-inference` en el repositorio).
-- Latencia y throughput: no disponibles; el autor recomienda mantener el contexto en 16k-24k en producción para un equilibrio óptimo entre velocidad y VRAM.
+- VRAM estimada en BF16/FP16: aproximadamente 8 GB solo para pesos, mas cache KV; en la practica 10-12 GB para contextos moderados.
+- VRAM estimada en Q4_K_M: aproximadamente 2,5-3 GB para pesos; 4-6 GB con contexto de 8k-16k tokens.
+- VRAM estimada en Q5_K_M: aproximadamente 3-3,5 GB para pesos; 5-7 GB con contexto de 8k-16k tokens.
+- GPU de consumo: cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 4090; en 8 GB solo con cuantizacion agresiva y contexto recortado.
+- GPU de datacenter: A100 40/80 GB, H100 y L40S sobredimensionadas para un 4B; utiles para servir muchas peticiones concurrentes con vLLM o SGLang.
+- Opciones de despliegue: Transformers, vLLM, SGLang, llama.cpp, Ollama (via GGUF) y TGI (el repo incluye el tag text-generation-inference).
+- Recomendacion del autor: mantener el contexto en produccion entre 16k y 24k tokens para optimizar velocidad y VRAM, aunque el maximo sea 32.768.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
-|---|---|---|---|---|---|
-| Orca-2-4B-hight (este) | 4B | 32.768 | Apache 2.0 | Código y agentes, thinking opcional | Hugging Face, safetensors |
-| Qwen3-4B (base declarada) | 4B | no disponible en la información | Apache 2.0 (según familia Qwen3) | Propósito general | Hugging Face |
-| Rhea-4B-Coding (predecesor) | 4B | 262.144 | Apache 2.0 (según la card) | Código, razonamiento multi-pase | Hugging Face |
-| Rhea-4B-Coding-max (sucesor indicado) | no disponible | no disponible | no disponible | Código | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Orca-2-4B-hight | 4,02B | 32.768 | Apache 2.0 | Pesos identicos a Athenea-4B-Coding; plantilla de tool calling y defaults ajustados |
+| Aquiles-ai/Athenea-4B-Coding | 4,02B | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | Modelo base directo; mismos pesos que este repo |
+| Qwen3-4B (familia base) | ~4B | no disponible en la informacion proporcionada | Apache 2.0 (familia Qwen3) | Arquitectura de origen; el autor lo cita en los creditos |
+| Rhea-4B-Coding (original) | ~4B | 262.144 | no disponible en la informacion proporcionada | Esquema de tres pasadas forzadas, mayor coste de inferencia |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparado para establecer diferencias cuantitativas entre estas opciones.
 
 ## Limitaciones y advertencias
 
-- No hay benchmarks publicados que respalden las afirmaciones de rendimiento del autor; la evaluación es responsabilidad del usuario.
-- Riesgo de alucinación inherente a un modelo de 4B, especialmente en razonamiento largo o código con APIs poco comunes.
-- Idiomas soportados no declarados: el rendimiento fuera del inglés (incluido el castellano) no está garantizado ni documentado.
-- El contexto se ha reducido de 262.144 a 32.768 tokens respecto al predecesor; cargas que requieran ventanas mayores no son viables.
-- El repositorio sufrió un índice de safetensors roto hasta 2026-11-13; versiones anteriores a esa corrección no cargan en Transformers. Verificar el commit al desplegar.
-- La model card mezcla nombres (Orca-4B-Agentic, Rhea-4B-Agentic, Orca-2-4B-hight), lo que puede generar confusión sobre la versión exacta descargada.
-- Sin información sobre sesgos, composición del dataset ni filtrado de datos; no se puede evaluar el riesgo de sesgo sistemático.
-- Licencia Apache 2.0 permite uso comercial, pero el usuario debe cumplir las obligaciones de atribución y no se ofrece garantía alguna por parte del autor.
+- Los pesos son byte a byte identicos al modelo base Athenea-4B-Coding; no hay mejora de capacidad respecto al original, solo cambios de configuracion y plantilla.
+- No se han ejecutado benchmarks propios; cualquier comparacion de rendimiento con el modelo original carece de respaldo medido en este repositorio.
+- Riesgo de alucinacion en codigo y en respuestas factuales; el autor recomienda verificar las salidas antes de usarlas.
+- Solo se declara soporte de ingles; el rendimiento en castellano no esta documentado y no deberia asumirse.
+- Ventana de contexto de 32.768 tokens, muy inferior a los 262.144 del Rhea original; workloads que dependan de contextos muy largos no son viables.
+- Hereda los sesgos y limitaciones del modelo base y de sus datos de entrenamiento, no documentados en detalle.
+- El repositorio tuvo un indice de safetensors roto hasta el 13 de noviembre de 2026; conviene fijar una revision concreta al desplegar para evitar estados inconsistentes.
+- La model card esta redactada en aleman e ingles, con afirmaciones de marketing ("faster, cheaper, stronger") que no estan respaldadas por mediciones publicadas.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluacion propia traslada al integrador la responsabilidad de validar el modelo en su dominio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/roskosmos19/Orca-2-4B-hight
-- Dataset referenciado: https://huggingface.co/datasets/roskosmos19/Rhea-Coding
-- Sucesor indicado en la model card: https://huggingface.co/roskosmos19/Rhea-4B-Coding-max
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Repositorio Hugging Face: https://huggingface.co/roskosmos19/Orca-2-4B-hight
+- Modelo base: https://huggingface.co/Aquiles-ai/Athenea-4B-Coding
+- Dataset declarado: https://huggingface.co/datasets/roskosmos19/Rhea-Coding
+- Nueva version anunciada por el autor: https://huggingface.co/roskosmos19/Rhea-4B-Coding-max
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.

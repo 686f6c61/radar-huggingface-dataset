@@ -34,11 +34,11 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 120,
+  "downloads_30d": 128,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 344106573,
+  "storage_bytes": 344213572,
   "storage_human": "344 MB",
   "context_length": null,
   "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
@@ -54,16 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "pedroreoli/argos-action-1.5b · Hugging Face",
-      "url": "https://huggingface.co/pedroreoli/argos-action-1.5b",
-      "snippet": "Machine learning model. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "GitHub - PedroReoli/argos-action",
-      "url": "https://github.com/PedroReoli/argos-action",
-      "snippet": "Policy Inference:Argos-Action-1.5B receives the semantic tree, execution history, and goal, outputting structured thoughts and typed tool calls. Execution & Checkpoint: Dispatches actions through the standard MCP protocol and evaluates state predicates before advancing the loop."
-    }
-  ]
+  "sources": []
 }

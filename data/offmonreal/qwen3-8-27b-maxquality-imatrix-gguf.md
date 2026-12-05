@@ -2,85 +2,108 @@
 
 ## Resumen
 
-El modelo `offmonreal/Qwen3.8-27B-MaxQuality-iMatrix-GGUF` es una cuantización GGUF del checkpoint oficial `Qwen/Qwen3.8-27B`, preparada por el usuario offmonreal para ejecución eficiente en hardware de consumo mediante llama.cpp. Se trata de un modelo denso de aproximadamente 27 320 millones de parámetros, basado en la arquitectura de la familia Qwen3.8, que incorpora una capa nativa de Multi-Token Prediction (MTP) para decodificación especulativa integrada. Esta versión concreta es exclusivamente de texto: el conversor descarta los tensores de la torre de visión del modelo original, por lo que no admite entradas de imagen ni vídeo.
+Qwen3.8-27B MaxQuality iMatrix GGUF es una cuantización en formato GGUF del modelo denso Qwen3.8-27B, publicada por el usuario offmonreal para su uso con llama.cpp. El modelo base, desarrollado por el equipo Qwen de Alibaba, es un checkpoint de 27.320.697.856 parámetros (unos 27,3 mil millones) que upstream se distribuye como modelo de visión y lenguaje, pero esta conversión es exclusivamente de texto: el conversor extrae únicamente el bloque `text_config` y descarta por completo la torre de visión (aproximadamente 333 tensores), verificado con cero tensores de imagen o vídeo en el archivo final.
 
-El interés principal de esta release reside en su optimización para tarjetas gráficas de 16 GB de VRAM. Se ofrecen dos variantes cuantizadas (Q3_K_M y Q4_K_M), ambas calibradas con iMatrix (802 fragmentos de calibración), y la variante Q3_K_M permite cargar el modelo completo más su cabecera MTP en la GPU, alcanzando velocidades de generación de aproximadamente 45 tokens por segundo en una RTX 5060 Ti. La variante Q4_K_M, por el contrario, requiere descargar 34 de las 64 capas a CPU para mantener los 128 000 tokens de contexto, con una velocidad de unos 10 tokens por segundo. La licencia es Apache 2.0, lo que facilita su uso comercial.
+La relevancia de esta release está en su enfoque en eficiencia sobre hardware de consumo. Se ofrecen tres cuantizaciones K-quant calibradas con iMatrix (Q2_K, Q3_K_M y Q4_K_M) pensadas para caber completas en una GPU de 16 GB, evitando el offload parcial a CPU que degrada drásticamente el throughput. Además, el modelo conserva su cabeza nativa de predicción multi-token (MTP, `mtp_num_hidden_layers: 1`), lo que habilita decodificación especulativa integrada mediante `--spec-type draft-mtp` sin necesidad de injertar cabezas externas.
+
+La ficha se centra en los datos verificables de la model card: recetas de cuantización, rendimiento medido en una RTX 5060 Ti de 16 GB, barridos de longitud de borrador especulativo y comandos de lanzamiento recomendados. No se dispone de información sobre benchmarks de calidad (MMLU, HumanEval u otros) ni sobre composición del dataset de entrenamiento del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (no MoE) con capa MTP nativa (1 bloque adicional) |
-| Parametros totales | 27 320 697 856 (aprox. 27,32 B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 262 144 tokens (nativo); la variante Q3_K_M limita el contexto a 60 000 en el lanzamiento recomendado |
-| Tipos de cuantizacion | Q3_K_M (3,95 BPW, 12,57 GiB) y Q4_K_M (4,92 BPW, 15,66 GiB) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer denso (sin MoE) con cabeza nativa de predicción multi-token (MTP); base multimodal con torre de visión descartada en esta conversión |
+| Parametros totales | 27.320.697.856 (27,3 mil millones) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | Hasta 131.072 tokens con Q2_K en GPU completa; 60.000 con Q3_K_M; 128.000 con Q4_K_M (requiere offload de 30 de 64 capas a CPU) |
+| Tipos de cuantizacion | Q2_K (3,18 BPW, 10,12 GiB), Q3_K_M (3,95 BPW, 12,57 GiB), Q4_K_M (4,92 BPW, 15,66 GiB) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `Qwen/Qwen3.8-27B` es un transformer denso de 27 000 millones de parámetros, diseñado como un modelo de visión-lenguaje (VLM) con una torre de visión de aproximadamente 333 tensores. Sin embargo, esta conversión GGUF extrae únicamente la configuración de texto (`text_config`) y descarta por completo los tensores de visión, por lo que el archivo resultante contiene exclusivamente pesos de lenguaje. No se ha realizado ninguna modificación estructural adicional: la capa MTP (Multi-Token Prediction) que incluye el modelo original se conserva intacta como un bloque transformer adicional (`blk.64`), lo que permite activar decodificación especulativa nativa mediante `--spec-type draft-mtp` sin necesidad de injertos de cabecera.
+El modelo base es un transformer denso de 27,3 mil millones de parámetros, sin mezcla de expertos, por lo que no existe maquinaria `_exps` ni `--n-cpu-moe` en el despliegue: el offload a CPU, cuando se usa, apunta a tensores `ffn_gate`, `ffn_up` y `ffn_down` por índice de capa. Upstream se distribuye como `Qwen3_5ForConditionalGeneration`, un checkpoint visión-lenguaje; esta conversión elimina la torre de visión y conserva solo el decodificador de texto. El modelo incorpora de forma nativa una capa MTP (`mtp_num_hidden_layers: 1`) como bloque transformer adicional (`blk.64`), que se cuantiza y viaja por el pipeline como cualquier otra capa, habilitando decodificación especulativa real sin injertos.
 
-Los detalles del entrenamiento original (número de tokens, composición del dataset, métodos de alineación como RLHF o DPO) no se proporcionan en la información disponible. La cuantización se realizó con el pipeline iMatrix del autor, utilizando un conjunto de calibración de 802 fragmentos (`calibration_datav5.txt`), sin sobreescrituras por tensor. La calibración iMatrix selecciona los umbrales de cuantización basándose en la importancia de cada tensor, y en modelos densos el preset estándar de K-quants ya protege adecuadamente las capas iniciales y finales.
+En cuanto al proceso de cuantización, las tres variantes se calibraron con el mismo pipeline iMatrix (`calibration_datav5.txt`, 802 fragmentos) y sin anulaciones manuales por tensor: el preset K-quant estándar ya aplica una mezcla dependiente de la posición que protege las capas iniciales y finales. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de propósito general, heredadas del modelo base Qwen3.8-27B.
-- Razonamiento de múltiples pasos y ejecución de tareas agénticas de largo horizonte, según la descripción del modelo base.
-- Decodificación especulativa nativa mediante la capa MTP integrada, activable con `--spec-type draft-mtp` y hasta 2 tokens de borrador (`--spec-draft-n-max 2`).
-- Soporte de contexto largo: hasta 262 144 tokens nativos, aunque la variante Q3_K_M en hardware de 16 GB requiere reducir el contexto a 60 000 para mantener todo el modelo en VRAM.
-- Capacidades multilingües: no especificadas en la información disponible.
-- Capacidades de visión: no disponibles en esta versión GGUF (el modelo original sí es multimodal, pero esta conversión es solo texto).
+- Generación de texto conversacional en un modelo denso de 27,3 mil millones de parámetros.
+- Razonamiento y respuesta multi-turno, con soporte de plantilla de chat vía `--jinja`.
+- Decodificación especulativa nativa mediante la cabeza MTP integrada (`--spec-type draft-mtp`), con aceptación de borradores medida entre el 24 % y el 81 % según la profundidad del borrador y la cuantización.
+- Ejecución íntegra en VRAM en configuraciones Q2_K y Q3_K_M sobre GPU de 16 GB, sin offload a CPU.
+- Caché KV cuantizada en formato `turbo3` para K y V, que permite sostener contextos de hasta 131.072 tokens en 16 GB.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`) y despliegue mediante `llama-server`.
+- Capacidad de visión: no disponible en esta conversión (torre de visión descartada).
 
 ## Casos de uso
 
-- Asistencia de programación en local: el modelo puede ejecutarse en una estación de trabajo con GPU de 16 GB (por ejemplo, RTX 5060 Ti) a 45 tokens por segundo en la variante Q3_K_M, lo que permite autocompletado y generación de código en tiempo real sin depender de servicios en la nube.
-- Despliegue de chatbots con contexto largo en hardware modesto: la variante Q4_K_M mantiene los 128 000 tokens de contexto completo (aunque con 34 capas en CPU), útil para aplicaciones que necesiten analizar documentos extensos o mantener conversaciones de muchas vueltas.
-- Prototipado de agentes con decodificación especulativa: la capa MTP nativa reduce la latencia percibida en tareas de razonamiento multi-paso, lo que facilita experimentar con flujos agénticos en un portátil o PC de escritorio.
-- Inferencia privada y sin conexión: al ser un archivo GGUF con licencia Apache 2.0, puede integrarse en aplicaciones que requieran procesamiento local de datos sensibles sin enviar información a terceros.
-- Evaluación de modelos cuantizados para entornos de producción: la comparación entre Q3_K_M y Q4_K_M permite medir el equilibrio entre calidad y velocidad en función del hardware disponible.
-- Servidor de inferencia compatible con OpenAI: usando `llama-server` con `--jinja`, se puede exponer un endpoint HTTP compatible con la API de OpenAI para integrarlo en herramientas existentes.
+- Asistente conversacional local en estación de trabajo con GPU de 16 GB: con Q2_K y `--n-gpu-layers 99` el modelo completo reside en VRAM y sostiene contextos de 131.072 tokens, lo que permite mantener historiales largos sin degradación por offload.
+- Procesamiento de documentos extensos: la ventana de 131.072 tokens de Q2_K admite resumir o consultar contratos, informes o bases de código completas en una sola pasada, con caché KV en `turbo3` para contener el consumo de VRAM.
+- Generación de código asistida en local: el modelo denso de 27B puede integrarse en flujos de autocompletado o revisión de parches mediante `llama-server` expuesto como endpoint compatible, sin depender de servicios en la nube.
+- Servicio de inferencia de baja concurrencia: con `--parallel 1` y decodificación especulativa MTP, un único usuario obtiene entre 35 y 45 tok/s en Q2_K y Q3_K_M, adecuado para uso individual o equipos pequeños.
+- Prototipado e investigación de decodificación especulativa: los barridos de `--spec-draft-n-max` publicados permiten reproducir y extender el análisis de aceptación de borradores sobre una cabeza MTP entrenada nativamente.
+- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 facilita la incorporación del modelo en productos comerciales internos, siempre que se respeten las obligaciones de atribución.
+- Evaluación comparativa de cuantizaciones K-quant con iMatrix: las tres variantes permiten medir el compromiso entre huella de VRAM, contexto utilizable y throughput en hardware de consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del autor solo proporciona datos de velocidad de generación medidos en un sistema concreto:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos de rendimiento son medidas de velocidad de generación y aceptación de borradores especulativos sobre una RTX 5060 Ti de 16 GB, Ryzen 9 5950X y 64 GB de RAM, con contexto de 10.000 tokens:
 
-| Variante | Velocidad de generación | Offload a CPU | Contexto máximo |
-|---|---|---|---|
-| Q3_K_M (todo en GPU) | ~45 tok/s | Ninguno | 60 000 |
-| Q4_K_M | ~10 tok/s | 34 de 64 capas | 128 000 |
+| Variante | Velocidad de generación | Contexto máximo cómodo | Offload a CPU |
+|---|---:|---:|---|
+| Q2_K (todo en GPU) | ~45 tok/s | 131.072 | ninguno |
+| Q3_K_M (todo en GPU) | ~45 tok/s | 60.000 | ninguno |
+| Q4_K_M (contexto 32K) | ~25 tok/s | 32.768 | 9 de 64 capas |
+| Q4_K_M (contexto 128K) | ~12 tok/s | 128.000 | 30 de 64 capas |
 
-Estas mediciones se realizaron en una NVIDIA GeForce RTX 5060 Ti de 16 GB, AMD Ryzen 9 5950X (16 núcleos) y 64 GB de RAM, con la bifurcación `TheTom/llama-cpp-turboquant` (commit `c26cbdffc`). No se proporcionan resultados de MMLU, HumanEval, GSM8K u otros benchmarks estándar.
+Barrido de `--spec-draft-n-max` (contexto de 60.000, todo en GPU):
+
+| Variante | n-max óptimo | Velocidad pico | Aceptación de borradores |
+|---|---:|---:|---|
+| Q2_K | 3 | 35,4 tok/s | 143/313 (45,7 %) |
+| Q3_K_M | 2 | 37,7 tok/s | 136/225 (60,4 %) |
+| Q4_K_M (128K, 30 capas en CPU) | 2 | 12,2 tok/s | 143/211 (67,8 %) |
+
+En Q3_K_M, `n-max 3` es mediblemente más lento que `n-max 2`, y `n-max 6` provoca OOM de CUDA a mitad de generación. En Q4_K_M, `n-max 3` no llega a ejecutarse por falta de VRAM en el reparto de 30 capas en GPU.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: la variante Q3_K_M ocupa 12,57 GiB y cabe completa en una GPU de 16 GB; la variante Q4_K_M ocupa 15,66 GiB y no cabe en 16 GB sin descargar capas a CPU.
-- GPU recomendadas: cualquier GPU NVIDIA con 16 GB de VRAM o más (RTX 4060 Ti 16 GB, RTX 4070 Ti SUPER, RTX 4080, RTX 4090, A100, etc.). En GPUs con menos de 16 GB, la variante Q3_K_M podría caber si se reduce el contexto, pero no se han probado configuraciones inferiores.
-- CPU: se recomienda un procesador con al menos 16 hilos para manejar el offload de la variante Q4_K_M.
-- RAM del sistema: se recomiendan 64 GB para la variante Q4_K_M con contexto completo; 32 GB podrían ser suficientes para Q3_K_M con contexto reducido.
-- Opciones de despliegue: llama.cpp (llama-server), compatible con la bifurcación turboquant para caché KV cuantizada (`--cache-type-k turbo3 --cache-type-v turbo3`). También puede usarse con otros frontends basados en llama.cpp como Ollama, aunque no se ha verificado.
-- Latencia y throughput: 45 tok/s (Q3_K_M, todo en GPU) y 10 tok/s (Q4_K_M, con offload) en el hardware de prueba.
+- VRAM estimada: 10,12 GiB para Q2_K, 12,57 GiB para Q3_K_M y 15,66 GiB para Q4_K_M, sin contar caché KV ni buffers de contexto.
+- GPU recomendadas: RTX 5060 Ti de 16 GB verificada por el autor; cualquier GPU con 16 GB o más permite ejecutar Q2_K y Q3_K_M completos en VRAM. Para Q4_K_M con contexto largo se necesita más de 16 GB o aceptar offload a CPU.
+- Cabe en GPU de consumo: sí, Q2_K y Q3_K_M en tarjetas de 16 GB; Q4_K_M requiere repartir capas a CPU en esa misma capacidad.
+- Opciones de despliegue: `llama-server` de llama.cpp, en concreto el fork TheTom/llama-cpp-turboquant (commit `c26cbdffc`) necesario para `--cache-type-k turbo3` y `--cache-type-v turbo3`. También es compatible con otros frontends de llama.cpp, aunque sin las ventajas de la caché turbo.
+- Latencia y throughput: entre 35 y 45 tok/s en Q2_K y Q3_K_M con todo el modelo en GPU; 12 tok/s en Q4_K_M con 30 capas en CPU y contexto de 128K. El rendimiento cae más de 4x en cuanto alguna capa se descarga a CPU, por el coste de los viajes por PCIe.
+- Memoria de sistema: 64 GB de RAM en el equipo de referencia; el offload de Q4_K_M a 128K requiere RAM suficiente para alojar las capas desplazadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con otros modelos en la información proporcionada. El modelo base Qwen3.8-27B pertenece a la familia Qwen3.8, que según la descripción oficial es la generación más capaz de la serie abierta de Qwen, con mejoras en codificación, trabajo profesional, investigación y tareas agénticas de largo horizonte. Sin embargo, no se aportan comparaciones numéricas con Qwen3.5, Qwen3.6 u otros modelos de tamaño similar. Se puede considerar que compite con otros modelos densos de ~27B como Qwen2.5-32B o Llama-3.1-8B, pero no hay datos fiables en esta documentación para establecer una comparación rigurosa.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---:|---|---|---|
+| Qwen3.8-27B MaxQuality iMatrix GGUF (Q2_K) | 27,3B denso | 131.072 | Apache 2.0 | GGUF | 10,12 GiB, ~45 tok/s en 16 GB, MTP nativo |
+| Qwen3.8-27B MaxQuality iMatrix GGUF (Q4_K_M) | 27,3B denso | 128.000 | Apache 2.0 | GGUF | 15,66 GiB, requiere offload en 16 GB, ~12 tok/s |
+| Modelo base Qwen3.8-27B (upstream) | 27,3B denso | no disponible | Apache 2.0 | safetensors | Incluye torre de visión; requiere FP16/BF16 y ~55 GB de VRAM |
+| Otras cuantizaciones GGUF del mismo modelo base | 27,3B denso | según receta | Apache 2.0 | GGUF | No disponible en la información proporcionada |
+
+No se dispone de datos de benchmarks que permitan comparar la calidad de esta cuantización frente a alternativas de otros autores.
 
 ## Limitaciones y advertencias
 
-- Esta versión GGUF es exclusivamente de texto: no procesa imágenes ni vídeo, a diferencia del modelo base Qwen3.8-27B que sí es multimodal.
-- La variante Q3_K_M, a pesar de su alta velocidad, presenta una cuantización más agresiva (3,95 BPW) que puede degradar la calidad de generación en tareas que requieran precisión numérica o razonamiento complejo.
-- La variante Q4_K_M con contexto completo (128 000 tokens) requiere descargar 34 de 64 capas a CPU, lo que multiplica por 4 la latencia y depende del ancho de banda de PCIe.
-- No se han publicado resultados de benchmarks de calidad, por lo que el impacto real de la cuantización en tareas específicas es desconocido.
-- El contexto máximo de 262 144 tokens es teórico; en la práctica, la memoria de la GPU limita el contexto utilizable según la cuantización y el tamaño de la caché KV.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los términos del modelo base Qwen3.8-27B original, ya que la licencia de este repositorio podría no reflejar restricciones adicionales del modelo upstream.
-- El autor advierte que la decodificación especulativa con MTP requiere la bifurcación `TheTom/llama-cpp-turboquant`; el uso con llama.cpp estándar podría no soportar esta funcionalidad.
-- No se especifican idiomas soportados, por lo que el rendimiento en idiomas distintos del inglés o el chino no está garantizado.
+- Esta conversión es solo de texto: no conserva la torre de visión del modelo base, por lo que no puede procesar imágenes ni vídeo.
+- No se han publicado evaluaciones de calidad (perplejidad, MMLU, HumanEval) para estas cuantizaciones; Q2_K a 3,18 BPW puede degradar tareas sensibles a precisión numérica o de código.
+- El rendimiento se midió en un único equipo (RTX 5060 Ti, Ryzen 9 5950X, 64 GB RAM) y con un fork específico de llama.cpp; los valores de tok/s no son extrapolables a otro hardware.
+- La caché KV en `turbo3` depende del fork TheTom/llama-cpp-turboquant; en builds estándar de llama.cpp el contexto máximo práctico será menor.
+- El uso de decodificación especulativa con `n-max` demasiado alto provoca OOM de CUDA en Q3_K_M y Q4_K_M; conviene respetar los óptimos medidos (3 para Q2_K, 2 para Q3_K_M y Q4_K_M).
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones específicas en esta release.
+- Sesgos conocidos del modelo base: no disponible en la información proporcionada.
+- Idiomas soportados: no disponible; la model card no detalla cobertura lingüística.
+- Licencia Apache 2.0: permite uso comercial con obligaciones de atribución y conservación del aviso de licencia; conviene revisar los términos del modelo base upstream.
+- La fecha de creación del repositorio (2026-08-15) y el reducido número de descargas (123) y likes (3) sugieren una release reciente y poco validada por la comunidad.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/offmonreal/Qwen3.8-27B-MaxQuality-iMatrix-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Bifurcación de llama.cpp utilizada para las pruebas: https://github.com/TheTom/llama-cpp-turboquant
-- Página del modelo Qwen3.8-27B en Qwen Cloud (próximamente): https://www.qwencloud.com/models/qwen3.8-27b
+- Fork de llama.cpp utilizado: https://github.com/TheTom/llama-cpp-turboquant
+- Apoyo al autor: https://ko-fi.com/I0U227MY23

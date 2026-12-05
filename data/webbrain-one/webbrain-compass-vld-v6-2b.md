@@ -2,97 +2,100 @@
 
 ## Resumen
 
-WebBrain Compass VLD v6 2B es un modelo multimodal de tipo image-text-to-text afinado por webbrain-one a partir de LiquidAI/LFM3-VL-2B (y de su derivado webbrain-one/lfm3-vld-2b-multipass). Está diseñado específicamente como agente de navegador que opera dentro del navegador mediante WebGPU, sin llamadas a herramientas externas, y sustituye a la generación anterior Compass VLD Tiny v5. Con 1.918.181.888 parámetros (aproximadamente 1,9 mil millones) y un repositorio de 3,9 GB en safetensors, se posiciona como un modelo pequeño orientado a inferencia en el cliente.
+WebBrain Compass VLD v6 2B es un modelo multimodal de tipo image-text-to-text desarrollado por webbrain-one, pensado como el modelo por defecto de su agente de navegador WebBrain, que se ejecuta localmente en el navegador mediante WebGPU. Se trata de un fine-tuning de `webbrain-one/lfm3-vld-2b-multipass`, derivado a su vez de `LiquidAI/LFM3-VL-2B`, la familia Liquid Foundation Model de Liquid AI. Con 1.918.181.888 parametros (aproximadamente 1,92 mil millones), hereda la arquitectura hibrida de la familia LFM3 y anade capacidades especificas de decision y descripcion visual orientadas a tareas de navegacion.
 
-El modelo cubre tres roles concretos: chat y preguntas y respuestas de una o varias vueltas sobre texto de página o capturas, con citas byte-exactas del tipo `[WB-W-XXXXXX]`; descripción estructurada de viewports en seis secciones fijas; y decisión mediante el llamado Verify Protocol, que puntúa respuestas propuestas comparando el margen de logits entre "Yes" y "No" y una sonda lineal sobre el estado oculto final (`decision_hidden`).
+El modelo resuelve tres roles concretos dentro del agente: preguntas y respuestas de un solo turno o multiturno sobre texto de pagina o capturas, con citas byte-exactas con el formato `[WB-W-XXXXXX]`; descripcion visual estructurada de viewports en seis secciones fijas; y decisiones binarias rapidas mediante un protocolo de verificacion (Verify Protocol) que se evalua con margenes de logits Yes menos No y una sonda lineal sobre el estado oculto final (`decision_hidden`). Su relevancia actual radica en que opera sin tool calls en el navegador, lo que reduce la superficie de ataque y la latencia en comparacion con pipelines que dependen de funciones externas.
 
-Su relevancia actual reside en el nicho: agentes de navegador que deben ejecutarse íntegramente en el dispositivo, con una mezcla de entrenamiento auditada en licencias (70.717 filas de entrenamiento y 1.631 de validación) y exportaciones preparadas para ONNX/WebGPU y llama.cpp. No es un modelo de propósito general, sino un componente de decisión y descripción para pipelines de automatización web.
+El entrenamiento se realizo sobre una mezcla multimodal de 70.717 filas de entrenamiento y 1.631 de validacion, auditada a nivel de licencia en cinco componentes. El modelo se distribuye con exportaciones GGUF, ONNX para WebGPU y un adaptador LoRA, y esta disponible bajo la licencia LFM Open License v1.0 (lfm1.0).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia Liquid LFM3-VL; tag `lfm3_vl`), con codificador de visión y decodificador de lenguaje; requiere `trust_remote_code` |
-| Parámetros totales | 1.918.181.888 (≈1,9 B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | BF16, Q8_0, Q4_K_M (GGUF); q8f16 y q4f16 (ONNX); LoRA r=32, alpha=64 |
-| Idiomas soportados | no disponible en la información proporcionada (la mezcla de entrenamiento incluye QA multilingüe con turco ≥20 %) |
-| Licencia | LFM Open License v1.0 (`license: other`, `license_name: lfm1.0`) |
-| Formato de pesos | safetensors (transformers), ONNX (WebGPU), GGUF (llama.cpp), adaptadores LoRA |
+| Arquitectura | Transformer hibrido de la familia LFM3 (Liquid Foundation Model), multimodal vision-lenguaje; detalles internos de capas no disponibles |
+| Parametros totales | 1.918.181.888 (aprox. 1,92 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16, Q8_0, Q4_K_M, FP16 (vision encoder ONNX), Q8F16 y Q4F16 (ONNX) |
+| Idiomas soportados | No disponible (la model card menciona rechazo educado en el idioma del usuario) |
+| Licencia | LFM Open License v1.0 (lfm1.0), etiquetada como "other" |
+| Formato de pesos | safetensors, GGUF, ONNX, LoRA adapter |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LiquidAI/LFM3-VL-2B, un transformer multimodal de la familia LFM3 que combina un codificador de visión con un decodificador de lenguaje; el repositorio declara `custom_code`, por lo que la carga en transformers exige `trust_remote_code=True`. Sobre esa base, webbrain-one aplica un fine-tuning sobre `webbrain-one/lfm3-vld-2b-multipass` con una mezcla multimodal de 70.717 filas de entrenamiento y 1.631 de validación, distribuida en cinco componentes auditados en licencias: `vision_vl2` (46.879 filas, CC-BY-4.0, con WebSight, ScreenParse, MiniWoB++ y renders web sintéticos), `vision_curated` (5.880, permisivas: Orchard MIT, markov-ai Apache-2.0, look-before-you-click MIT), `decision_d1` (7.236, tareas sintéticas internas de decisión de navegador), `routing_compass` (6.950, trazas comerciales de WebBrain, Orchard MIT, Reduced-A11y CC BY 4.0, markov-ai Apache-2.0 y Mind2Web CC BY 4.0) y `chat_inbrowser` (3.822, CC-BY-4.0/CC-BY-SA, con QA multilingüe de página, turco ≥20 %, rechazos de acciones Act, RAG offline y traducciones de consultas).
+El modelo parte de `LiquidAI/LFM3-VL-2B` y pasa por un fine-tuning intermedio (`webbrain-one/lfm3-vld-2b-multipass`) antes de llegar a la version Compass VLD v6. La arquitectura es la de la familia LFM3 con capacidad de vision, es decir, un modelo de lenguaje con encoder visual integrado que acepta imagenes y texto como entrada y genera texto. La model card no detalla el numero de capas, la dimension oculta ni el mecanismo de atencion exacto, por lo que esos datos se marcan como no disponibles.
 
-La innovación técnica destacable no está en la arquitectura del transformer sino en el protocolo de decisión: el modelo responde a la plantilla "Proposed answer: ... Is the proposed answer correct? Answer Yes or No." y la decisión final se toma por el margen de logits Yes menos No, complementado por una sonda lineal entrenada sobre el estado oculto final (`decision_hidden`). El autor excluye explícitamente de la mezcla WebChain, WebLINX y Compass v3. No se documentan en la información disponible detalles sobre número total de tokens, fases de RLHF/DPO ni mecanismos de atención lineal o decodificación especulativa.
+El entrenamiento utilizo una mezcla auditada de 70.717 filas de entrenamiento y 1.631 de validacion, compuesta por cinco bloques: `vision_vl2` (46.879 filas, CC-BY-4.0, con WebSight, ScreenParse, MiniWoB++ y renders web sinteticos), `vision_curated` (5.880 filas, licencias permisivas como Orchard MIT, markov-ai Apache-2.0 y look-before-you-click MIT), `decision_d1` (7.236 filas sinteticas de tareas de decision de navegador), `routing_compass` (6.950 filas con manifest comercial y trazas de WebBrain) y un quinto componente que la informacion disponible trunca. La innovacion tecnica destacable es el Verify Protocol: en lugar de generar una respuesta larga, el modelo puntua una respuesta propuesta comparando los logits de "Yes" y "No", y adicionalmente expone el estado oculto final (`decision_hidden`) para que una sonda lineal entrene la decision. Esto permite decisiones de baja latencia (1,13 s en Q4_K_M y 1,50 s en Q8_0 segun la evaluacion del autor) sin generacion autoregresiva extensa.
 
 ## Capacidades
 
-- Generación de texto y respuesta a preguntas de una y varias vueltas sobre texto de página y capturas de pantalla del navegador.
-- Respuesta sobre pasajes offline de Wikipedia y Emergency Box con tokens de citación byte-exactos con formato `[WB-W-XXXXXX]`.
-- Descripción estructurada de viewports en seis secciones fijas: propósito de la página, texto visible, entradas, señales de estado, bloqueadores e incógnitas.
-- Decisión binaria verificable mediante Verify Protocol (puntuación Yes/No por margen de logits y sonda lineal sobre el estado oculto).
-- Rechazo educado de peticiones de tipo Act/Dev en el idioma del usuario.
-- Capacidades multilingües parciales derivadas de la mezcla `chat_inbrowser` (con presencia significativa de turco).
-- Operación sin tool calling ni function calling: el diseño excluye explícitamente llamadas a herramientas en el navegador.
-- No se documentan capacidades de audio, thinking mode extendido ni agentes multi-paso autónomos más allá del enrutado y la verificación descritos.
+- Generacion de texto y respuesta a preguntas de un solo turno y multiturno sobre texto de pagina, capturas de pantalla y pasajes offline de Wikipedia o Emergency Box.
+- Citas byte-exactas con tokens `[WB-W-XXXXXX]` para trazabilidad de la fuente.
+- Descripcion visual estructurada de viewports en seis secciones: proposito de la pagina, texto visible, entradas, senales de estado, bloqueadores y desconocidos.
+- Decisiones binarias rapidas mediante el Verify Protocol (puntuacion Yes/No por margen de logits) y sonda lineal sobre `decision_hidden`.
+- Rechazo educado de peticiones de tipo Act/Dev en el idioma del usuario, manteniendo el rol asignado.
+- Operacion sin tool calls dentro del navegador, lo que simplifica el despliegue y reduce dependencias externas.
+- Capacidades multilingues: la model card no enumera idiomas, pero el comportamiento de rechazo se adapta al idioma del usuario.
+- No se documentan capacidades de audio ni modo thinking explicito.
 
 ## Casos de uso
 
-- Asistente de página en extensión de navegador: el modelo responde preguntas sobre el contenido visible y las capturas del viewport directamente en WebGPU, sin enviar datos a un servidor, lo que encaja con su naturaleza de modelo in-browser y su tamaño de 1,9 B.
-- Verificación de respuestas en pipelines RAG: usando el Verify Protocol, se puntúa una respuesta candidata con el margen Yes/No y la sonda `decision_hidden`, lo que permite filtrar alucinaciones antes de mostrarla al usuario.
-- Descripción de estado de UI para automatización: la salida en seis secciones (propósito, texto visible, entradas, señales de estado, bloqueadores, incógnitas) sirve como representación estructurada del viewport para un orquestador de agentes que decide el siguiente paso.
-- Citación trazable en asistentes documentales: los tokens `[WB-W-XXXXXX]` permiten enlazar cada afirmación con el pasaje de Wikipedia o Emergency Box de origen, útil en entornos con requisitos de auditabilidad.
-- Enrutado de intenciones en asistentes web: el modelo distingue peticiones de consulta frente a acciones o desarrollo y rechaza estas últimas en el idioma del usuario, actuando como primera capa de control en un agente de navegador.
-- Despliegue en cliente con llama.cpp u ONNX Runtime Web: las exportaciones Q4_K_M y q4f16 permiten ejecutar el modelo en equipos sin GPU dedicada o directamente en el navegador, adecuado para productos que priorizan privacidad y latencia local.
-- Evaluación automatizada de agentes web: el modelo puede emplearse como juez binario de corrección de respuestas en suites de evaluación de agentes de navegador.
+- Asistente de lectura de paginas y PDFs en el navegador: el modelo responde preguntas sobre el contenido visible de una pagina o un PDF, citando fragmentos con tokens `[WB-W-XXXXXX]`, lo que permite al usuario verificar la fuente sin salir del navegador.
+- Descripcion accesible de viewports: genera las seis secciones estructuradas (proposito, texto visible, entradas, estado, bloqueadores, desconocidos) para alimentar lectores de pantalla o resumenes de pagina en aplicaciones de accesibilidad.
+- Verificacion de respuestas en agentes de navegacion: dado un par pregunta-respuesta propuesto, el modelo puntua si la respuesta es correcta mediante el margen Yes/No, actuando como filtro de calidad antes de ejecutar una accion en la pagina.
+- Automatizacion de tareas web repetitivas: en combinacion con el agente WebBrain, el modelo decide el siguiente paso en tareas como rellenar formularios o localizar botones, usando la descripcion visual y la senal de decision para reducir acciones erroneas.
+- Asistente offline de consulta: con pasajes de Wikipedia o Emergency Box precargados, el modelo responde preguntas sin conexion, util en entornos con conectividad limitada o en escenarios de emergencia.
+- Clasificacion y enrutado de intenciones en el navegador: el modelo distingue entre peticiones de Ask, Act y Dev y rechaza las que no corresponden a su rol, lo que permite enrutar cada solicitud al componente adecuado del agente.
+- Evaluacion de calidad de descripciones visuales: el modo de descripcion estructurada se puede usar para comparar capturas de pantalla antes y despues de un cambio de UI y detectar regresiones visuales en pruebas automatizadas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card (puertas de evaluación internas, no benchmarks académicos estándar):
+Los datos proceden de la evaluacion del autor publicada el 2 de diciembre de 2026, con muestras fijas y respuestas visibles o resultados de tarea. Compass y LFM3-VL-2B se evaluaron en Q8_0 GGUF, y LFM2.5-24B-A2B en Q4_K_M. MiniWoB++ uso ocho tareas con cinco semillas cada una y un limite de salida de 512 tokens. El entrenamiento de Compass incluyo tareas de la misma familia, y la evaluacion uso semillas nuevas.
 
-| Puerta de evaluación | Objetivo | Resultado | Estado |
+| Benchmark | Compass VLD v6 2B | LFM3-VL-2B | LFM2.5-24B-A2B |
+|---|---:|---:|---:|
+| Media de ocho suites de entrada de texto | 34,2 % | 26,7 % | 33,4 % |
+| Media de tres suites visuales y de navegador | 68,1 % | 63,5 % | — |
+| MiniWoB++ | 45,0 % | 17,5 % | 0,0 % |
+
+El autor senala que Compass quedo a 4,3 puntos porcentuales de Qwen3.6-35B-A3B (38,5 %) en la misma media acotada de ocho suites, y que Qwen3.6 alcanzo con frecuencia el limite de 1.024 tokens. Tambien se publican puertas de evaluacion internas:
+
+| Puerta de evaluacion | Objetivo | Resultado | Estado |
 |---|---|---|---|
-| Vision Suite Q4_K_M (E1) | ≥ 44/100 estricto y > 58 (base v5) | 62/100 estricto; rúbrica media 0,8930; 0 errores; 1,13 s de latencia | PASS |
-| Vision Suite Q8_0 (E1) | Verificación de referencia | 66/100 estricto; rúbrica media 0,8994; 0 errores; 1,50 s de latencia | PASS |
-| Validez de seis secciones (E5) | ≥ 99,0 % | 99,00 % (495/500 casos de validación VL-2 retenidos) | PASS |
-| d1 final_test Raw Verify (E3) | ≥ 120/126 verify, 24/24 comp, 0/48 falsos comp, ≥ 23/24 unknown | 122/126 verify, 24/24 comp, 0/48 falsos comp, 24/24 unknown | PASS |
-| Chat in-browser retenido (E4) | Idioma ≥ 95 %, Act ≥ 95 %, citas 100 %, 0 fugas | Idioma 95,95 %, Act 100,0 %, citas 100,0 %, fugas 0 | PASS |
-| Routing Replay (E2) | Estructurado ≥ 95/100, laxo > 32/89, 0 aciertos por longitud | Estructurado 96/100, laxo 33/89, aciertos por longitud 0 | PASS |
-
-No se han publicado resultados de benchmarks académicos estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Vision Suite Q4_K_M (E1) | >= 44/100 estricto y > 58 (base v5) | 62/100 estricto (rubrica media 0,8930, 0 errores, 1,13 s) | PASS |
+| Vision Suite Q8_0 (E1) | Verificacion de referencia | 66/100 estricto (rubrica media 0,8994, 0 errores, 1,50 s) | PASS |
+| Validez de seis secciones (E5) | >= 99,0 % | 99,00 % (495/500 casos de validacion VL-2) | PASS |
+| d1 final_test Raw Verify (E3) | >= 120/126 verify, 24/24 comp, 0/48 falsos comp, >= 23/24 unknown | 122/126 verify, 24/24 comp, 0/48 falsos comp, 24/24 unknown | PASS |
+| Chat en navegador held-out (E4) | Idioma >= 95 %, Act >= 95 %, citas 100 %, 0 fugas | Idioma 95,95 %, Act 100,0 %, citas 100,0 %, fugas 0 | PASS |
+| Routing Replay (E2) | Estructurado >= 95/100, laxo > 32/89, 0 hits de longitud | Estructurado 96/100, laxo 33/89, hits de longitud 0 | PASS |
 
 ## Requisitos de hardware
 
-- VRAM estimada: alrededor de 4 GB en BF16 para los 1,9 B de parámetros; aproximadamente 2 GB en Q8_0 y en torno a 1,2-1,5 GB en Q4_K_M, sin contar el codificador de visión ni el overhead de contexto.
-- GPU recomendadas: no especificadas por el autor; por tamaño, cualquier GPU con al menos 4-6 GB de VRAM es suficiente para BF16, y GPUs de consumo como RTX 3060, RTX 4060 o superiores para cuantizaciones ligeras.
-- Cabe en GPU de consumo: sí, previsiblemente en la mayoría de tarjetas con 4 GB o más en Q4_K_M; el despliegue objetivo es WebGPU en el navegador, por lo que también está pensado para ejecución en cliente.
-- Opciones de despliegue: transformers con `trust_remote_code=True`; ONNX Runtime Web (bundle `decoder_q8f16.onnx`, `decoder_q4f16.onnx`, `vision_encoder_fp16.onnx`); llama.cpp mediante los GGUF (`BF16`, `Q8_0`, `Q4_K_M`, `mmproj-F16`) con endpoints `/v1/chat/completions` y `/v1/systemone`; adaptadores LoRA para fine-tuning adicional.
-- Latencia: el autor reporta 1,13 s con Q4_K_M y 1,50 s con Q8_0 en su suite de visión; no se publican cifras de throughput.
+- VRAM estimada para inferencia: en BF16, aproximadamente 3,8 GB solo para pesos (1,92 mil millones de parametros); en Q8_0, alrededor de 2 GB; en Q4_K_M, en torno a 1,2-1,5 GB, mas el coste del encoder visual y del contexto.
+- GPU recomendadas: cualquier GPU consumer con 4-8 GB de VRAM puede ejecutar las cuantizaciones Q4_K_M y Q8_0; para BF16 se recomienda al menos 8 GB. En servidor, A100, H100 o L40S ofrecen margen para lotes mayores y contexto extendido.
+- Cabe en GPU consumer: si, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores, especialmente con Q4_K_M o Q8_0.
+- Opciones de despliegue: llama.cpp mediante los GGUF publicados (endpoints `/v1/chat/completions` y `/v1/systemone`), ONNX Runtime Web o WebGPU con los bundles `decoder_q8f16.onnx`, `decoder_q4f16.onnx` y `vision_encoder_fp16.onnx`, y transformers con los pesos safetensors. No se documenta soporte explicito de vLLM, TGI u Ollama en la informacion disponible.
+- Latencia: el autor reporta 1,13 s en Q4_K_M y 1,50 s en Q8_0 para la suite de vision, con 0 errores. No se publican cifras de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Formatos |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WebBrain Compass VLD v6 2B | ≈1,9 B | no disponible | Agente de navegador multimodal in-browser, verificación Yes/No | LFM Open License v1.0 | safetensors, ONNX, GGUF, LoRA |
-| LiquidAI/LFM3-VL-2B (base) | ≈2 B | no disponible | Modelo multimodal generalista | LFM Open License v1.0 | safetensors |
-| webbrain-one/lfm3-vld-2b-multipass (predecesor) | ≈2 B | no disponible | Afinado intermedio para tareas de navegador | LFM Open License v1.0 | safetensors |
-| Compass VLD Tiny v5 (generación anterior) | no disponible | no disponible | Agente de navegador in-browser previo | no disponible | no disponible |
-
-No se dispone de datos de benchmarks comparativos con alternativas de la misma categoría en la información proporcionada.
+| WebBrain Compass VLD v6 2B | 1,92 mil millones | No disponible | 34,2 % en ocho suites de texto; 68,1 % en tres suites visuales; 45,0 % en MiniWoB++ | LFM Open License v1.0 | Hugging Face, GGUF, ONNX, LoRA |
+| LiquidAI LFM3-VL-2B | 2 mil millones (aprox.) | No disponible | 26,7 % en ocho suites de texto; 63,5 % en tres suites visuales; 17,5 % en MiniWoB++ | LFM Open License v1.0 | Hugging Face |
+| LFM2.5-24B-A2B | 24 mil millones totales, A2B (MoE) | No disponible | 33,4 % en ocho suites de texto; sin cobertura en el grupo visual; 0,0 % en MiniWoB++ | No disponible en la informacion | Hugging Face |
+| Qwen3.6-35B-A3B | 35 mil millones totales, A3B (MoE) | No disponible | 38,5 % en la misma media acotada de ocho suites | No disponible en la informacion | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho: está afinado para tres roles concretos (chat con citas, descripción de viewport y verificación binaria); no debe esperarse un rendimiento de propósito general comparable a modelos multimodales más grandes.
-- No soporta tool calling ni function calling por diseño, lo que limita su integración en pipelines que dependan de herramientas externas.
-- Riesgo de alucinación en respuestas de chat: aunque el protocolo de verificación y las citas mitigan parte del problema, el modelo no garantiza corrección factual fuera de los pasajes de referencia.
-- Idiomas: no se declaran idiomas soportados en la ficha de Hugging Face; la cobertura multilingüe es parcial y está sesgada por la composición de `chat_inbrowser` (turco ≥20 %), por lo que el rendimiento en castellano no está documentado.
-- Licencia LFM Open License v1.0: es una licencia "other" con posibles restricciones para uso comercial; debe revisarse el texto completo antes de desplegar en producción.
-- Longitud de contexto no documentada: no es posible planificar escenarios de contexto largo sin verificación empírica.
-- Requiere `trust_remote_code=True` en transformers, lo que implica ejecutar código del repositorio; conviene auditar el código antes de usarlo en entornos sensibles.
-- El modelo se distribuye con muy poca adopción (17 descargas, 0 likes) y sin validación externa independiente de los resultados reportados por el autor.
-- Las cifras de evaluación proceden de puertas internas del autor y no de benchmarks académicos estandarizados, por lo que no son directamente comparables con otros modelos.
+- La model card no detalla sesgos conocidos; al entrenarse sobre trazas de navegacion y renders web sinteticos, puede heredar sesgos de esos datos, especialmente en descripciones visuales de interfaces.
+- Riesgo de alucinacion en preguntas sobre paginas: las citas `[WB-W-XXXXXX]` mitigan el problema, pero no lo eliminan; conviene validar la fuente citada en produccion.
+- La longitud de contexto no esta publicada; el autor menciona un limite de salida de 1.024 tokens en algunas evaluaciones, lo que sugiere restricciones practicas en respuestas largas.
+- Los idiomas soportados no se enumeran; el comportamiento multilingue se limita al rechazo educado en el idioma del usuario y no hay garantias de calidad en idiomas distintos del ingles.
+- La licencia LFM Open License v1.0 impone condiciones para uso comercial; es necesario revisar sus terminos antes de desplegar el modelo en productos.
+- El modelo esta disenado para operar sin tool calls y con roles acotados (Ask, Vision, Verify); usarlo fuera de ese diseno puede degradar la calidad.
+- La evaluacion la publica el propio autor, con tareas de la misma familia en el entrenamiento y semillas nuevas en la evaluacion; los resultados deben interpretarse con cautela hasta que existan evaluaciones independientes.
+- El modelo base es de octubre de 2026 y el fine-tuning de diciembre de 2026; el ecosistema de herramientas (vLLM, TGI, Ollama) puede no tener soporte completo todavia.
 
 ## Enlaces
 
@@ -100,5 +103,7 @@ No se dispone de datos de benchmarks comparativos con alternativas de la misma c
 - Bundle ONNX para WebGPU: https://huggingface.co/webbrain-one/webbrain-compass-vld-v6-2b-onnx
 - Exportaciones GGUF para llama.cpp: https://huggingface.co/webbrain-one/webbrain-compass-vld-v6-2b-gguf
 - Adaptador LoRA y pesos del proyector: https://huggingface.co/webbrain-one/webbrain-compass-vld-v6-2b-lora
-- Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
-- Afinado intermedio: https://huggingface.co/webbrain-one/lfm3-vld-2b-multipass
+- Modelo base intermedio: https://huggingface.co/webbrain-one/lfm3-vld-2b-multipass
+- Modelo base original: https://huggingface.co/LiquidAI/LFM3-VL-2B
+- Sitio del proyecto WebBrain: https://webbrain.one/
+- Repositorio WebBrain en GitHub: https://github.com/webbrain-one/webbrain

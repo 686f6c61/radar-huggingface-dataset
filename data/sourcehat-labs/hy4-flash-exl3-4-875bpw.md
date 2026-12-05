@@ -2,95 +2,90 @@
 
 ## Resumen
 
-HY4-Flash-EXL3-4.875bpw es una cuantización estándar del checkpoint instructivo Hy4-flash de Tencent, publicada por SourceHat-Labs. No se trata de un modelo nuevo ni de un ajuste fino: el autor declara explícitamente que no hay ediciones de comportamiento ni entrenamiento adicional, sino únicamente una compresión de los pesos de los expertos enrutados y del almacenamiento Engram del modelo original. El resultado es un artefacto de 160,37 GiB distribuido en 2.698 ficheros safetensors.
+HY4-Flash-EXL3-4.875bpw es una cuantización estándar del checkpoint de instrucción Hy4-flash de Tencent, publicada por SourceHat-Labs. Se trata de un modelo de arquitectura mixture-of-experts (MoE) con 8.311.561.126 parámetros totales registrados en safetensors, orientado a generación de texto y conversación. La cuantización aplica EXL3 a 4.875 bits por peso sobre los expertos enrutados, manteniendo la cabeza de salida en BF16 original y conservando los pesos nativos de visión y el módulo de borrador DFly2.
 
-El modelo base es un transformer de tipo mixture-of-experts (MoE) con capacidades multimodales (visión), decodificación especulativa nativa (DFly2) y un mecanismo denominado Engram para almacenamiento de tablas en host. La cuantización EXL3 se aplica a 4,875 bits por peso de experto enrutado a lo largo de 41 bloques: siete octavos de los expertos usan 5 bits y un octavo usan 4 bits. La cabeza de salida, los pesos de visión y el módulo de borrador (draft) se conservan en BF16 original.
+El modelo resuelve el problema de desplegar un MoE de gran tamaño en hardware limitado: reduce la huella de los expertos enrutados a 4.875 bpw (siete octavos a 5 bits, un octavo a 4 bits) sobre 41 bloques, mientras preserva la codificación posicional original y una ventana de contexto operativa de 524.288 tokens con límite nativo de 1.048.576 tokens. Es relevante porque permite servir el modelo en 2 GPUs de 64 GiB conectadas por P2P, algo inviable con los pesos BF16 originales.
 
-Su relevancia es práctica: permite ejecutar un modelo MoE de gran tamaño en dos GPUs de 64 GiB conectadas por peer-to-peer, con una asignación de caché KV Q8 compartida de 1.400.064 tokens, manteniendo la ventana de contexto original de 524.288 tokens por defecto y 1.048.576 tokens como límite nativo. Es, por tanto, una vía para desplegar Hy4-flash con menos VRAM, a costa de requerir un runtime EXL3 específico con soporte para expertos latentes, RoPE original, Engram en host y DFly2 nativo.
+El paquete incluye las tablas Engram respaldadas en host (cuatro tablas FP8 E4M3 con escalas BF16 mapeadas en memoria), lo que implica que el artefacto completo descargado (172,2 GB, 2.698 archivos) no reside íntegramente en VRAM. La licencia es la Tencent Hy License, no permisiva por defecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE) con vision y decodificacion especulativa DFly2; detalles de capas y dimensiones no disponibles |
-| Parametros totales | no disponible |
+| Arquitectura | Mixture-of-experts (MoE) transformer, con módulo de borrador DFly2 y torre de visión |
+| Parametros totales | 8.311.561.126 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 524.288 tokens por defecto; 1.048.576 tokens limite nativo |
-| Tipos de cuantizacion | EXL3 a 4,875 bits por peso de experto enrutado (5 bits en 7/8 de expertos, 4 bits en 1/8); cabeza de salida en BF16; vision y draft en precision original; Engram en cuatro tablas FP8 E4M3 con escalas BF16 |
+| Longitud de contexto | 524.288 tokens operativos por defecto; 1.048.576 tokens nativos |
+| Tipos de cuantizacion | EXL3 a 4.875 bpw en expertos enrutados (5 bits en 7/8, 4 bits en 1/8); cabeza de salida en BF16; Engram en FP8 E4M3 con escalas BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | tencent-hy-license (Tencent Hy License) |
-| Formato de pesos | safetensors (2.698 ficheros, 172.198.397.078 bytes / 160,37 GiB), con indexado en `model.safetensors.index.json` y packs de expertos por capa y experto |
+| Formato de pesos | safetensors (packs de expertos agrupados por capa y experto; índice `model.safetensors.index.json`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer de mezcla de expertos con módulos adicionales: un codificador visual, un mecanismo de decodificación especulativa nativo de cinco bloques denominado DFly2 y un sistema de tablas Engram respaldadas en memoria del host. La cuantización conserva la codificación posicional RoPE original y la configuración de arquitectura del checkpoint fuente (`config.json` sin cambios). Los expertos enrutados se empaquetan por capa y experto en `standard-expert-packs/4p875-tp2/`, con la precisión por capa documentada en `weight-contract.json`.
+La arquitectura es un transformer MoE con 41 bloques, donde los expertos enrutados se empaquetan en un formato propio de ExLlamaV3 (EXL3) que los cargadores estándar de Transformers y ExLlamaV3 no soportan directamente. El modelo conserva la codificación posicional RoPE original, un módulo de borrador nativo de cinco bloques DFly2 para decodificación especulativa y los pesos de visión originales. La cuantización no introduce ediciones de comportamiento ni fine-tuning adicional: es una conversión pura de precisión sobre el checkpoint `tencent/Hy4-flash` en el commit `d88c9dfd96ba`.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base utilizó RLHF o DPO. El autor de la cuantización no aporta datos de entrenamiento porque no realizó ninguno: se limita a comprimir los pesos de `tencent/Hy4-flash` en la revisión `d88c9dfd96ba`. La innovación técnica de este artefacto es el propio esquema de empaquetado: expertos latentes cuantizados a precisión mixta, Engram mapeado en host para no consumir VRAM y retención del draft y la visión en su precisión original para no degradar la decodificación especulativa ni la percepción visual.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. La model card solo documenta el proceso de cuantización y verificación. La innovación técnica destacable es el empaquetado de expertos con precisión por capa (definida en `weight-contract.json`) y el uso de tablas Engram respaldadas en host mediante memory-mapping, lo que reduce la presión sobre VRAM a costa de ancho de banda de host.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, heredadas del checkpoint instructivo Hy4-flash.
-- Procesamiento de visión: los pesos visuales originales se conservan sin cuantizar.
-- Decodificación especulativa nativa mediante DFly2, que acelera la generación en teoría; el autor verificó que target-only y DFly2 producen los mismos primeros 16 tokens greedy en cuatro peticiones de prueba.
-- Contexto muy largo: hasta 524.288 tokens operativos por defecto y 1.048.576 tokens nativos.
-- Soporte de tool calling y function calling: no confirmado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la información disponible.
-- Capacidades multilingües: no disponible el listado de idiomas.
-- Modo thinking explícito: no disponible.
+- Generación de texto y conversación multi-turno, con pipeline declarado `text-generation` y `conversational`.
+- Razonamiento y matemáticas: capacidades heredadas del modelo base, no verificadas de forma independiente en esta cuantización.
+- Generación de código: no documentada explícitamente en la información disponible.
+- Visión: los pesos de visión originales se conservan, por lo que el modelo mantiene la torre multimodal del base.
+- Decodificación especulativa nativa mediante el módulo DFly2 de cinco bloques.
+- Contexto largo: ventana operativa de 524.288 tokens y límite nativo de 1.048.576 tokens.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Procesamiento de documentación extensa: con 524.288 tokens de contexto operativo, el modelo puede ingerir contratos, expedientes o bases de código completas en una sola pasada sin fragmentación, lo que reduce la pérdida de contexto entre trozos.
-- Análisis de imágenes en flujos documentales: al conservar los pesos de visión en precisión original, es adecuado para extraer información de capturas, diagramas o documentos escaneados dentro de una conversación larga.
-- Asistentes conversacionales de dominio con historial prolongado: la ventana de contexto permite mantener sesiones de atención al cliente o tutoría con cientos de miles de tokens de historial acumulado.
-- Investigación sobre cuantización de MoE: el paquete documenta precisión por capa (`weight-contract.json`) y verificación de equivalencia de tokens, lo que lo convierte en material útil para estudiar el impacto de EXL3 en expertos enrutados.
-- Despliegue en infraestructura de dos GPUs de 64 GiB: encaja en nodos con dos aceleradores peer-connected, un perfil más asequible que el checkpoint BF16 completo para equipos que ya dispongan de ese hardware.
-- Evaluación comparativa de decodificación especulativa: la retención de DFly2 permite medir latencia con y sin drafting sobre el mismo artefacto; el autor reporta 19,73 s sin drafting frente a 50,32 s con drafting en su fixture de cuatro peticiones cortas.
+- Procesamiento de documentos extensos: con 524.288 tokens de contexto operativo, el modelo puede ingerir libros completos, expedientes o bases de código en una sola pasada sin fragmentación, lo que resulta adecuado para resumen y extracción sobre corpus largos.
+- Servicio de chat con historial largo: la ventana amplia permite mantener conversaciones multi-turno con memoria extensa, útil en asistentes técnicos o de soporte donde el historial crece rápidamente.
+- Análisis multimodal de documentos: al conservar los pesos de visión originales, puede emplearse para describir imágenes, extraer texto de capturas o interpretar diagramas junto a texto.
+- Inferencia en clúster reducido: al caber en 2 GPUs de 64 GiB con P2P, es viable para equipos con un nodo de dos aceleradores que necesiten servir un MoE grande sin recurrir a infraestructura mayor.
+- Decodificación especulativa en producción: el módulo DFly2 permite acelerar la generación cuando la latencia es crítica, aunque las mediciones publicadas son de fixture y no de throughput de servicio.
+- Investigación sobre cuantización: el paquete documenta precisión por capa y contrato de pesos, lo que lo convierte en material útil para estudiar el impacto de EXL3 en MoE.
+- Evaluación de contexto extremo: el límite nativo de 1.048.576 tokens sirve para experimentar con recuperación en contextos de un millón de tokens, siempre que se valide la latencia real.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la información disponible.
 
-El único dato de rendimiento aportado por el autor es una medición de fixture: cuatro peticiones de texto cortas y desiguales, con decodificación de 19,73 s sin drafting y 50,32 s con drafting, sobre 2 GPUs de 64 GiB peer-connected con una asignación KV Q8 compartida de 1.400.064 tokens. El propio autor advierte que son resultados de fixture y no cifras de throughput en servicio.
+La model card solo reporta una verificación funcional: el modelo completo cargó en 2 GPUs de 64 GiB con P2P y una asignación KV Q8 compartida de 1.400.064 tokens. En cuatro peticiones de texto cortas y desiguales, la generación solo con target y con DFly2 nativo produjo los mismos primeros 16 tokens greedy por petición. La decodificación tardó 19,73 s sin borrador y 50,32 s con borrador en ese fixture, cifras que el autor advierte explícitamente que no constituyen afirmaciones de throughput de servicio.
 
 ## Requisitos de hardware
 
-- VRAM: el artefacto pesa 160,37 GiB en disco, pero esa cifra no equivale a VRAM residente; el dato de 4,875 bpw aplica solo a expertos enrutados, no a la precisión media del conjunto.
-- Configuración verificada: 2 GPUs de 64 GiB conectadas por peer-to-peer, con 1.400.064 tokens de caché KV Q8 compartida.
-- Las tablas Engram (cuatro tablas FP8 E4M3 con escalas BF16) se mapean en memoria del host, por lo que hay que reservar RAM de sistema además de VRAM.
-- Hay que dejar VRAM libre para el draft, la caché KV y los buffers del runtime.
-- No cabe en GPUs de consumo convencionales: el tamaño del paquete y la necesidad de topología multi-GPU peer-connected lo excluyen de una RTX 4090 única.
-- Despliegue: requiere un runtime EXL3 con soporte específico para HY4 (expertos latentes, RoPE original, Engram en host y DFly2 nativo). Un cargador estándar de Transformers no puede interpretar estos packs, y los ficheros por sí solos no añaden soporte HY4 a ExLlamaV3 estándar.
-- Latencia y throughput: solo disponible la medición de fixture citada; no hay cifras de servicio publicadas.
+- VRAM estimada: el artefacto descargado ocupa 160,37 GiB, pero las tablas Engram se mapean en host y no residen en VRAM; hay que reservar memoria adicional para el borrador, la caché KV y los buffers de runtime.
+- GPU recomendadas: 2 GPUs de 64 GiB con conexión P2P (por ejemplo, A100 80GB o H100 80GB en configuración equivalente); el autor probó en 2 x 64 GiB peer-connected.
+- GPU de consumo: no cabe en GPUs de consumo convencionales (RTX 4090 de 24 GiB) por el tamaño del empaquetado y la necesidad de P2P.
+- Opciones de despliegue: runtime propio incluido en `runtime/hy4-exl3-serving-source.tar.gz`, con guía `runtime/SERVING.md` y perfil `runtime/REFERENCE-PROFILE.json`. Los cargadores estándar de Transformers y ExLlamaV3 no soportan este layout de packs de expertos.
+- Latencia y throughput: solo hay datos de fixture (19,73 s sin drafting, 50,32 s con drafting en cuatro peticiones cortas); no hay cifras de serving publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HY4-Flash-EXL3-4.875bpw | no disponible | 524.288 por defecto / 1.048.576 nativo | EXL3 4,875 bpw en expertos | tencent-hy-license | Hugging Face, 0 descargas |
-| tencent/Hy4-flash (base) | no disponible | 524.288 por defecto / 1.048.576 nativo | BF16 original | tencent-hy-license | Hugging Face |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre otros modelos comparables de tamaño o tarea en la documentación proporcionada.
+No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos de la misma categoría que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- La licencia Tencent Hy License es de tipo "other"; es imprescindible revisar sus términos antes de cualquier uso comercial, ya que no se detallan en la información disponible.
-- El modelo no ha sido ajustado ni alineado por el autor de la cuantización: cualquier sesgo o comportamiento del checkpoint Hy4-flash se hereda sin cambios.
-- Riesgo de alucinación: no evaluado en la información disponible.
-- Idiomas soportados: no documentados, lo que impide garantizar calidad fuera de los idiomas del modelo base.
-- La cuantización a 4,875 bits puede degradar la calidad frente al BF16 original; el autor solo verificó coincidencia en los primeros 16 tokens greedy de cuatro peticiones cortas, no en generaciones largas ni en tareas de razonamiento.
-- El resultado de verificación no establece el uso completo del pool de 1M tokens con historiales reales, ni la latencia de servicio a 1M tokens, ni la generación con visión.
-- Dependencia fuerte de un runtime específico: sin soporte HY4 en EXL3, el artefacto es inutilizable con herramientas estándar.
-- El repositorio registra 0 descargas y 0 likes, por lo que no hay validación independiente de la comunidad.
-- La ventana de 1.048.576 tokens es capacidad agregada del pool compartido, no un límite por petición.
+- La licencia Tencent Hy License no es permisiva por defecto; es necesario revisar sus términos antes de cualquier uso comercial.
+- El modelo es una cuantización downstream de pesos de Tencent; SourceHat-Labs no es el autor original y no ofrece garantías sobre el comportamiento.
+- El formato de packs de expertos requiere un runtime específico; no es cargable con Transformers ni ExLlamaV3 estándar, lo que limita la portabilidad.
+- La cifra de 4.875 bpw se refiere solo a los expertos enrutados, no a la precisión media ni a la VRAM residente del artefacto completo.
+- Las tablas Engram respaldadas en host pueden introducir latencia dependiente del ancho de banda de host y de PCIe.
+- La verificación publicada cubre solo peticiones cortas; no se ha validado el uso completo del pool de 1M tokens con historiales reales, la latencia de servicio a 1M tokens ni la generación con visión.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible, pero inherentes a los modelos de lenguaje; deben evaluarse en el dominio de despliegue.
+- Idiomas soportados no especificados; no se puede garantizar calidad multilingüe sin evaluación previa.
+- Solo 131 descargas y 1 like en el momento de la consulta: comunidad pequeña y poca validación externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SourceHat-Labs/HY4-Flash-EXL3-4.875bpw
 - Modelo base: https://huggingface.co/tencent/Hy4-flash
-- Revisión del checkpoint fuente: https://huggingface.co/tencent/Hy4-flash/tree/d88c9dfd96ba4f2e6b92adba0b8e8f1c8696f959
-- Licencia: LICENSE (incluida en el repositorio del modelo)
-- Metadatos de verificación: `release-verification.json` (incluido en el repositorio)
-- Contrato de pesos: `weight-contract.json` (incluido en el repositorio)
-- Manifiesto Engram: `engram/manifest.json` (incluido en el repositorio)
+- Commit del checkpoint base: https://huggingface.co/tencent/Hy4-flash/tree/d88c9dfd96ba4f2e6b92adba0b8e8f1c8696f959
+- Licencia: https://huggingface.co/SourceHat-Labs/HY4-Flash-EXL3-4.875bpw/blob/main/LICENSE
+- Guía de servicio: `runtime/SERVING.md` dentro del repositorio
+- Perfil de referencia: `runtime/REFERENCE-PROFILE.json` dentro del repositorio
+- Verificación de release: `release-verification.json` dentro del repositorio

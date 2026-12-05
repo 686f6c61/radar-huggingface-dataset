@@ -2,113 +2,101 @@
 
 ## Resumen
 
-Este repositorio contiene una build de LiteRT-LM del modelo Gemma 4 E4B (variante instruct, `it`) con una unica modificacion respecto al original de `litert-community`: el grafo que convierte las posiciones de token en fases rotatorias (RoPE) ha sido reescrito para ser exacto en coma flotante de 16 bits. El autor es el usuario de Hugging Face PowerBeef02 y el modelo base es `litert-community/gemma-4-E4B-it-litert-lm`. El problema que resuelve es concreto y medible: con activaciones de 16 bits, la implementacion original corrompe secuencias verbatim (digitos, identificadores, citas) cuando el contexto supera los 2.048 tokens, porque el CAST de la posicion INT32 a float16 no puede representar todos los enteros por encima de 2.048 (2049 se convierte en 2048, y {2051, 2052, 2053} en 2052).
+Gemma 4 E4B (LiteRT-LM) con posiciones rotatorias exactas en float16 es una variante del modelo Gemma 4 E4B publicado por Google en formato LiteRT-LM para inferencia en dispositivo, redistribuido por el usuario PowerBeef02. No se trata de un reentrenamiento ni de un ajuste fino: los pesos son byte a byte idénticos al modelo base `litert-community/gemma-4-E4B-it-litert-lm`. La modificación es puramente a nivel de grafo: se reescribe el subgrafo que convierte las posiciones de token en fases rotatorias (RoPE) para eliminar la pérdida de precisión que sufre la implementación original cuando las activaciones se calculan en 16 bits.
 
-El arreglo divide la posicion como `2048·h + l`: la parte baja `l` (0-2047) es exacta en float16 y pasa por el camino original (MUL / SIN / COS), mientras que la fase de `2048·h` se obtiene de una tabla precalculada seleccionada con `onehot(h)`, y ambas se combinan mediante adicion de angulos usando solo valores en [−1, 1]. Se aplica a las cuatro firmas del grafo (`decode`, `prefill_1024`, `prefill_128`, `verify`) y al `mtp_drafter` de decodificacion especulativa. Los pesos son byte a byte identicos al original: solo cambia el grafo.
+El problema que resuelve es concreto y documentado en el issue #3913 de LiteRT-LM: con activaciones de 16 bits, el grafo original convierte la posición entera INT32 a float y aplica seno y coseno; por encima de la posición 2.048 ese float no puede representar todos los enteros, de modo que tokens vecinos comparten fases rotatorias y el modelo corrompe secuencias literales (dígitos, identificadores, citas). Este repositorio ofrece dos builds: uno estándar con ventana de 32K exacta hasta la posición 32.767 y compatible con LiteRT-LM v0.18.0 o superior, y otro extendido (agello v2) con ventana de 128K, anillos KV locales de 1.536 ranuras y verificación especulativa de 8 posiciones, que requiere el runtime `agello-litert-lm`.
 
-La relevancia es practica para despliegue en el dispositivo: mantiene la velocidad de fp16 (la correccion no cuesta rendimiento segun las mediciones del autor) y arregla un fallo que afecta a cualquier caso de uso en el que haya que copiar o citar texto literal con contexto largo. Es una correccion no oficial, de un repositorio con 1 descarga y 0 likes en el momento de redactar esta ficha, y el propio autor recomienda migrar a la solucion oficial de Google cuando este disponible.
+Es relevante ahora porque permite ejecutar Gemma 4 E4B en GPUs de clase móvil y consumer (M1, M4, A19 Pro, Pixel 8a) manteniendo fidelidad literal en contextos largos, algo crítico para tareas de extracción, agentes con tool calling y generación de código donde un solo dígito alterado invalida el resultado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No detallada en la model card; build LiteRT-LM del modelo Gemma 4 E4B (Google), con grafo RoPE reescrito y `mtp_drafter` para decodificacion especulativa |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | Hasta 32.767 posiciones (16 bloques de 2.048), que es la ventana maxima que LiteRT-LM utiliza para este modelo |
-| Tipos de cuantizacion | Activaciones de 16 bits (fp16) por defecto; el modelo puede ejecutarse tambien con activaciones fp32 |
+| Arquitectura | Transformer (Gemma 4 E4B) con atención de ventana deslizante local y capas globales; grafo LiteRT-LM con RoPE reescrito |
+| Parametros totales | no disponible (el modelo base es E4B; el repo pesa 14,7 GB) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 32.768 tokens (build estándar, exacto hasta 32.767); 131.072 tokens (build agello v2, probado a 65.536) |
+| Tipos de cuantizacion | fp16 (activaciones de 16 bits); no se documentan otras cuantizaciones |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM), 3.659.988.992 bytes (3,66 GB) |
-| Tamano del repositorio | 3,7 GB |
-| Memoria tras la carga | 2,04 GB (medido en iPhone 17 Pro con GPU Metal) |
-| Version minima del runtime | LiteRT-LM v0.18.0 |
-| Modalidades incluidas | Texto, vision y audio (segun la model card) |
+| Formato de pesos | `.litertlm` (LiteRT-LM); pesos sin modificar respecto al original |
 
 ## Arquitectura y entrenamiento
 
-No se proporciona informacion sobre la arquitectura interna ni sobre el proceso de entrenamiento en la documentacion disponible. Lo que si se detalla es la intervencion sobre el grafo de inferencia: el modelo base es Gemma 4 E4B en su variante instruct, empaquetado en el formato LiteRT-LM de Google AI Edge, e incluye un `mtp_drafter` (multi-token prediction) que actua como modelo borrador en decodificacion especulativa. La modificacion afecta tanto al modelo principal como al borrador.
+El modelo subyacente es Gemma 4 E4B, un transformer de la familia Gemma 4 de Google, y este repositorio no altera ni el entrenamiento ni los pesos: solo modifica el grafo de inferencia. La edición principal sustituye el cálculo en tiempo de ejecución de las fases rotatorias (`CAST → MUL(frecuencias inversas) → SIN/COS`) por un esquema de descomposición de la posición como `512·h + l`. El bloque bajo `l` (0–511) pasa por el camino original, la fase de `512·h` se obtiene de una tabla precalculada de 64 entradas seleccionada con `onehot(h)`, y ambas se combinan mediante suma de ángulos usando solo valores en [−1, 1]. Se eligió 512 y no 2.048 porque en GPUs de clase M1 el propio MUL/SIN/COS pierde precisión cuando el ángulo supera aproximadamente 1.650.
 
-El cambio tecnico consiste en sustituir el calculo en tiempo de ejecucion de los angulos rotatorios (que partia de una copia en coma flotante de la posicion INT32, mediante `CAST → MUL(frecuencias inversas) → SIN/COS`) por un esquema de dos componentes: posicion baja exacta en fp16 mas fase de bloque alto leida de una tabla precalculada. Las operaciones nuevas usan solo patrones que el modelo ya emplea (tensores 4-D y reducciones sobre el ultimo eje), lo que evita introducir kernels nuevos. Los pesos no se tocan, por lo que no hay reentrenamiento, fine-tuning ni RLHF/DPO asociado a esta publicacion.
+El build agello v2 añade tres ediciones adicionales solo de grafo: anillos KV locales de 1.536 ranuras para las 20 cachés de ventana deslizante, extensión de la caché global y la máscara a 131.072 posiciones con tablas GATHER analíticas en FP64 (`[257, F]` alta y `[512, F]` baja, con error de fase binario16 inferior a 0,001 rad en 0..131.072), y una firma especulativa `verify_8` de 8 posiciones para rondas de 7 borradores. No se documenta en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y conversacion en modo instruct, heredadas del modelo base Gemma 4 E4B (no se detallan capacidades adicionales en la model card).
-- Copia y reproduccion verbatim de secuencias exactas (digitos, identificadores, citas) con contexto de hasta 32.767 tokens, que es precisamente el fallo que corrige esta build.
-- Procesamiento de imagenes (vision) y de audio, segun se indica en las instrucciones de uso.
-- Inferencia en el dispositivo (on-device) en CPU o GPU, sin necesidad de sobreescribir el tipo de activacion.
-- Decodificacion especulativa mediante el `mtp_drafter` incluido, con texto de salida identico al de la ruta FP32 + MTP segun las mediciones del autor.
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Capacidades multilingues: no disponibles.
-- Modo de pensamiento explicito (thinking mode): no disponible.
+- Generación de texto y razonamiento conversacional multi-turno (modelo instruct, sufijo `-it`).
+- Copia y reproducción literal de secuencias de dígitos, identificadores y citas en contextos largos, que es precisamente el fallo que corrige esta variante.
+- Decodificación especulativa: el build estándar incluye un drafter con verificación de 4 posiciones; el build agello v2 añade verificación de 8 posiciones.
+- Recuperación de información en contexto largo (needle recall) hasta 59K tokens en el build v2.
+- Inferencia en dispositivo en GPUs móviles y de clase consumer mediante LiteRT-LM.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Tool calling, function calling, modo thinking o visión: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistentes locales sin conexion en aplicaciones iOS y macOS: al ejecutarse con LiteRT-LM sobre delegado Metal o WebGPU, el modelo puede dar servicio dentro de la propia app, sin llamadas a red, con 2,04 GB de memoria tras la carga y sin depender de un servidor.
-- Extraccion de identificadores y datos estructurados en documentos largos: numeros de factura, IBAN, DNI, numeros de serie o referencias legales requieren copia literal; la correccion de RoPE garantiza que una secuencia de 48 digitos se reproduzca sin mutaciones incluso con 30.000 tokens de contexto, algo que la build original en FP16 fallaba a partir de 2K tokens.
-- Analisis de contratos y citas textuales: en tareas juridicas o de compliance donde hay que citar fragmentos literales de un documento extenso, el modelo evita el "stutter" de copia (`…2446443…` en lugar de `…24464436…`) que invalida la respuesta.
-- Procesamiento de documentos escaneados con vision: al incluir capacidad de vision, puede leer capturas o fotografias de documentos y responder sobre su contenido, todo en el dispositivo.
-- Transcripcion y comprension de audio on-device: la modalidad de audio permite construir notas de voz, resumenes de reuniones o asistentes de accesibilidad sin enviar el audio a un servicio externo.
-- Asistentes interactivos de baja latencia: con decodificacion especulativa alcanza 38,6 tok/s a 2K tokens de contexto y 34,7 tok/s a 16K, lo que lo hace viable para interfaces conversacionales en tiempo real en movil.
-- Aplicaciones con requisitos estrictos de privacidad: al no salir los datos del dispositivo, encaja en escenarios sanitarios, financieros o corporativos donde el envio a la nube no es aceptable.
-- Reproduccion y auditoria de builds LiteRT-LM: el repositorio incluye `patch_rope.py` y hashes SHA-256, de modo que un equipo puede regenerar el fichero desde el original de Google y verificar la integridad de la build antes de desplegarla.
+- Extracción literal de datos en documentos largos: el modelo puede copiar identificadores, importes, referencias y citas sin alterar dígitos en ventanas de hasta 32K (o 128K en el build v2), lo que lo hace apto para pipelines de facturación, contratos o registros médicos donde un carácter erróneo invalida el resultado.
+- Agentes con contexto largo en móvil: con el build agello v2 y `verify_8` se pueden mantener conversaciones de agente de decenas de miles de tokens en un iPhone 17 Pro, con recuperación fiable de información intermedia.
+- Asistentes offline en dispositivo: al ejecutarse sobre LiteRT-LM en Metal, WebGPU u OpenCL, permite desplegar un asistente sin conexión en portátiles Mac y teléfonos Android de gama alta.
+- Verificación y auditoría de pipelines de IA: sirve como referencia de fidelidad para comparar otras implementaciones de RoPE en 16 bits, ya que documenta el fallo y su corrección con reproducibilidad por sha256.
+- Generación de código asistida en local: útil en entornos de desarrollo sin acceso a la nube, donde la exactitud de nombres de variables y literales numéricos es crítica.
+- Procesamiento de documentación técnica con citas: para resumir o responder preguntas sobre manuales extensos manteniendo referencias exactas a secciones y números de página.
+- Pruebas de regresión de runtimes de inferencia: los scripts de verificación y los hashes permiten validar que una actualización de LiteRT-LM no reintroduce la corrupción de posiciones.
 
 ## Benchmarks y rendimiento
 
-Tarea descrita por el autor: copiar una referencia de 48 digitos insertada entre texto de relleno sin digitos, con decodificacion greedy, en un iPhone 17 Pro con iOS 27.0.1, LiteRT-LM v0.18.0 (API Swift) y acelerador GPU Metal, con `maxNumTokens` de 32.768.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos publicados son pruebas de fidelidad específicas del autor:
 
-| Metrica | Este modelo, FP16 | Original, FP32 | Original, FP16 |
-|---|---|---|---|
-| Copias exactas, 0,7K-30K tokens | 14/14 | 14/14 | 0/3 (2K, 8K, 30K) |
-| Texto identico al original FP32 | 14/14 | n/a | n/a |
-| Prefill (tok/s) a 2K / 8K / 30K | 512 / 385 / 288 | 243 / 229 / 154 | 337 / 378 / 301 |
-| Decode (tok/s) a 2K / 8K / 30K | 22,2 / 16,1 / 11,2 | 14,2 / 13,7 / 10,4 | 14,1 / 16,0 / 11,7 |
-| Decode con decodificacion especulativa (tok/s) a 2K / 6K / 16K | 38,6 / 40,5 / 34,7 | 25,2 / 24,2 / 17,1 | n/a |
-| Memoria tras la carga | 2,04 GB | 2,76 GB | n/a |
-
-Mediciones adicionales en Mac (Apple M6, delegado WebGPU): copias exactas en 88/88 casos entre 237 y 29.960 tokens, texto identico al original FP32 en las 18 ejecuciones de 6K-30K tokens, y prefill y decode dentro de aproximadamente el 1 % del original en FP16.
-
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+| Prueba | Entorno | Resultado |
+|---|---|---|
+| Copia de 48 dígitos, ventana 32K | iPhone 17 Pro, Metal, 0,7K–30K tokens | 14/14 exactas; 6/6 con decodificación especulativa |
+| Copia de 48 dígitos, ventana 32K | Mac M6, runtime iOS de LiteRT-LM v0.18.0 (Metal) | 14/14 exactas; 6/6 con decodificación especulativa |
+| Copia de 48 dígitos, ventana 32K | Mac M6, WebGPU, 237–29.960 tokens | 88/88 exactas |
+| Copia de 48 dígitos, ventana 32K | Mac M6, Metal, 237–29.960 tokens | 88/88 exactas |
+| Copia de 48 dígitos, kernels de iPhone A17/A18 | Mac M6, Metal, 237–4.449 tokens | 70/70 exactas |
+| Copia de 48 dígitos, build v2 a 65.536 | iPhone 17 Pro, A19 Pro, Metal 4 | 12/12 bit-exactas hasta posición 65.535 |
+| Needle recall 21K–59K, build v2 con `verify_8` | iPhone 17 Pro, `agello-one-20261127` | 90/90 (18/18 en cada tamaño objetivo) |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 2,04 GB tras la carga del modelo (medido en iPhone 17 Pro); el fichero en disco ocupa 3,66 GB.
-- GPU recomendadas: no hay lista oficial. Los backends verificados por el autor son Metal en iOS (iPhone 17 Pro) y WebGPU en macOS (Apple M6). La build tambien funciona en CPU.
-- GPU de consumo: si, en hardware Apple Silicon. No hay datos publicados de ejecucion en GPU NVIDIA o AMD.
-- Opciones de despliegue: LiteRT-LM v0.18.0 o superior, con API Swift en iOS y delegados CPU, GPU Metal o WebGPU. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, dado que el formato es `.litertlm` y no GGUF ni safetensors.
-- Throughput medido: prefill de 512 tok/s con 2K de contexto y 288 tok/s con 30K; decode de 22,2 tok/s con 2K y 11,2 tok/s con 30K; con decodificacion especulativa, 38,6 tok/s con 2K y 34,7 tok/s con 16K.
-- Latencia: no se publican cifras de tiempo hasta el primer token.
-- Reproducibilidad: requiere Python 3 con `ai-edge-litert==2.3.0`, `litert-lm-builder==0.18.0`, `flatbuffers==25.12.19` y `numpy` para regenerar el fichero con `patch_rope.py`.
+- VRAM/almacenamiento: el archivo estándar ocupa 3.660.726.272 bytes (unos 3,66 GB) y el build v2 3.685.449.728 bytes (unos 3,69 GB); el repositorio completo pesa 14,7 GB.
+- GPU validadas: Apple M1 Max, M4 Max, M6, iPhone 17 Pro (A19 Pro, 12 GB, Metal 4), Pixel 8a vía OpenCL, y kernels de A17/A18 en Mac.
+- Cabe en GPUs consumer y móviles; no se documentan requisitos para A100 o H100 porque el objetivo es inferencia en dispositivo.
+- Despliegue: LiteRT-LM v0.18.0 o superior para el build estándar; `PowerBeef/agello-litert-lm` release `agello-one-20261122` o posterior para el build v2. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor solo indica que el build estándar mantiene "velocidad completa de 16 bits" y que el build v2 reduce operaciones por firma en 5.
 
 ## Comparativa con modelos similares
 
-| Modelo | Modificacion | Copias exactas en FP16 | Decode 2K (tok/s) | Memoria tras carga | Licencia |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| `PowerBeef02/gemma-4-E4B-it-litert-lm-fp16-rope` | Grafo RoPE reescrito para FP16 exacto | 14/14 (0,7K-30K) | 22,2 (38,6 con especulativa) | 2,04 GB | Apache 2.0 |
-| `litert-community/gemma-4-E4B-it-litert-lm` (FP16) | Sin modificar | 0/3 | 14,1 | no disponible | Apache 2.0 |
-| `litert-community/gemma-4-E4B-it-litert-lm` (FP32) | Sin modificar, precision completa | 14/14 | 14,2 | 2,76 GB | Apache 2.0 |
-
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+| Este modelo (estándar) | no disponible (E4B) | 32K exacto | `.litertlm` | Apache 2.0 | RoPE corregido, pesos idénticos al base |
+| Este modelo (agello v2) | no disponible (E4B) | 128K (probado a 65K) | `.litertlm` | Apache 2.0 | Requiere runtime agello |
+| `litert-community/gemma-4-E4B-it-litert-lm` | no disponible (E4B) | no disponible | `.litertlm` | Apache 2.0 | Original con corrupción de posiciones >2.048 en 16 bits |
+| Otros modelos de la familia Gemma 4 | no disponible | no disponible | no disponible | Apache 2.0 | No se dispone de datos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- La correccion es no oficial. El propio autor recomienda preferir la solucion oficial cuando Google la publique en LiteRT-LM o en los ficheros del modelo.
-- Solo se ha validado sobre Gemma 4 E4B, en dos backends GPU (Metal en iOS y WebGPU en macOS) y en CPU. No hay evidencia de su comportamiento en otros modelos ni en otros backends.
-- El rango de posiciones soportado esta limitado a 32.767 (16 bloques de 2.048), que es la ventana maxima que LiteRT-LM emplea para este modelo.
-- No se aportan datos sobre sesgos del modelo, tasas de alucinacion ni comportamiento multilingue.
-- No hay resultados de benchmarks academicos publicados para esta build.
-- El repositorio tiene 1 descarga y 0 likes en el momento de la consulta, por lo que no cuenta con validacion de la comunidad.
-- La licencia es Apache 2.0 segun la model card; Gemma 4 E4B es de Google y la build LiteRT-LM es de litert-community. Las modificaciones se describen en `NOTICE`. Conviene verificar los terminos aplicables del modelo base antes de un uso comercial.
-- Al tratarse de un fichero `.litertlm`, no es directamente utilizable con los stacks habituales de servidor (vLLM, TGI, llama.cpp) sin conversion.
-- El rendimiento depende fuertemente del backend: las cifras de tok/s proceden de hardware Apple concreto y no son extrapolables a otros dispositivos.
+- Solo corrige el grafo de RoPE; no mejora el conocimiento, el razonamiento ni el multilingüismo del modelo base.
+- El build estándar está validado hasta 32.767 posiciones; el build v2 se probó a 65.536 aunque su ventana declarada es 131.072.
+- El build v2 depende de un runtime no oficial (`agello-litert-lm`) y de una release concreta; no funciona en LiteRT-LM estándar.
+- La decodificación especulativa y las firmas `verify_4`/`verify_8` requieren soporte específico del runtime; sin él se pierde la aceleración.
+- Riesgo de alucinación y sesgos del modelo base: no documentados en la información disponible, pero inherentes a un modelo de lenguaje de su escala.
+- Idiomas soportados no declarados; conviene validar el comportamiento en castellano antes de producción.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y las dependencias de runtime deben verificarse por separado.
+- Repositorio con 152 descargas y 0 likes: ecosistema pequeño, sin garantías de mantenimiento a largo plazo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/PowerBeef02/gemma-4-E4B-it-litert-lm-fp16-rope
+- Modelo en Hugging Face: https://huggingface.co/PowerBeef02/gemma-4-E4B-it-litert-lm-fp16-rope
 - Modelo base: https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm
-- Fichero original del modelo base: https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/2eee7ac325f20eb8c9ac1d0e972f7c84663062da/gemma-4-E4B-it.litertlm
-- Issue de LiteRT-LM #3913 (descripcion del fallo): https://github.com/google-ai-edge/LiteRT-LM/issues/3913
-- Analisis con intervenciones en el issue: https://github.com/google-ai-edge/LiteRT-LM/issues/3913#issuecomment-6157362598
-- Experimentos, resultados y scripts: https://github.com/PowerBeef/LiteRT-LM/tree/research/3913/research/issue-3913
-- No se han encontrado otros enlaces relevantes en la busqueda web realizada.
+- Issue de LiteRT-LM #3913: https://github.com/google-ai-edge/LiteRT-LM/issues/3913
+- Análisis de la causa: https://github.com/google-ai-edge/LiteRT-LM/issues/3913#issuecomment-6157362598
+- Hallazgo en M1 Max: https://github.com/google-ai-edge/LiteRT-LM/issues/3913#issuecomment-6166055004
+- Validación en M4 Max y Pixel 8a: https://github.com/google-ai-edge/LiteRT-LM/issues/3913#issuecomment-6182753931
+- Runtime agello-litert-lm: https://github.com/PowerBeef/agello-litert-lm
+- Herramientas de edición de grafo: https://github.com/PowerBeef/agello-litert-lm/tree/main/tools/model-surgery
+- Revisión inicial con bloques de 2.048: https://huggingface.co/PowerBeef02/gemma-4-E4B-it-litert-lm-fp16-rope/tree/13d5aa4cc27f986fe469267da96f177408d98b69

@@ -2,87 +2,88 @@
 
 ## Resumen
 
-WhisperKit Core ML de ivrit.ai Whisper Large v3 Turbo (hebreo) es una conversion al formato Core ML del modelo de reconocimiento automatico del habla `ivrit-ai/whisper-large-v3-turbo`, un fine-tuning en hebreo del Whisper Large v3 Turbo de OpenAI. El autor de la conversion es el usuario de Hugging Face `tleskiv`, que ha utilizado la herramienta `argmaxinc/whisperkittools` (v0.4.2) para generar un paquete optimizado para WhisperKit, el runtime de inferencia de Argmax para iOS 17+ y macOS 14+ sobre Apple Silicon y Apple Neural Engine.
+WhisperKit Core ML es un conjunto de conversiones a formato Core ML del modelo de reconocimiento automatico del habla Whisper Large v3 Turbo, empaquetadas para su uso con la libreria WhisperKit de Argmax en iOS 17+ y macOS 14+ sobre Apple Silicon y el Neural Engine (ANE). Lo publica el usuario tleskiv en Hugging Face y deriva de dos modelos base: la version multilingue original de OpenAI (`openai/whisper-large-v3-turbo`, licencia MIT) y un ajuste fino en hebreo de ivrit.ai (`ivrit-ai/whisper-large-v3-turbo`, licencia Apache-2.0).
 
-El modelo resuelve la transcripcion de audio en hebreo en dispositivos Apple con un consumo de almacenamiento reducido: el paquete completo ocupa aproximadamente 673 MB gracias a la aplicacion de cuantizacion por paletizacion mixta (4 bits en el encoder de audio y 6 bits en el decoder de texto) con descomposicion de valores atipicos. Esto lo hace adecuado para aplicaciones moviles y de escritorio que necesitan transcripcion local sin depender de servicios en la nube.
+El valor del repositorio no esta en un modelo nuevo entrenado desde cero, sino en la optimizacion de la conversion: emplea atencion `Cat` SDPA y un `AudioEncoder` cuantizado con paletizacion de 6 bits, lo que reduce el artefacto MIL a unos 0.57 MB y elimina la duplicacion de valores atipicos dispersos. Segun el autor, esto acelera unas 10 veces la primera carga y especializacion del modelo en el ANE del dispositivo.
 
-La relevancia actual radica en la combinacion de un modelo ASR de gran calidad para hebreo (fine-tune de Whisper Large v3 Turbo) con un formato de despliegue nativo para el ecosistema Apple, lo que permite inferencia en el dispositivo con latencia baja y sin conexion. La licencia Apache-2.0 heredada del modelo base facilita su integracion en productos comerciales.
+Se distribuye en dos variantes descargables de aproximadamente 720 MB y 695 MB respectivamente, pensadas para inferencia local en dispositivos Apple. Es relevante para desarrolladores que necesitan transcripcion de voz en el propio dispositivo, sin conexion y con baja latencia, especialmente en el nicho del hebreo, donde las opciones optimizadas para ANE son escasas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper Large v3 Turbo), convertido a Core ML |
-| Parametros totales | no disponible (derivado de Whisper Large v3 Turbo; el paquete Core ML ocupa ~673 MB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 s propia de Whisper) |
-| Tipos de cuantizacion | Paletizacion mixta con descomposicion de valores atipicos: 4 bits (AudioEncoder), 6 bits (TextDecoder), Float16 (TextDecoderContextPrefill, MelSpectrogram) |
-| Idiomas soportados | Hebreo (`he`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Core ML (`mlmodelc`) empaquetado para WhisperKit |
+| Arquitectura | Transformer encoder-decoder (Whisper Large v3 Turbo) convertido a Core ML |
+| Parametros totales | no disponible (deriva de Whisper Large v3 Turbo, tamano no declarado en la model card) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (ventana de audio tipica de Whisper de 30 s, no confirmada en la card) |
+| Tipos de cuantizacion | Paletizacion de 6 bits (AudioEncoder y TextDecoder), Float16 (TextDecoderContextPrefill y MelSpectrogram) |
+| Idiomas soportados | Hebreo (variante `ivrit-ai`); multilingue (variante `openai`) |
+| Licencia | Apache-2.0 (variante hebrea) y MIT (variante multilingue) |
+| Formato de pesos | Core ML (`.mlmodelc`), no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Whisper Large v3 Turbo de OpenAI, un transformer encoder-decoder con atencion estandar disenada para transcripcion y traduccion de voz. El modelo base `ivrit-ai/whisper-large-v3-turbo` es un fine-tuning realizado por ivrit.ai sobre el checkpoint original de OpenAI, especializado en hebreo. No se dispone en la informacion proporcionada de detalles sobre el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el fine-tuning.
+El modelo subyacente es Whisper Large v3 Turbo, un transformer encoder-decoder para reconocimiento automatico del habla. Este repositorio no entrena el modelo: realiza la conversion de los pesos originales (PyTorch) a Core ML mediante el toolkit `whisperkittools` de Argmax, con el objetivo de ejecutar la inferencia en el Neural Engine de Apple. La innovacion tecnica esta en la conversion: atencion `Cat` SDPA en el encoder, paletizacion de 6 bits en `AudioEncoder` y `TextDecoder`, y valores atipicos dispersos en el decoder para preservar precision.
 
-La innovacion tecnica de esta publicacion reside en la conversion a Core ML mediante Outlier-Decomposed Mixed-Bit Palettization, una tecnica que reduce el peso del modelo aplicando paletizacion de baja precision (4 y 6 bits) y aislando los valores atipicos en componentes dispersos para preservar la fidelidad numerica. El autor documenta verificaciones PSNR de la conversion torch a Core ML: 53,4 dB para el AudioEncoder, 40,4 dB para el TextDecoder, 87,8 dB y 93,2 dB (claves y valores) para el TextDecoderContextPrefill, y 67,3 dB para el MelSpectrogram. El paquete resultante esta pensado para ejecutarse en el Apple Neural Engine mediante WhisperKit.
+La model card reporta verificaciones de fidelidad de la conversion mediante PSNR entre la salida de PyTorch y la de Core ML: 39.6 dB para el `AudioEncoder`, 40.4 dB para el `TextDecoder`, 87.8 dB / 93.2 dB (K / V) para el `TextDecoderContextPrefill` y 67.3 dB para el `MelSpectrogram`. No se detallan datos de entrenamiento (numero de tokens, composicion del dataset ni si hubo RLHF/DPO) porque el modelo base ya viene preentrenado; el ajuste fino en hebreo corresponde a ivrit.ai.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) en hebreo con salida de texto transcrito.
-- Generacion de marcas de tiempo a nivel de palabra (`wordTimestamps: true` en `DecodingOptions`).
-- Ejecucion local en dispositivo sobre iOS 17+ y macOS 14+ con Apple Silicon y Apple Neural Engine.
-- Inferencia sin conexion a red una vez descargado el paquete.
-- Integracion nativa con el framework WhisperKit en Swift.
-- Deteccion de idioma deshabilitada por recomendacion del autor: el fine-tuning en hebreo degrada la deteccion automatica, por lo que debe fijarse `language: "he"` explicitamente.
-- No se documentan capacidades de traduccion, diarizacion de hablantes, vision ni audio mas alla de la transcripcion.
+- Reconocimiento automatico del habla (transcripcion de audio a texto).
+- Transcripcion en hebreo con la variante `ivrit-ai_whisper-large-v3-turbo_660MB`.
+- Transcripcion multilingue con la variante `openai_whisper-large-v3-v20240930_turbo_695MB`.
+- Ejecucion local en dispositivo sobre Apple Silicon y Neural Engine (iOS 17+, macOS 14+).
+- Inferencia sin conexion, sin depender de servicios en la nube.
+- Carga inicial acelerada gracias a la especializacion en ANE (~10x mas rapida segun el autor).
+- No se declaran capacidades de tool calling, agentes, vision ni audio mas alla de la transcripcion.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y entrevistas en hebreo en macOS: la aplicacion puede procesar audio localmente con WhisperKit y generar transcripciones con marcas de tiempo por palabra, sin enviar datos a servidores externos.
-- Subtitulado automatico de video en hebreo: el soporte de `wordTimestamps` permite alinear subtitulos con precision a nivel de palabra para plataformas de edicion o publicacion.
-- Aplicaciones de notas de voz para iOS: el paquete de 673 MB cabe en el almacenamiento de un dispositivo movil y permite dictado y transcripcion offline en la app.
-- Asistentes de accesibilidad: transcripcion en tiempo real de conversaciones para personas con discapacidad auditiva en entornos sin conectividad.
-- Herramientas de investigacion cualitativa: procesamiento por lotes de grabaciones en hebreo en un Mac con Apple Silicon, aprovechando la ejecucion en el Neural Engine para reducir el consumo energetico.
-- Archivado y busqueda de contenido audiovisual: indexacion de audio en hebreo mediante transcripcion local para construir indices de busqueda textual sobre archivos de audio o video.
+- Transcripcion de reuniones en hebreo en el propio dispositivo: la variante `ivrit-ai` permite convertir audio a texto sin enviar datos a la nube, adecuado para entornos con requisitos de privacidad.
+- Subtitulado de video multilingue en macOS: la variante `openai` transcribe contenido en multiples idiomas localmente, integrable en flujos de edicion en Apple Silicon.
+- Aplicaciones iOS de notas de voz: el tamano de descarga (~695-720 MB) y la ejecucion en ANE permiten transcripcion en tiempo real dentro de una app movil.
+- Asistentes de accesibilidad: conversion de voz a texto para personas con dificultades auditivas, ejecutandose sin conexion en iPhone o iPad.
+- Procesamiento por lotes de archivos de audio en un Mac: uso de WhisperKit para transcribir grandes volumenes de grabaciones en local, reduciendo costes frente a APIs en la nube.
+- Investigacion en PLN para hebreo: base optimizada para experimentos de ASR en un idioma con pocos recursos, con licencia Apache-2.0 permisiva.
+- Prototipado rapido en macOS: la conversion Core ML facilita integrar ASR en apps Swift sin gestionar pesos PyTorch.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo documenta metricas de fidelidad de la conversion (PSNR) entre el modelo original en torch y el modelo convertido a Core ML, que no constituyen benchmarks de calidad ASR (WER, CER) ni comparaciones con otros sistemas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye verificaciones de fidelidad de la conversion (PSNR), no metricas de WER ni comparativas de precision.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en el sentido tradicional; el modelo se ejecuta en el Apple Neural Engine y en memoria unificada de Apple Silicon. El paquete descargado ocupa aproximadamente 673 MB.
-- GPU recomendadas: Apple Silicon (serie M) con soporte para Apple Neural Engine; el autor indica compatibilidad con iOS 17+ y macOS 14+.
-- Cabe en dispositivos de consumo: si, en iPhone y iPad con iOS 17+ y en Mac con Apple Silicon y macOS 14+.
-- Opciones de despliegue: WhisperKit (framework Swift de Argmax) sobre Core ML. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que el formato es Core ML y la tarea es ASR.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM: no aplica; el modelo esta disenado para el Neural Engine y la memoria unificada de Apple Silicon. La huella de descarga es de ~695-720 MB.
+- GPU recomendadas: no aplica GPU dedicada; requiere Apple Silicon (M-series) o dispositivos con ANE, iOS 17+ o macOS 14+.
+- Cabe en dispositivos consumer Apple (iPhone, iPad, Mac con chip M-series); no esta pensado para GPU NVIDIA.
+- Opciones de despliegue: WhisperKit (Argmax) en iOS/macOS; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no soportan este formato Core ML.
+- Latencia y throughput: no disponibles; el autor indica una especializacion en ANE ~10x mas rapida en la primera carga, sin cifras de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tleskiv/whisperkit-coreml (este modelo) | no disponible (~673 MB en Core ML) | ventana de 30 s (Whisper) | Hebreo | Apache-2.0 | Core ML / WhisperKit |
-| ivrit-ai/whisper-large-v3-turbo | no disponible (Whisper Large v3 Turbo) | ventana de 30 s (Whisper) | Hebreo | Apache-2.0 | safetensors / PyTorch |
-| openai/whisper-large-v3-turbo | no disponible (Whisper Large v3 Turbo) | ventana de 30 s (Whisper) | Multilingue | MIT (checkpoint original) | safetensors / PyTorch |
-
-La comparativa se limita a los modelos citados en la informacion disponible; no se dispone de datos de rendimiento (WER) para establecer una comparacion cuantitativa entre ellos.
+| tleskiv/whisperkit-coreml (este) | no disponible (Whisper Large v3 Turbo) | no disponible | Core ML | Apache-2.0 / MIT | Hugging Face, iOS/macOS |
+| argmaxinc/whisperkit-coreml | no disponible | no disponible | Core ML | no disponible | Hugging Face |
+| openai/whisper-large-v3-turbo | no disponible | no disponible | PyTorch / safetensors | MIT | Hugging Face |
+| ivrit-ai/whisper-large-v3-turbo | no disponible | no disponible | PyTorch | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La deteccion automatica de idioma se degrada tras el fine-tuning en hebreo; es obligatorio fijar `language: "he"` y `detectLanguage: false` para evitar transcripciones erroneas.
-- El modelo esta especializado exclusivamente en hebreo; no debe esperarse un rendimiento correcto en otros idiomas.
-- Riesgo de alucinacion inherente a los modelos Whisper, especialmente en segmentos de silencio, ruido o audio de baja calidad.
-- La cuantizacion por paletizacion (4 y 6 bits) introduce perdida de precision respecto al modelo original; el autor documenta PSNR de conversion, pero no se han publicado evaluaciones de WER que cuantifiquen el impacto en la calidad de transcripcion.
-- Dependencia del ecosistema Apple: requiere iOS 17+, macOS 14+ y hardware Apple Silicon con Neural Engine; no es desplegable en otras plataformas sin reconversion.
-- Licencia Apache-2.0 heredada del modelo base, que permite uso comercial con atribucion; deben conservarse los avisos de licencia y atribucion a ivrit.ai, OpenAI y Argmax.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria documentada.
-- No se dispone de informacion sobre sesgos especificos del fine-tuning en hebreo ni sobre la composicion demografica de los datos de entrenamiento.
+- La deteccion automatica de idioma se degrada en el ajuste fino en hebreo, segun la model card de ivrit-ai; es obligatorio fijar `language: "he"` en `DecodingOptions`.
+- Solo funciona en el ecosistema Apple (iOS 17+, macOS 14+); no es portable a otras plataformas sin reconversion.
+- El formato Core ML no es compatible con herramientas estandar de inferencia como vLLM o llama.cpp.
+- No se publican metricas de precision (WER) que permitan evaluar la calidad real de la transcripcion.
+- Riesgo de alucinacion inherente a los modelos Whisper, especialmente en audio ruidoso o silencios largos.
+- La variante multilingue hereda la licencia MIT de OpenAI; la hebrea, Apache-2.0 de ivrit.ai; conviene revisar las condiciones de cada componente antes de uso comercial.
+- El repositorio tiene pocas descargas (152) y un solo like, por lo que su adopcion y mantenimiento comunitario son limitados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tleskiv/whisperkit-coreml
-- Modelo base: https://huggingface.co/ivrit-ai/whisper-large-v3-turbo
-- Herramienta de conversion whisperkittools: https://github.com/argmaxinc/whisperkittools
-- Framework WhisperKit: https://github.com/argmaxinc/WhisperKit
-- Sitio de ivrit.ai: https://www.ivrit.ai/
+- Hugging Face: https://huggingface.co/tleskiv/whisperkit-coreml
+- Modelo base hebreo: https://huggingface.co/ivrit-ai/whisper-large-v3-turbo
+- Modelo base multilingue: https://huggingface.co/openai/whisper-large-v3-turbo
+- Repositorio WhisperKit: https://github.com/argmaxinc/WhisperKit
+- Toolkit de conversion: https://github.com/argmaxinc/whisperkittools
+- WhisperKit Core ML de Argmax: https://huggingface.co/argmaxinc/whisperkit-coreml
+- ivrit.ai: https://www.ivrit.ai/

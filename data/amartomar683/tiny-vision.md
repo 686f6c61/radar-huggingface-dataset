@@ -2,116 +2,116 @@
 
 ## Resumen
 
-tiny-vision v1.0 es un modelo de generación de descripciones de imágenes (image captioning) y de resumen escena a escena de vídeo, desarrollado por el usuario independiente amartomar683 y publicado en Hugging Face bajo licencia Apache 2.0. Se construye sobre el codificador visual DINOv2-small de Meta (ViT-S/14 congelado, 22M de parámetros) al que se añade un adaptador MLP y un decodificador transformer ligero de 6 capas y 384 dimensiones, entrenado específicamente sobre el split Karpathy de COCO. El resultado es un modelo de solo 36M de parámetros totales (14M entrenados) que cabe en 144 MB de pesos y produce subtítulos en una sola frase corta.
+tiny-vision v1.0 es un modelo de generación de descripciones de imagen y vídeo (image-to-text) de tan solo 36 millones de parámetros, desarrollado por el usuario independiente amartomar683. Su propósito es convertir imágenes y fotogramas de vídeo en descripciones textuales compactas que un asistente de IA pueda leer, resolviendo el problema de que muchos asistentes conversacionales no pueden abrir ficheros de vídeo directamente. Se integra mediante MCP (Model Context Protocol) en aplicaciones como Claude Desktop, Claude Code, Cursor, VS Code o LM Studio, y también funciona como CLI independiente.
 
-Su relevancia actual reside en la eficiencia: según la model card, alcanza el 89% de la puntuación CIDEr de Florence-2-base con una sexta parte de los parámetros, siendo unas 8 veces más rápido en GPU y 75 veces más rápido en CPU. Está pensado para ejecutarse localmente en portátiles, incluso sin GPU dedicada, y para integrarse como servidor MCP (Model Context Protocol) en asistentes como Claude Desktop, Cursor o VS Code, de modo que un LLM pueda "ver" imágenes y vídeos locales sin subir nada a la nube.
+La arquitectura combina un codificador visual DINOv2-small ViT-S/14 de Meta congelado (22M parámetros) con un adaptador MLP y un decodificador transformer prefix-LM de 6 capas y 384 dimensiones (14M parámetros entrenados desde cero). El resultado es un modelo muy ligero (144 MB de pesos, 0,1 GB de repositorio) que cabe en CPU de portátil y se ejecuta a 54 ms por imagen en un Apple M5, con un pico de memoria GPU de 1,2 GB.
 
-El modelo declara soporte tanto de imagen como de vídeo (mediante muestreo de fotogramas y agrupación en escenas), aunque no procesa audio. Es un proyecto de autor único, sin descargas ni likes en el momento de la consulta, por lo que debe considerarse experimental y sin validación comunitaria amplia.
+Es relevante ahora porque demuestra que es posible obtener aproximadamente el 89 % de la puntuación COCO de Florence-2-base con una sexta parte de los parámetros, siendo 8 veces más rápido en GPU y 75 veces más rápido en CPU. Está pensado para despliegue en el borde (edge), inferencia local sin subida de datos y pipelines de descripción de vídeo por escenas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Codificador ViT-S/14 (DINOv2-small) congelado + pooling 2×2 + adaptador MLP + decodificador transformer prefix-LM de 6 capas |
-| Parametros totales | 36.061.824 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (64 tokens visuales por fotograma; sin ventana de contexto textual declarada) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (entrenado sobre COCO, cuyos subtítulos están en inglés) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería pytorch) |
+| Arquitectura | Codificador ViT congelado (DINOv2-small ViT-S/14) + pooling 2×2 + adaptador MLP + decodificador transformer prefix-LM de 6 capas |
+| Parámetros totales | 36.061.824 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 64 tokens visuales por fotograma (pooling 2×2 sobre 256 parches de 16×16); longitud de secuencia textual no especificada |
+| Tipos de cuantización | No disponible (pesos en safetensors, presumiblemente fp32/bf16) |
+| Idiomas soportados | No disponible (entrenado sobre COCO, mayoritariamente inglés) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (incluye pesos del codificador DINOv2 empaquetados para uso offline) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline es: imagen o fotograma → DINOv2-small ViT-S/14 a 224 px (16×16 parches, congelado, pretrainado por Meta) → pooling promedio 2×2 que reduce a 64 tokens por fotograma, con embedding temporal seno-coseno por fotograma en vídeo → adaptador MLP de 2 capas (384 → 384) → decodificador transformer prefix-LM de 6 capas, 384 dimensiones, RMSNorm y SwiGLU, con vocabulario de 8.000 palabras y embeddings atados. De los 36M de parámetros, solo 14M se entrenan; los pesos del codificador van incluidos en `model.safetensors`, de modo que el modelo funciona completamente offline tras la descarga.
+El modelo procesa cada imagen o fotograma a 224 px, que DINOv2-small ViT-S/14 divide en parches de 16×16 (16×16 = 256 parches). Un pooling promedio 2×2 reduce la secuencia a 64 tokens visuales por fotograma, a los que se añade una codificación temporal seno-coseno por fotograma en el caso de vídeo. Un adaptador MLP de 2 capas (384 → 384) proyecta esos tokens a un decodificador transformer prefix-LM de 6 capas, 384 dimensiones, con RMSNorm, SwiGLU, vocabulario de 8.000 palabras y embeddings atados. El codificador DINOv2 permanece congelado (no es un fine-tune); los 14M parámetros del adaptador y el decodificador se entrenaron desde cero.
 
-El entrenamiento se realizó sobre el split de entrenamiento Karpathy de COCO (113.000 imágenes, 566.747 subtítulos) durante 40.000 pasos con batch 64 (unas 4,5 épocas de subtítulos), optimizador AdamW (lr 3e-4, warmup 1.500 pasos, decaimiento coseno hasta 3e-5), weight decay 0.05, autocast en bfloat16 y aumento de datos random-resized-crop. Todo el entrenamiento se ejecutó en una única GPU de un Apple M5 MacBook Pro en aproximadamente 3 horas, con pérdida de validación final de 2,117. No se menciona RLHF ni DPO. La innovación principal es la congelación del codificador visual y el uso de un decodificador muy pequeño, lo que reduce drásticamente el coste computacional manteniendo una calidad de subtitulado razonable.
+El entrenamiento usó el split de entrenamiento COCO Karpathy (113.000 imágenes, 566.747 descripciones), 40.000 pasos con batch 64 (unas 4,5 épocas de descripciones), AdamW con lr 3e-4, warmup de 1.500 pasos, decaimiento coseno hasta 3e-5, weight decay 0,05, autocast bfloat16 y aumento random-resized-crop. Se completó en aproximadamente 3 horas en una GPU de un Apple M5 MacBook Pro, con pérdida de validación final de 2,117. La decodificación por defecto es beam search de tamaño 3 (greedy también disponible). Para vídeo, el pipeline divide en planos (cortes duros y deriva lenta de cámara), describe el inicio, medio y fin de cada plano y agrupa planos consecutivos similares en escenas, condensando a un máximo de 100 escenas.
 
 ## Capacidades
 
-- Generación de subtítulos de imagen en una frase corta estilo COCO (inglés).
-- Descripción de vídeo escena a escena: división en planos (cortes duros y deriva lenta de cámara), subtitulado de inicio, medio y fin de cada plano, y agrupación de planos consecutivos en escenas.
-- Extracción de palabras clave por escena y detección de elementos recurrentes entre escenas.
-- Integración como servidor MCP con las herramientas `summarize_video`, `caption_image` y `describe_video`, usable desde Claude Desktop, Claude Code, Cursor, VS Code, LM Studio y otras aplicaciones compatibles con MCP.
-- Uso por línea de comandos (`caption.py`) con opciones `--scenes` y `--summary`; el resumen textual puede delegarse a un Qwen2.5-1.5B-Instruct local.
-- Decodificación greedy o beam search (beam 3 por defecto).
-- Ejecución local sin subida de datos a servicios externos.
-- No soporta tool calling genérico, agentes multi-paso, matemáticas, código ni audio; no procesa la banda sonora del vídeo.
+- Generación de descripciones de imagen en una frase (captioning) en inglés.
+- Descripción de vídeo escena por escena: segmentación en planos, captioning de fotogramas clave y agrupación en escenas.
+- Salida de texto compacto con marcas temporales, palabras clave y elementos recurrentes, pensada para que un LLM la resuma.
+- Integración mediante MCP con Claude Desktop, Claude Code, Cursor, VS Code, LM Studio y otras aplicaciones compatibles.
+- Funcionamiento como CLI (`caption.py clip.mp4 --summary`) y como librería PyTorch.
+- Inferencia totalmente local y offline tras la descarga (pesos del codificador incluidos).
+- Ejecución en CPU de portátil y en GPU de consumo; no requiere tool calling ni razonamiento multi-paso.
+- No soporta audio: describe lo que se ve, no lo que se dice ni el movimiento.
 
 ## Casos de uso
 
-- Accesibilidad de vídeo local: generar una descripción textual escena a escena de un archivo de vídeo para personas con discapacidad visual o para indexación, ejecutándose en el propio portátil sin enviar el contenido a terceros.
-- Asistentes LLM con visión de archivos locales: conectar el servidor MCP a Claude Desktop o Cursor para que el asistente pueda responder preguntas del tipo "¿qué ocurre en ~/Downloads/talk.mp4?" sin que el vídeo salga del equipo.
-- Etiquetado y catalogación de fototecas: procesar lotes de imágenes para generar descripciones y palabras clave que alimenten un motor de búsqueda interno o un sistema de gestión documental.
-- Moderación y triaje previo en pipelines de contenido: usar los subtítulos como señal barata (54 ms por imagen en CPU) para filtrar o clasificar imágenes antes de pasarlas a un modelo mayor.
-- Prototipado en entornos sin GPU: desarrollar demos de captioning en portátiles o dispositivos edge gracias a los 144 MB de pesos y al bajo consumo de memoria (1,2 GB de pico en GPU).
-- Generación de metadatos para datasets: preetiquetar imágenes con descripciones cortas que luego se revisan manualmente, reduciendo el coste de anotación en proyectos de visión.
-- Resumen rápido de clips de vigilancia o grabaciones domésticas: obtener una sinopsis textual de escenas con marcas de tiempo y elementos recurrentes.
+- Descripción de vídeo para asistentes conversacionales: conectado por MCP a Claude Desktop o Cursor, el asistente puede "ver" un vídeo local convirtiéndolo en un resumen de escenas con marcas temporales, sin subir el fichero a ningún servidor.
+- Indexación y búsqueda de archivos multimedia: generar descripciones y palabras clave por escena para construir un índice textual de una videoteca y permitir búsquedas semánticas sobre ella.
+- Accesibilidad: producir descripciones automáticas de imágenes y secuencias de vídeo para lectores de pantalla o subtitulado descriptivo, con latencia de 54 ms por imagen en CPU.
+- Moderación y etiquetado de contenido a escala: procesar lotes de imágenes en pipelines de CI/CD o trabajos por lotes en CPU (52 img/s en GPU MPS con batch 16) para clasificar y etiquetar contenido visual.
+- Preprocesado para LLM: usar la salida compacta como contexto textual que un modelo mayor (por ejemplo, Qwen2.5-1.5B-Instruct en local) convierte en resumen narrativo, reduciendo el coste de tokens frente a un modelo de visión grande.
+- Prototipado en el borde y dispositivos con recursos limitados: desplegar en portátiles, Raspberry Pi o entornos sin GPU gracias a sus 144 MB de pesos y 1,2 GB de pico de memoria.
+- Generación de metadatos para conjuntos de datos: anotar automáticamente imágenes de un dataset propio con descripciones cortas y palabras clave para entrenamiento o catalogación.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados en la model card sobre COCO Karpathy test (5.000 imágenes), con decodificación greedy y beam 3:
+COCO Karpathy test (5.000 imágenes), métricas propias con reimplementación en Python puro de los scorers de coco-caption (tokenización en minúsculas y eliminación de puntuación, no PTB):
 
-| Decodificacion | BLEU-4 | CIDEr |
+| Decodificación | BLEU-4 | CIDEr |
 |---|---|---|
-| greedy | 0.342 | 1.145 |
-| beam 3 (por defecto) | 0.351 | 1.163 |
+| greedy | 0,342 | 1,145 |
+| beam 3 (por defecto) | 0,351 | 1,163 |
 
-Comparativa con otros modelos pequeños sobre las mismas 1.000 imágenes de test de COCO, mismo scorer, en Apple M5 (GPU MPS con batch 16; CPU con imagen individual):
+Comparativa con otros modelos pequeños sobre 1.000 imágenes de test COCO, mismo scorer, Apple M5 (GPU MPS batch 16; CPU una imagen):
 
-| Modelo | Parametros | CIDEr | BLEU-4 | Img/s GPU | Memoria pico GPU | ms/img CPU |
+| Modelo | Parámetros | CIDEr | BLEU-4 | img/s GPU | Memoria pico GPU | ms/img CPU |
 |---|---|---|---|---|---|---|
-| tiny-vision v1.0 (greedy) | 36M | 1.196 | 0.339 | 52 | 1.2 GB | 54 |
-| tiny-vision v1.0 (beam 3) | 36M | 1.213 | 0.348 | 24 | 1.2 GB | 101 |
-| Florence-2-base | 231M | 1.348 | 0.364 | 6.7 | 7.0 GB | 4.063 |
-| Florence-2-base (beam 3) | 231M | 1.364 | 0.368 | 5.3 | 7.0 GB | 4.228 |
-| SmolVLM-256M-Instruct | 256M | 0.126 | 0.051 | 0.5 | 23 GB | 55.800 |
+| tiny-vision v1.0 (greedy) | 36M | 1,196 | 0,339 | 52 | 1,2 GB | 54 |
+| tiny-vision v1.0 (beam 3) | 36M | 1,213 | 0,348 | 24 | 1,2 GB | 101 |
+| Florence-2-base | 231M | 1,348 | 0,364 | 6,7 | 7,0 GB | 4.063 |
+| Florence-2-base (beam 3) | 231M | 1,364 | 0,368 | 5,3 | 7,0 GB | 4.228 |
+| SmolVLM-256M-Instruct | 256M | 0,126 | 0,051 | 0,5 | 23 GB | 55.800 |
 
-Nota del autor: SmolVLM es un modelo conversacional que genera descripciones largas, penalizadas por las métricas de captioning, por lo que su puntuación de calidad no es una comparación justa; sus cifras de velocidad y memoria sí lo son. Florence-2 es multitarea (detección, OCR, grounding) y hace más cosas que subtitular. Las métricas se calcularon con una reimplementación en Python puro de los scorers de coco-caption, con tokenización simplificada (minúsculas y eliminación de puntuación) en lugar del tokenizador PTB, por lo que los valores se acercan pero no coinciden exactamente con los de los papers.
+Progresión entre versiones (greedy):
 
-Evolución entre versiones (decodificación greedy):
-
-| Version | Encoder | Datos de entrenamiento | CIDEr COCO | CIDEr Flickr30k |
+| Versión | Codificador | Datos | CIDEr COCO | CIDEr Flickr30k |
 |---|---|---|---|---|
-| v0.1 | desde cero | Flickr8k (6k imágenes) | 0.061 | 0.131 |
-| v0.2 (no publicada) | desde cero | Flickr30k (29k) | 0.121 | 0.204 |
-| v1.0 | DINOv2-small congelado | COCO (113k) | 1.145 | 0.423 |
+| v0.1 | desde cero | Flickr8k (6k imágenes) | 0,061 | 0,131 |
+| v0.2 (no publicada) | desde cero | Flickr30k (29k) | 0,121 | 0,204 |
+| v1.0 | DINOv2-small congelado | COCO (113k) | 1,145 | 0,423 |
+
+Nota del autor: SmolVLM es un modelo de chat que genera descripciones largas, penalizadas por las métricas de captioning, por lo que su calidad no es comparable; sí lo son su velocidad y memoria. Florence-2 es multitarea (detección, OCR, grounding) y hace más que captioning.
 
 ## Requisitos de hardware
 
-- Pesos: 144 MB en safetensors; el repositorio completo ocupa 0,1 GB.
-- VRAM estimada para inferencia: 1,2 GB de pico en GPU según la model card (cifra medida en MPS con batch 16).
-- Cabe holgadamente en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090, así como en GPUs integradas y en Apple Silicon vía MPS.
-- Funciona en CPU: 54 ms por imagen con greedy en un Apple M5; 101 ms con beam 3.
-- Throughput en GPU (Apple M5, MPS, batch 16): 52 img/s con greedy y 24 img/s con beam 3.
-- Opciones de despliegue: script propio `caption.py` (PyTorch), servidor MCP (`mcp_server.py`), y evaluación con `eval.py`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Para el resumen textual desde CLI se apoya opcionalmente en un Qwen2.5-1.5B-Instruct local, cuyos requisitos de hardware son independientes.
+- Pesos de 144 MB y repositorio de 0,1 GB; inferencia posible en CPU sin GPU.
+- Pico de memoria GPU medido: 1,2 GB, por lo que cabe en cualquier GPU de consumo moderna (RTX 3060 12 GB, RTX 4060, RTX 4090, etc.).
+- Velocidad medida en Apple M5: 54 ms por imagen en CPU (greedy), 101 ms con beam 3; 52 img/s en GPU MPS con batch 16 (greedy), 24 img/s con beam 3.
+- Resumen de vídeo: un vídeo de 17,5 minutos y 338 planos tarda unos 50 s en un Apple M5 y se condensa a 100 escenas.
+- Despliegue: PyTorch nativo (librería `pytorch`), CLI incluida (`caption.py`), servidor MCP y notebook de Colab para probar sin instalar. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Para el resumen con LLM desde CLI se usa opcionalmente Qwen2.5-1.5B-Instruct en local.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CIDEr (COCO) | Licencia | Disponibilidad |
+| Modelo | Parámetros | CIDEr COCO | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| tiny-vision v1.0 | 36M | no disponible | 1.213 (beam 3) | Apache 2.0 | Hugging Face + GitHub |
-| Florence-2-base | 231M | no disponible | 1.364 (beam 3) | MIT (según su model card, no verificada aquí) | Hugging Face |
-| SmolVLM-256M-Instruct | 256M | no disponible | 0.126 | Apache 2.0 (según su model card, no verificada aquí) | Hugging Face |
+| tiny-vision v1.0 | 36M | 1,145 (greedy) / 1,163 (beam 3) | Apache-2.0 | Captioning de imagen y vídeo | Hugging Face, PyTorch, MCP, CLI |
+| Florence-2-base | 231M | 1,348 (greedy) / 1,364 (beam 3) | MIT (según model card pública de Microsoft) | Multitarea visión-lenguaje | Hugging Face |
+| SmolVLM-256M-Instruct | 256M | 0,126 (no comparable, es modelo de chat) | Apache-2.0 | Chat multimodal | Hugging Face |
 
-tiny-vision destaca por ser el más pequeño y rápido de los tres, con una calidad de subtitulado claramente superior a SmolVLM-256M en métricas de captioning y cercana (89% en CIDEr) a Florence-2-base, que a cambio ofrece multitarea y mayor calidad absoluta. Los datos de licencia y contexto de los modelos comparados no se han verificado en esta ficha y deben consultarse en sus respectivas model cards.
+tiny-vision ofrece aproximadamente el 89 % de la puntuación CIDEr de Florence-2-base con una sexta parte de los parámetros, siendo 8 veces más rápido en GPU y 75 veces más rápido en CPU, a cambio de no cubrir tareas como detección, OCR o grounding.
 
 ## Limitaciones y advertencias
 
-- Solo genera subtítulos estilo COCO: una frase corta sobre escenas cotidianas; no produce descripciones largas ni detalladas.
-- Entrenado únicamente sobre COCO, cuyos subtítulos están en inglés; no se declaran idiomas soportados y es previsible un rendimiento pobre fuera del inglés.
-- En vídeo, los fotogramas se subtitulan de forma independiente y no hay audio: describe lo que se ve, no lo que se dice ni cómo se mueven los objetos.
-- Riesgo de alucinación y errores factuales: la propia model card muestra un ejemplo en el que el modelo describe "una mujer sentada a una mesa con una taza de café" donde la referencia humana indica "una joven inhalando para apagar una vela".
-- Proyecto de autor único, con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria, sin mantenimiento garantizado y sin auditoría independiente.
-- No se han documentado sesgos específicos, pero al entrenar sobre COCO hereda los sesgos de ese dataset (representación demográfica y geográfica sesgada).
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías; conviene revisar los términos de los componentes base (DINOv2-small de Meta, también Apache 2.0 según la model card).
-- No hay información sobre cuantizaciones, por lo que el despliegue en formatos GGUF u ONNX requeriría conversión propia.
-- Las métricas publicadas usan una tokenización simplificada, no directamente comparable con cifras de papers.
+- Entrenado únicamente sobre COCO: el vocabulario de 8.000 palabras y el dominio de las descripciones están sesgados hacia escenas cotidianas; puede fallar en dominios especializados (médico, industrial, texto en imagen).
+- No soporta audio ni describe movimiento: los fotogramas se describen de forma independiente y el modelo no sabe lo que se dice ni cómo se mueven los objetos.
+- Riesgo de alucinación en detalles finos (colores, números, relaciones espaciales); las métricas CIDEr/BLEU-4 no garantizan corrección factual.
+- Idiomas: no se declaran idiomas soportados; el entrenamiento en COCO implica salida predominantemente en inglés.
+- Longitud de contexto textual limitada a descripciones cortas; no es un modelo conversacional ni de razonamiento multi-paso.
+- Las métricas publicadas usan una tokenización simplificada (minúsculas y eliminación de puntuación) en lugar del tokenizador PTB, por lo que no son idénticas a las de los papers.
+- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías; conviene validar el rendimiento en el dominio concreto antes de producción.
+- Proyecto de un autor individual con 151 descargas y 3 likes en el momento de la consulta: soporte y mantenimiento limitados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/amartomar683/tiny-vision
 - Repositorio GitHub: https://github.com/amar683/tiny-vision
-- Dataset de entrenamiento: https://huggingface.co/datasets/jxie/coco_captions
-- Modelo base (codificador visual): https://huggingface.co/facebook/dinov2-small
+- Notebook de demostración en Colab: https://colab.research.google.com/github/amar683/tiny-vision/blob/main/notebooks/demo.ipynb
+- Demostración en GIF: https://raw.githubusercontent.com/amar683/tiny-vision/main/assets/demo.gif
+- Modelo base DINOv2-small: https://huggingface.co/facebook/dinov2-small
+- Dataset COCO Captions: https://huggingface.co/datasets/jxie/coco_captions

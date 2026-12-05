@@ -2,85 +2,87 @@
 
 ## Resumen
 
-Retinexformer es un modelo de vision por computador orientado a la mejora de imagenes en condiciones de baja iluminacion (low-light image enhancement). Lo desarrolla Yuanhao Cai y se publica en el repositorio de Hugging Face `CaiYuanhao/Retinexformer`, vinculado al repositorio de GitHub `caiyuanhao1998/Retinexformer`. El modelo resuelve el problema de recuperar color, contraste y detalle en fotografias tomadas con poca luz, una tarea con aplicaciones directas en fotografia computacional, vigilancia, conduccion nocturna y procesado de imagen movil.
+Retinexformer es un modelo de vision por computador para la mejora de imagenes en condiciones de baja iluminacion (low-light image enhancement). Lo desarrollan Yuanhao Cai, Hao Bian, Jing Lin, Haoqian Wang, Radu Timofte y Yulun Zhang, y se presento en ICCV 2023. Resuelve el problema de las imagenes capturadas con poca luz, que presentan ruido, colores lavados y perdida de detalle, mediante un marco de una sola etapa basado en la teoria Retinex: estima el mapa de iluminacion para aclarar la entrada y, en el mismo paso, restaura las corrupciones asociadas a la captura y amplificacion.
 
-La propuesta tecnica combina el marco clasico de Retinex (separacion de iluminacion y reflectancia) con mecanismos de atencion basados en Transformer, lo que permite modelar simultaneamente caracteristicas globales y locales de la imagen. El nombre "one-stage" hace referencia a que realiza la mejora en una sola etapa, frente a pipelines multi-etapa mas complejos. El repositorio incluye tambien una adaptacion de MST++ (Mask-guided Spectral-wise Transformer), originalmente disenado para reconstruccion hiperespectral, aplicado aqui a la mejora de baja iluminacion.
+La innovacion principal es el Illumination-Guided Transformer, que utiliza las caracteristicas de iluminacion para guiar las interacciones entre regiones con condiciones de luz distintas dentro de la misma imagen. A diferencia de los enfoques de multiples etapas (que primero estiman la iluminacion y luego restauran), Retinexformer lo hace de forma conjunta, lo que reduce artefactos y errores acumulados.
 
-La ficha se basa en la informacion disponible en Hugging Face y en los resultados de busqueda web; no se han publicado en esa informacion datos de parametros, contexto, licencia ni benchmarks, por lo que muchos campos se marcan como no disponibles. El peso del repositorio es de aproximadamente 0,1 GB.
+El repositorio de Hugging Face distribuye checkpoints en PyTorch para nueve conjuntos de datos (LOL-v1, LOL-v2-real, LOL-v2-synthetic, SID, SMID, SDSD-indoor, SDSD-outdoor, MIT-Adobe FiveK y variantes NTIRE 2024). Es relevante porque fue la base de la solucion ganadora en los retos NTIRE 2025 y NTIRE 2026 de mejora de baja iluminacion, y quedo subcampeon en NTIRE 2024.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion inspirada en Retinex (separacion iluminacion/reflectancia) y adaptacion de MST++ |
+| Arquitectura | Transformer guiado por iluminacion (Illumination-Guided Transformer), marco Retinex de una etapa |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible (modelo de vision, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen, no linguistico) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | no disponible (checkpoints en precision completa PyTorch) |
+| Idiomas soportados | no aplica (procesa imagenes; la model card declara `en` para documentacion) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio de 0,1 GB; formato concreto no indicado) |
+| Formato de pesos | `.pth` (PyTorch state dict) |
 
 ## Arquitectura y entrenamiento
 
-Retinexformer emplea una arquitectura basada en Transformer que incorpora mecanismos de atencion para capturar tanto caracteristicas globales como locales de la imagen, segun la descripcion del repositorio en DeepWiki. El enfoque se apoya en el modelo de Retinex, que descompone la imagen en componentes de iluminacion y reflectancia, y aplica la red neuronal para estimar y corregir la iluminacion. El diseno "one-stage" evita pipelines en cascada y realiza la mejora en una sola pasada.
+Retinexformer adopta un diseno de una sola etapa fundamentado en el modelo Retinex. En lugar de descomponer la imagen en reflectancia e iluminacion de forma secuencial, estima un mapa de iluminacion y lo usa como senal de guia dentro de un transformer. El componente central, el Illumination-Guided Transformer, incorpora las caracteristicas de iluminacion en el mecanismo de atencion para modular las interacciones entre regiones con distinta exposicion, evitando que zonas muy oscuras y muy claras se contaminen mutuamente durante la restauracion.
 
-El repositorio de GitHub menciona entrenamiento con estrategia de paralelismo de datos distribuido (DDP) de PyTorch sobre el dataset de NTIRE 2024 Low-Light Enhancement, usando precision mixta controlada por el hiperparametro booleano `use_amp` en el fichero de configuracion. Tambien se entrena una variante basada en MST++ (Mask-guided Spectral-wise Transformer) sobre el mismo dataset. No se dispone de informacion sobre el numero de tokens, composicion exacta del dataset, ni sobre el uso de RLHF/DPO (no aplicable a un modelo de vision de este tipo).
+El modelo se entrena de forma supervisada sobre pares de imagenes de baja y alta iluminacion en cada uno de los conjuntos de datos para los que se publican checkpoints. Los detalles sobre numero de tokens, composicion exacta del dataset, uso de RLHF/DPO (no aplicable en vision) o tecnicas de aumento de datos no estan disponibles en la informacion proporcionada. La model card remite al repositorio de GitHub y al paper de arXiv para la implementacion y las configuraciones de entrenamiento.
 
 ## Capacidades
 
-- Mejora de imagenes con baja iluminacion: recuperacion de brillo, contraste y color en fotografias oscuras.
-- Modelado de caracteristicas globales y locales mediante atencion Transformer.
-- Separacion implicita de iluminacion y reflectancia segun el marco Retinex.
-- Procesamiento en una sola etapa (one-stage), sin pipelines multi-etapa.
-- Variante basada en MST++ para mejora de baja iluminacion.
-- Entrenamiento reproducible con DDP y precision mixta.
-- No se ha documentado soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues (es un modelo de vision, no de lenguaje).
-- No se ha documentado soporte de vision multimodal, audio ni modo "thinking".
+- Mejora de imagenes con baja iluminacion en una sola pasada, con estimacion implicita de iluminacion.
+- Restauracion de ruido, color y detalle asociados a la captura en condiciones de poca luz.
+- Generalizacion a multiples dominios mediante checkpoints especificos: interiores, exteriores, escenas nocturnas, fotografia de consumo y fotografia profesional.
+- Procesamiento de imagenes a resolucion completa (los ejemplos del repositorio incluyen comparaciones a resolucion completa).
+- Ajuste de brillo de salida y gamma en el demo de Gradio.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de image-to-image puro.
+- No tiene capacidades multilingues ni de generacion de texto.
 
 ## Casos de uso
 
-- Fotografia computacional en movil: el modelo puede integrarse en el pipeline de camara para mejorar capturas nocturnas antes del guardado, aprovechando su enfoque one-stage para reducir latencia.
-- Vigilancia y videovigilancia nocturna: mejora de fotogramas con poca luz para facilitar la deteccion posterior por parte de otros modelos de vision.
-- Conduccion autonoma y ADAS nocturno: preprocesado de imagenes de camara en condiciones de baja luminosidad para mejorar la entrada a detectores y segmentadores.
-- Restauracion de archivos fotograficos: recuperacion de imagenes antiguas o subexpuestas, corrigiendo iluminacion y color.
-- Preprocesado en pipelines de vision artificial industrial: normalizacion de imagenes capturadas con iluminacion deficiente antes de tareas de inspeccion.
-- Investigacion en mejora de imagen: base reproducible para experimentar con variantes Retinex + Transformer sobre el dataset NTIRE 2024 Low-Light Enhancement.
-- Integracion en herramientas de edicion fotografica: correccion automatica de exposicion como paso previo a ajustes manuales.
+- Fotografia nocturna en movil: el checkpoint adecuado (por ejemplo, LOL-v2-real o SDSD-outdoor) se puede integrar en el pipeline de camara para aclarar capturas con poca luz antes de guardar el JPEG, reduciendo el ruido visible sin necesidad de exposiciones largas.
+- Vigilancia y videovigilancia: aplicar Retinexformer a fotogramas de camaras IP en entornos con iluminacion escasa (SDSD-indoor/outdoor) para mejorar la visibilidad antes de pasarlos a un detector de objetos o a un sistema de reconocimiento.
+- Restauracion de fotografia de consumo: usar el checkpoint FiveK para realzar fotos subexpuestas de archivos personales, con control de gamma y brillo para preservar el aspecto natural.
+- Preprocesado para vision artificial: mejorar imagenes de entrada a modelos de deteccion, segmentacion o reconocimiento facial que rinden peor con poca luz, actuando como etapa previa en el pipeline.
+- Automocion y robots: mejorar la percepcion en entornos nocturnos o tuneles antes de alimentar los modulos de navegacion o deteccion de obstaculos.
+- Investigacion en restauracion de imagen: usar los checkpoints y configuraciones como baseline reproducible para comparar nuevos metodos de mejora de baja iluminacion (el modelo es referencia en los retos NTIRE).
+- Demo interactivo: desplegar el espacio de Gradio con ZeroGPU para que usuarios finales prueben la mejora subiendo sus propias imagenes sin instalacion local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona los logros en los retos NTIRE (subcampeon en NTIRE 2024, base de las soluciones ganadoras en NTIRE 2025 y NTIRE 2026) y remite a los informes de los retos y al paper de arXiv para las metricas, pero no incluye cifras concretas (PSNR, SSIM, LPIPS) en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se indican parametros ni tamano del modelo; el repositorio ocupa 0,1 GB).
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; el uso de PyTorch con DDP y precision mixta sugiere que el entrenamiento requiere GPU dedicada, pero no se especifica cual.
-- Opciones de despliegue: el repositorio de GitHub esta orientado a PyTorch; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de vision de este tipo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El tamano del repositorio es de 0,1 GB, lo que sugiere que los checkpoints son ligeros, pero no se especifica el consumo en GPU.
+- GPU recomendadas: no disponible. El demo oficial usa ZeroGPU de Hugging Face, lo que indica que el modelo cabe en GPUs de consumo, pero no se detallan modelos concretos.
+- Cabe en GPU de consumo: probablemente si, dado el tamano del repositorio, aunque no hay confirmacion explicita.
+- Opciones de despliegue: PyTorch nativo (los checkpoints son `.pth`), espacio de Gradio con ZeroGPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de imagen).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Enfoque | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Retinexformer | Mejora de baja iluminacion | Retinex + Transformer, one-stage | no disponible | no aplica | no disponible | Hugging Face y GitHub |
-| MST++ (adaptado) | Mejora de baja iluminacion | Mask-guided Spectral-wise Transformer | no disponible | no aplica | no disponible | Incluido en el mismo repositorio |
-| Otros modelos de low-light enhancement | Mejora de baja iluminacion | Varios (CNN, GAN, Retinex) | no disponible | no aplica | no disponible | no disponible en la informacion |
-
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas.
+No disponible. La informacion proporcionada no incluye comparaciones con otros modelos de mejora de baja iluminacion (como Zero-DCE, KinD, URetinex-Net o SCI) ni datos de rendimiento que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- No se ha publicado informacion sobre sesgos del modelo; al ser un modelo de imagen, los sesgos potenciales estarian en la distribucion de los datos de entrenamiento (escenas, condiciones de iluminacion y camaras del dataset NTIRE 2024).
-- Riesgo de artefactos o alucinacion visual: como todo modelo generativo de mejora de imagen, puede introducir detalles inexistentes o alterar colores en escenas muy oscuras o con ruido extremo.
-- Limitaciones de contexto o idioma: no aplica directamente; el rendimiento puede degradarse fuera de las condiciones de iluminacion representadas en el entrenamiento.
-- Restricciones de licencia para uso comercial: la licencia no esta disponible, por lo que no se puede confirmar el uso comercial sin consultar al autor.
-- Caveats para produccion: no se han publicado parametros, latencia ni requisitos de hardware, lo que dificulta estimar costes de despliegue; el repositorio de Hugging Face tiene 0 descargas y 1 like, lo que sugiere baja validacion por la comunidad en esa plataforma.
-- La informacion disponible no detalla el formato de pesos ni los tipos de cuantizacion, lo que limita la planificacion de despliegue en produccion.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible contactar con el autor o revisar el repositorio de GitHub antes de usarlo en produccion.
+- Dependencia del checkpoint: cada checkpoint esta entrenado para un dominio concreto (interiores, exteriores, fotografia profesional, etc.); usar el checkpoint equivocado puede producir resultados suboptimos o artefactos.
+- Riesgo de sobreaclarado o alteracion de color: al estimar iluminacion, el modelo puede cambiar la tonalidad o el contraste de forma no deseada en escenas con fuentes de luz mixtas.
+- Requiere la implementacion y configuracion del repositorio de GitHub; el checkpoint por si solo no es autosuficiente.
+- No es un modelo generativo de texto ni de imagen: no soporta prompts, tool calling ni agentes.
+- No se documentan sesgos especificos, pero al ser un modelo entrenado en datasets de fotografia, puede rendir peor en dominios no representados (imagenes medicas, satelitales, microscopia).
+- No hay informacion sobre cuantizacion ni optimizacion para despliegue en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/CaiYuanhao/Retinexformer
-- GitHub: https://github.com/caiyuanhao1998/Retinexformer
-- DeepWiki: https://deepwiki.com/caiyuanhao1998/Retinexformer
+- Demo Gradio: https://huggingface.co/spaces/CaiYuanhao/Retinexformer
+- Paper arXiv: https://arxiv.org/abs/2303.06705
+- Repositorio GitHub: https://github.com/caiyuanhao1998/Retinexformer
+- Leaderboard NTIRE 2024: https://codalab.lisn.upsaclay.fr/competitions/17640#results
+- Reto NTIRE 2025: https://codalab.lisn.upsaclay.fr/competitions/21636
+- Informe NTIRE 2025 (CVPRW): https://openaccess.thecvf.com/content/CVPR2025W/NTIRE/papers/Liu_NTIRE_2025_Challenge_on_Low_Light_Image_Enhancement_Methods_and_CVPRW_2025_paper.pdf
+- Paper FusionNet (NTIRE 2025): https://openaccess.thecvf.com/content/CVPR2025W/NTIRE/papers/Shi_FusionNet_Multi-model_Linear_Fusion_Framework_for_Low-light_Image_Enhancement_CVPRW_2025_paper.pdf
+- Reto NTIRE 2026: https://www.codabench.org/competitions/13382/
+- Informe NTIRE 2026: https://arxiv.org/abs/2605.02212
+- Explicacion en Zhihu: https://zhuanlan.zhihu.com/p/657927878

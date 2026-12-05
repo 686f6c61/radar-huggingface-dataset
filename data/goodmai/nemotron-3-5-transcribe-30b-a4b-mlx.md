@@ -2,97 +2,102 @@
 
 ## Resumen
 
-Nemotron-3.5-Transcribe-30B-A4B-MLX es una conversión a MLX del modelo de reconocimiento automático del habla (ASR) `nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B`, publicada por el usuario goodmai para su ejecución nativa en Apple Silicon. El modelo original lo desarrolla NVIDIA y sigue una arquitectura híbrida con expertos mezclados (MoE) y componentes de espacio de estados (SSM), con 32.311.569.792 parámetros totales y aproximadamente 4.000 millones de parámetros activos por token (según el sufijo A4B), lo que permite un coste de cómputo por token muy inferior al de un modelo denso del mismo tamaño.
+Nemotron-3.5-Transcribe-30B-A4B-MLX es una adaptación a Apple Silicon (formato MLX) del modelo de reconocimiento automático del habla NVIDIA-Nemotron-3.5-Transcribe-30B-A4B, desarrollado originalmente por NVIDIA. La conversión y cuantización la firma el usuario goodmai, que la publica como experimento de investigación orientado a ejecutar un modelo ASR de gran tamano en hardware de Apple. El modelo base emplea una arquitectura híbrida con componentes SSM (state space model) y una configuración de mezcla de expertos, con 32.311.569.792 parámetros totales y aproximadamente 4B parámetros activos por token, según indica el sufijo A4B del nombre.
 
-El problema que resuelve es la transcripción de audio a texto de alta calidad sobre hardware de consumo de Apple, sin depender de CUDA ni de Python en el caso de uso previsto por el autor. Para ello, la conversión aplica una cuantización mixta (expertos a 3 bits, LLM a 4 bits, encoders a 8 bits) que reduce el peso del modelo a unos 17 GB de memoria, con una penalización declarada de aproximadamente 0,1 puntos de WER en los conjuntos de evaluación del autor. Además, se incluye un kernel Metal personalizado para el bloque SSM fusionado que alcanza 154 tokens por segundo en un MacBook con chip M5 Pro.
+El problema que resuelve es la transcripción de voz a texto de alta calidad en un entorno local sin GPU dedicada, aprovechando el motor MLX de Apple. El autor reporta una velocidad de decodificación de 154 tokens por segundo en un MacBook con chip M5 Pro y un WER de 1,17 % en LibriSpeech test-clean y 2,80 % en test-other, con un RTFx de 23,6 sobre 40 clips de test-clean. La relevancia actual reside en que demuestra que un modelo ASR de escala 30B puede caber en memoria unificada de un portátil Apple Silicon mediante cuantización agresiva.
 
-Es relevante ahora porque demuestra que un modelo ASR de 30B con arquitectura híbrida MoE/SSM puede ejecutarse en un portátil Apple Silicon con una tasa de error competitiva (1,17 % WER en LibriSpeech test-clean y 2,80 % en test-other) y un RTFx de 23,6. El propio autor advierte que se trata de un experimento de investigación y que, para la mayoría de casos, conviene un modelo más pequeño.
+El autor advierte explícitamente de que se trata de un experimento de investigación y que probablemente sea preferible usar un modelo más pequeno para producción. La cuantización aplicada combina 3 bits en los expertos, 4 bits en el LLM y 8 bits en los encoders, lo que reduce el uso de memoria a unos 17 GB con una penalización de aproximadamente 0,1 puntos de WER en los conjuntos evaluados por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida MoE + SSM (Nemotron Transcribe), conversión MLX con kernel Metal para SSM fusionado |
+| Arquitectura | Híbrida SSM con mezcla de expertos (MoE), según nomenclatura A4B del modelo base; kernel Metal Fused SSM personalizado para MLX |
 | Parametros totales | 32.311.569.792 |
-| Parametros activos | ~4B (sufijo A4B; no confirmado en la información disponible) |
+| Parametros activos | aproximadamente 4B (deducido del sufijo A4B; no confirmado en la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mixta: expertos a 3 bits, LLM a 4 bits, encoders a 8 bits (repo etiquetado como 4-bit) |
+| Tipos de cuantizacion | 4-bit (etiqueta del repo); mezcla interna de 3-bit en expertos, 4-bit en LLM y 8-bit en encoders |
 | Idiomas soportados | no disponible |
-| Licencia | OpenMDW 1.1 (`openmdw-1.1`) |
-| Formato de pesos | safetensors (MLX), repositorio de 15,7 GB |
+| Licencia | openmdw-1.1 (etiqueta `license: other` en el repo) |
+| Formato de pesos | safetensors en formato MLX (librería mlx), cuantizados |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un sistema de transcripción de NVIDIA con arquitectura híbrida que combina capas de mezcla de expertos (MoE) con módulos de espacio de estados (SSM). La conversión a MLX mantiene esa estructura y añade un kernel Metal propio para el bloque SSM fusionado, que es la pieza que permite alcanzar 154 tok/s en un MacBook con M5 Pro. La cuantización se aplica de forma diferenciada por componente: 3 bits en los expertos, 4 bits en el LLM y 8 bits en los encoders, una elección que el autor justifica como el mejor compromiso entre WER y tamaño de memoria en sus conjuntos de evaluación.
+El modelo base es un sistema de reconocimiento automático del habla de NVIDIA que combina capas de espacio de estados (SSM) con una estructura de mezcla de expertos, tal como refleja el sufijo A4B y el uso de un kernel Fused SSM en la implementación MLX. La adaptación de goodmai no reentrena el modelo: convierte los pesos al formato MLX y aplica una cuantización mixta por componentes (3 bits para los expertos, 4 bits para el LLM y 8 bits para los encoders), seleccionada por el autor como el mejor compromiso entre WER y tamano. El resultado ocupa unos 17 GB de memoria.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo original empleó RLHF, DPO u otras técnicas de alineación. Tampoco se detalla la innovación técnica del modelo base más allá de su naturaleza híbrida MoE/SSM. La información disponible se limita a la conversión MLX, la estrategia de cuantización y los resultados de evaluación del autor de la conversión.
+La innovación técnica destacable es el kernel Metal Fused SSM desarrollado por el autor para acelerar la inferencia en Apple Silicon, que permite alcanzar 154 tokens por segundo en un MacBook con M5 Pro. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el modelo original, por lo que esos datos deben considerarse no disponibles en esta ficha.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR): transcripción de audio a texto, tarea principal del pipeline `automatic-speech-recognition`.
-- Procesamiento de audio con encoders dedicados a 8 bits, preservando mayor precisión en la parte de extracción de características acústicas.
-- Inferencia eficiente en Apple Silicon mediante MLX y kernel Metal personalizado para el bloque SSM.
-- Ejecución sin Python a través de la aplicación macOS y CLI Basalt (macOS 27+).
-- Integración como modelo de audio en un pipeline multimodal: el comando de ejemplo de la model card lo combina con un LLM (`goodmai/gemma-4-12B-it-qat-4bit`) para servir una pipeline de audio con API REST.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-step, visión, audio de entrada distinto de voz ni modo thinking. No disponible.
+- Transcripción de voz a texto (ASR) en formato automático, con pipeline `automatic-speech-recognition`.
+- Ejecución local en Apple Silicon mediante la librería MLX, sin dependencia de CUDA.
+- Decodificación acelerada con kernel Metal Fused SSM personalizado.
+- Integración con la herramienta Basalt (app macOS y CLI) del mismo autor para servir el modelo vía REST.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible; el modelo está orientado a ASR.
+- Modo thinking, visión o audio adicional: no disponible.
 
 ## Casos de uso
 
-- Transcripción local de reuniones en un MacBook: el modelo cabe en unos 17 GB de memoria y procesa audio a un RTFx de 23,6, por lo que una hora de audio se transcribe en aproximadamente 2,5 minutos en un M5 Pro, sin enviar datos a la nube.
-- Subtitulado de vídeo en flujos de postproducción sobre macOS: la licencia OpenMDW 1.1 y la ejecución local permiten generar subtítulos en un equipo de edición sin depender de servicios externos.
-- Investigación en ASR con arquitecturas híbridas MoE/SSM: el repositorio sirve como referencia reproducible para estudiar el impacto de la cuantización mixta (3/4/8 bits) en el WER.
-- Prototipado de asistentes de voz en Apple Silicon: combinado con un LLM mediante Basalt, se puede montar una pipeline de audio a texto más generación de respuesta con API REST en local.
-- Evaluación comparativa de cuantizaciones: el autor documenta que la combinación 3-bit expertos / 4-bit LLM / 8-bit encoders produce una penalización de ~0,1 puntos de WER, útil como punto de partida para experimentos propios.
-- Dictado offline en entornos con requisitos de privacidad: al ejecutarse íntegramente en el dispositivo, el audio no sale del equipo, lo que encaja en contextos sanitarios, legales o industriales con datos sensibles.
-- Docencia y demos de ASR en hardware de consumo: permite mostrar un modelo de 30B funcionando en un portátil, algo inviable con implementaciones CUDA convencionales.
+- Transcripción de reuniones y notas de voz en local: el modelo puede procesar audio en un MacBook con Apple Silicon sin enviar datos a la nube, lo que resulta adecuado para entornos con requisitos de privacidad.
+- Subtitulado de vídeo y podcasts: con un RTFx de 23,6 en test-clean, permite transcribir material de forma más rápida que tiempo real en hardware de consumo Apple.
+- Investigación en ASR: sirve como banco de pruebas para estudiar el impacto de la cuantización mixta (3/4/8 bits) en la calidad de transcripción.
+- Evaluación de kernels Metal para SSM: útil para desarrolladores que quieran medir el rendimiento de implementaciones Fused SSM en MLX.
+- Prototipado de asistentes de voz locales: se puede servir mediante Basalt con una API REST y combinarlo con un LLM para pipelines de voz a respuesta.
+- Archivado y búsqueda de audio histórico: la transcripción local permite indexar grandes volúmenes de grabaciones sin costes de API, siempre que el hardware disponible soporte los ~17 GB de memoria.
+- Docencia y demostraciones: adecuado para mostrar en un portátil Apple cómo se ejecuta un modelo ASR de 30B cuantizado sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Entorno |
-|---|---|---|
-| LibriSpeech test-clean WER | 1,17 % | M5 Pro, cuantización mixta 3/4/8 bits |
-| LibriSpeech test-other WER | 2,80 % | M5 Pro, cuantización mixta 3/4/8 bits |
-| Velocidad de decodificación | 154 tok/s | M5 Pro |
-| RTFx (40 clips test-clean) | 23,6 | M5 Pro |
+Datos reportados por el autor en la model card, medidos en un MacBook con chip M5 Pro:
 
-No se han publicado en la información disponible resultados comparativos con otros modelos ASR ni métricas del modelo base sin cuantizar.
+| Metrica | Valor |
+|---|---|
+| LibriSpeech test-clean WER | 1,17 % |
+| LibriSpeech test-other WER | 2,80 % |
+| Velocidad de decodificación | 154 tok/s |
+| RTFx (40 clips de test-clean) | 23,6 |
+| Penalización de WER por cuantización | ~0,1 puntos |
+
+No se han publicado en la información disponible resultados comparativos con otros modelos en benchmarks estándar más allá de los anteriores.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: ~17 GB según el autor para la cuantización mixta publicada; el repositorio ocupa 15,7 GB en disco.
-- Hardware objetivo: Apple Silicon con macOS 27 o superior para la aplicación Basalt; el autor reporta pruebas en un MacBook con M5 Pro.
-- GPU dedicadas (A100, H100, RTX 4090): no aplicable, el formato es MLX y está pensado para memoria unificada de Apple Silicon. No disponible para CUDA.
-- Cabe en equipos Apple Silicon con al menos 24 GB de memoria unificada de forma holgada; con 16 GB el margen es muy ajustado y no está confirmado por el autor.
-- Despliegue: MLX (`pip install -r requirements.txt` y `python transcribe.py audio.wav`), o Basalt (app macOS y CLI) con API REST. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 154 tok/s y RTFx de 23,6 en M5 Pro; no hay datos para otros chips.
+- VRAM/memoria unificada estimada: unos 17 GB según el autor, gracias a la cuantización mixta 3/4/8 bits.
+- Hardware objetivo: Apple Silicon (probado en M5 Pro). No se mencionan GPUs NVIDIA ni AMD para esta conversión MLX.
+- Cabe en MacBook con memoria unificada de 24 GB o superior; con 16 GB no hay margen suficiente para los ~17 GB de pesos más overhead.
+- Opciones de despliegue: librería MLX (`pip install -r requirements.txt` y `python transcribe.py audio.wav`) y Basalt v0.11.0 (app macOS y CLI con servidor REST).
+- Latencia y throughput: 154 tok/s y RTFx de 23,6 en M5 Pro según el autor; no hay datos para otros chips.
+- No se proporcionan datos de despliegue en vLLM, llama.cpp, Ollama o TGI para esta variante MLX.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | WER LibriSpeech test-clean | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| goodmai/Nemotron-3.5-Transcribe-30B-A4B-MLX | 32,3B totales (~4B activos) | no disponible | 1,17 % | OpenMDW 1.1 | MLX, Apple Silicon |
-| nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B | 32,3B totales (~4B activos) | no disponible | no disponible | OpenMDW 1.1 | Pesos originales (formato no especificado) |
-| divergentlabs/Nemotron-3.5-Transcribe-30B-A4B-MLX | 32,3B totales (~4B activos) | no disponible | no disponible | OpenMDW 1.1 | MLX, conversión upstream citada |
+| goodmai/Nemotron-3.5-Transcribe-30B-A4B-MLX | 32,3B (≈4B activos) | no disponible | ASR híbrido SSM/MoE en MLX | openmdw-1.1 | Hugging Face, 157 descargas |
+| nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B | 32,3B (≈4B activos) | no disponible | ASR híbrido SSM/MoE original | no disponible | Hugging Face (modelo base) |
+| divergentlabs/Nemotron-3.5-Transcribe-30B-A4B-MLX | 32,3B (≈4B activos) | no disponible | Conversión MLX previa | no disponible | Hugging Face (fuente upstream citada) |
 
-No se dispone de datos de benchmarks de modelos ASR alternativos en la información proporcionada, por lo que no se incluyen comparaciones de rendimiento con Whisper u otros sistemas.
+No se dispone de datos de benchmarks comparativos entre estas variantes ni con otros modelos ASR en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor advierte explícitamente que es un experimento de investigación y que probablemente convenga usar un modelo más pequeño para producción.
-- La cuantización mixta introduce una penalización de ~0,1 puntos de WER respecto al modelo sin cuantizar, según los conjuntos de evaluación del autor.
-- Solo funciona en Apple Silicon con MLX; no hay soporte documentado para CUDA, ROCm ni CPU x86.
-- El comando de ejemplo de la model card referencia `goodmai/gemma-4-12B-it-qat-4bit`, un identificador distinto del modelo de esta ficha; conviene verificar la configuración antes de usarlo.
-- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinación; en ASR, los errores se manifiestan como sustituciones, omisiones e inserciones de texto, especialmente en audio con ruido o acentos no representados en el entrenamiento.
-- La licencia OpenMDW 1.1 es distinta de las licencias permisivas habituales (Apache 2.0, MIT); es necesario revisar sus términos antes de un uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente de los resultados reportados.
-- No hay información sobre la longitud máxima de audio procesable ni sobre el comportamiento en audios largos.
+- El propio autor indica que es un experimento de investigación y que probablemente sea mejor usar un modelo más pequeno en producción.
+- La cuantización mixta introduce una penalización de aproximadamente 0,1 puntos de WER en los conjuntos evaluados por el autor; no se detalla el impacto en dominios distintos de LibriSpeech.
+- Solo se han publicado resultados en LibriSpeech; el rendimiento en audio con ruido, acentos o dominios especializados (médico, legal, técnico) no está documentado.
+- Idiomas soportados no disponibles: no se puede asumir multilingüismo sin verificación.
+- Licencia openmdw-1.1: es necesario revisar sus términos antes de uso comercial, ya que la etiqueta del repo es `license: other`.
+- Dependencia de hardware Apple Silicon y de la librería MLX; no es portable a CUDA sin reconversión.
+- Riesgo de alucinación en transcripciones: como todo modelo generativo de ASR, puede inventar texto en pasajes con silencio, ruido o solapamiento de hablantes.
+- Sesgos demográficos y lingüísticos no documentados en la información disponible.
+- El repo tiene 157 descargas y 0 likes en el momento de la consulta, lo que sugiere una validación comunitaria limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/goodmai/Nemotron-3.5-Transcribe-30B-A4B-MLX
+- Modelo en Hugging Face: https://huggingface.co/goodmai/Nemotron-3.5-Transcribe-30B-A4B-MLX
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B
-- Conversión upstream citada: https://huggingface.co/divergentlabs/Nemotron-3.5-Transcribe-30B-A4B-MLX
-- Repositorio Basalt: https://github.com/goodmai/basalt
-- Demo Basalt (inglés): https://goodmai-run-with-basalt.hf.space/?model=goodmai%2FNemotron-3.5-Transcribe-30B-A4B-MLX&role=asr&lang=en
-- Demo Basalt (ruso): https://goodmai-run-with-basalt.hf.space/?model=goodmai%2FNemotron-3.5-Transcribe-30B-A4B-MLX&role=asr
-- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
+- Fuente upstream MLX citada: https://huggingface.co/divergentlabs/Nemotron-3.5-Transcribe-30B-A4B-MLX
+- Licencia openmdw-1.1: https://openmdw.ai/license/1-1/
+- Basalt (repositorio): https://github.com/goodmai/basalt/releases/tag/v0.11.0
+- Basalt (sitio web): https://bas-alt.vercel.app
+- Demo de ejecución: https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FNemotron-3.5-Transcribe-30B-A4B-MLX&role=asr

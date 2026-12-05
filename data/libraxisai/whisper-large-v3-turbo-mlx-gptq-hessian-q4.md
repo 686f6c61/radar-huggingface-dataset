@@ -2,93 +2,93 @@
 
 ## Resumen
 
-`whisper-large-v3-turbo-mlx-GPTQ-Hessian-q4` es un checkpoint de reconocimiento automático del habla (ASR) en formato MLX affine de 4 bits, derivado de `openai/whisper-large-v3-turbo` mediante cuantización GPTQ con compensación de error ponderada por la matriz Hessiana de activaciones. Lo publica LibraxisAI y está pensado para transcripción local de baja latencia y bajo consumo de memoria en Apple Silicon con backend Metal. Su innovación principal es resolver el fallo típico de la cuantización 4 bits naïve (round-to-nearest), que degrada consonantes cortas y terminaciones palatales en lenguas morfológicamente ricas como el polaco.
+Whisper large-v3-turbo MLX GPTQ Hessian q4 es una versión cuantizada a 4 bits del modelo de reconocimiento automático de voz `openai/whisper-large-v3-turbo`, publicada por LibraxisAI. El checkpoint está diseñado específicamente para inferencia local de baja latencia y bajo consumo de memoria en Apple Silicon (Metal), empleando el formato afín nativo de MLX con `bits = 4` y `group_size = 32`. Frente a una cuantización ingenua round-to-nearest, el autor aplica GPTQ con compensación de error de segundo orden (matrices de Gram empíricas y descomposición de Cholesky) y búsqueda de rango de recorte asimétrico de 81 puntos.
 
-El modelo mantiene la arquitectura original de Whisper large-v3-turbo: encoder de audio de 32 capas y decoder de texto de 4 capas, con `d_model = 1280`, 128 bins mel y vocabulario de 51.866 tokens. El checkpoint pesa 513,5 MB (489,70 MiB) en `weights.safetensors`, un 68,3 % menos que el FP16 original (1,62 GB) y un 43,8 % menos que la variante Q8 del mismo autor (913,7 MB), lo que permite ejecutarlo en equipos con memoria unificada limitada.
+El modelo resuelve el problema de la degradación acústica que sufren las cuantizaciones agresivas a 4 bits en lenguas morfológicamente ricas: la atenuación de consonantes y terminaciones palatales. Con un peso de solo 513,5 MB, el checkpoint reduce un 68,3 % el tamaño del maestro FP16 (1,62 GB) y un 43,8 % el de la variante Q8 del mismo autor (913,7 MB), manteniendo transcripciones idénticas al maestro en las pruebas publicadas.
 
-Es relevante ahora porque demuestra que una cuantización de 4 bits bien calibrada (GPTQ + búsqueda de rango asimétrico de 81 puntos) puede igualar la fidelidad de transcripción del profesor FP16 en pruebas concretas de vocabulario polaco y code-switching polaco/inglés, algo que la cuantización RTN no consigue. La licencia MIT facilita su integración comercial y su uso en pipelines locales sin dependencia de la nube.
+Es relevante para desarrolladores que necesitan transcripción multilingüe en portátiles y equipos de sobremesa con Apple Silicon, sin GPU dedicada ni conexión a la nube. La arquitectura subyacente es el transformer encoder-decoder de Whisper (32 capas de encoder, 4 de decoder, `d_model = 1280`, 128 bins mel), con licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper), encoder de 32 capas y decoder de 4 capas, `d_model = 1280`, 128 bins mel |
-| Parametros totales | no disponible (el repo indica `n_vocab: 51866`, `n_audio_layer: 32`, `n_text_layer: 4`) |
+| Arquitectura | Transformer encoder-decoder (Whisper), 32 capas encoder, 4 capas decoder, `d_model = 1280`, 128 bins mel |
+| Parametros totales | no disponible (el maestro es `whisper-large-v3-turbo`; el checkpoint pesa 513,5 MB en 4 bits) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 s propia de Whisper, no confirmada en la información) |
-| Tipos de cuantizacion | MLX affine 4 bits (`bits: 4`, `group_size: 32`), GPTQ con compensación Hessiana; existe variante Q8 del mismo autor |
+| Longitud de contexto | no disponible (ventana de audio de 30 s por segmento, característica de Whisper) |
+| Tipos de cuantizacion | MLX affine 4 bits, `group_size = 32` (códigos U32 empaquetados + escalas y sesgos F16 por grupo); GPTQ con Hessian y recorte asimétrico de 81 puntos |
 | Idiomas soportados | en, pl, de, fr, es, it, pt, nl, ru, zh, ja, ko, ar, hi, multilingual |
 | Licencia | MIT |
-| Formato de pesos | MLX affine safetensors (`weights.safetensors`, códigos 4 bits empaquetados en U32 + escalas F16 + biases F16 por grupo), más `config.json`, `tokenizer.json` y `mel_filters.npz` |
+| Formato de pesos | `weights.safetensors` (MLX affine), `config.json`, `tokenizer.json`, `mel_filters.npz` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Whisper large-v3-turbo: un encoder Transformer de 32 bloques que procesa espectrogramas mel de 128 bins y un decoder autorregresivo de 4 bloques que genera tokens de texto, con `d_model = 1280` y una proyección de embeddings de vocabulario compartida de 51.866 × 1.280. El proceso de cuantización parte del profesor FP16 `openai/whisper-large-v3-turbo` y aplica GPTQ sobre 233 proyecciones (self-attention, cross-attention, MLP y el embedding de vocabulario atado), dejando sin cuantizar `encoder.conv1`, `encoder.conv2`, `decoder.positional_embedding`, todos los pesos y biases de LayerNorm (F16) y `alignment_heads` (I64).
+El checkpoint deriva de `openai/whisper-large-v3-turbo`, un transformer encoder-decoder con 32 bloques en el encoder de audio y 4 en el decoder de texto, dimensión de modelo 1280 y vocabulario de 51.866 tokens con embedding atado. No se ha reentrenado el modelo: la aportación del autor es el procedimiento de cuantización post-entrenamiento. Se cuantizan 233 proyecciones (self-attention, cross-attention, MLP y el embedding de vocabulario atado), mientras que `encoder.conv1`, `encoder.conv2`, `decoder.positional_embedding`, todos los pesos y sesgos de LayerNorm y `alignment_heads` se mantienen en F16 o I64.
 
-La calibración usa espectrogramas mel de habla limpia y aumentada con ruido en polaco e inglés (24.000 frames de encoder más trayectorias completas de tokens del decoder en modo teacher-forced), disjuntos de los clips de evaluación. Para cada capa se calculan matrices Gram empíricas `H = X^T X + λI` con amortiguamiento ridge adaptativo `λ = 0.01 · media(diag(H))`, se busca un rango de recorte asimétrico `(α, β) ∈ [0,88, 1,00]^2` en una rejilla de 81 puntos por grupo de 32 pesos minimizando el MSE de reconstrucción a 4 bits, y se propaga el residuo de cuantización por bloques (`B = 32`) mediante la inversa de Cholesky triangular superior `H^{-1} = U U^T` hacia los canales de entrada aún no cuantizados. La fidelidad retenida frente al profesor es MSE relativo de features del encoder de 0,05339 y divergencia KL de logits de vocabulario con temperatura `T = 2,0` de 0,03982 nats.
+El proceso de cuantización usa señales de calibración multilingües (polaco e inglés, limpias y con ruido aumentado) con 24.000 frames de encoder y trayectorias autorregresivas completas del decoder forzadas por el maestro, disjuntas del conjunto de evaluación. Para cada capa se calcula la matriz de Gram empírica `H = X^T X + λI` con amortiguamiento adaptativo `λ = 0.01 * mean(diag(H))`, se busca un recorte asimétrico `(α, β) ∈ [0.88, 1.00]^2` sobre una rejilla de 81 puntos por grupo de 32 pesos minimizando el MSE de reconstrucción, y se propaga el error residual mediante la inversa de Cholesky triangular superior `H^-1 = U U^T` con `block_size = 32`. La fidelidad retenida frente al maestro es de MSE relativo de features del encoder de 0,05339 y divergencia KL de logits de vocabulario (temperatura 2,0) de 0,03982 nats.
 
 ## Capacidades
 
-- Transcripción de voz a texto (ASR) multilingüe en 14 idiomas declarados más `multilingual`.
-- Detección y transcripción de code-switching, validada en clips técnicos polaco/inglés con términos como "session id" y "computer use".
-- Preservación de fonética frágil en lenguas morfológicamente ricas: reproduce correctamente numerales polacos aislados (`pięć`) donde la cuantización RTN falla.
-- Decodificación greedy con selección de idioma explícita (`language="pl"` en la evaluación reportada).
-- Ejecución local en Apple Silicon con backend Metal nativo mediante `x9bus`/`x9stt`, `LibraxisAI/mlx-batch-server` y `mlx-whisper`.
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio generation ni thinking mode; es un modelo exclusivamente ASR.
+- Reconocimiento automático de voz (ASR) y transcripción de audio a texto.
+- Transcripción multilingüe en 14 idiomas identificados y modo multilingüe genérico.
+- Manejo de cambio de código (code-switching) entre inglés y polaco en terminología técnica, validado en las pruebas del autor.
+- Detección y transcripción de numerales aislados en polaco, incluyendo terminaciones palatales frágiles a la cuantización.
+- Inferencia local en Apple Silicon con backend Metal nativo.
+- Integración con `mlx_whisper`, `LibraxisAI/mlx-batch-server` y `vetcoders/x9bus` (`x9stt`).
+- No soporta tool calling, function calling, agentes, visión, audio de salida ni modo de razonamiento explícito: es un modelo ASR puro.
 
 ## Casos de uso
 
-- Transcripción local en portátiles Apple Silicon: con 513,5 MB de pesos, el modelo cabe holgadamente en la memoria unificada de un M1/M2/M3 y permite dictado y transcripción sin conexión a la nube.
-- Subtitulado de vídeo y podcasts multilingües: los 14 idiomas declarados y el soporte `multilingual` permiten generar subtítulos en inglés, polaco, español, alemán, francés, italiano, portugués, neerlandés, ruso, chino, japonés, coreano, árabe e hindi desde una única instancia.
-- Reuniones técnicas con code-switching: la validación en clips polaco/inglés con terminología técnica ("session id", "computer use") lo hace adecuado para actas de reuniones de ingeniería donde se mezclan idiomas.
-- Procesamiento por lotes en servidor local: `LibraxisAI/mlx-batch-server` permite encolar transcripciones en un Mac con Metal, útil para digitalizar archivos de audio de forma masiva sin GPU dedicada.
-- Aplicaciones de accesibilidad: dictado en tiempo real y transcripción de conversaciones para personas con discapacidad auditiva, con latencia baja gracias al decoder de solo 4 capas.
-- Preprocesado de datasets de voz: transcripción de corpus en polaco y otras lenguas eslavas donde la cuantización RTN degrada consonantes, usando el checkpoint como anotador automático de bajo coste.
-- Integración en pipelines de investigación ASR: al estar en formato MLX affine estándar (`bits: 4`, `group_size: 32`), se puede comparar directamente con el profesor FP16 y con la variante Q8 del mismo autor para estudios de degradación por cuantización.
+- Transcripción de reuniones en local: el modelo procesa audio de 30 s por segmento con decodificación voraz y cabe en memoria unificada de un Mac, lo que permite transcribir reuniones sin enviar datos a la nube.
+- Subtitulado de vídeo multilingüe: con soporte para 14 idiomas y cambio de código, se puede usar en pipelines de generación de subtítulos para contenido técnico que mezcla inglés y lenguas europeas.
+- Dictado y notas de voz en portátil: con 513,5 MB de pesos, la inferencia en un M1/M2 deja memoria libre para el resto del sistema, adecuado para aplicaciones de escritorio de dictado.
+- Procesamiento por lotes de archivos de audio: mediante `mlx-batch-server` se pueden encolar transcripciones en un Mac mini o Mac Studio como servidor de ASR interno.
+- Investigación en cuantización: el checkpoint sirve como referencia reproducible de GPTQ con Hessian sobre Whisper, útil para estudiar la degradación acústica en 4 bits frente a RTN y Q8.
+- Transcripción de audio con ruido: la calibración incluye señales aumentadas con ruido, lo que lo hace apropiado para grabaciones de campo o llamadas con calidad variable.
+- Cumplimiento y privacidad: al ejecutarse íntegramente en local con licencia MIT, encaja en entornos donde el audio no puede salir del dispositivo.
 
 ## Benchmarks y rendimiento
 
-Evaluación reportada por el autor con `x9stt` (backend Metal nativo de `vetcoders/x9bus`), decodificación greedy, `language="pl"` y sin solapamiento con el conjunto de calibración:
+Evaluación publicada por el autor con `x9stt` (backend Metal nativo de `vetcoders/x9bus`), decodificación voraz, `language="pl"`, sin solapamiento con el conjunto de calibración.
 
-| Checkpoint | Tamano pesos | Numerales polacos aislados (5× "pięć") | Habla técnica mixta PL/EN (2 clips) | Logprob medio (5× "pięć") |
+| Checkpoint | Tamano de pesos | Numerales polacos aislados (5x "pięć") | Habla técnica mixta PL/EN (2 clips) | Logprob medio (5x "pięć") |
 |---|---:|---|---|---:|
-| `openai/whisper-large-v3-turbo` (FP16) | 1.617,8 MB | `Pięć, pięć, pięć, pięć, pięć.` | Exacto ("session id", "computer use") | -0,21 |
+| `openai/whisper-large-v3-turbo` (FP16) | 1.617,8 MB | `Pięć, pięć, pięć, pięć, pięć.` | Exacto (`"session id"`, `"computer use"`) | -0,21 |
 | `LibraxisAI/whisper-large-v3-turbo-mlx-q8` | 913,7 MB | `Pięć, pięć, pięć, pięć, pięć.` | Exacto (1:1 con FP16) | -0,22 |
-| RTN MLX Q4 naïve (`mx.quantize`, `bits=4, gs=32`) | 513,5 MB | `pięk, pięk, pięk, pięk` (degradación palatal `ć → k`, 1 token perdido) | Exacto (1:1 con FP16) | -0,47 |
+| RTN MLX Q4 ingenuo (`mx.quantize`, `bits=4, gs=32`) | 513,5 MB | `pięk, pięk, pięk, pięk` (degradación palatal `ć → k` y un token perdido) | Exacto (1:1 con FP16) | -0,47 |
 | `LibraxisAI/whisper-large-v3-turbo-mlx-GPTQ-Hessian-q4` | 513,5 MB | `Pięć, pięć, pięć, pięć, pięć.` | Exacto (1:1 con FP16 y Q8) | -0,24 |
 
-Fidelidad frente al profesor FP16: MSE relativo de features del encoder 0,05339; divergencia KL de logits de vocabulario (T = 2,0) 0,03982 nats. No se han publicado resultados de benchmarks estándar (WER en LibriSpeech, Common Voice, FLEURS, MMLU u otros) en la información disponible.
+Métricas de fidelidad frente al maestro: MSE relativo de features del encoder 0,05339; divergencia KL de logits de vocabulario con temperatura 2,0 de 0,03982 nats. No se han publicado resultados de WER, MMLU, HumanEval ni GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 513,5 MB solo para los pesos; el total en ejecución depende del runtime y del buffer de audio, no especificado en la información disponible.
-- Hardware objetivo: Apple Silicon (M1 y posteriores) con Metal; la model card menciona explícitamente `M1` como plataforma objetivo.
-- GPU NVIDIA: no se documenta soporte; el formato MLX affine y los kernels Metal nativos están orientados a Apple Silicon. No hay datos de ejecución en A100, H100 ni RTX 4090.
-- Cabe en cualquier Mac con memoria unificada de 8 GB o superior; el peso de 489,70 MiB deja margen amplio para el resto del sistema.
-- Opciones de despliegue validadas: `mlx-whisper` (PyPI), `LibraxisAI/mlx-batch-server` y `vetcoders/x9bus` (`x9stt` y `codescribe-whisper-validate`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM/memoria unificada estimada: aproximadamente 513,5 MB solo para los pesos; con activaciones y buffers mel, el consumo real será mayor, aunque no se publica una cifra concreta.
+- Hardware objetivo: Apple Silicon M1, M2, M3 y M4 con backend Metal.
+- No está pensado para GPU NVIDIA ni CUDA: el formato es MLX affine y requiere kernels Metal nativos.
+- Cabe holgadamente en cualquier Mac con memoria unificada de 8 GB o superior.
+- Opciones de despliegue: `mlx_whisper`, `LibraxisAI/mlx-batch-server` y `vetcoders/x9bus` (`x9stt`).
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / tamano | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `LibraxisAI/whisper-large-v3-turbo-mlx-GPTQ-Hessian-q4` | no disponible (encoder 32 capas, decoder 4, `d_model` 1280) | no disponible | MLX affine 4 bits, 513,5 MB | MIT | Cuantización GPTQ con compensación Hessiana; preserva `pięć` y code-switching PL/EN |
-| `openai/whisper-large-v3-turbo` (FP16) | no disponible (misma arquitectura) | no disponible | Safetensors FP16, 1.617,8 MB | MIT (según el modelo base referenciado) | Profesor de referencia; máxima fidelidad, mayor huella de memoria |
-| `LibraxisAI/whisper-large-v3-turbo-mlx-q8` | no disponible (misma arquitectura) | no disponible | MLX affine 8 bits, 913,7 MB | MIT | Calidad 1:1 con FP16 en las pruebas del autor; ocupa un 78 % más que la variante Q4 |
-| RTN MLX Q4 naïve (`mx.quantize`) | no disponible (misma arquitectura) | no disponible | MLX affine 4 bits, 513,5 MB | no disponible | Mismo tamaño que el GPTQ pero degrada `pięć` a `pięk` y pierde un token |
-
-No se dispone de comparación con otros modelos ASR de la misma categoría (p. ej. variantes de Whisper medium/small o modelos ASR no-Whisper) en la información proporcionada.
+| `LibraxisAI/whisper-large-v3-turbo-mlx-GPTQ-Hessian-q4` | no disponible (513,5 MB en 4 bits) | 30 s por segmento (Whisper) | MLX affine 4 bits | MIT | Hugging Face, 125 descargas |
+| `openai/whisper-large-v3-turbo` (FP16) | no disponible (1,62 GB en FP16) | 30 s por segmento (Whisper) | Safetensors FP16 | MIT | Hugging Face, ampliamente disponible |
+| `LibraxisAI/whisper-large-v3-turbo-mlx-q8` | no disponible (913,7 MB en 8 bits) | 30 s por segmento (Whisper) | MLX affine 8 bits | MIT | Hugging Face |
+| RTN MLX Q4 ingenuo | no disponible (513,5 MB en 4 bits) | 30 s por segmento (Whisper) | MLX affine 4 bits | MIT | Conversión genérica |
 
 ## Limitaciones y advertencias
 
-- Solo ASR: no genera texto libre, no hace razonamiento, no soporta tool calling ni agentes; cualquier uso fuera de transcripción queda fuera de su diseño.
-- Evaluación limitada: las pruebas reportadas cubren únicamente polaco e inglés (numerales aislados y dos clips técnicos mixtos); no hay WER publicado en otros idiomas ni en corpus estándar, por lo que el rendimiento multilingüe real es desconocido.
-- Riesgo de alucinación en ASR: como todo Whisper, puede inventar texto en silencios, ruido o audio musical; no se documenta mitigación específica en la información disponible.
-- Dependencia de plataforma: el formato MLX affine y los kernels Metal nativos limitan su uso a Apple Silicon; no hay evidencia de ejecución en CUDA, ROCm ni CPU genérica.
-- Calibración sesgada a polaco e inglés: la compensación Hessiana se ajustó con datos `pl` + `en`, por lo que la fidelidad en otros idiomas puede diferir de la reportada.
-- Licencia MIT: permite uso comercial, pero se recomienda revisar los términos del modelo base `openai/whisper-large-v3-turbo` antes de producción.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación independiente de la comunidad sobre las métricas del autor.
-- El campo `inference: false` aparece en la model card, aunque el autor documenta rutas de inferencia validadas; conviene verificar la carga con `transformers` antes de integrarlo.
+- Solo funciona en Apple Silicon con Metal: no hay soporte para CUDA, ROCm ni CPU x86 en el formato publicado.
+- La evaluación publicada se limita a polaco e inglés; el rendimiento en el resto de los 14 idiomas declarados no está cuantificado.
+- El proceso de cuantización se calibró con audio polaco e inglés, por lo que la fidelidad en otras lenguas puede diferir de la reportada.
+- Riesgo de alucinación inherente a Whisper en segmentos con silencio, ruido extremo o audio musical; no se documenta mitigación específica.
+- La decodificación voraz usada en las pruebas puede no ser óptima; no se publican resultados con beam search.
+- El autor advierte de que la cuantización RTN a 4 bits degrada consonantes y terminaciones palatales; aunque este checkpoint lo corrige en las pruebas, no se garantiza en todos los dominios acústicos.
+- Licencia MIT permite uso comercial, pero el modelo base conserva sus propias condiciones; conviene revisar la licencia de `openai/whisper-large-v3-turbo`.
+- El repositorio declara `inference: false` en los metadatos, aunque el autor documenta rutas de inferencia validadas; verificar compatibilidad con la versión concreta de `mlx-whisper`.
+- No se publican cifras de WER ni latencia, lo que dificulta estimar el impacto en producción.
 
 ## Enlaces
 

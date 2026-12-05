@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 153,
+  "downloads_30d": 154,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -44,16 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "silvann_tq_D8E4_deepseek_v4.1_flash_1017 - Hugging Face",
-      "url": "https://huggingface.co/eval-apply/silvann_tq_D8E4_deepseek_v4.1_flash_1017",
-      "snippet": "silvann_tq_D8E4_deepseek_v4.1_flash_1017 DeepSeek-V4.1-Flash-1017 by DeepSeek, packed for the SiLVANN engine (the Eval-Apply GPU Interpreter and its neural network library): every weight matrix rotated along its input axis with a blocked Hadamard-and-signs rotation and quantised with a per-row scale (TurboQuant); norms, routers, the hyper-connection maps, the attention sinks and other small ..."
-    },
-    {
-      "title": "DeepSeek V4.1 Flash 1017 | Model, Playground & API",
-      "url": "https://deepseekv41flash.com/",
-      "snippet": "DeepSeek V4.1 Flash 1017 is the October 17, 2026 update to the V4.1 Flash model. It improves on the September release across reasoning, coding, agent, and visual evaluations reported by DeepSeek."
-    }
-  ]
+  "sources": []
 }

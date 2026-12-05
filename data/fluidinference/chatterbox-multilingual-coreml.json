@@ -93,31 +93,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Translate",
-      "url": "https://translate.google.com/",
-      "snippet": "Google's service, offered free of charge, instantly translates words, phrases, and web pages between English and over 100 other …"
-    },
-    {
-      "title": "ترجمة Google - Google Translate",
-      "url": "https://translate.google.com/details?hl=ar&sl=en&tl=ar&op=translate",
-      "snippet": "لا يدعم هذا المتصفّح الإدخال الصوتي. إرسال ملاحظات"
-    },
-    {
-      "title": "Google Переводчик – ваш личный переводчик в телефоне и …",
-      "url": "https://translate.google.com/intl/ru/about/",
-      "snippet": "Google Переводчик поможет вам понимать других и выражать себя на разных языках. Переводите живую речь, текст, …"
-    },
-    {
-      "title": "谷歌翻译 - 手机或计算机上的个人随身口译工具",
-      "url": "https://translate.google.com/intl/zh-CN/about/",
-      "snippet": "谷歌翻译助您了解世界，与不同语言的人士轻松交流。在各种设备上翻译文本、语音内容、图片、文档、网站和其他内容。"
-    },
-    {
-      "title": "Prekladač Google – osobný tlmočník v telefóne alebo počítači",
-      "url": "https://translate.google.com/intl/sk/about/",
-      "snippet": "Naučte sa prekladať text, reč, obrázky, dokumenty, weby a ďalší obsah pomocou Prekladača Google."
-    }
-  ]
+  "sources": []
 }

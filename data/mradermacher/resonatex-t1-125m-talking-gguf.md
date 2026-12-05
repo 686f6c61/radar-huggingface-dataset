@@ -2,94 +2,92 @@
 
 ## Resumen
 
-ResonateX T1 125M Talking es un modelo de lenguaje compacto de tipo decoder-only, con arquitectura Transformer estilo Llama, entrenado desde cero para generacion de texto en ingles y experimentacion conversacional. Cuenta con 125.267.712 parametros (aproximadamente 125 millones) y fue desarrollado por ResonatexIntegratedTechnologies; la ficha que nos ocupa es la version cuantizada en formato GGUF publicada por mradermacher.
+ResonateX-T1-125M-Talking-GGUF es la distribucion en formato GGUF del modelo ResonateX-T1-125M-Talking, desarrollado por ResonatexIntegratedTechnologies y cuantizado por mradermacher. Se trata de un modelo de lenguaje causal pequeno (125.267.712 parametros) orientado a generacion de texto conversacional en ingles, disenado para ejecutarse en hardware modesto. Esta ficha cubre especificamente la version cuantizada, que incluye 12 variantes de cuantizacion estatica desde Q2_K hasta f16.
 
-El modelo destaca por no ser un ajuste fino de un modelo preentrenado existente, sino un entrenamiento completo desde cero sobre el corpus smollm-corpus y el conjunto conversacional ultrachat_200k. Su tamano reducido lo situa en la categoria de small language models, pensados para ejecucion local, entornos con recursos limitados y experimentacion rapida sin necesidad de GPU de gama alta.
+El modelo emplea una arquitectura transformer densa con Grouped Query Attention (GQA), embeddings posicionales rotatorios (RoPE) y activacion SwiGLU, innovaciones habituales en modelos de la familia SmolLM. Su tamano reducido lo situa en la categoria de "small language models" (SLM), pensados para despliegue en edge, prototipado rapido y tareas de generacion de texto con baja latencia donde un modelo grande seria sobredimensionado.
 
-Esta cuantizacion es relevante ahora porque ofrece un abanico amplio de niveles de compresion (desde Q2_K hasta f16) en un unico repositorio, lo que permite desplegar el modelo en CPU, portatiles y dispositivos con poca memoria. La licencia Apache 2.0 facilita su uso comercial sin restricciones de atribucion adicionales.
+La relevancia de esta publicacion radica en su empaquetado GGUF, que permite ejecutar el modelo con llama.cpp, Ollama y otros runners compatibles sin necesidad de GPU dedicada. La licencia Apache 2.0 facilita su uso comercial y modificacion. No obstante, la informacion publicada sobre arquitectura detallada, datos de entrenamiento y benchmarks es muy limitada: la model card del cuantizador se limita a listar los ficheros generados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (estilo Llama), causal-lm |
-| Parametros totales | 125.267.712 (aproximadamente 125 M) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer causal denso con GQA, RoPE y SwiGLU |
+| Parametros totales | 125.267.712 |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
 | Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizacion); modelo base original tambien en safetensors (transformers/pytorch) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-ResonateX T1 125M Talking es un Transformer de tipo decoder-only con atencion causal, con la etiqueta arquitectonica "llama" en el repositorio. Segun la informacion disponible, los pesos fueron entrenados desde cero, es decir, no deriva de un ajuste fino sobre un modelo preentrenado ya existente, lo que lo diferencia de la mayoria de modelos pequenos que se publican actualmente. No se dispone de detalles sobre el numero de capas, dimension del modelo, numero de cabezas de atencion ni la longitud de contexto en la informacion proporcionada.
+La model card del cuantizador no detalla la arquitectura interna mas alla de las etiquetas: transformer causal (causal-lm), con Grouped Query Attention, RoPE para codificacion posicional y SwiGLU como funcion de activacion. La cifra de 125.267.712 parametros coincide con el orden de magnitud de modelos como SmolLM-135M, lo que sugiere una configuracion de capas y dimensiones similar, aunque no se confirma en la informacion disponible.
 
-En cuanto a los datos, la model card cita dos conjuntos: HuggingFaceTB/smollm-corpus (corpus general de texto en ingles) y HuggingFaceH4/ultrachat_200k (datos conversacionales), lo que indica una fase de preentrenamiento seguida de algun tipo de ajuste orientado a dialogo. No se especifica el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO; estos datos no estan disponibles. Tampoco se documentan innovaciones tecnicas destacables (atencion lineal, decodificacion especulativa, arquitecturas hibridas, etc.).
+Respecto a los datos de entrenamiento, las etiquetas indican el uso de HuggingFaceTB/smollm-corpus y HuggingFaceH4/ultrachat_200k. El primero es un corpus de preentrenamiento a gran escala; el segundo, un dataset de conversaciones de instrucciones (aproximadamente 200.000 ejemplos) habitualmente empleado para ajuste supervisado (SFT). No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto general en ingles: redaccion, continuacion de textos y respuesta a indicaciones sencillas.
-- Conversacion multi-turno basica: etiquetado como modelo conversacional y de chat, con datos de ultrachat_200k en su entrenamiento.
-- Razonamiento elemental y tareas simples de lenguaje natural acordes a su tamano (125 M de parametros).
-- No se documenta soporte explicito de tool calling ni de function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso.
-- Capacidad multilingue limitada al ingles; no se declaran otros idiomas.
-- No se declaran capacidades especiales de vision, audio ni modo de razonamiento extendido (thinking mode).
-- Apropiado para experimentacion y prototipado, no para tareas de alta exigencia cognitiva.
+- Generacion de texto causal en ingles, con orientacion conversacional segun las etiquetas del modelo.
+- Ajuste para dialogos multi-turno (etiqueta "conversational" y dataset ultrachat_200k).
+- Modelo de instrucciones presumiblemente derivado del ajuste sobre ultrachat_200k, aunque no se confirma explicitamente en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
+- Capacidades especiales (vision, audio, thinking mode): no disponible.
 
 ## Casos de uso
 
-- Experimentacion educativa y de investigacion: permite estudiar el comportamiento de un Transformer entrenado desde cero a pequena escala, con coste computacional minimo y posibilidad de ejecutarlo en un portatil.
-- Prototipado de chatbots locales: sirve como base para probar pipelines conversacionales (por ejemplo, con llama.cpp u Ollama) antes de migrar a modelos mayores, gracias a su tamano de 0,2 GB en cuantizaciones Q4.
-- Generacion de texto asistida en entornos sin conexion: al caber en CPU y en cualquier GPU de consumo, puede desplegarse en equipos aislados para redactar o completar textos en ingles.
-- Clasificacion y transformacion ligera de texto: tareas de etiquetado, resumen corto o reformulacion en ingles donde no se requiera alta precision.
-- Pruebas de integracion y benchmarking de infraestructura: su reducido peso lo hace util para validar despliegues de vLLM, llama.cpp o TGI y medir latencias antes de cargar modelos de mayor tamano.
-- Generacion de datos sinteticos a pequena escala: puede emplearse para producir borradores de texto que luego se filtren y refinen con modelos de mayor capacidad.
-- Aplicaciones embebidas o de borde: al ser cuantificable hasta Q2_K y ejecutable en CPU, encaja en dispositivos con memoria muy limitada donde no caben modelos de miles de millones de parametros.
+- Prototipado rapido de chatbots: el modelo puede generar respuestas conversacionales en ingles con una huella de memoria minima (0,2 GB en Q4_K_M), lo que permite iterar sobre prompts y flujos de dialogo en un portatil sin GPU.
+- Despliegue en dispositivos edge: con cuantizaciones de 0,2 GB, cabe en Raspberry Pi, moviles o navegadores mediante llama.cpp compilado a WebAssembly, para asistentes locales sin conexion.
+- Filtrado y clasificacion de texto ligera: generacion de etiquetas o resumenes cortos en pipelines de procesamiento por lotes donde el coste por token es critico.
+- Educacion e investigacion: modelo de referencia para estudiar el comportamiento de SLM, comparar tecnicas de cuantizacion o ensenar fundamentos de transformers con recursos minimos.
+- Generacion de texto de relleno y plantillas: produccion de respuestas sinteticas, variaciones de copy o datos de aumento en entornos de prueba.
+- Servicios de bajo coste en CPU: con Q4_K_S o Q4_K_M, el modelo puede servir peticiones concurrentes en un servidor sin GPU, adecuado para demos publicas o entornos de staging.
+- Base para fine-tuning: al estar bajo Apache 2.0 y ser pequeno, sirve como punto de partida para ajuste especifico en dominios concretos con presupuesto de computo reducido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se proporcionan datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion estandar para este modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Por tamano, las cuantizaciones Q4_K_M y similares ocupan aproximadamente 0,2 GB en disco segun la tabla del autor, mientras que f16 ocupa aproximadamente 0,4 GB; el consumo en VRAM sera ligeramente superior por el contexto y las estructuras de inferencia.
-- GPU recomendadas: cualquier GPU moderna sirve. El modelo es manejable en tarjetas de consumo como RTX 3060, RTX 4090 o inferiores, e incluso en GPUs integradas.
-- Cabe en GPU de consumo: si, con enorme holgura; tambien se ejecuta por completo en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, Text Generation WebUI y cualquier runtime compatible con GGUF; la version base en safetensors puede servirse con transformers, vLLM o TGI.
-- Latencia y throughput: no disponibles. Dado el tamano, se espera una generacion muy rapida en hardware moderno, pero no hay cifras oficiales publicadas.
+- VRAM estimada para inferencia: aproximadamente 0,2 GB para cuantizaciones Q2_K a Q8_0 (todos los ficheros listados ocupan 0,2 GB salvo f16, de 0,4 GB). La VRAM real depende del contexto configurado y del overhead del runtime.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; el modelo es funcional en CPU. Para lotes grandes o contextos largos, una RTX 3060 o superior ofrece margen sobrado.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna (GTX 1050, RTX 3050, RTX 4090, etc.) e incluso en iGPU.
+- Opciones de despliegue: llama.cpp, Ollama (mediante importacion del GGUF), LM Studio, text-generation-webui, y servidores compatibles con la API de OpenAI a traves de llama.cpp server. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que para esos runners convendria el modelo base en safetensors.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por el tamano, se espera decodificacion de decenas a cientos de tokens por segundo en CPU moderna y muy superior en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|
-| ResonateX T1 125M Talking (GGUF) | 125 M | no disponible | apache-2.0 | GGUF y safetensors |
-| SmolLM2-135M | 135 M | 2.048 tokens | apache-2.0 | safetensors, GGUF en terceros |
-| GPT-2 | 124 M | 1.024 tokens | MIT | safetensors, pytorch |
-| TinyLlama-1.1B | 1.100 M | 2.048 tokens | apache-2.0 | safetensors, GGUF |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| ResonateX-T1-125M-Talking (GGUF) | 125M | no disponible | Apache 2.0 | GGUF + safetensors | Este modelo |
+| SmolLM-135M | 135M | 2.048 tokens (segun model card publica) | Apache 2.0 | safetensors, GGUF | Referencia de la misma familia de tamano |
+| Qwen2.5-0.5B | 494M | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Cuatro veces mayor, contexto mucho mas amplio |
+| TinyLlama-1.1B | 1.1B | 2.048 tokens | Apache 2.0 | safetensors, GGUF | Mayor calidad potencial a costa de mas recursos |
 
-Nota: los datos de contexto y licencia de los modelos de comparacion corresponden a informacion publica general; no se dispone de cifras comparativas de rendimiento entre estos modelos y ResonateX T1 125M Talking.
+La comparacion con SmolLM-135M es la mas directa por tamano y por el uso del corpus smollm-corpus en el entrenamiento. No se dispone de datos de rendimiento del modelo evaluado que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al entrenarse sobre smollm-corpus y ultrachat_200k, puede heredar sesgos presentes en esos conjuntos.
-- Riesgo de alucinacion: elevado debido a su tamano reducido (125 M de parametros); no es fiable para producir informacion factual precisa sin verificacion.
-- Limitaciones de idioma: soporta unicamente ingles; su rendimiento en castellano u otros idiomas sera deficiente.
-- Limitaciones de contexto: la longitud de contexto no esta documentada, lo que dificulta planificar despliegues que dependan de conversaciones largas.
-- Restricciones de licencia: licencia Apache 2.0, lo que permite uso comercial, modificacion y redistribucion con atribucion; conviene revisar los terminos de los datasets de origen si se redistribuye.
-- Caveat para produccion: con 125 M de parametros no es adecuado para tareas que exijan razonamiento complejo, codigo avanzado o alta precision factual; su uso recomendado es experimental, educativo o en entornos de recursos muy limitados.
-- No dispone de datos publicados sobre tool calling, agentes ni alineacion (RLHF/DPO), por lo que su comportamiento en flujos agenticos no esta garantizado.
+- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse sobre corpus web y conversacionales, es probable que herede sesgos de esos datos.
+- Riesgo de alucinacion: alto por el tamano reducido del modelo (125M parametros); no es fiable para tareas que requieran precision factual.
+- Limitaciones de contexto o idioma: solo ingles segun la etiqueta de idioma; la longitud de contexto no esta documentada, lo que impide planificar casos de uso con entradas largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se identifican restricciones adicionales.
+- Caveats para produccion: la model card del cuantizador no documenta la arquitectura completa, el proceso de entrenamiento ni evaluaciones; antes de usar en produccion conviene validar el comportamiento con un conjunto de pruebas propio. Las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para uso real. No hay cuantizaciones ponderadas (imatrix) disponibles segun el autor.
+- El modelo base es de octubre de 2026 y tiene muy poca traccion (132 descargas, 1 like), lo que reduce la probabilidad de encontrar soporte de la comunidad o correcciones documentadas.
 
 ## Enlaces
 
-- Repositorio GGUF (esta ficha): https://huggingface.co/mradermacher/ResonateX-T1-125M-Talking-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/ResonateX-T1-125M-Talking-GGUF
 - Modelo base: https://huggingface.co/ResonatexIntegratedTechnologies/ResonateX-T1-125M-Talking
-- Variante BF16 BASE del autor: https://huggingface.co/ResonatexIntegratedTechnologies/ResonateX-T1-125M-Talking-BF16-BASE
-- Listado de modelos con etiqueta resonatex: https://huggingface.co/models?other=resonatex
-- Pagina de resumen y descargas del cuantizador: https://hf.tst.eu/model#ResonateX-T1-125M-Talking-GGUF
-- Preguntas frecuentes y solicitudes del cuantizador: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Reflexiones sobre tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Dataset smollm-corpus: https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus
-- Dataset ultrachat_200k: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#ResonateX-T1-125M-Talking-GGUF
+- Dataset de preentrenamiento: https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus
+- Dataset de instrucciones: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del cuantizador: https://www.nethype.de/

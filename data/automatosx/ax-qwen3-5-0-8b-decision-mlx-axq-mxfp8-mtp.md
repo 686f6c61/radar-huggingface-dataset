@@ -2,90 +2,87 @@
 
 ## Resumen
 
-AX-Qwen3.5-0.8B-decision-MLX-AXQ-MXFP8-MTP es un checkpoint cuantizado en formato MLX, publicado por AutomatosX, derivado del modelo base `mlx-community/Qwen3.5-0.8B-decision`. Se trata de una conversión directa desde los pesos BF16 originales aplicando el esquema propietario AXQuant (AXQ) en precisión mixta, orientado específicamente a ejecución sobre Apple Silicon mediante MLX-LM. El modelo conserva la torre de visión y la cabeza de predicción multi-token (MTP) en BF16, mientras que la ruta de lenguaje se cuantiza en 8 bits afines con grupos de tamaño 32.
+AX-Qwen3.5-0.8B-decision-MLX-AXQ-MXFP8-MTP es un checkpoint cuantizado en formato MLX Safetensors para Apple Silicon, publicado por AutomatosX a partir del modelo base `mlx-community/Qwen3.5-0.8B-decision`. No es un modelo conversacional: se trata de un modelo de decisión que puntúa una cabeza de esquema conjunta (joint schema head) y que incorpora una torre de visión y una cabeza de predicción multi-token (MTP) preservadas en BF16. La parte lingüística se ha cuantizado con el toolkit propietario AXQuant 2.1.0 en precisión mixta, con un presupuesto de almacenamiento de clase MXFP8.
 
-La particularidad principal del checkpoint es que no es un modelo conversacional: la model card lo describe explícitamente como un *decision model* que puntúa una cabeza de esquema conjunta (`joint_head.safetensors`). El backbone de lenguaje genera texto, pero la salida real del modelo es la puntuación del esquema conjunto, por lo que `mlx_lm.generate` no produce la salida esperada del modelo. Incorpora además un LoRA de rango 16 (escala 1.0) fusionado en los pesos BF16 antes de la cuantización, aunque el fichero del adaptador no se distribuye en este paquete.
+El modelo declara 852,99 millones de parámetros lógicos y 752.393.024 parámetros reales en los safetensors, con un BPW medido de 9,1693 en el modelo principal y 9,3292 incluyendo la cabeza MTP. El contexto máximo configurado es de 262.144 tokens, aunque los límites prácticos dependen de la memoria unificada del equipo Apple Silicon. El repositorio ocupa 1,1 GB y los pesos suman 1,02 GB.
 
-El interés de esta ficha radica en que documenta una instantánea de desarrollo de una familia de cuantización propietaria para hardware Apple, no un release certificado. El autor indica que el paquete incluye registros de conversión e integridad de artefactos, pero no publica evidencia medida de calidad, contexto largo, velocidad de kernels ni aceleración MTP. La etiqueta AXQ debe interpretarse como clase de producto de presupuesto de almacenamiento, no como una afirmación de rendimiento.
+Es relevante ahora porque ejemplifica una tendencia concreta: la publicación de packs cuantizados de precisión mixta para hardware de consumo con trazabilidad de artefactos, aunque el propio autor lo etiqueta explícitamente como evidencia de desarrollo y no como certificado de calidad. No publica resultados de calidad, de contexto largo, de velocidad de kernels ni de aceleración MTP.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (`Qwen3_5ForConditionalGeneration`), ruta de texto optimizada; incluye torre de visión y cabeza MTP |
-| Parametros totales | 752.393.024 (dato real de safetensors); 852,99 M parámetros lógicos según model card |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens configurados; límite práctico dependiente de memoria unificada |
-| Tipos de cuantizacion | AXQuant 2.1.0, precisión mixta: 8-bit affine (86,08 % de pesos), BF16 (13,92 %); grupos de tamaño 32; clase base 16p0bpw; BPW medido 9,1693 (principal) y 9,3292 (total con MTP) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (dense), con torre de visión y cabeza MTP |
+| Parametros totales | 852,99 M lógicos; 752.393.024 reales en safetensors |
+| Parametros activos | no aplica (modelo dense) |
+| Longitud de contexto | 262.144 tokens configurados; límite práctico según memoria unificada |
+| Tipos de cuantizacion | AXQuant 2.1.0, precisión mixta; clase MXFP8; BPW medido 9,1693 (principal) y 9,3292 (total con MTP); embeddings en 8-bit affine; visión, MTP y norms en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX Safetensors (no contiene pesos PyTorch ni GGUF); tamaño 1,02 GB, descarga completa ≈1,05 GB |
+| Formato de pesos | MLX Safetensors (no incluye PyTorch ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de la familia Qwen3.5 (`Qwen3_5ForConditionalGeneration`), con 852,99 M parámetros lógicos y una ruta de texto optimizada. La arquitectura incorpora tres componentes diferenciados: el backbone de lenguaje, una torre de visión y una cabeza de predicción multi-token (MTP). No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en el modelo base.
+El modelo base es un transformer dense de la familia Qwen 3.5 con arquitectura `Qwen3_5ForConditionalGeneration`, que combina una ruta de lenguaje con una torre de visión, lo que lo convierte en un modelo condicional multimodal. Sobre esa base, AutomatosX aplica dos transformaciones: primero fusiona un LoRA de rango 16 con escala 1.0 en los pesos BF16 del lenguaje (el adaptador no se incluye en el pack) y después cuantiza la ruta de lenguaje con AXQuant 2.1.0 en precisión mixta. La torre de visión, la cabeza MTP y las capas de normalización permanecen en BF16.
 
-La innovación técnica de este checkpoint es el pipeline de cuantización AXQuant 2.1.0. Los pesos de atención y MLP del lenguaje se cuantizan en 8 bits afines, las embeddings de tokens también en 8 bits afines, y la torre de visión, la cabeza MTP y las normalizaciones se mantienen en BF16. La cabeza de esquema conjunta (`joint_head.safetensors`) se copia sin modificar desde el BF16 original, junto con `joint_head_config.json` y `decision_config.json`. El LoRA de rango 16 (escala 1.0) se fusionó en los pesos BF16 del lenguaje antes de cuantizar. La conversión se realizó con MLX 0.32.1 y MLX-LM 0.31.3. No se ha medido la aceleración MTP ni la velocidad de kernels.
+La innovación técnica principal es el esquema de cuantización AXQ: los nombres de los packs describen una clase de presupuesto de almacenamiento, no una precisión uniforme. Los tensores protegidos se mantienen en mayor precisión para cumplir un presupuesto total aproximado, por lo que el BPW medido es el dato autoritativo. La cabeza de decisión (`joint_head.safetensors`) se copia sin cambios desde el modelo base, junto con `joint_head_config.json` y `decision_config.json`. No se detalla la composición del dataset de entrenamiento, el número de tokens ni si hubo RLHF o DPO. El artefacto registra MLX 0.32.1 y MLX-LM 0.31.3 en el momento de la conversión.
 
 ## Capacidades
 
-- Puntuación de esquema conjunto (*decision model*): la salida real del checkpoint es la puntuación de `joint_head.safetensors`, no texto generado.
-- Generación de texto a través del backbone, aunque la model card advierte que `mlx_lm.generate` produce texto que no constituye la salida del modelo.
-- Procesamiento de visión: torre de visión preservada en BF16 (153 tensores, 100,5 M parámetros según la model card).
-- Predicción multi-token (MTP): cabeza MTP de 15 tensores y 20,45 M parámetros en BF16, empaquetada como sidecar `mtp.safetensors`.
-- Aceleración MTP mediante runtimes sidecar-aware: oMLX 0.6.3rc2 o superior (importación del sidecar y modo Lightning MTP) y MTPLX con perfil `stable` y profundidad 1.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-step: no disponible como capacidad documentada.
-- Capacidades multilingües: no disponible.
-- Capacidades de audio: no (la model card indica `Audio present: False`).
+- Puntuación de un esquema de decisión conjunto mediante la cabeza `joint_head`; no es un modelo de chat y `mlx_lm.generate` produce texto que no constituye la salida del modelo.
+- Procesamiento de visión a través de la torre preservada en BF16.
+- Predicción multi-token (MTP) mediante el sidecar `mtp.safetensors`, consumible con runtimes compatibles como oMLX 0.6.3rc2 o superior y MTPLX.
+- Contrato de ejecución canónico `qwen3-next-mtp` declarado en `mtplx_runtime.json`.
+- Soporte de contexto largo configurado hasta 262.144 tokens.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling, function calling y razonamiento multi-paso: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Puntuación de decisiones estructuradas: el checkpoint está diseñado para evaluar un esquema conjunto y producir una puntuación, por lo que encaja en pipelines donde la decisión se modela como clasificación o ranking sobre un esquema predefinido, no como generación libre de texto.
-- Enrutamiento y selección en sistemas de decisión: al ser un modelo de 0,8 B con contexto configurado de 262.144 tokens, puede emplearse para puntuar opciones o candidatos en un esquema conjunto dentro de un sistema mayor, siempre que se valide la calidad con evidencia propia, dado que el autor no publica métricas.
-- Prototipado en Apple Silicon: al estar en formato MLX con cuantización 8-bit affine, es adecuado para experimentación local en Mac con memoria unificada, con una descarga de aproximadamente 1,05 GB y ejecución mediante MLX-LM.
-- Evaluación de la familia AXQuant: útil para equipos que quieran comparar el hermano MXFP4 frente a este MXFP8 en la misma política de roles AXQ, manteniendo visión, MTP y normalizaciones en BF16.
-- Investigación sobre decodificación especulativa con MTP: la cabeza MTP empaquetada permite probar aceleración multi-token con MTPLX (`mtplx quickstart --model ./AX-... --profile stable --depth 1 --reasoning off`) u oMLX, aunque la velocidad no está medida por el autor.
-- Integración multimodal experimental: la torre de visión en BF16 permite explorar tareas que combinen entrada visual y puntuación de esquema, con la cautela de que no hay evidencia publicada de calidad en esta ruta.
-- Reproducibilidad de despliegues: el paquete registra la revisión de origen `36e166ca10c4d16471a231d66cfc22d80039fe34` y las versiones de MLX y MLX-LM, lo que facilita fijar commits en entornos reproducibles.
+- Clasificación y enrutamiento de decisiones estructuradas: la cabeza de esquema conjunto permite puntuar decisiones con un formato predefinido, adecuado para pipelines donde la salida debe ser una etiqueta o un objeto validable, no texto libre.
+- Preprocesamiento multimodal en local: la torre de visión en BF16 permite procesar imágenes junto a texto en un equipo Apple Silicon sin depender de la nube, útil para prototipos de inspección visual o extracción de campos.
+- Aceleración de inferencia con MTP en desarrollo: el sidecar MTP permite experimentar con decodificación especulativa en runtimes como MTPLX, aunque el autor no publica métricas de velocidad.
+- Evaluación de cuantización en hardware de consumo: sirve como banco de pruebas para comparar el pack MXFP8 con su hermano MXFP4 en términos de tamaño y fidelidad, dado que ambos comparten política de roles.
+- Despliegue embebido en macOS: con 1,05 GB de descarga aproximada, encaja en portátiles Apple Silicon para tareas de decisión de baja latencia sin GPU dedicada.
+- Investigación sobre modelos de decisión pequeños: al ser un checkpoint de 0,75 a 0,85 mil millones de parámetros con licencia Apache 2.0, es adecuado para estudiar el comportamiento de cabezas de esquema en modelos compactos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que el paquete no publica evidencia medida de calidad, contexto largo, velocidad de kernels ni velocidad MTP, y que no repite las puntuaciones de decisión OptiQ del modelo upstream.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que el pack no publica evidencia medida de calidad, contexto largo, velocidad de kernels ni velocidad de MTP, y que no repite las puntuaciones OptiQ del modelo base.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: al ser un checkpoint MLX para Apple Silicon, el requisito se mide en memoria unificada. El peso de safetensors es de 1,02 GB y la descarga completa de aproximadamente 1,05 GB; se recomienda reservar al menos 1,05 GB de disco libre.
-- GPU recomendadas: no aplica en el sentido CUDA; el runtime primario es MLX-LM sobre Apple Silicon. El autor no documenta modelos concretos de chip Apple recomendados.
-- Cabe en GPU consumer: sí en el ecosistema Apple Silicon por tamaño, aunque no se especifican chips mínimos. Para GPU NVIDIA no hay ruta documentada, ya que el repositorio no contiene pesos PyTorch ni GGUF.
-- Opciones de despliegue: MLX-LM como runtime primario; oMLX 0.6.3rc2 o superior para importar el sidecar MTP y activar Lightning MTP; MTPLX para consumir el sidecar directamente. AX Engine no está establecido: no se incluye un `model-manifest.json` nativo validado, y los campos de AX Engine en `axquant_runtime.json` describen el contrato de compatibilidad previsto, no evidencia observada.
-- Latencia y throughput: no disponibles. La aceleración MTP no fue medida y no hay evidencia de velocidad de kernels publicada.
+- VRAM estimada: al ser MLX sobre memoria unificada, el consumo ronda el tamaño de los pesos, aproximadamente 1,02 GB en BF16/8-bit mixto, más el overhead del runtime y la caché KV para el contexto utilizado.
+- GPU recomendadas: cualquier chip Apple Silicon (series M1, M2, M3, M4 y posteriores) con al menos 8 GB de memoria unificada; se recomienda 16 GB o más para contextos largos.
+- Cabe en GPU de consumo: sí, en equipos Apple Silicon; no está pensado para GPU NVIDIA ni AMD, ya que el formato es MLX Safetensors.
+- Opciones de despliegue: MLX-LM como runtime principal; oMLX 0.6.3rc2 o superior para importar el sidecar MTP; MTPLX para consumir directamente el sidecar con perfil `stable` y profundidad 1. AX Engine no está validado en esta release al no incluir un `model-manifest.json` nativo.
+- Latencia y throughput: no disponibles; el autor no publica mediciones de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| AX-Qwen3.5-0.8B-decision-MLX-AXQ-MXFP8-MTP | 752,39 M (safetensors); 852,99 M lógicos | 262.144 tokens configurados | MLX Safetensors, MLX-LM | Apache 2.0 | 8-bit affine + BF16 en visión, MTP y norms; BPW total 9,3292; decision model con joint head |
-| AX-Qwen3.5-0.8B-decision-MLX-AXQ-MXFP4-MTP | no disponible en la información | no disponible | MLX Safetensors | Apache 2.0 (según hermano) | Misma política de roles AXQ en el otro formato de bloque MLX; visión, MTP y norms en BF16; LoRA fusionado primero |
-| mlx-community/Qwen3.5-0.8B-decision | no disponible en la información | no disponible | MLX (BF16 de origen) | no disponible en la información | Modelo base BF16 del que deriva este checkpoint (revisión `36e166ca...`) |
+| AX-Qwen3.5-0.8B-decision-MLX-AXQ-MXFP8-MTP | 752,4 M reales / 853 M lógicos | 262.144 | MLX Safetensors | Apache 2.0 | Precisión mixta MXFP8, visión y MTP en BF16 |
+| AX-Qwen3.5-0.8B-decision-MLX-AXQ-MXFP4-MTP | mismos parámetros | 262.144 | MLX Safetensors | Apache 2.0 | Mismo modelo base con formato de bloque MXFP4; trade-off de tamaño frente a fidelidad |
+| mlx-community/Qwen3.5-0.8B-decision | mismos parámetros | 262.144 | MLX Safetensors | Apache 2.0 | Modelo base BF16 sin cuantizar, referencia de fidelidad |
+
+No se dispone de datos de rendimiento comparado entre estos tres checkpoints en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo conversacional: la model card advierte que `mlx_lm.generate` carga el backbone y produce texto que no es la salida del modelo; la salida real es la puntuación del esquema conjunto.
-- Evidencia de desarrollo, no release certificado: no hay métricas publicadas de calidad, contexto largo, velocidad de kernels ni aceleración MTP. La etiqueta AXQ no debe interpretarse como afirmación de benchmark.
-- Sin evidencia de ejecución en AX Engine: no se incluye `model-manifest.json` nativo validado; los campos de AX Engine en `axquant_runtime.json` son contrato previsto, no runtime observado.
-- MTP requiere runtime sidecar-aware: MLX-LM estándar no carga `mtp.safetensors` por sí solo; es necesario oMLX 0.6.3rc2 o superior (importación del sidecar) o MTPLX.
-- Idiomas soportados no disponibles: no se puede confirmar cobertura multilingüe.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no evaluado en esta información; al no haber benchmarks de calidad, no hay base para estimarlo.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y de los componentes derivados (LoRA fusionado, joint head) antes de producción.
-- El adaptador LoRA no se distribuye en el paquete: solo está fusionado en los pesos BF16 previos a la cuantización, lo que limita la reproducibilidad exacta del proceso.
-- Contexto configurado de 262.144 tokens sujeto a límites prácticos de memoria unificada; no hay evidencia medida de comportamiento en contexto largo.
+- El propio autor califica el pack como evidencia de desarrollo, no como certificado de calidad; no debe interpretarse la etiqueta AXQ como una afirmación de benchmark.
+- El repositorio se reconstruirá con una versión mejorada de AXQuant y se reemplazará como nueva revisión; conviene fijar un commit concreto en despliegues reproducibles.
+- No es un modelo de chat: usar `mlx_lm.generate` sobre el backbone produce texto que no es la salida del modelo; la salida correcta proviene de la cabeza de esquema conjunto.
+- El adaptador LoRA original no se incluye en el pack, solo sus pesos fusionados.
+- La ejecución en AX Engine no está establecida; los campos de `axquant_runtime.json` describen un contrato de compatibilidad previsto, no evidencia observada.
+- El sidecar MTP no lo carga MLX-LM estándar; requiere runtimes conscientes del sidecar como oMLX o MTPLX y un directorio local escribible.
+- No se publican datos sobre sesgos, riesgo de alucinación ni cobertura idiomática.
+- La licencia Apache 2.0 permite uso comercial, pero la ausencia de métricas de calidad traslada al integrador la responsabilidad de validar el comportamiento en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AutomatosX/AX-Qwen3.5-0.8B-decision-MLX-AXQ-MXFP8-MTP
-- Modelo base: https://huggingface.co/mlx-community/Qwen3.5-0.8B-decision/tree/36e166ca10c4d16471a231d66cfc22d80039fe34
-- Hermano MXFP4: https://huggingface.co/AutomatosX/AX-Qwen3.5-0.8B-decision-MLX-AXQ-MXFP4-MTP
-- Colecciones de AutomatosX: https://huggingface.co/AutomatosX/collections
-- Índice completo del catálogo MLX: https://huggingface.co/collections/AutomatosX/automatosx-mlx-model-catalog
+- [Hugging Face: AutomatosX/AX-Qwen3.5-0.8B-decision-MLX-AXQ-MXFP8-MTP](https://huggingface.co/AutomatosX/AX-Qwen3.5-0.8B-decision-MLX-AXQ-MXFP8-MTP)
+- [Modelo base: mlx-community/Qwen3.5-0.8B-decision](https://huggingface.co/mlx-community/Qwen3.5-0.8B-decision/tree/36e166ca10c4d16471a231d66cfc22d80039fe34)
+- [Hermano MXFP4](https://huggingface.co/AutomatosX/AX-Qwen3.5-0.8B-decision-MLX-AXQ-MXFP4-MTP)
+- [Colecciones de AutomatosX](https://huggingface.co/AutomatosX/collections)
+- [Índice completo del catálogo MLX de AutomatosX](https://huggingface.co/collections/AutomatosX/automatosx-mlx-model-catalog)

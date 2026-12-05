@@ -2,105 +2,108 @@
 
 ## Resumen
 
-distilbert-base-uncased-finetuned-AgNews es un modelo de clasificación de texto obtenido mediante fine-tuning supervisado de DistilBERT base uncased sobre el corpus AgNews, un conjunto de referencia para clasificación de noticias en cuatro categorías (World, Sports, Business, Sci/Tech). Lo publica el usuario aimanabdulmanan en Hugging Face y se distribuye con licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+distilbert-base-uncased-finetuned-AgNews es un modelo de clasificación de texto obtenido mediante fine-tuning supervisado de distilbert-base-uncased, la variante destilada de BERT desarrollada por Hugging Face. Lo publica el usuario aimanabdulmanan en Hugging Face y está pensado para clasificar textos periodísticos, presumiblemente del corpus AG News, que agrupa noticias en cuatro categorías (World, Sports, Business y Sci/Tech). El modelo no es una novedad arquitectónica: es un ajuste fino estándar sobre un encoder de 66,9 millones de parámetros.
 
-El modelo conserva la arquitectura DistilBERT: un transformer encoder de 6 capas destilado de BERT-base, con 66.956.548 parámetros totales y tokenizador WordPiece en minúsculas. No es un modelo generativo ni conversacional; su única salida es una distribución sobre las cuatro etiquetas de AgNews, lo que lo sitúa en la categoría de clasificadores ligeros para tareas de enrutamiento y etiquetado de titulares.
+Su relevancia es práctica más que investigadora. Con 66,9 millones de parámetros y un repositorio de 1,9 GB, ofrece una alternativa ligera y rápida para tareas de clasificación de noticias, con una precisión declarada del 94,49 % en el conjunto de evaluación. Es un ejemplo típico de modelo "generated_from_trainer", es decir, producido automáticamente por el Trainer de Transformers y con una model card mínima que deja sin documentar aspectos clave como el dataset exacto, los idiomas o las limitaciones.
 
-Su relevancia práctica es acotada pero clara: con 67 M de parámetros y un repo de 1,6 GB (pesos en safetensors), puede ejecutarse en CPU con latencias de milisegundos y sirve como componente de clasificación rápida en pipelines de noticias, moderación o enriquecimiento documental. El autor declara 0,9392 de accuracy y F1 en el conjunto de evaluación, aunque la model card está generada automáticamente y no documenta la composición exacta del split ni el origen de los datos.
+La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, lo que lo hace atractivo para integrarlo en pipelines de procesamiento de noticias, aunque la escasa documentación obliga a validar su comportamiento antes de llevarlo a producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DistilBERT, 6 capas, destilado de BERT-base) |
+| Arquitectura | Transformer encoder (DistilBERT, destilación de BERT) |
 | Parametros totales | 66.956.548 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (DistilBERT base admite hasta 512 tokens de entrada) |
-| Tipos de cuantizacion | No disponible; pesos publicados en safetensors (FP32/BF16 segun el checkpoint) |
-| Idiomas soportados | No disponible; el tokenizador base es uncased y esta entrenado principalmente en ingles |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (límite estándar de DistilBERT; no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantización dinámica de PyTorch, no documentada por el autor) |
+| Idiomas soportados | no disponible (el modelo base es uncased en inglés; el autor no declara idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (también compatible con carga vía transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de distilbert-base-uncased, un transformer encoder de 6 capas y 66 M de parametros obtenido por destilacion de conocimiento de BERT-base. La cabeza de clasificacion se sustituye por una capa lineal con cuatro salidas, correspondientes a las categorias de AgNews. El entrenamiento se realizo con el Trainer de Transformers 5.22.1 sobre PyTorch 2.14.1+cu130, con AdamW fused, learning rate 2e-5, batch size 64, scheduler lineal, 3 epocas, seed 42 y precision mixta nativa (AMP). El step final registrado es 5625, lo que implica aproximadamente 1875 pasos por epoca.
+La arquitectura es un transformer encoder de tipo DistilBERT: 6 capas, 12 cabezas de atención y una dimensión oculta de 768, resultado de destilar BERT-base en un modelo un 40 % más pequeño y aproximadamente un 60 % más rápido, manteniendo cerca del 97 % del rendimiento de BERT en tareas de comprensión del lenguaje. Sobre esta base se añade una cabeza de clasificación para la tarea de text-classification.
 
-La model card no especifica el numero de tokens de entrenamiento, la composicion exacta del dataset (la referencia aparece como "None dataset") ni si se aplicaron tecnicas de aumento de datos o balanceo de clases. Tampoco documenta si hubo validacion cruzada o busqueda de hiperparametros. La unica innovacion tecnica reseñable es la propia destilacion del modelo base, que reduce el coste de inferencia frente a BERT-base manteniendo una precision cercana en tareas de clasificacion.
+El entrenamiento se realizó con el Trainer de Hugging Face durante 3 épocas, con un learning rate de 2e-5, batch size de 64, optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-08, scheduler lineal, semilla 42 y precisión mixta nativa (AMP). El dataset de entrenamiento aparece como "None" en la model card, por lo que no se documenta su composición ni su tamaño; el nombre del modelo sugiere AG News. No se menciona RLHF, DPO ni ninguna innovación técnica adicional: es un ajuste fino supervisado convencional.
 
 ## Capacidades
 
-- Clasificacion de texto en cuatro categorias de noticias: World, Sports, Business y Sci/Tech.
-- Etiquetado de titulares y fragmentos cortos de texto en ingles (tokenizador uncased).
-- Inferencia rapida en CPU y GPU para volúmenes altos de documentos.
-- Integracion directa con la pipeline `text-classification` de Transformers.
-- Compatibilidad con Text Embeddings Inference y endpoints de Hugging Face (tags `text-embeddings-inference` y `endpoints_compatible`).
-- No soporta generacion de texto, tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio.
-- Capacidades multilingues no documentadas; el modelo base esta orientado a ingles.
+- Clasificación de texto en categorías de noticias (presumiblemente cuatro clases de AG News: World, Sports, Business y Sci/Tech).
+- Generación de etiquetas con probabilidad asociada mediante la pipeline de text-classification de Transformers.
+- Procesamiento de textos en inglés con tokenizador uncased (sin distinción de mayúsculas).
+- Ejecución eficiente en CPU y GPU de gama baja gracias a su tamaño reducido.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No tiene capacidades multilingües declaradas.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Enrutamiento de noticias en un agregador: clasificar cada titular entrante en una de las cuatro categorias para dirigirlo al canal editorial correspondiente, con latencia de milisegundos en CPU.
-- Moderacion y filtrado tematico: descartar o priorizar contenidos de determinadas secciones (por ejemplo, Sci/Tech) antes de un proceso de revision humana.
-- Etiquetado automatico de corpus historicos: procesar archivos de noticias en ingles y generar metadatos de categoria para busqueda y analitica.
-- Preprocesamiento en pipelines de RAG: asignar categoria a documentos antes de indexarlos, permitiendo filtros de recuperacion por seccion.
-- Clasificacion de tickets o mensajes de soporte: reutilizar las cuatro categorias como proxy para enrutar incidencias de producto, facturacion o incidencias tecnicas, con ajuste fino adicional si fuera necesario.
-- Baseline en experimentos de NLP: servir como referencia rapida y barata frente a modelos mayores en tareas de clasificacion de noticias, dado su bajo coste de despliegue.
-- Servicio de inferencia en el edge: al caber en CPU y ocupar 67 M de parametros, puede desplegarse en contenedores ligeros o dispositivos con recursos limitados.
+- Clasificación automática de noticias en un agregador: el modelo puede etiquetar titulares y cuerpos de noticia en categorías temáticas para organizar el feed, con una precisión declarada del 94,49 % en evaluación.
+- Filtrado de contenido en pipelines editoriales: permite separar noticias de deportes, negocios o tecnología antes de enrutarlas a editores humanos, reduciendo el trabajo manual de triaje.
+- Enrutamiento de incidencias en atención al cliente: aunque entrenado en noticias, puede adaptarse mediante fine-tuning adicional para clasificar tickets por temática si se dispone de datos etiquetados.
+- Moderación de foros y comentarios: clasificación rápida de textos en categorías temáticas para priorizar la revisión de contenido.
+- Análisis de tendencias de medios: procesamiento por lotes de grandes volúmenes de artículos para medir la distribución temática por fuente o por periodo.
+- Prototipado y pruebas de concepto: al ser un modelo pequeño (66,9 M de parámetros) y con licencia Apache 2.0, sirve para validar pipelines de clasificación antes de invertir en modelos mayores.
+- Extracción de metadatos en sistemas de gestión documental: asignación de categorías a documentos textuales con requisitos de latencia bajos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el conjunto de evaluacion (model card):
+Resultados declarados por el autor en el conjunto de evaluación (model card):
 
 | Metrica | Valor |
 |---|---|
-| Loss | 0,1911 |
-| Accuracy | 0,9392 |
-| F1 | 0,9392 |
+| Accuracy | 0.9449 |
+| F1 | 0.9449 |
+| Loss | 0.1685 |
 
-Evolucion durante el entrenamiento:
+Evolución durante el entrenamiento:
 
-| Epoca | Step | Validation loss | Accuracy | F1 |
-|---|---|---|---|---|
-| 1 | 1875 | 0,1917 | 0,9342 | 0,9341 |
-| 2 | 3750 | 0,1886 | 0,9355 | 0,9357 |
-| 3 | 5625 | 0,1911 | 0,9392 | 0,9392 |
+| Epoca | Step | Training loss | Accuracy | F1 | Validation loss |
+|---|---|---|---|---|---|
+| 1.0 | 1688 | 0.2407 | 0.9403 | 0.9402 | 0.1740 |
+| 2.0 | 3376 | 0.1446 | 0.9451 | 0.9450 | 0.1649 |
+| 3.0 | 5064 | 0.1091 | 0.9449 | 0.9449 | 0.1685 |
 
-El model-index oficial no incluye resultados adicionales. No se han publicado comparaciones con otros modelos en la informacion disponible.
+El model-index del autor no incluye resultados adicionales. No se han publicado benchmarks comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en FP32 (67 M de parametros); en la practica cabe en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. En GPU, cualquier modelo desde una GTX 1650 en adelante es suficiente.
-- Cabe en GPU consumer: si, incluidas RTX 3060, RTX 4060, RTX 4090 y GPUs integradas con suficiente memoria compartida.
-- Opciones de despliegue: pipeline de Transformers, Text Embeddings Inference (TEI), endpoints de Hugging Face, ONNX Runtime y torchscript.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por tamano y arquitectura se espera del orden de milisegundos por lote en CPU moderna, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en fp32: aproximadamente 270 MB para los pesos (66,9 M de parámetros × 4 bytes), más overhead de activaciones y tokenizador; en la práctica, menos de 1 GB.
+- En fp16: aproximadamente 135 MB de pesos.
+- Cabe holgadamente en cualquier GPU consumer (GTX 1050, RTX 2060, RTX 3060, RTX 4090) e incluso en CPU.
+- GPU recomendadas: no requiere GPU dedicada; para lotes grandes se recomienda RTX 3060 o superior, o T4 en entornos cloud.
+- Opciones de despliegue: transformers con pipeline de text-classification, Text Embeddings Inference (TEI, el modelo está marcado como endpoints_compatible), ONNX Runtime y TorchScript; no se documenta soporte GGUF ni Ollama.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, se espera un throughput alto en CPU y muy alto en GPU, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| distilbert-base-uncased-finetuned-AgNews | 66.956.548 | No disponible (base 512) | Apache 2.0 | Hugging Face |
-| distilbert-base-uncased | 66.955.008 | 512 tokens | Apache 2.0 | Hugging Face |
-| bert-base-uncased | 109.482.240 | 512 tokens | Apache 2.0 | Hugging Face |
-| roberta-base | 124.645.632 | 512 tokens | MIT | Hugging Face |
+| distilbert-base-uncased-finetuned-AgNews | 66,9 M | 512 tokens | Apache 2.0 | Hugging Face, 134 descargas |
+| distilbert-base-uncased (base) | 66,9 M | 512 tokens | Apache 2.0 | Hugging Face, ampliamente usado |
+| bert-base-uncased | 110 M | 512 tokens | Apache 2.0 | Hugging Face |
+| RoBERTa-base | 125 M | 512 tokens | MIT | Hugging Face |
 
-La comparativa se limita a los modelos base porque no se han publicado resultados de benchmarks frente a otros clasificadores de AgNews en la informacion disponible. Frente a BERT-base, este modelo reduce parametros en aproximadamente un 39 % a costa de una precision ligeramente inferior en tareas genericas, aunque en AgNews el autor declara 0,9392 de accuracy.
+No se dispone de datos de rendimiento comparativos entre estos modelos en la información proporcionada; la comparación se limita a parámetros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- La model card esta generada automaticamente y no documenta el dataset de entrenamiento ni el split de evaluacion, lo que impide reproducir los resultados declarados.
-- El modelo esta entrenado para cuatro categorias fijas; no generaliza a otras taxonomias sin un nuevo fine-tuning.
-- Tokenizador uncased y corpus base en ingles: el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea deficiente.
-- Riesgo de alucinacion no aplica en sentido generativo, pero si de clasificacion erronea en titulares ambiguos o fuera de dominio.
-- Sesgos: al derivar de BERT-base, puede heredar sesgos de genero, raza o nacionalidad presentes en el corpus original; no se han realizado evaluaciones de sesgo.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- Solo 42 descargas y 0 likes en el momento de la consulta: ecosistema de validacion muy limitado, sin evidencia de uso en produccion.
-- No apto para tareas generativas, de razonamiento o conversacionales.
+- La model card está generada automáticamente y deja sin documentar el dataset de entrenamiento, los idiomas y los usos previstos, lo que dificulta evaluar su idoneidad fuera del dominio de noticias.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas en textos fuera de la distribución de entrenamiento (por ejemplo, dominios distintos al periodístico).
+- El modelo base es uncased y en inglés; no hay evidencia de soporte multilingüe y el autor no declara idiomas.
+- La longitud de contexto de 512 tokens es una limitación para documentos largos; los textos deben truncarse o dividirse.
+- No se han publicado análisis de sesgos; al entrenarse sobre noticias, puede heredar sesgos temáticos o de representación del corpus.
+- La licencia Apache 2.0 permite uso comercial, pero la falta de documentación sobre el dataset de entrenamiento impide verificar la procedencia y las condiciones de los datos.
+- El número de descargas (134) y la ausencia de likes sugieren poca validación por parte de la comunidad; conviene evaluar el modelo con datos propios antes de usarlo en producción.
+- La fecha de creación indicada (2026-11-13) es futura respecto a la información habitual de Hugging Face y conviene verificarla en la página del modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aimanabdulmanan/distilbert-base-uncased-finetuned-AgNews
 - Modelo base: https://huggingface.co/distilbert-base-uncased
-- Documentacion de DistilBERT (paper): https://arxiv.org/abs/1910.01108
-- Documentacion de Transformers: https://huggingface.co/docs/transformers
-- Dataset AgNews (referencia): https://huggingface.co/datasets/fancyzhx/ag_news
+- Documentación de DistilBERT en Transformers: https://huggingface.co/docs/transformers/model_doc/distilbert
+- Pipeline de text-classification: https://huggingface.co/docs/transformers/main_classes/pipelines#transformers.TextClassificationPipeline
+- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
+- Dataset AG News: https://huggingface.co/datasets/fancyzhx/ag_news

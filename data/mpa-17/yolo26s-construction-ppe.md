@@ -2,107 +2,106 @@
 
 ## Resumen
 
-`yolo26s-construction-ppe` es un modelo de deteccion de objetos derivado de YOLO26 en su variante "s" (small), publicado por el usuario mpa-17 y afinado especificamente para detectar equipos de proteccion individual (EPI) en obras de construccion. El modelo identifica cinco clases: casco (`helmet`), persona sin casco (`no-helmet`), persona sin chaleco (`no-vest`), persona (`person`) y chaleco reflectante (`vest`). Se distribuye en formato PyTorch (`best.pt`) y en varias exportaciones ONNX (FP32, FP16 e INT8 estatico).
+yolo26s-construction-ppe es un modelo de deteccion de objetos derivado de YOLO26 en su variante "s" (small), afinado por el usuario mpa-17 para detectar equipos de proteccion individual (EPI) en obras de construccion. Concretamente localiza cascos, chalecos reflectantes, personas y, de forma explicita, personas sin casco y personas sin chaleco, lo que permite construir sistemas de alerta de cumplimiento de seguridad en tiempo real.
 
-El modelo parte de los pesos preentrenados de Ultralytics YOLO26s y se ajusta fino sobre el dataset `Francesco/construction-safety-gsnvb` (procedente de Roboflow 100, licencia CC BY 4.0). La relevancia practica esta en el ambito de la seguridad laboral: permite automatizar la verificacion del uso de casco y chaleco en imagenes o video de obra, una tarea de inspeccion que tradicionalmente se hace de forma manual.
+El modelo parte de los pesos `yolo26s.pt` de Ultralytics y se ha reentrenado sobre el dataset publico `Francesco/construction-safety-gsnvb` (procedente de Roboflow 100, licencia CC BY 4.0). Se distribuye en dos formatos: pesos PyTorch (`best.pt`, 19,4 MB) y exportaciones ONNX en FP32 (`best-fp32.onnx`, 36,4 MB) y FP16 (`best-fp16.onnx`, 18,3 MB), todas evaluadas a 640x640.
 
-El autor documenta de forma inusualmente rigurosa el rendimiento, con intervalos de confianza por bootstrap, auditoria de fugas entre splits mediante MD5 y hashes perceptuales, y comparacion de variantes de cuantizacion. Cabe destacar que la version INT8 estatica incluida en el repositorio sufre una degradacion severa de precision (mAP50-95 de 0,279 frente a 0,509 en FP32), por lo que el propio autor recomienda su uso solo cuando el ahorro de tamano y latencia en CPU compense esa perdida.
+Su relevancia practica esta en que ofrece una linea base lista para produccion con metricas auditadas sobre un split de test aislado (119 imagenes): mAP50 de 0,915 y mAP50-95 de 0,508 en FP32, con una latencia de 5,9 ms por imagen en una Tesla T4 usando la variante FP16. La licencia AGPL-3.0 condiciona fuertemente su uso comercial, aspecto que se detalla mas abajo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26s (detector de objetos de una etapa, familia Ultralytics) |
-| Parametros totales | no disponible (pesos FP32 de 19,4 MB) |
+| Arquitectura | YOLO26 variante small (detector de objetos de una etapa, familia Ultralytics) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada 1x3x640x640) |
-| Tipos de cuantizacion | FP32, FP16, INT8 estatico (QDQ); se mencionan INT8 dinamico y `quantize=8` de Ultralytics como referencia no distribuida |
-| Idiomas soportados | no aplica (modelo de vision, sin procesamiento de lenguaje) |
+| Longitud de contexto | no aplica (modelo de vision, entrada fija 640x640) |
+| Tipos de cuantizacion | FP32 (PyTorch y ONNX), FP16 (ONNX); INT8 evaluado pero no distribuido |
+| Idiomas soportados | no disponible (no procesa texto) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch (`best.pt`), ONNX (`best-fp32.onnx`, `best-fp16.onnx`, `best-int8.onnx`) |
+| Formato de pesos | PyTorch (`best.pt`), ONNX FP32 (`best-fp32.onnx`), ONNX FP16 (`best-fp16.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un detector YOLO26 en variante small, es decir, una red convolutional de una sola etapa orientada a deteccion en tiempo real. El modelo se inicializa desde los pesos oficiales de YOLO26s de Ultralytics y se ajusta fino sobre el dataset de seguridad en construccion. La entrada es una imagen RGB de 640x640 con letterboxing; la salida ONNX (`output0`) tiene forma 1x9x8400, con cuatro coordenadas de caja (centro x, centro y, ancho, alto) y cinco puntuaciones de clase, seguida de NMS consciente de clase con IoU 0,7.
+Se trata de un detector de objetos de una sola etapa perteneciente a la familia YOLO26 de Ultralytics, en su variante small. La entrada es un tensor de 1x3x640x640 en RGB escalado a [0, 1] y con letterboxing a 640x640; la salida de la exportacion ONNX es `output0` con forma 1x9x8400, donde las cuatro primeras componentes son el centro x, centro y, ancho y alto de la caja en pixeles de entrada y las cinco restantes son las puntuaciones de las cinco clases. Requiere NMS por clase con IoU 0,7.
 
-El dataset de entrenamiento es `Francesco/construction-safety-gsnvb` (Roboflow 100, CC BY 4.0) con sus splits oficiales: 997 imagenes de entrenamiento (995 tras auditoria), 90 de validacion y 119 de test. El autor realizo una auditoria de calidad que incluye deteccion de fugas entre splits mediante MD5 del fichero, MD5 de los pixeles y un hash perceptual de 128 bits (pHash + dHash, tambien contra la imagen espejada), encontrando 2 duplicados cruzados que fueron eliminados; tambien se eliminaron 2 cajas degeneradas de menos de 2 px y se descarto la clase padre vacia `construction-safety`. No se documentan en la informacion disponible detalles sobre el numero de epocas, hiperparametros de entrenamiento ni uso de aumento de datos mas alla de lo implicito en el pipeline de Ultralytics.
+El ajuste fino se realizo sobre el dataset `Francesco/construction-safety-gsnvb` con sus splits oficiales: 997 imagenes de entrenamiento (995 tras auditoria), 90 de validacion y 119 de test. La auditoria redujo ligeramente el numero de cajas (de 6386 a 6380 en train y de 715 a 714 en test) y aplico una comprobacion de fuga de datos que no confia en los nombres de fichero, ya que Roboflow renombra cada exportacion y una misma foto puede aparecer en dos splits con nombres distintos. No se especifican en la informacion disponible el numero de tokens, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables en un detector de vision). Tampoco se detalla el numero de epocas ni los hiperparametros de entrenamiento.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes de obra con cinco clases: `helmet` (casco), `no-helmet` (persona sin casco), `no-vest` (persona sin chaleco), `person` (persona) y `vest` (chaleco reflectante).
-- Deteccion de incumplimientos de EPI de forma directa: las clases `no-helmet` y `no-vest` permiten identificar personas que no llevan la proteccion, sin necesidad de logica post-hoc de emparejamiento.
-- Inferencia en tiempo real: 6,3 ms por imagen en Tesla T4 con ONNX FP16 (160 FPS) y 67,1 ms en CPU de 8 hilos con ONNX FP32 (14,9 FPS).
-- Despliegue en multiples entornos: GPU con PyTorch u ONNX FP16, CPU con ONNX FP32 o INT8, y edge con INT8.
-- Exportacion a ONNX con soporte de ejecucion via ONNX Runtime y via Ultralytics.
+- Deteccion de objetos en imagenes de obra con cinco clases: `helmet` (casco), `no-helmet` (sin casco), `no-vest` (sin chaleco), `person` (persona) y `vest` (chaleco).
+- Deteccion explicita de incumplimientos de seguridad (personas sin casco o sin chaleco), lo que permite generar alertas directas sin post-procesado logico adicional.
+- Inferencia en tiempo real: 5,9 ms por imagen (168 FPS) en Tesla T4 con ONNX FP16 y 10,2 ms (98 FPS) con PyTorch FP32.
+- Ejecucion en CPU: 230,5 ms (4,3 FPS) con ONNX FP32 en un Xeon a 2 GHz con 2 hilos, sin VNNI.
+- Soporte de exportacion a ONNX Runtime, y recomendaciones del autor para TensorRT (FP16/INT8 en GPU NVIDIA) y OpenVINO INT8 (CPU e iGPU Intel).
+- Integracion con la libreria Ultralytics (`YOLO(...)` y `model.predict`), asi como uso con ONNX Runtime puro.
 - No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es exclusivamente un modelo de vision por computador.
 
 ## Casos de uso
 
-- Monitorizacion de seguridad en obra en tiempo real: el modelo se integra en un pipeline de video (camaras IP) y detecta en cada fotograma si las personas llevan casco y chaleco, generando alertas cuando aparece la clase `no-helmet` o `no-vest`. La latencia de 6,3 ms en T4 permite procesar multiples camaras por GPU.
-- Auditoria de imagenes historicas de obra: procesamiento por lotes de fotografias de inspeccion para cuantificar el cumplimiento de EPI a lo largo del tiempo, usando `best-fp32.onnx` en CPU para evitar dependencia de GPU.
-- Despliegue en dispositivos edge sin GPU: la variante INT8 (11 MB) cabe en equipos de baja potencia con CPU de 8 hilos a 14,1 FPS, adecuada para inspeccion en campo con hardware limitado, aceptando la perdida de precision documentada.
-- Generacion de informes de cumplimiento: extraccion de recuentos por clase y por imagen para alimentar dashboards de seguridad laboral, aprovechando las clases `person`, `helmet` y `vest` como base de metricas de cumplimiento.
-- Pre-filtrado en pipelines de analitica de video: usar el modelo como primera etapa para descartar fotogramas sin personas y reducir la carga de modelos mas costosos aguas abajo.
-- Investigacion en vision aplicada a seguridad laboral: el modelo y su auditoria de dataset sirven como linea base reproducible para comparar tecnicas de cuantizacion o de deteccion de EPI, dado que el autor publica intervalos de confianza y resultados por clase.
+- Monitorizacion de cumplimiento de EPI en obra: el modelo detecta en cada fotograma si una persona lleva casco y chaleco, y las clases `no-helmet` y `no-vest` permiten disparar alertas sin logica adicional. Con 168 FPS en T4 es viable procesar varias camaras en tiempo real.
+- Control de acceso a zonas de riesgo: integrado en un pipeline de video, se puede impedir la entrada a zonas de obra a quien no lleve el equipo reglamentario, usando las detecciones de `person` y las clases de incumplimiento.
+- Analisis forense de imagenes historicas: dado su bajo coste computacional (230 ms en CPU), permite procesar lotes grandes de fotografias de obra en servidores sin GPU para auditorias de seguridad posteriores.
+- Generacion automatica de informes de seguridad: las detecciones por clase y por imagen (por ejemplo, 232 cascos y 89 personas sin chaleco en el split de test) se pueden agregar para producir metricas de cumplimiento por obra y por periodo.
+- Despliegue en dispositivos de borde: la variante ONNX FP16 (18,3 MB) cabe en dispositivos con recursos limitados y permite inferencia local en camaras IP o unidades de computo de bajo consumo.
+- Prototipado rapido de sistemas de vision para construccion: al estar disponible en PyTorch y ONNX con metricas auditadas, sirve como linea base para comparar futuros ajustes finos o modelos propios.
+- Preetiquetado de datasets: el modelo puede generar cajas candidatas sobre nuevas imagenes de obra para acelerar el etiquetado humano, con la advertencia de revisar manualmente las clases minoritarias.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor sobre el split de test (119 imagenes), validador de Ultralytics con conf=0,001 e IoU=0,7:
+Resultados sobre el split de test aislado (119 imagenes), evaluados a 640x640 con el validador de Ultralytics (conf=0,001, IoU=0,7, batch 1):
 
-| Variante | Fichero | Tamano (MB) | mAP50 | mAP50-95 | Delta mAP50-95 vs FP32 [IC 95%] | Precision | Recall | F1 de concordancia | T4 (ms / FPS) | CPU 8 hilos (ms / FPS) |
-|---|---|---|---|---|---|---|---|---|---|---|
-| PyTorch FP32 | `best.pt` | 19,4 | 0,900 | 0,509 | — | 0,865 | 0,877 | 1,000 | 11,0 / 91 | 131,1 / 7,6 |
-| ONNX FP32 | `best-fp32.onnx` | 36,4 | 0,915 | 0,508 | -0,001 [-0,025; +0,010] | 0,928 | 0,853 | 1,000 | 11,8 / 85 | 67,1 / 14,9 |
-| ONNX FP16 | `best-fp16.onnx` | 18,3 | 0,915 | 0,508 | -0,001 [-0,024; +0,010] | 0,928 | 0,853 | 1,000 | 6,3 / 160 | 102,4 / 9,8 |
-| ONNX INT8 estatico | `best-int8.onnx` | 11,0 | 0,540 | 0,279 | -0,230 [-0,310; -0,169] | 0,603 | 0,594 | 0,367 | — | 70,8 / 14,1 |
-| ONNX INT8 `quantize=8` (referencia, no distribuido) | — | 9,8 | 0,904 | 0,509 | -0,000 [-0,035; +0,012] | 0,898 | 0,871 | 0,913 | — | 181,8 / 5,5 |
-| ONNX INT8 dinamico (referencia, no distribuido) | — | 10,6 | 0,804 | 0,410 | -0,099 [-0,135; -0,068] | 0,803 | 0,771 | 0,460 | — | 156,1 / 6,4 |
+| Variante | Tamano (MB) | mAP50 | mAP50-95 | Delta mAP50-95 vs FP32 [IC 95%] | Precision | Recall | T4 ms (FPS) | CPU 2 hilos ms (FPS) |
+|---|---|---|---|---|---|---|---|---|
+| PyTorch FP32 | 19,4 | 0,915 | 0,508 | — | 0,928 | 0,853 | 10,2 (98) | 349,5 (2,9) |
+| ONNX FP32 | 36,4 | 0,915 | 0,508 | +0,000 [+0,000 ... +0,000] | 0,928 | 0,853 | 11,0 (91) | 230,5 (4,3) |
+| ONNX FP16 | 18,3 | 0,915 | 0,508 | -0,001 [-0,002 ... +0,001] | 0,928 | 0,853 | 5,9 (168) | 239,9 (4,2) |
+| ONNX INT8 U8U8 (no distribuido) | 11,0 | 0,913 | 0,512 | +0,004 [-0,008 ... +0,011] | 0,885 | 0,886 | — | 269,2 (3,7) |
+| ONNX INT8 Ultralytics (referencia) | 9,8 | 0,904 | 0,508 | -0,000 [-0,024 ... +0,011] | 0,906 | 0,858 | — | 427,5 (2,3) |
+| ONNX INT8 dinamico (referencia) | 10,6 | 0,804 | 0,410 | -0,099 [-0,130 ... -0,050] | 0,803 | 0,771 | — | 354,4 (2,8) |
 
-Resultados por clase (PyTorch FP32, test):
+Resultados por clase con PyTorch FP32 en test:
 
-| Clase | Instancias test | Imagenes | Precision | Recall | AP50 | AP50-95 | IC 95% AP50-95 |
+| Clase | Instancias | Imagenes | Precision | Recall | AP50 | AP50-95 | IC 95% AP50-95 |
 |---|---|---|---|---|---|---|---|
-| helmet | 232 | 117 | 0,932 | 0,953 | 0,948 | 0,543 | 0,502 – 0,587 |
-| no-helmet | 11 | 6 | 0,736 | 0,727 | 0,788 | 0,345 | 0,239 – 0,597 |
-| no-vest | 89 | 51 | 0,846 | 0,862 | 0,864 | 0,456 | 0,373 – 0,531 |
-| person | 241 | 115 | 0,913 | 0,959 | 0,954 | 0,655 | 0,611 – 0,706 |
-| vest | 141 | 74 | 0,899 | 0,885 | 0,948 | 0,546 | 0,502 – 0,593 |
-| todas | 714 | 119 | 0,865 | 0,877 | 0,900 | 0,509 | 0,478 – 0,572 |
+| helmet | 232 | 117 | 0,938 | 0,918 | 0,946 | 0,538 | 0,496 - 0,582 |
+| no-helmet | 11 | 6 | 1,000 | 0,715 | 0,884 | 0,367 | 0,298 - 0,576 |
+| no-vest | 89 | 51 | 0,882 | 0,839 | 0,852 | 0,444 | 0,367 - 0,521 |
+| person | 241 | 115 | 0,911 | 0,938 | 0,953 | 0,658 | 0,614 - 0,708 |
+| vest | 141 | 74 | 0,909 | 0,854 | 0,939 | 0,534 | 0,493 - 0,578 |
+| Todas | 714 | 119 | 0,928 | 0,853 | 0,915 | 0,508 | 0,482 - 0,560 |
+
+Nota del autor: la clase `no-helmet` solo tiene 11 instancias en test, por lo que su AP debe tomarse como indicativa. No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano de los pesos (19,4 MB en FP32, 18,3 MB en FP16) el modelo cabe holgadamente en cualquier GPU consumer con 4 GB o mas.
-- GPU recomendadas: Tesla T4 para servidor (6,3 ms con ONNX FP16), A100/H100 para mayor throughput, RTX 4090 y similares para despliegue en estacion de trabajo.
-- Cabe en GPU consumer: si, cualquier GPU con soporte CUDA y al menos 4 GB de VRAM; tambien funciona en CPU.
-- Opciones de despliegue: Ultralytics (`YOLO("best.pt")`), ONNX Runtime (FP32, FP16 e INT8), y TensorRT para INT8 en GPU (el proveedor CUDA de ONNX Runtime no acelera INT8 segun el autor).
-- Latencia y throughput: 6,3 ms / 160 FPS en T4 con ONNX FP16; 11,0 ms / 91 FPS con PyTorch FP32 en T4; 67,1 ms / 14,9 FPS en CPU Xeon a 2,00 GHz con 8 hilos y ONNX FP32; 70,8 ms / 14,1 FPS en la misma CPU con INT8. Mediciones de solo el forward de red, sin decodificacion JPEG ni NMS, mediana de 300 ejecuciones en GPU y 50 en CPU tras 20 de calentamiento.
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del modelo (19,4 MB en FP32) y la entrada 640x640, la huella de memoria es muy reducida y cabe en cualquier GPU consumer moderna.
+- GPU recomendadas: Tesla T4 (medida de referencia del autor, 5,9 ms con ONNX FP16); cualquier GPU NVIDIA con soporte de TensorRT para FP16 o INT8.
+- GPU consumer: si, el modelo cabe en cualquier GPU consumer actual (RTX 4090, RTX 3060, etc.), aunque no se proporcionan latencias especificas para ellas.
+- CPU: funciona en CPU sin GPU; 230,5 ms por imagen con ONNX FP32 en un Xeon a 2 GHz con 2 hilos sin VNNI. El autor recomienda INT8 con pesos int8 (U8S8) en CPUs con VNNI/AMX (Intel Cascade Lake o posterior, AMD Zen 4 o posterior) y OpenVINO INT8 en CPUs e iGPU Intel.
+- Opciones de despliegue: Ultralytics (PyTorch), ONNX Runtime (FP32 y FP16), TensorRT (FP16/INT8 en NVIDIA) y OpenVINO (INT8 en Intel). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de vision.
+- Throughput: 98 FPS en T4 con PyTorch FP32, 168 FPS con ONNX FP16 y 91 FPS con ONNX FP32; en CPU, entre 2,3 y 4,3 FPS segun variante.
+- Advertencia del autor: las latencias dependen del chip concreto; conviene construir y verificar una variante optimizada en el hardware objetivo y revalidar la precision sobre imagenes retenidas, ya que los kernels INT8 difieren entre CPUs.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | mAP50-95 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| yolo26s-construction-ppe | no disponible (19,4 MB FP32) | 640x640 | 0,509 | AGPL-3.0 | Hugging Face (mpa-17) |
-| YOLO26s base (Ultralytics) | no disponible | 640x640 | no disponible | AGPL-3.0 | Ultralytics |
-| ONNX INT8 `quantize=8` de Ultralytics (referencia del autor) | no disponible (9,8 MB) | 640x640 | 0,509 | AGPL-3.0 | No distribuido en este repo |
-| ONNX INT8 dinamico (referencia del autor) | no disponible (10,6 MB) | 640x640 | 0,410 | AGPL-3.0 | No distribuido en este repo |
-
-No se dispone en la informacion proporcionada de resultados de otros detectores de EPI comparables (por ejemplo, variantes de YOLOv8 o YOLO11 afinadas para seguridad en construccion), por lo que la comparativa se limita a las variantes del propio modelo y a la referencia del exportador de Ultralytics.
+No se han publicado en la informacion disponible comparaciones con otros modelos de deteccion de EPI ni con otras variantes de YOLO. Como referencia estructural, el modelo se apoya en YOLO26s de Ultralytics, pero no se dispone de sus metricas ni de las de alternativas como YOLOv8 o YOLOv11 en este dominio concreto, por lo que la comparativa cuantitativa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- La variante INT8 estatica distribuida pierde 0,230 puntos de mAP50-95 (de 0,509 a 0,279) y su F1 de concordancia con FP32 cae a 0,367; el autor la presenta como opcion de compromiso, no como sustituto de FP32/FP16.
-- La clase `no-helmet` solo tiene 11 instancias en el split de test (6 imagenes), por lo que su AP tiene un intervalo de confianza amplio (0,239 – 0,597) y debe interpretarse como indicativo.
-- El dataset de origen tiene 997 imagenes de entrenamiento, un volumen reducido que limita la generalizacion a condiciones de iluminacion, angulos de camara y tipos de obra no representados.
-- Riesgo de falsos negativos en la deteccion de incumplimientos: con recall de 0,727 en `no-helmet` y 0,862 en `no-vest`, el modelo puede no detectar infracciones reales, lo que es critico en un contexto de seguridad laboral.
-- Licencia AGPL-3.0: el uso comercial en servicios de red puede obligar a liberar el codigo fuente derivado; conviene revisar las implicaciones antes de integrarlo en productos propietarios.
-- No se documentan sesgos demograficos ni evaluaciones de equidad; al ser un modelo de vision aplicado a personas, existe riesgo de rendimiento desigual segun genero, tono de piel o vestimenta.
-- El modelo no procesa lenguaje ni tiene capacidades de razonamiento; cualquier logica de decision (alertas, informes) debe implementarse externamente.
-- No se proporcionan datos de entrenamiento mas alla de la composicion del dataset; se desconoce el numero de epocas, la estrategia de aumento de datos y los hiperparametros exactos.
+- La clase `no-helmet` cuenta con solo 11 instancias en test (6 imagenes), por lo que su AP50-95 de 0,367 tiene un intervalo de confianza amplio (0,298 - 0,576) y debe tratarse como indicativa.
+- El modelo se entrena y evalua exclusivamente sobre el dataset `construction-safety-gsnvb`; su generalizacion a otras obras, condiciones de iluminacion, camaras o paises no esta validada.
+- Riesgo de falsos negativos en la deteccion de incumplimientos: el recall de `no-helmet` es 0,715, inferior al del resto de clases, lo que puede dejar pasar personas sin casco.
+- La licencia AGPL-3.0 impone obligaciones copyleft fuertes: el uso comercial o la distribucion de servicios basados en el modelo requieren revisar el cumplimiento de la licencia, y puede no ser adecuada para productos propietarios sin asesoramiento legal.
+- Las variantes INT8 no se distribuyen: el autor indica que en su CPU de referencia no superaron el umbral de velocidad (0,84x frente a ONNX FP32) y que la exportacion INT8 estandar de Ultralytics es mas lenta (428 ms frente a 230 ms) porque solo cuantiza entradas de Conv/MatMul.
+- El rendimiento depende del hardware: las latencias medidas en T4 y en un Xeon concreto no son extrapolables a otros chips sin revalidacion.
+- No dispone de capacidades de texto, razonamiento, tool calling ni multilingues; cualquier sistema que lo integre debe aportar esa logica externamente.
+- No se detallan sesgos demograficos ni de otro tipo en la informacion disponible, aunque al ser un detector de personas conviene auditar el rendimiento por subgrupos antes de usarlo en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mpa-17/yolo26s-construction-ppe
 - Dataset de origen: https://huggingface.co/datasets/Francesco/construction-safety-gsnvb
-- Documentacion de modelos Ultralytics: https://docs.ultralytics.com/models/
-- Repositorio Ultralytics: https://github.com/ultralytics/ultralytics
-- Roboflow 100 (origen del dataset): https://universe.roboflow.com/
+- Repositorio de Ultralytics: no disponible en la informacion proporcionada
+- Paper de YOLO26: no disponible en la informacion proporcionada
+- Demo o espacio interactivo: no disponible en la informacion proporcionada

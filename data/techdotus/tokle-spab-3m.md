@@ -2,126 +2,101 @@
 
 ## Resumen
 
-Tokle-SPAB-3M es un modelo de lenguaje decoder-only de escala diminuta desarrollado por el equipo Tech.us (cuenta de Hugging Face `techdotus`). Se trata de un artefacto de investigación, no de un asistente: cuenta con 2.908.947 parámetros entrenables y una tabla congelada de 8.388.608 parámetros, lo que da un total de 11.297.555 parámetros. Fue entrenado sobre 12.000 millones de tokens, lo que supone una ratio de aproximadamente 4.125 tokens por parámetro entrenable, muy por encima de lo habitual en modelos de este tamaño.
+Tokle-SPAB-3M es un modelo de lenguaje decoder-only de escala muy reducida desarrollado por Tech.us (cuenta de Hugging Face `techdotus`). Su interes no reside en el rendimiento bruto, sino en una innovacion arquitectonica concreta: SPAB (Static Pairwise Attention Bias), una tabla congelada de puntuaciones de asociacion entre pares de tokens construida a partir de Pointwise Mutual Information (PMI) sobre el corpus de entrenamiento y sumada directamente a los logits de atencion antes del softmax. El modelo entrena con 12B tokens y dispone de 2,9M parametros entrenables mas 8,39M parametros congelados de la tabla SPAB, lo que da un total de 11,3M parametros.
 
-Su aportación técnica es SPAB (Static Pairwise Attention Bias), un sesgo de atención estático construido a partir de Información Mutua Puntual (PMI) calculada sobre el corpus de entrenamiento. Para cada par consulta-clave, el modelo aplica un hash sobre los dos identificadores de token, recupera su valor de PMI de una tabla congelada, lo multiplica por una escala aprendida por cabeza y lo suma a los logits de atención antes del softmax. El sesgo es independiente de la posición y depende solo de qué tokens intervienen, de modo que el modelo arranca el entrenamiento con un prior sobre qué tokens tienden a coocurrir y solo debe aprender cuánto confiar en él.
+La arquitectura es un transformer decoder-only personalizado de 9 capas, `d_model` de 144, 3 cabezas de atencion con multi-query attention (1 KV head), dimension de cabeza 48 y FFN de 432. La longitud de contexto maxima es de 512 tokens y el tokenizador es un BPE de 5.048 tokens. El modelo se distribuye con `custom_code`, por lo que requiere `trust_remote_code=True` para cargarse con Transformers.
 
-El modelo es relevante como banco de pruebas controlado para estudiar sesgos inductivos estáticos en mecanismos de atención a muy pequeña escala, y como entrada en la categoría sub-10M de la Open SLM Leaderboard. Su ventana de contexto es de solo 512 tokens, está entrenado exclusivamente en inglés y no ha pasado por ajuste de instrucciones ni por alineamiento de seguridad.
+Es relevante ahora como artefacto de investigacion para estudiar sesgos inductivos en modelos pequenos: la hipotesis del autor es que inyectar co-ocurrencia estadistica previa en la atencion reduce lo que el modelo debe aprender por si solo. Los resultados publicados, sin embargo, son modestos y el propio autor lo describe como un objeto de estudio, no como un asistente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only personalizada + SPAB (Static Pairwise Attention Bias) |
-| Parámetros totales | 11.297.555 según la model card (2.908.947 entrenables + 8.388.608 de la tabla SPAB congelada); el archivo safetensors reporta 2.908.947 |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only personalizado + SPAB (Static Pairwise Attention Bias) |
+| Parametros totales | 11.297.555 (2.908.947 entrenables + 8.388.608 congelados en SPAB) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantización | No disponible (no se publican versiones cuantizadas) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | MIT (pesos y código) |
-| Formato de pesos | safetensors (requiere `trust_remote_code=True`) |
-| Capas | 9 |
-| Dimensión oculta (d_model) | 144 |
-| Cabezas de atención | 3 |
-| Cabezas KV (GQA) | 1 (multi-query attention) |
-| Dimensión por cabeza | 48 |
-| Tamaño intermedio de la FFN | 432 |
-| Tokenizador | BPE propio, 5.048 tokens |
-| Datos de entrenamiento | 12.000 millones de tokens |
-| Descargas / likes | 451 / 12 |
-| Tamaño del repositorio | 0,1 GB |
+| Tipos de cuantizacion | No disponible (solo pesos safetensors en float32 segun model card; no se documentan GGUF ni otras) |
+| Idiomas soportados | Ingles |
+| Licencia | Pesos: CC BY-NC-SA 4.0; codigo: MIT |
+| Formato de pesos | Safetensors (repo de 0,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only con 9 capas, `d_model` de 144, 3 cabezas de atención de 48 dimensiones cada una y atención multi-query (una única cabeza KV), lo que reduce el coste de caché durante la generación. La FFN tiene un tamaño intermedio de 432. La innovación principal es SPAB: en lugar de aprender únicamente las proyecciones de consulta y clave, el modelo consulta una tabla estática de 8.388.608 entradas en `float32` que almacena puntuaciones de asociación entre pares de tokens, derivadas de PMI sobre el corpus de entrenamiento. Esa puntuación se incorpora directamente a los logits de atención, escalada por un factor aprendido por cabeza. La tabla permanece congelada durante el entrenamiento, por lo que actúa como un prior externo y no como un parámetro entrenable.
+El modelo es un transformer decoder-only de 9 capas con `d_model` de 144, 3 cabezas de atencion (dimension 48 por cabeza) y 1 KV head, es decir, multi-query attention. El FFN tiene tamano intermedio de 432. La pieza diferencial es SPAB: para cada par query-key, el modelo hace un hash de los dos IDs de token en una tabla de 8.388.608 entradas en float32, extrae el valor PMI de ese par, lo multiplica por una escala aprendida por cabeza y lo suma a los logits de atencion antes del softmax. El sesgo ignora la posicion y depende solo de que tokens intervienen, de modo que el modelo arranca el entrenamiento con un prior de co-ocurrencia y solo tiene que aprender cuanto confiar en el.
 
-El preentrenamiento utilizó 12.000 millones de tokens con una mezcla curada y un pipeline de limpieza estricto que eliminó temáticas poco útiles para un modelo de este tamaño. La composición del dataset fue: FineWeb-Edu (43,1 %), Cosmopedia (24,3 %), OpenMathInstruct-2 (13,5 %), Tiny Strange Textbooks (9,0 %), MegaScience —medicina y biología, curado de forma propia— (5,0 %), High-Quality English Sentences (3,0 %), ScienceQA (1,2 %) y Orca-Math Word Problems 200k (0,9 %). Todos los datos se tokenizaron con el tokenizador BPE de 5.048 tokens del propio modelo y se reservó un 1 % para validación. La model card no documenta fases de RLHF, DPO ni ajuste por instrucciones.
+El entrenamiento usa 12B tokens con una mezcla curada: FineWeb-Edu (43,1%), Cosmopedia (24,3%), OpenMathInstruct-2 (13,5%), Tiny Strange Textbooks (9,0%), MegaScience de medicina y biologia de curacion propia (5,0%), High-Quality English Sentences (3,0%), ScienceQA (1,2%) y Orca-Math Word Problems 200k (0,9%). Todos los datos se tokenizaron con el BPE de 5.048 tokens del modelo y se reservo un 1% para validacion. La model card no documenta fases de RLHF, DPO ni ajuste por instrucciones.
 
 ## Capacidades
 
-- Generación de texto causal en inglés: continuación de frases y párrafos cortos mediante decodificación autorregresiva.
-- Razonamiento de baja complejidad sobre texto educativo y de divulgación científica, dado el peso de FineWeb-Edu y Cosmopedia en la mezcla.
-- Aritmética elemental y resolución de problemas de palabras de nivel escolar, procedente de OpenMathInstruct-2 y Orca-Math (Arithmark-3: 41,70 %).
-- Preguntas de ciencia de nivel básico, por la inclusión de ScienceQA y del subconjunto curado MegaScience.
-- Capacidad multilingüe: limitada al inglés; no se declara soporte de otros idiomas.
-- Tool calling / function calling: no soportado.
-- Uso como agente o razonamiento multi-paso: no soportado.
-- Modo de pensamiento (thinking), visión o audio: no disponibles.
-- Modo de generación recomendado por el autor: greedy (`do_sample=False`) con `repetition_penalty=1.3`, lo que refleja que la decodificación por muestreo produce salidas degeneradas con frecuencia.
-- No dispone de plantilla de chat ni de ajuste instructivo.
+- Generacion de texto autoregresiva basica en ingles, con decodificacion greedy o por muestreo.
+- Razonamiento aritmetico elemental: el benchmark Arithmark-3 reporta 41,70%, el mejor resultado relativo del modelo entre las tareas evaluadas.
+- Resolucion de problemas matematicos de nivel basico, favorecida por la presencia de OpenMathInstruct-2 y Orca-Math en el corpus.
+- Preguntas de ciencia de nivel escolar, por la mezcla de ScienceQA, MegaScience y Tiny Strange Textbooks.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no, solo ingles.
+- Capacidades especiales: no dispone de modo thinking, vision ni audio. La unica particularidad es el sesgo SPAB en la atencion.
 
 ## Casos de uso
 
-- Investigación de sesgos inductivos en atención: SPAB permite aislar el efecto de un prior estático de coocurrencia de tokens frente a un modelo de referencia con la misma arquitectura pero sin la tabla PMI, en experimentos de ablación con un coste de cómputo mínimo.
-- Estudio de escalado a muy baja parametrización: con 12.000 millones de tokens sobre 2,9 millones de parámetros entrenables, sirve para analizar curvas de pérdida y saturación en regímenes extremos de sobreentrenamiento.
-- Docencia y divulgación de arquitecturas transformer: el modelo cabe en el repositorio (0,1 GB), se ejecuta en CPU y su implementación personalizada es inspeccionable, lo que facilita explicar atención multi-query, sesgos aditivos en logits y decodificación greedy en un cuaderno.
-- Validación de pipelines de datos y tokenización: al estar entrenado con una mezcla documentada al detalle (FineWeb-Edu, Cosmopedia, OpenMathInstruct-2), es un banco de pruebas para comprobar que un pipeline de limpieza, mezcla y tokenización BPE de 5.048 tokens produce distribuciones coherentes.
-- Pruebas de infraestructura de despliegue ligero: útil para verificar flujos de `from_pretrained` con `trust_remote_code=True`, serialización safetensors y ejecución en entornos sin GPU antes de escalar a modelos mayores.
-- Baseline en la Open SLM Leaderboard: punto de comparación reproducible para modelos de menos de 10 millones de parámetros en HellaSwag, ARC-Easy, ARC-Challenge, PIQA y Arithmark-3.
-- Generación exploratoria de texto muy corto: autocompletado de frases y demostraciones de continuaciones de una o dos líneas, siempre asumiendo que las salidas pueden ser repetitivas o incorrectas.
-- Estudio de la interacción entre PMI y atención multi-query: analizar si un prior de coocurrencia global compensa la pérdida de expresividad asociada a compartir una única cabeza KV.
+- Investigacion sobre sesgos inductivos en atencion: sirve para replicar y analizar el efecto de inyectar PMI en los logits de atencion frente a un transformer equivalente sin SPAB, midiendo la diferencia en convergencia y perplejidad.
+- Docencia y divulgacion de arquitecturas transformer: con 9 capas y `d_model` de 144, el modelo es lo bastante pequeno para inspeccionar pesos, mapas de atencion y la tabla SPAB en un cuaderno sin GPU dedicada.
+- Pruebas de infraestructura de despliegue: util para validar pipelines con `trust_remote_code`, carga en Transformers y servidores de inferencia ligeros antes de pasar a modelos mayores.
+- Generacion de texto controlada en entornos de test: su tamano permite ejecutarlo en CPU y usarlo como generador de relleno en pruebas de integracion de aplicaciones que consumen un endpoint de texto.
+- Estudio de la tabla PMI: la tabla congelada de 8,39M entradas puede analizarse como recurso linguistico para examinar asociaciones entre tokens en el corpus de entrenamiento.
+- Experimentos de destilacion o inicializacion: el checkpoint puede servir como punto de partida para estudiar tecnicas de transferencia en modelos de menos de 5M parametros entrenables.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, todos ellos 0-shot `acc_norm` y siguiendo la metodología de la Open SLM Leaderboard:
+Resultados publicados en la model card, todos 0-shot `acc_norm` con la metodologia de Open SLM Leaderboard:
 
-| Hellaswag | ARC-Easy | ARC-Challenge | PIQA | Arithmark-3 |
-|---|---|---|---|---|
-| 27,22 % | 34,68 % | 24,49 % | 54,95 % | 41,70 % |
+| Benchmark | Resultado |
+|---|---|
+| HellaSwag | 27,22% |
+| ARC-Easy | 34,68% |
+| ARC-Challenge | 24,49% |
+| PIQA | 54,95% |
+| Arithmark-3 | 41,70% |
 
-La model card incluye además un bloque de comparación, comentado en el README, con las puntuaciones de otros modelos de la Open SLM Leaderboard. Se reproduce a continuación tal cual, indicando que las cifras de los modelos ajenos provienen de dicha clasificación y no han sido verificadas de forma independiente:
-
-| Modelo | Parámetros | Int Index | HellaSwag | ARC-Easy | ARC-Challenge | PIQA | Arithmark-3 |
-|---|---|---|---|---|---|---|---|
-| Tokle-SPAB-3M (Tech.us) | 2,9 M | 9,16 | 27,22 % | 34,68 % | 24,49 % | 54,95 % | 41,70 % |
-| Ember-2 (SurjoLabs) | 2,96 M x2 | 7,21 | 27,28 % | 33,42 % | 22,01 % | 55,11 % | 35,90 % |
-| BananaMind-2-Micro (BananaMind) | 2,9 M | 6,01 | 28,27 % | 33,12 % | 21,93 % | 53,21 % | 34,00 % |
-| GPT-S-1.4M (Axiomic Labs) | 1,4 M | 5,40 | 26,89 % | 31,57 % | 21,93 % | 55,17 % | 30,20 % |
+La model card incluye ademas una tabla comparativa comentada en el HTML (no visible en el render) frente a Ember-2, BananaMind-2-Micro y GPT-S-1.4M. Segun esos datos, Tokle-SPAB-3M supera a los tres en ARC-Easy, ARC-Challenge y Arithmark-3, queda por detras de BananaMind-2-Micro en HellaSwag (28,27% frente a 27,22%) y de GPT-S-1.4M en PIQA (55,17% frente a 54,95%). No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos entrenables en FP32 ocupan aproximadamente 11,6 MB (2.908.947 × 4 bytes) y el buffer SPAB en `float32` unos 33,6 MB (8.388.608 × 4 bytes), es decir, alrededor de 45 MB para los pesos. Con activaciones y una caché KV de 512 tokens, la huella total se mantiene por debajo de unos pocos cientos de megabytes.
-- GPU recomendadas: no se necesita GPU. Cualquier acelerador, desde una GTX 1050 o una RTX 3050 hasta una RTX 4090, A100 o H100, queda enormemente sobredimensionado para este modelo.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo e incluso en CPU, Raspberry Pi o dispositivos móviles de gama media. El repositorio completo ocupa 0,1 GB.
-- Opciones de despliegue: únicamente la librería `transformers` con `trust_remote_code=True`, ya que la arquitectura es personalizada. No hay versiones GGUF publicadas, por lo que llama.cpp y Ollama no son compatibles de forma directa. vLLM y TGI no ofrecen soporte para esta arquitectura personalizada. No disponible en otros formatos.
-- Latencia y throughput: no se han publicado cifras oficiales. Dado el tamaño y la ventana de 512 tokens, la inferencia en CPU es viable, pero no se dispone de mediciones concretas de tokens por segundo.
+- VRAM estimada para inferencia: inferior a 1 GB. Los pesos entrenables en float32 ocupan unos 12 MB y la tabla SPAB unos 32 MB, mas el overhead de activaciones para 512 tokens.
+- GPU recomendadas: cualquier GPU moderna sirve; no requiere A100 ni H100. Una RTX 4090, RTX 3060 o incluso una GTX 1650 son mas que suficientes.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU consumer de los ultimos diez anos, y tambien en CPU.
+- Opciones de despliegue: Transformers con `trust_remote_code=True` es la via documentada. No se ha verificado compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y la arquitectura personalizada hace probable que no funcionen sin portar el codigo.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Por el tamano, se espera latencia de milisegundos en GPU y decenas de milisegundos por token en CPU, pero son estimaciones no verificadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Idiomas | Rendimiento |
-|---|---|---|---|---|---|
-| Tokle-SPAB-3M | 2,9 M entrenables + 8,39 M SPAB congelados | 512 tokens | MIT | Inglés | HellaSwag 27,22 %; PIQA 54,95 %; Arithmark-3 41,70 % |
-| Ember-2 (SurjoLabs) | 2,96 M x2 | No disponible | No disponible | No disponible | HellaSwag 27,28 %; PIQA 55,11 %; Arithmark-3 35,90 % |
-| BananaMind-2-Micro (BananaMind) | 2,9 M | No disponible | No disponible | No disponible | HellaSwag 28,27 %; PIQA 53,21 %; Arithmark-3 34,00 % |
-| GPT-S-1.4M (Axiomic Labs) | 1,4 M | No disponible | No disponible | No disponible | HellaSwag 26,89 %; PIQA 55,17 %; Arithmark-3 30,20 % |
+Datos tomados de la tabla comparativa incluida en la model card (0-shot `acc_norm`, Open SLM Leaderboard):
 
-Los datos de los tres modelos comparados proceden del bloque comentado de la model card y de la Open SLM Leaderboard; no se dispone de información verificada sobre sus contextos, licencias o idiomas. La ventaja más clara de Tokle-SPAB-3M en esta comparativa es Arithmark-3 (41,70 % frente a un máximo de 35,90 % en los rivales), mientras que BananaMind-2-Micro supera ligeramente a Tokle-SPAB-3M en HellaSwag y GPT-S-1.4M y Ember-2 lo superan en PIQA.
+| Modelo | Parametros | HellaSwag | ARC-Easy | ARC-Challenge | PIQA | Arithmark-3 | Licencia |
+|---|---|---|---|---|---|---|---|
+| Tokle-SPAB-3M (Tech.us) | 2,9M entrenables + 8,39M congelados | 27,22% | 34,68% | 24,49% | 54,95% | 41,70% | CC BY-NC-SA 4.0 |
+| Ember-2 (SurjoLabs) | 2,96M x2 | 27,28% | 33,42% | 22,01% | 55,11% | 35,90% | No disponible |
+| BananaMind-2-Micro (BananaMind) | 2,9M | 28,27% | 33,12% | 21,93% | 53,21% | 34,00% | No disponible |
+| GPT-S-1.4M (Axiomic Labs) | 1,4M | 26,89% | 31,57% | 21,93% | 55,17% | 30,20% | No disponible |
+
+La ventaja mas clara de Tokle-SPAB-3M se concentra en Arithmark-3 y ARC-Challenge; en el resto las diferencias son de uno o dos puntos porcentuales. La licencia no comercial es una desventaja frente a alternativas con licencias permisivas, si bien no se dispone de informacion sobre las licencias de los modelos comparados.
 
 ## Limitaciones y advertencias
 
-- Modelo diminuto: con 2,9 millones de parámetros entrenables y estados ocultos de 144 dimensiones, las generaciones son con frecuencia repetitivas, incoherentes o factualmente incorrectas. El propio autor lo describe como artefacto de investigación, no como asistente.
-- Contexto muy corto: 512 tokens como máximo. Las tablas RoPE no se construyen más allá de esa longitud, por lo que no es posible extender la ventana sin reentrenamiento.
-- Solo inglés: entrenado exclusivamente con texto web, educativo, sintético y matemático en inglés. No hay soporte de castellano ni de otros idiomas.
-- Sin ajuste de instrucciones ni alineamiento de seguridad: no responde a instrucciones de forma fiable y puede reproducir sesgos presentes en los datos web de los que procede.
-- Riesgo de alucinación elevado: al no haber pasado por RLHF ni DPO y por su escala, cualquier afirmación factual que genere debe verificarse.
-- Dependencia de código remoto: el uso requiere `trust_remote_code=True`, lo que implica ejecutar código Python publicado en el repositorio de Hugging Face. Conviene auditar `modeling_*.py` antes de ejecutarlo en entornos de producción o con acceso a datos sensibles.
-- Sin cuantizaciones ni formatos alternativos: no existen versiones GGUF, AWQ ni GPTQ, lo que limita su integración con runtimes de inferencia habituales.
-- Licencia MIT: permite uso comercial, modificación y redistribución, pero la licencia no cubre los términos de los datasets subyacentes, que pueden tener sus propias condiciones de uso.
-- Modo de decodificación restringido en la práctica: el autor recomienda greedy con `repetition_penalty=1.3`, lo que sugiere que el muestreo produce salidas degeneradas de forma habitual.
-- Cifras de parámetros ambiguas: la model card declara 11,3 M de parámetros totales, pero el archivo safetensors solo contiene 2.908.947. La diferencia corresponde a la tabla SPAB congelada, que debe contabilizarse aparte en cualquier análisis de memoria.
+- Modelo diminuto: con unos 2,9M parametros entrenables y estados ocultos de 144 dimensiones, las generaciones son a menudo repetitivas, incoherentes o factualmente incorrectas. El autor lo describe explicitamente como artefacto de investigacion, no como asistente.
+- Contexto muy corto: 512 tokens como maximo, y las tablas RoPE no se construyen mas alla de esa longitud.
+- Solo ingles: entrenado con texto web, educativo, sintetico y matematico en ingles.
+- Sin ajuste por instrucciones ni alineacion de seguridad: puede reproducir sesgos presentes en los datos web y no dispone de filtros de contenido.
+- Licencia no comercial: los pesos estan bajo CC BY-NC-SA 4.0, con atribucion obligatoria y obligacion de compartir derivados bajo la misma licencia. No es apto para uso comercial.
+- Dependencia de `trust_remote_code`: la carga ejecuta codigo del repositorio, lo que exige auditar el codigo antes de usarlo en entornos controlados.
+- Riesgo de alucinacion: muy alto por la escala del modelo y la ausencia de alineacion.
+- Compatibilidad limitada con herramientas de inferencia estandar: al ser una arquitectura personalizada, es probable que no funcione directamente con vLLM, llama.cpp u Ollama.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/techdotus/Tokle-SPAB-3M
-- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Dataset Cosmopedia: https://huggingface.co/datasets/HuggingFaceTB/cosmopedia
-- Dataset High-Quality English Sentences: https://huggingface.co/datasets/agentlans/high-quality-english-sentences
-- Dataset Tiny Strange Textbooks: https://huggingface.co/datasets/nampdn-ai/tiny-strange-textbooks
-- Dataset ScienceQA: https://huggingface.co/datasets/armanc/ScienceQA
-- Dataset OpenMathInstruct-2: https://huggingface.co/datasets/nvidia/OpenMathInstruct-2
-- Dataset Orca-Math Word Problems 200k: https://huggingface.co/datasets/microsoft/orca-math-word-problems-200k
-- Open SLM Leaderboard: URL no disponible en la información proporcionada (se cita como origen de las puntuaciones comparativas)
-- Paper o publicación técnica de SPAB: no disponible
-- Repositorio de código independiente: no disponible
-- Demo o Space: no disponible
-- Nota sobre la búsqueda web: los resultados proporcionados (Fast 3D, Google, 3DAIStudio, Next3D, 3DLinks) corresponden a generadores de modelos 3D y no guardan relación con este modelo; no se han encontrado enlaces adicionales relevantes.
+- Paper o blog tecnico: no disponible
+- Repositorio de codigo: no disponible (el codigo de modelado se distribuye dentro del repositorio de Hugging Face bajo licencia MIT)
+- Demo: no disponible
+- Open SLM Leaderboard (metodologia de evaluacion citada): no disponible en la informacion proporcionada

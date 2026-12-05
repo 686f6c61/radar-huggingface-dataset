@@ -2,111 +2,125 @@
 
 ## Resumen
 
-Nemotron 3.5 Bolt 74B-A9B W4A8 es una cuantización de un modelo multimodal de NVIDIA (familia Nemotron 3.5, variante Bolt) realizada por el usuario keptn para el motor de inferencia radiance sobre GPUs AMD RDNA4. El modelo original es un transformer de mezcla de expertos (MoE) con 74 mil millones de parámetros totales y 9 mil millones activos por token, con torre de visión RADIO y capacidad de entrada texto-imagen. Esta versión empaqueta los pesos en un único fichero de 43,10 GiB con expertos en 4 bits y el resto de capas lineales en entero de 8 bits, lo que permite ejecutarlo en una o dos tarjetas de 32 GB.
+Nemotron 3.5 Bolt 74B-A9B W4A8 es una cuantizacion del modelo multimodal NVIDIA Nemotron 3.5 Bolt 74B-A9B (arquitectura MoE con 74.000 millones de parametros totales y 9.000 millones activos), empaquetada como un unico fichero de 43,10 GiB para el motor de inferencia radiance sobre GPUs AMD RDNA4. La publica el usuario keptn, no NVIDIA, y combina expertos en 4 bits con el resto de capas lineales en entero de 8 bits, ademas del drafter LiLiCorr de NVIDIA para decodificacion especulativa y la torre de vision RADIO.
 
-La relevancia de esta ficha es doble: por un lado documenta un modelo de gran tamaño con ventana de contexto de 262.144 tokens y decodificación especulativa mediante el drafter LiLiCorr de NVIDIA; por otro, es uno de los pocos artefactos publicados que apuntan explícitamente al ecosistema AMD ROCm/RDNA4 (probado en Radeon AI PRO R9700), un nicho con escasa oferta de pesos optimizados. El repositorio tiene 101 descargas y 1 like en el momento de la consulta, y la versión 1.1 se publicó el 16 de noviembre de 2026.
+El modelo resuelve el problema de ejecutar un MoE multimodal de gran tamano en hardware consumer y profesional AMD (una o dos tarjetas de 32 GB, probado en Radeon AI PRO R9700), algo que hasta ahora requeria pilas CUDA o configuraciones de mayor VRAM. Con 262.144 tokens de contexto, soporte de imagen y texto, y un coste de calidad medido muy bajo frente al original en bf16 (KL medio de 0,00399 sobre MT-Bench), se posiciona como una opcion practica para despliegues ROCm/RDNA4.
 
-La licencia es openmdw-1.1 (etiquetada como "other" en Hugging Face), heredada del modelo base de NVIDIA. No se dispone de información sobre idiomas soportados en los metadatos del repositorio.
+Es relevante ahora porque el ecosistema AMD empieza a tener motores de inferencia maduros (radiance 2.2.0) y porque el formato W4A8 con decodificacion especulativa permite velocidades de decodificacion de 71,4 tokens/s en una tarjeta y 211,4 tokens/s en dos, cifras competitivas para un modelo de este tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE), con torre de visión RADIO y drafter LiLiCorr para decodificación especulativa |
-| Parametros totales | 74 mil millones (74B) |
-| Parametros activos | 9 mil millones (9B) por token |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | W4A8: expertos en 4 bits (escala por cada 64 pesos, redondeo al más cercano), resto de capas lineales en entero de 8 bits (escala por cada 128 pesos); backbone del drafter rotado a entero de 8 bits; torre de visión RADIO sin cuantizar |
+| Arquitectura | Transformer MoE multimodal (texto + vision), post-entrenado desde Nemotron 3.5 Super VL 120B-A12B |
+| Parametros totales | 74B |
+| Parametros activos | 9B (A9B) |
+| Longitud de contexto | 262.144 tokens (hasta 65.536 recomendado para velocidad) |
+| Tipos de cuantizacion | W4A8: expertos 4 bits (escala por cada 64 pesos), resto de capas lineales int8 (escala por cada 128 pesos) |
 | Idiomas soportados | no disponible |
-| Licencia | openmdw-1.1 (etiqueta `license: other` en Hugging Face) |
-| Formato de pesos | `.rad` (formato propietario del motor radiance), fichero único de 43,10 GiB |
+| Licencia | openmdw-1.1 (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | `.rad` (formato propietario de radiance), fichero unico de 43,10 GiB |
+| Vision | Torre RADIO (image-text-to-text) |
+| Decodificacion especulativa | Drafter LiLiCorr de NVIDIA, 7 tokens de borrador |
+| Motor de inferencia | radiance 2.2.0 o superior (ROCm, AMD RDNA4) |
+| Tamano del repo | 92,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 74B parámetros totales y 9B activos, lo que sitúa su coste computacional por token en el rango de un modelo denso de ~9B pese a su tamaño total. Incorpora una torre de visión RADIO que habilita la entrada de imágenes (pipeline `image-text-to-text`) y un drafter LiLiCorr de NVIDIA entrenado sobre bloques de 8 tokens, que en esta conversión se explota con 7 tokens de borrador por paso de decodificación especulativa.
+El modelo base es un transformer con mezcla de expertos (MoE) de 74.000 millones de parametros totales y 9.000 millones activos por token, post-entrenado por NVIDIA a partir de Nemotron 3.5 Super VL 120B-A12B. Incorpora una torre de vision RADIO que permite entrada de imagen y texto, y un drafter LiLiCorr entrenado sobre bloques de 8 tokens para decodificacion especulativa. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de RLHF/DPO en la informacion proporcionada.
 
-El proceso de cuantización documentado por el autor es el siguiente: se descargó el checkpoint BF16 (`nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16`, revisión `e09a4ced`) y el drafter (`nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-LiLiCorr`, revisión `449d2414`); se convirtieron ambos con la receta `nemotron-3.5-bolt-74b-a9b-w4a8.recipe`. Los expertos enrutados se cuantizaron a 4 bits con la tabla `w4nl64` (una escala por cada 64 pesos) mediante redondeo al más cercano, **sin datos de calibración** (el directorio `CALIB` estaba vacío). Las demás capas lineales se llevaron a entero de 8 bits con una escala por cada 128 pesos, optimizando el error mínimo. La torre de visión se conserva tal cual viene en el checkpoint. No se documentan en la información disponible los datos de entrenamiento originales (número de tokens, composición del dataset, RLHF/DPO) del modelo base de NVIDIA.
+La cuantizacion W4A8 aplica 4 bits a los expertos con una escala por cada 64 pesos (redondeo al mas cercano) y entero de 8 bits al resto de capas lineales con una escala por cada 128 pesos. La version 1.1 (2026-11-16) sustituye el FP8 por bloque de la version 1.0 por int8, ya que radiance 2 no soporta FP8 por bloque; los expertos se mantienen identicos. El fichero se distribuye como un unico `.rad` de 43,10 GiB pensado para el motor radiance sobre ROCm y GPUs RDNA4.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con un modo "thinking" desactivable por petición (`enable_thinking` en la plantilla de chat); desactivado por defecto en la configuración recomendada.
-- Entrada multimodal texto-imagen mediante la torre de visión RADIO (pipeline declarado `image-text-to-text`).
-- Decodificación especulativa con el drafter LiLiCorr de NVIDIA, configurable a 7 tokens de borrador.
-- Ventana de contexto muy larga: hasta 262.144 tokens, con pooling de KV compartido entre secuencias.
-- Capacidad MoE con 74B parámetros totales y 9B activos, lo que reduce el coste por token frente a un denso equivalente.
-- Muestreo recomendado por NVIDIA: temperatura 1,0 y top_p 0,95.
-- Soporte de audio y vídeo: la model card indica que "images, audio and video are not measured yet", por lo que su funcionamiento no está verificado en esta conversión.
-- Soporte de tool calling / function calling y de agentes multi-paso: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento general con modo "thinking" opcional (desactivado por defecto, activable por peticion mediante `enable_thinking`).
+- Comprension de imagenes: pipeline image-text-to-text con torre de vision RADIO.
+- Decodificacion especulativa integrada con el drafter LiLiCorr (7 tokens de borrador, tasa de aceptacion del 20 al 75 % segun el tipo de texto).
+- Contexto largo de hasta 262.144 tokens, adecuado para documentos extensos y conversaciones multi-turno.
+- Soporte de plantilla de chat y sampling configurable (temperatura 1.0, top_p 0.95 recomendados por NVIDIA).
+- Audio y video: la model card indica que no se han medido; no se confirma soporte.
+- Tool calling / function calling y capacidades de agente: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- **Atención al cliente con contexto largo**: la ventana de 262.144 tokens permite mantener conversaciones multi-turno con historiales extensos, documentación de producto o transcripciones completas sin truncar; el modo thinking desactivado reduce latencia en respuestas rutinarias.
-- **Análisis de documentos extensos**: contratos, informes técnicos o expedientes de cientos de páginas caben en una sola ventana, evitando pipelines de recuperación fragmentada cuando se necesita razonamiento global sobre el documento.
-- **Procesamiento de imágenes con descripción textual**: gracias a la torre RADIO, el modelo puede recibir capturas, diagramas o fotografías junto a instrucciones en texto para tareas de documentación técnica, accesibilidad o extracción de información visual.
-- **Despliegue en hardware AMD de gama profesional**: con una o dos Radeon AI PRO R9700 (32 GB) se obtienen 71,4 tok/s en decodificación con una tarjeta y 211,4 tok/s con dos, lo que lo hace viable en estaciones de trabajo ROCm sin GPUs NVIDIA.
-- **Servicio de inferencia con múltiples usuarios**: la configuración de referencia admite hasta 8 secuencias simultáneas con 8192 tokens por lote; con dos tarjetas y `max-model-len: 65536` se obtienen 368 tok/s agregados con 4 flujos.
-- **Generación asistida en pipelines de CI/CD o herramientas internas**: el formato `.rad` y el servidor compatible con configuración YAML permiten levantar un endpoint HTTP en un contenedor Docker con acceso a `/dev/kfd` y `/dev/dri`, integrándolo en flujos de trabajo existentes.
-- **Investigación sobre cuantización y decodificación especulativa**: el repositorio publica métricas de divergencia KL frente al BF16 original, lo que lo convierte en un caso de estudio útil para evaluar el impacto de W4A8 y del drafter en la calidad de salida.
+- Atencion al cliente automatizada: con 262.144 tokens de contexto puede mantener conversaciones multi-turno con historial largo y documentos de referencia adjuntos, sin truncar el contexto.
+- Analisis de documentos con imagenes: al aceptar entrada image-text-to-text, puede procesar facturas, capturas o formularios escaneados junto con instrucciones textuales en un mismo prompt.
+- Asistente de codigo en estaciones de trabajo AMD: el modelo se ejecuta en una Radeon AI PRO R9700 de 32 GB, lo que permite integrarlo en entornos de desarrollo con GPU AMD sin depender de CUDA.
+- Procesamiento por lotes de alto rendimiento: en dos tarjetas alcanza 368 tokens/s con 4 streams, adecuado para tareas de resumen o extraccion de informacion a gran escala.
+- Razonamiento multi-paso con modo thinking: activando `enable_thinking` por peticion se obtienen cadenas de razonamiento para tareas de analisis complejo, manteniendo el modo rapido para consultas simples.
+- Despliegue en infraestructura ROCm existente: el formato `.rad` y el contenedor `stilldeadcode/radiance:2.2.0` simplifican el despliegue en clusters con GPUs AMD RDNA4.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye metricas KL frente al bf16 original, util para decidir entre esta variante W4A8 y alternativas como iq8r o iq2.
 
 ## Benchmarks y rendimiento
 
-Calidad frente al original BF16 (80 preguntas de MT-Bench, ambos turnos, 41.586 tokens de respuesta, KL sobre tokens de respuesta, versión 1.1 en dos tarjetas con KV en bf16):
+Calidad frente al original bf16 en las 80 preguntas de MT-Bench (ambos turnos), medida con `--kld-ref` sobre 41.586 tokens de respuesta, version 1.1 en dos tarjetas con KV en bf16:
 
-| Modelo | KL media | KL percentil 99 | Token top idéntico | Ratio de perplejidad |
+| Metrica | Este fichero (W4A8) | Version 1.0 | iq8r | iq2-nvidia |
 |---|---|---|---|---|
-| Este fichero (v1.1) | 0,00399 | 0,0479 | 98,1% | ×1,000 |
-| Este repo, versión 1.0 | 0,00503 | 0,0602 | 97,9% | ×1,000 |
-| keptn/nemotron-3.5-bolt-74b-a9b-iq8r | 0,00122 | 0,0163 | 99,0% | ×1,000 |
-| keptn/nemotron-3.5-bolt-74b-iq2-nvidia | 0,0416 | 0,468 | 94,2% | ×1,017 |
+| KL medio | 0,00399 | 0,00503 | 0,00122 | 0,0416 |
+| KL percentil 99 | 0,0479 | 0,0602 | 0,0163 | 0,468 |
+| Token top identico | 98,1 % | 97,9 % | 99,0 % | 94,2 % |
+| Ratio de perplejidad | x1,000 | x1,000 | x1,000 | x1,017 |
 
-Velocidad (Radeon AI PRO R9700 a 300 W, radiance 2.1.0 con PR #389, KV en bf16, 7 tokens de borrador, thinking desactivado, BetterBench 0.6.1, temperatura 0,7, mediana en tok/s):
+Velocidad en Radeon AI PRO R9700 a 300 W, radiance 2.1.0 con PR #389, KV en bf16, 7 tokens de borrador, thinking desactivado, BetterBench 0.6.1, temperatura 0,7 (mediana de tokens por segundo):
 
-| Métrica | 1 tarjeta | 2 tarjetas |
+| Metrica | 1 tarjeta | 2 tarjetas |
 |---|---|---|
-| Decodificación, un flujo | 71,4 | 211,4 |
+| Decodificacion, un stream | 71,4 | 211,4 |
 | Prefill a 24k tokens | 2.158 | 5.485 |
-| 4 flujos, total | 60 | 368 |
+| 4 streams, total | 60 | 368 |
 
-Con una tarjeta parte de los expertos residen en memoria del host (`placement: expert_tiered`, `host-pool-mib: 40960`), y en ese caso 4 flujos rinden menos en total que un único flujo. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Memoria de contexto (KV en bf16, `max-model-len: 262144`, tokens totales compartidos entre secuencias):
+
+| Configuracion | 2 secuencias | 4 secuencias | 8 secuencias |
+|---|---|---|---|
+| 1 tarjeta | 524.288 | 730.112 | 661.776 |
+| 2 tarjetas | 462.848 | 376.320 | no cabe |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM**: el fichero de pesos ocupa 43,10 GiB; se necesita una o dos tarjetas de 32 GB. Con una tarjeta, parte de los expertos se descargan a memoria del host (40.960 MiB de pool configurados).
-- **GPUs recomendadas**: Radeon AI PRO R9700 (probada por el autor); cualquier GPU AMD RDNA4 con soporte ROCm y 32 GB. No hay datos de funcionamiento en GPUs NVIDIA para este formato `.rad`.
-- **Consumer GPU**: no cabe en GPUs de consumo de 24 GB o menos; requiere tarjetas de 32 GB, lo que excluye la mayoría de modelos consumer actuales.
-- **Despliegue**: exclusivamente mediante el motor radiance (versión 2.1.0 con el PR #389, aún no incluido en una release), ejecutado en contenedor Docker con acceso a `/dev/kfd` y `/dev/dri`. No compatible con vLLM, llama.cpp, Ollama ni TGI, dado el formato propietario `.rad`.
-- **Contexto y memoria KV**: con `max-model-len: 262144` y KV en bf16, el pool da 524.288 tokens con 2 secuencias y 730.112 con 4 en una tarjeta; en dos tarjetas, 462.848 con 2 secuencias y 376.320 con 4 (8 secuencias no caben junto a los expertos).
-- **Latencia y throughput**: ver tabla de velocidad en la sección anterior; 71,4 tok/s con una tarjeta y 211,4 tok/s con dos en decodificación de un flujo.
+- VRAM: el fichero ocupa 43,10 GiB; con una tarjeta de 32 GB parte de los expertos se alojan en memoria host (`placement: expert_tiered`, `host-pool-mib: 40960`, es decir, 40 GiB de RAM libre).
+- GPU probada: Radeon AI PRO R9700 (32 GB, RDNA4) a 300 W; configuracion de una o dos tarjetas.
+- Cuatro tarjetas: no medidas.
+- Cabe en GPU consumer AMD RDNA4 de 32 GB; no hay datos para GPUs consumer de 16 GB o menos.
+- Despliegue: exclusivamente mediante el motor radiance 2.2.0 o superior (imagen Docker `stilldeadcode/radiance:2.2.0`), sobre ROCm. No hay soporte de vLLM, llama.cpp, Ollama ni TGI para el formato `.rad`.
+- Throughput: 71,4 tokens/s en un stream con una tarjeta y 211,4 con dos; prefill de 2.158 y 5.485 tokens/s a 24k tokens respectivamente.
+- Latencia: no se publican cifras de latencia por peticion; la decodificacion especulativa con 7 tokens de borrador acelera la generacion con una tasa de aceptacion del 20 al 75 %.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Hardware objetivo |
+| Modelo | Parametros | Contexto | Formato | Hardware | Licencia |
 |---|---|---|---|---|---|
-| keptn/nemotron-3.5-bolt-74b-a9b-w4a8 (este) | 74B totales / 9B activos | 262.144 | `.rad` (W4A8) | openmdw-1.1 | AMD RDNA4, radiance |
-| keptn/nemotron-3.5-bolt-74b-a9b-iq8r | 74B totales / 9B activos | no disponible | no disponible | no disponible | no disponible |
-| keptn/nemotron-3.5-bolt-74b-iq2-nvidia | 74B totales / 9B activos | no disponible | no disponible | no disponible | no disponible |
-| nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16 | 74B totales / 9B activos | 262.144 (heredado) | safetensors BF16 | openmdw-1.1 | GPUs NVIDIA |
+| keptn/nemotron-3.5-bolt-74b-a9b-w4a8 | 74B totales, 9B activos | 262.144 | `.rad` W4A8 | AMD RDNA4, radiance | openmdw-1.1 |
+| keptn/nemotron-3.5-bolt-74b-a9b-iq8r | 74B totales, 9B activos | no disponible | iq8r | no disponible | openmdw-1.1 |
+| keptn/nemotron-3.5-bolt-74b-iq2-nvidia | 74B totales, 9B activos | no disponible | iq2 | no disponible | openmdw-1.1 |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16 | 74B totales, 9B activos | no disponible | bf16 | CUDA / multiplataforma | openmdw-1.1 |
 
-Las tres variantes cuantizadas del mismo modelo base permiten comparar compromisos de calidad y tamaño: `iq8r` logra una KL media de 0,00122 (mejor fidelidad que este W4A8, 0,00399), mientras que `iq2-nvidia` degrada hasta 0,0416 con un ratio de perplejidad de ×1,017. No se dispone de datos de benchmarks estándar ni de comparativas con modelos de otros fabricantes en la información proporcionada.
+Frente a iq8r, esta variante W4A8 tiene mayor error de cuantizacion (KL medio 0,00399 frente a 0,00122) pero menor tamano de fichero y mayor velocidad potencial; frente a iq2-nvidia, la calidad es claramente superior (KL medio 0,00399 frente a 0,0416) a costa de mas memoria. El original en bf16 exige mucha mas VRAM y no esta pensado para RDNA4 con radiance.
 
 ## Limitaciones y advertencias
 
-- **Sin calibración en la cuantización**: el directorio `CALIB` estaba vacío, por lo que los expertos en 4 bits se obtuvieron por redondeo al más cercano sin datos de calibración; esto puede explicar la mayor divergencia KL frente a la variante `iq8r`.
-- **Formato y motor propietarios**: el fichero `.rad` solo funciona con radiance, y la versión requerida (2.1.0 con PR #389) no está en ninguna release; hay que compilar la imagen desde el PR, lo que añade riesgo de estabilidad.
-- **Ecosistema limitado a AMD**: no hay soporte documentado en NVIDIA, vLLM, llama.cpp u Ollama, lo que restringe su uso a infraestructura ROCm/RDNA4.
-- **Riesgo de alucinación**: no se han publicado evaluaciones de veracidad ni de sesgos en la información disponible; como todo modelo generativo, puede producir afirmaciones incorrectas con aparente seguridad.
-- **Idiomas no documentados**: los metadatos no indican qué idiomas soporta el modelo; no se puede asumir un rendimiento multilingüe sin verificación.
-- **Modalidades no verificadas**: la model card indica explícitamente que imágenes, audio y vídeo "no se han medido aún"; la torre de visión está presente pero su comportamiento en esta conversión no está validado.
-- **Licencia openmdw-1.1**: es una licencia de NVIDIA etiquetada como "other"; conviene revisar el fichero `LICENSE` antes de un uso comercial, ya que las condiciones no son las de una licencia OSI estándar.
-- **Escalado con una tarjeta**: con `expert_tiered` y expertos en memoria del host, el rendimiento agregado con 4 flujos (60 tok/s) es inferior al de un solo flujo (71,4 tok/s), lo que desaconseja ese modo para cargas concurrentes.
-- **Madurez**: 101 descargas y 1 like; es un artefacto reciente (creado el 31 de octubre de 2026) sin validación comunitaria amplia.
+- Las mediciones de velocidad, calidad y memoria se realizaron con radiance 2.1.0 y el PR #389, no con la version 2.2.0 final; en 2.2.0 solo se ha probado en dos tarjetas (arranque, respuesta y lectura de imagen).
+- Las cuatro tarjetas no se han medido.
+- El drafter acepta entre el 20 y el 75 % de sus tokens de borrador segun el tipo de texto: prosa la tasa mas baja y JSON la mas alta.
+- Con una tarjeta se necesitan 40 GiB de memoria host libre para los expertos, lo que condiciona el despliegue.
+- La velocidad se midio con `max-model-len: 65536` y la memoria con 262.144; no se pueden asumir ambas cifras simultaneamente sin ajustar la configuracion.
+- Con dos tarjetas, 8 secuencias no caben junto a los expertos.
+- Imagenes, audio y video no se han medido; el soporte de audio y video no esta confirmado.
+- La licencia openmdw-1.1 esta etiquetada como "other" en Hugging Face; conviene revisar el fichero LICENSE antes de uso comercial.
+- No hay datos publicados sobre sesgos, riesgo de alucinacion ni cobertura idiomatica.
+- El formato `.rad` solo es compatible con radiance; radiance 1.17.0 y anteriores requieren la version 1.0 del fichero (revision `v1.0`).
+- El modelo es una cuantizacion no oficial de un tercero (keptn), no una publicacion de NVIDIA; la calidad y el soporte dependen del autor de la conversion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/keptn/nemotron-3.5-bolt-74b-a9b-w4a8
-- Modelo base BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16
-- Drafter LiLiCorr: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-LiLiCorr
-- Variante IQ8R: https://huggingface.co/keptn/nemotron-3.5-bolt-74b-a9b-iq8r
-- Variante IQ2: https://huggingface.co/keptn/nemotron-3.5-bolt-74b-iq2-nvidia
+- Hugging Face: https://huggingface.co/keptn/nemotron-3.5-bolt-74b-a9b-w4a8
+- Modelo base bf16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16
+- Variante iq8r: https://huggingface.co/keptn/nemotron-3.5-bolt-74b-a9b-iq8r
+- Variante iq2-nvidia: https://huggingface.co/keptn/nemotron-3.5-bolt-74b-iq2-nvidia
 - Motor radiance: https://codeberg.org/StillDeadcode/radiance
+- Guia Docker de radiance: https://codeberg.org/StillDeadcode/radiance/src/branch/main/docs/DOCKER.md#run-it
 - PR #389 de radiance: https://codeberg.org/StillDeadcode/radiance/pulls/389

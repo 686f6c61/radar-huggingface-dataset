@@ -2,77 +2,90 @@
 
 ## Resumen
 
-Vinci Prova 7B 1.0 GGUF es la versión cuantizada en formato GGUF del modelo de lenguaje de código abierto Vinci Prova 7B 1.0, desarrollado por el laboratorio canadiense SimpleDirect. Esta conversión permite ejecutar el modelo en hardware de consumo mediante motores de inferencia como llama.cpp, Ollama o LM Studio, reduciendo los requisitos de memoria y acelerando la carga en comparación con los pesos originales en safetensors. El modelo base cuenta con 7.248 millones de parámetros y se distribuye bajo licencia Apache-2.0, lo que facilita su uso comercial y modificaciones.
+Vinci-Prova-7B-1.0-GGUF es la distribucion en formato GGUF cuantizado del modelo simpledirect/Vinci-Prova-7B-1.0, un modelo de lenguaje de 7.248.023.552 parametros desarrollado por simpledirect. El repositorio contiene cuatro builds del mismo modelo base: una conversion sin cuantizar en f16 y tres niveles de cuantizacion K-quant y entero de 8 bits (Q4_K_M, Q5_K_M, Q8_0), pensados para ejecucion local mediante llama.cpp y herramientas compatibles.
 
-La relevancia de esta versión cuantizada radica en su accesibilidad práctica: los desarrolladores pueden desplegar un asistente conversacional local con privacidad por defecto, tal como promueve el propio proyecto Vinci. El repositorio incluye cuatro niveles de cuantización (f16, Q8_0, Q5_K_M y Q4_K_M) con checksums SHA256 para verificar la integridad de las descargas. Los informes técnicos asociados describen el método de entrenamiento "character transfer", aunque el segundo informe señala que no se logró una portabilidad general entre familias de modelos.
+La relevancia de esta publicacion es mas metodologica que de rendimiento: la model card es explicitamente conservadora y advierte de que ningun archivo GGUF del repositorio ha sido evaluado. Todas las mediciones publicadas por el autor corresponden a los pesos sin cuantizar del repositorio principal, no a estas builds, por lo que no se ofrece ninguna puntuacion por nivel de cuantizacion ni recomendacion de que archivo usar. El trabajo se enmarca en una linea de investigacion sobre transferencia de personaje ("character transfer"), documentada en el informe tecnico Vinci Technical Report No. 1 y su continuacion, el No. 2.
 
-## Especificaciones técnicas
+El modelo se distribuye bajo licencia Apache 2.0, con un tamano de repositorio de 31,7 GB, lo que refleja la suma de las cuatro variantes. La informacion publica disponible no detalla arquitectura interna, composicion del dataset de entrenamiento ni idiomas soportados, por lo que en esta ficha esos campos se marcan como no disponibles.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | 7.248.023.552 |
-| Parametros activos | no aplica (modelo denso) |
+| Parametros activos | no aplica (no se ha documentado una arquitectura MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q5_K_M, Q4_K_M |
+| Tipos de cuantizacion | f16 (sin cuantizar), Q4_K_M, Q5_K_M, Q8_0 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repositorio de cuantizaciones); pesos originales en el repositorio base |
+| Modelo base | simpledirect/Vinci-Prova-7B-1.0 |
+| Tamano del repositorio | 31,7 GB |
+| Descargas | 130 |
+| Compatibilidad con endpoints | si (tag endpoints_compatible) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no especifica la arquitectura interna del modelo base Vinci Prova 7B 1.0. Dado su tamaño (7B) y su naturaleza conversacional, es probable que emplee una arquitectura transformer decoder estándar, pero este dato no está confirmado en la documentación pública. El repositorio GGUF no reproduce los detalles de entrenamiento; se remite al repositorio principal y al informe técnico número 1, titulado "Vinci Technical Report No. 1: Prova Character Transfer" (CC BY 4.0). Dicho informe describe un método de transferencia de características entre modelos, aunque el contenido técnico completo no está accesible en los materiales proporcionados.
+No se ha publicado informacion sobre la arquitectura interna del modelo base en la documentacion disponible: no se especifica si se trata de un transformer denso, un hibrido con capas de atencion lineal, un MoE o cualquier otra variante. Tampoco se detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF, DPO o ajuste supervisado.
 
-El informe técnico número 2, publicado el 1 de septiembre de 2026, aplicó la misma receta congelada a tres familias de modelos y no logró establecer una portabilidad general entre linajes. Esto sugiere que el método de entrenamiento tiene limitaciones de generalización, pero no se ofrecen detalles sobre los datos de entrenamiento, el número de tokens, ni si se emplearon técnicas como RLHF o DPO.
+Lo que si documenta el autor es el marco de investigacion: el modelo forma parte de un estudio sobre transferencia de personaje recogido en el Vinci Technical Report No. 1, publicado con licencia CC BY 4.0, y en un seguimiento de 1 de septiembre de 2026 (Technical Report No. 2) que aplico la misma receta congelada a tres familias de modelos y no logro establecer portabilidad general entre linajes. Esta segunda entrega no modifica las mediciones del primer informe. Los archivos GGUF de este repositorio son conversiones del modelo base y no incorporan cambios de arquitectura ni de entrenamiento; su unica transformacion es la cuantizacion de pesos.
 
 ## Capacidades
 
-- Generación de texto conversacional: el modelo está etiquetado como "conversational" y el proyecto Vinci se promociona como un asistente de IA directo y honesto.
-- Ejecución local y privada: al ser una versión GGUF, puede integrarse en aplicaciones que prioricen la privacidad, manteniendo los datos en el dispositivo del usuario.
-- Compatibilidad con herramientas de inferencia estándar: funciona con llama.cpp, Ollama, LM Studio y otros motores que soporten GGUF.
-- Sin soporte documentado para tool calling, agentes o visión: no hay evidencia en la información proporcionada de capacidades más allá de la generación de texto.
-- Capacidades multilingües: no se especifican los idiomas soportados; se desconoce si el modelo es monolingüe o multilingüe.
+- Generacion de texto conversacional: el tag `conversational` del repositorio indica uso previsto en dialogos multi-turno.
+- Transferencia de personaje: el modelo esta disenado y evaluado en el contexto de replicar un personaje concreto ("Vinci with Vero"), segun la documentacion del autor.
+- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere integracion con infraestructura de inferencia gestionada.
+- Ejecucion local: las builds GGUF permiten inferencia en CPU y GPU consumer mediante llama.cpp y derivados.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Vision, audio o modo thinking: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local: gracias al formato GGUF y a la licencia Apache-2.0, el modelo puede integrarse en aplicaciones de escritorio o móviles que requieran un chatbot sin conexión, con la ventaja de que los datos del usuario permanecen en su dispositivo.
-- Prototipado rápido de chatbots: los desarrolladores pueden descargar la cuantización Q4_K_M (la más ligera) para validar flujos conversacionales en entornos de desarrollo con GPUs de gama media, como una RTX 3060 o superior.
-- Investigación académica sobre transferencia de características: los informes técnicos publicados por SimpleDirect ofrecen un caso de estudio sobre métodos de "character transfer" entre modelos, útil para investigadores interesados en técnicas de entrenamiento no convencionales.
-- Despliegue en entornos con restricciones de hardware: la versión Q4_K_M requiere aproximadamente 4-5 GB de VRAM, lo que permite ejecutarla en GPUs consumer con 6-8 GB, como la RTX 2060 o la GTX 1660 Super.
-- Integración en pipelines de generación de texto con baja latencia: al usar cuantización Q8_0 o f16, se puede priorizar la calidad frente a la velocidad en servidores con GPUs más potentes, como A100 o L4.
-- Evaluación de la degradación por cuantización: dado que las mediciones oficiales se realizaron sobre pesos no cuantizados, los usuarios pueden comparar el comportamiento de las distintas versiones GGUF para decidir el equilibrio óptimo entre tamaño y fidelidad.
+- Despliegue local de un asistente conversacional: la variante Q4_K_M permite ejecutar un modelo de 7B en equipos con GPU consumer, usando llama.cpp u Ollama como runtime, sin dependencia de servicios en la nube.
+- Prototipado de personajes conversacionales: dado el enfoque del modelo en transferencia de personaje, resulta adecuado para experimentar con agentes de chat que mantengan una voz y estilo consistentes en conversaciones largas.
+- Evaluacion de degradacion por cuantizacion: el repositorio ofrece cuatro niveles del mismo modelo, lo que permite al equipo de desarrollo medir empiricamente como afecta cada tier a la calidad, ya que el autor no publica esas mediciones.
+- Integracion en aplicaciones de escritorio o edge: el formato GGUF y la licencia Apache 2.0 facilitan incrustar el modelo en herramientas locales sin obligaciones de redistribucion del codigo propietario.
+- Investigacion sobre fidelidad de personaje: util como artefacto reproducible para contrastar los resultados del Technical Report No. 1 y del No. 2 en condiciones de cuantizacion.
+- Servicio de inferencia autogestionado: la compatibilidad con endpoints y el formato GGUF permiten montar un servidor propio (por ejemplo, con llama.cpp server o vLLM cuando soporte GGUF) para cargas de trabajo conversacionales de baja concurrencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card del repositorio GGUF indica explícitamente que todas las evaluaciones se realizaron sobre los pesos no cuantizados del repositorio principal y que la cuantización puede alterar el comportamiento del modelo. No se proporcionan cifras de MMLU, HumanEval, GSM8K u otros tests estándar.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que ningun archivo GGUF del repositorio ha sido evaluado y que todas las mediciones del autor corresponden a los pesos sin cuantizar del repositorio principal, cuyos valores no se reproducen en la informacion proporcionada. No se dispone por tanto de cifras de MMLU, HumanEval, GSM8K ni de ninguna otra prueba para este modelo ni para sus cuantizaciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: para la cuantización Q4_K_M, se estima un uso de 4,5-5 GB de VRAM; para Q8_0, alrededor de 7-8 GB; para f16, aproximadamente 14-15 GB (cálculo orientativo basado en el tamaño del modelo y la cuantización, no en datos oficiales).
-- GPUs recomendadas: para Q4_K_M, una GPU con 6 GB de VRAM (p. ej., RTX 2060, GTX 1660 Super) es suficiente; para Q8_0, se recomienda al menos 8 GB (RTX 3070, RTX 4060 Ti); para f16, se necesitan 16 GB o más (RTX 4080, A100, etc.).
-- Compatibilidad con hardware consumer: sí, las versiones Q4_K_M y Q5_K_M caben en GPUs de gama media actuales.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui (a través de backend llama.cpp) y cualquier motor compatible con GGUF. También puede servirse mediante API con herramientas como llama-cpp-python o FastAPI.
-- Latencia y throughput: no se dispone de mediciones oficiales. En una RTX 4090, un modelo 7B cuantizado a Q4_K_M suele generar entre 30 y 60 tokens por segundo, pero estos valores son orientativos y dependen de la implementación y la longitud de contexto.
+- VRAM estimada para inferencia (aproximada, segun el tamano de cada archivo GGUF de un modelo de 7,25B parametros):
+  - Q4_K_M: en torno a 4,5-5 GB.
+  - Q5_K_M: en torno a 5,5-6 GB.
+  - Q8_0: en torno a 8-9 GB.
+  - f16: en torno a 14,5 GB.
+- GPU recomendadas: RTX 3060 de 12 GB o superior para Q4_K_M y Q5_K_M; RTX 4070 Ti, RTX 4080 o RTX 4090 para Q8_0 con margen de contexto; A100 o H100 para f16 con contextos largos y mayor concurrencia.
+- Cabe en GPU consumer: si, todas las variantes cuantizadas caben en tarjetas de 8 GB o mas, salvo f16, que requiere 16 GB o mas de VRAM para evitar offload a CPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama.cpp server y otros runtimes compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requeririan los pesos originales del repositorio base.
+- Latencia y throughput: no disponible. El autor no publica mediciones de velocidad para ninguna de las builds.
 
 ## Comparativa con modelos similares
 
-No se dispone de una comparativa oficial con otros modelos. Dado que el modelo base se desarrolló sobre la base de Qwen 3.5 (según el post de LinkedIn), podría compararse con modelos de la familia Qwen de tamaño similar, así como con Mistral 7B o Llama 2 7B. Sin embargo, al no haber benchmarks publicados ni especificaciones detalladas, no es posible establecer una comparación rigurosa. Se recomienda consultar el repositorio principal del modelo para futuras actualizaciones.
+No disponible. La informacion proporcionada no incluye datos de rendimiento del modelo ni identificacion de arquitectura que permitan emparejarlo con alternativas concretas de la misma categoria. Como referencia estructural, cualquier modelo denso de aproximadamente 7.000 millones de parametros con cuantizaciones GGUF equivalentes seria comparable en requisitos de hardware, pero no se dispone de cifras para establecer una comparacion de calidad.
 
 ## Limitaciones y advertencias
 
-- La cuantización altera el comportamiento del modelo; las mediciones oficiales se realizaron sobre pesos no cuantizados y no se garantiza que los resultados se mantengan en las versiones GGUF.
-- El informe técnico número 2 indica que el método de "character transfer" no demostró portabilidad general entre familias de modelos, lo que sugiere que el enfoque de entrenamiento puede tener limitaciones para generalizar a otras arquitecturas.
-- No se ha publicado información sobre sesgos, alucinaciones o riesgos específicos del modelo. Se recomienda realizar una evaluación propia antes de usarlo en producción.
-- No se especifican los idiomas soportados; es posible que el modelo tenga un rendimiento desigual en lenguas distintas de las dominantes en su entrenamiento.
-- Aunque la licencia Apache-2.0 permite uso comercial, es necesario revisar la documentación del repositorio principal para conocer posibles restricciones adicionales o atribuciones requeridas.
-- El repositorio GGUF no incluye el modelo base en sí; es una conversión. Para auditorías o fine-tuning, se debe recurrir al repositorio original en safetensors.
+- Ningun archivo GGUF del repositorio ha sido evaluado: el autor advierte que la cuantizacion altera el comportamiento del modelo y no puede indicar en que direccion ni en que magnitud para cada tier.
+- No existe una clasificacion de calidad entre Q4_K_M, Q5_K_M y Q8_0 publicada por el autor, ni un tier recomendado.
+- La presencia de un archivo en el repositorio no constituye una afirmacion de rendimiento ni de paridad con los pesos sin cuantizar.
+- El Technical Report No. 2 no logro establecer portabilidad general del metodo de transferencia de personaje entre linajes de modelos, lo que limita las conclusiones que pueden extrapolarse del enfoque.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no cuantificado en la informacion proporcionada.
+- Limitaciones de contexto e idioma: no disponible.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero conviene verificar las condiciones de los pesos del repositorio base y las obligaciones de atribucion.
+- Para produccion, es recomendable validar cada tier de cuantizacion con un conjunto de evaluacion propio antes de desplegarlo, dado que no existen mediciones oficiales por archivo.
 
 ## Enlaces
 
-- Repositorio Hugging Face del modelo GGUF: https://huggingface.co/simpledirect/Vinci-Prova-7B-1.0-GGUF
-- Repositorio Hugging Face del modelo base: https://huggingface.co/simpledirect/Vinci-Prova-7B-1.0
-- Sitio web del proyecto Vinci: https://vinci.getsimpledirect.com/
-- GitHub de SimpleDirect: https://github.com/getsimpledirect
-- Informe técnico número 1 (Prova Character Transfer): https://www.getsimpledirect.com/research/papers/prova-character-transfer
-- Informe técnico número 2 (Character Transfer Across Three Model Families): https://www.getsimpledirect.com/research/papers/character-transfer-across-three-model-families
-- Post de LinkedIn sobre el lanzamiento: https://www.linkedin.com/posts/simpledirect_vinci-research-has-released-vinci-prova-7b-activity-7492908237537841152-12WI
+- Repositorio GGUF: https://huggingface.co/simpledirect/Vinci-Prova-7B-1.0-GGUF
+- Modelo base: https://huggingface.co/simpledirect/Vinci-Prova-7B-1.0
+- Vinci Technical Report No. 1 (CC BY 4.0): https://www.getsimpledirect.com/research/papers/prova-character-transfer
+- Vinci Technical Report No. 2: https://www.getsimpledirect.com/research/papers/character-transfer-across-three-model-families

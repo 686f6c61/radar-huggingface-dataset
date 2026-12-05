@@ -2,99 +2,107 @@
 
 ## Resumen
 
-jul-decision-e5-small es un modelo de codificacion (encoder) derivado de intfloat/multilingual-e5-small, publicado por el usuario usejul, y ajustado especificamente para resolver tareas de decision zero-shot dentro de jul, un framework de agentes. El modelo conserva la arquitectura BERT del modelo base, con 117.653.760 parametros totales, y reutiliza el prefijo de entrada `query: ` declarado en su `config_sentence_transformers.json`, por lo que puede cargarse directamente con sentence-transformers o con la CLI de jul.
+jul-decision-e5-small es un modelo derivado de intfloat/multilingual-e5-small, un encoder BERT de 117,6 millones de parametros, ajustado por el proyecto usejul para resolver decisiones tipadas dentro del framework jul. Su proposito no es la generacion de texto ni el razonamiento abierto, sino clasificar y puntuar pares de texto y pregunta segun tres formatos concretos: Choice (elegir entre opciones), Noul (respuesta si/no) y Score (puntuacion continua). El modelo se distribuye en dos conjuntos de pesos del mismo tamano: en la raiz del repositorio, un codificador de vectores que compara texto y opciones de forma separada; en el subdirectorio `cross/`, un modelo cross-encoder que lee pregunta y texto conjuntamente.
 
-Su relevancia practica esta en que mejora el rendimiento zero-shot del modelo base sin aumentar el coste computacional: mismo tamano y misma velocidad que e5-small, pero con una ganancia medida de 0,532 a 0,611 en los conjuntos de desarrollo de jul y de 0,639 a 0,839 en SIB-200 sobre seis idiomas no vistos durante el entrenamiento. Esta ultima cifra es la mas interesante para produccion, porque indica una mejora sustancial en generalizacion cross-lingue cuando la tarea si se ha visto en ingles o frances.
+La relevancia del modelo esta en su perfil de despliegue: con 117 millones de parametros y una build ONNX de 8 bits, esta pensado para ejecutarse dentro de una funcion AWS Lambda con una latencia declarada de 4 ms por texto. Esto lo situa en la categoria de clasificadores ligeros para enrutamiento, moderacion y decision binaria en produccion, no en la de modelos conversacionales. La licencia es Apache-2.0 y los idiomas declarados son ingles, frances y multilingue, heredados del modelo base.
 
-Se distribuye bajo licencia Apache-2.0 y con un build ONNX int8 de 98 MB, lo que lo hace desplegable en CPU y en cualquier GPU de consumo. El repositorio principal pesa 0,5 GB y no registra descargas ni likes en el momento de la consulta.
+El modelo se publico en septiembre de 2026 (creacion el 26 de septiembre, actualizacion el 27) y acumula 122 descargas y 0 likes en Hugging Face, lo que indica una adopcion muy temprana y un ecosistema reducido alrededor del proyecto. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; las metricas que ofrece el autor son internas del framework jul.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (tag `bert`), derivado de intfloat/multilingual-e5-small |
-| Parametros totales | 117.653.760 (dato real de safetensors) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | ONNX int8 (build de 98 MB en usejul/jul-decision-e5-small-onnx); resto no disponible |
+| Arquitectura | Transformer encoder tipo BERT (derivado de multilingual-e5-small) |
+| Parametros totales | 117.653.760 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | ONNX 8-bit (build publicada en `usejul/jul-decision-e5-small-onnx`); otras no disponibles |
 | Idiomas soportados | en, fr, multilingual |
-| Licencia | Apache-2.0 (modelo base bajo MIT) |
-| Formato de pesos | safetensors (repositorio principal); ONNX int8 (build secundario) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (repositorio principal); ONNX (repositorio `-onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de multilingual-e5-small, un encoder transformer de tipo BERT orientado a embeddings multilingues, y no modifica su topologia: mantiene el mismo numero de parametros (117,6 M) y, segun el autor, el mismo tamano y velocidad que e5-small. La adaptacion consiste en un fine-tuning sobre datos de clasificacion publicos en ingles y frances, con los embeddings congelados y tomando la propia puntuacion de jul como funcion de perdida. El entrenamiento fue corto: 1.000 pasos en una unica GPU.
+El modelo parte de intfloat/multilingual-e5-small, un encoder BERT multilingue de 117,6 millones de parametros. Sobre esa base, el autor entrena dos cabezas con objetivos distintos. La primera, en la raiz del repositorio, es un modelo de embeddings con los pesos del encoder congelados: texto y opciones se codifican por separado y se comparan en el espacio vectorial, y las entradas se prefijan con `query: `. La segunda, en `cross/`, es un cross-encoder que procesa pregunta y texto de forma conjunta y dispone de una cabeza por tipo de pregunta (Noul, Score y Choice), entrenada con entropia cruzada sobre pares.
 
-No se documentan fases de RLHF ni DPO, ni se especifica el volumen total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de decodificacion especulativa (no aplicables a un encoder de clasificacion). El autor advierte que parte de la mejora zero-shot procede de tipos de tarea vistos en entrenamiento (sentimiento financiero, topics), de modo que cuando se dispone de datos de tarea o de una cabeza ajustada especificamente, las diferencias frente al modelo base se reducen.
+El entrenamiento usa como funcion de perdida la propia puntuacion de jul para la parte de vectores, y datos publicos en ingles y frances con licencias de uso comercial: clasificacion, enrutamiento de herramientas, moderacion, parafrasis, inferencia (QNLI), composiciones, fechas y tono. El autor indica que se realizo en una sola GPU. La version `v2.0`, la actual, incorpora los vectores de etapa 2 y el modelo cross; la `v1.0` solo contenia los primeros vectores sin el subdirectorio `cross/`.
 
 ## Capacidades
 
-- Clasificacion zero-shot: el pipeline declarado es `zero-shot-classification`, y el modelo responde decisiones de jul sin ejemplos etiquetados.
-- Extraccion de caracteristicas (`feature-extraction`) para generar embeddings de frases reutilizables en busqueda semantica o clustering.
-- Clasificacion de temas e intenciones: evaluado en AG News, Banking77 y Emotion mediante una cabeza hibrida ajustada.
-- Analisis de sentimiento, incluido sentimiento financiero, segun los tipos de tarea presentes en el entrenamiento.
-- Generalizacion cross-lingue: SIB-200 con seis idiomas no vistos durante el entrenamiento, con la tarea vista previamente en ingles y frances.
-- Multilingue parcial: ingles, frances y uso multilingue generico; la cobertura declarada no incluye el castellano de forma explicita.
-- Integracion con agentes: pensado como modulo de decision dentro del framework jul, invocable desde su CLI.
-- Tool calling / function calling: no disponible.
-- Razonamiento multi-paso, generacion de texto, codigo, matematicas y vision: no disponibles (es un encoder de clasificacion, no un modelo generativo).
+- Clasificacion zero-shot de texto contra un conjunto de etiquetas arbitrario (formato Choice), mediante comparacion de embeddings.
+- Decision binaria si/no (formato Noul) con el modelo cross, sin ejemplos etiquetados.
+- Puntuacion continua (formato Score) de un texto respecto a una pregunta.
+- Deteccion de parafrasis: el autor reporta una mejora de 0,50 a 0,79 con el modelo cross.
+- Inferencia textual (QNLI): de 0,55 a 0,70 con el modelo cross.
+- Moderacion de contenido: deteccion de publicaciones ofensivas, de 0,725 a 0,80.
+- Deteccion de tono emocional: "is the customer angry?" alcanza 0,84-0,99 en mensajes de soporte enfadados y 0,00-0,02 en mensajes calmados.
+- Enrutamiento de herramientas y decisiones de clasificacion multiple.
+- Soporte multilingue limitado a ingles y frances, con capacidades multilingues heredadas del modelo base.
+- No soporta generacion de texto, tool calling generativo, agentes multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- Enrutado de decisiones en agentes jul: el modelo sustituye al clasificador zero-shot base para decidir que accion o herramienta debe ejecutar un agente, con una mejora medida de 0,079 puntos absolutos en los dev sets de jul (n = 800).
-- Clasificacion de intenciones en asistentes conversacionales: dado su rendimiento en Banking77 (0,790 con cabeza ajustada), puede etiquetar consultas de usuarios en dominios de atencion al cliente sin reentrenar el encoder completo.
-- Etiquetado tematico de contenidos: con 0,790 en AG News dentro de la cabeza hibrida, sirve para categorizar articulos o tickets en categorias de topic.
-- Analisis de sentimiento y monitorizacion de opinion: el entrenamiento incluye sentimiento financiero, por lo que es util para clasificar tono en resenas, encuestas o menciones de marca en ingles y frances.
-- Moderacion y triaje multilingue: la mejora en SIB-200 (0,639 a 0,839) sobre idiomas no vistos lo hace adecuado para clasificar contenido en lenguas no cubiertas explicitamente, siempre que el criterio de decision se haya visto antes en ingles o frances.
-- Anotacion automatica de datasets: al ser un encoder pequeno y rapido, puede preetiquetar grandes volumenes de texto para que un humano solo revise los casos de baja confianza, reduciendo coste de etiquetado.
-- Recuperacion semantica y deduplicacion: usando `feature-extraction` con el prefijo `query: `, se pueden generar embeddings para busqueda sobre corpus documentales en ingles y frances.
-- Despliegue en el borde o en CPU: gracias al build ONNX int8 de 98 MB, encaja en servicios serverless con presupuesto de memoria muy bajo.
+- Enrutamiento de peticiones en atencion al cliente: el modelo clasifica el mensaje entrante contra un conjunto de categorias (facturacion, incidencias, cancelaciones) usando el formato Choice con embeddings, lo que permite derivar el ticket al equipo adecuado sin un LLM generativo y con 4 ms de latencia por texto en ONNX 8-bit.
+- Moderacion de comentarios en tiempo real: con el modelo cross se puntua si un texto es ofensivo; el autor reporta 0,80 en publicaciones ofensivas, suficiente para un primer filtro en un pipeline de moderacion con revision humana posterior.
+- Deteccion de tono en soporte: la pregunta "is the customer angry?" sobre el mensaje del cliente discrimina con alta precision (0,84-0,99 en mensajes enfadados, 0,00-0,02 en calmados), lo que permite priorizar la cola de atencion.
+- Clasificacion de documentos y correos: zero-shot sobre etiquetas definidas en tiempo de ejecucion, util para bandejas de entrada compartidas o triaje documental sin datos etiquetados iniciales.
+- Deteccion de parafrasis y duplicados: con el modelo cross se comparan pares de frases para detectar duplicados en bases de conocimiento o reescrituras en contenidos, con una tasa reportada de 0,79.
+- Filtro previo en funciones serverless: al caber en una funcion AWS Lambda con la build ONNX 8-bit, sirve como paso de decision barato antes de invocar un modelo mayor, reduciendo coste por peticion.
+- Enrutamiento de herramientas en un agente: el formato Choice permite decidir que herramienta o accion corresponde a una consulta, como paso de clasificacion previo a la ejecucion.
 
 ## Benchmarks y rendimiento
 
-Los unicos resultados publicados en la informacion disponible son los del autor, comparando el modelo con su base intfloat/multilingual-e5-small.
+El autor publica metricas internas del framework jul, no benchmarks academicos estandar. No se han publicado resultados de MMLU, HumanEval, GSM8K ni similares en la informacion disponible.
+
+Jev bench (AG News, Banking77, Emotion; solo Choice, es decir, vectores), ONNX 8-bit, 4 ms por texto:
 
 | Metrica | e5-small | jul-decision-e5-small |
 |---|---:|---:|
-| Zero-shot, conjuntos de desarrollo de jul (n = 800) | 0,532 | 0,611 |
-| Cabeza hibrida ajustada (AG News, Banking77, Emotion) | 0,782 | 0,790 |
-| SIB-200, 6 idiomas no entrenados (tarea vista en en/fr) | 0,639 | 0,839 |
+| Zero-shot | 0,543 | 0,557 |
+| `autotune`, cabeza hibrida (1.000 etiquetas) | 0,790 | 0,780 |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+Decisiones tipadas de Kev (split de desarrollo `transfer-v9`, preguntas limpias, nunca vistas en entrenamiento), a traves de jul:
+
+| Configuracion | yes/no | Choice | Score | total |
+|---|---:|---:|---:|---:|
+| Solo vectores | 0,579 | 0,401 | 0,275 | 0,460 |
+| Con el modelo cross | 0,726 | 0,401 | 0,500 | 0,524 |
+
+Mejoras del modelo cross reportadas por el autor: parafrasis de 0,50 a 0,79, inferencia (QNLI) de 0,55 a 0,70, publicaciones ofensivas de 0,725 a 0,80.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en FP32, aproximadamente 471 MB solo de pesos; en FP16, alrededor de 235 MB; en int8 (ONNX), unos 98 MB segun el autor.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre. Para lotes grandes o alto throughput, una T4, RTX 3060 o superior es mas que suficiente; no requiere A100 ni H100.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU de consumo actuales, y tambien en CPU e incluso en dispositivos con poca memoria.
-- Opciones de despliegue: transformers (pipeline `zero-shot-classification`), sentence-transformers, ONNX Runtime con el build int8 y la CLI de jul mediante `jul models add jul-decision-e5-small --repo usejul/jul-decision-e5-small-onnx --backend onnx`. Compatible con endpoints de Hugging Face.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El autor solo indica que mantiene la misma velocidad que e5-small.
+- VRAM estimada: con 117,6 millones de parametros, la inferencia en FP32 requiere aproximadamente 0,5 GB de pesos; en ONNX 8-bit baja a unos 0,12-0,15 GB, mas el overhead del runtime.
+- GPU recomendadas: cualquier GPU consumer moderna sirve; el modelo esta disenado para CPU en Lambda, por lo que una RTX 4090 o una T4 son mas que suficientes. En entornos cloud, A100 o H100 no aportan ventaja practica para este tamano.
+- Cabe en cualquier GPU consumer, incluida una GTX 1650 o una iGPU con suficiente memoria compartida; tambien en CPU.
+- Opciones de despliegue: transformers (safetensors), ONNX Runtime (build oficial 8-bit), integracion nativa con el CLI de jul (`jul models add ... --backend onnx`), y despliegue en AWS Lambda.
+- Latencia y throughput: el autor reporta 4 ms por texto en ONNX 8-bit para el bench Jev; no se han publicado cifras de throughput agregado ni de latencia en otras configuraciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Zero-shot (jul dev, n = 800) | SIB-200 (6 idiomas no vistos) | Licencia | Disponibilidad |
-|---|---:|---|---:|---:|---|---|
-| jul-decision-e5-small | 117,6 M | no disponible | 0,611 | 0,839 | Apache-2.0 | Hugging Face + ONNX int8 |
-| intfloat/multilingual-e5-small | 117,6 M | no disponible | 0,532 | 0,639 | MIT | Hugging Face |
-| Otros encoders multilingues pequenos | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| jul-decision-e5-small | 117,6 M | no disponible | Clasificacion zero-shot, si/no, score | Apache-2.0 | Hugging Face (122 descargas) |
+| intfloat/multilingual-e5-small | 117,6 M | no disponible | Embeddings multilingues | MIT | Hugging Face (modelo base ampliamente usado) |
+| Otros clasificadores zero-shot ligeros (p. ej. variantes de DeBERTa o MiniLM) | 20-200 M | no disponible | Clasificacion zero-shot | variable | Hugging Face |
 
-La comparativa cuantitativa solo es posible frente al modelo base, porque es el unico para el que el autor publica cifras. No se dispone de datos comparables de alternativas como otros encoders multilingues de tamano similar en la informacion proporcionada.
+La comparacion directa con el modelo base es la mas informativa: jul-decision-e5-small mejora ligeramente en zero-shot (0,557 frente a 0,543) y empeora en `autotune` con cabeza hibrida (0,780 frente a 0,790), segun los datos del autor. La ventaja diferencial no es la precision bruta sino la incorporacion del modelo cross para decisiones si/no y score, donde los vectores solos rinden claramente peor (0,460 frente a 0,524 en el total).
 
 ## Limitaciones y advertencias
 
-- Sesgos: el fine-tuning se realiza sobre datasets publicos de clasificacion en ingles y frances; los sesgos presentes en esas fuentes (dominio financiero, noticias, resenas) se trasladan al modelo.
-- Alucinacion: al ser un encoder de clasificacion no genera texto, por lo que el riesgo de alucinacion no aplica; el riesgo equivalente es una clasificacion mal calibrada o etiquetas inventadas fuera de la taxonomia esperada.
-- Idioma: la cobertura declarada es en, fr y multilingue generico. El castellano no aparece como idioma soportado explicitamente, aunque la generalizacion observada en SIB-200 sugiere cierta transferencia a lenguas no vistas.
-- Contexto: la longitud maxima de contexto no esta documentada en la informacion disponible; conviene verificar la configuracion del tokenizador del modelo base antes de usarlo con entradas largas.
-- Dependencia de la tarea: el propio autor senala que parte de la ganancia zero-shot procede de tipos de tarea vistos en entrenamiento. Con una cabeza ajustada o con datos de contexto, las diferencias frente a e5-small son minimas (0,790 frente a 0,782), por lo que la ventaja no se traslada a todos los escenarios.
-- Entrenamiento corto: 1.000 pasos en una sola GPU y embeddings congelados limitan la magnitud de la adaptacion alcanzable.
-- Licencia: Apache-2.0 permite uso comercial, pero el modelo base se distribuye bajo MIT y el modelo hereda el prefijo de entrada `query: `, que debe respetarse para no degradar el rendimiento.
-- Adopcion: el repositorio registra 0 descargas y 0 likes, por lo que no hay validacion independiente ni comunidad que reporte incidencias.
+- Punto debil declarado: no es bueno en urgencia, en quejas duras pero educadas (las lee como ofensivas), en frases con las mismas palabras en otro orden y en preguntas de conocimiento.
+- El rendimiento zero-shot es solo un punto de partida; el autor recomienda ajustar con pocas etiquetas por tarea.
+- El formato Choice no mejora con el modelo cross en los datos publicados (0,401 en ambos casos), por lo que la mejora se concentra en si/no y score.
+- Idiomas limitados a ingles y frances; el tag multilingue hereda las capacidades del modelo base, pero el ajuste se realizo sobre datos en esos dos idiomas.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si hay riesgo de clasificaciones erroneas en dominios alejados de los datos de entrenamiento (clasificacion, moderacion, parafrasis, fechas, tono).
+- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible; al entrenarse con datos publicos de moderacion y tono, puede heredar sesgos de esas fuentes.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base es MIT y el autor no detalla restricciones adicionales sobre los datasets de entrenamiento.
+- Ecosistema muy pequeno (0 likes, 122 descargas) y dependencia del framework jul para aprovechar el flujo completo de dos modelos; el uso fuera de jul requiere integrar manualmente el codificador y el cross-encoder.
+- No es un modelo generativo: no debe usarse para tareas de generacion, resumen o conversacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/usejul/jul-decision-e5-small
-- Build ONNX int8: https://huggingface.co/usejul/jul-decision-e5-small-onnx
+- Build ONNX 8-bit: https://huggingface.co/usejul/jul-decision-e5-small-onnx
 - Modelo base: https://huggingface.co/intfloat/multilingual-e5-small
 - Repositorio del framework jul: https://github.com/usejul/jul
-- Resultados de busqueda web: no se han encontrado enlaces relevantes al modelo; los resultados devueltos por la busqueda no guardan relacion con el proyecto.

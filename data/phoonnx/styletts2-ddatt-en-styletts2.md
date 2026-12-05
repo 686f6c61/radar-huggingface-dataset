@@ -2,49 +2,54 @@
 
 ## Resumen
 
-Phoonnx/styletts2-ddatt-en-styletts2 es un checkpoint de síntesis de voz (text-to-speech) empaquetado en formato ONNX para su uso con la librería `phoonnx`, un runtime de inferencia desarrollado por TigreGotico. Se trata de una extracción del repositorio agregador `Phoonnx/phoonnx-styletts2`, concretamente de la carpeta `ddatt-en-styletts2`, que corresponde a una voz en inglés basada en la arquitectura StyleTTS2. El modelo se distribuye como un artefacto listo para inferencia, no como un modelo entrenado desde cero por el autor de la ficha.
+StyleTTS2-ddatt-en-styletts2 es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura StyleTTS2, desarrollado originalmente por el autor ddatt en el repositorio DDATT/StyleTTS2-ONNX-Cpp y empaquetado por Phoonnx para su uso con la libreria ONNX phoonnx. El modelo convierte texto en ingles estadounidense en audio, tomando como entrada fonemas en alfabeto IPA generados mediante espeak-ng. Su formato ONNX permite inferencia portable sin depender de frameworks de deep learning completos.
 
-La relevancia de este checkpoint es fundamentalmente práctica: permite ejecutar síntesis de voz con la arquitectura StyleTTS2 a través de ONNX Runtime, lo que facilita el despliegue en entornos sin GPU dedicada o con dependencias mínimas. StyleTTS2 es conocida por combinar un generador acústico con un discriminador de estilo y un modelo de duración, logrando voces expresivas con prosodia natural. Sin embargo, la información publicada por el autor es extremadamente escasa: no se detallan parámetros, contexto, datos de entrenamiento ni resultados de evaluación.
+El modelo resuelve el problema de disponer de una voz TTS ligera y ejecutable en entornos con recursos limitados, integrable tanto en Python como en el ecosistema OVOS (Open Voice OS) mediante el plugin ovos-tts-plugin-phoonnx. Con un tamano de repositorio de 0,3 GB, esta pensado para despliegues locales y embebidos mas que para servicios de sintesis de alta fidelidad.
 
-El repositorio tiene un tamaño de 0,3 GB, cero descargas y cero likes en el momento de la consulta, y fue creado el 14 de noviembre de 2026. La licencia se declara como `other`, heredada del repositorio fuente, que agrupa checkpoints de distintos laboratorios con licencias heterogéneas. Esto implica que el uso comercial requiere verificar la licencia del checkpoint original de StyleTTS2 subyacente, no la del empaquetado.
+La relevancia actual radica en su empaquetado estandarizado dentro de la coleccion StyleTTS2 de Phoonnx, que facilita el cambio entre voces y la integracion en asistentes de voz open source. No obstante, la ausencia de una licencia registrada y de datos de rendimiento publicados limita su adopcion en produccion sin una evaluacion previa del release upstream.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | StyleTTS2 (generador acústico con discriminador de estilo y predictor de duración; empaquetado en ONNX) |
+| Arquitectura | StyleTTS2 (sintesis de voz neuronal, exportada a ONNX) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX; cuantización no especificada) |
-| Idiomas soportados | inglés (voz `ddatt/en-styletts2`); no se detallan otros |
-| Licencia | other (heredada del repositorio fuente; phoonnx es Apache-2.0) |
+| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
+| Tipos de cuantizacion | no disponible (pesos en formato ONNX) |
+| Idiomas soportados | en-US (ingles estadounidense) |
+| Licencia | other (sin licencia registrada; consultar upstream) |
 | Formato de pesos | ONNX |
+| Entrada de texto | Fonemas espeak en alfabeto IPA |
+| Tamano del repositorio | 0,3 GB |
+| Libreria | phoonnx |
+| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-StyleTTS2 es una arquitectura de síntesis de voz que combina un generador acústico estilo StyleGAN con un codificador de estilo y un predictor de duración fonética. El modelo aprende a mapear fonemas y un vector de estilo a mel-espectrogramas, que posteriormente se convierten a forma de onda mediante un vocoder (habitualmente HiFi-GAN). La variante `ddatt` hace referencia al mecanismo de atención utilizado en el checkpoint original, aunque la model card no proporciona detalles técnicos adicionales sobre esta configuración concreta.
+El modelo sigue la arquitectura StyleTTS2, un sistema de sintesis de voz neuronal que combina un generador acustico con un decodificador y un vocoder integrados, y que se caracteriza por su capacidad de generar habla con estilo expresivo y prosodia natural. En este caso, el modelo ha sido exportado a formato ONNX para su ejecucion mediante la libreria phoonnx, lo que elimina la dependencia de PyTorch en tiempo de inferencia y facilita el despliegue en entornos heterogeneos.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o ajuste fino supervisado. El checkpoint se distribuye como un artefacto ONNX derivado de un modelo StyleTTS2 preexistente, y la model card se limita a indicar la procedencia (carpeta `ddatt-en-styletts2` del repositorio `Phoonnx/phoonnx-styletts2`) y el identificador de voz `ddatt/en-styletts2`. No se documentan innovaciones técnicas propias de este empaquetado más allá del propio formato ONNX.
+El front-end de texto no forma parte del modelo: phoonnx delega la normalizacion y la conversion a fonemas en la libreria scriptconv, concretamente en el componente EspeakPhonemizer, que requiere espeak-ng instalado en el sistema (o el puerto espyak como alternativa, con posibles discrepancias foneticas). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o fine-tuning estilistico en esta variante concreta.
 
 ## Capacidades
 
-- Síntesis de voz en inglés a partir de texto, con prosodia expresiva propia de StyleTTS2.
-- Generación de audio con control de estilo mediante el codificador de estilo de la arquitectura.
-- Inferencia mediante ONNX Runtime a través de la librería `phoonnx`.
-- Identificador de voz único: `ddatt/en-styletts2`.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No se documenta capacidad multilingüe más allá del inglés.
-- No se documentan modos especiales como thinking, visión o audio de entrada.
+- Sintesis de voz a partir de texto en ingles estadounidense, con salida en formato WAV.
+- Generacion de audio con estilo expresivo y prosodia natural, propia de la arquitectura StyleTTS2.
+- Entrada basada en fonemas IPA generados por espeak-ng, lo que permite un control preciso de la pronunciacion.
+- Integracion en Python mediante phoonnx (TTSModelManager y synthesize_wav).
+- Integracion en asistentes de voz OVOS a traves del plugin ovos-tts-plugin-phoonnx.
+- Ejecucion mediante runtime ONNX, sin necesidad de PyTorch.
+- No soporta tool calling, agentes, vision ni audio de entrada; es exclusivamente un modelo TTS.
 
 ## Casos de uso
 
-- Lectura de artículos y documentos: el modelo puede convertir texto en audio en inglés para aplicaciones de accesibilidad o consumo de contenido, aprovechando la prosodia natural de StyleTTS2 y su ejecución ligera en ONNX.
-- Asistentes de voz embebidos: al distribuirse en ONNX y con un tamaño de repositorio de 0,3 GB, es adecuado para integrarse en aplicaciones de escritorio o móviles que requieran TTS local sin depender de servicios en la nube.
-- Generación de audiolibros y pódcast: la expresividad del codificador de estilo permite producir narraciones con variación prosódica, útil para prototipado rápido de contenido hablado en inglés.
-- Sistemas de respuesta por voz en atención al cliente: puede emplearse como capa de síntesis en pipelines de IVR o chatbots de voz en inglés, siempre que se valide la licencia del checkpoint subyente para uso comercial.
-- Pruebas de integración en `phoonnx`: sirve como referencia para desarrolladores que quieran validar el runtime de TigreGotico con un checkpoint StyleTTS2 en inglés antes de desplegar otras voces.
-- Investigación en TTS: útil para experimentos de comparación de voces y estilos dentro del ecosistema StyleTTS2, dado que el formato ONNX facilita la reproducibilidad en distintos entornos.
+- Asistentes de voz locales: el modelo se integra en OVOS mediante el plugin ovos-tts-plugin-phoonnx y permite dotar de voz a un asistente domestico sin conexion a servicios en la nube, gracias a su formato ONNX ligero.
+- Lectura de notificaciones y alertas: en sistemas embebidos o de escritorio, el modelo puede sintetizar mensajes cortos en ingles con baja latencia y sin dependencias pesadas.
+- Accesibilidad: conversion de texto a voz para lectores de pantalla o aplicaciones de asistencia a personas con discapacidad visual, ejecutandose localmente y preservando la privacidad del contenido leido.
+- Prototipado de interfaces conversacionales: desarrolladores que necesiten una voz de referencia rapida en ingles pueden cargar el modelo con phoonnx en pocas lineas y sustituirlo despues por una voz de mayor calidad.
+- Generacion de audiolibros o contenido narrado de dominio publico: el modelo permite sintetizar parrafos largos en ingles, aunque sin datos publicados de estabilidad en textos extensos.
+- Pruebas de pipelines TTS en CI: al ser ONNX y de 0,3 GB, puede incluirse en entornos de integracion continua para validar la cadena texto-fonema-audio sin GPU dedicada.
+- Investigacion en sintesis de voz: util como linea base StyleTTS2 empaquetada y reproducible para comparar variantes de voces dentro de la coleccion Phoonnx.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +57,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del repositorio (0,3 GB) y la naturaleza de StyleTTS2 en ONNX, es plausible su ejecución en CPU, aunque no se confirma en la documentación.
-- GPU recomendadas: no disponible. Al ser un modelo TTS de tamaño moderado, cabría esperar compatibilidad con GPUs consumer, pero no se aportan datos concretos.
-- ¿Cabe en GPU consumer? No confirmado; el tamaño del artefacto sugiere que sí, pero no hay especificación oficial.
-- Opciones de despliegue: ONNX Runtime mediante la librería `phoonnx` (https://github.com/TigreGotico/phoonnx). No se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI (no aplicables a TTS).
+- VRAM estimada para inferencia: no disponible con precision; por el tamano del repositorio (0,3 GB) se estima un consumo de memoria moderado, apto para CPU.
+- GPU recomendadas: no se especifican; al ser un modelo ONNX pequeno, puede ejecutarse en CPU y en GPUs consumer de gama baja.
+- Cabe en GPU consumer: previsiblemente si, dado el tamano del modelo, aunque no hay datos oficiales de consumo de VRAM.
+- Opciones de despliegue: phoonnx (Python), plugin ovos-tts-plugin-phoonnx para OVOS, y cualquier runtime compatible con ONNX.
 - Latencia y throughput estimados: no disponibles.
+- Requisito adicional: espeak-ng instalado en el sistema (o el puerto espyak mediante el extra phoonnx[espeak]).
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Idioma | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Phoonnx/styletts2-ddatt-en-styletts2 | StyleTTS2 (ONNX) | no disponible | inglés | other | ONNX | Hugging Face (0 descargas) |
-| StyleTTS2 original (yl4579/StyleTTS2) | StyleTTS2 | no disponible en esta ficha | inglés | MIT (según repositorio original) | PyTorch | GitHub/Hugging Face |
-| Coqui XTTS-v2 | TTS multilingüe | no disponible en esta ficha | multilingüe | Coqui Public Model License | PyTorch | Hugging Face |
-| Piper (rhasspy/piper) | VITS | no disponible en esta ficha | multilingüe | MIT | ONNX | GitHub/Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Phoonnx/styletts2-ddatt-en-styletts2 | no disponible | no aplica (TTS) | sin benchmarks publicados | other (sin registrar) | Hugging Face, ONNX |
+| Otras voces de la coleccion StyleTTS2 de Phoonnx | no disponible | no aplica (TTS) | sin benchmarks publicados | variable segun voz | Hugging Face, ONNX |
+| DDATT/StyleTTS2-ONNX-Cpp (upstream) | no disponible | no aplica (TTS) | sin benchmarks publicados | no disponible | Hugging Face |
 
-Nota: los datos de los modelos comparativos no provienen de la información proporcionada y se incluyen solo como referencia de categoría; no se dispone de métricas comparativas de rendimiento.
+No se dispone de datos de rendimiento ni de parametros para establecer una comparacion cuantitativa con alternativas fuera de la coleccion Phoonnx.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos; al ser un modelo TTS entrenado con datos no especificados, pueden existir sesgos de pronunciación, acento o prosodia no declarados.
-- Riesgo de alucinación en el sentido de artefactos acústicos, pronunciaciones incorrectas o inestabilidad prosódica en textos fuera del dominio de entrenamiento; no se aportan evaluaciones al respecto.
-- Limitación de idioma: solo se declara inglés; no hay soporte multilingüe documentado.
-- Restricciones de licencia: la licencia `other` heredada del repositorio fuente agrupa checkpoints de distintos laboratorios con licencias diferentes. Es imprescindible verificar la licencia del checkpoint StyleTTS2 original antes de cualquier uso comercial. La model card menciona que el checkpoint catalán de BSC es GPL-3.0, lo que ilustra la heterogeneidad de licencias del repositorio agregador.
-- El repositorio tiene cero descargas y cero likes, y fue creado recientemente; no hay evidencia de validación por parte de la comunidad.
-- No se documentan parámetros, datos de entrenamiento ni evaluaciones, lo que dificulta la reproducibilidad y la comparación objetiva.
-- Para producción, se recomienda validar la calidad de audio, la latencia y la estabilidad del ONNX en el entorno objetivo antes de desplegar.
+- Solo soporta ingles estadounidense (en-US); no es multilingue.
+- La licencia figura como "other" sin licencia registrada; es imprescindible revisar el release upstream (DDATT/StyleTTS2-ONNX-Cpp) antes de cualquier uso comercial.
+- La pronunciacion depende de espeak-ng; con el puerto espyak algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras.
+- No hay benchmarks publicados que permitan evaluar la calidad subjetiva (MOS) ni la robustez frente a textos complejos.
+- Riesgo de errores en la normalizacion de texto para numeros, siglas o abreviaturas, ya que depende de scriptconv y no del propio modelo.
+- Alucinacion en el sentido de texto generado no aplica, pero si existe riesgo de prosodia incorrecta o artefactos acusticos en frases largas o anomalas.
+- No se dispone de informacion sobre sesgos de voz (genero, acento, edad) ni sobre la diversidad del dataset de entrenamiento.
+- El numero de descargas (138) y de likes (0) sugiere una adopcion muy limitada; no hay evidencia de uso en produccion a gran escala.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Phoonnx/styletts2-ddatt-en-styletts2
-- Repositorio fuente agregador: https://huggingface.co/Phoonnx/phoonnx-styletts2
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- StyleTTS2 original (referencia de arquitectura): https://github.com/yl4579/StyleTTS2
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/styletts2-ddatt-en-styletts2
+- Upstream (DDATT/StyleTTS2-ONNX-Cpp): https://huggingface.co/DDATT/StyleTTS2-ONNX-Cpp
+- Coleccion StyleTTS2 de Phoonnx: https://huggingface.co/collections/Phoonnx/styletts2-6af8ea97037f3d7eaf4b89c7
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv

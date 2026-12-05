@@ -2,49 +2,50 @@
 
 ## Resumen
 
-OmniCore-7B-R1 es un ajuste fino (finetune) del modelo base adityaxess/OmniCore-7B-Base, publicado por el usuario adityaxess en Hugging Face. Se trata de un modelo de generación de texto de 7.615.616.512 parámetros (aproximadamente 7,6 mil millones) construido sobre la arquitectura Qwen2, según indican las etiquetas del repositorio. El modelo se distribuye bajo licencia Apache 2.0 y está orientado a uso conversacional en inglés.
+OmniCore-7B-R1 es un ajuste fino (finetune) del modelo base OmniCore-7B-Base, publicado por el usuario adityaxess en Hugging Face. Se trata de un transformer de tipo Qwen2 con 7.615.616.512 parametros totales (aproximadamente 7,6 mil millones), segun los pesos en safetensors del repositorio. El modelo esta orientado a generacion de texto conversacional y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
-El entrenamiento se realizó con la librería Unsloth junto con TRL de Hugging Face, lo que según la model card permitió un entrenamiento "2x más rápido". No obstante, la información publicada es extremadamente escasa: no se detallan los datos de entrenamiento, el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO. Tampoco se especifican la longitud de contexto, los idiomas soportados más allá del inglés ni los formatos de cuantización disponibles.
+La relevancia de este modelo es limitada y fundamentalmente practica: es un ejemplo de ajuste fino rapido realizado con Unsloth y la libreria TRL de Hugging Face, dos herramientas que aceleran el entrenamiento de modelos abiertos. No se trata de un lanzamiento de un laboratorio consolidado ni de un modelo con documentacion tecnica extensa; la model card es minima y no aporta detalles sobre el dataset de entrenamiento, el proceso de alineamiento ni resultados de evaluacion.
 
-La relevancia de este modelo es limitada en el momento de redactar esta ficha: cuenta con 0 descargas y 0 likes, y la model card es prácticamente una plantilla autogenerada por Unsloth. Se trata, por tanto, de un modelo experimental o de un ajuste fino personal sin validación pública, benchmarks ni documentación técnica sustancial. Cualquier evaluación de su calidad debe hacerse con cautela y mediante pruebas propias.
+Por tanto, esta ficha debe leerse como una descripcion de las caracteristicas tecnicas observables (arquitectura Qwen2, tamano, licencia, formato de pesos) y de las capacidades esperables de un modelo de esta familia, no como una validacion empirica de su rendimiento. No se han publicado benchmarks ni detalles de entrenamiento en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2 (transformer decoder-only, según etiqueta `qwen2`) |
-| Parametros totales | 7.615.616.512 (7,6 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repo contiene safetensors; no se publican GGUF ni cuantizaciones oficiales) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 15,2 GB) |
+| Arquitectura | Transformer decoder-only, familia Qwen2 |
+| Parametros totales | 7.615.616.512 (aprox. 7,6 B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible en la model card; al ser safetensors, admite cuantizacion posterior a GGUF/AWQ/GPTQ mediante herramientas externas |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (repo de 30,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen2, un transformer decoder-only con atención causal estándar, según la etiqueta `qwen2` del repositorio. Al ser un finetune de OmniCore-7B-Base, hereda la arquitectura y los pesos preentrenados de dicho modelo base, aunque no se publica información sobre la configuración exacta (número de capas, dimensiones ocultas, número de cabezas de atención, uso de GQA o RoPE).
+El modelo es un ajuste fino del checkpoint OmniCore-7B-Base, que a su vez pertenece a la familia Qwen2. La arquitectura es un transformer decoder-only con atencion causal estandar, sin componentes MoE ni mecanismos hibridos SSM, segun la informacion disponible. El tag `qwen2` en Hugging Face confirma la familia arquitectonica, pero la model card no especifica numero de capas, dimension oculta, cabezas de atencion ni longitud de contexto nativa.
 
-El ajuste fino se realizó con Unsloth y la librería TRL de Hugging Face, lo que sugiere un entrenamiento supervisado (SFT) con posible uso de LoRA o QLoRA, aunque esto no se confirma en la model card. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+El entrenamiento se realizo con Unsloth y TRL, segun declara el autor. Unsloth es una libreria de optimizacion que acelera el ajuste fino de modelos abiertos mediante kernels personalizados y tecnicas de ahorro de memoria; TRL es la libreria de Hugging Face para entrenamiento con refuerzo y ajuste supervisado. La model card no indica el numero de tokens de entrenamiento, la composicion del dataset, si hubo SFT, DPO o RLHF, ni el proceso de filtrado de datos. El sufijo "R1" sugiere una posible orientacion a razonamiento, pero no hay evidencia documentada en la informacion proporcionada que confirme un modo de pensamiento explicito ni el uso de etiquetas think.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, según la etiqueta `conversational`.
-- Compatible con `text-generation-inference` (TGI) y con la librería `transformers`.
-- Etiquetado como `endpoints_compatible`, lo que indica compatibilidad con los endpoints de Hugging Face.
-- No se documentan capacidades de razonamiento avanzado, código, matemáticas, visión, audio ni tool calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: solo inglés declarado; no se especifican otros idiomas.
-- No se documenta modo "thinking" ni capacidades especiales adicionales.
+- Generacion de texto conversacional en ingles, orientada a dialogos multi-turno.
+- Razonamiento basico y respuesta a preguntas, heredado de la familia Qwen2.
+- Generacion de codigo y tareas de matematicas simples, esperable en modelos de esta familia, aunque no verificado con benchmarks.
+- Soporte de tool calling / function calling: no documentado en la model card; no se puede confirmar.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: limitadas al ingles segun el campo `language` del repositorio.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-- Prototipado conversacional en inglés: el modelo puede usarse para experimentar con chatbots de dominio general en entornos de desarrollo, dado que es un finetune conversacional sobre Qwen2 y se integra con `transformers` y TGI.
-- Evaluación de ajustes finos propios: sirve como referencia para comparar con otros finetunes del mismo modelo base (OmniCore-7B-Base) en tareas de generación de texto.
-- Despliegue en endpoints de Hugging Face: al ser `endpoints_compatible`, puede desplegarse en Inference Endpoints para pruebas de latencia y calidad sin infraestructura propia.
-- Generación de texto asistida en pipelines de investigación: útil para tareas de completado de texto o generación de respuestas en inglés dentro de experimentos académicos, siempre con validación manual.
-- Base para nuevos ajustes finos: al estar bajo Apache 2.0 y en formato safetensors, puede reutilizarse como punto de partida para SFT con Unsloth o TRL en dominios específicos.
-- Pruebas de integración con TGI: permite validar pipelines de serving (TGI, `transformers`) antes de migrar a modelos más grandes o con mayor soporte documental.
+- Prototipado de asistentes conversacionales en ingles: el modelo puede gestionar dialogos multi-turno en entornos de desarrollo gracias a su tamano de 7,6 B, que permite desplegarlo en una unica GPU consumer con cuantizacion. Es adecuado para validar flujos de conversacion antes de invertir en modelos mayores.
+- Generacion de texto en aplicaciones de contenido: redaccion de borradores, resumenes y respuestas a preguntas frecuentes en ingles, con la ventaja de una licencia Apache 2.0 que no impone restricciones de uso comercial.
+- Base para ajuste fino adicional: al ser un modelo pequeno y con licencia permisiva, sirve como punto de partida para especializar en dominios concretos mediante LoRA o QLoRA con Unsloth, reutilizando el mismo pipeline con el que fue entrenado.
+- Experimentacion academica y docencia: util para ilustrar el proceso de finetune con TRL y Unsloth en cursos o talleres, dado su tamano manejable y su publicacion abierta.
+- Evaluacion comparativa de tecnicas de cuantizacion: al disponer de pesos safetensors, se puede convertir a GGUF y comparar calidad y latencia entre cuantizaciones en llama.cpp u Ollama.
+- Despliegue en entornos con recursos limitados: inferencia en una RTX 4090 o incluso en GPUs con 16 GB usando cuantizacion de 4 bits, para tareas de generacion de texto no criticas.
+- Chatbot interno de bajo coste: integracion en herramientas de soporte o documentacion interna en ingles, siempre con supervision humana dada la ausencia de benchmarks publicados.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 15,2 GB solo para pesos, más overhead de activaciones y KV cache (estimación típica de 16-20 GB según longitud de contexto).
-- VRAM estimada en cuantización de 8 bits: alrededor de 8 GB para pesos; en 4 bits, alrededor de 4-5 GB (estimaciones orientativas, no publicadas por el autor).
-- GPU recomendadas para FP16: A100 40 GB, H100, L40S o RTX 4090 (24 GB) para contexto moderado.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en FP16 con contexto limitado, y en GPUs de 8-12 GB si se cuantiza a 8 o 4 bits.
-- Opciones de despliegue: `transformers`, TGI (etiqueta `text-generation-inference`) y endpoints de Hugging Face. No se publican archivos GGUF, por lo que llama.cpp u Ollama requerirían conversión manual.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 15-16 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda 24 GB o mas.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 8-9 GB; en 4 bits: en torno a 4-5 GB.
+- GPU recomendadas: A100 40 GB, H100, L40S para despliegue en produccion; RTX 4090 (24 GB) para FP16 y experimentacion.
+- Cabe en GPU consumer: si, en RTX 4090 con FP16 y en GPUs de 16 GB o menos con cuantizacion de 4 u 8 bits (RTX 4080, RTX 3090, RTX 4060 Ti 16 GB).
+- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM, llama.cpp y Ollama tras conversion a GGUF.
+- Latencia y throughput estimados: no disponibles; dependeran de la GPU, la cuantizacion y la longitud de contexto efectiva.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| OmniCore-7B-R1 | 7,6 B | No disponible | Apache 2.0 | Hugging Face (0 descargas) | Finetune conversacional sobre Qwen2, sin benchmarks |
-| Qwen2-7B-Instruct | 7,6 B | 32.768 tokens (según documentación pública de Qwen2) | Apache 2.0 | Hugging Face, muy extendido | Modelo oficial con benchmarks y amplio soporte |
-| Mistral-7B-Instruct | 7,2 B | 32.768 tokens (según documentación pública) | Apache 2.0 | Hugging Face, muy extendido | Alternativa popular con ecosistema maduro |
-| Llama 3.1 8B Instruct | 8 B | 128.000 tokens (según documentación pública) | Llama 3.1 Community License | Hugging Face, muy extendido | Requiere aceptar licencia; buen rendimiento general |
+| OmniCore-7B-R1 | 7,6 B | no disponible | Apache 2.0 | Hugging Face | Finetune comunitario sin benchmarks |
+| Qwen2-7B-Instruct | 7,6 B | 32.768 tokens (segun documentacion de Qwen) | Apache 2.0 | Hugging Face, ModelScope | Modelo oficial de Alibaba con evaluaciones publicadas |
+| Mistral-7B-Instruct-v0.3 | 7,2 B | 32.768 tokens | Apache 2.0 | Hugging Face | Alternativa europea con buen rendimiento en ingles |
+| Llama-3.1-8B-Instruct | 8,0 B | 131.072 tokens | Llama 3.1 Community License | Hugging Face, Meta | Mayor contexto y ecosistema, licencia con restricciones |
 
-Nota: los datos de contexto y licencia de los modelos comparativos provienen de su documentación pública habitual; no se dispone de benchmarks de OmniCore-7B-R1 para comparar rendimiento.
+La comparativa se basa en caracteristicas publicas de cada modelo; para OmniCore-7B-R1 no hay datos de rendimiento que permitan una comparacion cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia pública de calidad, por lo que no debe asumirse un rendimiento comparable al Qwen2 original.
-- Model card mínima: no se documentan datos de entrenamiento, hiperparámetros, contexto ni proceso de alineación, lo que dificulta la reproducibilidad.
-- Riesgo de alucinación: al ser un finetune sin evaluación publicada, el riesgo de respuestas incorrectas o inventadas es alto y no está cuantificado.
-- Idioma: solo se declara inglés; el rendimiento en castellano u otros idiomas no está garantizado.
-- Sesgos: no se documenta ningún análisis de sesgos; al heredar el modelo base, puede reproducir sesgos presentes en sus datos de preentrenamiento.
-- Licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene verificar la licencia del modelo base OmniCore-7B-Base antes de producción.
-- Madurez: 0 descargas y 0 likes indican ausencia de validación por la comunidad; no se recomienda su uso en producción sin evaluación exhaustiva.
-- Contexto desconocido: no se puede planificar su uso en tareas de contexto largo sin verificar experimentalmente la ventana real.
+- Ausencia total de benchmarks publicados: no hay evidencia empirica de calidad, razonamiento ni seguridad.
+- Model card minima: no se documenta el dataset de entrenamiento, el proceso de alineamiento ni posibles sesgos introducidos en el finetune.
+- Riesgo de alucinacion: inherente a los modelos de 7 B sin alineamiento documentado; no se debe usar en produccion sin validacion.
+- Limitacion idiomatica: el modelo declara solo ingles; su rendimiento en castellano no esta verificado y probablemente sea deficiente.
+- Longitud de contexto desconocida: no se puede garantizar el manejo de conversaciones largas ni de documentos extensos.
+- Licencia Apache 2.0: permite uso comercial, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo y sobre posibles reclamaciones derivadas de los datos de entrenamiento no documentados.
+- Modelo de autor individual con 133 descargas y 0 likes: no hay comunidad ni soporte; el mantenimiento futuro no esta garantizado.
+- El sufijo "R1" no implica necesariamente capacidades de razonamiento verificadas; no se debe asumir un modo de pensamiento explicito.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/adityaxess/OmniCore-7B-R1
+- Modelo en Hugging Face: https://huggingface.co/adityaxess/OmniCore-7B-R1
 - Modelo base: https://huggingface.co/adityaxess/OmniCore-7B-Base
-- Unsloth (librería de entrenamiento): https://github.com/unslothai/unsloth
+- Unsloth (repositorio): https://github.com/unslothai/unsloth
 - TRL de Hugging Face: https://github.com/huggingface/trl
-- Documentación de Qwen2: https://huggingface.co/docs/transformers/model_doc/qwen2
+- Documentacion de Qwen2: https://huggingface.co/docs/transformers/model_doc/qwen2

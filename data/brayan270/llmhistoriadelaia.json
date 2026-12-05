@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "brayan270/LLMHISTORIADELAIA",
+  "slug": "brayan270-llmhistoriadelaia",
+  "author": "brayan270",
+  "url": "https://huggingface.co/brayan270/LLMHISTORIADELAIA",
+  "created_at": "2026-12-05T06:19:14.000Z",
+  "updated_at": "2026-12-05T06:41:22.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "es"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "gpt",
+    "transformer",
+    "from-scratch",
+    "sft",
+    "spanish",
+    "historia-de-la-ia",
+    "educational",
+    "text-generation",
+    "es",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 12518400,
+  "parameters_human": "12.5M",
+  "storage_bytes": 100271178,
+  "storage_human": "100 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

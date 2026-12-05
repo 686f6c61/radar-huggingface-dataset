@@ -2,99 +2,102 @@
 
 ## Resumen
 
-Aster-150M-v1.5 es un modelo de lenguaje causal decoder-only de 147.096.832 parámetros (aproximadamente 147M) desarrollado por OrisTeam, entrenado desde inicialización aleatoria como parte de la familia Aster. Se trata de un modelo base en inglés, pensado como fundamento para preentrenamiento continuado, adaptación de dominio y ajuste fino, no como un asistente conversacional listo para usar. La familia Aster y Koliber anteriores eran en polaco; esta versión traslada la receta aprendida al inglés, el idioma principal de los benchmarks de modelos pequeños.
+Aster-150M-v1.5 es un modelo de lenguaje causal decoder-only de 147 millones de parámetros, desarrollado por OrisTeam y entrenado desde inicialización aleatoria como parte de la familia Aster. Se trata de un modelo base (no ajustado por instrucciones) pensado como fundamento para preentrenamiento continuado, adaptación de dominio y fine-tuning, no como asistente conversacional. Su relevancia radica en que demuestra hasta dónde se puede llevar un modelo pequeño aplicando una receta de entrenamiento madurada en modelos anteriores en polaco, ahora trasladada al inglés, con un coste de cómputo de aproximadamente 105 dólares en 8 RTX 4090 durante 22,9 horas.
 
-La arquitectura es un Transformer denso de 20 capas con tamaño oculto 768, atención de consulta agrupada (GQA) con 12 cabezas de consulta y 2 cabezas KV, FFN SwiGLU con tamaño intermedio 1.792 y embeddings de entrada/salida atados. El entrenamiento consumió 50.000.297.984 tokens (unos 340 tokens por parámetro) en una única ejecución de 22,9 horas sobre 8 × RTX 4090, con un coste aproximado de 105 dólares de cómputo.
+La arquitectura es un Transformer denso de 20 capas con tamaño oculto 768, atención de consulta agrupada (GQA) con 12 cabezas de consulta y 2 de clave-valor, FFN SwiGLU con tamaño intermedio 1.792, normalización RMSNorm y codificación posicional RoPE con theta 100.000. El vocabulario es de 32.768 tokens con un BPE byte-level propio. El contexto de entrenamiento es de 2.048 tokens, aunque la configuración admite 4.096 posiciones.
 
-El modelo resulta relevante por su enfoque de eficiencia extrema: demuestra qué rendimiento se puede alcanzar con un presupuesto de cómputo muy reducido y una receta de entrenamiento cuidadosamente fijada de antemano, sin reinicios. Su contexto de trabajo es de 2.048 tokens (aunque la configuración permite 4.096 posiciones, no validadas). Se publica bajo licencia CC BY-SA 4.0 y solo soporta inglés.
+El modelo se entrenó con 50.000 millones de tokens en inglés procedentes de FineWeb-Edu, DCLM-baseline, Cosmopedia v2, FineMath, Wikipedia e InfiWebMath, usando el optimizador Muon para las matrices bidimensionales y AdamW para los embeddings y pesos de normalización. La licencia es CC BY-SA 4.0, lo que impone obligaciones de compartir-al-igual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso, 20 capas, hidden size 768, GQA (12 cabezas query / 2 KV, dim 64), SwiGLU (intermedio 1.792), RoPE θ=100.000, QK-Norm, puerta sigmoide en atención, Pre-RMSNorm en FP32 |
-| Parametros totales | 147.096.832 (embeddings atados; límite duro < 150M) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
+| Arquitectura | Transformer decoder-only denso, 20 capas, hidden size 768, GQA (12 Q / 2 KV), SwiGLU, RoPE, RMSNorm |
+| Parametros totales | 147.096.832 |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | 2.048 tokens entrenados; 4.096 posiciones configuradas (no validadas) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) |
-| Licencia | cc-by-sa-4.0 |
-| Formato de pesos | safetensors (librería transformers, custom_code) |
+| Idiomas soportados | inglés |
+| Licencia | CC BY-SA 4.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Transformer denso decoder-only con 20 bloques de 768 dimensiones. Los embeddings de entrada y salida están atados (32.768 × 768, 25,2M parámetros), y los 20 bloques suman 121,9M. Bajo el límite de 150M, atar los embeddings permitió invertir el presupuesto en profundidad (20 × 768 en lugar de 16 × 768). La atención usa GQA con 12 cabezas de consulta y 2 de KV, con dimensión de cabeza 64, más una puerta sigmoide elementwise sobre la salida de atención (`out = W_o · (a ⊙ σ(W_g · h))`), QK-Norm mediante RMSNorm sobre la dimensión de cabeza, y RoPE con θ = 100.000.
+El modelo es un Transformer decoder-only denso con 20 capas y dimensión oculta 768. La atención usa GQA con 12 cabezas de consulta y 2 de clave-valor, dimensión de cabeza 64, con una puerta sigmoide sobre la salida de atención (768 → 768) aplicada antes de la proyección de salida, y QK-Norm mediante RMSNorm sobre la dimensión de cabeza. El FFN es SwiGLU con tamaño intermedio 1.792. La normalización es pre-RMSNorm calculada en FP32, con RMSNorm final. No hay sesgos lineales. Los embeddings de entrada y salida están atados (32.768 × 768 = 25,2M parámetros), lo que deja 121,9M para los 20 bloques; bajo el límite de 150M se priorizó la profundidad (20 × 768) frente a embeddings desatados.
 
-El entrenamiento usó predicción del siguiente token con documentos empaquetados en ventanas de 2.048 tokens separadas por `<|endoftext|>`. Se procesaron 50.000.297.984 tokens en 47.684 actualizaciones, con batch global de 1.048.576 tokens. El optimizador fue Muon para las matrices 2-D de los bloques (momentum Nesterov 0,95, 5 pasos Newton–Schulz, lr 0,02) y AdamW para el embedding atado (lr 3e-3, wd 0,1) y los pesos de normalización (lr 3e-3, wd 0, β = (0,9, 0,95)). El schedule fue warmup–stable–decay por tokens: 0,5B de warmup, constante hasta 40B, y decaimiento 1−√ hasta cero en los últimos 10B (20%). Se usó clipping de norma global 1,0, pesos maestros y estado del optimizador en FP32, autocast BF16, DDP de PyTorch, SDPA con backend FlashAttention y `torch.compile`. El hardware fueron 8 × RTX 4090 (PCIe, sin NVLink), con un throughput de ~615k tokens/s, MFU ≈ 0,59 y 14,4 GB de pico de memoria por GPU.
+El entrenamiento usó predicción del siguiente token con documentos empaquetados en ventanas de 2.048 tokens separadas por el token de fin de texto. Se procesaron 50.000.297.984 tokens en 47.684 actualizaciones, con batch global de 1.048.576 tokens por actualización (8 GPUs × micro-batch 8 × 2.048 × 8 pasos de acumulación). El optimizador fue Muon para todas las matrices bidimensionales de los bloques (momento Nesterov 0,95, 5 pasos Newton-Schulz, lr 0,02) y AdamW para el embedding atado (lr 3e-3, wd 0,1) y los pesos de normalización (lr 3e-3, wd 0, β = (0,9; 0,95)). El schedule fue warmup-stable-decay por tokens: 0,5B de warmup, constante hasta 40B, y decaimiento 1−√ hasta cero en los últimos 10B (20%). Se usó clipping de norma global 1,0, pesos maestros y estado del optimizador en FP32, autocast BF16, DDP de PyTorch, SDPA con backend FlashAttention y torch.compile. El throughput fue de aproximadamente 615k tokens/s (mediana), MFU ≈ 0,59 y 14,4 GB de memoria pico por GPU.
 
-Los datos son exclusivamente en inglés, de fuentes públicas fijadas a revisiones exactas, sin datos sintéticos, sin datos de instrucción o chat y sin splits de benchmark: FineWeb-Edu dedup (28,3B tokens entrenados), DCLM-baseline (8,6B), Cosmopedia v2 (4,7B), FineMath 3+ (4,0B), Wikipedia EN (3,4B) e InfiWebMath 4+ (1,0B), sobre 60,32B únicos disponibles.
+Los datos son exclusivamente en inglés, de fuentes públicas fijadas a revisiones concretas: FineWeb-Edu deduplicado (28,3B tokens entrenados de 30,93B únicos), DCLM-baseline (8,6B de 10,37B), Cosmopedia v2 (4,7B de 6,22B), FineMath 3+ (4,0B de 6,24B), Wikipedia EN (3,4B de 5,15B) e InfiWebMath 4+ (1,0B de 1,41B), sumando 50,0B entrenados sobre 60,32B únicos. No se generó datos sintéticos, no se usaron datos de instrucción o chat y no se añadieron particiones de benchmark al entrenamiento.
 
 ## Capacidades
 
-- Generación de texto causal en inglés: el modelo produce inglés fluido como modelo base de continuación de texto.
-- Razonamiento y conocimiento general: entrenado con mezcla de web educativa, matemáticas y Wikipedia, cubre conocimiento enciclopédico y matemático básico.
-- Matemáticas: incluye 5,0B tokens de FineMath e InfiWebMath, lo que le da exposición específica a contenido matemático.
-- Punto de partida para ajuste fino: diseñado explícitamente como base para preentrenamiento continuado, adaptación de dominio y fine-tuning.
-- No soporta tool calling ni function calling de forma nativa (modelo base sin ajuste de instrucciones).
-- No soporta agentes ni razonamiento multi-paso de forma fiable (sin instruction tuning).
-- Capacidades multilingües: solo inglés; no se ha entrenado en otros idiomas.
-- Sin modo thinking, visión ni audio: es un modelo de texto puro.
+- Generación de texto en inglés con fluidez gramatical, como modelo base de continuación de texto.
+- Razonamiento básico y matemáticas elementales, favorecido por la inclusión de FineMath e InfiWebMath en el corpus.
+- Generación de código y texto técnico, derivado de la presencia de DCLM-baseline y FineWeb-Edu.
+- Conocimiento factual limitado, procedente de Wikipedia EN y corpus web filtrados.
+- No soporta tool calling ni function calling de forma nativa (modelo base sin ajuste por instrucciones).
+- No soporta agentes ni razonamiento multi-paso orquestado (requiere fine-tuning).
+- Capacidades multilingües: solo inglés; no se entrenó con otros idiomas.
+- No dispone de modo thinking, visión ni audio.
+- Punto de partida para preentrenamiento continuado y adaptación de dominio.
 
 ## Casos de uso
 
-- Preentrenamiento continuado en dominio: partir de los pesos de Aster-150M-v1.5 y continuar el entrenamiento con datos propios (por ejemplo, documentación técnica o corpus jurídico en inglés) para adaptar el modelo a un dominio concreto con un coste de cómputo reducido.
-- Ajuste fino supervisado para tareas concretas: usar el modelo como base para SFT en tareas de clasificación, extracción o generación estructurada, aprovechando que sus 147M parámetros permiten iterar rápido en una sola GPU consumer.
-- Generación de texto asistida en entornos con recursos limitados: desplegar el modelo para completar texto o redactar borradores en inglés en dispositivos con poca VRAM, dado su tamaño reducido.
-- Investigación en eficiencia de modelos pequeños: reproducir o extender la receta (Muon, GQA, atención con puerta) como banco de pruebas para experimentos de arquitectura y optimización a bajo coste.
-- Filtrado y puntuación de datos: usar la perplejidad del modelo como señal para clasificar o filtrar corpus en inglés, ya que está entrenado sobre mezclas web, matemáticas y Wikipedia.
-- Educación y demostraciones: servir como modelo didáctico para explicar el ciclo completo de preentrenamiento desde cero (tokenizador propio, mezcla de datos, schedule) en cursos o talleres.
-- Base para destilación: emplearlo como estudiante o profesor en experimentos de destilación de conocimiento con modelos mayores, gracias a su bajo coste de inferencia y entrenamiento.
+- Preentrenamiento continuado en dominio específico: al ser un modelo base de 147M, se puede continuar el preentrenamiento con corpus propios (legal, médico, técnico) partiendo de pesos ya entrenados con 50B tokens, reduciendo el coste frente a entrenar desde cero.
+- Fine-tuning para clasificación y etiquetado de texto: con 147M parámetros cabe en GPUs de consumo y permite ajustar tareas como análisis de sentimiento, detección de tópicos o extracción de entidades sobre texto en inglés.
+- Generación de texto asistida en entornos con recursos limitados: el modelo puede ejecutarse en una sola GPU consumer o en CPU con cuantización, adecuado para prototipos de autocompletado o generación de borradores.
+- Investigación en dinámica de entrenamiento de modelos pequeños: la model card documenta con detalle el schedule, el optimizador Muon, la mezcla de datos y el coste, lo que lo convierte en una referencia reproducible para estudiar recetas de entrenamiento a escala reducida.
+- Base para experimentos de destilación: puede servir como alumno o profesor auxiliar en pipelines de destilación de conocimiento desde modelos mayores hacia modelos pequeños.
+- Evaluación comparativa de recetas: al estar entrenado en una sola ejecución sin reinicios y con datos públicos fijados por revisión, es útil como línea base controlada en estudios de ablación de arquitectura, tokenizer o mezcla de datos.
+- Generación de texto en aplicaciones educativas o de divulgación en inglés, siempre con revisión humana dado el riesgo de alucinación.
 
 ## Benchmarks y rendimiento
 
-La model card indica que el modelo figura en el Open SLM Intelligence Index con una puntuación de 21,51, en la posición 22 de 253 modelos de menos de 150M parámetros. No se han publicado en la información disponible resultados detallados por benchmark (MMLU, HumanEval, GSM8K u otros) ni comparaciones numéricas con modelos similares.
+La model card menciona una puntuación de "Open SLM Intelligence Index: 21,51 (#22 de 253 modelos <150M?)", pero no se proporcionan resultados detallados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
-| Benchmark | Resultado |
-|---|---|
-| Open SLM Intelligence Index | 21,51 (#22 de 253 modelos <150M) |
-| MMLU | no disponible |
-| HumanEval | no disponible |
-| GSM8K | no disponible |
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| Open SLM Intelligence Index | 21,51 | Posición #22 de 253 modelos <150M (según el autor) |
+| MMLU | no disponible | no publicado en la información disponible |
+| HumanEval | no disponible | no publicado en la información disponible |
+| GSM8K | no disponible | no publicado en la información disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en BF16, los 147M parámetros ocupan aproximadamente 0,3 GB de pesos; con overhead de activaciones y contexto, cabe holgadamente en GPUs de 4-8 GB. En cuantizaciones de 8 bits o 4 bits (si se generan) el consumo sería aún menor, aunque el autor no publica cuantizaciones.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; también funciona en CPU para inferencia de baja concurrencia.
-- Cabe en GPU consumer: sí, en prácticamente todas las GPU con al menos 4 GB de VRAM.
-- Opciones de despliegue: transformers (librería nativa, con `custom_code`), y previsiblemente llama.cpp/Ollama si se convierten los pesos a GGUF (no publicado por el autor); vLLM y TGI no están confirmados en la información disponible.
-- Latencia y throughput: no se publican cifras de inferencia. Como referencia de entrenamiento, el autor reporta ~615k tokens/s con 8 × RTX 4090 en entrenamiento, dato no trasladable a inferencia.
+- VRAM estimada para inferencia en BF16: aproximadamente 0,3 GB para los pesos (147M × 2 bytes), más overhead de activaciones y caché KV; en la práctica cabe en cualquier GPU con 2 GB o más.
+- VRAM estimada en FP32: aproximadamente 0,6 GB para los pesos.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; también cabe en iGPU y CPU.
+- Cabe en GPU consumer: sí, en todas las GPU con al menos 2 GB de VRAM; también en Raspberry Pi y dispositivos embebidos con cuantización.
+- Opciones de despliegue: transformers (biblioteca nativa), llama.cpp si se convierte a GGUF, Ollama, vLLM y TGI (aunque para 147M el overhead de estos servidores puede ser desproporcionado).
+- Latencia y throughput: no se han publicado mediciones de inferencia; el throughput de entrenamiento fue de ~615k tokens/s en 8 RTX 4090, no extrapolable directamente a inferencia.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Idiomas | Notas |
 |---|---|---|---|---|---|
-| Aster-150M-v1.5 | 147M | 2.048 (4.096 config.) | CC BY-SA 4.0 | inglés | Modelo base, entrenado desde cero con 50B tokens, coste ~105 USD |
-| SmolLM-135M | 135M | 2.048 | Apache 2.0 | inglés | Modelo base de HuggingFaceTB, comparable en tamaño y propósito |
-| Qwen2.5-0.5B | 494M | 32.768 | Apache 2.0 | multilingüe | Mayor tamaño y contexto, pero no es de la misma escala |
-| Pythia-160M | 160M | 2.048 | Apache 2.0 | inglés | Modelo base de EleutherAI, referencia clásica en modelos pequeños |
+| Aster-150M-v1.5 | 147M | 2.048 (4.096 config.) | CC BY-SA 4.0 | inglés | Modelo base, entrenado con 50B tokens, optimizador Muon |
+| SmolLM-135M | 135M | 2.048 | Apache 2.0 | inglés | Modelo base de HuggingFace, comparable en tamaño y propósito |
+| Pythia-160M | 160M | 2.048 | Apache 2.0 | inglés | Modelo base de EleutherAI, referencia en investigación de escalado |
+| MobileLLM-125M | 125M | 2.048 | CC BY-NC 4.0 | inglés | Optimizado para dispositivos móviles, licencia no comercial |
 
-La comparación numérica de rendimiento entre estos modelos no está disponible en la información proporcionada; solo se conoce la posición de Aster-150M-v1.5 en el Open SLM Intelligence Index (21,51, puesto 22 de 253).
+La comparación detallada de rendimiento en benchmarks no está disponible en la información proporcionada. Aster-150M-v1.5 se distingue por el uso del optimizador Muon y por una documentación de entrenamiento muy detallada, pero su licencia CC BY-SA 4.0 es más restrictiva que las licencias Apache 2.0 de SmolLM y Pythia.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin ajuste de instrucciones ni alineación de seguridad: no debe usarse como asistente conversacional sin fine-tuning y salvaguardas.
-- Alucinación: el autor advierte explícitamente que inventa hechos, números y nombres, y que puede desviarse o repetirse en la generación.
-- Contexto limitado: el contexto de trabajo real es de 2.048 tokens; las 4.096 posiciones configuradas no están validadas y no deben asumirse como soporte de contexto largo.
-- Solo inglés: no se ha entrenado en castellano ni en otros idiomas, por lo que su uso en español no es fiable.
-- Licencia CC BY-SA 4.0: permite uso comercial, pero obliga a atribución y a compartir las obras derivadas bajo la misma licencia, lo que puede ser restrictivo para productos propietarios.
-- Sin datos de benchmarks detallados ni de cuantizaciones publicadas: la evaluación disponible se limita a una puntuación agregada del índice.
-- Sin soporte nativo de tool calling ni de agentes: cualquier uso en pipelines de herramientas requiere ajuste fino específico.
-- Sesgos: al entrenarse con corpus web (FineWeb-Edu, DCLM) y Wikipedia, puede heredar sesgos de esas fuentes; el autor no documenta evaluaciones de sesgo.
+- Es un modelo base sin ajuste por instrucciones ni alineación de seguridad; no debe usarse como asistente conversacional sin fine-tuning previo.
+- Riesgo alto de alucinación: inventa hechos, números y nombres, y puede derivar o repetirse durante la generación.
+- Contexto efectivo limitado a 2.048 tokens (prompt + salida); las 4.096 posiciones configuradas no están validadas como capacidad de contexto largo.
+- Solo entrenado en inglés; no se garantiza un comportamiento correcto en otros idiomas.
+- Sesgos conocidos: al entrenarse con corpus web (FineWeb-Edu, DCLM, Wikipedia), puede reproducir sesgos presentes en esos datos; no se documentan evaluaciones de sesgo.
+- Licencia CC BY-SA 4.0: impone obligaciones de atribución y compartir-al-igual; el uso comercial es posible pero requiere liberar las obras derivadas bajo la misma licencia, lo que puede ser incompatible con productos propietarios.
+- No se han publicado evaluaciones de seguridad, toxicidad ni robustez adversarial.
+- El nombre interno de entrenamiento fue Aster-150M-v2; los manifiestos de evaluación llevan ese nombre, lo que puede causar confusión al buscar artefactos.
+- El repositorio incluye código personalizado (custom_code), lo que exige confiar en el código del autor para cargar el modelo con transformers.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OrisTeam/Aster-150M-v1.5
-- Dataset FineWeb-Edu (smollm-corpus): https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus
+- Dataset FineWeb-Edu / Cosmopedia v2: https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus
 - Dataset DCLM-baseline: https://huggingface.co/datasets/mlfoundations/dclm-baseline-1.0-parquet
-- Dataset FineMath: https://huggingface.co/datasets/HuggingFaceTB/finemath
-- Dataset Wikipedia (EN): https://huggingface.co/datasets/wikimedia/wikipedia
+- Dataset FineMath / InfiWebMath: https://huggingface.co/datasets/HuggingFaceTB/finemath
+- Dataset Wikipedia EN: https://huggingface.co/datasets/wikimedia/wikipedia

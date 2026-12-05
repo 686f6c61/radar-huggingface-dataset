@@ -2,88 +2,88 @@
 
 ## Resumen
 
-Hy4-MLX-4.6bit es una cuantización del modelo Hy4 de Tencent, publicada por Nace.AI. Se trata de una versión comprimida del modelo original que reduce el peso de los pesos de texto hasta un promedio de 4,6 bits por peso, manteniendo los 78 decodificadores y los 256 expertos enrutados de cada capa MoE. El resultado es un conjunto de pesos de 447,3 GB (456,3 GB de descarga completa incluyendo pesos no de texto), lo que facilita el despliegue en hardware más modesto que el modelo original.
+Hy4-MLX-4.6bit es una cuantizacion del modelo Hy4 de Tencent, publicada por Nace.AI. Se trata de una version comprimida del modelo original que reduce el peso de los pesos de texto a una media de 4,6 bits por parametro, manteniendo todos los expertos enrutados de la arquitectura MoE. El resultado es una descarga completa de 456,3 GB que incluye los pesos de vision y los parametros de precision superior que no se cuantizan.
 
-El modelo base Hy4 es un transformer con arquitectura Mixture-of-Experts (MoE) y capacidades de visión y lenguaje (etiqueta hy_v4_vl). Con 774.434.002.142 parámetros totales, es un modelo de escala muy grande orientado a generación de texto, conversación y tareas multimodales. Esta cuantización está pensada para inferencia en Apple Silicon mediante la librería MLX, aunque la model card incluye también un runner para Linux con CUDA 13 probado en una NVIDIA A40.
+El modelo base Hy4 es un transformer MoE multimodal (etiqueta hy_v4_vl) de aproximadamente 774.400 millones de parametros totales, con 78 capas de decodificador y 256 expertos enrutados por capa. Esta version cuantizada esta pensada para ejecutarse en MLX, aunque la model card incluye un runner para Linux con CUDA 13, probado en una NVIDIA A40.
 
-La relevancia de esta ficha radica en que permite evaluar una alternativa cuantizada de un modelo frontera de Tencent con licencia propia, útil para equipos que necesitan desplegar un MoE de gran tamaño en infraestructura limitada. No obstante, el repositorio tiene cero descargas y cero likes en el momento de la consulta, y la información publicada sobre arquitectura, entrenamiento y benchmarks es muy escasa.
+La relevancia de esta ficha radica en que permite evaluar una alternativa de despliegue de un modelo de gran escala en hardware de una sola GPU profesional, a costa de una perdida de fidelidad respecto al BF16 nativo. La cuantizacion emplea una asignacion de precision por clase de peso: expertos en 4 bits, matrices troncales elegibles en 8 bits y routers, expansion KV y parametros sensibles en mayor precision.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con Mixture-of-Experts (MoE), 78 capas decodificadoras, 256 expertos enrutados por capa MoE; etiqueta hy_v4_vl (visión-lenguaje) |
-| Parámetros totales | 774.434.002.142 |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer MoE multimodal (hy_v4_vl), 78 capas de decodificador, 256 expertos enrutados por capa |
+| Parametros totales | 774.434.002.142 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Cuantización de pesos con precisión mixta: expertos enrutados a 4 bits, matrices troncales elegibles a 8 bits, routers, expansión KV y parámetros sensibles en mayor precisión; promedio de 4,6 bits por peso en el modelo de texto |
+| Tipos de cuantizacion | 4,6 bits medios por peso en el modelo de texto; expertos en 4 bits, matrices troncales en 8 bits, routers/KV/parametros sensibles en mayor precision |
 | Idiomas soportados | no disponible |
-| Licencia | tencent-hy-license (Tencent Hy License, Version 1.0), con términos comerciales de la Sección 10 para grandes operadores de Model-as-a-Service |
-| Formato de pesos | safetensors (librería MLX); incluye runner para Linux CUDA 13 |
+| Licencia | tencent-hy-license (Tencent Hy License, Version 1.0) |
+| Formato de pesos | safetensors (libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Hy4 emplea una arquitectura transformer con capas de Mixture-of-Experts: 78 capas decodificadoras y 256 expertos enrutados en cada capa MoE. La cuantización de Nace.AI conserva todos los expertos enrutados y asigna precisión por clase de peso: los expertos enrutados se almacenan a 4 bits, las matrices troncales elegibles a 8 bits, y los routers, la expansión KV y los parámetros sensibles mantienen mayor precisión. El modelo de texto promedia 4,6 bits por peso y el conjunto completo de pesos de texto ocupa 447,3 GB.
+El modelo base es un transformer de mezcla de expertos (MoE) con 78 capas de decodificador y 256 expertos enrutados en cada capa MoE. La cuantizacion conserva la totalidad de los expertos enrutados, sin podarlos, y asigna la precision segun la clase de peso: los pesos de los expertos enrutados se almacenan en 4 bits, las matrices troncales elegibles en 8 bits, y los routers, la expansion KV y los parametros sensibles mantienen una precision superior. El modelo de texto promedia 4,6 bits por peso. La descarga completa incluye ademas los pesos de vision retenidos, con un proyector BF16 compartido.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras fases de alineación. Tampoco se detallan innovaciones técnicas del modelo base como decodificación especulativa o atención lineal. La model card se centra exclusivamente en el proceso de cuantización y en las instrucciones de ejecución.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo original empleo RLHF o DPO. La model card de esta cuantizacion no detalla innovaciones de decodificacion ni tecnicas de atencion especificas del modelo base. La evaluacion de la cuantizacion se realizo comparando la divergencia KL frente al BF16 nativo sobre 11 contextos y 5.621 posiciones, con la advertencia de que MLX y GGUF usan backends distintos y la divergencia medida puede incluir efectos del backend.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, según la etiqueta de pipeline text-generation y conversational.
-- Capacidades de visión y lenguaje, derivadas de la etiqueta hy_v4_vl del modelo base.
-- Razonamiento y matemáticas: no confirmado explícitamente en la información disponible.
-- Generación de código: no confirmado explícitamente en la información disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (idiomas no especificados).
-- Modo de pensamiento (thinking mode), audio u otras capacidades especiales: no disponible.
+- Generacion de texto y conversacion multi-turno (pipeline text-generation, tag conversational).
+- Capacidades multimodales de vision heredadas del modelo base (etiqueta hy_v4_vl), con pesos de vision incluidos en la descarga.
+- Razonamiento y generacion de codigo: no confirmado explicitamente en la informacion disponible; se infiere del tipo de modelo base, pero no hay datos verificables.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; los idiomas soportados no se detallan.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue de un MoE de gran escala en Apple Silicon: gracias al formato MLX y a la cuantización a 4,6 bits, el modelo puede ejecutarse en equipos con memoria unificada amplia, reduciendo la barrera de entrada frente al modelo original de 774.000 millones de parámetros.
-- Inferencia en servidores con GPU NVIDIA: la model card incluye un runner para Linux con CUDA 13 probado en una A40, lo que permite desplegar el modelo en infraestructura CUDA existente sin depender del ecosistema Apple.
-- Investigación sobre cuantización de precisión mixta: el esquema de Nace Weight Space Quantization, con expertos a 4 bits y tronco a 8 bits, sirve como caso de estudio para evaluar el impacto de distintas precisiones por clase de peso en modelos MoE.
-- Prototipado de asistentes conversacionales: al ser un modelo de generación de texto y conversacional, puede usarse para construir chatbots y asistentes en entornos de desarrollo y pruebas.
-- Experimentación multimodal texto-visión: la etiqueta hy_v4_vl sugiere capacidades de visión-lenguaje, útiles para tareas que combinen imagen y texto, aunque la documentación no detalla el alcance exacto.
-- Evaluación comparativa de modelos frontera cuantizados: útil para equipos que quieran medir el compromiso entre tamaño, precisión y calidad frente al Hy4 original u otros MoE de escala similar.
+- Despliegue de un modelo multimodal de gran escala en una unica GPU profesional: la cuantizacion a 4,6 bits permite cargar el modelo en una NVIDIA A40 con CUDA 13, segun el procedimiento documentado, reduciendo el requisito de memoria frente al BF16 nativo.
+- Experimentacion e investigacion en MLX: al estar empaquetado para la libreria mlx, es adecuado para probar el modelo en el ecosistema de Apple y comparar el comportamiento del backend frente a GGUF.
+- Evaluacion de fidelidad de cuantizaciones: la model card publica una comparativa de divergencia KL frente a BF16 sobre 11 contextos, util para decidir entre distintas cuantizaciones publicas del mismo modelo.
+- Generacion de texto asistida por vision: los pesos de vision retenidos y el proyector BF16 permiten tareas que combinan imagen y texto, aunque no se detallan las capacidades exactas.
+- Servicio de conversacion con contexto largo: el modelo base es de gran escala y la version cuantizada conserva todos los expertos, lo que lo hace apto para dialogos multi-turno, si bien la longitud de contexto no esta documentada.
+- Prototipado en pipelines de investigacion: el runner incluido (run.py) con parametros de prompt, max-tokens y dispositivo facilita la integracion en scripts de evaluacion reproducibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente incluye una comparativa de divergencia KL frente al BF16 nativo sobre 11 contextos y 5.621 posiciones, sin cifras numericas en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el conjunto de pesos de texto ocupa 447,3 GB y la descarga completa 456,3 GB, por lo que se requiere memoria unificada o VRAM del orden de cientos de GB.
-- GPU recomendadas: NVIDIA A40 probada según la model card; no se especifican otras GPU recomendadas.
-- ¿Cabe en GPU de consumo? No se dispone de datos que lo confirmen; el tamaño de los pesos (más de 400 GB) excede la VRAM de cualquier GPU de consumo actual.
-- Opciones de despliegue: librería MLX y runner incluido para Linux con CUDA 13; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: la descarga completa pesa 456,3 GB, por lo que se requiere al menos esa cantidad de memoria para cargar todos los pesos; no se detalla el consumo en ejecucion.
+- GPU recomendadas: NVIDIA A40 con CUDA 13 es la configuracion probada y documentada. No se confirman otras GPU.
+- Cabe en consumer GPU: no, dado el tamano de 456,3 GB; no cabe en GPU de consumo como RTX 4090.
+- Opciones de despliegue: runner incluido (run.py) para Linux con CUDA 13; empaquetado para MLX. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hy4-MLX-4.6bit (esta ficha) | 774.434.002.142 | no disponible | 4,6 bits por peso (mixta) | tencent-hy-license | Hugging Face, 0 descargas |
-| tencent/Hy4 (modelo base) | no disponible en la información | no disponible | pesos originales | tencent-hy-license | Hugging Face |
-| Otras alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Hy4-MLX-4.6bit (nace-ai) | 774.434.002.142 | no disponible | 4,6 bits medios (MLX) | tencent-hy-license | Hugging Face, 161 descargas |
+| Hy4 (tencent/Hy4) | no disponible en la informacion | no disponible | BF16 nativo | tencent-hy-license | Hugging Face (modelo base) |
+| Otras cuantizaciones publicas de Hy4 | no disponible | no disponible | etiquetas de bits variables (MLX y GGUF) | tencent-hy-license | mencionadas en la comparativa de la model card |
 
-No se dispone de información suficiente para comparar con otros modelos MoE de escala similar (por ejemplo, alternativas de otros proveedores) en parámetros, contexto, rendimiento o licencia.
+No se dispone de datos de rendimiento comparativo entre estas variantes mas alla de la grafica de divergencia KL frente a tamano de descarga.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; la model card no documenta sesgos del modelo base ni de la cuantización.
-- Riesgo de alucinación: no documentado; al ser un modelo de generación de texto de gran escala, el riesgo existe pero no se cuantifica en la información disponible.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están especificados, lo que impide garantizar su comportamiento en lenguas distintas del inglés o en ventanas de contexto largas.
-- Restricciones de licencia: la Tencent Hy License, Version 1.0, incluye términos comerciales específicos en su Sección 10 para grandes operadores de Model-as-a-Service; es imprescindible revisar LICENSE, NOTICE y MODIFICATIONS.md antes de un uso comercial.
-- Caveat de producción: el repositorio no tiene descargas ni likes, y la documentación sobre arquitectura, entrenamiento y evaluación es mínima; se recomienda validar el modelo en el caso de uso concreto antes de desplegarlo.
-- Requisitos de hardware: el tamaño de los pesos (más de 400 GB) limita su despliegue a infraestructura con memoria muy amplia; el runner probado es específico para Linux con CUDA 13.
-- La cuantización a 4,6 bits puede degradar la calidad respecto al modelo original; no se publican métricas que cuantifiquen esa pérdida.
+- La cuantizacion introduce perdida de fidelidad respecto al BF16 nativo; la model card advierte de que la divergencia medida puede incluir efectos del backend (MLX frente a GGUF).
+- No se detallan sesgos conocidos del modelo base ni de esta cuantizacion.
+- Riesgo de alucinacion: no documentado en la informacion disponible.
+- Longitud de contexto e idiomas soportados no estan documentados, lo que limita la planificacion de despliegues en produccion.
+- La licencia Tencent Hy License, Version 1.0, incluye terminos comerciales especificos en su Seccion 10 para grandes operadores de Model-as-a-Service; es necesario revisar LICENSE, NOTICE y MODIFICATIONS.md antes de un uso comercial.
+- El procedimiento de ejecucion documentado exige Linux con CUDA 13 y ha sido probado solo en una NVIDIA A40; no se garantiza su funcionamiento en otras configuraciones.
+- El repositorio ocupa 456,3 GB, lo que implica requisitos de almacenamiento y tiempos de descarga considerables.
+- Cada prompt requiere un directorio de salida nuevo, segun las instrucciones del runner.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nace-ai/Hy4-MLX-4.6bit
+- Modelo en Hugging Face: https://huggingface.co/nace-ai/Hy4-MLX-4.6bit
 - Modelo base: https://huggingface.co/tencent/Hy4
-- Nace.AI: https://www.nace.ai/
-- Licencia (LICENSE en el repositorio): https://huggingface.co/nace-ai/Hy4-MLX-4.6bit/blob/main/LICENSE
+- Sitio de Nace.AI: https://www.nace.ai/
+- Licencia (LICENSE): https://huggingface.co/nace-ai/Hy4-MLX-4.6bit/blob/main/LICENSE
 - NOTICE: https://huggingface.co/nace-ai/Hy4-MLX-4.6bit/blob/main/NOTICE
 - Modificaciones: https://huggingface.co/nace-ai/Hy4-MLX-4.6bit/blob/main/MODIFICATIONS.md

@@ -5,7 +5,7 @@
   "author": "kapsikkum",
   "url": "https://huggingface.co/kapsikkum/conrod-spotter-2b",
   "created_at": "2026-11-29T00:42:08.000Z",
-  "updated_at": "2026-12-03T14:55:44.000Z",
+  "updated_at": "2026-12-04T14:59:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1,
+  "downloads_30d": 1395,
   "trending_score": 0,
   "parameters": 1720574976,
   "parameters_human": "1.72B",

@@ -2,47 +2,50 @@
 
 ## Resumen
 
-VR-360-Outpaint 1.0 es un LoRA de condicionamiento (IC-LoRA) desarrollado por TheBurgstall sobre el modelo base de generación de video `Lightricks/LTX-2.3-22B`. Su propósito es convertir clips de video planos (rectilíneos) en vídeos 360° equirectangulares completos, aptos para reproducción inmersiva en VR. La técnica central consiste en aplicar una proyección gnomónica inversa al footage de entrada y componerlo sobre un lienzo equirectangular negro, de modo que el modelo recibe una pista geométrica explícita sobre la posición y el campo de visión de los píxeles conocidos en la esfera. A partir de ahí, el modelo rellena el resto del fotograma equirectangular de forma coherente.
+VR-360-Outpaint 1.0 es un adaptador LoRA de tipo IC-LoRA (image-conditioning LoRA para video-to-video) que convierte un vídeo plano en un vídeo equirectangular de 360 grados mediante outpainting. Lo desarrolla TheBurgstall (Burgstall Labs Oy) y se construye sobre el modelo base `Lightricks/LTX-2.3-22B` de Lightricks, un modelo de difusión de vídeo de 22.000 millones de parámetros. El adaptador no es un modelo completo: son tres checkpoints de aproximadamente 1,3 GB cada uno que se cargan sobre el base mediante el pipeline `video_to_video` de LTX-2.
 
-El modelo se distribuye en tres checkpoints (pasos 5000, 7000 y 9000) de aproximadamente 1.3 GB cada uno, y requiere el uso de las herramientas complementarias `ComfyUI-VR-Outpaint-Tools` para realizar la proyección gnomónica y la estimación automática del campo de visión mediante GeoCalib. Es relevante porque permite generar contenido inmersivo a partir de footage convencional sin necesidad de cámaras 360°, abriendo aplicaciones en producción de video, simulación y realidad virtual.
+El problema que resuelve es concreto: a partir de metraje plano (por ejemplo, una grabación convencional de una acción o un plano de oficina) genera el resto de la esfera visual para producir un vídeo inmersivo reproducible en visores de realidad virtual. La innovación clave es el uso de una proyección gnomónica inversa: el vídeo plano se proyecta sobre el lienzo equirectangular en su posición angular y campo de visión reales, de modo que el modelo solo tiene que completar el resto de la esfera de forma coherente con esa ventana conocida, en lugar de aprender simultáneamente el mapeo esférico y el outpainting.
 
-## Especificaciones técnicas
+Es relevante ahora porque la generación de contenido inmersivo 360 sigue siendo un cuello de botella costoso (requiere rigs de cámaras especiales o stitching manual), y este adaptador permite reutilizar metraje plano existente. La versión 1.0 se publicó en julio de 2026 bajo licencia no comercial, con licencias comerciales gestionadas por Burgstall Labs.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA de condicionamiento (IC-LoRA) sobre LTX-2.3-22B (modelo base de video) |
-| Parametros totales | no disponible (el repo pesa 5.3 GB; cada checkpoint ~1.3 GB) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no aplica (modelo de video, no texto) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente precisión completa) |
-| Idiomas soportados | no disponible (el modelo trabaja con captions en inglés) |
-| Licencia | burgstall-lora-license-with-ltx-2-community-license-agreement (licencia personalizada) |
-| Formato de pesos | safetensors |
+| Arquitectura | LoRA (IC-LoRA) sobre modelo de difusión de vídeo LTX-2.3; condicionamiento video-to-video |
+| Parametros totales | No disponible para el adaptador; modelo base LTX-2.3-22B con 22.000 millones de parámetros |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (checkpoints en safetensors, ~1,3 GB cada uno) |
+| Idiomas soportados | No disponible (modelo de vídeo; sin soporte de texto multilingüe declarado) |
+| Licencia | ltx-2-community-license-with-burgstall-additional-terms (no comercial en v1.0; licencia comercial aparte) |
+| Formato de pesos | safetensors (tres checkpoints: step 5000, 7000 y 9000) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un IC-LoRA (LoRA de condicionamiento) diseñado para el pipeline `video_to_video` de LTX-2.3-22B. La innovación principal no está en la arquitectura del LoRA en sí, sino en el preprocesado geométrico: se aplica una proyección gnomónica inversa al video de entrada, que lo mapea sobre un lienzo equirectangular en la posición angular y campo de visión correctos. Este paso se aplica tanto en entrenamiento como en inferencia, proporcionando un sesgo inductivo que evita que el modelo tenga que descubrir las reglas de proyección esférica por sí mismo.
+El adaptador es un IC-LoRA que se aplica sobre el modelo base LTX-2.3-22B de Lightricks a través del pipeline `video_to_video`. La arquitectura subyacente es un modelo de difusión de vídeo (no se detalla en la información disponible si es transformer puro o híbrido). El adaptador introduce condicionamiento por imagen/vídeo: recibe el fotograma proyectado sobre el lienzo equirectangular y aprende a completar las regiones desconocidas de la esfera.
 
-El entrenamiento utilizó pares de video 360° completos con recortes gnomónicos de un campo de visión y relación de aspecto específicos. No se han publicado detalles sobre el número de tokens, composición del dataset o técnicas de alineación adicionales (RLHF/DPO). El modelo se ofrece en tres checkpoints con diferentes balances entre consistencia equirectangular y variedad de escenas: el paso 7000 es el recomendado por el autor, el 5000 produce resultados más creativos pero con una costura más visible, y el 9000 es el más entrenado.
+El entrenamiento se realizó sobre un dataset privado y curado de vídeo 360, con metraje de origen bajo licencias Creative Commons Attribution y registros de licencia archivados. No se especifica el número de tokens, horas de vídeo ni si hubo etapas de RLHF o DPO (poco habituales en modelos de difusión de vídeo). La innovación técnica destacable es la proyección gnomónica inversa, desarrollada por el autor en abril de 2026, que fija la posición angular y el campo de visión del vídeo plano sobre la esfera antes de la difusión; el node pack ComfyUI-VR-Outpaint-Tools realiza esta proyección e incluye estimación automática de FOV mediante GeoCalib.
 
 ## Capacidades
 
-- Outpainting de video 360°: convierte un clip plano en un video equirectangular completo, rellenando las regiones desconocidas de forma coherente.
-- Consistencia geométrica: gracias a la proyección gnomónica inversa, el modelo comprende la relación espacial entre los píxeles conocidos y el resto de la esfera.
-- Compatibilidad con LTX-2.3-22B: se carga como LoRA sobre el modelo base mediante el pipeline `video_to_video` de diffusers o ComfyUI.
-- Trigger word y caption específicos: el modelo responde únicamente a la palabra `equirectangular` y al caption `360 degree equirectangular panorama, high quality, detailed`.
-- Resolución de salida definida: 1920×960 píxeles, 121 fotogramas a 24 fps.
-- Integración con ComfyUI-VR-Outpaint-Tools: incluye nodos para la proyección gnomónica y estimación automática del campo de visión mediante GeoCalib.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües; es un modelo especializado en una única tarea.
+- Outpainting de vídeo equirectangular 360: completa las regiones desconocidas de la esfera a partir de un vídeo plano proyectado.
+- Generación de vídeo inmersivo reproducible en VR (VR360, VR180 y Domemaster según los servicios de Burgstall Labs).
+- Condicionamiento video-to-video mediante IC-LoRA sobre LTX-2.3.
+- Palabra de activación `equirectangular` y un único prompt de caption soportado: `360 degree equirectangular panorama, high quality, detailed`.
+- Resolución de trabajo de 1920×960, 121 fotogramas a 24 fps.
+- Estimación automática de campo de visión del metraje plano mediante el nodo GeoCalib del node pack.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento de audio o texto.
 
 ## Casos de uso
 
-- Creación de contenido VR para turismo virtual: a partir de un video plano grabado con un dron o una cámara convencional, se genera un entorno 360° que puede visualizarse en gafas de realidad virtual, permitiendo explorar lugares remotos de forma inmersiva.
-- Postproducción de video inmersivo: los realizadores pueden ampliar tomas planas existentes a formato 360° para su distribución en plataformas como YouTube VR o Vimeo, sin necesidad de re-grabar con cámaras especializadas.
-- Simulación de entornos para entrenamiento: en aplicaciones de simulación industrial o médica, se pueden generar escenarios 360° a partir de footage plano de referencia, reduciendo costes de captura.
-- Previsualización arquitectónica: los estudios de arquitectura pueden convertir recorridos planos por maquetas o modelos 3D en visitas 360° interactivas para clientes, usando el outpainting para completar las zonas fuera de cámara.
-- Generación de fondos para videojuegos y experiencias interactivas: los desarrolladores pueden crear skyboxes o entornos esféricos a partir de vídeos cortos, acelerando el prototipado de niveles.
-- Documental y periodismo inmersivo: los creadores pueden transformar metraje histórico o de archivo (grabado en formato plano) en piezas 360° para narrativas de no ficción, manteniendo la coherencia visual gracias a la proyección gnomónica.
+- Producción de contenido VR a partir de metraje plano: grabar con una cámara convencional y generar la esfera completa para publicar experiencias inmersivas en plataformas de vídeo 360, evitando rigs de múltiples cámaras.
+- Turismo y bienes raíces: convertir recorridos planos de interiores u oficinas en visitas 360 navegables para portales inmobiliarios o promoción turística.
+- Publicidad inmersiva: generar anuncios 360 para campañas en visores VR o vídeo esférico en redes, partiendo de un plano de producto o de acción.
+- Deporte y eventos: transformar tomas planas de skate, carreras u otras acciones en clips esféricos para difusión inmersiva, como muestran los ejemplos del autor.
+- Postproducción y VFX: rellenar el campo visual periférico de planos existentes para su uso en proyecciones Domemaster o instalaciones de domo.
+- Prototipado rápido en ComfyUI: usar el workflow incluido `Burgstall-VR-Outpaint.json` para iterar sobre conceptos inmersivos antes de invertir en captura 360 nativa.
+- Archivado y remasterización: recuperar metraje plano histórico y reconvertirlo a formato inmersivo para catálogos de contenido VR.
 
 ## Benchmarks y rendimiento
 
@@ -50,29 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El modelo base LTX-2.3-22B tiene 22 mil millones de parámetros; la inferencia requiere una GPU con VRAM suficiente para cargar el modelo base más el LoRA.
-- Para una resolución de salida de 1920×960 y 121 fotogramas, se recomienda una GPU de gama alta (por ejemplo, RTX 4090 con 24 GB, o A100/H100 para mayor velocidad).
-- En cuantización FP16, el modelo base ocuparía aproximadamente 44 GB de VRAM; en INT8 (~22 GB) o INT4 (~11 GB) podría caber en GPUs de 24 GB, aunque no se han publicado configuraciones oficiales de cuantización.
-- El despliegue se realiza típicamente mediante ComfyUI (flujo de trabajo incluido) o con la pipeline `video_to_video` de diffusers. No se menciona soporte para vLLM, Ollama o llama.cpp, ya que es un modelo de video.
-- El rendimiento (latencia y throughput) no está documentado; dependerá de la GPU, la cuantización y la longitud del video.
+- El adaptador LoRA ocupa aproximadamente 1,3 GB por checkpoint (3,9 GB los tres), pero requiere cargar el modelo base LTX-2.3-22B, de 22.000 millones de parámetros, para inferencia.
+- VRAM estimada para el base: no disponible en la información proporcionada; por el tamaño del modelo, se sitúa en el rango de GPUs de centro de datos (A100 80 GB, H100) o configuraciones multi-GPU para precisión completa.
+- No se confirma que el modelo base quepa en GPUs de consumo (RTX 4090 con 24 GB) sin cuantización; no hay datos de cuantizaciones soportadas.
+- Despliegue recomendado: ComfyUI con el pipeline `video_to_video` de LTX-2; la librería declarada es `diffusers`. No se documentan opciones para vLLM, llama.cpp, Ollama ni TGI (no aplicables a difusión de vídeo).
+- Latencia y throughput: no disponibles. La salida de referencia es de 121 fotogramas a 24 fps en 1920×960.
 
 ## Comparativa con modelos similares
 
-No se han identificado modelos comparables en la informacion disponible. El outpainting de video 360° mediante proyección gnomónica inversa es una técnica específica sin alternativas directas documentadas en el ecosistema open source actual.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La alternativa más directa sería el propio modelo base `Lightricks/LTX-2.3-22B` sin el adaptador, que no realiza outpainting equirectangular específico, y otras soluciones de outpainting 360 basadas en difusión de imagen o vídeo, cuyos datos no se han facilitado.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VR-360-Outpaint 1.0 (este) | LoRA sobre base 22B | No disponible | No disponible | No comercial (v1.0) | Hugging Face |
+| LTX-2.3-22B (base) | 22B | No disponible | No disponible | Licencia LTX-2 de Lightricks | Hugging Face |
+| Otros outpainting 360 | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia es personalizada (`burgstall-lora-license-with-ltx-2-community-license-agreement`); es necesario revisar los términos completos antes de un uso comercial, ya que pueden imponer restricciones adicionales a las de la licencia del modelo base LTX-2.3.
-- El modelo solo produce salida equirectangular; no es un generador de video generalista y no puede utilizarse para otras tareas de video sin reentrenamiento.
-- Algunos checkpoints (especialmente el paso 5000) pueden mostrar una costura visible en el punto de envoltura 360°, lo que requiere postprocesado adicional.
-- La calidad del outpainting depende de la precisión de la proyección gnomónica y de la estimación del campo de visión; errores en estos pasos degradan la coherencia del resultado.
-- No se han documentado sesgos específicos, pero al ser un modelo entrenado sobre datos de video no filtrados, puede reproducir sesgos presentes en el contenido de entrenamiento del modelo base.
-- El modelo requiere el modelo base LTX-2.3-22B, que no está incluido en el repositorio; el usuario debe descargarlo por separado.
-- No hay información sobre el dataset de entrenamiento, por lo que no se puede evaluar la cobertura de escenarios ni la posible alucinación de contenido en regiones desconocidas.
+- Licencia restrictiva: la v1.0 es no comercial; cualquier uso comercial, incluida la oferta de servicios basados en el modelo, requiere licencia de Burgstall Labs Oy, y la licencia del modelo base de Lightricks se aplica por separado.
+- El modelo solo conoce un caption fijo; no admite prompts libres ni control semántico detallado del contenido generado.
+- Resolución y duración fijas de referencia (1920×960, 121 fotogramas a 24 fps); no se documenta flexibilidad.
+- Riesgo de costuras visibles en el cierre de los 360 grados, especialmente con el checkpoint step 5000; el step 9000 tiende a escenarios más monótonos.
+- Dependencia del node pack externo y de la estimación de FOV (GeoCalib) para obtener resultados correctos; errores en la proyección degradan la salida.
+- Dataset de entrenamiento privado y no auditable; posibles sesgos de composición del metraje de origen no cuantificados.
+- Riesgo de alucinación visual en las regiones periféricas generadas: contenido inventado que puede no ser coherente con la escena real.
+- No hay información sobre idiomas, sesgos demográficos ni evaluaciones de calidad objetivas.
+- El adaptador no es un modelo autónomo: sin el base LTX-2.3-22B no funciona.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/TheBurgstall/VR-360-Outpaint-LTX2.3-IC-LoRA)
-- [Herramientas complementarias ComfyUI-VR-Outpaint-Tools](https://github.com/Burgstall-labs/ComfyUI-VR-Outpaint-Tools)
-- [Licencia del modelo](https://huggingface.co/TheBurgstall/VR-360-Outpaint-LTX2.3-IC-LoRA/blob/main/LICENSE)
-- [Modelo base LTX-2.3-22B](https://huggingface.co/Lightricks/LTX-2.3-22B)
+- Hugging Face: https://huggingface.co/TheBurgstall/VR-360-Outpaint-LTX2.3-IC-LoRA
+- Licencia: https://huggingface.co/TheBurgstall/VR-360-Outpaint-LTX2.3-IC-LoRA/blob/main/LICENSE
+- Node pack ComfyUI: https://github.com/Burgstall-labs/ComfyUI-VR-Outpaint-Tools
+- Sitio del autor: https://www.omnioutpaint.com
+- Modelo base: https://huggingface.co/Lightricks/LTX-2.3-22B
+- Contacto de licencias comerciales: licensing@burgstall-labs.com

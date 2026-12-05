@@ -2,87 +2,82 @@
 
 ## Resumen
 
-microduck-sprint-ninja es una política de control motriz entrenada mediante aprendizaje por refuerzo para el robot bípedo microduck, un robot de 25 cm desarrollado por Pollen Robotics en colaboración con Hugging Face. No se trata de un modelo de lenguaje ni de un modelo fundacional de propósito general: es un controlador de locomoción que mapea observaciones de 61 dimensiones a 14 acciones de actuación a una frecuencia de 50 Hz, empaquetado en formato ONNX y distribuido a través del ecosistema de políticas de microduck.
+microduck-sprint-ninja es una política de control robótico entrenada mediante aprendizaje por refuerzo para el robot cuadrúpedo de código abierto microduck, desarrollado por Pollen Robotics. El modelo no es un modelo de lenguaje, sino una política neuronal que genera comandos de actuación a 50 Hz a partir de observaciones de 61 dimensiones, produciendo 14 acciones de control. Su propósito es ejecutar una marcha (gait) de tipo sprint sobre una pista de 2 metros en el entorno Microduck Arena.
 
-La política se publica como una "gait" (marcha) perpetua: el controlador se ejecuta de forma continua hasta que se le indique lo contrario, y se carga en una ranura de política del daemon del robot mediante el comando `robotctl policy load`. El modelo se entrenó con el simulador mjlab (basado en MuJoCo) sobre la tarea `Mjlab-Sprint2m-MicroDuck`, con 4096 entornos paralelos y 1500 iteraciones de checkpoint sobre un máximo configurado de 3000.
+El modelo se distribuye en formato ONNX e incluye el normalizador de observaciones integrado en el propio grafo, de modo que el consumidor puede alimentar observaciones en bruto sin preprocesado adicional. Se integra en el daemon del robot mediante un manifiesto de política en el esquema 2 del proyecto microduck. Es una política de tipo perpetuo: se ejecuta de forma continua hasta que se le indique lo contrario, lo que la hace adecuada para cargarse en una ranura de política del robot.
 
-Su relevancia es doble: por un lado, demuestra el flujo de trabajo completo de entrenamiento y despliegue de políticas de RL en robótica de bajo coste; por otro, forma parte del ecosistema abierto de microduck, un robot bípedo de 399-499 USD pensado para investigación y educación. La información pública disponible es muy limitada: el repositorio tiene 0 GB declarados, no se especifica licencia y no hay datos de benchmarks ni de rendimiento en el mundo real.
+La relevancia de esta ficha es acotada: se trata de un artefacto de investigación en robótica con muy poca tracción (171 descargas, 1 like) y documentación mínima. No hay información publicada sobre arquitectura interna, número de parámetros, licencia ni idiomas, por lo que gran parte de las especificaciones quedan marcadas como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (política de RL empaquetada como grafo ONNX; arquitectura de red no especificada en la model card) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (política de control reactiva; ventana de observación de 61 dimensiones por paso) |
-| Tipos de cuantizacion | No disponible (se distribuye como `policy.onnx`; no se documentan variantes cuantizadas) |
-| Idiomas soportados | No aplica (modelo de robótica, sin capacidades lingüísticas) |
-| Licencia | No disponible |
-| Formato de pesos | ONNX (`policy.onnx`) y manifiesto `manifest.json` (schema 2 del manifiesto de políticas de microduck) |
+| Arquitectura | no disponible (política neuronal de control; red con normalizador de observaciones integrado) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (política de control en tiempo real; sin ventana de contexto textual) |
+| Tipos de cuantizacion | no disponible (distribución en ONNX; cuantización no documentada) |
+| Idiomas soportados | no aplica (modelo de robótica, no de lenguaje) |
+| Licencia | no disponible |
+| Formato de pesos | ONNX (`policy.onnx`) más `manifest.json` (esquema 2 del manifiesto de políticas microduck) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la topología de la red neuronal (número de capas, anchura, tipo de capas o función de activación). Lo que sí se documenta es el pipeline de entrenamiento: la política se entrenó con mjlab, un entorno de RL para MuJoCo, sobre la tarea `Mjlab-Sprint2m-MicroDuck` del repositorio `pollen-robotics/microduck-challenges` (commit `5cee942d8`). La configuración usó 4096 entornos simulados en paralelo, un máximo de 3000 iteraciones y semilla 1, con el checkpoint final en la iteración 1500. La base del entorno es `mjlab-microduck 0.1.0` en el commit `1efd853be`.
+La información disponible no detalla la arquitectura interna de la red. Se sabe que es una política de aprendizaje por refuerzo con interfaz de 61 dimensiones de observación y 14 dimensiones de acción, ejecutada a 50 Hz, y que el normalizador de observaciones está embebido en el archivo ONNX. Esta integración simplifica el despliegue: el consumidor entrega observaciones sin normalizar y el propio grafo aplica la transformación.
 
-Un detalle técnico relevante es que el normalizador de observaciones está integrado dentro del propio `policy.onnx`: el consumidor debe alimentar observaciones en bruto (raw), sin preprocesar, y el grafo se encarga de la normalización. El modelo se distribuye junto a un `manifest.json` que sigue el esquema 2 del manifiesto de políticas del daemon de microduck, lo que permite cargarlo directamente en una ranura de política del robot. El autor advierte explícitamente que el entrenamiento no es bit-reproducible entre máquinas: con el mismo código, `uv.lock`, comando y semilla se obtiene una política "comparable", no idéntica.
+El entrenamiento se realizó en el repositorio `pollen-robotics/microduck_rl`, rama `dirigo-speed`, commit `a66b846dc`, y fue exportado desde un checkout con cambios sin confirmar, lo que introduce una advertencia de reproducibilidad. No se documentan el número de pasos de entrenamiento, la composición del entorno de simulación, ni si hubo fases de ajuste fino o currículo. El modelo se presentó como participación en la pista de 2 metros del Microduck Arena y su vídeo de replay fue renderizado por el grabador propio de la Arena.
 
 ## Capacidades
 
-- Locomoción bípeda continua: genera una marcha perpetua para el robot microduck a 50 Hz hasta que se detiene explícitamente.
-- Control reactivo de bajo nivel: mapea 61 dimensiones de observación a 14 acciones de actuación en cada paso de control.
-- Integración con el daemon del robot: se carga mediante `robotctl policy load <slot> jaippolito/microduck-sprint-ninja` en una ranura de política.
-- Autocontención del preprocesado: el normalizador de observaciones está embebido en el grafo ONNX.
-- Despliegue en formato ONNX: compatible con runtimes de inferencia ONNX estándar, sin dependencia de frameworks de RL en tiempo de ejecución.
-- No dispone de generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling ni capacidades multilingües.
+- Control locomotor de un robot cuadrúpedo microduck: genera 14 comandos de actuación a 50 Hz a partir de 61 observaciones.
+- Marcha de sprint: ejecuta un gait orientado a velocidad sobre la pista de 2 metros del Microduck Arena.
+- Operación perpetua: la política se ejecuta de forma continua hasta que se detiene o se sustituye.
+- Normalización integrada: acepta observaciones en bruto sin preprocesado externo.
+- Carga mediante el daemon del robot: se instala en una ranura de política con `robotctl policy load`.
+- Sin capacidades de lenguaje, visión, tool calling, agentes ni razonamiento multi-paso: no es un modelo generativo.
 
 ## Casos de uso
 
-- Investigación en locomoción bípeda: usar la política como línea base reproducible para comparar nuevas marchas entrenadas con mjlab sobre la misma tarea `Mjlab-Sprint2m-MicroDuck`.
-- Docencia y talleres de RL en robótica: el flujo completo (clonar `microduck-challenges`, `uv sync`, `uv run train ...`) permite a estudiantes reproducir el entrenamiento y desplegarlo en un robot de bajo coste.
-- Demostraciones de robot bípedo en ferias y eventos: la naturaleza perpetua de la marcha la hace adecuada para exhibiciones continuas donde el robot camina hasta recibir orden de parada.
-- Pruebas de integración del daemon microduck: sirve como política de referencia para validar el cargador de ranuras, el esquema 2 del manifiesto y el pipeline ONNX del robot.
-- Benchmarking de simulación a realidad: comparar el comportamiento de la política entrenada en MuJoCo con su ejecución en el hardware real para estudiar la brecha sim-to-real.
-- Punto de partida para fine-tuning o destilación: al estar entrenada con semilla y configuración documentadas, puede servir como inicialización para políticas derivadas (por ejemplo, marchas con velocidad o dirección controladas).
+- Investigación en locomoción de cuadrúpedos: sirve como política de referencia para comparar gaits de sprint en el mismo robot y entorno de simulación.
+- Benchmark en Microduck Arena: se puede cargar en la pista de 2 metros para reproducir el replay publicado y medir tiempos.
+- Base para ajuste fino: al estar en ONNX y con el repositorio de entrenamiento identificado, puede servir de punto de partida para entrenar variantes de velocidad o robustez.
+- Pruebas de integración del daemon: útil para validar el flujo `robotctl policy load` y el esquema 2 del manifiesto de políticas en un robot real.
+- Educación y demostraciones: el robot microduck es de bajo coste y código abierto, y esta política permite mostrar locomoción aprendida en talleres o ferias.
+- Evaluación de despliegue en tiempo real: con 50 Hz de frecuencia de control, permite medir latencia de inferencia ONNX en hardware embebido del robot.
+- Comparación de estrategias de normalización: al llevar el normalizador embebido, sirve para estudiar el impacto de esta decisión de diseño frente a normalización externa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de recompensa, velocidad alcanzada, estabilidad ni tasas de éxito en hardware real.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente incluye un vídeo de replay de la ejecución en la pista de 2 metros del Microduck Arena, sin métricas cuantitativas de tiempo, velocidad, estabilidad ni tasa de éxito.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al ser una política de control de un robot de 25 cm con 61 entradas y 14 salidas, la huella es previsiblemente mínima (órdenes de kilobytes a pocos megabytes), pero el tamaño exacto del grafo ONNX no se documenta y el repositorio declara 0 GB.
-- GPU recomendadas: no aplica para inferencia; el despliegue previsto es en la computadora integrada del propio robot microduck.
-- GPU para entrenamiento: no especificadas. La configuración usa 4096 entornos paralelos en mjlab, lo que en la práctica requiere una GPU dedicada, pero el autor no indica modelo ni memoria.
-- Cabe en GPU de consumo: no disponible como dato confirmado; por el tamaño típico de estas políticas es probable, pero no se ha verificado en la información proporcionada.
-- Opciones de despliegue: runtime ONNX en el daemon de microduck mediante `robotctl policy load`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles; el único dato temporal es la frecuencia de control de 50 Hz (periodo de 20 ms por paso).
+- VRAM estimada: no disponible. El repositorio ocupa 0,1 GB, pero el tamaño del modelo ONNX no se detalla; por la naturaleza de una política de control de baja dimensionalidad, la huella debería ser pequeña, aunque no se confirma.
+- GPU recomendadas: no disponible. Al ejecutarse en el propio robot microduck, lo previsible es inferencia en CPU embebida, pero no se documenta el hardware objetivo.
+- Compatibilidad con GPU de consumo: no confirmada; sin datos de tamaño ni de operadores, no se puede garantizar.
+- Opciones de despliegue: ONNX Runtime como vía natural; el flujo documentado es la carga mediante el daemon del robot con `robotctl policy load <slot> jaippolito/microduck-sprint-ninja`.
+- Latencia y throughput: no disponibles. La frecuencia de control es de 50 Hz, lo que implica un presupuesto de 20 ms por ciclo, pero no se publican latencias medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Formato | Contexto / observación | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| microduck-sprint-ninja | Política de RL para microduck | ONNX | 61-D obs, 14 acciones, 50 Hz | No disponible | Hugging Face (0 descargas) |
-| Otras políticas de microduck-challenges | Políticas de RL para microduck | No disponible | No disponible | No disponible | Repositorio `pollen-robotics/microduck-challenges` |
-| Políticas de RL para robots bípedos de mayor tamaño | Políticas de RL | No disponible | No disponible | No disponible | No disponible en la información proporcionada |
-
-No se dispone de datos de rendimiento de alternativas comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa.
+No disponible. No se han identificado en la información proporcionada otras políticas para el robot microduck con las que comparar parámetros, contexto, rendimiento o licencia. Tampoco se dispone de datos de políticas comparables de otros cuadrúpedos en el mismo formato de manifiesto.
 
 ## Limitaciones y advertencias
 
-- Información muy escasa: no se documentan arquitectura de red, número de parámetros, licencia ni idiomas; cualquier uso en producción requiere contactar con el autor o inspeccionar el grafo ONNX.
-- Licencia no especificada: sin licencia explícita, el uso comercial y la redistribución quedan en un limbo legal; no debe asumirse permiso de uso.
-- Sin validación en hardware real publicada: no hay métricas de sim-to-real, estabilidad ni robustez ante perturbaciones.
-- Reproducibilidad limitada: el propio autor advierte que el entrenamiento no es bit-reproducible; los pesos exactos no pueden regenerarse de forma determinista.
-- Naturaleza perpetua de la marcha: la política camina hasta que se le ordena parar, sin lógica de parada autónoma documentada; requiere supervisión o un mecanismo externo de seguridad.
-- Dependencia del ecosistema microduck: solo es utilizable con el daemon y el manifiesto de políticas de microduck; no es un modelo reutilizable fuera de ese robot.
-- Ausencia de benchmarks: no hay evidencia cuantitativa de calidad de la marcha frente a otras políticas.
-- Riesgo de alucinación: no aplica (no es un modelo generativo de lenguaje), pero sí existe riesgo de comportamiento fuera de distribución ante observaciones no vistas durante el entrenamiento.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; conviene contactar con el autor antes de cualquier despliegue productivo.
+- Documentación mínima: no se detallan arquitectura, número de parámetros, datos de entrenamiento ni métricas, lo que dificulta evaluar su robustez.
+- Reproducibilidad comprometida: el modelo se exportó desde un checkout con cambios sin confirmar en la rama `dirigo-speed`, por lo que el código del repositorio no reproduce necesariamente el artefacto publicado.
+- Especialización estrecha: es una política de sprint para una pista de 2 metros; no hay evidencia de generalización a otros terrenos, velocidades o tareas.
+- Sin datos de sim-to-real: no se documenta si la política se validó en hardware físico o solo en simulación, ni su tolerancia a perturbaciones.
+- Riesgo de alucinación: no aplica, al no ser un modelo generativo; el riesgo equivalente es un comportamiento motor impredecible fuera de las condiciones de entrenamiento.
+- Sesgos e idiomas: no aplica en el sentido habitual; no hay evaluación de sesgos ni soporte lingüístico que valorar.
+- Tracción muy baja: 171 descargas y 1 like reducen la probabilidad de que existan informes independientes de fallos o mejoras.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jaippolito/microduck-sprint-ninja
-- Repositorio de retos y entrenamiento: https://github.com/pollen-robotics/microduck-challenges
 - Repositorio del robot microduck: https://github.com/pollen-robotics/microduck
-- Artículo sobre microduck en MarkTechPost: https://www.marktechpost.com/2026/08/28/pollen-robotics-hugging-face-microduck-399-open-source-rl-biped-robot/
-- Sitio oficial de microduck: https://microducks.org/
+- Repositorio de entrenamiento: `pollen-robotics/microduck_rl`, rama `dirigo-speed`, commit `a66b846dc` (sin URL pública confirmada en la información disponible)
+- Documentación del manifiesto de políticas: `docs/policy-manifest.md` en el repositorio del daemon (sin URL pública confirmada)
+- Vídeo de replay: https://huggingface.co/jaippolito/microduck-sprint-ninja/resolve/main/replay.mp4
+- Póster del replay: https://huggingface.co/jaippolito/microduck-sprint-ninja/resolve/main/replay-poster.png

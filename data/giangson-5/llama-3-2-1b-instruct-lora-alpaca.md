@@ -2,107 +2,106 @@
 
 ## Resumen
 
-Llama-3.2-1B-Instruct-LoRA-Alpaca es un adaptador LoRA de precisión completa (BF16, sin cuantización) entrenado por el usuario GiangSon-5 sobre el modelo base unsloth/Llama-3.2-Instruct, la variante de 1.240 millones de parámetros de la familia Llama 3.2 de Meta. El adaptador se ha ajustado mediante SFT sobre el corpus completo yahma/alpaca-cleaned (51.760 instrucciones) para mejorar el seguimiento de instrucciones concisas, con un total de 11,27 millones de parámetros entrenables (0,904 % del modelo base).
+Llama-3.2-1B-Instruct-LoRA-Alpaca es un adaptador LoRA de precisión completa (BF16, sin cuantización) entrenado por el usuario GiangSon-5 sobre el modelo base unsloth/Llama-3.2-1B-Instruct. Resuelve un problema concreto y acotado: mejorar la adherencia a instrucciones concisas del modelo base de 1.240 millones de parámetros, reduciendo respuestas verbosas y aumentando la tasa de terminación limpia. El adaptador añade 11,27 millones de parámetros entrenables (0,904 % del total) con rango r=16 y alpha=32.
 
-El modelo resuelve un problema acotado: el modelo base tiende a generar respuestas verbosas y con terminación EOS inconsistente; este adaptador reduce la perplejidad de test de 4,23 a 3,18 (−24,8 %), eleva el ROUGE-L F1 de 28,32 % a 35,90 % (+7,58 pp) y sube la tasa de terminación EOS limpia del 53,30 % al 68,30 % sobre 1.000 prompts de test reservados. El entrenamiento se realizó en una GPU NVIDIA A100-SXM4-40GB.
+El entrenamiento se realizó sobre el corpus completo yahma/alpaca-cleaned (51.760 instrucciones) usando una NVIDIA A100-SXM4-40GB. La propuesta es deliberadamente ligera: mantiene el modelo base en BF16 nativo, sin pérdida por cuantización de 4 bits, y permite tanto la carga dinámica vía PEFT como la fusión con merge_and_unload() para eliminar la latencia adicional en inferencia.
 
-Es relevante para quienes necesitan un ajuste ligero y desplegable sobre Llama 3.2 1B que no sacrifique la precisión de los pesos originales (frente a alternativas cuantizadas a 4 bits), con integración directa en PEFT, Transformers y vLLM, y posibilidad de fusionar los pesos (merge_and_unload) para eliminar la latencia añadida en inferencia.
+Es relevante para quienes necesitan un modelo de 1B con comportamiento de instrucciones más disciplinado en entornos con recursos limitados, y como ejemplo reproducible de ajuste fino eficiente con LoRA en 16 bits sobre la familia Llama 3.2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.2), adaptador LoRA sobre modelo base |
+| Arquitectura | Transformer decoder-only (Llama 3.2) con adaptador LoRA (r=16, alpha=32) |
 | Parametros totales | 1.240 millones (modelo base) + 11,27 millones (adaptador LoRA) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1.024 tokens (según la model card; el modelo base Llama 3.2 1B soporta hasta 128K, pero el adaptador se ha entrenado con secuencias de 1.024) |
-| Tipos de cuantizacion | Adaptador en BF16 sin cuantizar; el modelo base admite cuantización estándar (no especificada en la model card) |
+| Longitud de contexto | 1.024 tokens (según la model card, para tareas con contexto) |
+| Tipos de cuantizacion | BF16 nativo (sin cuantización); el adaptador se distribuye en safetensors BF16 |
 | Idiomas soportados | Inglés (en) |
-| Licencia | Llama 3.2 (licencia comunitaria de Meta) |
-| Formato de pesos | SafeTensors (adapter_model.safetensors), formato PEFT |
+| Licencia | llama3.2 |
+| Formato de pesos | safetensors (adapter_model.safetensors), librería PEFT |
 
 ## Arquitectura y entrenamiento
 
-El adaptador emplea LoRA (Low-Rank Adaptation) con rango r=16 y alpha=32, inyectado sobre las matrices del transformer decoder-only del modelo base unsloth/Llama-3.2-1B-Instruct. Se mantiene el modelo base en BF16 nativo sin cuantización de 4 bits, lo que preserva la precisión de los pesos originales. El adaptador representa el 0,904 % de los parámetros totales y puede cargarse dinámicamente vía PEFT o fusionarse con merge_and_unload() para obtener cero sobrecoste en inferencia.
+El modelo es un transformer decoder-only de la familia Llama 3.2 con 1.240 millones de parámetros, sobre el que se aplica un adaptador LoRA de bajo rango (r=16, alpha=32) que añade 11,27 millones de parámetros entrenables, un 0,904 % del total. El ajuste se realiza en precisión BF16 sobre una NVIDIA A100-SXM4-40GB, sin cuantización de 4 bits, lo que evita la pérdida de calidad asociada a QLoRA. El adaptador se puede fusionar con la matriz base mediante merge_and_unload() para eliminar la sobrecarga de latencia en producción.
 
-El entrenamiento consistió en SFT (supervised fine-tuning) sobre el corpus completo yahma/alpaca-cleaned, con 51.760 instrucciones, aproximadamente el 63 % de ellas sin bloque de entrada y el 37 % con un bloque Input explícito (tareas con contexto como extracción de listas, parafraseo y análisis de pasajes). Se empleó enmascaramiento de pérdida solo en la respuesta (masked response-only loss) y se seleccionó el mejor checkpoint en el paso 1.500 según la pérdida de validación (1,1356). El hardware de entrenamiento fue una NVIDIA A100-SXM4-40GB. No se documentan detalles sobre RLHF, DPO ni composición adicional del dataset más allá de Alpaca-Cleaned.
+El conjunto de entrenamiento es yahma/alpaca-cleaned, con 51.760 instrucciones; aproximadamente el 63 % son instrucciones sin entrada y el 37 % incluyen un bloque Input con contexto explícito. El entrenamiento es SFT (supervised fine-tuning) con máscara de pérdida restringida a la respuesta (response-only), y el mejor checkpoint se seleccionó en el paso 1.500 según la pérdida de validación. No se documenta en la información disponible el uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto y seguimiento de instrucciones concisas, con formatos solicitados (listas, resúmenes, extracción de temas, preguntas y respuestas).
-- Tareas con contexto adjunto (context-grounded): extracción de listas, parafraseo y análisis de pasajes de hasta 1.024 tokens.
-- Mayor cumplimiento de terminación limpia de frase (tasa EOS del 68,30 % frente al 53,30 % del base).
-- Compatibilidad nativa con la plantilla de chat de Llama 3 (tokenizer.apply_chat_template()).
-- Integración con Transformers, PEFT y vLLM; posibilidad de fusión de pesos para inferencia sin latencia añadida.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes, visión ni audio en la información disponible.
-- Capacidad multilingüe limitada al inglés (idioma declarado: en).
+- Generación de texto e instrucciones concisas: respuestas directas ajustadas al formato pedido (listas, resúmenes, extracción de temas, preguntas y respuestas).
+- Seguimiento de instrucciones con contexto: maneja tareas con bloque Input de hasta 1.024 tokens (extracción de listas, paráfrasis, análisis de pasajes).
+- Terminación limpia de respuestas: tasa de EOS del 68,30 % en el conjunto de test retenido, frente al 53,30 % del modelo base.
+- Plantilla de chat nativa: compatible con tokenizer.apply_chat_template() de Llama 3.
+- Integración con PEFT y Transformers: carga dinámica del adaptador o fusión con merge_and_unload().
+- Soporte de tool calling / function calling: no documentado en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la información disponible.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Generación de respuestas concisas en asistentes conversacionales: el adaptador reduce la verbosidad del modelo base y mejora la alineación con el formato solicitado, lo que resulta adecuado para interfaces de chat donde se esperan respuestas directas y bien terminadas (tasa EOS del 68,30 %).
-- Extracción de información estructurada desde pasajes: con el 37 % del corpus compuesto por tareas con bloque Input, el modelo maneja instrucciones del tipo "extrae una lista de X del siguiente texto" sobre contextos de hasta 1.024 tokens.
-- Resumen y parafraseo de documentos cortos: el ajuste sobre Alpaca-Cleaned incluye tareas de reescritura y síntesis, y el formato de instrucción con contexto permite pasar el texto a resumir directamente en el prompt.
-- Prototipado rápido y experimentación académica: al ser un adaptador de 11,27 M de parámetros (0,1 GB de repo) sobre un modelo de 1B, permite iterar y comparar variantes de fine-tuning con coste de almacenamiento y despliegue muy bajo.
-- Despliegue en entornos con recursos limitados: el modelo base de 1B en BF16 cabe en GPUs de consumo y el adaptador puede fusionarse para eliminar la latencia de PEFT, lo que facilita servir el modelo en infraestructura modesta.
-- Evaluación de técnicas de ajuste ligero: sirve como referencia reproducible (checkpoint en el paso 1.500, métricas de perplejidad, pérdida y ROUGE-L sobre test reservado) para estudiar el efecto de LoRA sobre el seguimiento de instrucciones en modelos pequeños.
-- Clasificación y etiquetado de instrucciones: el formato de preguntas y respuestas del corpus permite usar el modelo para tareas de clasificación textual simple mediante prompts de instrucción.
+- Asistente de instrucciones concisas en producción: el modelo genera respuestas directas en formato de lista o resumen, adecuado para interfaces donde la verbosidad penaliza la experiencia de usuario, gracias a la mejora de +7,58 pp en ROUGE-L.
+- Extracción de información de pasajes: con el bloque Input de hasta 1.024 tokens puede extraer listas, temas o entidades de un texto proporcionado, un patrón cubierto por el 37 % del corpus de entrenamiento.
+- Clasificación y etiquetado de texto ligero: tareas de formato fijo (categorización, extracción de temas) donde la adherencia al formato solicitado es crítica y el modelo de 1B es suficiente.
+- Despliegue en entornos con recursos limitados: al ser un adaptador de 0,1 GB sobre un base de 1,24B, cabe en GPUs de consumo y en CPU con cuantización del base, útil para prototipos y demos.
+- Generación de resúmenes y paráfrasis: tareas de reescritura y condensación de pasajes con contexto acotado, donde la tasa de terminación limpia del 68,30 % reduce respuestas truncadas.
+- Base para ajuste fino adicional: el adaptador sirve como punto de partida reproducible para experimentos de SFT con LoRA en 16 bits sobre Llama 3.2 1B, con pipeline documentado en la model card.
+- Evaluación comparativa de técnicas de ajuste: útil como referencia de línea base para medir el impacto de LoRA frente al modelo base en perplejidad y ROUGE-L.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) sobre yahma/alpaca-cleaned:
-
-| Metrica | Test (held-out, n=1.000) | Validacion (mejor checkpoint, paso 1.500) |
-|---|---|---|
-| Perplejidad | 3,18 | 3,11 |
-| Perdida (masked response-only) | 1,1584 | 1,1356 |
-| ROUGE-L F1 | 0,359 | no disponible |
-
-Comparación con el modelo base declarada en la model card:
+Resultados declarados por el autor (no verificados, verified: false) sobre el conjunto de test retenido de Alpaca-Cleaned (n=1.000):
 
 | Metrica | Modelo base | Adaptador LoRA | Variacion |
 |---|---|---|---|
-| Perplejidad de test | 4,23 | 3,18 | −24,8 % |
-| Perdida de test | 1,4432 | 1,1584 | no disponible |
+| Test Perplexity | 4,23 | 3,18 | -24,8 % |
+| Test Loss (response-only) | 1,4432 | 1,1584 | -0,2848 |
 | ROUGE-L F1 | 28,32 % | 35,90 % | +7,58 pp |
-| Tasa de terminacion EOS limpia | 53,30 % | 68,30 % | +15,00 pp |
+| Tasa de terminacion EOS | 53,30 % | 68,30 % | +15,00 pp |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Mejor checkpoint en validación (paso 1.500, n=1.000):
+
+| Metrica | Valor |
+|---|---|
+| Validation Perplexity | 3,11 |
+| Validation Loss | 1,1356 |
+
+No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 1,24B en BF16 requiere aproximadamente 2,5 GB de pesos; con el adaptador LoRA (11,27 M de parámetros) el sobrecoste es mínimo. La memoria total en inferencia depende de la longitud de contexto y del tamaño de lote, pero se estima en torno a 4-6 GB en BF16 para contextos de 1.024 tokens.
-- GPU recomendadas: NVIDIA A100-SXM4-40GB fue la GPU usada en entrenamiento; para inferencia son suficientes GPUs de consumo como RTX 3060 12 GB, RTX 4070, RTX 4090, o GPUs profesionales como A10, L4 o A100.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 6-8 GB de VRAM en BF16 (RTX 3060, RTX 4060 Ti, RTX 4070, RTX 4090).
-- Opciones de despliegue: Transformers + PEFT (carga dinámica del adaptador), fusión con merge_and_unload() para inferencia estándar, y vLLM (mencionado en la model card como pipeline compatible). No se documenta soporte explícito para llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. La model card indica que la fusión del adaptador elimina la latencia añadida por PEFT.
+- VRAM estimada para inferencia: el modelo base en BF16 requiere aproximadamente 2,5 GB de VRAM (1,24B parámetros × 2 bytes); el adaptador añade unos 22 MB. Con cuantización del base a 4 bits, el requisito baja a alrededor de 1 GB.
+- GPU recomendadas: NVIDIA A100-SXM4-40GB para entrenamiento (según la model card); para inferencia basta con GPUs de consumo como RTX 3060, RTX 4060 o superiores.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 4 GB o más de VRAM en BF16; en 4 bits cabe en GPUs de 2 GB.
+- Opciones de despliegue: Transformers + PEFT (carga dinámica o fusión con merge_and_unload()), vLLM (según la model card), llama.cpp y Ollama previa conversión del base a GGUF y aplicación del adaptador.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Llama-3.2-1B-Instruct-LoRA-Alpaca | 1,24B + 11,27M (LoRA) | 1.024 tokens (entrenamiento) | Llama 3.2 | SafeTensors (PEFT) | Ajuste SFT sobre Alpaca-Cleaned; métricas solo sobre Alpaca-Cleaned |
-| unsloth/Llama-3.2-1B-Instruct (base) | 1,24B | 128K (modelo base) | Llama 3.2 | SafeTensors | Modelo base sin ajuste adicional; referencia de comparación del adaptador |
-| Llama-3.2-1B-Instruct (Meta) | 1,24B | 128K | Llama 3.2 | SafeTensors | Modelo original de Meta; el adaptador parte de la variante de unsloth |
-| Adaptadores LoRA similares sobre Llama 3.2 1B | ~1,24B + LoRA | Variable | Llama 3.2 | SafeTensors (PEFT) | No se dispone de datos comparativos de benchmarks en la información proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Llama-3.2-1B-Instruct-LoRA-Alpaca | 1,24B + 11,27M (LoRA) | 1.024 tokens | llama3.2 | Adaptador LoRA BF16 sobre Alpaca-Cleaned; perplejidad 3,18 en test |
+| unsloth/Llama-3.2-1B-Instruct (base) | 1,24B | 128K tokens (modelo base) | llama3.2 | Modelo base sin ajuste; perplejidad 4,23 en el mismo test |
+| Llama-3.2-3B-Instruct | 3,21B | 128K tokens | llama3.2 | Mayor capacidad pero más requisitos de VRAM; no disponible comparativa directa de benchmarks |
+| Qwen2.5-1.5B-Instruct | 1,54B | 32K tokens | Apache 2.0 | Alternativa de tamaño similar con licencia permisiva; no disponible comparativa directa |
 
-No se dispone de datos de benchmarks comparativos con otros adaptadores o modelos de la misma categoría en la información proporcionada.
+No se dispone de comparativas verificadas con otros adaptadores LoRA de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al entrenarse sobre Alpaca-Cleaned, puede heredar sesgos presentes en ese corpus y en el modelo base Llama 3.2.
-- Riesgo de alucinación: inherente a los modelos de 1B parámetros; el ajuste sobre instrucciones no elimina la generación de contenido factualmente incorrecto, especialmente en tareas de conocimiento abierto.
-- Limitaciones de contexto: el adaptador se ha entrenado con secuencias de 1.024 tokens; aunque el modelo base soporta contextos mucho mayores, el rendimiento del adaptador más allá de esa longitud no está validado.
-- Limitaciones de idioma: solo se declara inglés; el rendimiento en castellano u otros idiomas no está evaluado y probablemente sea deficiente.
-- Restricciones de licencia: licencia Llama 3.2 de Meta, que impone condiciones de uso comercial (política de uso aceptable, obligaciones de atribución "Built with Llama" y restricciones para empresas con más de 700 millones de usuarios mensuales).
-- Caveat para producción: las métricas declaradas (perplejidad, ROUGE-L, tasa EOS) son del autor y no están verificadas; se han medido únicamente sobre Alpaca-Cleaned, por lo que no garantizan un rendimiento equivalente en dominios distintos.
-- El adaptador no incluye capacidades de tool calling, agentes, visión ni audio según la información disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- Sesgos conocidos: heredados del corpus Alpaca-Cleaned y del modelo base Llama 3.2; no se documenta auditoría de sesgos en la información disponible.
+- Riesgo de alucinación: presente como en cualquier modelo de 1B; el ajuste sobre instrucciones concisas no elimina la generación de contenido factual incorrecto.
+- Limitaciones de contexto: la model card documenta 1.024 tokens para tareas con contexto, muy por debajo de la ventana nativa del modelo base Llama 3.2 (128K tokens); el adaptador no fue entrenado para contextos largos.
+- Limitaciones de idioma: solo inglés según la model card; el rendimiento en castellano no está evaluado y probablemente sea deficiente.
+- Restricciones de licencia: licencia llama3.2, que impone condiciones de uso comercial y requiere cumplir la política de uso aceptable de Meta; revisar antes de producción.
+- Caveat de producción: los benchmarks son declarados por el autor y no verificados (verified: false); la tasa de terminación EOS del 68,30 % implica que aproximadamente un tercio de las respuestas no termina limpiamente, lo que exige límites de max_new_tokens y post-procesado.
+- Tamaño reducido: 1,24B parámetros limita el razonamiento complejo, las matemáticas y el código en comparación con modelos de mayor escala.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/GiangSon-5/Llama-3.2-1B-Instruct-LoRA-Alpaca
+- Hugging Face: https://huggingface.co/GiangSon-5/Llama-3.2-1B-Instruct-LoRA-Alpaca
 - Modelo base: https://huggingface.co/unsloth/Llama-3.2-1B-Instruct
 - Dataset: https://huggingface.co/datasets/yahma/alpaca-cleaned
-- Paper de LoRA (arXiv:2106.09685): https://arxiv.org/abs/2106.09685
-- Paper de Llama 3.2 (arXiv:2407.21783): https://arxiv.org/abs/2407.21783
-- Cuaderno de Colab: https://colab.research.google.com/drive/1PgvMwFw8mtyJtmKmg9T-SO6WaHbBvhIv
+- Paper LoRA (arXiv:2106.09685): https://arxiv.org/abs/2106.09685
+- Paper Llama 3 (arXiv:2407.21783): https://arxiv.org/abs/2407.21783

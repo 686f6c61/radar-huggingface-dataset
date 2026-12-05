@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 6,
-  "downloads_30d": 126,
+  "downloads_30d": 129,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -55,31 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google",
-      "url": "https://www.google.fr/",
-      "snippet": "Encore plus » Account Options. Connexion; Paramètres de recherche"
-    },
-    {
-      "title": "Use LiteRT on Android | AI | Android Developers",
-      "url": "https://developer.android.com/ai/custom",
-      "snippet": "LiteRT on Android provides essential tools for deploying high-performance, custom machine learning features into your Android application."
-    },
-    {
-      "title": "Google",
-      "url": "https://www.google.com/?hl=fr",
-      "snippet": "Google disponible en : English PublicitéÀ propos de GoogleGoogle.com in English © 2026 - Confidentialité- Conditions Applications …"
-    },
-    {
-      "title": "LiteRT for Android | Google AI Edge | Google for Developers",
-      "url": "https://developers.google.com/edge/litert/android",
-      "snippet": "The following LiteRT runtime APIs are available for Android development: CompiledModel API: The modern standard for high-performance inference, streamlining hardware acceleration across CPU/GPU/NPU. Learn more about why to choose the CompiledModel API. Interpreter API: the basic inference API, maintained for backward compatibility. Get Started with CompiledModel API For classical ML models ..."
-    },
-    {
-      "title": "Google",
-      "url": "http://www.google.gp/?hl=fr",
-      "snippet": "Google disponible en : English PublicitéÀ propos de GoogleGoogle.com © 2026 - Confidentialité- Conditions Applications Google"
-    }
-  ]
+  "sources": []
 }

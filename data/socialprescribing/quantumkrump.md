@@ -2,116 +2,113 @@
 
 ## Resumen
 
-QKMLM (Quantum Krump Machine Learning Model) es un clasificador tabular híbrido cuántico-clásico publicado por el usuario socialprescribing. Combina un codificador clásico afín de 8 dimensiones con un circuito cuántico variacional (VQC) de 4 qubits y tres cabezas decodificadoras clásicas multi-tarea. El modelo está diseñado específicamente para el dominio de la kinesiología de la danza urbana (krump) y la biomecánica, tomando como entrada vectores de 8 características cinemáticas (Laban Weight/Time/Space/Flow, pico de fuerza de reacción del suelo, jerk torácico, ángulo de fase musical y sincronización neuromuscular CHRNA1).
+QKMLM (Quantum Krump Machine Learning Model) es un clasificador tabular híbrido cuántico-clásico desarrollado por el usuario socialprescribing, orientado al análisis de kinesiología de danza urbana (krump) y a la denominada "IA física". El modelo combina un codificador clásico de características biomecánicas de 8 dimensiones con un circuito cuántico variacional (VQC) de 4 qubits y tres cabezas decodificadoras clásicas multi-tarea. No es un modelo de lenguaje: se publica con el pipeline `tabular-classification` y su función es clasificar movimientos de baile, identificar fenotipos de bailarín y estimar energía de clímax.
 
-La relevancia del modelo es más pedagógica y metodológica que de rendimiento: el propio autor documenta explícitamente que el componente cuántico no aporta ventaja de precisión ni de latencia frente a alternativas puramente clásicas sobre datos de 8 dimensiones. Su valor reside en servir de puente inspeccionable entre telemetría biomecánica y circuitos cuánticos exportables (Guppy/HUGR, OpenQASM 2.0), además de incluir un estudio de escalabilidad de 4 a 10 qubits con mitigación de barren plateaus.
+La relevancia del proyecto es fundamentalmente metodológica y pedagógica. El propio autor documenta en la model card que las ablaciones clásicas igualan o superan al componente cuántico, y declara explícitamente que no reclama ninguna ventaja de precisión ni de latencia atribuible al circuito cuántico en datos de 8 dimensiones. El VQC actúa como puente de compilación inspeccionable hacia circuitos Guppy/HUGR y OpenQASM 2.0.
 
-El repositorio es de tamaño mínimo (0,0 GB) y contiene artefactos de documentación (monografía de 56 páginas, paper pedagógico, paper de Physical AI) y recibos de auditoría estadística, más que pesos de un modelo de lenguaje convencional.
+El repositorio tiene un tamaño de 0,0 GB (solo tarjetas, PDF y recibos de auditoría), 130 descargas y 1 like en el momento de la consulta. La licencia es Apache 2.0 y el único idioma declarado es inglés.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: codificador afín clásico (d=8) + VQC de 4 qubits (3 capas variacionales, 36 ángulos entrenables) + 3 cabezas decodificadoras clásicas (MLP GELU) |
-| Parámetros totales | 1.175 (36 en el VQC, 1.139 en componentes clásicos) |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Híbrida: codificador afín clásico + VQC de 4 qubits (3 capas variacionales, 36 ángulos entrenables) + 3 cabezas decodificadoras MLP con GELU |
+| Parametros totales | 1.175 |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible (modelo tabular, no secuencial) |
-| Tipos de cuantización | No disponible |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (el repositorio contiene documentación PDF y JSON de auditoría; tamaño 0,0 GB) |
+| Formato de pesos | No disponible (el repo no contiene pesos; tamaño 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura consta de cuatro etapas. Primero, un codificador afín clásico (`W_enc x + b_enc`) proyecta el vector de 8 características biocinemáticas a 4 ángulos en el rango [-π, π]. Segundo, un circuito cuántico parametrizado de 4 qubits aplica puertas R_Y y R_Z por qubit, entrelazamiento monoidal DisCoPy (anillo CZ más cross-swaps σ_{0,2} y σ_{1,3}) y tres capas variacionales con 36 ángulos entrenables en total. Tercero, se miden 8 observables de Pauli (⟨Z_0⟩…⟨Z_3⟩ y correlaciones ⟨Z_0Z_1⟩, ⟨Z_1Z_2⟩, ⟨Z_2Z_3⟩, ⟨Z_0Z_3⟩). Cuarto, tres cabezas decodificadoras clásicas producen: clasificación de movimiento fundamental (5 clases), fenotipo de bailarín (5 clases) y energía de clímax de resonancia (escalar continuo en [0,1]).
+La arquitectura parte de un vector de 8 características biomecánicas: Laban Weight, Time, Space y Flow, pico de fuerza de reacción del suelo normalizada (F_z/BW), jerk torácico (k m/s³), ángulo de fase musical (θ/π) y sincronía neuromuscular CHRNA1. Una capa afín clásica (W_enc x + b_enc) proyecta estas features a 4 ángulos en [-π, π]. El circuito cuántico aplica compuertas R_Y y R_Z por qubit, entrelazamiento monoidal DisCoPy con anillo CZ y cross-swaps σ_{0,2} y σ_{1,3}, y tres capas variacionales. Se miden 8 observables de Pauli (⟨Z_i⟩ y correlaciones ⟨Z_i Z_j⟩) que alimentan tres cabezas clásicas: clasificación de fundamento de movimiento (5 clases), fenotipo de bailarín (5 clases) y energía de clímax como escalar continuo en [0, 1].
 
-El entrenamiento se realizó en Modal Cloud sobre 2.500 muestras biocinemáticas sintéticas (2.000 de entrenamiento, 500 de prueba). El autor documenta ablaciones clásicas estrictas que revelan que el 96,9% de los parámetros entrenables son clásicos y que eliminar el VQC (bypass identidad) o sustituirlo por un MLP clásico de rango 2 iguala o supera la precisión híbrida con latencias de CPU entre 30 y 50 veces menores. Se incluye además un estudio de escalabilidad de 4 a 10 qubits con mitigación de barren plateaus y una reducción de profundidad SU(2) de 2 qubits del 86,05% (de 43 a 6 capas) mediante Haiqu.
+El entrenamiento se ejecutó en Modal Cloud sobre 2.500 muestras cinemáticas sintéticas con base biophysical (2.000 de entrenamiento, 500 de test, split estratificado). No se documenta en la información disponible el número de tokens ni un proceso de RLHF/DPO, algo esperable al no tratarse de un modelo de lenguaje. La innovación técnica declarada es el uso de cross-swaps de Frobenius en DisCoPy para el entrelazamiento y la reducción de profundidad SU(2) de 2 qubits mediante Haiqu (de 43 a 6 capas, 86,05%).
 
 ## Capacidades
 
-- Clasificación tabular multi-tarea sobre vectores de 8 dimensiones biocinemáticas.
-- Clasificación de movimiento fundamental en 5 clases (STOMP, JAB, CHEST POP, ARM SWING, KILL-OFF).
-- Identificación de fenotipo de bailarín en 5 clases (Brawler, Flash, BigHomie, Flow, Hype).
-- Regresión de energía de clímax de resonancia como escalar continuo en [0,1].
-- Exportación de circuitos cuánticos a Guppy/HUGR y OpenQASM 2.0.
-- Entrelazamiento monoidal DisCoPy con cross-swaps Frobenius.
-- Escalabilidad documentada de 4 a 10 qubits con mitigación de barren plateaus.
-- No soporta tool calling, function calling, agentes, generación de texto ni capacidades multimodales.
+- Clasificación de fundamento de movimiento en 5 clases: STOMP, JAB, CHEST POP, ARM SWING y KILL-OFF.
+- Identificación de fenotipo de bailarín en 5 clases: Brawler, Flash, BigHomie, Flow y Hype.
+- Regresión de energía de clímax de resonancia como escalar continuo en [0, 1].
+- Codificación de telemetría biomecánica (fuerza de reacción, jerk, fase musical, sincronía neuromuscular) en ángulos de circuito cuántico.
+- Exportación de vectores de esfuerzo cinemático a circuitos Guppy/HUGR y OpenQASM 2.0.
+- Escalabilidad evaluada de 4 a 10 qubits con mitigación de barren plateaus.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
+- Capacidad multilingüe: no disponible (solo inglés en metadatos).
 
 ## Casos de uso
 
-- Análisis biomecánico de danza urbana: el modelo clasifica movimientos de krump a partir de telemetría cinemática (fuerza de reacción del suelo, jerk torácico, fase musical), permitiendo etiquetado automático de sesiones de entrenamiento grabadas con sensores inerciales.
-- Evaluación de estilo y fenotipo de bailarín: con la cabeza de fenotipo se puede caracterizar el perfil expresivo de un intérprete (Brawler, Flash, BigHomie, Flow, Hype) para feedback coreográfico o sistemas de puntuación de competición.
-- Detección de picos de intensidad expresiva: la cabeza de regresión estima la energía de clímax de resonancia en [0,1], útil para sincronizar iluminación, audio o efectos escénicos con los momentos de máxima intensidad del bailarín.
-- Investigación en computación cuántica aplicada: el VQC de 4 qubits con entrelazamiento DisCoPy sirve como banco de pruebas reproducible para estudiar expresividad de circuitos y mitigación de barren plateaus en problemas reales de baja dimensionalidad.
-- Docencia y divulgación en quantum ML: los papers pedagógicos y la demo interactiva en Hugging Face Spaces permiten ilustrar el flujo completo de datos clásicos a circuito cuántico y de vuelta a decodificadores clásicos.
-- Exportación a hardware cuántico: los circuitos exportables a OpenQASM 2.0 y Guppy/HUGR permiten ejecutar el mismo modelo en backends de Quantinuum o simuladores, facilitando la validación cruzada entre simulación y hardware real.
-- Integración en pipelines de Physical AI para robótica de movimiento: el paper KrumpRobot documenta el uso del modelo como puente entre telemetría humana y control de robots humanoides con intención expresiva.
+- Análisis de técnica en entrenamiento de krump: el modelo clasifica el fundamento ejecutado (STOMP, JAB, etc.) a partir de telemetría inercial, permitiendo feedback automatizado al bailarín con latencia de milisegundos.
+- Evaluación biomecánica de riesgo de lesión: el uso de pico de fuerza de reacción normalizada y jerk torácico como entradas permite monitorizar cargas articulares en sesiones de danza de alta intensidad.
+- Investigación en pedagogía de la danza: el paper companion de 15 páginas y la demo en Hugging Face Space permiten usar el modelo como material didáctico para enseñar VQC y computación cuántica aplicada.
+- Prototipado de pipelines cuánticos: el VQC exportable a OpenQASM 2.0 sirve como bloque de compilación para probar entrelazamiento monoidal DisCoPy en hardware de Quantinuum o simuladores Haiqu.
+- Clasificación tabular de bajo parámetro en entornos serverless: con 1.175 parámetros y latencia p50 de 4,962 ms en Modal, es viable para endpoints de inferencia con restricciones de memoria.
+- Investigación sobre barren plateaus: los resultados de escalado de 4 a 10 qubits documentados permiten estudiar la mitigación de mesetas áridas en circuitos variacionales pequeños.
+- Benchmarking de ablaciones clásicas: el recibo de auditoría sellado facilita replicar comparativas entre VQC, MLP de rango 2, GBDT y baselines lineales sobre el mismo split.
 
 ## Benchmarks y rendimiento
 
-Resultados del recibo sellado en Modal Cloud sobre 500 muestras de prueba:
-
-| Métrica | Resultado | Objetivo | Estado |
+| Metrica | Resultado | Umbral | Estado |
 |---|---|---|---|
-| Precisión clasificación fundamental | 98,60% | ≥ 90,0% | PASS |
+| Precisión clasificación de fundamento | 98,60% | ≥ 90,0% | PASS |
 | Precisión identificación de fenotipo | 89,40% | ≥ 80,0% | PASS |
 | RMSE energía de clímax | 0,0326 | ≤ 0,080 | PASS |
-| Latencia inferencia p50 (serverless) | 4,962 ms | < 5,0 ms | PASS |
-| Latencia inferencia p99 (serverless) | 4,754 ms | < 10,0 ms | PASS |
-| Reducción profundidad Haiqu SU(2) | 86,05% (43→6 capas) | ≥ 80,0% | PASS |
-| Solapamiento puerta de auditoría G_QKMLM | F = 0,9992 | ≥ 0,990 | PASS |
+| Latencia serverless p50 | 4,962 ms | < 5,0 ms | PASS |
+| Latencia serverless p99 | 4,754 ms | < 10,0 ms | PASS |
+| Reducción de profundidad SU(2) Haiqu | 86,05% (43 → 6 capas) | ≥ 80,0% | PASS |
+| Solapamiento de puerta de auditoría G_QKMLM | F = 0,9992 | ≥ 0,990 | PASS |
 
-Ablaciones clásicas sobre la misma partición estratificada:
+Ablaciones clásicas sobre el mismo split (2.000/500):
 
-| Arquitectura | Parámetros | Precisión fund. | Precisión fenotipo | RMSE energía | Latencia CPU p50 |
+| Arquitectura | Params | Fundamento | Fenotipo | RMSE | CPU p50 |
 |---|---|---|---|---|---|
 | Híbrido QKMLM (VQC 4 qubits) | 1.175 | 98,60% | 89,40% | 0,0326 | 1,31 ms |
-| Bypass identidad (sin VQC) | 1.139 | 99,60% | 90,40% | 0,0307 | 0,03 ms |
-| MLP clásico rango 2 emparejado | 1.175 | 99,80% | 88,60% | 0,0336 | 0,04 ms |
+| Identity bypass (sin VQC) | 1.139 | 99,60% | 90,40% | 0,0307 | 0,03 ms |
+| MLP clásico rango 2 equiparado | 1.175 | 99,80% | 88,60% | 0,0336 | 0,04 ms |
 | MLP clásico directo (8→24→cabezas) | 1.067 | 99,80% | 86,40% | 0,0219 | 0,02 ms |
-| GBDT scikit-learn | — | 99,00% | 89,60% | 0,0221 | 0,67 ms |
-| Baseline lineal (logística + ridge) | 99 | 99,20% | 58,60% | 0,0207 | 0,05 ms |
+| GBDT de Scikit-Learn | — | 99,00% | 89,60% | 0,0221 | 0,67 ms |
+| Baseline lineal (LogReg + Ridge) | 99 | 99,20% | 58,60% | 0,0207 | 0,05 ms |
 
 ## Requisitos de hardware
 
-- Al ser un modelo tabular de 1.175 parámetros, no requiere GPU para inferencia: la latencia local en CPU p50 es de 1,31 ms para la variante híbrida y de 0,02–0,04 ms para las ablaciones clásicas.
-- Para ejecutar el componente cuántico se necesita un simulador de circuitos (4 a 10 qubits) o acceso a hardware de Quantinuum vía Guppy/HUGR; el espacio de Hilbert para 10 qubits es de dimensión 1.024.
-- Cabe holgadamente en cualquier GPU consumer (RTX 4090, RTX 3060, etc.) e incluso en CPU de un solo núcleo; no hay requisitos de VRAM significativos.
-- Opciones de despliegue: Modal Cloud (usado por el autor), simulación local con frameworks de circuitos cuánticos, y exportación a OpenQASM 2.0 para backends compatibles. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia serverless documentada: p50 de 4,962 ms y p99 de 4,754 ms en Modal Cloud.
+- VRAM estimada para inferencia: no disponible; con 1.175 parámetros el modelo es despreciable en memoria (kilobytes), pero el repositorio no incluye pesos.
+- GPU recomendadas: no se requiere GPU para el componente clásico; el VQC puede simularse en CPU o ejecutarse en hardware de Quantinuum o simuladores Haiqu.
+- Cabe en cualquier GPU consumer e incluso en CPU; la latencia local reportada es de 1,31 ms p50 en CPU para el híbrido.
+- Opciones de despliegue: Modal Cloud (usado por el autor), simulación local de OpenQASM 2.0, Guppy/HUGR de Quantinuum, Haiqu para reducción de profundidad. No hay integración documentada con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: p50 de 4,962 ms y p99 de 4,754 ms en inferencia serverless sobre Modal; 1,31 ms p50 en CPU local para el híbrido completo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Tarea | Precisión fund. | Licencia |
-|---|---|---|---|---|---|
-| QKMLM | Híbrido VQC 4 qubits | 1.175 | Clasificación tabular biocinemática | 98,60% | Apache 2.0 |
-| MLP clásico directo (ablación del propio autor) | Clásico | 1.067 | Misma tarea | 99,80% | — |
-| GBDT scikit-learn (ablación del propio autor) | Clásico | — | Misma tarea | 99,00% | — |
-| Baseline lineal (ablación del propio autor) | Clásico | 99 | Misma tarea | 99,20% | — |
+| Modelo | Tipo | Params | Contexto | Precisión | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| QKMLM | VQC híbrido tabular | 1.175 | No aplica | 98,60% / 89,40% / 0,0326 | Apache 2.0 | Hugging Face, demo Space |
+| MLP clásico rango 2 | Red clásica tabular | 1.175 | No aplica | 99,80% / 88,60% / 0,0336 | No disponible | Ablación interna del paper |
+| GBDT Scikit-Learn | Árboles gradient boosting | No disponible | No aplica | 99,00% / 89,60% / 0,0221 | BSD (Scikit-Learn) | Biblioteca estándar |
+| Baseline lineal | LogReg + Ridge | 99 | No aplica | 99,20% / 58,60% / 0,0207 | No disponible | Ablación interna del paper |
 
-No se dispone de comparativas con otros modelos cuánticos o híbridos publicados para esta tarea específica en la información proporcionada.
+No se dispone de comparación con otros VQC públicos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor declara explícitamente cero ventaja de precisión o latencia del componente cuántico sobre alternativas clásicas en datos de 8 dimensiones; las ablaciones clásicas igualan o superan al modelo híbrido.
-- El 96,9% de los parámetros son clásicos, por lo que el modelo es predominantemente un MLP con un cuello de botella cuántico de 36 ángulos.
-- Entrenado sobre datos sintéticos biocinemáticos (2.500 muestras), no sobre grabaciones reales de bailarines; la generalización a telemetría real no está validada.
-- Dominio muy restringido: solo krump y kinesiología de danza urbana; no es un modelo de propósito general.
-- Solo soporta inglés en su documentación.
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes.
-- Riesgo de sobreajuste por el tamaño reducido del conjunto de prueba (500 muestras).
-- La licencia Apache 2.0 permite uso comercial, pero la utilidad comercial del modelo es dudosa dado que alternativas clásicas son más rápidas y precisas.
-- La reproducibilidad depende de los recibos de auditoría JSON incluidos; no se documentan pesos del modelo en formato estándar (safetensors, GGUF), lo que dificulta la reutilización directa.
+- El propio autor declara cero ventaja de precisión o latencia del componente cuántico: las ablaciones clásicas igualan o superan al híbrido con latencias 30-50 veces menores en CPU local.
+- Los datos de entrenamiento son sintéticos (2.500 muestras generadas con base biophysical), no capturados de bailarines reales; la generalización a telemetría del mundo real no está validada.
+- El repositorio no contiene pesos publicados (tamaño 0,0 GB), solo documentación, PDF y recibos de auditoría; la reproducibilidad depende de reentrenar o de la demo Space.
+- Riesgo de alucinación no aplicable al no ser un modelo generativo, pero sí hay riesgo de sobreajuste a la distribución sintética y de clasificaciones erróneas fuera del vocabulario de 5 clases por cabeza.
+- Idioma: metadatos solo en inglés; la documentación del portal está en 10 idiomas, pero el modelo no procesa texto.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción.
+- Las referencias arXiv incluidas en los tags (1904.03278, 2406.10454, 2410.21229, 2609.16089, 2604.03999, 2503.04613) no están verificadas en la información disponible; algunas fechas de identificador son posteriores a la creación del repositorio y deben tratarse con cautela.
+- Escalado a más de 10 qubits no evaluado; los resultados de mitigación de barren plateaus se limitan al rango 4-10.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/socialprescribing/quantumkrump
-- Demo interactiva (Hugging Face Space): https://huggingface.co/spaces/socialprescribing/quantumkrump
-- Portal del proyecto (10 idiomas): https://arunnadarasa.github.io/quantumkrump/
-- Monografía de referencia (PDF): quantum-krump-preprint.pdf (en el repositorio)
-- Paper pedagógico (PDF): quantum-krump-pedagogy-paper.pdf (en el repositorio)
-- Paper KrumpRobot Physical AI (PDF): krumprobot-physical-ai-paper.pdf (en el repositorio)
+- Demo interactiva (Space): https://huggingface.co/spaces/socialprescribing/quantumkrump
+- Portal del proyecto: https://arunnadarasa.github.io/quantumkrump/
+- Monografía de referencia (56 pp.): quantum-krump-preprint.pdf (en el repositorio)
+- Paper de pedagogía (15 pp.): quantum-krump-pedagogy-paper.pdf (en el repositorio)
+- Paper de KrumpRobot Physical AI (12 pp.): krumprobot-physical-ai-paper.pdf (en el repositorio)
 - Recibo de ablación y auditoría estadística: deep_review_ablation_receipt_20261111.json (en el repositorio)
-- Skill OpenClaw (ClawHub): https://clawhub.ai/arunnadarasa/skills/quantumkrump
-- Referencias arXiv citadas en los tags: arXiv:1904.03278, arXiv:2406.10454, arXiv:2410.21229, arXiv:2609.16089, arXiv:2604.03999, arXiv:2503.04613
+- Skill OpenClaw en ClawHub: https://clawhub.ai/arunnadarasa/skills/quantumkrump
+- Referencias arXiv citadas en los tags: arxiv.org/abs/1904.03278, arxiv.org/abs/2406.10454, arxiv.org/abs/2410.21229, arxiv.org/abs/2609.16089, arxiv.org/abs/2604.03999, arxiv.org/abs/2503.04613

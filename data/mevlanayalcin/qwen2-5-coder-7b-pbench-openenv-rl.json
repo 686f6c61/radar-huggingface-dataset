@@ -5,7 +5,7 @@
   "author": "mevlanayalcin",
   "url": "https://huggingface.co/mevlanayalcin/qwen2.5-coder-7b-pbench-openenv-rl",
   "created_at": "2026-12-03T13:25:25.000Z",
-  "updated_at": "2026-12-04T07:24:15.000Z",
+  "updated_at": "2026-12-04T20:34:20.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "reinforcement-learning",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 45,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

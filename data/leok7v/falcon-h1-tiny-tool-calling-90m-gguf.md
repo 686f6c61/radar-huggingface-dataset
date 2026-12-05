@@ -2,91 +2,89 @@
 
 ## Resumen
 
-Falcon-H1-Tiny-Tool-Calling-90M es un modelo de lenguaje causal decoder-only de 90 millones de parametros desarrollado por el Falcon-LLM Team del Technology Innovation Institute (TII) de Abu Dabi. Forma parte de la familia Falcon-H1-Tiny, una serie de modelos extremadamente pequenos orientados a despliegue en el borde (edge) y a tareas de tool calling. Este repositorio concreto es un espejo no modificado del original `tiiuae/Falcon-H1-Tiny-Tool-Calling-90M-GGUF`, publicado por el usuario leok7v, que unicamente contiene el fichero cuantizado en Q8_0.
+Falcon-H1-Tiny-Tool-Calling-90M es un modelo de lenguaje causal decoder-only de muy pequeno tamano (aproximadamente 90 millones de parametros, 107.908.288 en los pesos safetensors) desarrollado por el equipo Falcon-LLM del Technology Innovation Institute (TII) de Abu Dabi. Forma parte de la familia Falcon-H1-Tiny, una serie de modelos extremadamente pequenos orientados a despliegue en el borde (edge) y a tareas de llamada a herramientas (tool calling) en entornos con recursos muy limitados.
 
-La relevancia del modelo radica en su arquitectura hibrida, que combina capas de Transformer con capas basadas en Mamba (modelo de espacio de estados), lo que permite reducir el coste computacional en contextos largos manteniendo la calidad de un transformer clasico. Con solo 90M de parametros nominales (107.908.288 reales segun los pesos en safetensors del modelo base), esta disenado para ejecutarse en dispositivos con recursos muy limitados: moviles, Raspberry Pi, navegadores o sistemas embebidos.
+La arquitectura es hibrida, combinando capas de transformer con capas basadas en Mamba (State Space Models), lo que permite un coste de atencion reducido y un mejor comportamiento en secuencias largas a un coste computacional muy bajo. El modelo esta especializado en conversacion y en invocacion de funciones, y esta pensado para integrarse en agentes ligeros, asistentes embebidos o pipelines donde el coste por inferencia debe ser minimo.
 
-El modelo esta especializado en tool calling, es decir, en la generacion de llamadas estructuradas a funciones externas dentro de flujos conversacionales. Esta orientado principalmente al ingles y se distribuye bajo la licencia Falcon-LLM, con una politica de uso aceptable asociada.
+Este repositorio concreto (leok7v/Falcon-H1-Tiny-Tool-Calling-90M-GGUF) es un espejo no oficial del repositorio original de TII en formato GGUF. Incluye el fichero Q8_0 sin modificar y un fichero derivado (Q4_0 con el tensor de salida reemplazado por su version Q8_0). Es relevante ahora porque demuestra que es posible ejecutar tool calling funcional en hardware de consumo y en dispositivos de borde con un modelo de menos de 100 MB en cuantizacion Q4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: Transformer + Mamba (causal decoder-only) |
-| Parametros totales | 107.908.288 (nominal 90M) |
+| Arquitectura | Hibrida: transformer + Mamba (causal decoder-only) |
+| Parametros totales | 107.908.288 (aproximadamente 90M nominales) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (unico fichero en este repositorio); el repositorio original ofrece otros formatos GGUF |
+| Tipos de cuantizacion | Q8_0 y Q4_0 (con tensor de salida Q8_0 en el derivado) |
 | Idiomas soportados | Ingles |
 | Licencia | Falcon-LLM License (con Acceptable Use Policy) |
-| Formato de pesos | GGUF (Q8_0) |
+| Formato de pesos | GGUF (tambien disponible en safetensors en el repo original) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura hibrida que intercala bloques de atencion Transformer con bloques Mamba, un tipo de modelo de espacio de estados (SSM) selectivo. Esta combinacion busca aprovechar la eficiencia lineal de Mamba en secuencias largas junto con la capacidad expresiva de la atencion completa del Transformer. El resultado es un modelo con un coste de inferencia y memoria mas predecible que un transformer puro de tamano equivalente, lo que resulta critico en el rango de los 90M de parametros.
+El modelo emplea una arquitectura hibrida que combina bloques de transformer con bloques Mamba. Esta mezcla reduce el coste cuadratico de la atencion clasica y permite procesar secuencias largas con un consumo de memoria y computo mucho menor que un transformer puro del mismo tamano. Al tratarse de un modelo decoder-only causal, es adecuado para generacion autoregresiva y para conversacion multi-turno.
 
-Segun la model card, el modelo ha sido desarrollado por TII y esta especializado en tool calling. No se detallan en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado especifico para la tarea de llamadas a funciones. Para esos detalles, la model card remite al blogpost tecnico de la familia Falcon-H1-Tiny.
+Los detalles concretos del entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada; la model card remite al blogpost tecnico de la familia Falcon-H1-Tiny para el protocolo completo. El modelo esta afinado especificamente para tool calling y conversacion, segun indica su nombre y sus etiquetas. La innovacion principal es la propia escala: conseguir capacidades de invocacion de funciones en un modelo de 90M parametros gracias a la eficiencia de la arquitectura hibrida.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles.
-- Tool calling / function calling: generacion de llamadas estructuradas a funciones externas, que es la especialidad declarada del modelo.
-- Razonamiento multi-paso basico orientado a la seleccion y parametrizacion de herramientas.
-- Integracion en pipelines de agentes ligeros gracias a su reducido tamano.
-- Ejecucion en entornos de borde (edge): moviles, dispositivos embebidos, navegador.
-- Compatibilidad con `transformers`, `vLLM`, `sglang`, `llama.cpp`, `ollama` y `mlx`.
+- Tool calling / function calling: el modelo esta afinado para emitir llamadas a herramientas en formato estructurado.
+- Razonamiento multi-paso basico orientado a agentes ligeros.
+- Integracion en pipelines de agentes con contexto de conversacion.
+- Ejecucion en dispositivos de borde gracias a su reducido tamano.
 - Capacidades multilingues: limitadas al ingles segun la model card.
-- Vision, audio y modo thinking extendido: no disponibles.
+- Vision, audio y modo de razonamiento explicito (thinking): no disponibles.
 
 ## Casos de uso
 
-- Asistente de voz en dispositivos moviles: el modelo puede interpretar la intencion del usuario y emitir una llamada a funcion (por ejemplo, crear un recordatorio o consultar el tiempo) con un coste de memoria inferior a 100 MB en Q8_0, lo que permite ejecucion local sin conexion.
-- Automatizacion de hogar conectado: integrado en un hub local, traduce ordenes en lenguaje natural a llamadas a la API de dispositivos (encender luces, ajustar termostato) sin depender de la nube.
-- Enrutador de intenciones en pipelines de agentes: actua como primer eslabon que clasifica la peticion del usuario y decide que herramienta o modelo mayor debe invocarse, reduciendo coste y latencia frente a usar un LLM grande para esa funcion.
-- Extraccion estructurada de datos en formularios: dado un texto libre, genera una llamada a funcion con los campos rellenados, util para procesos de digitalizacion en entornos con requisitos de privacidad (datos que no salen del dispositivo).
-- Prototipado rapido de asistentes conversacionales: al caber en `ollama` y `llama.cpp`, permite iterar sobre disenos de tool calling en un portatil sin GPU dedicada.
-- Educacion y experimentacion: modelo de referencia para estudiar arquitecturas hibridas Transformer-Mamba y tecnicas de ajuste para function calling a muy baja escala.
-- Filtrado y clasificacion en el borde: tareas de etiquetado o moderacion ligera ejecutadas localmente en dispositivos con poca memoria.
+- Asistentes embebidos en dispositivos de borde: el modelo cabe en menos de 100 MB en Q4_0, por lo que puede ejecutarse en moviles, Raspberry Pi o microcontroladores con suficiente RAM para gestionar comandos y llamadas a funciones locales.
+- Enrutamiento de intenciones y tool calling en agentes: dado su enfoque en function calling, puede usarse como primer nivel de un agente que decide que herramienta invocar (busqueda, calculo, API) antes de delegar en un modelo mayor.
+- Automatizacion de tareas de escritorio: integrado en herramientas tipo CLI (llama.cpp, ollama) para lanzar comandos o scripts a partir de lenguaje natural con bajo coste.
+- Prototipado rapido de pipelines de agentes: sirve para validar flujos de tool calling en local antes de escalar a modelos mayores, reduciendo coste de GPU.
+- Clasificacion y extraccion estructurada en streaming: su baja latencia permite procesar flujos de texto continuos en tiempo real en hardware modesto.
+- Filtrado y preprocesado en pipelines de datos: usar el modelo para etiquetar, resumir o decidir rutas en grandes volumenes de texto donde el coste por token es critico.
+- Educacion y demos: ejemplo practico de arquitectura hibrida transformer+Mamba y de tool calling a escala minima para cursos y talleres.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al blogpost tecnico de la familia Falcon-H1-Tiny para la evaluacion detallada, pero no incluye cifras concretas en el texto proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al blogpost tecnico de la familia Falcon-H1-Tiny para la evaluacion detallada, pero no se incluyen cifras concretas en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,1-0,2 GB en Q8_0 (el repositorio ocupa 0,1 GB); en cuantizaciones menores del repositorio original, por debajo de 0,1 GB.
-- GPU recomendadas: no requiere GPU dedicada; puede ejecutarse en CPU. Cualquier GPU consumer (GTX 1050, RTX 3050, RTX 4090) es mas que suficiente.
-- Cabe en cualquier GPU consumer y en la mayoria de SoC moviles y placas tipo Raspberry Pi.
-- Opciones de despliegue: `llama.cpp`, `ollama`, `transformers`, `vLLM`, `sglang`, `mlx`.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: inferior a 1 GB en todas las cuantizaciones. El fichero Q4_0 derivado ocupa 70,7 MB y el Q8_0 completo esta en torno a 100-120 MB, por lo que la inferencia cabe holgadamente en cualquier GPU con 1 GB o mas.
+- GPU recomendadas: cualquier GPU moderna, incluidas GTX 1050, RTX 3050, RTX 4090, A100 o H100; el modelo no aprovecha la capacidad de estas ultimas por su tamano, pero funciona.
+- Cabe en GPU de consumo: si, en practicamente todas, y tambien en CPU y en dispositivos de borde.
+- Opciones de despliegue: llama.cpp, ollama, vLLM, sglang, transformers y mlx, segun la model card.
+- Latencia y throughput: no disponibles de forma oficial; por el tamano, se espera latencia de milisegundos en GPU y decenas de milisegundos en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Falcon-H1-Tiny-Tool-Calling-90M | 90M (107,9M reales) | no disponible | Falcon-LLM | GGUF, HF |
-| SmolLM2-135M (Hugging Face) | 135M | 8K (segun su model card publica) | Apache 2.0 | safetensors, GGUF |
-| Qwen2.5-0.5B (Alibaba) | 0,5B | 32K (segun su model card publica) | Apache 2.0 | safetensors, GGUF |
-| TinyLlama-1.1B | 1,1B | 2K (segun su model card publica) | Apache 2.0 | safetensors, GGUF |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Enfoque |
+|---|---|---|---|---|---|
+| Falcon-H1-Tiny-Tool-Calling-90M | ~90M (107,9M reales) | no disponible | Hibrida transformer+Mamba | Falcon-LLM | Tool calling en edge |
+| Qwen2.5-0.5B-Instruct | ~500M | 32K (segun version) | Transformer | Apache 2.0 | Conversacion general |
+| SmolLM2-135M-Instruct | ~135M | 8K | Transformer | Apache 2.0 | Conversacion general |
+| TinyLlama-1.1B | ~1,1B | 2K | Transformer | Apache 2.0 | Conversacion general |
 
-Nota: los datos de los modelos comparativos provienen de sus model cards publicas y no de la informacion proporcionada en esta busqueda; se incluyen como referencia de categoria. El punto diferencial de Falcon-H1-Tiny es su arquitectura hibrida y su especializacion explicita en tool calling a un tamano inferior a 100M de parametros.
+La comparativa con estos modelos es orientativa: Falcon-H1-Tiny destaca por su menor tamano y su especializacion en tool calling, mientras que las alternativas ofrecen mayor capacidad general y contextos mas amplios a cambio de mas parametros y, en general, licencias mas permisivas (Apache 2.0 frente a Falcon-LLM). Los datos de contexto de Falcon-H1-Tiny no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo entrenado unicamente en ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- Riesgo elevado de alucinacion en tool calling: a esta escala, la seleccion de la funcion correcta y la generacion de argumentos validos puede fallar, especialmente con esquemas de funciones complejos o muchos tools disponibles.
-- Capacidad de razonamiento y conocimiento del mundo muy limitada por el tamano; no apto para tareas que requieran conocimiento factual amplio.
-- Longitud de contexto no documentada en la informacion disponible; conviene verificar el limite real antes de usarlo en conversaciones multi-turno largas.
-- Licencia Falcon-LLM con Acceptable Use Policy: es necesario revisar los terminos (https://falconllm.tii.ae/falcon-terms-and-conditions.html) antes de cualquier uso comercial; no es una licencia permisiva tipo Apache o MIT.
-- Este repositorio es un espejo de terceros (leok7v) y no el oficial de TII; para produccion conviene usar el repositorio original `tiiuae/Falcon-H1-Tiny-Tool-Calling-90M-GGUF`.
-- Solo contiene el fichero Q8_0; si se necesita otra cuantizacion, hay que acudir al repositorio original.
-- Sin datos de benchmarks publicados en esta busqueda, no es posible validar su calidad frente a alternativas.
+- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse principalmente en ingles, puede presentar sesgos culturales y linguisticos propios de ese corpus.
+- Riesgo de alucinacion: alto en relacion con modelos mayores; con 90M parametros el conocimiento factual es muy limitado y las llamadas a herramientas pueden ser incorrectas o inventadas.
+- Limitaciones de idioma: solo ingles segun la model card; el rendimiento en castellano no esta garantizado.
+- Limitaciones de contexto: la longitud de contexto no esta disponible; no debe asumirse una ventana larga.
+- Licencia: Falcon-LLM License con Acceptable Use Policy; es necesario revisar los terminos antes de uso comercial. El repositorio es un espejo no oficial, no mantenido por TII.
+- El fichero derivado Q4_0-out-Q8_0 modifica un tensor respecto al original de los autores; conviene validar su comportamiento antes de usarlo en produccion.
+- Para tareas que requieran razonamiento complejo, matematicas avanzadas o codigo de calidad, este modelo no es adecuado; debe usarse como componente ligero dentro de un sistema mayor.
 
 ## Enlaces
 
-- Repositorio espejo en Hugging Face: https://huggingface.co/leok7v/Falcon-H1-Tiny-Tool-Calling-90M-GGUF
-- Repositorio original: https://huggingface.co/tiiuae/Falcon-H1-Tiny-Tool-Calling-90M-GGUF
+- Repositorio Hugging Face (espejo): https://huggingface.co/leok7v/Falcon-H1-Tiny-Tool-Calling-90M-GGUF
+- Repositorio original de TII: https://huggingface.co/tiiuae/Falcon-H1-Tiny-Tool-Calling-90M-GGUF
 - Blogpost tecnico de Falcon-H1-Tiny: https://huggingface.co/spaces/tiiuae/tiny-h1-blogpost
-- Terminos de licencia Falcon-LLM: https://falconllm.tii.ae/falcon-terms-and-conditions.html
-- TII (Technology Innovation Institute): https://www.tii.ae
-- Servidor de Discord del equipo Falcon-LLM: https://discord.gg/trwMYP9PYm
+- Licencia Falcon-LLM: https://falconllm.tii.ae/falcon-terms-and-conditions.html
+- TII: https://www.tii.ae
+- Servidor Discord del equipo Falcon-LLM: https://discord.gg/trwMYP9PYm

@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 124,
+  "downloads_30d": 130,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - naapeli/Generating-open-source-chess-puzzles",
-      "url": "https://github.com/naapeli/Generating-open-source-chess-puzzles",
-      "snippet": "Contribute to naapeli/Generating-open-source-chess-puzzles development by creating an account on GitHub."
-    },
-    {
-      "title": "Generating Creative Chess Puzzles - arXiv.org",
-      "url": "https://arxiv.org/html/2510.23881v1",
-      "snippet": "Abstract While Generative AI rapidly advances in various domains, generating truly creative, aesthetic, and counter-intuitive outputs remains a challenge. This paper presents an approach to tackle these difficulties in the domain of chess puzzles."
-    },
-    {
-      "title": "[2510.23881] Generating Creative Chess Puzzles - arXiv.org",
-      "url": "https://arxiv.org/abs/2510.23881",
-      "snippet": "While Generative AI rapidly advances in various domains, generating truly creative, aesthetic, and counter-intuitive outputs remains a challenge. This paper presents an approach to tackle these difficulties in the domain of chess puzzles. We start by benchmarking Generative AI architectures, and then introduce an RL framework with novel rewards based on chess engine search statistics to ..."
-    },
-    {
-      "title": "Chess Puzzle Generator - AI Prompt",
-      "url": "https://docsbot.ai/prompts/education/chess-puzzle-generator",
-      "snippet": "Education & Learning AI Prompt Chess Puzzle Generator Generates 18 chess puzzles across three categories with defined difficulty and solution lengths. Perfectly crafted free system prompt or custom instructions for ChatGPT, Gemini, and Claude chatbots and models."
-    },
-    {
-      "title": "Generating Creative Chess Puzzles - There&#x27;s An AI For That",
-      "url": "https://theresanaiforthat.com/paper/generating-creative-chess-puzzles/",
-      "snippet": "While Generative AI rapidly advances in various domains, generating truly creative, aesthetic, and counter-intuitive outputs remains a challenge. This paper presents an approach to tackle these difficulties in the domain of chess puzzles. We start by benchmarking Generative AI architectures, and then introduce an RL framework with novel rewards based on chess engine search statistics to ..."
-    }
-  ]
+  "sources": []
 }

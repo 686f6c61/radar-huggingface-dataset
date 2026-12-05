@@ -2,96 +2,106 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B es un modelo de lenguaje causal multimodal (texto, imagen y vídeo) publicado por el equipo Qwen en abril de 2026 y distribuido en formato abierto. La versión aquí documentada, alojada por el usuario SevenDays3D, es una conversión a GGUF del modelo base oficial `Qwen/Qwen3.6-35B-A3B`, pensada para inferencia local y despliegues con llama.cpp y derivados. El modelo emplea una arquitectura Mixture-of-Experts (MoE) con 35.505.251.456 parámetros totales y aproximadamente 3.000 millones de parámetros activos por token, lo que permite un coste de cómputo por token propio de un modelo mucho más pequeño.
+Qwen3.6-35B-A3B es un modelo de lenguaje multimodal de tipo Mixture-of-Experts (MoE) desarrollado por el equipo Qwen (Alibaba), publicado en abril de 2026. Esta ficha corresponde a la republicación de cuantizaciones GGUF realizada por el usuario SevenDays3D bajo el identificador SevenDays3D/Qwen3.6-35B-A3B, que empaqueta los pesos del modelo base Qwen/Qwen3.6-35B-A3B en formato GGUF para su ejecución en CPU y GPU de consumo.
 
-La propuesta de valor se centra en el "agentic coding": razonamiento a nivel de repositorio, tareas de frontend y uso intensivo de herramientas. Incorpora una ventana de contexto nativa de 262.144 tokens, ampliable hasta 1.010.000 mediante YaRN, y una innovación denominada "Thinking Preservation" que permite conservar el contexto de razonamiento entre turnos para reducir el consumo de tokens en flujos iterativos. También soporta Multi-Token Prediction (MTP).
+El modelo combina un transformer causal con un codificador visual, lo que le permite procesar texto, imágenes y vídeo. Con 35.500 millones de parámetros totales y aproximadamente 3.000 millones activos por token, emplea 256 expertos (8 enrutados más 1 compartido) en 40 capas con dimensión oculta de 2048. Su contexto nativo es de 262.144 tokens, ampliable hasta 1.010.000 mediante YaRN.
 
-Es relevante ahora porque combina un contexto muy largo, capacidades multimodales y un rendimiento destacado en benchmarks de agentes (SWE-bench Verified 73.4, Terminal-Bench 2.0 51.5) con una licencia Apache 2.0 y pesos en GGUF que facilitan su ejecución en hardware de consumo, algo poco habitual en modelos de esta categoría.
+Su relevancia actual radica en el enfoque en programación agéntica: obtiene 73,4 en SWE-bench Verified y 51,5 en Terminal-Bench 2.0, con soporte explícito de tool calling, preservación de razonamiento entre turnos y Multi-Token Prediction (MTP). La licencia Apache 2.0 y la disponibilidad de cuantizaciones GGUF lo hacen desplegable en hardware modesto, incluido un equipo con 32 GB de RAM y sin GPU.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con MoE y encoder visual (multimodal texto/imagen/vídeo) |
-| Parametros totales | 35.505.251.456 |
-| Parametros activos | ~3.000 millones (8 expertos enrutados + 1 compartido de 256) |
+| Arquitectura | Transformer causal multimodal (MoE) con codificador visual |
+| Parámetros totales | 35.505.251.456 (35,5 B) |
+| Parámetros activos | ~3 B (8 expertos enrutados + 1 compartido de 256) |
 | Longitud de contexto | 262.144 tokens nativo; hasta 1.010.000 con YaRN |
-| Tipos de cuantizacion | GGUF (el repo distribuye cuantizaciones GGUF; niveles concretos no disponibles) |
-| Idiomas soportados | Ruso (declarado en la model card); cobertura multilingüe del modelo base no detallada |
+| Tipos de cuantización | GGUF (Q6_K citado en la model card); otras variantes no especificadas |
+| Idiomas soportados | Ruso (declarado en la model card); capacidades multilingües del base no detalladas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 138,1 GB); el modelo base original en safetensors |
+| Formato de pesos | GGUF (repo de 159,8 GB); base en safetensors |
+| Capas | 40 |
+| Dimensión oculta | 2048 |
+| Expertos | 256 (8 enrutados + 1 compartido) |
+| Entrenamiento especial | Multi-Token Prediction (MTP) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal con 40 capas, dimensión oculta de 2048 y una capa MoE con 256 expertos, de los que se activan 8 enrutados más 1 compartido por token. Esta configuración mantiene la capacidad total en 35.500 millones de parámetros mientras reduce el cómputo por token al equivalente a un modelo de ~3.000 millones activos. Incluye un encoder visual que habilita la entrada de imágenes y vídeo, y fue entrenado con Multi-Token Prediction (MTP), técnica que permite predecir varios tokens por paso y acelera la decodificación.
+El modelo es un transformer causal con arquitectura Mixture-of-Experts y un codificador visual acoplado, lo que lo convierte en un modelo multimodal de entrada imagen-texto (la pipeline declarada es image-text-to-video, aunque la model card describe capacidades de texto, imagen y vídeo). La capa MoE distribuye 256 expertos con 8 activos más uno compartido por token, lo que permite mantener un coste de inferencia cercano al de un modelo de 3 B activos pese a los 35,5 B totales. La dimensión oculta es de 2048 y el modelo tiene 40 capas.
 
-La model card indica que el modelo se construyó a partir de feedback de la comunidad, con énfasis en estabilidad y utilidad práctica. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. La innovación más destacable es "Thinking Preservation", que permite reutilizar el contexto de razonamiento de mensajes previos, reduciendo el gasto de tokens y mejorando la coherencia en tareas agénticas iterativas. El contexto largo se logra de forma nativa hasta 262K y se extiende a ~1M mediante escalado YaRN.
+El entrenamiento incorpora Multi-Token Prediction (MTP), una técnica que predice varios tokens por paso y que habilita decodificación especulativa nativa. La model card menciona que el modelo se construyó a partir de feedback de la comunidad y hace énfasis en estabilidad y utilidad práctica. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. Sí se documenta una innovación destacable: la "preservación de razonamiento" (thinking preservation), que retiene el contexto de razonamiento de mensajes previos para acelerar el desarrollo iterativo y reducir el consumo de tokens.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, con modo "thinking" activado por defecto y modo instruct sin razonamiento.
-- Programación agéntica: resolución de issues, razonamiento a nivel de repositorio y desarrollo frontend (QwenWebBench).
-- Soporte de tool calling y function calling, con integración recomendada vía Qwen-Agent y Qwen Code.
-- Razonamiento multi-paso y flujos agénticos con preservación de contexto de razonamiento entre turnos.
-- Capacidades multimodales: comprensión de imágenes y vídeo (MMMU, VideoMMMU, RefCOCO, OmniDocBench).
-- Matemáticas y razonamiento científico de nivel avanzado (AIME26, GPQA, MMLU-Pro).
-- Contexto muy largo (hasta ~1M tokens con YaRN) para análisis de documentos y código extensos.
-- Multilingüe en tareas de código (SWE-bench Multilingual); el idioma declarado explícitamente en la tarjeta es el ruso.
+- Generación de texto y razonamiento multi-paso, con modo de razonamiento activable o desactivable mediante etiquetas think y el parámetro enable_thinking.
+- Programación agéntica: resolución de tareas a nivel de repositorio, frontend y razonamiento de código (SWE-bench Verified 73,4; SWE-bench Multilingual 67,2).
+- Uso de terminal y herramientas de línea de comandos (Terminal-Bench 2.0: 51,5).
+- Tool calling / function calling, con integración recomendada con Qwen-Agent y Qwen Code.
+- Capacidades de visión: comprensión de documentos (OmniDocBench1.5: 89,9), grounding visual (RefCOCO: 92,0) y vídeo (VideoMMMU: 83,7).
+- Razonamiento matemático y científico (AIME26: 92,7; GPQA: 86,0; MMLU-Pro: 85,2).
+- Preservación de razonamiento entre turnos (preserve_thinking: True) para escenarios agénticos iterativos.
+- Capacidades multilingües parcialmente documentadas (el tag de idioma solo declara ruso).
+- Decodificación especulativa mediante Multi-Token Prediction (MTP).
+- Compatibilidad con Transformers, vLLM, SGLang y KTransformers.
 
 ## Casos de uso
 
-- Agente de resolución de incidencias en repositorios: el modelo puede leer un issue, navegar el código y proponer un parche, apoyándose en SWE-bench Verified 73.4 y en su ventana de contexto para manejar repositorios grandes.
-- Generación de frontend en producción: con temperature=0.6 y top_p=0.95, encaja en pipelines que generan componentes web (QwenWebBench 1397), integrándose en herramientas de CI/CD mediante tool calling.
-- Automatización de terminal y DevOps: Terminal-Bench 2.0 de 51.5 lo hace adecuado para agentes que ejecutan comandos, interpretan salidas y corrigen errores en entornos controlados.
-- Análisis de documentación técnica extensa: con contexto nativo de 262K y hasta ~1M con YaRN, puede procesar manuales, contratos o bases de código completas en una sola pasada.
-- Asistente multimodal de soporte: al aceptar imagen y vídeo, puede atender tickets con capturas de pantalla o grabaciones y describir o diagnosticar el problema.
-- Investigación asistida en matemáticas y ciencia: AIME26 92.7 y GPQA 86.0 lo sitúan como apoyo para razonamiento simbólico y verificación de hipótesis.
-- Despliegue local con privacidad de datos: la distribución en GGUF permite ejecutarlo en infraestructura propia sin enviar datos a terceros, útil en entornos regulados.
+- Programación agéntica en repositorios: el modelo puede resolver issues y generar parches multi-archivo gracias a su contexto de 262K tokens nativo y a SWE-bench Verified de 73,4, integrándose en flujos tipo Qwen Code o Qwen-Agent.
+- Automatización de tareas de terminal y CI/CD: con Terminal-Bench 2.0 de 51,5 y soporte de tool calling, puede ejecutar comandos, interpretar salidas y encadenar pasos en pipelines de integración continua.
+- Desarrollo frontend asistido: QwenWebBench de 1397 y las temperaturas recomendadas para WebDev (0,6) lo orientan a generación de interfaces y componentes con alta fidelidad.
+- Extracción de información de documentos: OmniDocBench1.5 de 89,9 y el codificador visual permiten procesar PDFs, formularios e imágenes escaneadas en pipelines de digitalización.
+- Análisis de vídeo e imagen: VideoMMMU de 83,7 y RefCOCO de 92,0 habilitan tareas de descripción, grounding y respuesta a preguntas sobre contenido audiovisual.
+- Asistente de razonamiento científico y matemático: AIME26 de 92,7 y GPQA de 86,0 lo hacen adecuado para tutoría técnica, verificación de demostraciones y resolución de problemas cuantitativos.
+- Despliegue en CPU sin GPU: la configuración documentada con llama.cpp, Q6_K y 32 GB de RAM permite ejecutar el modelo en estaciones de trabajo sin acelerador, útil para entornos aislados o de bajo presupuesto.
+- Agentes conversacionales de largo aliento: la preservación de razonamiento y el contexto extensible a 1M tokens reducen el coste de tokens en sesiones iterativas prolongadas.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Resultado |
 |---|---|
-| SWE-bench Verified | 73.4 |
-| SWE-bench Multilingual | 67.2 |
-| Terminal-Bench 2.0 | 51.5 |
+| SWE-bench Verified | 73,4 |
+| SWE-bench Multilingual | 67,2 |
+| Terminal-Bench 2.0 | 51,5 |
 | QwenWebBench | 1397 |
-| MCPMark | 37.0 |
-| NL2Repo | 29.4 |
-| GPQA | 86.0 |
-| AIME26 | 92.7 |
-| MMLU-Pro | 85.2 |
-| MMMU | 81.7 |
-| OmniDocBench1.5 | 89.9 |
-| RefCOCO | 92.0 |
-| VideoMMMU | 83.7 |
+| MCPMark | 37,0 |
+| NL2Repo | 29,4 |
+| GPQA | 86,0 |
+| AIME26 | 92,7 |
+| MMLU-Pro | 85,2 |
+| MMMU | 81,7 |
+| OmniDocBench1.5 | 89,9 |
+| RefCOCO | 92,0 |
+| VideoMMMU | 83,7 |
 
-No se han publicado en la información disponible resultados comparativos directos frente a modelos concretos de la competencia.
+No se dispone de resultados comparativos con otros modelos en la información proporcionada; los datos anteriores son los publicados en la model card del modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma exacta. Con 35.500 millones de parámetros totales, una cuantización de 4 bits requiere del orden de 18-22 GB solo para pesos; a 8 bits, unos 36 GB; en FP16, unos 71 GB. Estas cifras son estimaciones por tamaño y no proceden de la model card.
-- GPU recomendadas: para FP16, A100 80 GB o H100; para cuantizaciones de 4-8 bits, GPUs de 24 GB o más (RTX 4090, RTX 3090, L40S) pueden ser suficientes, aunque la VRAM de contexto largo debe sumarse.
-- Cabe en GPU de consumo en cuantizaciones bajas (GGUF), siempre que se ajuste la longitud de contexto.
-- Opciones de despliegue: llama.cpp y derivados para GGUF; vLLM, SGLang y KTransformers recomendados para producción según la model card; compatibilidad con Hugging Face Transformers.
-- Latencia y throughput: no disponibles. La arquitectura MoE de ~3.000 millones activos y la decodificación con MTP deberían reducir el coste por token frente a un modelo denso de 35B, pero no se aportan cifras.
+- VRAM estimada: no disponible de forma explícita; el repo GGUF ocupa 159,8 GB, por lo que las cuantizaciones de menor tamaño reducen sustancialmente el requisito. La model card cita Q6_K ejecutable en 32 GB de RAM sin GPU.
+- GPU recomendadas: no especificadas en la información disponible; por tamaño, un modelo de 35,5 B en cuantizaciones de 4-8 bits requiere GPUs de 24-48 GB o superiores (RTX 4090, A100, H100) para inferencia completa en GPU.
+- GPU de consumo: cabe en GPUs de 24 GB (RTX 4090) solo con cuantizaciones agresivas y posible offload; en configuraciones de mayor precisión requiere múltiples GPU o offload a RAM.
+- Despliegue: llama.cpp (configuración documentada con llama.exe, --n-gpu-layers 0, --ctx-size 8192, --threads 12), vLLM, SGLang y KTransformers para producción.
+- Latencia y throughput: no disponibles. La model card recomienda un contexto mínimo de 128K tokens para preservar la calidad del razonamiento y una longitud de salida de 32.768 tokens (hasta 81.920 en tareas complejas).
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de modelos comparables (parámetros, contexto, benchmarks, licencia) que permitan una comparación rigurosa. Se indica "no disponible".
+No disponible. La información proporcionada no incluye datos de modelos comparables de la misma categoría (MoE multimodal de ~35 B con contexto largo), por lo que no es posible establecer una comparativa rigurosa con parámetros, contexto, rendimiento, licencia y disponibilidad verificables.
 
 ## Limitaciones y advertencias
 
-- La model card declara únicamente el ruso como idioma; el rendimiento en castellano no está documentado y debe validarse empíricamente.
-- Riesgo de alucinación inherente a los modelos generativos, especialmente en modo sin razonamiento y en tareas de código donde el contexto no cubre el repositorio completo.
-- Sesgos: no se documentan análisis de sesgo en la información disponible.
-- El contexto efectivo puede degradarse con longitudes extremas (hasta ~1M con YaRN); la propia tarjeta recomienda no bajar de 128K para preservar la calidad del razonamiento.
-- La licencia Apache 2.0 permite uso comercial, pero esta conversión GGUF es de un tercero (SevenDays3D); conviene verificar la integridad y fidelidad de la cuantización frente al modelo base oficial.
-- El pipeline declarado (`image-text-to-video`) no parece coherente con la naturaleza del modelo (LLM multimodal); debe tratarse con cautela.
-- El repo ocupa 138,1 GB, lo que implica requisitos de almacenamiento considerables.
-- Para producción se recomienda SGLang, vLLM o KTransformers; el uso con llama.cpp puede no alcanzar el mismo rendimiento.
+- El tag de idioma solo declara ruso; el soporte real de otros idiomas (incluido el castellano) no está documentado y debe validarse empíricamente.
+- La pipeline declarada (image-text-to-video) no coincide con la descripción de la model card (modelo de lenguaje multimodal texto-imagen-vídeo); conviene verificar el comportamiento real de generación de vídeo.
+- Riesgo de alucinación inherente a los modelos de lenguaje; los benchmarks de agente (NL2Repo 29,4, MCPMark 37,0) indican margen de mejora en tareas de repositorio y protocolos MCP.
+- La model card no detalla sesgos conocidos, composición del dataset ni proceso de alineación (RLHF/DPO), lo que limita la evaluación de riesgos.
+- Las cuantizaciones GGUF pueden degradar la calidad respecto a los pesos originales en safetensors; la configuración de CPU documentada usa contexto de 8192 tokens, muy por debajo del nativo.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), conviene revisar las condiciones del modelo base Qwen/Qwen3.6-35B-A3B y de los pesos originales.
+- El repositorio es una republicación de un tercero (SevenDays3D), no oficial de Qwen; la integridad y actualización de los pesos GGUF dependen del autor.
+- Para producción se recomienda SGLang, vLLM o KTransformers y un contexto mínimo de 128K tokens para no degradar el razonamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face (conversión GGUF): https://huggingface.co/SevenDays3D/Qwen3.6-35B-A3B
-- Modelo base oficial: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Hugging Face (esta republicación GGUF): https://huggingface.co/SevenDays3D/Qwen3.6-35B-A3B
+- Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Repositorio de llama.cpp (referenciado en la configuración de CPU): no disponible en la información proporcionada
+- Qwen-Agent y Qwen Code: no disponibles como enlaces directos en la información proporcionada
+- Paper, blog o demo oficiales: no disponibles en la información proporcionada

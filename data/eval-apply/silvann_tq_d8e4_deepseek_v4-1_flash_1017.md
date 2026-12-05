@@ -2,91 +2,99 @@
 
 ## Resumen
 
-silvann_tq_D8E4_deepseek_v4.1_flash_1017 es un empaquetado cuantizado de DeepSeek-V4.1-Flash-1017, el modelo publicado por DeepSeek el 17 de octubre de 2026. No se trata de un modelo nuevo, sino de una recodificación de los pesos originales en el formato propietario `silvann-packed-v3` del motor SiLVANN (Eval-Apply GPU Interpreter), con el objetivo de reducir el espacio en disco y permitir la inferencia con un runtime alternativo al de `transformers`.
+silvann_tq_D8E4_deepseek_v4.1_flash_1017 es un empaquetado cuantizado del modelo DeepSeek-V4.1-Flash-1017 de DeepSeek, publicado por el usuario eval-apply. No se trata de un modelo nuevo ni de un ajuste fino: el autor solo modifica cómo se almacenan los pesos, reempaquetándolos para el motor de inferencia SiLVANN (Eval-Apply GPU Interpreter y su librería de redes neuronales). El modelo base conserva toda su arquitectura y capacidades originales; lo que cambia es el formato de almacenamiento y el runtime que lo ejecuta.
 
-El pack aplica una rotación de Hadamard con signos por bloques sobre cada matriz de pesos a lo largo de su eje de entrada, seguida de una cuantización con escala por fila (TurboQuant). La política de anchos es `D8E4`: la parte densa (atención, indexer y expertos compartidos) se guarda a 8 bits y los expertos enrutados a 4 bits, replicando las anchuras FP8 y FP4 del lanzamiento original. Los tensores pequeños (norms, routers, mapas de hiperconexión, attention sinks) se conservan sin pérdida y el embedding y la cabeza de salida se almacenan a 8 bits.
+El empaquetado aplica una rotación bloqueada de Hadamard y signos sobre cada matriz de pesos a lo largo de su eje de entrada, seguida de una cuantización con escala por fila (TurboQuant). La parte densa (atención, indexer, expertos compartidos) se guarda a 8 bits y los expertos enrutados a 4 bits, replicando las anchuras que la release original ya empleaba (FP8 y FP4). El resultado ocupa 457,9 GiB frente a los 475,3 GiB del original, con las tablas Engram (189,1 GiB) conservadas byte a byte.
 
-El resultado ocupa 457,9 GiB frente a los 475,3 GiB del release original, de los cuales 189,1 GiB corresponden a las tablas Engram, que se mantienen byte a byte con los mismos SHA-256 del repositorio de DeepSeek. El pack solo puede leerse con el runtime de SiLVANN, no con `transformers`, y el repositorio no incluye plantilla Jinja de chat: SiLVANN reproduce la codificación de prompt propia de DeepSeek.
+La relevancia de este repositorio es fundamentalmente práctica: permite ejecutar un modelo de gran tamaño en el runtime SiLVANN con verificación numérica frente a la implementación de referencia de DeepSeek, incluyendo visión y contexto largo, sin depender de transformers. Está publicado bajo licencia MIT, la misma del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), torre de visión ViT de 32 bloques y memoria Engram (n-gram) |
+| Arquitectura | Transformer con atención, indexer, expertos compartidos y expertos enrutados (MoE), torre de visión ViT de 32 bloques y memoria Engram (n-gram) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (modelo MoE; el pack separa expertos enrutados de expertos compartidos) |
+| Parametros activos | no disponible |
 | Longitud de contexto | 1.048.576 posiciones |
-| Tipos de cuantizacion | D8E4: 8 bits en parte densa (atención, indexer, expertos compartidos), 4 bits en expertos enrutados, embedding y cabeza a 8 bits, tensores pequeños sin pérdida |
+| Tipos de cuantizacion | Parte densa a 8 bits, expertos enrutados a 4 bits, embedding y head a 8 bits, normas/routers/mapas de hiperconexión/attention sinks sin pérdida; formato `silvann-packed-v3` |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (la del modelo original de DeepSeek) |
-| Formato de pesos | `silvann-packed-v3` (`pack.json`, `layers/NNN/`, `global.pkl`, `engram/`, `vision.pkl`); no compatible con `transformers` |
+| Licencia | MIT |
+| Formato de pesos | `silvann-packed-v3` (pack.json, layers/NNN/, global.pkl, engram/, vision.pkl); no compatible con transformers |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de DeepSeek-V4.1-Flash-1017, un transformer con mezcla de expertos que incorpora varios componentes destacables: un indexer que selecciona 512 de los latentes comprimidos a partir de la posición 128, un mecanismo de hiperconexiones con mapas propios, attention sinks y una memoria Engram de tipo n-gram que el runtime lee del disco fila a fila. La torre de visión es un ViT de 32 bloques con un aligner; cada imagen se representa como un span de hasta 1.024 tokens, enrutado mediante el sesgo `bias_vl` de cada capa y excluido de la memoria n-gram.
+El modelo base es un transformer con mezcla de expertos (MoE) que combina atención con un mecanismo de indexer, expertos compartidos y expertos enrutados, además de mapas de hiperconexión, attention sinks y una memoria Engram basada en n-gramas. Incorpora una torre de visión de 32 bloques ViT con aligner, y un procesador de imagen que representa cada imagen como un span de hasta 1.024 tokens, enrutado mediante `bias_vl` y excluido de la memoria n-gram. El contexto nativo alcanza 1.048.576 posiciones; a partir de 16.384 posiciones, la capa 20 selecciona bloques candidatos que determinan dónde miran las capas posteriores. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-El pack de SiLVANN no reentrena ni modifica los pesos en su semántica: aplica una rotación de Hadamard con signos por bloques y una cuantización TurboQuant con escala por fila, y conserva sin pérdida los tensores sensibles. La validación publicada por el autor compara el pack contra el `inference/model.py` original sobre los mismos pesos: el siguiente token coincide con la referencia (" Rome", KL 0,0005 sobre el vocabulario); en 1.300 posiciones, 34 de 35 comprobaciones por capa pasan los límites del test frente a fp32 (medianas de 1,3e-3 a 2,9e-3), con un único fallo en un router con dos puntuaciones separadas por 8,3e-5. La lectura por filas coincide con la lectura posición a posición (KL 6e-11), la torre de visión queda más cerca de float32 que el bfloat16 del release (3,1e-3 frente a 2,6e-2) y, más allá de 16.384 posiciones, la selección de bloques candidatos de la capa 20 reproduce `select_candidate_blocks` hasta el latente 17.300, con KL 0,0000 en un prompt de 17.283 posiciones.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de RLHF o DPO del modelo original en la información proporcionada.
+La innovación de este repositorio es el códec de almacenamiento: rotación bloqueada de Hadamard y signos por eje de entrada, cuantización con escala por fila, y una política de anchura por tensor descrita en `pack.json`. Las tablas Engram se leen del disco fila a fila según las solicita la memoria n-gram, sin ocupar RAM, y sus SHA-256 coinciden con los del repositorio original. La verificación frente a `inference/model.py` de DeepSeek reporta KL 0,0005 en el siguiente token sobre el vocabulario, 34 de 35 comprobaciones por capa dentro de los límites (medianas 1,3e-3 a 2,9e-3 frente a fp32), coincidencia de lectura por filas frente a posición a posición (KL 6e-11), y KL 0,0000 en un prompt de 17.283 posiciones.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con modo de pensamiento (thinking) y control del esfuerzo de razonamiento, codificado por SiLVANN según el `encoding.py` del release.
-- Generación de código y matemáticas, según las evaluaciones de razonamiento, código y agentes reportadas por DeepSeek para la actualización del 17 de octubre de 2026.
-- Tool calling y function calling, con la codificación de llamadas a herramientas del release reproducida token a token.
-- Capacidades de agente y razonamiento multi-paso.
-- Visión: torre ViT de 32 bloques con aligner, procesamiento de imágenes como spans de hasta 1.024 tokens y enrutamiento por `bias_vl`.
-- Contexto largo: hasta 1.048.576 posiciones, con selección de latentes por el indexer y bloques candidatos en capas profundas más allá de 16.384 posiciones.
-- Memoria Engram de n-gram leída desde disco, sin consumo de RAM.
+- Generación de texto y razonamiento, heredados del modelo base DeepSeek-V4.1-Flash-1017.
+- Procesamiento de imágenes mediante torre ViT de 32 bloques, con hasta 1.024 tokens por imagen.
+- Contexto largo de hasta 1.048.576 posiciones, con selección de bloques candidatos más allá de 16.384 posiciones.
+- Memoria Engram basada en n-gramas, leída desde disco sin consumo de RAM.
+- Codificación de prompt compatible con DeepSeek: modo thinking, esfuerzo de razonamiento y tool calls, replicando `encoding.py` token a token.
+- Soporte de tool calling y function calling a través de la codificación de prompt de DeepSeek.
 - Capacidades multilingües: no disponible en la información proporcionada.
+- No incluye plantilla de chat Jinja; el chat lo gestiona el runtime SiLVANN.
 
 ## Casos de uso
 
-- Razonamiento y análisis sobre documentos extensos: con 1.048.576 posiciones de contexto, el modelo puede procesar libros completos, expedientes o bases de código en una sola pasada sin fragmentación, apoyándose en el indexer para seleccionar los latentes relevantes.
-- Agentes autónomos con tool calling: la codificación de llamadas a herramientas del release permite integrar el modelo en bucles de agente multi-paso que consulten APIs, ejecuten comandos o recuperen información externa.
-- Asistencia a la programación en producción: las evaluaciones de código reportadas por DeepSeek para esta actualización y el soporte de function calling lo hacen apto para pipelines de revisión, generación de tests y corrección automática.
-- Análisis de documentos con imágenes: la torre de visión permite procesar capturas, diagramas o páginas escaneadas junto al texto, con cada imagen ocupando hasta 1.024 tokens del contexto.
-- Investigación sobre cuantización extrema: el pack sirve como banco de pruebas para estudiar el impacto de la rotación de Hadamard y TurboQuant en un MoE de gran escala, con métricas KL publicadas frente al modelo de referencia.
-- Despliegue en entornos con VRAM limitada y mucho almacenamiento: los expertos enrutados (253 GiB) pueden mapearse desde el propio pack y leerse bajo demanda, y las tablas Engram (189,1 GiB) permanecen siempre en disco, lo que permite servir el modelo con menos RAM que el release original.
-- Recuperación aumentada sobre corpus históricos: la memoria Engram de n-gram, leída fila a fila desde NVMe, está pensada para consultas de memoria de n-gramas sin cargar las tablas en memoria.
+- Inferencia de un modelo de gran tamaño en infraestructura propia: el pack permite ejecutar DeepSeek-V4.1-Flash-1017 en el runtime SiLVANN sin convertir pesos a transformers, con los expertos enrutados mapeados desde disco cuando la RAM no los retiene todos.
+- Procesamiento de documentos e imágenes combinados: la torre de visión y el span de hasta 1.024 tokens por imagen permiten tareas de comprensión multimodal dentro de un mismo prompt.
+- Análisis de repositorios o corpus extensos: el contexto de 1.048.576 posiciones y la selección de bloques candidatos permiten trabajar con entradas que superan ampliamente las ventanas habituales.
+- Asistentes con razonamiento explícito: el modo thinking y el control de esfuerzo de razonamiento de la codificación de DeepSeek permiten ajustar la profundidad de razonamiento por consulta.
+- Pipelines de agentes con tool calling: la codificación de llamadas a herramientas compatible con la release original facilita integrar el modelo en flujos multi-paso.
+- Recuperación aumentada con memoria n-gram: las tablas Engram servidas desde NVMe permiten mantener memoria de n-gramas sin cargarla en RAM, útil en despliegues con memoria limitada.
+- Validación de implementaciones propias: los informes de verificación frente a la referencia de DeepSeek permiten usar el pack como patrón de comparación numérica en fp32.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente incluye métricas de fidelidad del pack frente al release original (KL y desviaciones por capa), recogidas en la sección de arquitectura. El sitio del modelo menciona mejoras en razonamiento, código, agentes y visión reportadas por DeepSeek, pero sin cifras concretas.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card solo incluye verificaciones de equivalencia numérica frente a la implementación de referencia, no puntuaciones de benchmarks estándar:
+
+| Comprobacion | Resultado |
+|---|---|
+| Siguiente token global frente a referencia | KL 0,0005 |
+| Capas frente a fp32 (1.300 posiciones) | medianas 1,3e-3 a 2,9e-3; 34 de 35 comprobaciones superadas |
+| Lectura por filas frente a posición a posición | KL 6e-11 |
+| Torre de visión frente a float32 | 3,1e-3 (bfloat16 de la release: 2,6e-2) |
+| Prompt con imagen, siguiente token | KL 0,006, top cinco dentro de 0,03 |
+| Prompt de 17.283 posiciones | KL 0,0000 |
 
 ## Requisitos de hardware
 
-- Los pesos del pack ocupan 457,9 GiB en disco; las capas suman 267 GiB, de los cuales 253 GiB son expertos enrutados (6,3 GiB por capa).
-- Las tablas Engram (189,1 GiB) permanecen siempre en disco y se leen fila a fila; se recomienda NVMe.
-- Los expertos enrutados funcionan más rápido desde RAM; si la RAM no puede contenerlos todos, SiLVANN mapea el resto desde el propio pack sin escribir ficheros adicionales (las versiones anteriores a v0.18.1 escriben una copia de 6,3 GiB por capa).
-- La torre de visión ocupa aproximadamente 0,6 GB de VRAM.
-- GPU recomendadas: no disponible. El tamaño del modelo excede con mucho la VRAM de cualquier GPU consumer; no cabe en RTX 4090 ni en tarjetas de 24-80 GB.
-- Opciones de despliegue: exclusivamente el runtime de SiLVANN v0.18.1 o superior; imágenes y contexto por encima de 16.384 posiciones requieren v0.17.0 o superior. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible; la model card remite a la documentación de SiLVANN para las tasas medidas.
+- Almacenamiento: el repo ocupa 778,4 GB; las capas suman 267 GiB, de los cuales 253 GiB son expertos enrutados (6,3 GiB por capa); las tablas Engram ocupan 189,1 GiB y permanecen en disco.
+- RAM: las capas se ejecutan más rápido desde RAM; si la RAM no las retiene todas, SiLVANN mapea el resto desde el propio pack y el sistema las lee según se seleccionan.
+- Disco: se recomienda NVMe para servir las tablas Engram.
+- VRAM: la torre de visión ocupa aproximadamente 0,6 GB de la tarjeta; no se especifica la VRAM total necesaria para el resto del modelo.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Despliegue: exclusivamente mediante el runtime SiLVANN v0.18.1 o posterior (v0.17.0 o posterior para imágenes y contexto más allá de 16.384 posiciones); no compatible con transformers, vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible; las tasas medidas se remiten a la documentación de SiLVANN.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Runtime |
+| Modelo | Parametros | Contexto | Formato | Licencia | Runtime |
 |---|---|---|---|---|---|
-| silvann_tq_D8E4_deepseek_v4.1_flash_1017 | no disponible (MoE) | 1.048.576 | D8E4 (8/4 bits) | MIT | SiLVANN |
-| deepseek-ai/DeepSeek-V4.1-Flash-1017 | no disponible (MoE) | 1.048.576 | FP8 y FP4 originales | MIT | `inference/model.py` de DeepSeek |
+| silvann_tq_D8E4_deepseek_v4.1_flash_1017 | no disponible | 1.048.576 | silvann-packed-v3 (8/4 bits) | MIT | SiLVANN |
+| deepseek-ai/DeepSeek-V4.1-Flash-1017 (original) | no disponible | 1.048.576 | FP8/FP4 original (475,3 GiB) | MIT | inference/model.py de DeepSeek |
 | Otras alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La única comparación documentada es frente al release original de DeepSeek, del que este pack es una recodificación: mismo modelo, mismas capacidades y misma licencia, con 17,4 GiB menos de almacenamiento y un runtime distinto.
 
 ## Limitaciones y advertencias
 
-- El pack no es cargable con `transformers`; requiere el runtime de SiLVANN, lo que limita la portabilidad frente al release original.
-- El repositorio no incluye plantilla Jinja de chat; la codificación de prompt la genera SiLVANN imitando el `encoding.py` del release.
-- La cuantización introduce desviaciones medibles: 1 de 35 comprobaciones por capa falla el test frente a fp32 por un empate cercano en un router, y el siguiente token se desvía con KL 0,0005 sobre el vocabulario.
-- El requisito de almacenamiento (457,9 GiB) y de RAM para los expertos hace inviable el despliegue en hardware de consumo.
-- El rendimiento depende del disco: las tablas Engram y, en configuraciones con poca RAM, los expertos se leen bajo demanda, por lo que un almacenamiento lento degrada la latencia.
-- No se han publicado datos sobre sesgos, tasa de alucinación ni cobertura idiomática en la información disponible.
-- La licencia MIT del modelo original se mantiene, pero conviene verificar las condiciones de uso del runtime SiLVANN, que es software independiente.
-- Los datos de la model card son afirmaciones del autor del pack; la validación se limita a comparaciones de fidelidad numérica frente al release, no a evaluaciones de calidad de tarea.
+- El pack solo se lee con el runtime SiLVANN; no funciona con transformers ni con motores de inferencia habituales.
+- No incluye plantilla de chat Jinja; el formato de prompt lo genera el runtime SiLVANN.
+- El repositorio no aporta datos sobre sesgos, alucinación ni cobertura idiomática del modelo base; deben consultarse en la documentación de DeepSeek.
+- El tamaño total (778,4 GB) y las tablas Engram en disco imponen requisitos de almacenamiento y de ancho de banda de NVMe considerables.
+- Las verificaciones reportadas son de equivalencia numérica, no de calidad de tareas; una comprobación por capa no supera el límite por un empate cercano en un router (dos puntuaciones separadas por 8,3e-5).
+- El autor declara que todo el crédito del modelo corresponde a DeepSeek y que el repositorio solo cambia el almacenamiento de los pesos; la licencia MIT original se incluye y aplica.
+- No se dispone de información sobre el rendimiento en producción, latencia ni throughput.
 
 ## Enlaces
 
-- Repositorio del pack: https://huggingface.co/eval-apply/silvann_tq_D8E4_deepseek_v4.1_flash_1017
+- Repositorio Hugging Face: https://huggingface.co/eval-apply/silvann_tq_D8E4_deepseek_v4.1_flash_1017
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Sitio del modelo DeepSeek V4.1 Flash 1017: https://deepseekv41flash.com/
+- Documentación de SiLVANN: no disponible
+- Paper, blog o demo: no disponible

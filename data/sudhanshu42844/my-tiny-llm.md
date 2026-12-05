@@ -2,93 +2,95 @@
 
 ## Resumen
 
-`my-tiny-llm` es un modelo de lenguaje causal decoder-only de estilo GPT-2, entrenado desde cero (inicialización aleatoria) por el usuario sudhanshu42844 sobre un subconjunto muy reducido del dataset TinyStories. Con 1.060.992 parámetros, vocabulario BPE de 3.512 tokens y licencia sin especificar, se publica explícitamente como prueba de concepto experimental y no como un modelo listo para producción ni para seguir instrucciones.
+My Tiny LLM es un modelo de lenguaje causal de tipo GPT, con arquitectura decoder-only, entrenado desde cero (inicialización aleatoria) por el desarrollador independiente sudhanshu42844 (Sudhanshu Shukla) sobre un subconjunto del dataset TinyStories. Con 1.060.992 parámetros entrenables y un vocabulario BPE de 3.512 tokens, se trata de una prueba de concepto experimental orientada a demostrar el ciclo completo de entrenamiento, guardado y carga de checkpoints mediante PyTorch y Hugging Face Transformers, no un modelo destinado a uso productivo.
 
-El modelo no incorpora innovaciones arquitectónicas: reproduce el esquema transformer causal estándar con tokenizador BPE propio, entrenado con PyTorch y Hugging Face Transformers en una GPU de consumo (NVIDIA GeForce GTX 1650, 4 GB de VRAM). El entrenamiento reportado usó solo 270 ejemplos de entrenamiento y 30 de validación durante 2 épocas, con pérdidas finales de 6,6421 (train) y 6,3688 (validación), valores que reflejan un ajuste muy limitado y en ningún caso calidad de lenguaje general.
+El entrenamiento reportado utilizó únicamente 270 ejemplos de entrenamiento y 30 de validación durante 2 épocas, ejecutado en una GPU NVIDIA GeForce GTX 1650 con 4 GB de VRAM. Las pérdidas registradas (6,6421 en entrenamiento y 6,3688 en validación tras la segunda época) son coherentes con un modelo de juguete y no indican calidad de lenguaje general.
 
-Su relevancia es pedagógica: sirve como ejemplo mínimo reproducible del ciclo completo de entrenamiento, tokenización, guardado y carga de un checkpoint con Transformers. No hay benchmarks publicados, no hay evaluación de sesgos ni de robustez, y el propio autor desaconseja su uso para responder preguntas factuales o para decisiones críticas.
+Su relevancia es didáctica: sirve como referencia mínima reproducible para quien quiera entender el pipeline de tokenización BPE, modelado causal y serialización de pesos en safetensors dentro del ecosistema Transformers. No dispone de evaluación independiente, no soporta instrucciones ni tool calling, y su licencia Apache 2.0 permite reutilización comercial del checkpoint, aunque su utilidad práctica real es prácticamente nula fuera del ámbito educativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only causal, estilo GPT-2 |
+| Arquitectura | Transformer decoder-only causal estilo GPT |
 | Parametros totales | 1.060.992 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
 | Idiomas soportados | inglés (en) |
-| Licencia | no disponible (la model card omite deliberadamente el campo `license`) |
-| Formato de pesos | safetensors (repo con `transformers`) |
+| Licencia | Apache 2.0 (pesos, tokenizer y configuración); dataset TinyStories bajo CDLA-Sharing-1.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only causal con tokenizador BPE entrenado sobre el texto de entrenamiento muestreado y un vocabulario de 3.512 tokens. Se inicializó desde pesos aleatorios y se entrenó con PyTorch y Hugging Face Transformers sobre la partición `train` del dataset `roneneldan/TinyStories` (texto en inglés). No se documentan detalles como número de capas, dimensión oculta, número de cabezas de atención, función de activación ni normalización; esos hiperparámetros no están disponibles en la información proporcionada.
+El modelo sigue la familia GPT: un Transformer decoder-only con atención causal, inicializado desde pesos aleatorios y entrenado con el objetivo estándar de modelado de lenguaje causal. El tokenizer es un BPE entrenado específicamente sobre el texto de muestra del split `train` de TinyStories, con un vocabulario de 3.512 tokens. No se especifican en la información disponible el número de capas, dimensión del modelo, número de cabezas de atención ni la longitud máxima de secuencia.
 
-El régimen de entrenamiento es extremadamente reducido: 270 ejemplos de entrenamiento, 30 de validación y 2 épocas, ejecutado en una GTX 1650 de 4 GB. Las pérdidas registradas fueron 7,5319 y 6,6421 en entrenamiento (épocas 1 y 2) y 7,0656 y 6,3688 en validación. No se reporta uso de RLHF, DPO, SFT ni ninguna técnica de alineación, ni innovaciones como decodificación especulativa o atención lineal. El autor indica que el programa de entrenamiento debe consultarse para reproducir la ejecución, especificando dataset, arquitectura, semilla, optimizador y argumentos de entrenamiento.
+El entrenamiento se realizó sobre 270 ejemplos de entrenamiento y 30 de validación del dataset TinyStories (texto en inglés), durante 2 épocas, con PyTorch y Hugging Face Transformers sobre una GTX 1650 de 4 GB. Las pérdidas registradas fueron 7,5319 y 6,6421 en entrenamiento (épocas 1 y 2) y 7,0656 y 6,3688 en validación. No se reporta uso de RLHF, DPO, ni ninguna innovación técnica como decodificación especulativa o atención lineal. El autor indica que el programa de entrenamiento, la semilla, el optimizador y los argumentos no están publicados en la model card, por lo que la reproducibilidad completa no está garantizada con la información disponible.
 
 ## Capacidades
 
-- Generación de texto causal autoregresiva en inglés, orientada a continuaciones de estilo cuento infantil.
-- Modelado de lenguaje causal (`causal-language-modeling`) con tokenizador BPE propio.
-- Carga e inferencia mediante `AutoTokenizer` y `AutoModelForCausalLM` de Transformers.
-- Compatibilidad declarada con text-generation-inference y endpoints (etiquetas del repo).
+- Generación de texto causal en inglés, limitada a continuaciones cortas de estilo cuento infantil.
+- Modelado de lenguaje a nivel de token con tokenizer BPE propio (3.512 tokens).
+- Carga y ejecución mediante `AutoModelForCausalLM` y `AutoTokenizer` de Transformers.
+- Compatibilidad declarada con text-generation-inference y endpoints compatibles según los tags del repositorio.
 - No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agéntico.
-- No dispone de modo thinking, visión, audio ni multimodalidad.
-- Capacidad multilingüe: únicamente inglés; no hay evidencia de transferencia a otros idiomas.
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de modo thinking ni capacidades de visión o audio.
+- Multilingüismo: únicamente inglés; no se reporta soporte de otros idiomas.
+- No es un modelo ajustado a instrucciones (no instruction-following).
 
 ## Casos de uso
 
-- Docencia y demostración de entrenamiento desde cero: el checkpoint permite recorrer el pipeline completo (tokenización BPE, entrenamiento, guardado y carga con Transformers) en una GPU de 4 GB, lo que lo hace apto para prácticas de laboratorio.
-- Pruebas de integración de Hugging Face Hub: sirve para validar flujos de descarga, carga de safetensors y ejecución de `model.generate` en entornos de CI sin coste de cómputo relevante.
-- Test de pipelines de serving ligeros: por su tamaño (1,06 M de parámetros y repo de 0,0 GB), puede usarse como smoke test en despliegues con text-generation-inference o endpoints antes de mover modelos reales.
-- Experimentos de tokenización: al incluir un tokenizador BPE propio con vocabulario de 3.512 tokens, permite estudiar el efecto del vocabulario en la generación sobre texto sencillo en inglés.
-- Generación de continuaciones de cuentos muy cortos con fines ilustrativos: partiendo de prompts como "Once upon a time", produce texto de estilo infantil, útil para mostrar el comportamiento de un modelo infrentrenado y sus fallos típicos.
-- Reproducción de experimentos de scaling a pequeña escala: permite comparar curvas de pérdida con configuraciones alternativas sobre el mismo subconjunto de TinyStories, siempre con fines de investigación metodológica y no de calidad final.
+- Docencia y aprendizaje del pipeline de Transformers: el modelo permite recorrer de principio a fin la carga de un checkpoint, la tokenización y la generación con `model.generate`, sirviendo como ejemplo mínimo en cursos de NLP.
+- Pruebas de integración de infraestructura: por su tamaño (1,06 M de parámetros), es útil para validar endpoints de text-generation-inference, pipelines de CI o configuraciones de despliegue antes de pasar a modelos reales.
+- Experimentos de tokenización BPE a pequeña escala: permite estudiar cómo un vocabulario de 3.512 tokens segmenta texto infantil en inglés y comparar con tokenizers mayores.
+- Reproducción de experimentos de entrenamiento desde cero: sirve como base para replicar el ciclo de entrenamiento con TinyStories en hardware de gama baja (4 GB de VRAM) y comparar curvas de pérdida.
+- Generación de cuentos de juguete para pruebas de UI: útil para poblar interfaces de demostración con texto generado sin coste de inferencia relevante.
+- Benchmark de latencia en hardware modesto: al caber holgadamente en cualquier GPU consumer, permite medir overhead de frameworks (Transformers, TGI) sin que el modelo domine el tiempo de cómputo.
+- Pruebas de robustez de pipelines de evaluación: su baja calidad permite comprobar que los sistemas de filtrado o scoring detectan salidas incoherentes o repetitivas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta pérdidas de entrenamiento y validación sobre el subconjunto usado:
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta pérdidas de entrenamiento y validación sobre el subconjunto usado (270/30 ejemplos), que no constituyen una evaluación de calidad general:
 
 | Metrica | Epoca 1 | Epoca 2 |
 |---|---|---|
-| Training loss | 7,5319 | 6,6421 |
-| Validation loss | 7,0656 | 6,3688 |
-
-El autor advierte que estas pérdidas son específicas de este subconjunto pequeño y no establecen calidad de lenguaje de propósito general.
+| Perdida de entrenamiento | 7,5319 | 6,6421 |
+| Perdida de validación | 7,0656 | 6,3688 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para 1,06 M de parámetros; cabe holgadamente en cualquier GPU de consumo.
-- GPU recomendadas: cualquiera con al menos 4 GB de VRAM; el propio entrenamiento se realizó en una NVIDIA GeForce GTX 1650 de 4 GB.
-- Cabe en GPU de consumo: sí, en GTX 1650, RTX 3060, RTX 4090 y similares; también es viable en CPU.
-- Opciones de despliegue: Transformers (`AutoModelForCausalLM`), text-generation-inference y endpoints compatibles según las etiquetas del repo; no se documenta soporte de llama.cpp, Ollama, vLLM ni TGI más allá de la etiqueta `text-generation-inference`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (1,06 M de parámetros ocupan aproximadamente 4,2 MB en fp32 y 2,1 MB en fp16, más overhead de activaciones y del framework).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el propio autor entrenó en una GTX 1650 de 4 GB. Funciona también en CPU sin problema.
+- Cabe en cualquier GPU consumer actual (GTX 1650, RTX 3060, RTX 4090, etc.) e incluso en entornos sin GPU.
+- Opciones de despliegue: Transformers (PyTorch), text-generation-inference (declarado compatible por tags), y potencialmente llama.cpp u Ollama si se convirtieran los pesos a GGUF, aunque no se publican conversiones oficiales.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo, la latencia estará dominada por el overhead del framework y no por el cómputo.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| my-tiny-llm (sudhanshu42844) | 1.060.992 | no disponible | 270 ejemplos, 2 épocas, TinyStories | no disponible | Hugging Face |
-| GPT-2 small (OpenAI) | 124 M | 1.024 tokens | WebText a gran escala | MIT (pesos publicados) | Hugging Face |
-| TinyStories-1M (roneneldan) | ~1 M | no disponible | TinyStories completo | MIT (según repo del autor original) | Hugging Face |
+| my-tiny-llm (este) | 1,06 M | no disponible | 270 ejemplos de TinyStories, 2 épocas | Apache 2.0 | Hugging Face |
+| Modelos TinyStories de referencia (p. ej. variantes de 1-10 M publicadas por la comunidad) | 1-10 M | variable | TinyStories completo | variable | Hugging Face |
+| GPT-2 small | 124 M | 1.024 tokens | WebText | MIT | Hugging Face |
 
-La comparación con GPT-2 small y con los modelos TinyStories de referencia es solo orientativa: `my-tiny-llm` usa un subconjunto ínfimo del dataset y no publica evaluaciones, por lo que no es equiparable en calidad de generación. Los datos de los modelos comparados no provienen de la información proporcionada y deben verificarse en sus respectivas model cards.
+La comparación con GPT-2 small es meramente orientativa por categoría (modelo causal pequeño); la diferencia de escala es de dos órdenes de magnitud. No se dispone de datos de rendimiento comparables para este checkpoint frente a otras variantes de TinyStories, por lo que la comparativa cuantitativa se considera no disponible.
 
 ## Limitaciones y advertencias
 
-- Entrenado con solo 270 ejemplos y 2 épocas: la generación puede ser repetitiva, agramatical, incoherente o directamente engañosa.
-- No es un modelo de instrucciones: no sigue instrucciones ni responde preguntas factuales de forma fiable.
-- No se han realizado evaluaciones de seguridad, sesgo, robustez ni generalización; se desconoce el comportamiento fuera del dominio de TinyStories.
-- Idioma limitado al inglés; no hay soporte ni evaluación en castellano.
-- Licencia no especificada: el autor omite deliberadamente el campo `license` y advierte que debe elegirse una licencia para los pesos tras revisar qué permite distribuir. El uso comercial queda, por tanto, sin marco legal claro y no debe asumirse permitido.
-- La licencia del dataset (CDLA-Sharing-1.0) es la del dataset TinyStories, no la de los pesos del modelo.
-- Longitud de contexto no documentada: no se puede planificar su uso en conversaciones multi-turno largas.
-- No apto para producción, decisiones críticas ni atención al cliente real.
-- Riesgo alto de alucinación por el régimen de entrenamiento extremadamente limitado.
+- Entrenado con solo 270 ejemplos: las salidas pueden ser repetitivas, agramaticales, incoherentes o engañosas.
+- No es apto para respuesta a preguntas factuales, decisiones críticas de seguridad ni despliegue en producción, según el propio autor.
+- No se han realizado evaluaciones de sesgo, seguridad, robustez ni generalización.
+- No es un modelo ajustado a instrucciones; no sigue instrucciones ni mantiene conversaciones multi-turno.
+- Solo soporta inglés; no hay evidencia de calidad en otros idiomas.
+- Longitud de contexto no documentada: no se puede planificar su uso en tareas que requieran ventanas largas.
+- Licencia Apache 2.0 para pesos y tokenizer, pero el dataset TinyStories está bajo CDLA-Sharing-1.0, lo que conviene revisar si se redistribuyen datos derivados.
+- La reproducibilidad completa no está garantizada: no se publican semilla, optimizador ni argumentos de entrenamiento.
+- Riesgo elevado de alucinación por la escasez de datos y el bajo número de épocas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sudhanshu42844/my-tiny-llm
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
+- Paper de TinyStories (referencia del dataset): https://arxiv.org/abs/2305.07759
+- Documentación de Transformers: https://huggingface.co/docs/transformers

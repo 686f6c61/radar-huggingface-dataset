@@ -50,6 +50,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "ARC-Easy",
+      "metric": "accuracy (0-shot)",
+      "value": 39.86
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge",
+      "metric": "normalized accuracy (0-shot)",
+      "value": 22.35
+    },
+    {
+      "task": null,
+      "dataset": "HellaSwag",
+      "metric": "normalized accuracy (0-shot)",
+      "value": 29.79
+    },
+    {
+      "task": null,
+      "dataset": "PIQA",
+      "metric": "accuracy (0-shot)",
+      "value": 61.1
+    },
+    {
+      "task": null,
+      "dataset": "SciQ",
+      "metric": "accuracy (0-shot)",
+      "value": 68.3
+    }
+  ],
   "sources": []
 }

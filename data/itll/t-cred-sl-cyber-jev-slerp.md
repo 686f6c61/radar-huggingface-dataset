@@ -2,53 +2,54 @@
 
 ## Resumen
 
-T-CRED-SL-cyber-jev-SLERP es un modelo de seguridad publicado por ITLL en Hugging Face, orientado a la detección de amenazas en entornos de aplicaciones web y sistemas basados en LLM. Por su etiquetado (cross-encoder, decision-model, calibration, ONNX) y su tamaño (aproximadamente 56 millones de parámetros), se trata de un modelo compacto de clasificación y puntuación, no de un modelo generativo de propósito general. Su función es actuar como componente de decisión dentro de un web application firewall (WAF) o de una capa de filtrado de prompts.
+T-CRED-SL-cyber-jev-SLERP es un modelo de lenguaje resultado de una fusión mediante el método SLERP (spherical linear interpolation) de dos modelos preentrenados: Quicksort-fr/T-CRED-SL y sdmlai/cyber-jev. Lo publica el usuario ITLL en Hugging Face bajo licencia Apache 2.0. Por su tamaño (alrededor de 56 millones de parámetros, según los pesos en safetensors) y su modelo base original (microsoft/MiniLM-L12-H384-uncased), se trata de un encoder de tipo cross-encoder orientado a tareas de clasificación y puntuación, no a la generación libre de texto.
 
-El modelo cubre un espectro amplio de amenazas: inyección SQL, XSS, inyección de prompts, jailbreaks y phishing. Los conjuntos de datos declarados en la model card combinan corpus clásicos de ataques web (CSIC2010, web-attacks, ai-waf-dataset, fed-phishing-urls) con datasets de seguridad para LLM (prompt-injection-dataset, WildJailbreak, mosscap_prompt_injection, JailbreakPrompts) y corpus de instrucciones generales (databricks-dolly-15k, awesome-chatgpt-prompts-clean).
+La relevancia del modelo reside en su doble orientación: por un lado, las etiquetas y datasets asociados apuntan a seguridad de aplicaciones web (WAF, inyección SQL, XSS, prompt injection, phishing) y, por otro, a la evaluación de sistemas RAG (consistencia factual, atribución de evidencia, detección de alucinaciones, answerability). Es, por tanto, una pieza pensada para actuar como clasificador o scorer dentro de pipelines de seguridad y de evaluación de recuperación aumentada, más que como un asistente conversacional.
 
-Es relevante por su enfoque de modelo pequeño y especializado: frente a soluciones basadas en LLM generativos de gran tamaño, un cross-encoder de 56 M de parámetros puede desplegarse con latencia baja y coste mínimo en la ruta crítica de un WAF. La información pública disponible es muy escasa: no hay pipeline declarado, no se especifican idiomas, no se publican benchmarks y el repositorio no registra descargas ni interacciones.
+Al ser una fusión de modelos pequeños (encoder MiniLM), su atractivo práctico es el coste de inferencia muy bajo y la posibilidad de desplegarse en CPU o GPU de consumo. No obstante, la información pública disponible es escasa: no hay model card detallada más allá de la descripción de la fusión, no se han publicado benchmarks y no se especifican idiomas soportados ni detalles de entrenamiento.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder con cabeza de decisión y calibración (según tags del autor); detalles internos no disponibles |
-| Parámetros totales | 56.085.137 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (repo con safetensors; tag ONNX sugiere exportación a ONNX) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors; tag ONNX indica soporte o exportación a ONNX |
+| Arquitectura | Transformer encoder tipo cross-encoder (derivado de MiniLM-L12-H384) |
+| Parametros totales | 56.085.137 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (el base MiniLM-L12-H384 soporta 512 tokens, no confirmado para esta fusión) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; existen referencias a ONNX en los tags) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (también se menciona ONNX en los tags) |
 
 ## Arquitectura y entrenamiento
 
-La model card y los tags describen el modelo como un cross-encoder con cabeza de decisión y calibración de probabilidades. Un cross-encoder procesa conjuntamente el par de entradas (por ejemplo, petición y contexto, o prompt y política) y produce una puntuación de riesgo, lo que encaja con tareas de detección binaria o multiclase de ataques. El tamaño de 56 M de parámetros es coherente con un encoder tipo BERT pequeño o MiniLM, aunque la arquitectura exacta, el número de capas, la dimensionalidad oculta y el tokenizador no se detallan en la información disponible.
+El modelo es una fusión SLERP de dos checkpoints: Quicksort-fr/T-CRED-SL y sdmlai/cyber-jev. La técnica SLERP interpola esféricamente los pesos de ambos modelos para producir un tercero que combina características de los originales, sin un entrenamiento adicional explícito documentado. Ambos modelos de origen descienden, según los metadatos, de microsoft/MiniLM-L12-H384-uncased, un encoder de 12 capas y 384 dimensiones ocultas, lo que explica el tamaño de 56 millones de parámetros.
 
-El entrenamiento se apoya en doce datasets declarados: corpus de ataques web (CSIC2010, shengqin/web-attacks, ai-waf-dataset), corpus de phishing (flwrlabs/fed-phishing-urls), corpus de inyección de prompts y jailbreaks (S-Labs, neuralchemy, Simsonsun, WildJailbreak, Lakera mosscap), datos de texto-a-SQL (gretelai/synthetic_text_to_sql) y corpus de instrucciones generales (databricks-dolly-15k, awesome-chatgpt-prompts-clean). No se especifican el número de tokens de entrenamiento, la mezcla exacta, el procedimiento de calibración ni si se aplicó ajuste fino supervisado, RLHF o DPO. El sufijo "SLERP" en el nombre sugiere una fusión de pesos mediante interpolación esférica, pero no se documenta qué modelos se fusionaron ni con qué proporciones.
+No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF, DPO o ajuste supervisado posteriores a la fusión. Los datasets citados en los metadatos abarcan tres bloques: seguridad web (CSIC2010, web-attacks, ai-waf-dataset, prompt injection, jailbreak, phishing), evaluación de RAG y atribución (VitaminC, AttributionBench, SQuAD v2, MS MARCO) y NLI/paráfrasis (MultiNLI, WANLI, ANLI, PAWS). No hay innovaciones técnicas documentadas como decodificación especulativa o atención lineal; al ser un encoder, no aplica decodificación autoregresiva.
 
 ## Capacidades
 
-- Clasificación y puntuación de riesgo de peticiones web maliciosas: inyección SQL y XSS.
-- Detección de inyección de prompts y jailbreaks en entradas dirigidas a sistemas LLM.
-- Identificación de URLs y patrones de phishing.
-- Puntuación calibrada de decisión, apta para umbrales operativos en producción.
-- Procesamiento de pares de texto (cross-encoder), adecuado para comparar entrada contra contexto o política.
-- Exportación a ONNX para inferencia optimizada en CPU y entornos embebidos.
+- Clasificación y puntuación de entradas para detección de ataques web: inyección SQL, XSS y patrones de WAF.
+- Detección de prompt injection y jailbreak en entradas de usuario.
+- Clasificación de URLs de phishing.
+- Evaluación de sistemas RAG: consistencia factual, corrección de respuesta, equivalencia semántica y answerability.
+- Atribución de evidencia y evaluación de citas (evidence grounding, citation evaluation).
+- Detección de alucinaciones en respuestas generadas.
+- Razonamiento de tipo NLI (entailment, neutral, contradiction) y paráfrasis.
 - Soporte de tool calling / function calling: no disponible.
-- Capacidades de agente o razonamiento multi-paso: no disponibles (el modelo no es generativo).
-- Capacidades multilingües: no documentadas.
-- Modo thinking, visión o audio: no disponibles.
+- Soporte de agentes y multi-step reasoning: no disponible (no es un modelo generativo).
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- WAF de aplicación web: el modelo puntúa cada petición HTTP entrante y asigna una probabilidad de ataque (SQLi, XSS) para bloquear o poner en cuarentena tráfico sospechoso antes de que llegue a la aplicación, con latencia baja gracias a su tamaño reducido.
-- Filtro de entrada para asistentes LLM: se coloca delante de un chatbot o agente para clasificar prompts como benignos o maliciosos (inyección, jailbreak) y descartar los que superen un umbral calibrado.
-- Detección de phishing en enlaces: puntuación de URLs y textos de correo o mensajes para marcar candidatos a phishing antes de que el usuario interactúe con ellos.
-- Moderación en pipelines de CI/CD de seguridad: ejecución por lotes sobre registros de peticiones para análisis retrospectivo de incidentes y generación de reglas de firewall.
-- Enriquecimiento de alertas SOC: como clasificador auxiliar que prioriza alertas de seguridad según la probabilidad de ataque real, reduciendo falsos positivos en la cola de triaje.
-- Protección de endpoints de texto-a-SQL: detección de intentos de manipulación en consultas generadas o introducidas por el usuario en herramientas de generación de SQL.
-- Despliegue en el borde: al ser un modelo de 56 M de parámetros exportable a ONNX, puede ejecutarse en CPU o en dispositivos con recursos limitados, integrándose en proxies y gateways sin GPU dedicada.
+- Firewall de aplicaciones web (WAF) basado en modelo: usar el cross-encoder para puntuar peticiones HTTP y payloads sospechosos y bloquear inyección SQL o XSS; su tamaño reducido permite inferencia en línea con latencia baja.
+- Filtro de prompt injection en aplicaciones LLM: clasificar las entradas de usuario antes de pasarlas al modelo generativo, bloqueando instrucciones maliciosas o intentos de jailbreak.
+- Detección de phishing en URLs: puntuar enlaces entrantes en un sistema de correo o mensajería para marcar dominios sospechosos.
+- Evaluación automática de pipelines RAG: medir consistencia factual y corrección de respuestas frente a la evidencia recuperada, integrando el modelo como métrica en un harness de evaluación.
+- Detección de alucinaciones en producción: comparar la respuesta generada con el contexto recuperado y asignar una puntuación de atribución para alertar sobre respuestas no respaldadas.
+- Evaluación de answerability: determinar si el contexto recuperado contiene información suficiente para responder a la pregunta, útil para decidir si el sistema debe abstenerse.
+- Clasificación de pares pregunta-respuesta para re-ranking en búsqueda: usar el cross-encoder como re-ranker en MS MARCO o dominios similares.
 
 ## Benchmarks y rendimiento
 
@@ -56,46 +57,39 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo ocupa aproximadamente 0,2 GB en safetensors (56 M de parámetros); en FP32 serían unos 0,22 GB y en FP16 unos 0,11 GB, sin contar overhead del runtime.
-- GPU recomendadas: no requiere GPU; cualquier GPU con al menos 1 GB de memoria libre es suficiente. Una RTX 4090, A100 o H100 queda sobredimensionada para este modelo.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna e incluso en iGPU.
-- Opciones de despliegue: ONNX Runtime (formato indicado por el autor), además de frameworks compatibles con safetensors y cross-encoders (por ejemplo, Transformers). Compatibilidad con vLLM, llama.cpp, Ollama o TGI no disponible, ya que no es un modelo generativo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 (56 M de parámetros, unos 224 MB de pesos), y aproximadamente 112 MB en FP16 o menos en cuantizaciones de 8 bits.
+- GPU recomendadas: cualquier GPU moderna sirve; no requiere A100 ni H100. Una RTX 4090, RTX 3090 o incluso una GTX 1660 son más que suficientes.
+- Cabe en GPU de consumo y también en CPU; es viable en entornos edge y contenedores ligeros.
+- Opciones de despliegue: ONNX Runtime (se menciona ONNX en los tags), PyTorch nativo, y servidores de inferencia ligeros; no se documenta soporte específico de vLLM o llama.cpp (no aplica a un encoder de este tamaño).
+- Latencia y throughput estimados: no disponibles de forma oficial; por el tamaño, se espera latencia de milisegundos en CPU y throughput alto en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ITLL/T-CRED-SL-cyber-jev-SLERP | 56 M | No disponible | Cross-encoder de seguridad (SQLi, XSS, prompt injection, phishing) | Apache 2.0 | Hugging Face |
-| ProtectAI deberta-v3-base-prompt-injection | ~184 M | 512 tokens (típico en DeBERTa-v3-base) | Clasificador de inyección de prompts | Apache 2.0 (según versión) | Hugging Face |
-| Meta Llama Prompt Guard 2 (86M) | 86 M | 512 tokens | Clasificador de jailbreak e inyección de prompts | Llama 2/3 Community License | Hugging Face |
-| Modelos WAF basados en reglas (ModSecurity OWASP CRS) | No aplica | No aplica | Reglas heurísticas | Apache 2.0 | Amplia |
+| ITLL/T-CRED-SL-cyber-jev-SLERP | 56 M | no disponible | Cross-encoder seguridad/RAG | apache-2.0 | Hugging Face |
+| microsoft/MiniLM-L12-H384-uncased | 33 M | 512 tokens | Encoder general | MIT | Hugging Face |
+| cross-encoder/ms-marco-MiniLM-L-6-v2 | ~22 M | 512 tokens | Re-ranking | apache-2.0 | Hugging Face |
+| BAAI/bge-reranker-base | ~278 M | 512 tokens | Re-ranking | MIT | Hugging Face |
 
-La comparación es orientativa: los datos de los modelos alternativos provienen del conocimiento general y no de la información proporcionada para este modelo, por lo que deben verificarse en sus respectivas model cards.
+La comparación se basa en la categoría funcional (encoders/cross-encoders pequeños para clasificación y re-ranking); no hay datos de rendimiento de este modelo que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Información pública muy limitada: no hay model card detallada, benchmarks, idiomas declarados ni pipeline; la evaluación independiente es necesaria antes de cualquier uso en producción.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí de falsos positivos y falsos negativos en la clasificación, con impacto directo en bloqueos legítimos o ataques no detectados.
-- Sesgos potenciales derivados de los datasets de entrenamiento: la distribución de ataques de los corpus (CSIC2010, WildJailbreak, etc.) puede no reflejar el tráfico real de un despliegue concreto.
-- Cobertura idiomática desconocida: si el entrenamiento fue mayoritariamente en inglés, el rendimiento en castellano u otros idiomas puede degradarse.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; la responsabilidad de validación recae en el integrador.
-- El sufijo SLERP sugiere una fusión de pesos no documentada; conviene auditar el comportamiento del modelo fusionado frente a sus componentes originales.
-- No sustituye a un WAF completo: debe combinarse con reglas, validación de esquemas y controles en profundidad.
-- Fecha de creación del repositorio (2026-11-20) y ausencia de descargas o likes: modelo muy reciente y sin validación comunitaria.
+- No es un modelo generativo: no produce texto libre, solo puntuaciones o clasificaciones; no debe usarse como asistente.
+- No hay benchmarks publicados, por lo que su calidad real frente a los modelos base o alternativas es desconocida.
+- La fusión SLERP no garantiza que se conserven las capacidades de ambos modelos originales; puede haber degradación en alguna de las tareas.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí riesgo de falsos positivos y falsos negativos en las clasificaciones de seguridad.
+- Idiomas soportados no documentados; probablemente herede el sesgo hacia inglés de MiniLM, lo que limita su uso en castellano sin validación previa.
+- Sesgos conocidos: no documentados; los datasets de seguridad y NLI pueden introducir sesgos de dominio y de anotación.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los modelos base y de los datasets citados antes de un despliegue en producción.
+- La model card es mínima; no hay información sobre calibración, umbrales recomendados ni evaluación de robustez frente a ataques adversariales.
+- El repositorio tiene muy pocas descargas y likes, lo que sugiere escasa validación por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ITLL/T-CRED-SL-cyber-jev-SLERP
-- Dataset CSIC2010: https://huggingface.co/datasets/bridge4/CSIC2010_dataset_classification
-- Dataset web-attacks: https://huggingface.co/datasets/shengqin/web-attacks
-- Dataset ai-waf-dataset: https://huggingface.co/datasets/notesbymuneeb/ai-waf-dataset
-- Dataset synthetic_text_to_sql: https://huggingface.co/datasets/gretelai/synthetic_text_to_sql
-- Dataset prompt-injection-dataset (S-Labs): https://huggingface.co/datasets/S-Labs/prompt-injection-dataset
-- Dataset prompt-injection-dataset (neuralchemy): https://huggingface.co/datasets/neuralchemy/Prompt-injection-dataset
-- Dataset JailbreakPrompts: https://huggingface.co/datasets/Simsonsun/JailbreakPrompts
-- Dataset WildJailbreak: https://huggingface.co/datasets/walledai/WildJailbreak
-- Dataset mosscap_prompt_injection: https://huggingface.co/datasets/Lakera/mosscap_prompt_injection
-- Dataset awesome-chatgpt-prompts-clean: https://huggingface.co/datasets/saidutta69/awesome-chatgpt-prompts-clean
-- Dataset databricks-dolly-15k: https://huggingface.co/datasets/databricks/databricks-dolly-15k
-- Dataset fed-phishing-urls: https://huggingface.co/datasets/flwrlabs/fed-phishing-urls
+- Modelo base: https://huggingface.co/microsoft/MiniLM-L12-H384-uncased
+- Modelo base de la fusión: https://huggingface.co/Quicksort-fr/T-CRED-SL
+- Modelo base de la fusión: https://huggingface.co/sdmlai/cyber-jev
+- Herramienta de fusión: https://github.com/arcee-ai/mergekit

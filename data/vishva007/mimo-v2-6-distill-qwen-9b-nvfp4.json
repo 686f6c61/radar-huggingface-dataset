@@ -5,7 +5,7 @@
   "author": "Vishva007",
   "url": "https://huggingface.co/Vishva007/MiMo-V2.6-Distill-Qwen-9B-NVFP4",
   "created_at": "2026-10-25T19:34:21.000Z",
-  "updated_at": "2026-11-07T17:58:51.000Z",
+  "updated_at": "2026-12-04T10:20:43.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,8 +32,8 @@
     "compressed-tensors",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 57,
+  "likes": 1,
+  "downloads_30d": 65,
   "trending_score": 0,
   "parameters": 6382968544,
   "parameters_human": "6.38B",
@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenTensorLab/MiMo-V2.6-Distill-Qwen-9B-NVFP4",
+  "renamed_at": "2026-12-05T05:48:55.516Z",
   "benchmarks": [],
   "sources": [
     {

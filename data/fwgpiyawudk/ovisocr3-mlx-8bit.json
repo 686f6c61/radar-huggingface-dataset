@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 114,
+  "downloads_30d": 123,
   "trending_score": 0,
   "parameters": 852985920,
   "parameters_human": "853.0M",
@@ -40,7 +40,7 @@
     "safetensors"
   ],
   "is_conversational": true,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

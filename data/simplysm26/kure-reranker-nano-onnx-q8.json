@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "simplysm26/KURE-Reranker-nano-onnx-q8",
+  "slug": "simplysm26-kure-reranker-nano-onnx-q8",
+  "author": "simplysm26",
+  "url": "https://huggingface.co/simplysm26/KURE-Reranker-nano-onnx-q8",
+  "created_at": "2026-12-05T06:24:21.000Z",
+  "updated_at": "2026-12-05T06:24:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-ranking",
+  "library": "onnx",
+  "languages": [
+    "ko",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "cross-encoder",
+    "reranker",
+    "text-ranking",
+    "ko",
+    "en",
+    "base_model:nlpai-lab/KURE-Reranker-nano",
+    "base_model:quantized:nlpai-lab/KURE-Reranker-nano",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 151056188,
+  "storage_human": "151 MB",
+  "context_length": null,
+  "base_model": "nlpai-lab/KURE-Reranker-nano",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

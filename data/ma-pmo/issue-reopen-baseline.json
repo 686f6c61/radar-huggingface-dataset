@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "ma-pmo/issue-reopen-baseline",
+  "slug": "ma-pmo-issue-reopen-baseline",
+  "author": "ma-pmo",
+  "url": "https://huggingface.co/ma-pmo/issue-reopen-baseline",
+  "created_at": "2026-12-05T09:51:44.000Z",
+  "updated_at": "2026-12-05T09:51:56.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": "sklearn",
+  "languages": [],
+  "tags": [
+    "sklearn",
+    "tabular-classification",
+    "skops",
+    "issue-tracking",
+    "reopened-bugs",
+    "project-management",
+    "ma-pmo",
+    "dataset:ma-pmo/jira-issue-reopen",
+    "license:cc-by-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 7760802,
+  "storage_human": "8 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Resolved issue reopened within 90 days",
+      "dataset": "Jira Issue Reopen",
+      "metric": "PR-AUC (reopened)",
+      "value": 0.155
+    },
+    {
+      "task": "Resolved issue reopened within 90 days",
+      "dataset": "Jira Issue Reopen",
+      "metric": "ROC-AUC",
+      "value": 0.68
+    },
+    {
+      "task": "Resolved issue reopened within 90 days",
+      "dataset": "Jira Issue Reopen",
+      "metric": "Brier score",
+      "value": 0.0476
+    }
+  ],
+  "sources": []
+}

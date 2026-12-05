@@ -2,82 +2,85 @@
 
 ## Resumen
 
-panda-v2.tpcpp-10m es un codificador (encoder) auto-supervisado para nubes de puntos orientado a fisica de particulas, desarrollado por DeepLearnPhysics. Se ha preentrenado con el metodo de autodestilacion Panda V2 (`panda-ssl-v2m1`) sobre 1 millon de eventos del conjunto TPCpp-10M, simulados en la camara de proyeccion temporal (TPC) del experimento sPHENIX. Los pesos publicados corresponden al encoder del profesor EMA (media movil exponencial) al final del preentrenamiento.
+Panda-v2.tpcpp-10m es un codificador (encoder) de representaciones para nubes de puntos procedentes de cámaras de proyección temporal (TPC, Time Projection Chamber) en experimentos de física de partículas. Lo desarrolla el grupo DeepLearnPhysics y se distribuye a través de la librería `pimm` (particle imaging models). No es un modelo de lenguaje: es un modelo de visión 3D auto-supervisado que transforma cada punto de una traza de ionización en un vector de 1170 canales que puede alimentar tareas posteriores de reconstrucción, clasificación o segmentación.
 
-El modelo no es un modelo de lenguaje: es un backbone de vision 3D para nubes de puntos con 53.415.792 parametros, empaquetado en safetensors y consumible mediante la libreria `pimm` (particle-imaging-models). Su salida es una representacion por punto de 1170 canales, pensada para alimentar tareas posteriores de reconstruccion y analisis de eventos en detectores de particulas.
+El modelo se ha preentrenado mediante auto-destilación (self-distillation) sobre 1 millón de eventos del conjunto TPCpp-10M, simulados en la TPC de sPHENIX, durante 20 épocas (208.334 pasos con batch 96). Los pesos publicados corresponden al codificador del profesor EMA, que es el que se usa en evaluación.
 
-Es relevante porque ofrece un backbone preentrenado de forma auto-supervisada especificamente para datos de TPC, un dominio donde escasean los modelos genericos y donde el etiquetado es costoso. El repositorio incluye 40 snapshots intermedios (cada 5208 pasos, equivalentes a 0,5M eventos), lo que permite estudiar la evolucion del preentrenamiento y elegir un punto de control distinto del final.
+Su relevancia actual reside en que aplica aprendizaje auto-supervisado a nivel de sensor en física de altas energías y nuclear, un campo donde el etiquetado es costoso. El modelo tiene 53.415.792 parámetros, un tamaño contenido que permite inferencia en GPU de consumo, y se publica con snapshots intermedios cada 5.208 pasos para estudiar la evolución del entrenamiento.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder de nubes de puntos (Panda V2, autodestilacion con profesor EMA); detalles internos de capas no disponibles |
+| Arquitectura | Codificador de nubes de puntos con auto-destilación (EMA teacher); detalles internos no disponibles |
 | Parametros totales | 53.415.792 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de nubes de puntos, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (no es un modelo linguistico) |
-| Licencia | no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de nubes de puntos, no de texto) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors sin variantes GGUF publicadas) |
+| Idiomas soportados | No aplica (modelo no lingüístico) |
+| Licencia | No disponible |
 | Formato de pesos | safetensors |
-| Libreria de carga | pimm |
-| Entrada | 4 caracteristicas por punto |
+| Entrada | Nubes de puntos con 4 características por punto |
 | Salida | 1170 canales por punto de entrada |
-| Tamano del repositorio | 5,8 GB |
-| Snapshots | `main` (final) y etiquetas `01-of-40` a `40-of-40` (cada 5208 pasos) |
+| Librería de carga | pimm |
+| Dataset de preentrenamiento | DeepLearnPhysics/tpcpp-10m (1M eventos) |
+| Pasos de entrenamiento | 208.334 (20 épocas, batch 96) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un encoder de nubes de puntos del linaje Panda V2, entrenado mediante autodestilacion auto-supervisada: un profesor EMA genera objetivos y el estudiante aprende a reproducirlos. El checkpoint publicado es el encoder del profesor EMA. La salida de la etapa mas gruesa incluye su cadena de pooling; mediante `point.upcast().feat` se obtiene una fila por punto de entrada con 1170 canales.
+El modelo es un codificador jerárquico de nubes de puntos que se invoca a través de `pimm.from_pretrained` y devuelve la etapa más gruesa de la jerarquía con su cadena de pooling; mediante `upcast().feat` se obtiene una fila por punto de entrada con 1170 canales. Cada punto de entrada tiene 4 características, que deben prepararse con las transformaciones de evaluación del fichero `configs/panda/v2/tpcpp-10m/instance-panda-v2m1-0a-lora.py` del repositorio `pimm`.
 
-El preentrenamiento se realizo sobre 1 millon de eventos de TPCpp-10M simulados en la TPC de sPHENIX, durante 20 epocas, lo que equivale a 208.334 pasos con tamano de lote 96. El repositorio conserva snapshots cada 5208 pasos (0,5M eventos), 40 en total. Cada punto de entrada tiene 4 caracteristicas y debe preprocesarse con las transformaciones de evaluacion definidas en `configs/panda/v2/finetune/_base_/datasets/sphenix.py` del repositorio `pimm`. No se detalla en la informacion disponible la composicion exacta del dataset ni el uso de tecnicas adicionales de ajuste.
+El preentrenamiento sigue el esquema Panda V2 auto-supervisado (`panda-ssl-v2m1`) sobre 1 millón de eventos de TPCpp-10M simulados en la TPC de sPHENIX, durante 20 épocas y 208.334 pasos con batch 96. Los pesos liberados son los del codificador del profesor EMA, que es la práctica habitual en auto-destilación para obtener representaciones más estables. El repositorio incluye snapshots intermedios etiquetados de `01-of-40` a `40-of-40`, cada 5.208 pasos (0,5 millones de eventos), lo que permite analizar la dinámica del entrenamiento. En GPUs sin FlashAttention debe pasarse `attention_backend="torch"`, lo que confirma que el codificador usa mecanismos de atención.
 
 ## Capacidades
 
-- Extraccion de caracteristicas auto-supervisadas de nubes de puntos de eventos de TPC, con una representacion de 1170 canales por punto.
-- Generacion de embeddings por punto aptos para tareas posteriores de ajuste fino (clasificacion, regresion o segmentacion sobre eventos).
-- Salida jerarquica: la etapa mas gruesa conserva su cadena de pooling y puede proyectarse de vuelta a la resolucion de los puntos de entrada con `upcast()`.
-- Compatibilidad con FlashAttention y alternativa en backend `torch` (`attention_backend="torch"`) para GPUs sin FlashAttention.
-- Seleccion de snapshots intermedios mediante `revision` para experimentar con distintos puntos del preentrenamiento.
-- No dispone de generacion de texto, tool calling, razonamiento multi-paso ni capacidades multilingues: es un backbone de vision 3D especifico de dominio.
+- Extracción de características por punto en nubes de puntos 3D de trazas de ionización en TPC.
+- Representaciones de 1170 canales por punto, útiles como entrada a cabezas supervisadas (clasificación de partículas, segmentación semántica, regresión de energía).
+- Aprendizaje auto-supervisado a nivel de sensor, sin necesidad de etiquetas durante el preentrenamiento.
+- Transferencia a tareas posteriores mediante ajuste fino o adaptadores (el ejemplo de configuración usa LoRA).
+- Soporte de snapshots intermedios para experimentos de progresión de entrenamiento.
+- No soporta tool calling, agentes, generación de texto ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Reconstruccion de trazas en TPC: usar los embeddings por punto como entrada a un cabezal de ajuste fino que agrupe puntos en trazas de particulas cargadas, aprovechando que el modelo se ha preentrenado con la geometria y la respuesta del detector sPHENIX.
-- Clasificacion de eventos: agregar los 1170 canales por punto (por ejemplo, mediante pooling) y entrenar un clasificador ligero para discriminar tipos de evento o senales de interes en datos simulados.
-- Segmentacion semantica de puntos: asignar cada punto del evento a una clase (traza, ruido, deposito electromagnetico) partiendo del backbone preentrenado en lugar de entrenar desde cero con datos etiquetados escasos.
-- Etiquetado y filtrado previo en pipelines de simulacion: procesar grandes volumenes de eventos TPCpp-10M y priorizar los mas informativos antes de un analisis costoso, gracias a la representacion compacta por punto.
-- Estudio de aprendizaje auto-supervisado: comparar los 40 snapshots publicados para analizar como evoluciona la calidad de las representaciones con el numero de eventos vistos, util en investigacion sobre metodos de autodestilacion.
-- Transferencia a otros detectores de tipo TPC: ajustar el encoder preentrenado con un conjunto pequeno de datos de otro experimento, reduciendo la necesidad de simulacion masiva etiquetada.
-- Generacion de caracteristicas para busquedas de similitud de eventos: indexar los embeddings agregados de cada evento para recuperar eventos morfologicamente parecidos en grandes campanas de simulacion.
+- Reconstrucción de trazas en TPC: el codificador genera una representación por punto que puede alimentar un decodificador de agrupamiento para separar trazas superpuestas en eventos de sPHENIX.
+- Clasificación de partículas (PID): las características de 1170 canales por punto sirven como entrada a una cabeza ligera que distingue electrones, piones, protones, etc., a partir de la forma de la traza.
+- Segmentación semántica de eventos: asignar cada punto a una categoría (traza primaria, secundaria, ruido) usando el codificador como extractor congelado y una cabeza entrenada con pocas etiquetas.
+- Ajuste fino con LoRA en experimentos con datos escasos: la configuración `instance-panda-v2m1-0a-lora.py` demuestra el flujo para adaptar el modelo a un subconjunto pequeño de eventos etiquetados.
+- Estudio de dinámica de entrenamiento: los 40 snapshots permiten analizar cómo evolucionan las representaciones y elegir el punto óptimo para una tarea concreta sin reentrenar desde cero.
+- Preprocesamiento para pipelines de análisis offline: usar el codificador como primer estadio de un pipeline que reduzca nubes de puntos crudas a representaciones compactas antes de etapas más costosas.
+- Investigación en aprendizaje auto-supervisado multimodal en física: el modelo sirve como línea base para comparar estrategias de auto-destilación en datos de sensores de física de partículas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 53,4 millones de parametros, los pesos en precision de 32 bits ocupan aproximadamente 0,21 GB y en 16 bits unos 0,11 GB, pero el consumo real depende del tamano del lote de puntos y de las activaciones intermedias.
-- GPU recomendadas: el autor menciona el uso de FlashAttention cuando esta disponible, lo que apunta a GPUs Ampere o posteriores (A100, H100, RTX 30/40). En GPUs sin FlashAttention debe indicarse `attention_backend="torch"`.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas con suficiente memoria para el lote de puntos; no se especifica el minimo.
-- Opciones de despliegue: carga mediante `pimm.from_pretrained` con `device="cuda"`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- VRAM estimada para inferencia: con 53,4 M de parámetros en fp32, los pesos ocupan aproximadamente 214 MB; en fp16, unos 107 MB. La VRAM real depende del tamaño del lote de puntos y de las activaciones intermedias, no disponible.
+- GPU recomendadas: cualquier GPU con soporte CUDA y suficiente memoria para el lote; el modelo cita FlashAttention, por lo que se beneficia de GPUs Ampere o superiores (A100, H100, RTX 30xx/40xx).
+- GPU de consumo: cabe holgadamente en RTX 3060, RTX 4060, RTX 4090 y similares; en GPUs sin FlashAttention debe usarse `attention_backend="torch"`.
+- Opciones de despliegue: la librería `pimm` con `pimm.from_pretrained(..., device="cuda")`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otros backbones de nubes de puntos para TPC ni resultados que permitan una comparacion cuantitativa con alternativas.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (codificadores de nubes de puntos para TPC en física de partículas) con parámetros, contexto o licencia verificables.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio muy especifico: entrenado con eventos simulados en la TPC de sPHENIX; su rendimiento fuera de esa geometria o con datos reales no esta documentado.
-- Requiere preprocesar los puntos con las transformaciones exactas del repositorio `pimm`; un preprocesado distinto puede degradar las representaciones.
-- No es un modelo generativo ni conversacional: no admite prompts de texto ni tool calling.
-- Riesgo de sesgo de simulacion: si la simulacion no reproduce fielmente el detector real, las caracteristicas aprendidas pueden no transferirse.
-- Licencia no disponible: debe confirmarse con el autor antes de cualquier uso comercial o redistribucion.
-- Repositorio sin descargas ni likes en el momento de la consulta y sin pipeline declarado; la madurez y el soporte de la comunidad son limitados.
-- El tamano del repositorio (5,8 GB) incluye los 40 snapshots, lo que exige planificar el almacenamiento si se descargan revisiones intermedias.
+- Modelo específico de dominio: solo procesa nubes de puntos con 4 características por punto y requiere las transformaciones de evaluación exactas del repositorio `pimm`; un preprocesamiento distinto invalida las representaciones.
+- Entrenado únicamente con simulación de la TPC de sPHENIX (TPCpp-10M); el rendimiento en datos reales de detector no está documentado.
+- Licencia no disponible: no puede asumirse uso comercial sin consultar al autor.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad frente a alternativas.
+- Riesgo de sesgo hacia la distribución de simulación empleada (energías, geometría y tipos de evento de sPHENIX).
+- El repositorio ocupa 8,8 GB por los 40 snapshots; conviene descargar solo la revisión necesaria.
+- No es un modelo generativo ni conversacional; no debe evaluarse con métricas de lenguaje.
+- En GPUs sin FlashAttention es obligatorio cambiar el backend de atención, lo que puede alterar el rendimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DeepLearnPhysics/panda-v2.tpcpp-10m
-- Repositorio de la libreria pimm: https://github.com/DeepLearnPhysics/particle-imaging-models
+- Repositorio `pimm`: https://github.com/DeepLearnPhysics/particle-imaging-models
+- Dataset TPCpp-10M: https://huggingface.co/datasets/DeepLearnPhysics/tpcpp-10m
+- Paper (arXiv 2609.00611): https://arxiv.org/abs/2609.00611

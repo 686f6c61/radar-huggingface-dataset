@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/SinGemma-Sinhala-4B-v1-GGUF",
+  "slug": "mradermacher-singemma-sinhala-4b-v1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/SinGemma-Sinhala-4B-v1-GGUF",
+  "created_at": "2025-09-17T08:19:59.000Z",
+  "updated_at": "2026-12-05T07:07:47.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "si"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "si",
+    "base_model:TD-jayadeera/SinGemma-Sinhala-4B-v1",
+    "base_model:quantized:TD-jayadeera/SinGemma-Sinhala-4B-v1",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 2,
+  "downloads_30d": 47,
+  "trending_score": 0,
+  "parameters": 3880263168,
+  "parameters_human": "3.88B",
+  "storage_bytes": 35831768704,
+  "storage_human": "35.8 GB",
+  "context_length": 131072,
+  "base_model": "TD-jayadeera/SinGemma-Sinhala-4B-v1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

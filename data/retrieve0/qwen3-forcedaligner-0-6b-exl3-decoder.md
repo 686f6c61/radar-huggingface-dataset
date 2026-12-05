@@ -2,98 +2,97 @@
 
 ## Resumen
 
-Qwen3-ForcedAligner-0.6B-EXL3-Decoder es una cuantizacion en 4 bits por peso (4 bpw) del decoder de texto del modelo Qwen/Qwen3-ForcedAligner-0.6B, publicada por el usuario Retrieve0. No se trata de un modelo nuevo, sino de una exportacion del decoder del aligner forzado de Qwen3 en formato EXL3 (ExLlamaV3), pensada para ejecutarse junto a un encoder TensorRT del mismo aligner dentro del repositorio Qwen3-ASR-TensorRT. El modelo base resuelve el problema de alineamiento forzado entre audio y transcripcion: dado un audio y su texto, devuelve marcas temporales por token o palabra para generar subtitulos SRT precisos.
+Qwen3-ForcedAligner-0.6B-EXL3-Decoder es una cuantización en formato EXL3 (ExLlamaV3) a 4 bits por peso del decodificador de texto del modelo Qwen3-ForcedAligner-0.6B, publicado por el usuario Retrieve0. No se trata de un modelo nuevo, sino de una conversión optimizada para inferencia de un modelo de alineación forzada (forced alignment) de audio y transcripción, es decir, la tarea de asignar marcas temporales precisas a cada palabra de una transcripción dada sobre una señal de audio. El modelo base lo desarrolla el equipo Qwen de Alibaba.
 
-La relevancia de esta publicacion es de ingenieria de despliegue: demuestra que es posible cuantizar el decoder a 4 bpw sin degradar la tarea de clasificacion de timestamps, gracias a mantener la cabeza de lenguaje (LM head) en 16 bits y rellenarla con ceros hasta 152.064 filas. El resultado reportado es una latencia mediana de 42,96 ms frente a 93,13 ms del backend oficial de Transformers en BF16, con el 96,7% de los limites temporales exactamente iguales.
+La relevancia de esta ficha está en que el autor documenta una comparativa de latencia muy concreta sobre el conjunto LibriSpeech test-clean (2.620 enunciados, 52.576 elementos alineados), midiendo el pipeline completo con un encoder TensorRT en BF16 y este decodificador EXL3 4 bpw. El resultado reportado es una latencia mediana de 39,52 ms frente a 93,13 ms del backend oficial de Transformers en BF16 y 139,55 ms del backend GGUF INT4 + Q4_K.
 
-El modelo tiene 422.223.872 parametros reales segun los safetensors, un tamano de repositorio de 0,9 GB y licencia Apache-2.0. La arquitectura subyacente es la del decoder de Qwen3, aunque la model card no detalla la configuracion interna (capas, dimensiones, atencion) ni la longitud de contexto.
+El repositorio ocupa 0,9 GB y los pesos safetensors suman 422.223.872 parámetros reales. La licencia es Apache-2.0, heredada del modelo base. Es un artefacto de despliegue para pipelines de ASR con marcas temporales, no un modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder tipo Qwen3 (detalles internos no disponibles); el modelo base es un aligner forzado audio-texto |
-| Parametros totales | 422.223.872 (safetensors); el nombre comercial indica 0.6B |
+| Arquitectura | Transformer decoder (Qwen3), decodificador de texto del alineador forzado; se usa con encoder TensorRT independiente |
+| Parametros totales | 422.223.872 (pesos safetensors reales); el modelo base se denomina 0.6B |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 4 bpw (4 bits por peso) en el decoder; LM head mantenida en 16 bits |
-| Idiomas soportados | no disponible en la informacion proporcionada (el ejemplo de uso emplea `--language English`) |
+| Tipos de cuantizacion | EXL3 a 4 bits por peso (4 bpw); LM head mantenido a 16 bits |
+| Idiomas soportados | no disponible en la model card; el ejemplo de uso emplea `--language English` |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria exllamav3) |
+| Formato de pesos | safetensors (formato EXL3 para exllamav3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una exportacion cuantizada, no un entrenamiento nuevo. El decoder del Qwen3-ForcedAligner-0.6B se convierte a formato EXL3 a 4 bpw. La innovacion tecnica documentada es el tratamiento de la cabeza de clasificacion: el aligner original tiene una cabeza con 5.000 filas reales, y en la exportacion el LM head se rellena con ceros hasta 152.064 filas y se mantiene en 16 bits para que las filas de clasificacion no se degraden por la cuantizacion. En tiempo de ejecucion se realiza un unico forward pass sobre el prompt completo y se toma el argmax en cada posicion `<timestamp>`.
+El modelo es un decodificador Transformer de la familia Qwen3, derivado del alineador forzado Qwen3-ForcedAligner-0.6B. La innovación de esta conversión concreta es el tratamiento del cabezal de clasificación del alineador: según la model card, el cabezal tiene 5.000 filas reales, y el exportador rellena el LM head con ceros hasta 152.064 filas manteniéndolo en 16 bits, de modo que la cuantización a 4 bpw no degrada las filas de clasificación. El runtime ejecuta una única pasada forward sobre el prompt completo (sin caché KV) y toma el argmax en cada posición de etiqueta timestamp.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, el uso de RLHF/DPO ni otras innovaciones arquitectonicas del modelo base en la informacion proporcionada. El pipeline declarado es automatic-speech-recognition y la libreria de inferencia es exllamav3.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens, ni sobre si hubo RLHF o DPO; esos datos pertenecen al modelo base y no se detallan en la información proporcionada. El autor indica que los pesos se basan en Qwen/Qwen3-ForcedAligner-0.6B y que debe conservarse la atribución y la licencia upstream.
 
 ## Capacidades
 
-- Alineamiento forzado entre audio y transcripcion: genera marcas temporales por token o palabra a partir de un audio y su texto.
-- Generacion de subtitulos en formato SRT mediante la CLI `qwen3-asr align`.
-- Clasificacion de timestamps basada en argmax sobre las posiciones `<timestamp>` del decoder.
-- Integracion con encoder TensorRT BF16 del mismo aligner para despliegue de baja latencia.
-- Soporte de seleccion de idioma en la CLI (por ejemplo, `--language English`); el conjunto real de idiomas soportados no esta disponible.
-- No se documentan capacidades de tool calling, agentes, vision, audio generation ni modo thinking en la informacion proporcionada.
+- Alineación forzada de transcripciones sobre audio: asigna marcas temporales a nivel de palabra o elemento a partir de un texto de transcripción y una señal de audio.
+- Generación de subtítulos en formatos de salida como SRT, según el ejemplo de uso de la model card.
+- Procesamiento de prompt completo en una sola pasada forward, sin necesidad de caché KV, lo que simplifica el despliegue.
+- Integración con encoder TensorRT (Qwen3-ForcedAligner-0.6B-TensorRT-Encoder) dentro del repositorio Qwen3-ASR-TensorRT.
+- Soporte de selección de idioma mediante parámetro (`--language`), con ejemplo documentado en inglés.
+- No se documentan capacidades de tool calling, agentes, visión ni audio directo más allá de la tarea de alineación.
 
 ## Casos de uso
 
-- Generacion de subtitulos SRT para video: se pasa un WAV y su transcripcion a `qwen3-asr align` con `--format srt` y el modelo devuelve los limites temporales por segmento, adecuado porque el aligner esta disenado especificamente para esta tarea y el backend TensorRT+EXL3 reduce la latencia a 42,96 ms de mediana.
-- Sincronizacion de transcripciones en pipelines de postproduccion: al mantener el 96,7% de los limites exactamente iguales respecto al backend BF16 oficial, permite sustituir el backend de referencia sin recalibrar el resto del pipeline.
-- Alineamiento de corpus para entrenamiento de modelos TTS o ASR: el modelo produce marcas temporales a nivel de token sobre grandes lotes de audio y texto, y su bajo coste de inferencia (decoder de 0,9 GB) permite procesar volumenes altos en una sola GPU.
-- Indexacion y busqueda por fragmentos de audio: los timestamps permiten trocear audio en segmentos asociados a texto para motores de busqueda o sistemas de recuperacion, usando el aligner como paso previo de segmentacion.
-- Verificacion de calidad de transcripciones: comparar los limites generados con los de una referencia permite detectar desalineamientos y errores de transcripcion en control de calidad.
-- Despliegue en entornos con GPU de consumo: al ser una cuantizacion de 4 bpw con repositorio de 0,9 GB, puede ejecutarse en GPUs modestas junto al encoder TensorRT, reduciendo el coste frente a un backend BF16 completo.
-- Generacion de subtitulos multilingues: la CLI admite el parametro de idioma, aunque la lista completa de idiomas soportados no esta disponible en la informacion proporcionada.
+- Generación de subtítulos SRT para vídeo o audio: el pipeline documentado produce directamente un fichero `.srt` a partir de un WAV y un fichero de transcripción, con marcas temporales por palabra.
+- Sincronización de transcripciones en herramientas de edición: permite alinear un texto ya revisado por un humano con el audio original para obtener tiempos exactos sin re-transcribir.
+- Pipelines de ASR en producción con latencia ajustada: la latencia mediana de 39,52 ms sobre LibriSpeech test-clean lo hace adecuado para etapas de post-proceso en tiempo casi real.
+- Indexación y búsqueda de audio: las marcas temporales por palabra permiten construir índices que enlazan fragmentos de audio con posiciones exactas del texto.
+- Evaluación de sistemas ASR: sirve para comparar la salida de distintos motores de transcripción contra una referencia temporal común.
+- Despliegue en entornos con recursos limitados: al ocupar 0,9 GB en el repositorio y usar cuantización 4 bpw, encaja en pipelines donde el presupuesto de memoria es reducido.
+- Investigación en fonética y análisis del habla: la alineación a nivel de elemento facilita estudios de duración y segmentación.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card sobre las 2.620 utters de LibriSpeech `test-clean` y 52.576 elementos alineados, comparando TensorRT BF16 encoder + EXL3 4 bpw decoder frente al backend oficial de Transformers en BF16:
+Datos reportados por el autor sobre los 2.620 enunciados de LibriSpeech `test-clean` y 52.576 elementos alineados, con encoder TensorRT BF16:
 
-| Metrica | TensorRT BF16 + EXL3 4 bpw | Transformers BF16 |
-|---|---|---|
-| Latencia mediana | 42,96 ms | 93,13 ms |
-| Latencia P90 | 74,65 ms | 114,06 ms |
-| Coincidencia de secuencia de tokens | 100% de las utters | referencia |
-| Limites temporales exactamente iguales | 96,7% | referencia |
-| Diferencia absoluta media de limites | 8,24 ms | referencia |
+| Backend | Latencia mediana (ms) | P90 (ms) | Coincidencia exacta de límites | Diferencia absoluta media (ms) |
+|---|---|---|---|---|
+| TensorRT BF16 encoder + EXL3 4 bpw decoder | 39,52 | 63,87 | 98,0 % | 4,71 |
+| TensorRT BF16 encoder + TensorRT BF16 decoder | 25,06 | 42,02 | 99,2 % | 1,50 |
+| Transformers BF16 (oficial) | 93,13 | 114,06 | referencia | referencia |
+| GGUF INT4 + Q4_K | 139,55 | 182,02 | 96,2 % | 8,73 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+La secuencia de tokens coincidió en todos los enunciados según el autor. No se han publicado resultados de benchmarks de calidad tipo MMLU, HumanEval o GSM8K, que no aplican a esta tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio pesa 0,9 GB y los pesos estan en 4 bpw, por lo que el decoder cabe holgadamente en GPUs de consumo, pero el encoder TensorRT y el runtime anaden requisitos no cuantificados en la informacion.
-- GPU recomendadas: no disponibles en la informacion proporcionada; el backend TensorRT sugiere GPUs NVIDIA.
-- Cabe en GPU de consumo: previsiblemente si por el tamano del decoder (0,9 GB), aunque no se confirma en la model card.
-- Opciones de despliegue: ExLlamaV3 (libreria declarada), TensorRT para el encoder, y la CLI `qwen3-asr` del repositorio Qwen3-ASR-TensorRT con `--backend tensorrt-exllama`.
-- Latencia y throughput: latencia mediana de 42,96 ms y P90 de 74,65 ms por utter en el benchmark citado; throughput no disponible.
+- VRAM estimada: no disponible de forma explícita; con 422 millones de parámetros en 4 bpw y un LM head de 152.064 filas a 16 bits, el peso del decodificador es reducido, pero el consumo real depende del encoder TensorRT y del runtime.
+- GPU recomendadas: el pipeline documentado usa TensorRT, por lo que se beneficia de GPUs NVIDIA; no se especifican modelos concretos.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible; por tamaño debería caber en GPUs de consumo modernas, pero no hay datos verificados.
+- Opciones de despliegue: exllamav3 (formato nativo EXL3), TensorRT para el encoder, y el repositorio Qwen3-ASR-TensorRT con el backend `tensorrt-exllama`.
+- Latencia y throughput: mediana de 39,52 ms y P90 de 63,87 ms por elemento alineado en la configuración medida; no se reporta throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Latencia medida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Retrieve0/Qwen3-ForcedAligner-0.6B-EXL3-Decoder | 422,2 M (0.6B nominal) | no disponible | Apache-2.0 | safetensors EXL3 4 bpw | Decoder cuantizado para TensorRT + ExLlamaV3 |
-| Qwen/Qwen3-ForcedAligner-0.6B | 0.6B nominal | no disponible | Apache-2.0 | safetensors BF16 | Modelo base oficial; backend de referencia en los benchmarks |
-| Retrieve0/Qwen3-ForcedAligner-0.6B-TensorRT-Encoder | no disponible | no disponible | no disponible | TensorRT | Encoder complementario del mismo autor para el pipeline completo |
+| Qwen3-ForcedAligner-0.6B-EXL3-Decoder (este) | 422 M reales | no disponible | 39,52 ms mediana | Apache-2.0 | Hugging Face (exllamav3) |
+| Qwen3-ForcedAligner-0.6B (oficial, Transformers BF16) | 0,6 B | no disponible | 93,13 ms mediana | Apache-2.0 | Hugging Face |
+| Qwen3-ForcedAligner-0.6B GGUF INT4 + Q4_K | 0,6 B | no disponible | 139,55 ms mediana | Apache-2.0 | Hugging Face (formato GGUF) |
 
-No se dispone de datos de otros aligners forzados comparables en la informacion proporcionada.
+No se dispone de comparación con alineadores forzados de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion, no un modelo independiente: requiere el encoder TensorRT complementario y el repositorio Qwen3-ASR-TensorRT para funcionar; no es un reemplazo directo del modelo base en Transformers.
-- La LM head se rellena con ceros hasta 152.064 filas y se mantiene en 16 bits; modificar ese esquema o recuantizar la cabeza degradaria la clasificacion de timestamps.
-- El 3,3% de los limites temporales no coincide exactamente con el backend BF16 oficial, con una diferencia absoluta media de 8,24 ms; en aplicaciones que exijan precision sub-fotograma conviene validar.
-- Los benchmarks se limitan a LibriSpeech `test-clean` en ingles; el comportamiento en otros idiomas, ruido o audio espontaneo no esta documentado.
-- Riesgo de alucinacion y sesgos: no documentado en la informacion proporcionada.
-- Licencia Apache-2.0, que permite uso comercial, pero se debe conservar la atribucion y el aviso de licencia del modelo base Qwen/Qwen3-ForcedAligner-0.6B.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es una publicacion reciente (noviembre de 2026) sin validacion comunitaria.
-- No se documentan limitaciones de longitud de contexto ni de idioma en la informacion disponible.
+- Es un artefacto de cuantización: la calidad depende del modelo base y de la precisión del cabezal de clasificación, que el autor mantiene en 16 bits precisamente para evitar degradación.
+- El 2,0 % de los límites no coincide exactamente con la salida oficial y la diferencia absoluta media es de 4,71 ms, lo que puede ser relevante en aplicaciones que exijan precisión de milisegundos.
+- Requiere un encoder TensorRT separado y el repositorio Qwen3-ASR-TensorRT; no es un modelo autónomo.
+- No se documentan idiomas soportados más allá del ejemplo en inglés; el rendimiento multilingüe no está verificado.
+- Riesgo de alucinación y sesgos: no evaluado en la información disponible; al ser un alineador, el riesgo principal es de desalineación temporal, no de generación libre.
+- Licencia Apache-2.0 permite uso comercial, pero debe conservarse la atribución y el aviso de licencia del modelo base.
+- El repositorio tiene 152 descargas y 0 likes en el momento de la consulta, lo que indica poca validación comunitaria.
+- No se especifican requisitos mínimos de VRAM ni GPUs validadas para producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Retrieve0/Qwen3-ForcedAligner-0.6B-EXL3-Decoder
+- Modelo en Hugging Face: https://huggingface.co/Retrieve0/Qwen3-ForcedAligner-0.6B-EXL3-Decoder
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B
-- Encoder TensorRT complementario: https://huggingface.co/Retrieve0/Qwen3-ForcedAligner-0.6B-TensorRT-Encoder
+- Encoder TensorRT: https://huggingface.co/Retrieve0/Qwen3-ForcedAligner-0.6B-TensorRT-Encoder
 - Repositorio Qwen3-ASR-TensorRT: https://github.com/lost0427/Qwen3-ASR-TensorRT
-- Imagen de comparacion: https://huggingface.co/Retrieve0/Qwen3-ForcedAligner-0.6B-EXL3-Decoder/resolve/main/qwen3-aligner-comparison.png
+- Imagen comparativa: https://huggingface.co/Retrieve0/Qwen3-ForcedAligner-0.6B-EXL3-Decoder/resolve/main/qwen3-aligner-comparison.png
 - Imagen de latencia por etapa: https://huggingface.co/Retrieve0/Qwen3-ForcedAligner-0.6B-EXL3-Decoder/resolve/main/qwen3-aligner-stage-latency.png

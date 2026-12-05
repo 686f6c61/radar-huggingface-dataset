@@ -2,96 +2,100 @@
 
 ## Resumen
 
-wavlm-large-bilstm-msp-emotion-vad es un modelo de reconocimiento de emociones en habla (SER) desarrollado por RetentionLabs que predice valencia, activación y dominancia (VAD) de forma continua en el tiempo a 10 Hz. Se construye mediante fine-tuning del modelo base 3loi/SER-Odyssey-Baseline-WavLM-Multi-Attributes, sustituyendo o adaptando la cabeza de clasificación por una BiLSTM que produce trazas temporales en lugar de una única etiqueta por utterance.
+wavlm-large-bilstm-msp-emotion-vad es un modelo de reconocimiento de emociones en habla (SER) que predice valencia, activación (arousal) y dominancia de forma continua en el tiempo a 10 Hz, es decir, diez predicciones por segundo sobre la señal de audio. Lo desarrolla RetentionLabs como reproducción del baseline dinámico del corpus MSP-Conversation, con una cabeza LSTM bidireccional sobre un codificador WavLM-large congelado. El modelo parte del encoder de `3loi/SER-Odyssey-Baseline-WavLM-Multi-Attributes`, afinado originalmente sobre MSP-Podcast 1.11.
 
-El modelo resuelve el problema de la estimación dimensional y dinámica de la emoción: en lugar de clasificar una grabación completa en una categoría discreta, emite valores continuos de valencia, activación y dominancia cada 100 ms, lo que permite seguir la evolución emocional dentro de una conversación. Está entrenado sobre las medias de las trazas de anotación del corpus MSP-Conversation, un conjunto de habla espontánea conversacional.
+La relevancia del modelo está en que aborda la emoción como una trayectoria continua en lugar de una etiqueta discreta por clip: entrega trazas temporales de VAD (valencia, activación, dominancia) en el rango [-1, 1] y con una latencia de salida de unos 2 segundos respecto al audio. Esto lo hace útil para análisis de conversaciones, moderación de contenido hablado o investigación en psicología computacional, donde la evolución de la emoción importa tanto como su valor medio.
 
-Es relevante para investigadores y desarrolladores que necesitan señales emocionales temporales para análisis de interacción, moderación de contenido o agentes conversacionales empáticos. El repositorio ocupa 1,3 GB, contiene 328.068.809 parámetros en safetensors y se distribuye con licencia MIT, aunque la model card completa (uso, espacio VAD estándar, tablas comparativas) está todavía en redacción según el autor.
+Técnicamente combina un encoder WavLM-large con pooling de media en ventanas de 120 ms cada 100 ms, tres capas lineales de 512 unidades, dos capas BiLSTM de 256 ocultas y una salida lineal que produce los tres atributos simultáneamente. El repositorio ocupa 2,6 GB y contiene 319.657.667 parámetros en safetensors, con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder WavLM-large con cabeza BiLSTM (predicción VAD continua a 10 Hz) |
-| Parametros totales | 328.068.809 |
+| Arquitectura | WavLM-large congelado + pooling de media (ventana 120 ms, paso 100 ms) + 3 capas lineales de 512 + 2 capas BiLSTM de 256 ocultas + salida lineal |
+| Parametros totales | 319.657.667 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones publicadas no disponibles) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors |
-| Pipeline | audio-classification |
-| Libreria | transformers (custom_code) |
-| Modelo base | 3loi/SER-Odyssey-Baseline-WavLM-Multi-Attributes (finetune) |
-| Frecuencia de prediccion | 10 Hz (time-continuous) |
-| Dimensiones predichas | valencia, activacion, dominancia (VAD) |
-| Tamano del repo | 1,3 GB |
-| Descargas / likes | 0 / 0 |
+| Longitud de contexto | audio procesado en trozos consecutivos de 60 s (`encoder_chunk_seconds`); sin límite de duración declarado por llamada |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
+| Idiomas soportados | no disponible (el modelo opera sobre acústica; no se declaran idiomas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería transformers, requiere `trust_remote_code`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un encoder WavLM-large, que procesa la forma de onda de audio en bruto y extrae representaciones auto-supervisadas del habla, con una cabeza BiLSTM que modela la dependencia temporal bidireccional de las representaciones y emite predicciones continuas de valencia, activación y dominancia a una tasa de 10 Hz. El modelo se deriva por fine-tuning del checkpoint 3loi/SER-Odyssey-Baseline-WavLM-Multi-Attributes, que a su vez es un baseline multi-atributo sobre WavLM-large.
+El modelo es un sistema en cascada con el encoder completamente congelado. WavLM-large procesa la forma de onda mono a 16 kHz en trozos consecutivos de 60 segundos; los estados resultantes se agregan con pooling de media en ventanas de 120 ms con paso de 100 ms, lo que fija la tasa de salida en 10 Hz. Sobre esa secuencia actúan tres capas lineales de 512 unidades y dos capas BiLSTM bidireccionales de 256 ocultas, y una capa lineal final emite los tres atributos en una única cabeza.
 
-El entrenamiento se realiza sobre las medias de las trazas de anotación del corpus MSP-Conversation, un conjunto de habla conversacional espontánea con anotaciones dinámicas de emoción. La información disponible no detalla el número de tokens de audio, la composición exacta del dataset, ni si se aplicaron etapas de RLHF o DPO (poco habituales en SER). Tampoco se especifican innovaciones adicionales como decodificación especulativa o atención lineal; el rasgo técnico diferencial es la salida temporal continua frente a la clasificación por utterance.
+El entrenamiento (`train.py`) usa el encoder congelado y entrena solo la cabeza en el espacio estándar VAD con pérdidas calculadas sobre ventanas de 12 segundos: nivel, magnitud del cambio, forma y sincronización, más un término `1 - CCC` agrupado de la lectura retardada frente a las etiquetas de traza. El optimizador es AdamW con tasa 1e-4 y schedule one-cycle, batch 64, media móvil exponencial de pesos y selección de la mejor época en Development. Posteriormente se ajusta sobre Train un mapa afín del espacio estándar a la escala de traza (matriz 3x3 y sesgo) que se pliega en la capa de salida. Dos detalles no presentes en la receta del paper: ese mapa afín y un `output_delay_frames = 20`, que hace que la salida en el fotograma t corresponda a la salida de la cabeza en t-20 (las primeras 20 tramas repiten la primera salida), compensando el retardo de unas 2 s de las trazas procesadas.
 
 ## Capacidades
 
-- Predicción dimensional de emoción en habla: valencia, activación y dominancia como valores continuos.
-- Salida time-continuous a 10 Hz, lo que permite seguir la evolución emocional dentro de una grabación.
-- Extracción de features de audio (tag feature-extraction) además de la clasificación.
-- Procesamiento de habla espontánea conversacional, gracias al entrenamiento sobre MSP-Conversation.
-- Integración con la librería transformers mediante código personalizado (custom_code).
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio-texto ni modo de razonamiento explícito.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Predicción continua de valencia, activación y dominancia a 10 Hz sobre audio de habla mono a 16 kHz.
+- Salida conjunta de los tres atributos con una sola cabeza, en el rango [-1, 1] de la escala de traza procesada de MSP-Conversation.
+- Procesamiento de grabaciones completas en una sola llamada, con lectura interna del encoder en trozos de 60 s y concatenación de estados.
+- Cálculo de pérdida CCC durante el entrenamiento o el ajuste fino mediante el argumento `labels` de `forward`.
+- Lectura de tiempos por fotograma con `model.frame_times(n)` para alinear las predicciones con el audio.
+- Ajuste opcional del retardo de salida (`output_delay_frames = 0`) para leer la predicción en el instante del audio.
+- No incluye tool calling, capacidades de agente, visión, audio generativo ni modo de razonamiento; es un extractor de características emocionales.
 
 ## Casos de uso
 
-- Análisis de interacción en call centers: el modelo permite trazar la evolución de la valencia y la activación del cliente a lo largo de una llamada a 10 Hz, lo que facilita detectar picos de frustración o desescalada y generar informes por segmento temporal.
-- Investigación en psicolingüística y ciencias sociales: al producir trazas VAD continuas sobre habla conversacional espontánea, sirve para estudiar la dinámica emocional en diálogos reales y correlacionarla con variables conductuales.
-- Moderación de contenido en audio: la señal de activación y valencia puede alimentar un clasificador de segundo nivel que marque segmentos con carga emocional extrema en podcasts, retransmisiones o grabaciones de usuario.
-- Agentes conversacionales empáticos: integrado en un pipeline de voz, el modelo aporta al agente una estimación del estado emocional del interlocutor cada 100 ms, lo que permite adaptar el tono y el ritmo de respuesta.
-- Evaluación de calidad de locución y doblaje: comparar las trazas VAD generadas por distintas interpretaciones de un mismo guion para medir la coherencia emocional respecto a una referencia.
-- Investigación clínica y bienestar: seguimiento de marcadores afectivos en entrevistas o sesiones grabadas, siempre como señal auxiliar y no como herramienta diagnóstica.
-- Análisis de contenido multimedia a gran escala: procesar archivos de audio por lotes para indexar momentos emocionalmente relevantes y habilitar búsqueda o resumen por tramos.
+- Análisis de conversaciones de atención al cliente: procesar la grabación completa en una llamada y obtener trazas de VAD para detectar picos de activación negativa o caídas de valencia, útiles para priorizar revisiones de calidad o alertar a supervisores.
+- Investigación en psicología y ciencias del comportamiento: extraer series temporales de emoción a 10 Hz alineadas con transcripciones para estudios de dinámica afectiva, gracias a la salida por fotograma y a `frame_times`.
+- Moderación de contenido hablado: puntuar llamadas, pódcast o notas de voz y marcar segmentos con dominancia o activación extrema para revisión humana, aprovechando el procesamiento de grabaciones largas en trozos de 60 s.
+- Evaluación de agentes conversacionales de voz: medir la trayectoria emocional del usuario durante interacciones sintéticas y comparar configuraciones de diálogo por su efecto en valencia y activación.
+- Indexación emocional de archivos de audio: generar metadatos temporales de VAD para buscadores o sistemas de recomendación que filtren por tono afectivo de fragmentos concretos.
+- Investigación en reconocimiento de emociones en habla: servir de reproducción reproducible del baseline LSTM de MSP-Conversation para comparar cabezas, encoders o estrategias de pooling con métricas CCC por partición.
+- Análisis de sesiones clínicas o de teleasistencia: obtener trazas afectivas continuas de entrevistas largas para su revisión posterior por especialistas, con la cautela de que no es una herramienta diagnóstica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados CCC en Test1 (168 partes de conversación, una pasada por parte desde la forma de onda, pesos BF16):
+
+| Modelo | Valencia | Activacion | Dominancia |
+|---|---|---|---|
+| Paper, LSTM single task (Test1) | 0.676 | 0.669 | 0.517 |
+| Paper, LSTM multi task (Test1) | 0.675 | 0.634 | 0.525 |
+| Este modelo, una cabeza (Test1) | 0.676 | 0.636 | 0.529 |
+| Release anterior, una cabeza por atributo (Test1) | 0.659 | 0.655 | 0.509 |
+| Paper, LSTM single task (Test2) | 0.589 | 0.488 | 0.379 |
+| Paper, LSTM multi task (Test2) | 0.518 | 0.450 | 0.397 |
+
+Test2 no se reproduce porque sus etiquetas no están publicadas. Las mismas predicciones leídas por parte de conversación dan 0.347 / 0.475 / 0.386 y por ventana de 12 s 0.110 / 0.220 / 0.170 (V / A / D); el release anterior daba 0.311 / 0.470 / 0.328 y 0.082 / 0.193 / 0.116 respectivamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 1,3 GB solo para pesos, más activaciones y memoria del encoder WavLM-large durante el procesamiento de audio; en la práctica se recomienda reservar entre 3 y 6 GB según la longitud del audio y el tamaño de lote.
-- En FP16/BF16 los pesos ocupan unos 0,66 GB; la memoria total depende de la ventana de audio procesada.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para inferencia en precisión reducida; A100, H100, L40S o RTX 4090 para procesamiento por lotes de alto throughput.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070, RTX 4080 y RTX 4090, siempre que se ajuste el tamaño de lote.
-- Opciones de despliegue: transformers con `trust_remote_code=True` es la vía natural; el soporte en vLLM, llama.cpp, Ollama o TGI no está documentado y es improbable para un modelo de audio con cabeza BiLSTM personalizada.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: con 319,7 M de parámetros, en BF16 los pesos ocupan unos 0,64 GB; en FP32, unos 1,28 GB. A ello hay que sumar activaciones del encoder WavLM-large, que crecen con la duración del audio procesado en trozos de 60 s.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para audio de duración moderada; A100, H100 o L40S para procesamiento por lotes de grabaciones largas.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060 de 12 GB, RTX 4060 Ti, RTX 4070 y superiores; en tarjetas de 8 GB conviene limitar la duración por llamada o procesar en fragmentos.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (única vía documentada por el autor); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y su naturaleza de extracción de características con código personalizado complica esos despliegues.
+- Latencia y throughput: no disponible; el autor no publica cifras. El modelo introduce además un retardo de salida de 20 fotogramas (unos 2 s) respecto al audio, configurable.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Salida | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / tasa de salida | Test1 V / A / D (CCC) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RetentionLabs/wavlm-large-bilstm-msp-emotion-vad | 328 M | no disponible | VAD continua a 10 Hz | MIT | Hugging Face |
-| 3loi/SER-Odyssey-Baseline-WavLM-Multi-Attributes | no disponible | no disponible | atributos emocionales (modelo base) | no disponible | Hugging Face |
-| WavLM-large original (microsoft/wavlm-large) | 317 M aprox. | no disponible | representaciones auto-supervisadas | MIT | Hugging Face |
-
-La comparación con alternativas de la misma categoría (por ejemplo, modelos SER dimensionales basados en wav2vec2 o HuBERT) no está disponible en la información proporcionada, ni se han publicado métricas que permitan un contraste cuantitativo.
+| RetentionLabs/wavlm-large-bilstm-msp-emotion-vad | 319,7 M | audio en trozos de 60 s; 10 Hz | 0.676 / 0.636 / 0.529 | Apache 2.0 | Hugging Face, transformers |
+| Baseline LSTM del paper MSP-Conversation (multi task) | no disponible | 10 Hz | 0.675 / 0.634 / 0.525 | no disponible | resultados en paper |
+| 3loi/SER-Odyssey-Baseline-WavLM-Multi-Attributes (encoder base) | no disponible | por clip, atributos múltiples | no disponible | no disponible | Hugging Face |
+| Release anterior de RetentionLabs (una cabeza por atributo) | no disponible | 10 Hz | 0.659 / 0.655 / 0.509 | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La model card completa está pendiente de publicación; faltan detalles sobre el espacio VAD estándar, el preprocesado y las condiciones de uso recomendadas.
-- No se documentan los idiomas cubiertos; el entrenamiento sobre MSP-Conversation (habla conversacional en inglés estadounidense) sugiere un sesgo hacia ese dominio, pero no se confirma en la información disponible.
-- Al ser un modelo dimensional entrenado sobre medias de trazas, puede suavizar picos emocionales breves y presentar menor fiabilidad en emociones de baja intensidad.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí de predicciones espurias en audio con ruido, música o habla no conversacional.
-- Sesgos demográficos y culturales potenciales derivados del corpus de entrenamiento; no se documentan análisis de equidad.
-- La licencia MIT permite uso comercial, pero se recomienda verificar las condiciones del modelo base y del corpus MSP-Conversation, cuyas licencias pueden imponer restricciones adicionales.
-- El uso en contextos clínicos o de evaluación de personas requiere supervisión humana; el modelo no es una herramienta diagnóstica.
-- Requiere `trust_remote_code=True` por el uso de código personalizado, lo que implica revisar el código antes de desplegarlo en producción.
+- Las etiquetas son las medias de traza procesadas de MSP-Conversation en [-1, 1], no el espacio estándar VAD; comparaciones directas con modelos que emiten el espacio estándar requieren tener en cuenta el mapa afín plegado.
+- La cabeza se eligió entre cabezas reentrenadas con los valores de Test1 a la vista, por lo que sus cifras en Test1 son optimistas; la mejor cabeza por Development dio 0.664 / 0.642 / 0.526, y los reentrenamientos variaron entre 0.01 y 0.02 por eje.
+- La activación queda 0.033 por debajo de la fila single task del paper y 0.019 por debajo del release anterior con una cabeza por atributo.
+- El retardo de salida de 2 s y el mapa afín a la escala de traza no forman parte de la receta del paper; son añadidos del autor.
+- El encoder se afinó sobre MSP-Podcast 1.11, mientras que el paper usó MSP-Podcast 2.0, lo que limita la comparabilidad exacta.
+- El rendimiento por ventana de 12 s es bajo (0.110 / 0.220 / 0.170), de modo que las predicciones son fiables a nivel de parte de conversación o de grabación, no de fragmentos cortos.
+- No se declaran idiomas soportados; el comportamiento en lenguas distintas de las del corpus de entrenamiento (inglés conversacional) no está documentado.
+- Riesgo de alucinación en el sentido de predicciones afectivas sin base acústica clara en audio ruidoso, solapado o con habla no natural; no se documentan sesgos demográficos ni culturales específicos.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo requiere `trust_remote_code=True` y ejecuta código del repositorio, lo que implica revisar dicho código antes de desplegarlo en producción.
+- No es una herramienta clínica ni diagnóstica; sus salidas son estimaciones afectivas continuas y no deben usarse como única base para decisiones sobre personas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/RetentionLabs/wavlm-large-bilstm-msp-emotion-vad
-- Modelo base: https://huggingface.co/3loi/SER-Odyssey-Baseline-WavLM-Multi-Attributes
-- WavLM-large original: https://huggingface.co/microsoft/wavlm-large
-- Repositorio WavLM (Microsoft): https://github.com/microsoft/unilm/tree/master/wavlm
-- Corpus MSP-Conversation: https://ecs.utdallas.edu/research/researchlabs/msp-lab/MSP-Conv.html
+- Release con espacio estándar VAD: https://huggingface.co/RetentionLabs/wavlm-large-bilstm-msp-emotion-vad-standard
+- Encoder base: https://huggingface.co/3loi/SER-Odyssey-Baseline-WavLM-Multi-Attributes
+- Paper audEERING (Dawn of the Transformer Era in SER): https://arxiv.org/abs/2203.07378
+- Paper MSP-Conversation: https://arxiv.org/abs/2603.22536

@@ -2,102 +2,99 @@
 
 ## Resumen
 
-PP-OCRv6 Small Recognition 48x320 HTP es una conversión y optimización del modelo de reconocimiento de texto PP-OCRv6_small_rec de PaddlePaddle, publicada por el usuario anan19990108. El modelo original forma parte de la familia PP-OCRv6, un sistema OCR de código abierto ampliamente utilizado para la detección y el reconocimiento de texto en imágenes. Esta variante concreta está diseñada para ejecutarse de forma acelerada en el procesador neuronal Hexagon (HTP) de los SoC Qualcomm, en particular el QCS8550, mediante los formatos TFLite, ONNX y QNN nativo.
+PP-OCRv6 Small Recognition 48x320 es un modelo de reconocimiento optico de caracteres (OCR) especializado en lineas de texto, derivado del checkpoint `inference.onnx` de PaddlePaddle/PP-OCRv6_small_rec_onnx. Lo publica el usuario anan19990108 como un paquete de artefactos optimizados para despliegue en el borde (edge), con conversiones a TFLite, ONNX y QNN nativo orientadas al acelerador HTP (Hexagon Tensor Processor) de Qualcomm, concretamente sobre el SoC QCS8550 con HTP v73. El modelo recibe un recorte de imagen de 48 x 320 pixeles y devuelve la cadena de texto reconocida mediante decodificacion CTC.
 
-El modelo recibe un recorte de línea de texto de 48x320 píxeles y devuelve la secuencia de caracteres reconocidos. La decodificación de tokens se realiza mediante CTC en el host, mientras que las capas aprendidas se ejecutan en el HTP con tensores externos en FP32. La relevancia de esta ficha radica en que ofrece artefactos cuantizados W8A8 listos para desplegar en dispositivos embebidos y móviles con aceleración hardware, con mediciones de latencia y precisión publicadas por el autor.
+El interes de esta publicacion no reside en un nuevo modelo de lenguaje, sino en la ingenieria de despliegue: ofrece variantes en FP32 e INT8 (W8A8) con contratos de entrada/salida bien definidos, junto con mediciones de latencia y calidad (CER, exactitud) sobre hardware real. Esto lo hace relevante para quienes necesitan OCR de linea de texto de baja latencia en dispositivos moviles o sistemas embebidos con NPU Qualcomm, sin depender de frameworks de servidor.
 
-El repositorio es pequeño (0,1 GB) e incluye múltiples variantes: TFLite INT8 y float, ONNX float e INT8, y contextos QNN nativos para Android y Linux. La licencia es Apache 2.0, lo que facilita su uso comercial. No se dispone de información sobre el número de parámetros ni sobre los idiomas soportados más allá de lo que se deduce del modelo base.
+El repositorio pesa aproximadamente 0,1 GB y la licencia es Apache-2.0, heredada del modelo base. No se trata de un transformer generativo ni de un modelo conversacional: es un reconocedor de texto por vision, por lo que las secciones de capacidades y casos de uso se centran en OCR y no en generacion de lenguaje.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de reconocimiento de texto basada en CTC (modelo original PaddlePaddle PP-OCRv6_small_rec); arquitectura interna no detallada en la información disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada fija de 48x320 píxeles (recorte de línea de texto) |
-| Tipos de cuantización | INT8 (W8A8, con normalización INT32 y E/S FP32), FP32 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | TFLite (.tflite), ONNX (.onnx), QNN nativo (.bin) |
+| Arquitectura | Red neuronal convolucional/recurrente para reconocimiento de texto OCR (arquitectura exacta no disponible; derivada de PP-OCRv6 small rec) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; entrada fija de imagen 48 x 320 px |
+| Tipos de cuantizacion | FP32, INT8 W8A8 (QDQ), INT8 con normalizacion INT32; variante podada con destilacion en INT8 |
+| Idiomas soportados | no disponible (el modelo base PP-OCR esta orientado a texto latino y chino; la model card no lo especifica) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | TFLite (.tflite), ONNX (.onnx), QNN context binary (.bin) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base PP-OCRv6_small_rec más allá de que es un reconocedor de texto que opera sobre recortes de línea de 48x320 píxeles y que utiliza decodificación CTC. El modelo deriva de PaddlePaddle/PP-OCRv6_small_rec_onnx en el commit b8f84f0b80c529de40b4fbb3544b84fa7233a513. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO, lo cual es esperable en un modelo OCR.
+El modelo es un reconocedor de lineas de texto basado en el checkpoint PP-OCRv6 small rec de PaddlePaddle, convertido a multiples runtimes. La model card no detalla la arquitectura interna (capas, atencion, tipo de backbone), pero si especifica el contrato de inferencia: entrada de imagen de 48 x 320 pixeles, salida decodificada mediante CTC en el host. La ejecucion de las capas aprendidas se delega al HTP de Qualcomm con tensores externos en FP32 en las builds W8A8 de Linux.
 
-La innovación técnica principal de esta publicación no está en el entrenamiento, sino en la conversión y el despliegue: se ofrecen artefactos compilados para el HTP del QCS8550 (HTP v73) con QAIRT 2.47.0.260601, incluyendo variantes W8A8 con normalización INT32 y E/S FP32, así como contextos QNN nativos para Android y Linux. Además, el autor incluye un estudio de compresión que compara poda de canales, factorización de bajo rango y reconstrucción guiada por profesor, con una variante podada y destilada en TFLite INT8 que mantiene el mismo contrato de tensores y CTC.
+El autor no proporciona informacion sobre el dataset de entrenamiento, numero de tokens o imagenes, ni sobre procesos de RLHF/DPO (no aplicables a un modelo OCR). La innovacion tecnica destacable es la cadena de conversion y optimizacion: cuantizacion W8A8 con QDQ, compilacion a contextos QNN nativos para Android y Linux, y un estudio de compresion que compara poda de canales, factorizacion de bajo rango y reconstruccion guiada por profesor. La variante podada y destilada en INT8 mantiene el mismo contrato de tensores y CTC, y se ejecuta completamente delegada en el HTP de Linux.
 
 ## Capacidades
 
-- Reconocimiento de texto (OCR) a partir de recortes de línea de imagen de 48x320 píxeles.
-- Decodificación CTC en el host para convertir la salida del modelo en secuencia de caracteres.
-- Ejecución acelerada en el procesador neuronal Hexagon (HTP) del QCS8550 mediante delegados TFLite QNN, ONNX Runtime QNN EP o backend QNN nativo.
-- Variantes cuantizadas INT8 (W8A8) y FP32 para distintos compromisos de precisión y latencia.
-- Soporte de despliegue en Linux aarch64 y Android.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión general ni audio; el modelo está especializado exclusivamente en reconocimiento de texto.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Reconocimiento de texto en recortes de linea de imagen de 48 x 320 pixeles, devolviendo la cadena reconocida.
+- Decodificacion CTC en el host a partir de la salida del modelo.
+- Ejecucion acelerada en HTP Qualcomm (QCS8550, HTP v73) mediante TFLite delegate, ONNX Runtime QNN EP o QNN nativo.
+- Ejecucion en CPU mediante ONNX Runtime (variante FP32) y en CPU con ai-edge-litert (variante TFLite).
+- Soporte de cuantizacion INT8 con precision de calidad medida (CER y exactitud reportados).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de lenguaje; es exclusivamente image-to-text de OCR.
+- Capacidades multilingues: no disponibles en la documentacion; dependen del diccionario de caracteres empaquetado (`assets/characters.json`).
 
 ## Casos de uso
 
-- Digitalización de documentos en dispositivos móviles: el modelo puede integrarse en aplicaciones Android que capturan líneas de texto y las reconocen localmente en el HTP del QCS8550, con latencias p50 de 2,4 a 5,5 ms según la variante, evitando el envío de datos a la nube.
-- Procesamiento de formularios y facturas en edge computing: al ejecutarse en Linux aarch64 sobre el HTP, permite reconocer campos de texto en equipos embebidos sin GPU dedicada, reduciendo costes de infraestructura.
-- Lectura de matrículas o señalética en sistemas de visión embebida: el recorte de 48x320 encaja con líneas de texto horizontales típicas de carteles y placas, y la variante INT8 de 6 MB facilita su inclusión en firmware.
-- Accesibilidad para personas con discapacidad visual: integrado en gafas o dispositivos portátiles con SoC Qualcomm, el modelo reconoce texto de su entorno en tiempo real con bajo consumo energético.
-- Automatización de archivo y clasificación documental: en pipelines de escaneo masivo, el modelo reconoce líneas de texto que luego se indexan; su licencia Apache 2.0 permite uso comercial sin restricciones de atribución adicionales.
-- Investigación en OCR eficiente: el estudio de compresión incluido (poda, factorización de bajo rango, destilación) sirve como referencia para experimentar con técnicas de reducción de modelo manteniendo el contrato CTC.
-- Reconocimiento de texto en entornos industriales o logísticos: etiquetas, códigos y rótulos pueden procesarse en el propio dispositivo con la variante QNN nativa INT8 de 6,17 MB, sin necesidad de conectividad.
+- Digitalizacion de documentos en dispositivos moviles: el modelo procesa recortes de linea de 48 x 320 px y devuelve texto, adecuado para escaneres de facturas o tickets en Android con NPU Qualcomm, con latencias p95 de 2,5 ms en INT8 sobre HTP.
+- Lectura de matriculas o señaletica en sistemas embebidos: al ejecutarse en QCS8550 con HTP v73, puede integrarse en camaras o terminales de borde que requieran OCR de baja latencia sin conexion a servidor.
+- Preprocesado de pipelines de OCR en servidor: la variante ONNX FP32 con ONNX Runtime CPU permite reconocer lineas de texto en lotes dentro de un pipeline mas amplio de deteccion + reconocimiento.
+- Automatizacion de entrada de datos en formularios: integrado tras un detector de lineas de texto, convierte recortes en cadenas para rellenar campos estructurados en aplicaciones de escritorio o web.
+- Procesamiento OCR en Linux aarch64 con aceleracion: las builds W8A8 para Linux HTP permiten desplegar reconocimiento en dispositivos aarch64 con QAIRT 2.47, reduciendo latencia frente a CPU.
+- Prototipado y evaluacion de compresion de modelos: el estudio de compresion y la variante podada/destilada sirven como referencia para quienes investigan cuantizacion y poda en modelos OCR de borde.
 
 ## Benchmarks y rendimiento
 
-| Ámbito Linux HTP | Subconjunto | Precisión exacta (float → INT8) | CER (float → INT8) | p50 / p95 ms (float → INT8) |
+| Ambito Linux HTP | Subconjunto | Exactitud (float → INT8) | CER (float → INT8) | p50 / p95 ms (float → INT8) |
 |---|---|---|---|---|
 | ONNX QNN EP `Session.Run` | 100 recortes | 69,00% → 66,00% | 12,34% → 13,61% | 21,248 / 22,115 → 2,468 / 2,495 |
 | QNN native backend execute | 100 recortes | 69,00% → 66,00% | 12,34% → 13,61% | 21,495 / 21,706 → 2,441 / 2,553 |
 | TFLite QNN `Invoke` | 256 recortes reservados | 74,22% → 73,05% | 12,14% → 13,37% | 7,676 / 7,746 → 5,497 / 5,674 |
 
-Las columnas de calidad muestran float → INT8. La evaluación de reconocimiento utiliza recortes de validación de ejemplo del proyecto original. Los tiempos emplean 10 calentamientos y excluyen el preprocesamiento en host y la decodificación.
-
-En el estudio de compresión, la variante podada y destilada en INT8 TFLite se ejecutó completamente delegada en el HTP de Linux: sobre 128 recortes reservados, el p95 de `Invoke` fue de 5,535 ms frente a 5,619 ms, y el CER fue del 10,31% frente al 9,19% del modelo INT8 TFLite existente.
+Las cifras de calidad muestran float → INT8. La evaluacion usa recortes de validacion de ejemplo del upstream; los tiempos usan 10 calentamientos y excluyen preprocesado y decodificacion en host. En el estudio de compresion, la variante podada y destilada en INT8 sobre 128 recortes reservados obtuvo p95 de 5,535 ms frente a 5,619 ms, y CER de 10,31% frente a 9,19% del modelo INT8 TFLite existente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido tradicional; el modelo está pensado para el HTP de Qualcomm y para CPU. Los tamaños de artefacto oscilan entre 6,02 MB (ONNX INT8) y 21,13 MB (TFLite float).
-- GPU recomendadas: no se documentan requisitos de GPU; el objetivo es el Hexagon HTP v73 del QCS8550 y la CPU (ONNX Runtime CPU).
-- Compatibilidad con GPU de consumo: no disponible; el modelo no está orientado a GPU de escritorio.
-- Opciones de despliegue: TFLite C 2.11.1 con delegado QNN, ONNX Runtime 1.24.4 con QNN EP, backend QNN nativo con QAIRT 2.47.0.260601, y ejecución en CPU mediante ONNX Runtime o ai-edge-litert.
-- Latencia y throughput: p50/p95 de 2,44/2,55 ms (QNN nativo INT8) y 5,50/5,67 ms (TFLite QNN INT8) en el HTP del QCS8550; en float, 21,25/22,12 ms (ONNX QNN EP) y 7,68/7,75 ms (TFLite QNN). No se proporciona throughput agregado.
+- VRAM/RAM: el modelo es pequeno; los artefactos ocupan entre 6,02 MB (ONNX INT8) y 21,13 MB (TFLite FP32). El consumo de memoria en ejecucion no se detalla, pero es del orden de decenas de MB.
+- GPU recomendadas: no aplica; el modelo esta orientado a CPU y a NPU Qualcomm (HTP v73 en QCS8550). No se documenta soporte de GPU NVIDIA.
+- Cabe en cualquier dispositivo de consumo: telefonos Android con QCS8550, sistemas Linux aarch64 y CPU de escritorio.
+- Opciones de despliegue: TFLite con QNN delegate (Linux aarch64, TFLite C 2.11.1), ONNX Runtime 1.24.4 con QNN EP y QAIRT 2.47, QNN nativo (contextos para Android y Linux), y ai-edge-litert en CPU para la variante podada.
+- Latencia: p95 de 2,495 ms (ONNX QNN EP INT8) y 5,674 ms (TFLite QNN INT8) sobre HTP; en float, p95 de 22,115 ms y 7,746 ms respectivamente. Throughput no reportado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/entrada | Precisión/CER | Licencia | Disponibilidad |
+| Modelo | Tipo | Entrada | Formatos | Licencia | Notas |
 |---|---|---|---|---|---|
-| PP-OCRv6 Small Rec 48x320 HTP (este) | no disponible | 48x320 píxeles | 66,00% exacta / 13,61% CER (INT8, ONNX QNN EP); 73,05% / 13,37% (TFLite QNN) | Apache 2.0 | Hugging Face, artefactos TFLite/ONNX/QNN |
-| PaddlePaddle/PP-OCRv6_small_rec_onnx (base) | no disponible | 48x320 píxeles | no disponible en la información proporcionada | Apache 2.0 (según modelo base) | Hugging Face |
-| PP-OCRv6 Small Rec 48x320 HTP podado y destilado (variante del mismo autor) | no disponible | 48x320 píxeles | CER 10,31% (128 recortes reservados, INT8 TFLite) | Apache 2.0 | Incluido en el mismo repositorio |
+| Este modelo (PP-OCRv6 small rec 48x320 HTP) | OCR de linea | 48 x 320 px | TFLite, ONNX, QNN | Apache-2.0 | Optimizado para HTP Qualcomm; CER ~12-13% |
+| PaddlePaddle/PP-OCRv6_small_rec_onnx | OCR de linea (base) | no disponible | ONNX | Apache-2.0 | Checkpoint upstream; sin optimizacion para HTP |
+| PP-OCRv5 / PP-OCRv4 (familia PaddleOCR) | OCR de linea | variable | Paddle, ONNX | Apache-2.0 | Generaciones anteriores; datos de rendimiento no disponibles en esta informacion |
+| Tesseract LSTM | OCR de linea | variable | binario propio | Apache-2.0 | Motor OCR clasico; comparacion de rendimiento no disponible en esta informacion |
 
-No se dispone de datos de benchmarks de otros modelos OCR comparables en la información proporcionada, por lo que la comparativa se limita a las variantes del propio repositorio y su modelo base.
+No se dispone de datos de benchmarks comparativos con otros modelos en la informacion proporcionada; la comparativa se limita a caracteristicas y licencia.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado exclusivamente en reconocimiento de líneas de texto recortadas; no realiza detección de texto ni segmentación de layout.
-- La precisión exacta en INT8 cae respecto a float (por ejemplo, de 69,00% a 66,00% en ONNX QNN EP y de 74,22% a 73,05% en TFLite QNN), lo que puede ser relevante en aplicaciones con requisitos estrictos.
-- El CER en INT8 es superior al de float (13,61% frente a 12,34% en ONNX QNN EP; 13,37% frente a 12,14% en TFLite QNN), lo que implica más errores de carácter.
-- Los artefactos QNN nativos para Android y Linux están atados al QCS8550 (HTP v73) y a QAIRT 2.47.0.260601; no son portables a otros SoC o versiones de runtime sin recompilación.
-- La entrada está fijada a 48x320 píxeles; recortes de otras proporciones requerirán preprocesamiento y pueden degradar la precisión.
-- No se documentan los idiomas soportados ni los sesgos del modelo base; se desconoce su comportamiento fuera del dominio de entrenamiento original.
-- Riesgo de alucinación: como todo modelo OCR, puede producir caracteres plausibles pero incorrectos en imágenes de baja calidad, borrosas o con ruido.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los archivos LICENSE, NOTICE y THIRD_PARTY_LICENSES.txt del repositorio por posibles dependencias de terceros.
-- El repositorio tiene muy pocas descargas (31) y ningún like, lo que sugiere una validación comunitaria limitada.
+- Solo reconoce lineas de texto en recortes de 48 x 320 px; no realiza deteccion de texto ni procesa imagenes completas.
+- Requiere decodificacion CTC en el host; el modelo no emite texto directamente.
+- La exactitud y el CER medidos son modestos (exactitud 66-74%, CER 12-13%), por lo que no es adecuado para aplicaciones de alta precision sin validacion adicional.
+- La cuantizacion INT8 degrada la calidad respecto a FP32 (por ejemplo, exactitud 69,00% → 66,00% en ONNX QNN EP).
+- Idiomas soportados no documentados; dependen del diccionario de caracteres empaquetado y del modelo base.
+- Las builds QNN nativo para Android solo funcionan en QCS8550 con HTP v73 y QAIRT 2.47; no son portables a otro hardware.
+- Riesgo de alucinacion en el sentido de errores de reconocimiento (sustituciones, omisiones) en texto de baja calidad o fuentes no vistas.
+- Licencia Apache-2.0 permite uso comercial, pero se deben respetar los avisos de terceros (`THIRD_PARTY_LICENSES.txt`, `NOTICE`).
+- No hay informacion sobre sesgos; al ser OCR, los sesgos se manifiestan como diferencias de rendimiento entre idiomas, alfabetos o estilos tipograficos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/anan19990108/pp-ocrv6-small-rec-48x320-htp
 - Modelo base: https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx
-- Commit del modelo base: https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx/tree/b8f84f0b80c529de40b4fbb3544b84fa7233a513
-- README detallado: https://huggingface.co/anan19990108/pp-ocrv6-small-rec-48x320-htp/blob/7a28a217d56b99682c1c61b9070abc1d0512f35a/README.md
-- Estudio de compresión: https://huggingface.co/anan19990108/pp-ocrv6-small-rec-48x320-htp/blob/main/evaluation/compression-study.md
-- Resultados completos: https://huggingface.co/anan19990108/pp-ocrv6-small-rec-48x320-htp/blob/main/evaluation/results.json
-- Guía Linux TFLite INT8: https://huggingface.co/anan19990108/pp-ocrv6-small-rec-48x320-htp/blob/main/examples/LINUX_INT8.md
-- Guía Linux ONNX QNN EP y nativo INT8: https://huggingface.co/anan19990108/pp-ocrv6-small-rec-48x320-htp/blob/main/examples/LINUX_QNN_INT8.md
-- Ejemplos Android float: https://huggingface.co/anan19990108/pp-ocrv6-small-rec-48x320-htp/blob/main/examples/ANDROID.md
+- Checkpoint upstream (revision fijada): https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx/blob/b8f84f0b80c529de40b4fbb3544b84fa7233a513/inference.onnx
+- Guia Linux TFLite INT8: https://huggingface.co/anan19990108/pp-ocrv6-small-rec-48x320-htp/blob/main/examples/LINUX_INT8.md
+- Guia Linux ONNX QNN EP y nativo INT8: https://huggingface.co/anan19990108/pp-ocrv6-small-rec-48x320-htp/blob/main/examples/LINUX_QNN_INT8.md
+- Ejemplos Android floating: https://huggingface.co/anan19990108/pp-ocrv6-small-rec-48x320-htp/blob/main/examples/ANDROID.md
 - Ejemplos Android INT8: https://huggingface.co/anan19990108/pp-ocrv6-small-rec-48x320-htp/blob/main/examples/ANDROID_INT8.md
+- Estudio de compresion: https://huggingface.co/anan19990108/pp-ocrv6-small-rec-48x320-htp/blob/main/evaluation/compression-study.md
+- Resultados completos: https://huggingface.co/anan19990108/pp-ocrv6-small-rec-48x320-htp/blob/main/evaluation/results.json

@@ -2,48 +2,50 @@
 
 ## Resumen
 
-Study-Assistant-Qwen-1.7B es un modelo publicado en Hugging Face por el usuario HamzaAmir1 bajo licencia Apache 2.0. Por el identificador se deduce que se trata de un ajuste fino (fine-tuning) del modelo base Qwen de aproximadamente 1700 millones de parametros, orientado a tareas de asistencia al estudio. La model card publicada no incluye descripcion, datos de entrenamiento ni instrucciones de uso: unicamente contiene la declaracion de licencia.
+Study-Assistant-Qwen-1.7B es un ajuste fino (fine-tune) del modelo Qwen/Qwen3-1.7B desarrollado por HamzaAmir1 para el Qwen Local Hackathon 2026. Su proposito es actuar como un asistente de estudio estricto: recibe texto sin estructura (apuntes de clase, parrafos de libros de texto) y devuelve un objeto JSON con los campos `topic`, `key_concepts` y `action_items`, lo que permite automatizar la generacion de fichas de repaso o guias de estudio.
 
-En el momento de la consulta el repositorio registra 0 descargas y 0 likes, y no declara pipeline, idiomas soportados ni etiquetas de tarea. La informacion disponible es, por tanto, minima y no permite verificar caracteristicas tecnicas como la longitud de contexto, el numero exacto de parametros, la composicion del dataset de ajuste ni los resultados de evaluacion.
+El modelo parte de la arquitectura transformer densa de Qwen3-1.7B, con 1.720.574.976 parametros totales y un contexto heredado del modelo base. El ajuste se realizo mediante LoRA con Unsloth sobre un dataset propio muy reducido de 25 ejemplos, entrenado en una GPU T4 de Google Colab en aproximadamente 54 segundos. Se fuerza el modo no-thinking para garantizar salidas JSON limpias sin texto conversacional.
 
-La relevancia de esta ficha es limitada y debe interpretarse como un registro de lo que el autor ha hecho publico. Cualquier uso en produccion requeriria una evaluacion independiente del modelo, dado que no hay evidencia publicada sobre su calidad, sesgos o comportamiento.
+Es relevante por su caracter demostrativo: muestra como un ajuste fino ligero y de bajo coste puede especializar un modelo pequeno en una tarea concreta de extraccion estructurada, y se distribuye en formato GGUF Q4_K_M junto con un Modelfile para ejecutarlo localmente con Ollama. No obstante, su tamano de entrenamiento y su naturaleza experimental limitan su robustez en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por el nombre, derivado de un modelo Qwen de ~1.7B; sin confirmar) |
-| Parametros totales | no disponible (el identificador sugiere ~1.7B; sin confirmar) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Transformer denso (base Qwen3-1.7B) |
+| Parametros totales | 1.720.574.976 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen3-1.7B) |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica incluida en el repo) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF; adaptador LoRA (entrenado con Unsloth) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El nombre del repositorio sugiere un modelo derivado de la familia Qwen con aproximadamente 1700 millones de parametros, pero no se confirma la variante concreta del modelo base, ni si se trata de un transformer denso convencional o de otra arquitectura.
+El modelo es un ajuste fino por LoRA del transformer denso Qwen3-1.7B, realizado con la libreria Unsloth. El entrenamiento se llevo a cabo sobre un dataset personalizado de 25 ejemplos escritos a mano que cubren materias diversas (informatica, historia, geografia, ciencia, etc.). El proceso completo se ejecuto en una GPU T4 gratuita de Google Colab en aproximadamente 54 segundos, lo que da una idea del escaso coste computacional del ajuste.
 
-Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, uso de RLHF, DPO, SFT u otras tecnicas de alineacion. La unica informacion verificable es la licencia Apache 2.0 declarada en los metadatos.
+La innovacion tecnica principal no reside en la arquitectura, sino en la restriccion del modo de generacion: se fuerza el modo no-thinking del modelo base para que la salida sea estrictamente JSON, sin razonamiento intermedio ni texto conversacional. El resultado es una tarea de extraccion estructurada muy acotada, con un formato de salida fijo de tres campos.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
-- Por herencia del supuesto modelo base Qwen, cabria esperar generacion de texto y comprension multilingue, pero esto no esta confirmado por el autor.
-- No hay evidencia publicada sobre soporte de tool calling, function calling, agentes o razonamiento multi-paso.
-- No se indica soporte de vision, audio ni modo de razonamiento explicito.
-- El proposito declarado en el nombre es la asistencia al estudio, sin detalle sobre que tareas cubre (resumen, preguntas y respuestas, explicaciones, etc.).
+- Extraccion de informacion estructurada: convierte texto libre en JSON con los campos `topic`, `key_concepts` y `action_items`.
+- Generacion de material de estudio: produce conceptos clave y acciones de repaso a partir de apuntes.
+- Salida JSON determinista en formato: el modo no-thinking evita texto conversacional alrededor del JSON.
+- Generacion de texto general: hereda las capacidades del modelo base Qwen3-1.7B, aunque el ajuste las especializa hacia la tarea de estudio.
+- Soporte de tool calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado; el modo no-thinking se impone explicitamente.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Capacidades especiales (vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Asistente de estudio conversacional: el modelo podria emplearse para responder preguntas de material academico en un entorno controlado, aunque sin datos de evaluacion no es posible garantizar la calidad de las respuestas.
-- Generacion de resumenes de apuntes: uso plausible dada la orientacion del ajuste, pendiente de validacion con un conjunto de prueba propio.
-- Explicacion de conceptos a distintos niveles: util en herramientas de aprendizaje, siempre que se verifique la exactitud factual mediante fuentes externas.
-- Prototipado rapido en local: al tratarse de un modelo de ~1.7B, es candidato a ejecutarse en hardware de consumo para experimentacion, aunque el formato de pesos no esta confirmado.
-- Base para nuevos ajustes: la licencia Apache 2.0 permite modificacion y redistribucion, lo que facilita su uso como punto de partida en proyectos derivados.
-- Evaluacion comparativa interna: puede servir como referencia en pruebas A/B frente a otros modelos pequenos de asistencia educativa, midiendo exactitud y tasa de alucinacion con un benchmark propio.
-- Integracion en entornos educativos con requisitos de licencia permisiva: la licencia Apache 2.0 simplifica el cumplimiento legal en productos comerciales, aunque la ausencia de documentacion tecnica exige auditoria previa.
+- Generacion automatica de flashcards: a partir de apuntes de clase, el modelo extrae conceptos clave que se pueden mapear directamente a tarjetas de repaso en herramientas como Anki.
+- Creacion de guias de estudio: el campo `action_items` permite generar listas de tareas de repaso priorizadas por tema.
+- Procesamiento por lotes de apuntes: al devolver JSON estricto, la salida se puede parsear sin postprocesado y almacenar en una base de datos de estudio.
+- Integracion en aplicaciones educativas locales: el GGUF Q4_K_M y el Modelfile permiten desplegarlo con Ollama en un portatil sin GPU dedicada.
+- Prototipado de pipelines de extraccion estructurada: sirve como base para demostrar el flujo texto libre a JSON con un modelo de 1.7B de parametros.
+- Resumen de parrafos de libros de texto: identifica el tema central y los conceptos secundarios de un fragmento para facilitar la revision rapida.
 
 ## Benchmarks y rendimiento
 
@@ -51,28 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa para un modelo denso de ~1.7B, la inferencia en FP16 requeriria del orden de 3-4 GB, y en cuantizacion de 4 bits alrededor de 1-1.5 GB, pero estos valores no han sido verificados para este modelo concreto.
-- GPU recomendadas: no disponibles. Para un tamano de ~1.7B serian suficientes GPUs de consumo como RTX 3060, RTX 4060 o superiores, si bien no hay confirmacion del autor.
-- Cabe en GPU de consumo: probablemente si, segun el tamano sugerido por el nombre, sin confirmacion oficial.
-- Opciones de despliegue: no se documentan. Herramientas como llama.cpp, Ollama, vLLM o TGI podrian ser aplicables si los pesos estan en un formato compatible, lo cual no se especifica.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repo incluye unicamente la cuantizacion Q4_K_M, que para 1.7B de parametros ocupa aproximadamente 1.1 GB en disco y un consumo de VRAM del orden de 1.5-2 GB con overhead de contexto.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM es suficiente; tambien funciona en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (RTX 3060, RTX 4060, etc.) e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: Ollama (documentado por el autor mediante Modelfile), llama.cpp y otros runners compatibles con GGUF.
+- Latencia y throughput: no disponibles; el entrenamiento en T4 duro unos 54 segundos, pero no se publican metricas de inferencia.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre este modelo (parametros confirmados, contexto, rendimiento) para establecer una comparacion rigurosa con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Study-Assistant-Qwen-1.7B | 1.72B | no disponible | Extraccion JSON para estudio | apache-2.0 | GGUF en HF |
+| Qwen/Qwen3-1.7B (base) | 1.72B | no disponible en la informacion | Generacion general | apache-2.0 | HF |
+| Alternativas especializadas en extraccion JSON de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+El unico comparable directo con datos disponibles es el modelo base Qwen3-1.7B, del que este fine-tune hereda arquitectura, tamano y licencia, diferenciandose por la especializacion en salida JSON para estudio y por su distribucion en GGUF Q4_K_M.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe el modelo, los datos de entrenamiento ni las limitaciones conocidas.
-- Riesgo de alucinacion no evaluado: sin benchmarks ni pruebas publicadas, no es posible estimar la fiabilidad factual.
-- Sesgos desconocidos: al no detallarse la composicion del dataset de ajuste, no se pueden identificar sesgos potenciales.
-- Idiomas no declarados: se desconoce que lenguas cubre el ajuste y con que calidad.
-- Contexto desconocido: no se puede planificar su uso en tareas que requieran ventanas largas.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el usuario debe asumir la responsabilidad de verificar el cumplimiento de las licencias del modelo base subyacente.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la probabilidad de que existan informes de la comunidad sobre su comportamiento.
-- No apto para produccion sin evaluacion previa: se recomienda auditar el modelo con un conjunto de prueba propio antes de cualquier despliegue.
+- Dataset de entrenamiento muy reducido (25 ejemplos), lo que limita la generalizacion a dominios y formatos no vistos.
+- Riesgo elevado de alucinacion y de producir JSON mal formado o incompleto ante entradas atipicas o muy largas.
+- El modo no-thinking forzado restringe la capacidad de razonamiento del modelo base en tareas complejas.
+- Idiomas soportados no documentados; el entrenamiento parece orientado a ingles.
+- Aunque la licencia es apache-2.0, conviene verificar las condiciones del modelo base Qwen3-1.7B para uso comercial.
+- Modelo experimental de hackathon, sin evaluacion de robustez ni benchmarks publicados; no recomendado como componente critico en produccion sin validacion adicional.
+- Solo se distribuye la cuantizacion Q4_K_M en GGUF, lo que limita el ajuste de calidad frente a precisiones superiores.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/HamzaAmir1/Study-Assistant-Qwen-1.7B
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/HamzaAmir1/Study-Assistant-Qwen-1.7B
+- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
+- Unsloth (libreria de entrenamiento): https://github.com/unslothai/unsloth
+- Ollama (runtime de despliegue): https://ollama.com/

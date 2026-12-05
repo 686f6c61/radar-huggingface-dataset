@@ -2,106 +2,96 @@
 
 ## Resumen
 
-Nano-RestoreNet es un modelo de restauracion de imagen de tipo Restormer con un mecanismo de embedding de tarea, desarrollado por el usuario FlameF0X y publicado en Hugging Face bajo licencia Apache 2.0. Resuelve tres tareas de restauracion sobre imagenes RGB en el rango [0, 1]: eliminacion de ruido (denoise), reescalado (upscale) y mejora general (enhance). Con aproximadamente 10,86 millones de parametros, es un modelo muy compacto disenado para inferencia ligera.
+Nano-RestoreNet es un modelo de restauracion de imagen de tipo image-to-image desarrollado por FlameF0X y publicado en Hugging Face. Implementa una arquitectura inspirada en Restormer (transformer con atencion por canales y convoluciones depthwise) con un mecanismo de embedding de tarea que permite usar un unico conjunto de pesos para tres tareas distintas: eliminacion de ruido (denoise), superresolucion (upscale) y mejora general (enhance). Con solo 10.858.435 parametros, es un modelo extremadamente compacto orientado a entornos con recursos limitados.
 
-La arquitectura sigue el patron de Restormer: un transformer con atencion multicabezal basada en transposed attention (MDTA) y una red feed-forward con convoluciones depthwise (GDFN), organizada en un esquema encoder-bottleneck-decoder con PixelUnshuffle y PixelShuffle para el cambio de resolucion. La innovacion principal es un embedding de tarea que modula las features mediante FiLM (scale y bias por bloque), lo que permite reutilizar un unico conjunto de pesos para las tres tareas.
+El modelo resuelve el problema de restaurar imagenes degradadas devolviendo una imagen RGB en el rango [0, 1]. Su principal interes reside en la relacion calidad/tamano: en la tarea de denoise mejora el PSNR de 20,69 a 28,46 respecto a la linea base, con un coste computacional minimo. La incorporacion de un task embedding mediante modulacion FiLM permite seleccionar el comportamiento sin duplicar pesos.
 
-El modelo es relevante por su tamano reducido (10,8 M de parametros, repo de 0,0 GB en safetensors) y su naturaleza multitarea, lo que lo hace adecuado para despliegues en entornos con recursos limitados. No obstante, los resultados publicados muestran que solo la tarea de denoise mejora claramente a la linea base, mientras que upscale y enhance presentan un rendimiento mixto o inferior.
+Es relevante ahora por su licencia Apache 2.0, su formato safetensors y su facilidad de despliegue incluso en CPU. No obstante, los resultados son mixtos: en upscale y enhance el modelo apenas mejora o incluso empeora metricas como LPIPS frente a la linea base, por lo que conviene evaluarlo con cuidado antes de usarlo en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Restormer-style (transformer con MDTA y GDFN), encoder-bottleneck-decoder con embedding de tarea y modulacion FiLM |
+| Arquitectura | Transformer tipo Restormer (MDTA + GDFN) con embedding de tarea y modulacion FiLM |
 | Parametros totales | 10.858.435 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible (modelo de vision, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (model.safetensors), mas config.json |
-| Entrada/salida | imagenes RGB en rango [0, 1] |
-| Tareas | denoise, upscale, enhance |
-| Canales base | C=64 (segun la definicion del modelo) |
-| Bloques por etapa | (4, 6, 8) segun la definicion del modelo |
-| Dimension del embedding de tarea | 64 |
-| Numero de tareas | 3 |
-| Dataset de entrenamiento | FlameF0X/nano-banana-pro-gen-zh-en |
-| Descargas | 161 |
-| Likes | 0 |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; admite conversion a otros formatos via PyTorch) |
+| Idiomas soportados | no disponible (modelo de imagen) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (model.safetensors + config.json) |
 
 ## Arquitectura y entrenamiento
 
-La red se compone de un stem convolucional de 3 a 64 canales, seguido de tres etapas de transformer (encoder1, encoder2 y bottleneck) con 4, 6 y 8 bloques respectivamente. Entre etapas se aplica PixelUnshuffle(2) con convolucion 1x1 para reducir la resolucion espacial y duplicar los canales. El decoder simetrico usa PixelShuffle(2) y fusion por concatenacion con las features del encoder. Cada bloque TBlock aplica LayerNorm2d, MDTA (atencion con normalizacion L2 sobre q y k, temperatura aprendible por cabeza y convolucion depthwise sobre qkv) y GDFN (feed-forward con convolucion depthwise y activacion GELU). La modulacion FiLM, inicializada a cero, inyecta el embedding de tarea en cada bloque como escala y sesgo sobre las features normalizadas.
+La arquitectura sigue el esquema de Restormer: un stem convolucional que proyecta la imagen de entrada a 64 canales, seguido de un encoder con dos etapas de downsampling mediante PixelUnshuffle, un bottleneck y un decoder simetrico con conexiones residuales (skip connections) y PixelShuffle para el upsampling. Cada bloque transformer combina Multi-Dconv Head Transposed Attention (MDTA), que calcula la atencion sobre la dimension de canales en lugar de la espacial para reducir coste, y Gated-Dconv Feed-Forward Network (GDFN). La salida es una conexion residual sobre la imagen de entrada.
 
-El entrenamiento se realizo sobre el dataset FlameF0X/nano-banana-pro-gen-zh-en, aunque no se especifica el numero de tokens ni la composicion exacta del dataset en la informacion disponible. El modelo card menciona que fue entrenado durante un numero de pasos (`training_steps`) almacenado en config.json, pero no se proporciona el valor. No se documenta el uso de RLHF, DPO ni tecnicas de alineacion, algo esperable en un modelo de restauracion de imagen. Tampoco se detalla si hubo decodificacion especulativa, atencion lineal u otras optimizaciones de inferencia.
+La innovacion principal es el task embedding: una capa de embedding de 64 dimensiones cuya salida se proyecta mediante una capa lineal a cuatro modulaciones por bloque (escala y sesgo para la atencion y para la FFN), aplicadas como FiLM. Esto permite que un unico modelo conmute entre denoise, upscale y enhance segun un indice de tarea. La inicializacion de la capa FiLM a cero hace que el modelo arranque como una red residual pura. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset (referenciado como FlameF0X/nano-banana-pro-gen-zh-en) ni si se empleo RLHF o DPO, algo por otra parte no habitual en restauracion de imagen.
 
 ## Capacidades
 
-- Restauracion de imagen: eliminacion de ruido (denoise) con mejora sustancial de PSNR, SSIM y LPIPS frente a la linea base.
-- Re escalado (upscale): aumento de resolucion de imagenes RGB, aunque con rendimiento ligeramente inferior a la linea base en las metricas publicadas.
-- Mejora general (enhance): ajuste de calidad visual con mejoras marginales en PSNR y SSIM, pero con LPIPS peor que la linea base.
-- Multitarea con un unico conjunto de pesos: el embedding de tarea permite seleccionar entre denoise, upscale y enhance sin cargar modelos separados.
-- Procesamiento de imagenes RGB en rango [0, 1], con salida en el mismo espacio.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step (no es un modelo de lenguaje).
-- No dispone de capacidades multilingues ni de modo thinking, vision o audio mas alla del procesamiento de imagen.
-- Inferencia en CPU o CUDA, con soporte de AMP (mixed precision) en GPU.
+- Eliminacion de ruido (denoise): restaura imagenes con ruido, con mejora sustancial de PSNR y SSIM frente a la linea base.
+- Superresolucion (upscale): reescalado de imagenes, aunque con resultados cercanos o ligeramente inferiores a la linea base en las metricas publicadas.
+- Mejora general (enhance): ajuste de calidad visual con mejoras marginales en PSNR y SSIM.
+- Entrada y salida en RGB normalizado en el rango [0, 1].
+- Seleccion de tarea mediante un indice entero (0 = denoise, 1 = upscale, 2 = enhance).
+- Inferencia en CPU y GPU (con soporte de AMP en CUDA).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, al ser un modelo puramente visual.
 
 ## Casos de uso
 
-- Limpieza de imagenes ruidosas en pipelines de fotografia: el modelo puede aplicarse como paso de denoise previo a la publicacion de imagenes capturadas con sensores de alta ISO, aprovechando la mejora de PSNR de 20,69 a 28,46 y de LPIPS de 0,4006 a 0,1353.
-- Preprocesado en sistemas de OCR o vision por computador: reducir ruido antes de pasar la imagen a un modelo de deteccion o reconocimiento, mejorando la calidad de entrada con un coste computacional bajo (10,8 M de parametros).
-- Mejora de miniaturas y assets en aplicaciones web: usar la tarea enhance para ajustar calidad visual de imagenes de catalogo o blog, con la cautela de que el LPIPS empeora respecto a la linea base.
-- Restauracion por lotes en entornos con recursos limitados: al ser un modelo compacto, puede ejecutarse en CPU o en GPUs consumer para procesar lotes de imagenes sin necesidad de infraestructura pesada.
-- Prototipado e investigacion en restauracion de imagen: servir como base para experimentos de embedding de tarea y modulacion FiLM en arquitecturas Restormer de baja capacidad.
-- Integracion en aplicaciones de edicion fotografica ligera: ofrecer un boton de "mejorar imagen" o "eliminar ruido" en apps de escritorio o moviles con inferencia local.
-- Evaluacion comparativa de tecnicas de restauracion: usar el modelo como referencia multitarea en estudios que comparen denoise, upscale y enhance con lineas base.
+- Limpieza de fotografias con ruido de sensor: usar la tarea denoise para procesar lotes de imagenes de camaras o moviles con ISO alto, donde el modelo ofrece la mayor mejora documentada (PSNR 28,46 frente a 20,69 de la linea base).
+- Preprocesado en pipelines de vision por computador: aplicar denoise antes de alimentar un detector o clasificador, reduciendo el ruido de entrada con un modelo de solo 10,8 M de parametros que cabe en cualquier GPU consumer.
+- Restauracion de escaneos y documentos: emplear enhance para mejorar el contraste y la nitidez de digitalizaciones antes de OCR, aunque conviene validar la ganancia real por la mejora marginal en metricas.
+- Prototipado rapido en entornos con recursos limitados: desplegar el modelo en CPU o en GPUs de gama baja para experimentar con restauracion de imagen sin infraestructura dedicada.
+- Aumento de calidad en catalogos de imagenes: procesar miniaturas o imagenes de producto con la tarea upscale, verificando previamente que la perdida de LPIPS (0,2270 frente a 0,1985 de la linea base) es aceptable para el caso.
+- Investigacion y docencia: usar el codigo autocontenido de la model card como base para experimentar con arquitecturas Restormer y modulacion FiLM en tareas multi-dominio.
+- Integracion en aplicaciones de edicion fotografica ligera: ofrecer botones de "quitar ruido" o "mejorar" en apps de escritorio o web con backend PyTorch, gracias al reducido tamano del checkpoint.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (PSNR mas alto es mejor, SSIM mas alto es mejor, LPIPS mas bajo es mejor):
+Resultados publicados en la model card (PSNR y SSIM mas altos es mejor; LPIPS mas bajo es mejor):
 
 | Tarea | Metodo | PSNR | SSIM | LPIPS |
 |---|---|---|---|---|
 | denoise | baseline | 20,69 | 0,4472 | 0,4006 |
-| denoise | model | 28,46 | 0,8144 | 0,1353 |
+| denoise | modelo | 28,46 | 0,8144 | 0,1353 |
 | upscale | baseline | 28,18 | 0,8609 | 0,1985 |
-| upscale | model | 27,77 | 0,8193 | 0,2270 |
+| upscale | modelo | 27,77 | 0,8193 | 0,2270 |
 | enhance | baseline | 26,05 | 0,7697 | 0,2820 |
-| enhance | model | 26,46 | 0,7821 | 0,3105 |
+| enhance | modelo | 26,46 | 0,7821 | 0,3105 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el modelo no es de lenguaje.
+No se han publicado resultados comparativos con otros modelos de restauracion en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 10,86 M de parametros en fp32 el peso ronda los 43 MB, y en fp16 unos 22 MB, por lo que la VRAM necesaria es minima (dominada por las activaciones de imagen).
-- GPU recomendadas: cualquier GPU con soporte CUDA es suficiente; el modelo cabe holgadamente en RTX 3060, RTX 4090, A100 o H100.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna, e incluso en CPU.
-- Opciones de despliegue: PyTorch nativo (el codigo de carga usa huggingface_hub y safetensors), con soporte de AMP en CUDA; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de vision).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 para el modelo (10,8 M de parametros, aproximadamente 43 MB de pesos); el consumo real dependera de la resolucion de la imagen de entrada.
+- GPU recomendadas: cualquier GPU con CUDA, incluidas GTX 1060, RTX 3060, RTX 4090, A100 o H100; el modelo no requiere hardware de gama alta.
+- Cabe holgadamente en cualquier GPU consumer e incluso en CPU para imagenes de resolucion moderada.
+- Opciones de despliegue: PyTorch nativo (codigo incluido en la model card), exportacion a TorchScript u ONNX no documentada pero factible; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tareas | Licencia | Disponibilidad |
+| Modelo | Parametros | Tareas | Licencia | Contexto/entrada | Disponibilidad |
 |---|---|---|---|---|---|
-| Nano-RestoreNet | 10,86 M | no disponible | denoise, upscale, enhance | apache-2.0 | Hugging Face |
-| Restormer (original) | no disponible en la informacion | no disponible | restauracion multiple | no disponible en la informacion | no disponible en la informacion |
-| Otros modelos de restauracion | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Nano-RestoreNet | 10,8 M | denoise, upscale, enhance | Apache 2.0 | imagenes RGB [0,1] | Hugging Face |
+| Restormer (original) | ~26 M | denoise, desblur, derain, etc. | codigo disponible en repositorio oficial | imagenes RGB | GitHub / pesos publicos |
+| SwinIR | ~11-12 M (variante ligera) | superresolucion, denoise | Apache 2.0 | imagenes RGB | GitHub / Hugging Face |
 
-No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas concretas de la misma categoria. La model card solo referencia el estilo Restormer, sin detallar versiones comparables ni sus especificaciones.
+No se dispone de datos de rendimiento comparativos directos entre estos modelos en la informacion proporcionada; la comparativa se limita a parametros y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Rendimiento mixto: solo la tarea denoise supera claramente a la linea base; upscale empeora PSNR, SSIM y LPIPS, y enhance mejora PSNR y SSIM pero empeora LPIPS.
-- Riesgo de artefactos: al ser un modelo pequeno (10,86 M de parametros), puede generar artefactos o perdida de detalle en imagenes de alta resolucion o con ruido complejo.
-- Sesgos conocidos: no se documentan sesgos especificos, pero el entrenamiento sobre un dataset concreto (FlameF0X/nano-banana-pro-gen-zh-en) puede limitar la generalizacion a otros dominios visuales.
-- Limitaciones de idioma: no aplica, es un modelo de imagen; no se documentan capacidades multilingues.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del dataset de entrenamiento por posibles restricciones adicionales.
-- Caveats para produccion: no se documentan pasos de entrenamiento, composicion del dataset ni procesos de validacion; la falta de benchmarks externos y de likes/descargas limita la confianza en su robustez.
-- No apto para tareas de lenguaje, agentes o tool calling: es exclusivamente un modelo de restauracion de imagen.
+- En upscale el modelo empeora las metricas frente a la linea base (PSNR 27,77 frente a 28,18; LPIPS 0,2270 frente a 0,1985), por lo que no es recomendable para superresolucion sin validacion previa.
+- En enhance la mejora es marginal y el LPIPS empeora (0,3105 frente a 0,2820), lo que sugiere posibles artefactos perceptuales.
+- Riesgo de artefactos y alucinacion visual: como todo modelo generativo de imagen, puede inventar texturas o detalles no presentes en la imagen original.
+- No se documentan sesgos conocidos ni la composicion del dataset de entrenamiento, lo que limita la evaluacion de su comportamiento en dominios especificos (medico, satelital, etc.).
+- El autor referencia una nueva version (FlameF0X/Nano-RestoreNet-2); esta ficha corresponde a la version original.
+- La licencia Apache 2.0 permite uso comercial, pero no se ofrece garantia alguna sobre la calidad del resultado.
+- No se especifican limitaciones de resolucion de entrada; conviene probar con imagenes grandes por el coste de atencion en los bloques transformer.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FlameF0X/Nano-RestoreNet
-- Dataset de entrenamiento: https://huggingface.co/datasets/FlameF0X/nano-banana-pro-gen-zh-en
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la informacion proporcionada.
+- Nueva version del modelo: https://huggingface.co/FlameF0X/Nano-RestoreNet-2
+- Dataset referenciado: https://huggingface.co/datasets/FlameF0X/nano-banana-pro-gen-zh-en

@@ -2,50 +2,54 @@
 
 ## Resumen
 
-StyleTTS2 HiTZ Basque (emotion) es un modelo de síntesis de voz (text-to-speech) derivado del repositorio agregador `Phoonnx/phoonnx-styletts2`, concretamente de la carpeta `hitz-eu-emo-styletts2`. Lo publica el usuario Phoonnx como un artefacto empaquetado para la librería `phoonnx`, una herramienta de inferencia TTS basada en ONNX mantenida por TigreGotico. El modelo procede originalmente del trabajo de HiTZ (Centro Vasco de Tecnología del Lenguaje) sobre StyleTTS2 para euskera, con variantes de emoción.
+StyleTTS2 eu-emo es un modelo de sintesis de voz (text-to-speech) para euskera, desarrollado originalmente por el centro HiTZ (Universidad del Pais Vasco) y empaquetado en formato ONNX por Phoonnx para su uso con la libreria de inferencia phoonnx. El modelo parte del checkpoint upstream HiTZ/StyleTTS2-eu_emo y anade control de emocion, ofreciendo seis voces predefinidas que combinan dos hablantes (antton y maider) con tres estados emocionales (happy, neutral, sad).
 
-El modelo resuelve la generación de voz sintética en euskera con control de emoción, algo poco habitual en el ecosistema TTS abierto, donde la mayoría de modelos se centran en inglés o en grandes lenguas europeas. Su relevancia radica en que ofrece seis voces identificables (dos hablantes, `antton` y `maider`, cada uno con tres emociones: `happy`, `neutral` y `sad`) bajo licencia Apache-2.0, lo que facilita su integración en productos comerciales sin restricciones adicionales.
+La relevancia de este modelo reside en su especializacion: es uno de los pocos recursos TTS open source disponibles publicamente para euskera con control emocional explicito, un idioma con escasa representacion en el ecosistema de sintesis de voz. Su empaquetado en ONNX y su integracion con phoonnx y OVOS lo hacen desplegable en entornos Python y en asistentes de voz basados en Mycroft/OVOS sin necesidad de herramientas propietarias.
 
-La información pública disponible es escasa: no se detallan parámetros, contexto ni datos de entrenamiento en la model card. El repositorio ocupa 0,3 GB y los pesos están en formato ONNX, lo que indica que está pensado para inferencia optimizada más que para reentrenamiento.
+El repositorio ocupa 0,3 GB y la licencia declarada es Apache-2.0, lo que facilita su adopcion tanto en investigacion como en productos comerciales. No se dispone de informacion publica sobre el tamano en parametros, la longitud de contexto ni los datos exactos de entrenamiento en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | StyleTTS2 (no se detalla la variante concreta en la informacion disponible) |
+| Arquitectura | StyleTTS2 (TTS neuronal con difusion y discriminadores de estilo) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de texto) |
-| Tipos de cuantizacion | no disponible (pesos ONNX; se desconoce si hay variantes cuantizadas) |
-| Idiomas soportados | euskera (eu), segun el identificador de las voces |
+| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos ONNX empaquetados; no se documentan variantes) |
+| Idiomas soportados | euskera (eu-ES) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (empaquetado para phoonnx) |
+| Entrada de texto | fonemas ahotts en alfabeto IPA |
+| Voces incluidas | 6 (antton/maider x happy/neutral/sad) |
+| Tamano del repositorio | 0,3 GB |
+| Libreria de inferencia | phoonnx |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en StyleTTS2, una arquitectura de síntesis de voz que combina un generador estilo diffusion con un discriminador basado en modelos de lenguaje y un módulo de estilo para controlar prosodia y timbre. StyleTTS2 es conocida por acercarse a la calidad de voz humana en benchmarks como LJSpeech, y por permitir transferencia de estilo y control de emoción mediante vectores de estilo. En esta variante, las emociones (`happy`, `neutral`, `sad`) están predefinidas como voces separadas, lo que sugiere que el estilo se ha fijado por hablante y emoción en lugar de exponerse como un vector ajustable en tiempo de inferencia.
+El modelo se basa en StyleTTS2, una arquitectura de sintesis de voz que combina un generador con decodificacion por difusion, un discriminador de estilo y un modelo de duracion para el alineamiento fonema-a-audio. StyleTTS2 se caracteriza por su capacidad de generar habla natural con control de prosodia y estilo, y en esta variante concreta se anade una dimension emocional que permite seleccionar entre estados happy, neutral y sad mediante la eleccion de la voz correspondiente.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o ajuste fino con preferencias. El origen es el trabajo de HiTZ sobre euskera, pero la model card no incluye detalles del corpus (horas de audio, número de hablantes, condiciones de grabación). La empaquetación para `phoonnx` implica que los pesos se han convertido a ONNX y se han organizado por rutas de voz, probablemente con un modelo acústico compartido y estilos por voz.
+El checkpoint original fue entrenado por HiTZ Center para euskera. La informacion proporcionada no detalla el numero de horas de audio, la composicion del dataset, ni si se emplearon tecnicas de RLHF o fine-tuning especifico para las emociones. El modelo empaquetado por Phoonnx mantiene los pesos del upstream y anade la infraestructura de inferencia ONNX y el front-end de texto: la normalizacion y la conversion a fonemas se delega en la libreria scriptconv, que usa el fonemizador AhoTTSPhonemizer para euskera (extra `scriptconv[eu]`). La entrada al modelo son fonemas en alfabeto IPA, no texto crudo.
 
 ## Capacidades
 
-- Síntesis de voz en euskera a partir de texto.
-- Control de emoción mediante selección de voz: `happy`, `neutral` y `sad`.
-- Dos hablantes diferenciados: `antton` (voz masculina) y `maider` (voz femenina).
-- Inferencia mediante ONNX, lo que permite ejecución en CPU y GPU con runtime estándar.
-- Integración con la librería `phoonnx`, que gestiona la carga de voces por identificador.
-- No se documentan capacidades de clonación de voz, control de prosodia fino ni multilingüismo.
-- No se documenta soporte de tool calling ni de agentes (no aplica a un modelo TTS).
+- Sintesis de voz en euskera (eu-ES) a partir de texto, con conversion automatica a fonemas IPA mediante AhoTTS.
+- Control emocional explicito: tres estados (happy, neutral, sad) por cada uno de los dos hablantes (antton y maider).
+- Multiples voces predefinidas: hitz/eu-antton-happy, hitz/eu-antton-neutral, hitz/eu-antton-sad, hitz/eu-maider-happy, hitz/eu-maider-neutral, hitz/eu-maider-sad.
+- Generacion de audio WAV mediante la API `synthesize_wav` de phoonnx.
+- Integracion con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, configurable en `mycroft.conf`.
+- Ejecucion sobre runtime ONNX, sin dependencia de frameworks de deep learning completos.
+- No soporta tool calling, agentes, vision ni audio de entrada; es exclusivamente un modelo TTS.
 
 ## Casos de uso
 
-- **Lectura de contenido en euskera para accesibilidad**: convertir artículos, noticias o documentos en audio para personas con discapacidad visual o dificultades de lectura, usando la voz `neutral` para un tono informativo.
-- **Asistentes de voz y altavoces inteligentes en euskera**: integrar el modelo en un asistente doméstico que responda con voz natural; la variante `happy` puede usarse para confirmaciones y la `sad` para avisos o errores.
-- **Audiolibros y narración**: generar narraciones con cambios de emoción según el pasaje (alegre para escenas cómicas, triste para dramáticas), aprovechando las tres variantes por hablante.
-- **Aprendizaje de euskera**: producir ejemplos de pronunciación con distintas entonaciones emocionales para estudiantes, comparando la misma frase en `happy`, `neutral` y `sad`.
-- **Sistemas de atención al cliente telefónica**: respuestas pregrabadas dinámicas en euskera para menús IVR, con voz `neutral` para información y `happy` para bienvenidas.
-- **Locución para vídeos y presentaciones**: generar pistas de voz para contenido formativo o corporativo en euskera sin depender de un locutor humano, con la posibilidad de alternar hablantes.
-- **Prototipado de interfaces conversacionales**: usar el modelo en entornos de desarrollo para validar flujos de voz antes de contratar grabaciones profesionales, gracias a la licencia Apache-2.0 y al formato ONNX.
+- Asistentes de voz en euskera con OVOS/Mycroft: el plugin `ovos-tts-plugin-phoonnx` permite seleccionar la voz deseada en la configuracion y obtener respuestas habladas en euskera con el estado emocional adecuado al contexto de la interaccion.
+- Lectura de contenido en euskera para accesibilidad: conversion de articulos, noticias o documentos a audio para personas con discapacidad visual o dificultades lectoras, usando la voz neutral como opcion por defecto.
+- Interfaces conversacionales con matiz emocional: aplicaciones de atencion al cliente o companeros virtuales que alternan entre voz happy y neutral segun el tono del dialogo, mejorando la naturalidad percibida.
+- Locucion automatizada de contenidos multimedia: generacion de narraciones para videos, podcasts o audiolibros en euskera, eligiendo la voz y emocion que mejor encajen con el guion.
+- Prototipado de productos de voz para el mercado vasco: al ser Apache-2.0 y ONNX, permite integrar TTS en aplicaciones comerciales sin coste de licencia ni dependencia de APIs externas.
+- Investigacion en sintesis de voz emocional: el modelo sirve como baseline reproducible para estudios sobre prosodia y emocion en lenguas de bajos recursos, comparando las seis voces disponibles.
+- Sistemas de anuncios y senalizacion publica: generacion de mensajes de voz dinamicos en euskera para transporte, comercios o espacios publicos, con la ventaja de ejecutarse localmente.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +57,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible con precisión; el repositorio completo ocupa 0,3 GB, por lo que la inferencia en FP32 requeriría del orden de 1 GB o menos de memoria, y menos aún si se aplican optimizaciones ONNX.
-- **GPU recomendadas**: cualquier GPU con al menos 2 GB de VRAM es suficiente para un modelo de este tamaño; una RTX 3060, RTX 4090, A100 o H100 funcionarían sin problema, aunque el modelo es lo bastante pequeño para no necesitarlas.
-- **Consumer GPU**: sí, cabe en GPUs de gama baja e incluso en iGPU con soporte ONNX.
-- **CPU**: la inferencia en CPU es viable gracias a ONNX Runtime; para producción se recomienda al menos 4 núcleos.
-- **Opciones de despliegue**: `phoonnx` (librería nativa), ONNX Runtime (Python, C++, C#), y potencialmente servidores compatibles con ONNX como Triton. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no están orientados a TTS.
-- **Latencia y throughput**: no disponibles en la información proporcionada; dependerán de la longitud del texto y del hardware.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 0,3 GB, por lo que el modelo cabe holgadamente en GPUs de consumo y probablemente en CPU.
+- GPU recomendadas: cualquier GPU moderna con al menos 2-4 GB de memoria es suficiente por el tamano del artefacto; no se documentan requisitos minimos oficiales.
+- Cabe en GPU de consumo: si, dado el reducido tamano del repositorio (0,3 GB en ONNX).
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS/Mycroft, y runtime ONNX Runtime subyacente.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Idioma | Arquitectura | Emocion | Licencia | Formato |
 |---|---|---|---|---|---|
-| StyleTTS2 HiTZ Basque (emotion) | no disponible | no aplica | euskera | Apache-2.0 | ONNX |
-| StyleTTS2 original (yl4579) | no disponible | no aplica | inglés | MIT | PyTorch |
-| XTTS-v2 (Coqui) | no disponible | no aplica | multilingüe (17) | Coqui Public Model License (no comercial) | PyTorch |
-| Piper (rhasspy) | variable por voz | no aplica | multilingüe | MIT (mayoría de voces) | ONNX |
+| Phoonnx/styletts2-hitz-eu-emo-styletts2 | Euskera (eu-ES) | StyleTTS2 | Si (happy/neutral/sad) | Apache-2.0 | ONNX |
+| HiTZ/StyleTTS2-eu_emo (upstream) | Euskera (eu-ES) | StyleTTS2 | Si | Apache-2.0 | Checkpoint original |
+| Otros modelos StyleTTS2 de la coleccion Phoonnx | Multiples idiomas | StyleTTS2 | Segun variante | Apache-2.0 | ONNX |
 
-La comparativa es limitada porque no se dispone de especificaciones detalladas del modelo HiTZ. Frente a StyleTTS2 original, la variante vasca añade soporte de euskera y emociones predefinidas, pero carece de la flexibilidad de estilo del original. Frente a XTTS-v2, ofrece licencia Apache-2.0 (más permisiva para uso comercial) pero solo cubre euskera. Frente a Piper, comparte el formato ONNX y la orientación a producción, aunque Piper está más orientado a voces ligeras y este modelo a calidad con emoción.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Idioma único**: solo euskera; no se documenta soporte para castellano ni otras lenguas.
-- **Emociones fijas**: las tres emociones están predefinidas por voz; no hay control continuo de prosodia ni mezcla de estilos.
-- **Sesgos**: no se documentan sesgos, pero al derivar de un corpus limitado de dos hablantes, la diversidad de acentos y registros es reducida.
-- **Alucinación**: en TTS se traduce en artefactos de pronunciación o entonación en textos fuera de dominio (nombres propios, siglas, palabras extranjeras).
-- **Licencia**: Apache-2.0 permite uso comercial, pero conviene verificar la procedencia del corpus original de HiTZ por si hubiera restricciones adicionales no reflejadas en la model card.
-- **Producción**: la model card es mínima; no hay información sobre calidad objetiva (MOS), robustez ante ruido en el texto ni comportamiento con textos muy largos. Se recomienda evaluar con un conjunto propio antes de desplegar.
-- **Mantenimiento**: el repositorio tiene 0 descargas y 0 likes, y fue creado en 2026; es un artefacto reciente y sin validación comunitaria.
+- El modelo solo cubre euskera (eu-ES); no es multilingue y no acepta texto en otros idiomas.
+- Requiere un front-end especifico (AhoTTS mediante scriptconv) para convertir texto a fonemas IPA; no funciona con texto crudo sin ese paso.
+- La salida emocional esta limitada a tres estados predefinidos y dos hablantes; no hay control continuo de emocion ni clonacion de voz.
+- Riesgo de alucinacion o artefactos acusticos inherente a los modelos TTS, especialmente en entradas fuera de dominio, palabras extranas o puntuacion atipica.
+- No se documentan sesgos de habla, acento o genero mas alla de los dos hablantes incluidos; la representacion de variedades dialectales del euskera no esta especificada.
+- Aunque la licencia declarada es Apache-2.0, conviene verificar las condiciones del checkpoint upstream HiTZ/StyleTTS2-eu_emo antes de un uso comercial a gran escala.
+- El modelo se distribuye como artefacto ONNX empaquetado para phoonnx; no se documentan conversiones a GGUF ni soporte en llama.cpp u otros runtimes.
+- La fecha de creacion del repositorio (2026-11-14) y la ausencia de likes y documentacion de benchmarks sugieren un recurso reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- [Hugging Face: Phoonnx/styletts2-hitz-eu-emo-styletts2](https://huggingface.co/Phoonnx/styletts2-hitz-eu-emo-styletts2)
-- [Repositorio origen: Phoonnx/phoonnx-styletts2](https://huggingface.co/Phoonnx/phoonnx-styletts2)
-- [Librería phoonnx (GitHub)](https://github.com/TigreGotico/phoonnx)
-- [StyleTTS2 original (GitHub)](https://github.com/yl4579/StyleTTS2)
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/styletts2-hitz-eu-emo-styletts2
+- Modelo upstream: https://huggingface.co/HiTZ/StyleTTS2-eu_emo
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion StyleTTS2 de Phoonnx: https://huggingface.co/collections/Phoonnx/styletts2-6af8ea97037f3d7eaf4b89c7

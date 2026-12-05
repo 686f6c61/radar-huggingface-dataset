@@ -2,87 +2,103 @@
 
 ## Resumen
 
-Nano-1.3-Fast es un modelo publicado en Hugging Face por el usuario LGTEAMai bajo licencia Apache 2.0. La model card asociada al repositorio no contiene ninguna descripción tecnica: se limita a declarar la licencia, sin especificar arquitectura, tamano real de parametros, datos de entrenamiento, idiomas soportados ni capacidades. El identificador sugiere un modelo de aproximadamente 1.300 millones de parametros y una orientacion a inferencia rapida, pero se trata de una inferencia a partir del nombre, no de un dato confirmado por el autor.
+Nano-1.3-Fast es un modelo de lenguaje conversacional compacto y bilingüe (inglés y ruso) desarrollado por LGTEAMai. Se trata de un transformer decoder-only con 254 millones de parámetros reales (el autor declara 197 millones en la model card, pero el recuento de safetensors arroja 254.190.720), diseñado para ejecutarse en CPU de portátil o dispositivos de gama móvil. Es la versión instruction-tuned de Nano 1.3 Base, que a su vez continúa el preentrenamiento de Nano 1.2 hasta 12.000 millones de tokens.
 
-El repositorio no registra descargas ni interacciones en el momento de la consulta, y la fecha de creacion y actualizacion coinciden (9 de noviembre de 2026), lo que apunta a una publicacion reciente y sin actividad posterior. No se ha publicado informacion sobre el pipeline de Hugging Face, los idiomas o los formatos de pesos disponibles.
+El modelo se enmarca en la línea de investigación "AI makes AI" de LGTEAMai, que estudia si los modelos actuales pueden ayudar a construir sus sucesores más pequeños bajo supervisión humana. No es un fine-tune de un modelo de terceros: está entrenado desde cero. Emplea una arquitectura tipo Llama con 16 capas, hidden size 896, 14 cabezas de atención con 2 cabezas key/value (GQA), SwiGLU, RoPE, RMSNorm y embeddings de entrada/salida atados.
 
-Por tanto, esta ficha recoge la informacion verificable disponible y marca explicitamente como "no disponible" todo aquello que el autor no ha documentado. Cualquier evaluacion de idoneidad para produccion requerira inspeccionar directamente los archivos del repositorio y validar el modelo con pruebas propias.
+Su relevancia radica en su extrema ligereza (0,5 GB en safetensors, ~5 horas de GPU H100 para el preentrenamiento y menos de 20 minutos para el instruction tuning) y en su licencia Apache 2.0, que permite uso comercial sin restricciones. Es un modelo para chat corto y simple, no para tareas donde la corrección factual o aritmética sea crítica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre "1.3" sugiere ~1.300 millones, sin confirmar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (layout Llama): 16 capas, hidden 896, 14 cabezas de atencion con 2 KV heads (GQA), SwiGLU (2560), RoPE, RMSNorm, embeddings atados |
+| Parametros totales | 254.190.720 (segun safetensors); el autor declara 197 M en la model card |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1.024 tokens (usada en entrenamiento) |
+| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M (en el repo GGUF companion) |
+| Idiomas soportados | Ingles y ruso (el ingles es algo mas fuerte) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (repo principal); GGUF (repo companion) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no especifica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida con capas de estado o cualquier otra variante. Tampoco se detalla el numero de capas, la dimension oculta, el mecanismo de atencion ni la tokenizacion empleada.
+Nano-1.3-Fast es un transformer decoder-only con el layout estándar de Llama: 16 capas, dimensión oculta de 896, 14 cabezas de atención con 2 cabezas key/value (grouped-query attention), feed-forward SwiGLU de 2560, rotary position embeddings (RoPE), RMSNorm y embeddings de entrada/salida atados. El vocabulario es un BPE byte-level de 64.007 tokens (tokenizer Nano LM-2.1). No usa decodificación especulativa, atención lineal ni mecanismos híbridos SSM: es un transformer denso convencional.
 
-Respecto al entrenamiento, no hay datos sobre el volumen de tokens, la composicion del corpus, el uso de tecnicas de alineacion (RLHF, DPO, SFT) ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta informacion deberia considerarse no disponible hasta que el autor publique una model card completa o documentacion adicional.
+El preentrenamiento se realizó sobre texto público en inglés y ruso: FineWeb-Edu y FineWeb-2, Cosmopedia v2, Wikipedia (snapshot ruso de 1 de septiembre de 2026 y snapshot inglés de 2023), FineMath y código de GitHub. La etapa Nano 1.3 continúa el preentrenamiento de Nano 1.2 hasta 12.000 millones de tokens (unas 61 tokens por parámetro). El instruction tuning empleó unas 71.000 conversaciones: 40.000 chats en inglés de SmolTalk, 27.700 chats en ruso de saiga_scored, unas 3.600 muestras de identidad escritas por LGTEAMai y unas 1.600 respuestas factuales cortas (capitales, autores, aritmética pequeña). Se filtraron conversaciones que atribuían al asistente la identidad de otros modelos o empresas. Las conversaciones de más de 1.024 tokens se truncaron en el último turno completo. El cómputo total fue de unas 5 GPU-horas en 2–4 H100 para el preentrenamiento y menos de 20 minutos en una H100 para el instruction tuning, con PyTorch y código de entrenamiento propio.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta informacion sobre modos especiales (thinking mode, vision, audio u otros).
-- El identificador "Fast" podria indicar un enfasis en baja latencia, pero no hay confirmacion tecnica de ello.
+- Generación de texto conversacional en inglés y ruso, orientada a turnos cortos y simples.
+- Chat multi-turno dentro de la ventana de ~1.000 tokens, con formato `<|system|>`, `<|user|>`, `<|assistant|>` y terminación por `<|end|>`.
+- Respuestas factuales cortas (capitales, autores) y aritmética pequeña, aunque con errores frecuentes.
+- Identidad propia consistente como "Nano 1.3-Fast-Instruct" gracias al dataset de identidad de LGTEAMai.
+- No dispone de tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-Dado que no se han documentado capacidades, contexto ni rendimiento, los siguientes casos son escenarios genericos para un modelo de ~1.300 millones de parametros y deben validarse con pruebas propias antes de adoptarlos:
-
-- Clasificacion y etiquetado de texto: un modelo de este tamano puede ajustarse por fine-tuning para tareas de clasificacion (sentimiento, intent, topicos) con coste de inferencia bajo en CPU o GPU de gama media.
-- Extraccion de informacion estructurada: uso en pipelines de procesamiento documental para convertir texto libre en JSON o campos tabulares, siempre que se valide la fiabilidad de la salida.
-- Generacion asistida en entornos con recursos limitados: prototipos y demos donde el coste por token y la latencia importan mas que la calidad absoluta.
-- Filtrado y preprocesamiento en pipelines de datos: deduplicacion semantica, normalizacion o resumen de pasajes cortos antes de pasarlos a un modelo mayor.
-- Asistente local en dispositivos: si el modelo cabe en cuantizaciones de 4 bits, podria desplegarse en portatiles con GPU consumer para tareas de autocompletado o chat ligero, previa verificacion de que los pesos estan disponibles en formato GGUF.
-- Fine-tuning especifico de dominio: al ser Apache 2.0, es apto para ajuste supervisado sobre corpus propietarios en sectores como legal, sanitario o atencion al cliente, con la salvedad de que la calidad base no esta documentada.
+- Chat de bolsillo en CPU: el modelo cabe en ~0,5 GB en F16 y puede ejecutarse con llama.cpp u Ollama en un portátil sin GPU, sirviendo como asistente conversacional básico offline.
+- Prototipado rápido de interfaces de chat: al cargarse con `transformers` estándar y sin código personalizado, permite validar pipelines de conversación y plantillas de prompt en minutos.
+- Aplicaciones móviles o embebidas: su tamaño reducido (Q4_K_M por debajo de 200 MB) lo hace apto para integrarse en apps Android/iOS con inferencia local y sin conexión.
+- Soporte bilingüe inglés-ruso en atención al cliente de baja complejidad: puede gestionar saludos, preguntas frecuentes y derivaciones dentro de conversaciones cortas, siempre con supervisión humana.
+- Generación de texto creativo breve: descripciones, respuestas a cuestionarios o borradores de mensajes en inglés y ruso, donde la corrección factual no sea crítica.
+- Filtrado y clasificación ligera de texto: por su bajo coste de inferencia, puede usarse como primer nivel en pipelines de moderación o etiquetado simple antes de modelos mayores.
+- Docencia e investigación sobre modelos pequeños: útil para estudiar dinámicas de entrenamiento desde cero (preentrenamiento + SFT) con presupuesto de cómputo mínimo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor en la model card (0-shot, no verificados):
+
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| ARC-Easy (test) | accuracy | 39,86 |
+| ARC-Challenge (test) | normalized accuracy | 22,35 |
+| HellaSwag (validation) | normalized accuracy | 29,79 |
+| PIQA (validation) | accuracy | 61,10 |
+| SciQ (test) | accuracy | 68,30 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa para un modelo denso de ~1.300 millones de parametros, la inferencia en fp16 requeriria del orden de 2,6 GB solo para pesos, y en cuantizacion de 4 bits alrededor de 0,7-1 GB, mas el coste de KV cache y overhead del runtime.
-- GPU recomendadas: no disponible. Para un modelo de este tamano bastaria una GPU consumer moderna (RTX 3060 12 GB, RTX 4060 Ti, RTX 4090) o incluso CPU con llama.cpp, pero esto no esta confirmado por el autor.
-- Cabe en GPU consumer: probablemente si, segun el tamano sugerido por el nombre, pero no verificado.
-- Opciones de despliegue: no disponible. No consta que se hayan publicado pesos en GGUF, safetensors ni integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: ~0,5 GB en F16; ~0,3 GB en Q8_0; ~0,2 GB en Q4_K_M.
+- GPU recomendadas: cualquier GPU moderna sirve; el modelo se entrenó en H100, pero para inferencia basta una GTX 1650, RTX 3050 o superior.
+- Cabe en cualquier GPU de consumo e incluso en CPU de portátil y dispositivos móviles de gama media.
+- Opciones de despliegue: `transformers` (safetensors), llama.cpp, Ollama y LM Studio (vía el repo GGUF companion), además de text-generation-inference por los tags del repo.
+- Latencia y throughput: no disponibles de forma oficial; por el tamaño, se espera inferencia en tiempo real en CPU y muy alta velocidad en GPU.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque no se han publicado especificaciones del modelo. A modo de referencia de categoria (modelos de ~1.300 millones de parametros, licencia permisiva), podrian considerarse alternativas como TinyLlama 1.1B, Qwen2.5-1.5B o SmolLM2-1.7B, pero la comparacion carece de base sin datos de arquitectura, contexto y rendimiento de Nano-1.3-Fast.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Benchmarks clave |
+|---|---|---|---|---|---|
+| Nano-1.3-Fast | 254 M | 1.024 | EN, RU | Apache 2.0 | ARC-E 39,86; PIQA 61,10; SciQ 68,30 |
+| SmolLM2-135M | 135 M | 8.192 | EN (principalmente) | Apache 2.0 | Resultados publicados por HuggingFace |
+| Qwen2.5-0.5B | 494 M | 32.768 | Multilingue (incluye EN, RU) | Apache 2.0 | Resultados publicados por Alibaba |
+| TinyLlama-1.1B | 1,1 B | 2.048 | EN (principalmente) | Apache 2.0 | Resultados publicados por la comunidad |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Nano-1.3-Fast | no disponible | no disponible | Apache 2.0 | Repositorio HF sin documentacion |
-| TinyLlama 1.1B | ~1.100 M | 2.048 tokens | Apache 2.0 | Publico, ampliamente documentado |
-| Qwen2.5-1.5B | ~1.500 M | 32.768 tokens | Apache 2.0 | Publico, ampliamente documentado |
-| SmolLM2-1.7B | ~1.700 M | 8.192 tokens | Apache 2.0 | Publico, ampliamente documentado |
-
-Los datos de los modelos de referencia corresponden a sus model cards publicas; los de Nano-1.3-Fast no estan disponibles.
+Nano-1.3-Fast compite en la categoría de modelos sub-500M, donde SmolLM2-135M y Qwen2.5-0.5B son las alternativas más directas. Su ventaja es el soporte bilingüe inglés-ruso nativo y su huella mínima; su desventaja es la ventana de contexto de solo 1.024 tokens, muy inferior a la de sus competidores.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se puede verificar arquitectura, tamano, contexto ni calidad del modelo.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no existir informacion sobre alineacion o evaluacion.
-- Sesgos desconocidos: sin datos de composicion del corpus de entrenamiento no es posible evaluar sesgos de genero, etnicos, linguisticos o culturales.
-- Idiomas no declarados: no se puede asumir un buen rendimiento en castellano ni en ningun otro idioma.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el autor no ofrece garantias sobre el modelo; la responsabilidad legal y de calidad recae en el integrador.
-- Repositorio sin descargas ni actividad: no hay senales de mantenimiento, soporte ni comunidad que permitan resolver incidencias.
-- Antes de usar en produccion, es imprescindible inspeccionar los archivos del repositorio, verificar los pesos y ejecutar una evaluacion propia sobre el caso de uso concreto.
+- Modelo muy pequeño: el propio autor advierte que falla con frecuencia en hechos y aritmética; no debe usarse donde la corrección sea crítica.
+- Ventana de contexto de solo 1.024 tokens: conversaciones largas se truncan y el modelo pierde coherencia.
+- Sesgos conocidos: no documentados explícitamente; al entrenarse con web pública (FineWeb, Wikipedia, GitHub) hereda sesgos de esas fuentes.
+- Riesgo de alucinación elevado, especialmente en preguntas factuales fuera del dataset de identidad y respuestas cortas.
+- El inglés es más fuerte que el ruso; el rendimiento en otros idiomas no está garantizado.
+- La decodificación greedy tiende a bucles; se recomienda muestreo con temperatura 0,6, top-p 0,9, top-k 40 y penalización de repetición 1,1.
+- Es imprescindible incluir el system prompt recomendado; sin él el modelo deriva, sobre todo en saludos muy cortos.
+- Licencia Apache 2.0: permite uso comercial sin restricciones, pero no hay garantías de calidad para producción.
+- Discrepancia entre los 197 M declarados en la model card y los 254 M reales en safetensors; conviene verificar el recuento antes de dimensionar despliegues.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/LGTEAMai/Nano-1.3-Fast
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Hugging Face (modelo principal): https://huggingface.co/LGTEAMai/Nano-1.3-Fast
+- Repositorio GGUF companion: https://huggingface.co/LGTEAMai/Nano-1.3-Fast-GGUF
+- Sitio del autor: https://lgteamai.xyz
+- FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- Cosmopedia v2 (smollm-corpus): https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus
+- FineMath: https://huggingface.co/datasets/HuggingFaceTB/finemath
+- GitHub code clean: https://huggingface.co/datasets/codeparrot/github-code-clean
+- SmolTalk: https://huggingface.co/datasets/HuggingFaceTB/smoltalk
+- saiga_scored: https://huggingface.co/datasets/IlyaGusev/saiga_scored

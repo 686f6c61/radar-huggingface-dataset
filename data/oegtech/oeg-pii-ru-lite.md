@@ -2,11 +2,11 @@
 
 ## Resumen
 
-OEG PII RU Lite 0.1.0 es un modelo de clasificación de tokens (token classification) especializado en la detección de datos personales (PII) en texto ruso. Lo desarrolla OEG (oegtech.ru) como un fine-tune del modelo `redmadrobot-rnd/rubert-base-pii-ner`, una variante de ruBERT-base con 178 millones de parámetros. Su propósito es identificar entidades sensibles en transcripciones de llamadas telefónicas (donde los números aparecen escritos como palabras y sin puntuación) y en texto de chat desordenado, para sustituirlas por marcadores reversibles como `[ТЕЛЕФОН_1]`.
+OEG PII RU Lite es un modelo de reconocimiento de entidades nombradas (NER) especializado en la detección y enmascaramiento de datos personales (PII) en texto en ruso. Lo desarrolla OEG (Open Engineering Group), un equipo que publica este modelo como vista previa (versión 0.1.0) de una familia más amplia de herramientas de anonimización. El problema que resuelve es concreto: identificar datos personales en transcripciones de llamadas telefónicas (donde los números aparecen escritos como palabras y sin puntuación) y en texto de chat desordenado, sustituyéndolos por marcadores reversibles como `[ТЕЛЕФОН_1]`.
 
-La relevancia del modelo radica en su enfoque en un dominio especialmente difícil: el habla transcrita. Mientras que el modelo base detecta solo el 42,41% de las entidades en llamadas simuladas, esta versión alcanza el 95,79%, manteniendo una precisión del 92,20%. Cubre 28 tipos de entidades, incluyendo 7 nuevos respecto al modelo base (fecha de nacimiento, nicks de Telegram y MAX, cuenta bancaria, cuenta corresponsal, BIK y KPP).
+Técnicamente es un fine-tune de `redmadrobot-rnd/rubert-base-pii-ner`, un modelo ruBERT-base de 177,8 millones de parámetros con arquitectura transformer encoder y cabeza de clasificación de tokens. El autor amplió el clasificador de 43 a 57 etiquetas para cubrir 28 tipos de entidad (nombres, direcciones, contactos, documentos, datos bancarios y nicks de mensajería). El modelo es relevante ahora porque aborda un caso de uso poco cubierto: la pseudonimización de PII en ruso sobre texto procedente de ASR (reconocimiento automático del habla), un escenario donde los modelos genéricos de NER rinden mal.
 
-Se trata de una versión preview (0.1.0) publicada bajo licencia Apache 2.0, con limitaciones documentadas explícitamente por el autor, especialmente en lo relativo a datos bancarios con indicadores en mayúsculas y a la ausencia de validación sobre transcripciones reales con errores de reconocimiento de voz.
+La licencia es Apache 2.0, igual que el modelo base, y el repositorio ocupa 0,7 GB con pesos en safetensors. Se distribuye con un script auxiliar (`oeg_pii_mask.py`) que gestiona la segmentación por palabras y la sustitución reversible, ya que el pipeline estándar de `transformers` con agregación de sub-tokens da resultados menos precisos.
 
 ## Especificaciones tecnicas
 
@@ -14,47 +14,43 @@ Se trata de una versión preview (0.1.0) publicada bajo licencia Apache 2.0, con
 |---|---|
 | Arquitectura | Transformer encoder (BERT, ruBERT-base) con cabeza de clasificación de tokens |
 | Parametros totales | 177.760.569 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos safetensors en bf16/fp32; compatible con cuantización estándar de transformers, no documentada por el autor) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el modelo base es ruBERT-base; la model card no especifica el máximo) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan variantes GGUF/ONNX) |
 | Idiomas soportados | Ruso (ru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Pipeline | token-classification |
-| Modelo base | redmadrobot-rnd/rubert-base-pii-ner |
-| Etiquetas | 57 (43 heredadas + 14 nuevas) |
-| Tamano del repo | 0,7 GB |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de ruBERT-base (178M parámetros) con una cabeza de clasificación de tokens extendida de 43 a 57 etiquetas. Las etiquetas del modelo base conservan sus pesos originales, mientras que las 14 nuevas se inicializan y entrenan desde cero. La arquitectura es un transformer encoder estándar, adecuado para tareas de etiquetado secuencial (NER) y no para generación.
+El modelo parte de `redmadrobot-rnd/rubert-base-pii-ner`, un ruBERT-base de 178M de parámetros. El clasificador se extendió de 43 a 57 etiquetas, conservando los pesos de las etiquetas originales e incorporando 7 tipos nuevos (DATE_OF_BIRTH, TG_NICK, MAX_NICK, BANK_ACCOUNT, CORR_ACCOUNT, BIK, KPP). La tarea es token-classification con etiquetado a nivel de palabra completa: el script `oeg_pii_mask.py` segmenta el texto en palabras antes de la inferencia, porque la agregación estándar de sub-tokens del pipeline reduce la precisión.
 
-El entrenamiento utilizó 173.193 filas, un tercio de ellas sin datos personales. Las fuentes son `redmadrobot-rnd/pii_train` (MIT), con números de documento reemplazados por valores sintéticos del mismo formato y algunos nombres transliterados a latín, y un fragmento de `Den4ikAI/russian_dialogues` (MIT) con unas 106.000 líneas cortas de chats abiertos de Telegram, filtradas por reglas y un modelo para eliminar dígitos, enlaces, nombres y conversaciones sobre datos personales. Todos los datos personales del entrenamiento son ficticios, generados con Faker y generadores de formato. Se generaron variantes de texto: normal, sin puntuación y llamada simulada (números como palabras, muletillas, palabras omitidas y erratas).
+El conjunto de entrenamiento tiene 173.193 filas, un tercio de ellas sin datos personales. Se compone de `redmadrobot-rnd/pii_train` (MIT), con números de documento regenerados en el mismo formato y algunos nombres transliterados a latín, y un fragmento de `Den4ikAI/russian_dialogues` (MIT) de unas 106.000 líneas cortas de chats públicos de Telegram, filtradas por reglas y un modelo para eliminar líneas con dígitos, enlaces, nombres o menciones a datos personales. Todos los datos personales son ficticios, generados con Faker y generadores de formato. Se generaron variantes de texto: normal, sin puntuación, y llamada simulada (números como palabras, muletillas, palabras omitidas y erratas).
 
-Los hiperparámetros fueron 4 épocas, learning rate 2e-5 con decaimiento lineal, batch de 32, bf16 y peso 0,5 para la clase O. Se seleccionó la época 3 por F1 sobre un conjunto de validación. El entrenamiento se realizó en un único portátil con GPU NVIDIA RTX Spark N1X. El conjunto `pii_benchmark` no se usó en entrenamiento. No se documenta el uso de RLHF ni DPO, algo esperable en un modelo discriminativo.
+El entrenamiento usó 4 épocas, lr 2e-5 con decaimiento lineal, batch 32, bf16 y peso de clase O de 0.5; se eligió la época 3 por F1 en un conjunto de validación. Se entrenó en un único portátil con GPU NVIDIA RTX Spark N1X. El conjunto `pii_benchmark` no se usó ni en entrenamiento ni en selección del modelo.
 
 ## Capacidades
 
-- Detección de 28 tipos de entidades PII en ruso: nombres, apellidos, patrones, fecha de nacimiento, direcciones (país, región, distrito, ciudad, calle, casa), contactos (teléfono, email, URL, IP, nicks de Telegram y MAX), documentos (pasaporte, INN, SNILS, OMS, permiso de conducir, identidad militar, certificado de nacimiento, tarjeta de crédito) y datos bancarios (cuenta, cuenta corresponsal, BIK, KPP).
-- Normalización de números hablados: reconoce teléfonos dictados como palabras ("восемь девятьсот шестнадцать...").
-- Procesamiento de texto sin puntuación y en minúsculas, orientado a transcripciones ASR.
-- Enmascaramiento reversible mediante placeholders en ruso (`[ИМЯ_1]`, `[ТЕЛЕФОН_1]`) con el script `oeg_pii_mask.py` incluido en el repositorio.
-- Etiquetado a nivel de palabra completa (el script auxiliar segmenta el texto; el pipeline estándar con agregación de sub-tokens da peores resultados).
-- No soporta tool calling, function calling, agentes, visión, audio ni modo thinking: es un modelo discriminativo de etiquetado.
+- Detección de 28 tipos de entidad: nombres (FIRST_NAME, LAST_NAME, MIDDLE_NAME, DATE_OF_BIRTH), direcciones (COUNTRY, REGION, DISTRICT, CITY, STREET, HOUSE), contactos (PHONE, EMAIL, URL, IP_ADDRESS, TG_NICK, MAX_NICK), documentos (PASSPORT, INN, SNILS, OMS, DRIVER_LICENSE, MILITARY_ID, BIRTH_CERTIFICATE, CREDIT_CARD) y datos bancarios (BANK_ACCOUNT, CORR_ACCOUNT, BIK, KPP).
+- Enmascaramiento reversible mediante marcadores en ruso (`[ТЕЛЕФОН_1]`, `[ИМЯ_1]`, etc.) con un mapa de restauración que conserva los valores reales.
+- Robustez específica ante texto sin puntuación, en minúsculas y con números escritos como palabras (escenario de transcripción de llamadas).
+- Procesamiento de texto de chat desordenado procedente de Telegram y del mensajero MAX.
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo discriminativo de etiquetado de tokens, no generativo.
+- Capacidad monolingüe: solo ruso.
 
 ## Casos de uso
 
-- Anonimización de transcripciones de call centers: el modelo detecta teléfonos, nombres y documentos dictados oralmente, incluyendo números escritos como palabras, lo que permite enmascarar la transcripción antes de almacenarla o enviarla a un sistema de analítica.
-- Cumplimiento de protección de datos en pipelines ASR: integrado como paso posterior al reconocimiento de voz, sustituye entidades por placeholders reversibles y permite conservar el mapa de sustitución en un almacén seguro separado.
-- Moderación y limpieza de chats de Telegram: los nicks `TG_NICK` y `MAX_NICK` añadidos permiten detectar identificadores de mensajería en texto desordenado de grupos y canales.
-- Preprocesamiento para entrenamiento de modelos: eliminar PII de corpus rusos extraídos de diálogos abiertos antes de reutilizarlos, reduciendo el riesgo de memorización de datos personales.
-- Enmascaramiento en sistemas de ticketing y soporte: detectar tarjetas de crédito, cuentas bancarias e INN en mensajes de usuarios antes de que lleguen a agentes o a registros persistentes.
-- Seudonimización reversible en flujos de análisis: el mapa `mapping` permite restaurar el texto original tras procesar métricas o realizar búsquedas sobre datos enmascarados.
-- Filtrado de datos en entornos de investigación con textos rusos: detectar y separar documentos con PII antes de compartir conjuntos de datos entre equipos.
+- Enmascaramiento de transcripciones de centros de llamadas: el modelo detecta teléfonos, nombres y documentos en texto ASR donde los números aparecen como palabras ("восемь девятьсот..."), sustituyéndolos por marcadores antes de almacenar o analizar la transcripción. Es su escenario principal y donde muestra la mayor mejora frente al modelo base (95,79% de entidades encontradas frente a 42,41%).
+- Pseudonimización de logs de chat de soporte: en conversaciones de Telegram o MAX, permite reemplazar nicks, correos y teléfonos por marcadores reversibles, manteniendo la estructura del diálogo para análisis posterior.
+- Preprocesado para pipelines de analítica: antes de enviar texto ruso a un sistema de BI o a un modelo de lenguaje, el modelo elimina PII y reduce el riesgo de exposición de datos en herramientas de terceros.
+- Cumplimiento de protección de datos en flujos internos: como capa de detección previa a revisiones humanas, marca los fragmentos que requieren revisión manual antes de exportar datos fuera del perímetro de la organización.
+- Anonimización de datasets de investigación: para publicar corpus de diálogos rusos con los identificadores personales sustituidos de forma reversible, conservando la posibilidad de reidentificar en entornos controlados.
+- Detección de datos bancarios en comunicaciones: identifica cuentas, BIK y KPP en correos o mensajes, útil para alertar sobre filtración de datos financieros en canales no seguros.
+- Enmascaramiento en herramientas de dictado o voz a texto: integrado tras un motor ASR, limpia la salida antes de mostrarla o guardarla.
 
 ## Benchmarks y rendimiento
 
-Las métricas se calculan por palabra. "Encontrado" es la proporción de entidades reales tocadas por al menos una etiqueta de cualquier tipo; "precisión" es la proporción de etiquetas que caen sobre una entidad real. Ninguno de los conjuntos se usó para entrenamiento ni selección del modelo. El protocolo de evaluación difiere del de la model card del modelo base, por lo que las cifras no son comparables directamente entre ambas fichas; la tabla siguiente evalúa ambos modelos con el mismo criterio.
+Métricas por palabra. "Encontrado" es la proporción de entidades reales tocadas por al menos una etiqueta de cualquier tipo; "precisión" es la proporción de etiquetas que caen sobre una entidad real. Ninguno de estos conjuntos se usó para entrenamiento ni selección del modelo.
 
 | Test | Modelo base: encontrado / precisión | OEG PII RU Lite: encontrado / precisión |
 |---|---|---|
@@ -63,46 +59,45 @@ Las métricas se calculan por palabra. "Encontrado" es la proporción de entidad
 | pii_benchmark, llamada simulada (números como palabras) | 42,41% / 98,57% | 95,79% / 92,20% |
 | Test manual de OEG (102 entidades, 108 líneas) | 54,37% / 94,92% | 88,24% / 96,77% |
 
-Solo con valores nunca vistos en entrenamiento: en llamadas simuladas el modelo encuentra el 94,85% (base 36,35%) y en texto normal el 96,78% (base 93,58%).
+Solo con valores nunca vistos en entrenamiento: en llamadas simuladas el modelo encuentra el 94,85% (modelo base 36,35%); en texto normal, el 96,78% (modelo base 93,58%). El protocolo de puntuación difiere del de la model card del modelo base, por lo que los números de ambas fichas no son comparables directamente; la tabla puntúa ambos modelos con el mismo criterio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,7 GB en fp16/bf16 (178M parámetros); en torno a 0,4 GB con cuantización a 8 bits y 0,2 GB a 4 bits, aunque el autor no documenta cuantizaciones específicas.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; cabe en GTX 1650, RTX 3050, RTX 4090, A100 y H100 sin problema. También es viable en CPU para volúmenes moderados.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en equipos integrados.
-- Opciones de despliegue: transformers con el script `oeg_pii_mask.py` del repositorio (recomendado por el autor), pipeline estándar de transformers (menos preciso según el autor), y servidores de inferencia compatibles con modelos transformers como TGI o vLLM (no verificados por el autor). El tag `endpoints_compatible` sugiere compatibilidad con Hugging Face Inference Endpoints.
-- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño (178M parámetros, encoder BERT), se espera latencia de milisegundos por frase en GPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: el modelo tiene 177,8M de parámetros. En fp32 ocupa unos 0,7 GB; en fp16/bf16, unos 0,35 GB. Con overhead de activaciones y batch pequeño, cabe holgadamente en 2 GB de VRAM.
+- GPU recomendadas: cualquier GPU consumer moderna sirve. Una RTX 3060, RTX 4060 o superior es más que suficiente; también funciona en CPU para volúmenes moderados.
+- Cabe en GPU consumer: sí, en cualquier GPU con 2 GB o más de VRAM, incluidas GTX 1650 o RTX 3050.
+- Opciones de despliegue: `transformers` con PyTorch (vía documentada), el script `oeg_pii_mask.py` del repositorio, y potencialmente vLLM o TGI para serving por lotes (no documentado por el autor). No se ofrecen pesos GGUF para llama.cpp/Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada. Al ser un encoder BERT-base, se espera un throughput alto en GPU y aceptable en CPU, pero no hay cifras publicadas.
+- Entrenamiento: se realizó en una NVIDIA RTX Spark N1X, lo que indica que el fine-tune es viable en hardware de consumo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Encontrado en llamadas simuladas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| OEG PII RU Lite 0.1.0 | 177,8M | no disponible | 95,79% | Apache 2.0 | Hugging Face |
-| redmadrobot-rnd/rubert-base-pii-ner | 178M (aprox.) | no disponible | 42,41% | Apache 2.0 | Hugging Face |
-| Otros modelos PII en ruso | no disponible | no disponible | no disponible | no disponible | no disponible |
+| OEG PII RU Lite | 177,8M | No disponible | Ruso | Apache 2.0 | NER de PII en ruso, texto ASR y chat |
+| redmadrobot-rnd/rubert-base-pii-ner (base) | ~178M | No disponible | Ruso | Apache 2.0 | NER de PII en ruso, texto normal |
+| Modelos NER multilingües genéricos (p. ej. XLM-R base) | ~278M | 512 tokens | Multilingüe | MIT / Apache 2.0 según variante | NER general, no especializado en PII ruso ni en texto ASR |
 
-La comparación directa más relevante es con su modelo base, del que mejora sustancialmente en texto sin puntuación y en llamadas simuladas, a costa de un aumento de falsos positivos en texto normal (etiquetas extra en 56 de 371 frases sin datos personales, frente a 13 del base). No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+La comparación directa más relevante es con su modelo base: OEG PII RU Lite mejora sustancialmente en texto sin puntuación (95,06% frente a 83,29%) y en llamadas simuladas (95,79% frente a 42,41%), a costa de más falsos positivos en texto normal (etiquetas extra en 56 de 371 frases sin datos personales, frente a 13 del base). No se dispone de datos de benchmarks frente a modelos NER multilingües genéricos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Datos bancarios con indicadores en mayúsculas: "БИК 044525225", "КПП 231001001" y "к/сч …" se detectan mal en el test manual (KPP y cuenta corresponsal 0 de 2, BIK 2 de 4). Las variantes en minúsculas ("бик", "кпп", "р/с") funcionan mejor. Pendiente de corrección en la 0.2.0.
-- Nicks sin indicador explícito ("ник vadim_prokat") y año de nacimiento ("1994 г.р.") se pierden con frecuencia.
-- Más falsos positivos que el modelo base: en texto normal aparecieron etiquetas extra en 56 de 371 frases sin datos personales (13 en el base).
-- Las llamadas de evaluación son simuladas mediante reescritura programática; no se ha medido la calidad sobre transcripciones reales con errores de reconocimiento de voz.
-- Nombres extranjeros en texto en inglés y abreviaturas ("СПБ") se detectan con menos frecuencia que otros tipos.
-- El test manual fue escrito por el propio equipo y es pequeño; no existe anotación independiente.
-- El modelo es una capa de protección: no garantiza la anonimización completa ni el cumplimiento de la ley rusa 152-FZ ni de ninguna otra normativa. La sustitución reversible es seudonimización, y esos datos pueden seguir considerándose personales.
-- Riesgo de alucinación no aplicable en sentido generativo (es un modelo discriminativo), pero sí de etiquetado erróneo tanto por omisión como por exceso.
-- El mapa `mapping` contiene los valores reales y debe custodiarse por separado; el autor lo advierte explícitamente.
-- Solo soporta ruso; no hay capacidades multilingües documentadas.
-- Estado preview (0.1.0): el autor recomienda leer las limitaciones antes de usarlo en producción.
+- Los datos bancarios con indicadores en mayúsculas ("БИК 044525225", "КПП 231001001", "к/сч") se pierden en gran medida en el test manual: KPP y cuenta corresponsal, 0 de 2; BIK, 2 de 4. Las variantes en minúsculas ("бик", "кпп", "р/с") funcionan mejor. Pendiente de corregir en la 0.2.0.
+- Los nicks sin indicador explícito ("ник vadim_prokat") y el año de nacimiento ("1994 г.р.") se pierden con frecuencia.
+- Más falsos positivos que el modelo base: en texto normal aparecieron etiquetas extra en 56 de 371 frases sin datos personales (13 en el modelo base).
+- Las llamadas son simuladas: el texto se reescribió programáticamente (números como palabras, sin puntuación, muletillas). No se ha medido la calidad sobre transcripciones reales con errores de reconocimiento de voz.
+- Los nombres extranjeros en texto en inglés y las abreviaturas ("СПБ") se pierden más que otros tipos.
+- El test manual lo escribió el propio equipo y es pequeño; no hay anotación independiente.
+- El modelo es una capa de protección: no garantiza la anonimización completa ni el cumplimiento por sí solo de la ley rusa 152-FZ ni de ninguna otra. La sustitución reversible es pseudonimización, y esos datos pueden seguir contando como datos personales.
+- Es una versión preview (0.1.0); el autor advierte de que se deben leer las limitaciones antes de usarla.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y los datasets subyacentes tienen sus propias condiciones (MIT en los datasets de Red Mad Robot y Den4ikAI); conviene revisarlas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OEGtech/oeg-pii-ru-lite
 - Modelo base: https://huggingface.co/redmadrobot-rnd/rubert-base-pii-ner
+- Repositorio de código (entrenamiento, evaluación y enmascaramiento): https://github.com/Open-Engineering-Group/oeg-pii-ru
 - Dataset de entrenamiento: https://huggingface.co/datasets/redmadrobot-rnd/pii_train
-- Dataset de evaluación: https://huggingface.co/datasets/redmadrobot-rnd/pii_benchmark
+- Dataset de benchmark: https://huggingface.co/datasets/redmadrobot-rnd/pii_benchmark
 - Dataset de diálogos: https://huggingface.co/datasets/Den4ikAI/russian_dialogues
-- Sitio del autor: https://oegtech.ru
-- Faker (generación de datos sintéticos): https://github.com/joke2k/faker
+- Web del autor: https://oegtech.ru

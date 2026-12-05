@@ -2,62 +2,64 @@
 
 ## Resumen
 
-Qwen3.6-Grammar-Distill-GGUF es un modelo especializado en corrección gramatical del inglés, derivado de Qwen3.6-35B-A3B mediante un proceso de poda de expertos y destilación. Lo publica el usuario thangalin en Hugging Face bajo licencia Apache 2.0. El modelo recibe pasajes de párrafos numerados y devuelve exclusivamente un objeto JSON con los errores detectados: párrafo, frase exacta, una razón de una sola frase y la corrección propuesta. Nunca reescribe el texto original.
+Qwen3.6 Grammar Distill es un modelo especializado en corrección gramatical del inglés, derivado de Qwen3.6-35B-A3B mediante poda de expertos y destilación. Lo publica el usuario thangalin en Hugging Face bajo licencia Apache 2.0. Su única tarea es recibir un pasaje de párrafos numerados y devolver exclusivamente un objeto JSON con los errores detectados: párrafo, frase exacta, motivo de una línea y corrección propuesta. No reescribe el texto original.
 
-La relevancia práctica del modelo reside en su reducción de tamaño y en la eliminación del modo de razonamiento (thinking), lo que permite ejecutarlo localmente con llama.cpp sobre hardware modesto. Frente al modelo base completo con su prompt de instrucciones largo, este modelo reduce el tiempo de corrección de un capítulo de novela de 38.600 caracteres de 17 minutos a menos de 3 minutos en una GPU de 8 GB, a costa de una pérdida de cobertura frente al profesor (79% de hallazgos capturados frente al 90%).
+El modelo parte de una arquitectura MoE de Qwen3.6 con 40 capas y 256 expertos por capa. El autor elimina la mitad de los expertos (256 a 128) aplicando una puntuación de saliencia estilo REAP calibrada con tráfico de corrección gramatical, y después ajusta con LoRA sobre los hallazgos del propio Qwen3.6 en 15.000 pasajes públicos. El resultado son aproximadamente 18.540 millones de parámetros totales con unos 3.000 millones activos por token (8 de 128 expertos más un experto compartido).
 
-El modelo conserva la arquitectura MoE del base, con aproximadamente 19.000 millones de parámetros totales y unos 3.000 millones activos por token, y se distribuye en un único archivo GGUF cuantizado en Q4_K_M de 11,4 GB. Está entrenado y orientado exclusivamente al inglés, con etiquetas generadas bajo configuración de inglés canadiense.
+Es relevante porque demuestra una vía práctica de especialización: convertir un modelo grande en un corrector rápido que funciona con un prompt de una línea, sin modo de razonamiento y con salida JSON fiable. Según el autor, procesa un capítulo de novela de 38.600 caracteres en 2 minutos y 58 segundos en una GPU de 8 GB, frente a los 17 minutos y 16 segundos del modelo base con su prompt largo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), 40 capas, 8 de 128 expertos activos más un experto compartido por token |
-| Parámetros totales | ≈19B (18.543.997.568 según safetensors del repo) |
-| Parámetros activos | ≈3B por token |
-| Longitud de contexto | Entrenado con secuencias de hasta 1.408 tokens y pasajes de hasta 2.400 caracteres; servidor de ejemplo con `-c 16384` |
-| Tipos de cuantización | Q4_K_M con importance matrix (imatrix); único archivo publicado |
-| Idiomas soportados | Inglés (etiquetas generadas con configuración de inglés canadiense) |
+| Arquitectura | Transformer MoE (derivada de Qwen3.6-35B-A3B), 40 capas, 128 expertos por capa tras poda, mas experto compartido |
+| Parametros totales | 18.543.997.568 (aprox. 19B) |
+| Parametros activos | Aprox. 3B por token (8 de 128 expertos mas experto compartido) |
+| Longitud de contexto | Entrenado con secuencias de hasta 1.408 tokens; pasajes de hasta 2.400 caracteres; servidor de ejemplo con `-c 16384` |
+| Tipos de cuantizacion | Q4_K_M con importance matrix (imatrix); unico archivo publicado |
+| Idiomas soportados | Ingles unicamente (etiquetas generadas con configuracion de ingles canadiense) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (`qwen3.6-grammar-Q4_K_M.gguf`, 11,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.6-35B-A3B, un transformer con mezcla de expertos. El proceso de adaptación consta de tres fases según la model card. Primero, una poda de expertos estilo REAP: se eliminan la mitad de los expertos de cada capa (de 256 a 128) usando una puntuación de saliencia calibrada con tráfico de corrección gramatical. Segundo, una destilación mediante fine-tuning con LoRA sobre los propios hallazgos gramaticales de Qwen3.6 en 15.000 pasajes públicos, con el objetivo de que el modelo aprenda a trabajar desde un prompt de una línea, sin modo de razonamiento. Tercero, la cuantización a Q4_K_M con importance matrix.
+El modelo conserva la estructura MoE del base Qwen3.6-35B-A3B, pero se elimina la torre de visión y la cabeza MTP (multi-token prediction). La poda reduce los expertos de 256 a 128 por capa mediante una puntuación de saliencia estilo REAP calibrada específicamente con tráfico de corrección gramatical, de modo que los expertos que se conservan son los más relevantes para esa tarea. Tras la poda, el ajuste se realiza con LoRA sobre los hallazgos gramaticales generados por el propio Qwen3.6 en 15.000 pasajes públicos procedentes de los datasets martinsr/c4_200m, stas/openwebtext-10k y emozilla/pg19, además de otras fuentes de evaluación (GitHub Typo Corpus y ficción de PG-19 con errores plantados).
 
-Los datos de entrenamiento provienen de los conjuntos martinsr/c4_200m, stas/openwebtext-10k y emozilla/pg19, además del GitHub Typo Corpus empleado en la evaluación. Se eliminaron la torre de visión y la cabeza MTP (multi-token prediction) del modelo base, por lo que el modelo es solo texto y no admite decodificación especulativa con `draft-mtp` en llama.cpp.
+La destilación enseña al modelo a trabajar con un prompt de sistema de una línea y sin modo de pensamiento, lo que reduce drásticamente la longitud de la respuesta y, con ello, la latencia. La cuantización final es Q4_K_M con importance matrix. El autor indica que la mayor parte de la ganancia de velocidad proviene del prompt corto y de las respuestas breves, no de la poda en sí.
 
 ## Capacidades
 
-- Detección de errores gramaticales en inglés con salida JSON estructurada: párrafo, texto exacto de la frase, razón de una frase y sugerencia de corrección.
-- No reescribe el texto: solo señala fragmentos y propone la corrección puntual.
-- Procesamiento de pasajes de hasta aproximadamente 2.400 caracteres, con párrafos envueltos en etiquetas `<p id="N">`.
-- Funcionamiento sin modo de razonamiento (thinking desactivado), lo que acorta las respuestas y reduce la latencia.
+- Detección de errores gramaticales en inglés con salida JSON estructurada: párrafo, texto exacto, motivo en una frase y corrección propuesta.
+- Funcionamiento sin modo de razonamiento (thinking desactivado obligatoriamente mediante `enable_thinking: False`).
+- Procesamiento por pasajes de hasta aproximadamente 2.400 caracteres, con párrafos etiquetados como `<p id="N">`.
+- Respuesta fiable en formato JSON: 199 de 200 respuestas legibles en la evaluación del autor.
+- No reescribe el texto: solo señala y sugiere correcciones puntuales.
 - Acepta variantes ortográficas del inglés de la Commonwealth (colour, centre, travelled).
-- No dispone de tool calling, capacidades de agente, visión, audio ni multilingüismo más allá del inglés.
+- Sin capacidades de visión, audio ni tool calling documentadas.
+- Sin decodificación especulativa: la cabeza MTP fue eliminada, por lo que `draft-mtp` de llama.cpp no está disponible.
 
 ## Casos de uso
 
-- Corrección gramatical por lotes de manuscritos y novelas: dividir el texto en pasajes de hasta 2.400 caracteres y enviarlos al servidor llama.cpp; el modelo devuelve los errores en JSON para su revisión o aplicación semiautomática. Adecuado por su velocidad (unos 9,5 s por pasaje de 2.300 caracteres en una T1000).
-- Integración en pipelines editoriales de CI: validar borradores en Markdown o LaTeX antes de publicar, parseando el JSON de salida para generar informes de errores por párrafo.
-- Revisión de documentación técnica en inglés: detectar concordancias sujeto-verbo, tiempos verbales y pronombres en README, guías y textos de producto, con la ventaja de que el modelo no altera el contenido.
-- Herramienta de escritorio local para correctores: desplegable con `llama-server` en un equipo con GPU de 12 GB o más, sin dependencia de servicios en la nube ni envío de texto a terceros.
-- Preprocesado de corpus para entrenamiento: filtrar o etiquetar errores gramaticales en conjuntos de texto inglés antes de usarlos en otros procesos de fine-tuning.
-- Asistencia a correctores humanos en literatura de dominio público: los conjuntos PG-19 y OpenWebText muestran una cobertura del 78-79%, suficiente para una primera pasada que el corrector revisa después.
-- Detección de erratas en textos con errores plantados: la cobertura del 88% en ficción de PG-19 con errores inyectados lo hace útil para pruebas de calidad de pipelines de corrección.
+- Corrección automatizada en pipelines editoriales: integrado como servicio `llama-server`, el modelo procesa capítulos completos por pasajes y devuelve JSON que un script posterior puede convertir en comentarios o parches sugeridos sin reescribir el original.
+- Revisión de documentación técnica en inglés: se envían párrafos numerados de manuales o README y se obtiene una lista de errores con corrección exacta, adecuada para flujos de revisión previos a publicación.
+- Pre-commit hooks y CI para repositorios con prosa: un paso de integración continua puede pasar los ficheros Markdown o de documentación por el modelo y fallar el build si aparecen hallazgos de severidad alta.
+- Herramientas de escritura asistida: un editor puede llamar al endpoint compatible con la API de OpenAI (`/v1/chat/completions`) para subrayar errores en tiempo real en pasajes de hasta 2.400 caracteres.
+- Corrección de corpus y datasets: útil para limpiar texto inglés de fuentes web (C4, OpenWebText) antes de usarlo en entrenamiento, con la ventaja de que la salida JSON es directamente parseable.
+- Despliegue en hardware modesto: con 11,4 GB en Q4_K_M funciona en una GPU de 12 GB o, con offload parcial a CPU, en tarjetas de 8 GB, lo que permite ofrecer corrección gramatical local sin depender de APIs externas.
+- Evaluación de calidad lingüística en publicaciones: revisión de ficción y ensayo con detección de errores plantados del 88% en ficción de PG-19 con errores introducidos.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 200 pasajes reservados (40 de cada una de cinco fuentes, ninguno visto en entrenamiento). Un hallazgo se considera capturado si solapa con el hallazgo del profesor en el mismo párrafo.
+Evaluación del autor sobre 200 pasajes retenidos (40 de cada una de cinco fuentes, ninguno visto en entrenamiento). Un hallazgo se considera "capturado" si solapa con el del profesor (Qwen3.6 en bf16 con instrucciones completas) en el mismo párrafo.
 
-| Métrica | Este modelo | Qwen3.6 Q4 en llama.cpp |
+| Metrica | Este modelo | Qwen3.6 Q4 en llama.cpp |
 |---|---|---|
 | Hallazgos del profesor capturados | 79% | 90% |
 | Misma frase y misma corrección | 48% | 66% |
 | Hallazgos extra (no del profesor) | 19% | 12% |
 | Respuestas JSON legibles | 199 de 200 | 186 de 200 |
 
-Cobertura por fuente:
+Captura por fuente:
 
 | Fuente | Capturados |
 |---|---|
@@ -67,52 +69,51 @@ Cobertura por fuente:
 | Ficción PG-19 | 78% |
 | Ficción PG-19 con errores plantados | 88% |
 
-Rendimiento medido en una NVIDIA T1000 de 8 GB con Ryzen 5 7600 (6 hilos), llama.cpp `5bacb7c`, sobre un capítulo de novela de 38.600 caracteres:
+Rendimiento medido en NVIDIA T1000 de 8 GB y AMD Ryzen 5 7600 (6 hilos), capítulo de 38.600 caracteres en pasajes de hasta 2.400:
 
 | Modelo | Tiempo |
 |---|---|
-| Qwen3.6-35B-A3B (UD-Q4_K_XL), prompt de instrucciones completo de ~2.500 tokens | 17:16 |
-| El mismo, con el prompt cacheado entre pasajes | ~6:00 |
+| Qwen3.6-35B-A3B (UD-Q4_K_XL), prompt completo de aprox. 2.500 tokens | 17:16 |
+| El mismo, con el prompt cacheado entre pasajes | aprox. 6:00 |
 | Este modelo | 2:58 |
 
-Throughput en esa tarjeta: aproximadamente 108 tokens/s de lectura y 30 tokens/s de escritura; unos 9,5 s por pasaje de 2.300 caracteres.
+Throughput en esa tarjeta: aproximadamente 108 tokens/s de lectura y 30 tokens/s de escritura. Un pasaje de 2.300 caracteres tarda unos 9,5 segundos.
 
 ## Requisitos de hardware
 
-- VRAM: el archivo Q4_K_M ocupa 11,4 GB; necesita una GPU de 12 GB o más para residir por completo en memoria.
-- En una GPU de 8 GB (por ejemplo, NVIDIA T1000) llama.cpp descarga automáticamente parte de las capas a la CPU y sigue funcionando, con el rendimiento medido arriba.
-- GPU recomendadas: RTX 4090, RTX 4080, A100, H100 o cualquier tarjeta con 12 GB o más de VRAM para inferencia íntegra en GPU.
-- Cabe en GPU de consumo de gama alta con 12-16 GB o más; en tarjetas de 8 GB funciona con offload parcial a CPU.
-- Despliegue: llama.cpp (`llama-server`) con `--jinja -c 16384 -fa on --reasoning-budget 0`. El autor solo ha probado con la build `5bacb7c` de llama.cpp; no se documentan otros motores.
-- No admite decodificación especulativa con `draft-mtp` al haberse eliminado la cabeza MTP.
-- Latencia estimada: unos 9,5 s por pasaje de 2.300 caracteres en la T1000; previsiblemente menor en GPU de 12 GB o más.
+- VRAM estimada: 11,4 GB para el archivo Q4_K_M completo; con offload parcial a CPU funciona en GPUs de 8 GB (como la NVIDIA T1000 usada en las pruebas).
+- GPU recomendadas: cualquier GPU con 12 GB o más (RTX 3060 12 GB, RTX 4070 Ti, RTX 4090, A100, H100) para mantener el modelo entero en VRAM y maximizar velocidad.
+- Cabe en GPU de consumo: sí, en modelos de 12 GB o superiores; en 8 GB requiere offload a CPU y pierde velocidad.
+- Opciones de despliegue: llama.cpp (`llama-server`) con `--jinja -c 16384 -fa on --reasoning-budget 0`; compatible con endpoints tipo OpenAI. No se documentan otras opciones como vLLM u Ollama.
+- Latencia y throughput: unos 9,5 s por pasaje de 2.300 caracteres y 2:58 para un capítulo de 38.600 caracteres en la configuración de prueba; 108 tokens/s de lectura y 30 tokens/s de escritura en NVIDIA T1000.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.6-Grammar-Distill-GGUF | ≈19B totales, ≈3B activos | Pasajes de hasta 2.400 caracteres | Corrección gramatical JSON, sin thinking | Apache 2.0 | GGUF Q4_K_M en Hugging Face |
-| Qwen3.6-35B-A3B (base) | 35B totales, 3B activos | Mayor (no especificado en la información disponible) | Modelo generalista con visión y MTP | Apache 2.0 | Pesos originales y cuantizaciones comunitarias |
-| Qwen3.6-35B-A3B Q4 en llama.cpp (referencia del autor) | 35B totales, 3B activos | Mayor (no especificado) | Modelo generalista cuantizado localmente | Apache 2.0 | GGUF comunitario |
+| Qwen3.6 Grammar Distill (este) | Aprox. 19B totales, 3B activos | Pasajes de hasta 2.400 caracteres | Corrección gramatical JSON, sin thinking | Apache 2.0 | GGUF Q4_K_M, 11,4 GB |
+| Qwen3.6-35B-A3B (base) | 35B totales, 3B activos | Mayor, con prompt largo de instrucciones | Corrección general con razonamiento | Apache 2.0 | Múltiples cuantizaciones |
+| KeenLore Grammar 4 | No disponible | No disponible | Adaptador sucesor para Qwen4-35B-A3B | No disponible | GGUF |
 
-No se dispone de datos sobre otros correctores gramaticales comparables en la información proporcionada.
+No se dispone de datos de benchmarks de modelos de corrección gramatical comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Menor cobertura que el modelo base: en un capítulo de novela contemporánea inédita encontró el 55% de los problemas que detectó el base con instrucciones completas; la mayoría de lo omitido fueron grafías, compuestos y elecciones léxicas que las instrucciones piden no tocar.
-- Pierde errores que requieren contexto entre frases: cambios de tiempo verbal, pronombres incorrectos para un hablante o negaciones omitidas.
-- Las razones son concisas pero a menudo nombran la regla de forma imprecisa; deben tratarse como pistas, no como explicaciones normativas.
-- Puede marcar texto aceptable como error, especialmente en prosa literaria.
-- Procesa un pasaje aislado: no conoce capítulos anteriores, nombres de personajes ni palabras inventadas.
-- Solo inglés, con etiquetas generadas bajo inglés canadiense; acepta grafías de la Commonwealth.
-- Sin cabeza MTP: no se puede usar decodificación especulativa `draft-mtp`.
-- Licencia Apache 2.0, que permite uso comercial, pero la calidad en dominios alejados del entrenamiento (ficción moderna) es inferior a la del base.
-- Riesgo de alucinación en las correcciones propuestas y en las razones; conviene validar las sugerencias antes de aplicarlas automáticamente.
+- Es más débil en ficción contemporánea que en el texto con el que se entrenó: en un capítulo de novela moderna inédita capturó el 55% de los problemas que encontró el modelo base con instrucciones completas.
+- Pierde errores que dependen del contexto entre frases: cambios de tiempo verbal, pronombres incorrectos para un personaje o negaciones omitidas.
+- El motivo del hallazgo debe tomarse como pista, no como regla precisa; la sugerencia es la corrección real.
+- A veces marca como error texto aceptable, especialmente en prosa literaria.
+- Solo procesa un pasaje a la vez: no conoce capítulos anteriores, nombres de personajes ni palabras inventadas.
+- Solo inglés, con etiquetas generadas bajo configuración de inglés canadiense; acepta ortografía de la Commonwealth.
+- Sin decodificación especulativa al haberse eliminado la cabeza MTP.
+- Riesgo de alucinación en las correcciones sugeridas: conviene validar la salida JSON antes de aplicarla automáticamente en producción.
+- Licencia Apache 2.0, igual que el modelo base, permite uso comercial; aun así, el autor advierte que si se necesita la exhaustividad del modelo base, debe usarse el base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/thangalin/Qwen3.6-Grammar-Distill-GGUF
+- Hugging Face: https://huggingface.co/thangalin/Qwen3.6-Grammar-Distill-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Adaptador sucesor KeenLore Grammar 4: https://huggingface.co/thangalin/KeenLore-Grammar-4-GGUF
 - Dataset martinsr/c4_200m: https://huggingface.co/datasets/martinsr/c4_200m
 - Dataset stas/openwebtext-10k: https://huggingface.co/datasets/stas/openwebtext-10k
 - Dataset emozilla/pg19: https://huggingface.co/datasets/emozilla/pg19

@@ -2,51 +2,55 @@
 
 ## Resumen
 
-Qwen3-Reranker-0.6B-4bit es una versión cuantizada a 4 bits, en formato MLX, del modelo Qwen/Qwen3-Reranker-0.6B desarrollado originalmente por el equipo Qwen de Alibaba. La conversión y publicación la ha realizado el usuario goodmai, y el modelo está pensado para ejecutarse en Apple Silicon mediante la librería MLX. Se trata de un cross-encoder especializado en reranking de recuperación de información: recibe un par (consulta, documento) y emite una puntuación de relevancia binaria ("yes"/"no") a partir de la cual se deriva un score continuo.
+Qwen3-Reranker-0.6B-4bit es una version cuantizada a 4 bits del reranker Qwen3-Reranker-0.6B de Alibaba Qwen, convertida al formato MLX para su ejecucion nativa en Apple Silicon. El modelo original es un cross-encoder basado en la arquitectura Qwen3 que puntua la relevancia de un par (consulta, documento) mediante una clasificacion binaria yes/no sobre el token final del prompt. Esta version concreta, publicada por el usuario goodmai, aplica cuantizacion afin de 4 bits con group_size=64 (aproximadamente 4,5 bits por peso) y reduce el peso en disco a unos 331 MB.
 
-El modelo resuelve el segundo estadio de los pipelines RAG y de búsqueda semántica: tras una recuperación inicial (por ejemplo, con embeddings o BM25), el reranker reordena los candidatos según su relevancia real para la consulta. Con 595.776.512 parámetros totales y un tamaño en disco de aproximadamente 0,3 GB, está diseñado para ejecutarse en hardware de consumo, en particular Macs con chip Apple Silicon.
+El modelo resuelve la segunda fase del pipeline de recuperacion de informacion (RAG): tras una busqueda inicial por similitud vectorial, el reranker reordena los candidatos segun su relevancia real respecto a la consulta. Con 595.776.512 parametros, es lo bastante pequeno para ejecutarse en local en un portatil Apple Silicon sin GPU dedicada, lo que lo hace relevante para prototipado rapido y despliegues en el borde.
 
-Su relevancia actual radica en que permite desplegar un reranker de calidad dentro de un flujo local sin GPU dedicada ni servicios en la nube, manteniendo la licencia Apache 2.0 del modelo base. La cuantización affine de 4 bits (group_size=64, ~4,5 bits por peso) reduce el peso a ~331 MB conservando la receta de scoring del modelo original.
+La ficha se centra en las caracteristicas documentadas del artefacto cuantizado y de su modelo base. No se dispone de informacion publicada sobre idiomas soportados, datos de entrenamiento detallados ni resultados de benchmarks en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (decoder-only) usado como cross-encoder para reranking |
+| Arquitectura | Transformer decoder-only (Qwen3), usado como cross-encoder para reranking |
 | Parametros totales | 595.776.512 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | affine 4-bit, group_size=64 (~4,5 bits por peso) |
+| Tipos de cuantizacion | affine 4-bit, group_size=64 (~4,5 bits/peso) |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | safetensors (MLX), libreria mlx |
+| Tamano en disco | ~331 MB (repo 0,3 GB) |
+| Modelo base | Qwen/Qwen3-Reranker-0.6B |
+| Herramienta de conversion | mlx-lm 0.31.3 |
+| Tarea | text-ranking (cross-encoder, scoring yes/no) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3-Reranker-0.6B es un transformer causal (decoder-only) de la familia Qwen3, reutilizado como reranker mediante una formulación de scoring tipo cross-encoder. En lugar de generar texto libre, se construye un prompt con instrucción, consulta y documento, y se comparan los logits de los tokens "yes" y "no" en la última posición; la probabilidad de "yes" tras un softmax sobre ambos logits actúa como puntuación de relevancia. El prompt incluye el bloque de sistema que instruye al modelo a juzgar si el documento satisface la consulta, y un sufijo con ` thinking` vacío antes de la respuesta.
+El modelo base Qwen3-Reranker-0.6B es un modelo de lenguaje causal (decoder-only) de la familia Qwen3 que se reutiliza como reranker: en lugar de generar texto, se evalua la probabilidad relativa de los tokens "yes" y "no" en la ultima posicion del prompt. La puntuacion de relevancia se obtiene como `softmax([logit("no"), logit("yes")])[1]`, es decir, la probabilidad normalizada de que el documento cumpla los requisitos de la consulta. El prompt sigue una plantilla con seccion `<Instruct>`, `<Query>` y `<Document>`, envuelta en los tokens de chat de Qwen (`<|im_start|>`, `<|im_end|>`) y con etiquetas think vacias antes de la respuesta del asistente.
 
-La versión publicada aquí es una conversión a MLX realizada con mlx-lm 0.31.3 a partir de Qwen/Qwen3-Reranker-0.6B, aplicando cuantización affine de 4 bits con group_size=64. No se dispone en la información proporcionada de detalles sobre el dataset de entrenamiento del modelo base, el número de tokens, ni si se emplearon técnicas de RLHF/DPO o ajuste específico para la tarea de ranking.
+Esta version cuantizada no modifica la arquitectura ni el entrenamiento del modelo original: solo aplica cuantizacion post-entrenamiento de tipo afin a 4 bits con tamano de grupo 64 mediante mlx-lm 0.31.3. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base, por lo que esos datos se marcan como no disponibles.
 
 ## Capacidades
 
-- Reranking de pares (consulta, documento) mediante puntuación de relevancia binaria convertida a probabilidad continua.
-- Evaluación de relevancia guiada por instrucción: el prompt admite un campo `<Instruct>` que permite adaptar el criterio de relevancia a la tarea (por ejemplo, búsqueda web, QA sobre pasajes).
-- Integración en pipelines de recuperación de información como segunda etapa tras un retriever inicial.
-- Ejecución nativa en Apple Silicon mediante MLX, sin dependencia de Python en el caso de la app Basalt.
-- Compatibilidad con `sentence-transformers` como etiqueta de pipeline (`text-ranking`).
-- Soporte de tooling del ecosistema MLX (`mlx-lm`) para carga y ejecución.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- No se documentan capacidades de generación, tool calling, agentes, visión ni audio; el modelo está orientado exclusivamente al reranking.
+- Reranking de pares (consulta, documento) mediante puntuacion de relevancia continua entre 0 y 1.
+- Clasificacion binaria yes/no de relevancia, explotando el formato de chat de Qwen3.
+- Integracion en pipelines RAG como segunda etapa tras la recuperacion vectorial.
+- Ejecucion nativa en Apple Silicon mediante MLX, sin dependencia de Python en el runtime Basalt.
+- Soporte de instrucciones personalizadas por consulta a traves del campo `<Instruct>`.
+- Capacidad multilingue: no documentada en la informacion disponible.
+- Soporte de tool calling o agentes: no aplica, es un modelo de ranking, no de generacion.
+- Modo thinking: el prompt incluye etiquetas think vacias, pero el modelo no genera razonamiento; solo puntua.
 
 ## Casos de uso
 
-- Reranking en pipelines RAG locales: tras recuperar los N candidatos con un retriever de embeddings, el modelo reordena los pasajes por relevancia real antes de pasarlos al LLM generador; su tamaño de ~331 MB permite ejecutarlo en el mismo Mac que el modelo generativo.
-- Búsqueda semántica en aplicaciones de escritorio para macOS: integrable mediante Basalt (Swift, sin Python) para ofrecer búsqueda con reranking dentro de una app nativa de Apple Silicon.
-- Filtrado de resultados en motores de búsqueda internos: dado un conjunto de documentos candidatos, el modelo puntúa cada par con una instrucción específica del dominio (por ejemplo, "recupera pasajes que respondan a la consulta") para descartar falsos positivos del retriever.
-- Asistentes de documentación técnica: reordenar fragmentos de manuales o APIs antes de construir el contexto de respuesta, mejorando la precisión del LLM al reducir pasajes irrelevantes.
-- Evaluación offline de sistemas de recuperación: usar las puntuaciones como señal para medir y comparar la calidad de retrievers o de distintas estrategias de chunking en un corpus.
-- Prototipado rápido en investigación: al ser un checkpoint de 0,6 B parámetros en 4 bits, permite iterar sobre recetas de prompt (instrucción, formato del par) en un portátil sin infraestructura GPU.
-- Deduplicación y priorización de evidencias: puntuar múltiples fragmentos sobre la misma consulta para seleccionar los más relevantes en tareas de verificación o resumen extractivo.
+- RAG en local sobre Apple Silicon: el modelo reordena los fragmentos recuperados por un buscador vectorial antes de pasarlos a un LLM generador, con un coste de ~331 MB en disco y sin GPU dedicada.
+- Busqueda semantica en aplicaciones de escritorio macOS: integrado en la CLI o app Basalt (`basalt serve --rerank-model ...`), permite anadir reranking a un asistente local sin infraestructura en la nube.
+- Filtrado de resultados en motores de busqueda internos: dado un conjunto de candidatos, el modelo puntua cada par y descarta los que caen por debajo de un umbral configurable.
+- Prototipado rapido de pipelines de recuperacion: su tamano reducido permite iterar sobre plantillas de instruccion y umbrales en un portatil antes de escalar a un reranker mayor.
+- Deduplicacion y seleccion de contexto en asistentes conversacionales: reordenar memorias o documentos recuperados para maximizar la relevancia del contexto inyectado al LLM.
+- Evaluacion offline de calidad de recuperacion: usar las puntuaciones como metrica para comparar indices, embeddings o estrategias de chunking en experimentos de investigacion.
+- Despliegue en el borde con restricciones de memoria: entornos con menos de 1 GB de RAM disponible para el componente de ranking.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +58,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/peso en disco: ~331 MB para los pesos en 4 bits; el repositorio completo ocupa ~0,3 GB.
-- Hardware objetivo: Apple Silicon (MLX). No se documenta soporte para CUDA en esta versión.
-- GPU de consumo: cabe holgadamente en cualquier Mac con chip de la serie M; no aplica a GPUs NVIDIA en este formato.
-- Despliegue: `mlx-lm` (carga con `mlx_lm.load`) y la aplicación/CLI Basalt v0.11.0 (macOS 27+, Swift 6.4) con el comando `basalt serve --model ... --rerank-model goodmai/Qwen3-Reranker-0.6B-4bit --rest`.
-- vLLM, llama.cpp, Ollama o TGI: no disponibles para este checkpoint MLX; requerirían el modelo base o una conversión a otro formato.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/RAM estimada para inferencia: aproximadamente 0,3-0,5 GB con cuantizacion 4-bit (pesos ~331 MB mas overhead de activaciones y tokenizador).
+- GPU recomendadas: no aplica GPU CUDA; el formato es MLX y esta pensado para Apple Silicon (serie M1, M2, M3, M4).
+- Cabe en GPU consumer: si, en cualquier Mac con chip Apple Silicon; tambien podria ejecutarse en CPU mediante conversion, aunque no es el formato soportado de forma nativa.
+- Opciones de despliegue: mlx-lm (Python), Basalt v0.11.0 (macOS 27+, Swift 6.4, sin Python), servidor REST mediante `basalt serve --rest`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| goodmai/Qwen3-Reranker-0.6B-4bit | 595.776.512 | no disponible | safetensors MLX 4-bit | apache-2.0 | Este modelo; orientado a Apple Silicon |
-| Qwen/Qwen3-Reranker-0.6B | no disponible | no disponible | safetensors | apache-2.0 | Modelo base sin cuantizar; referencia upstream |
-| mlx-community/Qwen3-Reranker-0.6B-4bit | no disponible | no disponible | safetensors MLX 4-bit | apache-2.0 | Fuente upstream de la conversión MLX citada en la model card |
+| goodmai/Qwen3-Reranker-0.6B-4bit | 595.776.512 | no disponible | MLX safetensors 4-bit | apache-2.0 | Hugging Face |
+| Qwen/Qwen3-Reranker-0.6B (base) | 0,6B | no disponible | safetensors (fp) | apache-2.0 | Hugging Face |
+| mlx-community/Qwen3-Reranker-0.6B-4bit | 0,6B | no disponible | MLX safetensors 4-bit | apache-2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+La comparativa se limita a las variantes del mismo modelo base, ya que no se dispone de datos de rendimiento para contrastar con rerankers de otras familias (por ejemplo, bge-reranker o Cohere Rerank). No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo es un reranker, no un generador: no debe usarse para producir texto, responder preguntas ni tareas de agente.
-- La puntuación depende del formato exacto del prompt (prefijo de sistema, sufijo con ` thinking` vacío y tokens "yes"/"no"); desviarse de la receta de scoring puede degradar o invalidar los resultados.
-- La cuantización a 4 bits puede introducir una pérdida de precisión en las puntuaciones frente al modelo base; no se documenta una evaluación de dicha degradación.
-- Solo se distribuye en formato MLX: no es directamente utilizable en ecosistemas CUDA, vLLM, llama.cpp u Ollama sin conversión adicional.
-- Idiomas soportados no documentados; el comportamiento multilingüe del modelo base no está verificado en esta ficha.
-- Riesgo de sesgo y alucinación heredado del modelo base: las puntuaciones de relevancia pueden reflejar sesgos del corpus de entrenamiento original.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen3-Reranker-0.6B y de la conversión MLX de origen.
-- Modelo con muy pocas descargas (27) y sin likes en el momento de la consulta: escasa validación comunitaria de esta conversión concreta.
+- Solo puntua relevancia; no genera texto ni razona. No debe usarse como LLM generativo.
+- La cuantizacion a 4 bits puede degradar ligeramente la calibracion de las puntuaciones frente al modelo en punto flotante; no se han publicado metricas de esa perdida.
+- La plantilla de prompt es estricta: cambiar el formato de `<Instruct>`, `<Query>` o `<Document>` altera las puntuaciones.
+- Idiomas soportados no documentados; el comportamiento multilingue no esta garantizado por la model card.
+- Riesgo de sesgo y alucinacion heredado del modelo base Qwen3, no evaluado en esta version cuantizada.
+- Licencia apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-Reranker-0.6B.
+- El formato MLX limita el despliegue a Apple Silicon; para CUDA o CPU convencional hay que usar el modelo base o convertirlo.
+- El repositorio tiene pocas descargas (135) y cero likes; no hay evidencia de validacion comunitaria extensa.
+- La fecha de creacion indicada (2026-11-15) es la reportada por Hugging Face; verificar su coherencia antes de citarla.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/goodmai/Qwen3-Reranker-0.6B-4bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Reranker-0.6B
-- Conversión MLX upstream: https://huggingface.co/mlx-community/Qwen3-Reranker-0.6B-4bit
-- Repositorio Basalt: https://github.com/goodmai/basalt
-- Release Basalt v0.11.0: https://github.com/goodmai/basalt/releases/tag/v0.11.0
-- Demo Basalt (Apple Silicon MLX): https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FQwen3-Reranker-0.6B-4bit&role=rerank
+- Origen de la conversion MLX: https://huggingface.co/mlx-community/Qwen3-Reranker-0.6B-4bit
+- Repositorio Basalt: https://github.com/goodmai/basalt/releases/tag/v0.11.0
+- Demo web Basalt: https://bas-alt.vercel.app
+- Lanzador Basalt en Hugging Face Spaces: https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FQwen3-Reranker-0.6B-4bit&role=rerank

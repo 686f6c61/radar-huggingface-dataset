@@ -2,55 +2,55 @@
 
 ## Resumen
 
-StyleTTS2-es-bsc_lt es un modelo de sintesis de voz (text-to-speech) en castellano empaquetado en formato ONNX por Phoonnx a partir del modelo original BSC-LT/styletts2-spanish-multispeaker, desarrollado por el Barcelona Supercomputing Center - Language Technologies (BSC-LT). El modelo resuelve la conversion de texto a audio en espanol con capacidad de clonacion de voz a partir de audio de referencia, y su relevancia radica en que ofrece una via de despliegue ligera mediante la libreria phoonnx, sin necesidad de framework de deep learning completo.
+styletts2-es-bsc_lt es un modelo de sintesis de voz (text-to-speech) en castellano basado en la arquitectura StyleTTS2, desarrollado originalmente por el grupo BSC-LT (Barcelona Supercomputing Center - Language Technologies) y empaquetado por Phoonnx para su libreria ONNX homonima. El modelo parte del checkpoint multispeaker BSC-LT/styletts2-spanish-multispeaker y se distribuye como un conjunto de voces preentrenadas listas para inferencia en formato ONNX, lo que elimina la dependencia de PyTorch en produccion.
 
-La arquitectura subyacente es StyleTTS2, un sistema TTS neuronal que combina un generador basado en difusion estilistica con discriminadores adversarios y un modelo de prosodia. El modelo es multihablante y acepta fonemas en alfabeto IPA generados por espeak-ng como entrada de texto. El repositorio pesa 0,8 GB y esta publicado bajo licencia Apache 2.0, lo que facilita su integracion en productos comerciales.
+La relevancia de este empaquetado reside en su portabilidad: al estar exportado a ONNX y acompanado de una integracion con la libreria phoonnx y el plugin ovos-tts-plugin-phoonnx, puede desplegarse tanto en Python como dentro del ecosistema OVOS (Open Voice OS) para asistentes de voz. El modelo acepta texto en espanol que se convierte a fonemas IPA mediante espeak-ng y genera audio con capacidad de clonacion de hablante a partir de audio de referencia.
 
-El empaquetado para phoonnx permite su uso tanto en Python como en el ecosistema OVOS (Open Voice OS) mediante el plugin ovos-tts-plugin-phoonnx, lo que lo hace adecuado para asistentes de voz y aplicaciones de sintesis en espanol de forma local.
+El repositorio ocupa 0.8 GB e incluye siete voces predefinidas (identificadas como bsc/es-cml10246, bsc/es-cml11797, bsc/es-cml12367, bsc/es-cml3946, bsc/es-cml8882, bsc/es-cml9972 y bsc/es-styletts2). La licencia declarada es Apache 2.0, lo que facilita su uso comercial siempre que se respeten las condiciones de la licencia upstream.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | StyleTTS2 |
+| Arquitectura | StyleTTS2 (TTS neuronal con modelado de estilo) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica contexto de tokens) |
-| Tipos de cuantizacion | no disponible (pesos en ONNX) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto textual) |
+| Tipos de cuantizacion | no disponible (pesos exportados a ONNX) |
 | Idiomas soportados | es (espanol) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
-| Entrada de texto | Fonemas espeak-ng en alfabeto IPA |
-| Voces incluidas | 7 voces (bsc/es-cml10246, es-cml11797, es-cml12367, es-cml3946, es-cml8882, es-cml9972, es-styletts2) |
-| Clonacion de voz | Si, a partir de audio de referencia |
-| Tamano del repositorio | 0,8 GB |
-| Libreria | phoonnx |
+| Entrada de texto | fonemas espeak-ng en alfabeto IPA |
+| Voces incluidas | 7 (bsc/es-cml10246, bsc/es-cml11797, bsc/es-cml12367, bsc/es-cml3946, bsc/es-cml8882, bsc/es-cml9972, bsc/es-styletts2) |
+| Clonacion de voz | si, a partir de audio de referencia |
+| Tamano del repositorio | 0.8 GB |
+| Libreria de inferencia | phoonnx (Python) / ovos-tts-plugin-phoonnx (OVOS) |
 
 ## Arquitectura y entrenamiento
 
-StyleTTS2 es una arquitectura de sintesis de voz neuronal que combina un generador con modelado de estilo por difusion, discriminadores multiperiodo y un modelo de prosodia entrenado de forma separada. El modelo original fue entrenado por BSC-LT como sistema multihablante para espanol, y esta version es un empaquetado ONNX del mismo, sin reentrenamiento por parte de Phoonnx.
+StyleTTS2 es una arquitectura de sintesis de voz que combina un encoder de texto y estilo con un decoder basado en difusion y discriminadores adversariales, disenada para producir habla natural con control de estilo. El modelo subyacente es el checkpoint multispeaker en espanol de BSC-LT, entrenado sobre un corpus de hablantes multiples del que no se detallan en la informacion disponible el numero de horas, la composicion del dataset ni si se aplicaron fases de RLHF o ajuste fino con preferencias humanas.
 
-No se dispone en la informacion proporcionada de datos sobre el numero de horas de audio de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o ajuste fino adicional. La innovacion principal de este empaquetado es la conversion a ONNX y la integracion con el front-end de texto de phoonnx, que normaliza el texto mediante scriptconv y lo convierte a fonemas IPA con espeak-ng (o con el port espyak como alternativa).
+El empaquetado de Phoonnx no modifica el entrenamiento, sino que exporta los pesos a ONNX y anade el front-end de texto: la normalizacion y conversion a fonemas se realiza con la libreria scriptconv, concretamente con EspeakPhonemizer del modulo scriptconv_copyleft.phonemizers.mul, que requiere espeak-ng instalado en el sistema (o el extra phoonnx[espeak] que incluye el port espyak). La model card advierte que algunos fonemas de espyak difieren de los de espeak-ng, lo que puede provocar pronunciaciones incorrectas en determinadas palabras. No se documentan innovaciones adicionales como decodificacion especulativa ni mecanismos de atencion lineal.
 
 ## Capacidades
 
-- Sintesis de voz en espanol a partir de texto.
-- Clonacion de voz a partir de audio de referencia del hablante.
-- Siete voces predefinidas correspondientes a distintos hablantes del modelo original.
-- Entrada basada en fonemas IPA generados por espeak-ng, lo que permite control preciso de la pronunciacion.
-- Integracion con OVOS mediante el plugin ovos-tts-plugin-phoonnx.
-- Ejecucion local en formato ONNX sin dependencia de frameworks de deep learning pesados.
-- Normalizacion y conversion de texto mediante la libreria scriptconv.
+- Sintesis de voz en espanol a partir de texto, con salida en formato WAV.
+- Multiples voces preentrenadas (siete identidades de hablante) seleccionables por nombre.
+- Clonacion de hablante zero-shot a partir de audio de referencia, segun indica la model card.
+- Conversion de texto a fonemas IPA mediante espeak-ng, con normalizacion previa del texto por scriptconv.
+- Inferencia en ONNX, sin dependencia de PyTorch en tiempo de ejecucion.
+- Integracion con OVOS mediante el plugin ovos-tts-plugin-phoonnx, configurable en mycroft.conf.
+- No se documentan capacidades de tool calling, agentes, vision, audio de entrada ni modo de razonamiento, ya que se trata de un modelo puramente TTS.
 
 ## Casos de uso
 
-- Asistentes de voz locales en espanol: el modelo puede integrarse en OVOS como motor TTS mediante el plugin ovos-tts-plugin-phoonnx, configurando la voz en mycroft.conf, lo que permite sintesis offline en dispositivos domésticos.
-- Lectura de contenido accesible: conversion de articulos, documentos o notificaciones a audio en espanol para aplicaciones de accesibilidad, usando las voces predefinidas o clonando la voz del usuario.
-- Generacion de audiolibros y narracion: sintesis de texto largo con una voz consistente seleccionada entre las siete disponibles, adecuada para narracion de contenidos editoriales.
-- Prototipado de interfaces conversacionales: al ejecutarse en ONNX y con un repositorio de 0,8 GB, permite iterar rapidamente en el desarrollo de chatbots de voz sin infraestructura GPU dedicada.
-- Personalizacion de voz en aplicaciones: la clonacion a partir de audio de referencia permite generar locuciones con la voz de un hablante concreto para demos, videos corporativos o contenidos personalizados.
-- Integracion en pipelines de generacion de contenido: sintesis por lotes de guiones o textos para videos, podcasts o materiales formativos en espanol, con control de pronunciacion mediante fonemas IPA.
-- Sistemas de anuncios y avisos automatizados: generacion de mensajes de voz dinamicos en espanol para transporte publico, comercios o sistemas de megafonia.
+- Asistentes de voz en OVOS: el plugin ovos-tts-plugin-phoonnx permite seleccionar la voz bsc/es-cml10246 en mycroft.conf y sustituir el motor TTS del asistente sin cambiar la logica de la aplicacion.
+- Lectura de contenidos en castellano: integracion en pipelines Python que conviertan articulos o notificaciones a audio WAV para su reproduccion o almacenamiento.
+- Accesibilidad para personas con discapacidad visual: sintesis de texto de pantalla o documentos con varias voces para adaptar el tono al usuario.
+- Generacion de audiolibros o podcasts con multiples hablantes: las siete voces permiten asignar identidades distintas a narrador y personajes.
+- Clonacion de voz para doblaje o prototipado: a partir de un audio de referencia se puede generar habla con la identidad del hablante para pruebas de concepto.
+- Sistemas de aviso y notificacion en entornos embebidos: al ser ONNX y de 0.8 GB, puede desplegarse en dispositivos con recursos limitados sin stack de deep learning completo.
+- Pruebas de integracion continua de sistemas de voz: la API de phoonnx permite generar WAVs deterministas para tests de regresion de audio.
 
 ## Benchmarks y rendimiento
 
@@ -58,38 +58,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; al tratarse de un modelo ONNX de 0,8 GB, es previsible que quepa en GPU consumer de gama media, aunque no se confirma con datos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: no confirmada en la informacion disponible.
-- Opciones de despliegue: phoonnx (Python), plugin ovos-tts-plugin-phoonnx para OVOS, ejecucion via ONNX Runtime.
-- Dependencias: espeak-ng instalado en el sistema (o el extra `phoonnx[espeak]` con el port espyak).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio ocupa 0.8 GB, por lo que la huella en memoria es moderada.
+- GPU recomendadas: no disponible; al ser un modelo ONNX, puede ejecutarse en CPU o en GPU con runtime ONNX.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el tamano del repositorio sugiere que es viable en GPUs de consumo, pero no se aportan datos oficiales.
+- Opciones de despliegue: phoonnx (Python) y ovos-tts-plugin-phoonnx (OVOS); requiere espeak-ng o el extra phoonnx[espeak].
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Clonacion de voz | Licencia | Formato |
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Phoonnx/styletts2-es-bsc_lt | StyleTTS2 | es | Si | Apache 2.0 | ONNX |
-| BSC-LT/styletts2-spanish-multispeaker | StyleTTS2 | es | Si | Apache 2.0 | no disponible |
-| Otros modelos StyleTTS2 de la coleccion Phoonnx | StyleTTS2 | varios | Si | segun modelo | ONNX |
+| styletts2-es-bsc_lt (este) | StyleTTS2 | es | Apache 2.0 | ONNX | 7 voces, clonacion, empaquetado phoonnx |
+| BSC-LT/styletts2-spanish-multispeaker | StyleTTS2 | es | Apache 2.0 | no disponible | Checkpoint upstream, base de este empaquetado |
+| Otros StyleTTS2 de la coleccion Phoonnx | StyleTTS2 | varios | Apache 2.0 | ONNX | Mismo pipeline de empaquetado, distinto idioma |
+| Modelos TTS comerciales en la nube | no disponible | varios | propietaria | API | No comparables en licencia ni despliegue local |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo (MOS, WER, latencia) en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Solo soporta espanol; no es multilingue.
-- La calidad de pronunciacion depende de espeak-ng; con el port espyak algunos fonemas difieren y pueden producir palabras mal pronunciadas.
-- Requiere instalar espeak-ng en el sistema o el extra `phoonnx[espeak]`, lo que anade una dependencia externa.
-- No se dispone de informacion sobre sesgos de generacion, cobertura de acentos o variedades dialectales del espanol.
-- Riesgo de alucinacion no aplicable en el sentido de LLM, pero puede producir prosodia o pronunciacion incorrecta en textos con nombres propios, siglas o palabras extranjeras.
-- La clonacion de voz conlleva riesgos de uso indebido (suplantacion de identidad); la licencia Apache 2.0 no impone restricciones eticas adicionales, por lo que la responsabilidad recae en el integrador.
-- El modelo tiene solo 27 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
-- No se han publicado benchmarks que permitan evaluar su calidad objetiva frente a alternativas.
+- Solo soporta espanol; no se documentan otros idiomas.
+- La calidad de pronunciacion depende de espeak-ng: con espyak algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras.
+- Requiere instalar espeak-ng en el sistema o el extra phoonnx[espeak]; sin ello el front-end de texto no funciona.
+- No se han publicado metricas objetivas (MOS, WER, latencia) que permitan evaluar la calidad antes de desplegar.
+- Riesgo de alucinacion acustica o artefactos en textos fuera del dominio de entrenamiento; no cuantificado en la informacion disponible.
+- La clonacion de voz conlleva riesgos de suplantacion de identidad y requiere consentimiento explicito del hablante de referencia.
+- La licencia Apache 2.0 se hereda del modelo upstream; conviene verificar las condiciones del checkpoint original BSC-LT antes de uso comercial.
+- El modelo esta pensado para inferencia, no para fine-tuning dentro de este repositorio; no se documenta el proceso de reentrenamiento.
+- No se detallan sesgos de genero, acento o variedad dialectal del corpus de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/styletts2-es-bsc_lt
-- Modelo original: https://huggingface.co/BSC-LT/styletts2-spanish-multispeaker
-- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
-- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Modelo upstream: https://huggingface.co/BSC-LT/styletts2-spanish-multispeaker
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
 - Coleccion StyleTTS2 de Phoonnx: https://huggingface.co/collections/Phoonnx/styletts2-6af8ea97037f3d7eaf4b89c7

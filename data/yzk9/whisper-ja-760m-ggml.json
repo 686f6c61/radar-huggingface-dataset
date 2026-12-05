@@ -5,7 +5,7 @@
   "author": "yzk9",
   "url": "https://huggingface.co/yzk9/whisper-ja-760M-ggml",
   "created_at": "2026-12-04T04:39:17.000Z",
-  "updated_at": "2026-12-04T04:39:24.000Z",
+  "updated_at": "2026-12-04T19:30:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

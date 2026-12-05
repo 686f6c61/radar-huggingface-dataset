@@ -2,107 +2,104 @@
 
 ## Resumen
 
-z3-mini-soup-preview es un checkpoint experimental publicado por zils-ai que aplica la técnica de *model soup* (promediado uniforme de pesos) sobre tres ajustes finos del modelo base Qwen3.5-4B. No se trata de un modelo entrenado desde cero ni de un lanzamiento oficial de la familia z3-mini: es la primera iteración diaria del proceso automático de Zils, que promedia los cuerpos de distintos fine-tunes de decisión y solo los incorpora si la media mejora las puntuaciones individuales. El modelo resultante tiene 4.539.265.536 parámetros y se distribuye en formato safetensors con licencia Apache-2.0.
+z3-mini-soup-preview es un modelo de decisión (decision model) de 4.539 millones de parámetros (4,54 B) construido mediante la técnica de model soup: un promedio uniforme de pesos en fp32 (guardado en bf16) de tres modelos derivados de Qwen3.5-4B. Lo desarrolla zils-ai, la organización de Zils, una plataforma que entrena adaptadores personalizados sobre esta familia de modelos a partir de exportaciones de decisiones históricas del cliente. El modelo se distribuye como base abierta del ecosistema Zils, construido públicamente en la subred 127 de Bittensor, donde mineros entrenan modelos de decisión Qwen3.5-4B y los validadores promedian los mejores en un soup.
 
-La relevancia de este checkpoint es metodológica: demuestra que el promediado de pesos entre fine-tunes independientes del mismo base puede superar a cada ingrediente por separado en una tarea concreta (clasificación y decisión sobre texto). El autor reporta una mejora de 1,6 a 4,6 puntos en su examen privado frente a los tres modelos de origen. Sin embargo, el propio autor advierte de que no ha pasado la puerta de release de Zils y de que el comportamiento en visión puede degradarse.
+El modelo resuelve una tarea concreta: clasificar o decidir sobre filas de datos tabulares o preguntas de decisión en texto, no generar texto libre conversacional. Hereda la arquitectura multimodal de Qwen3.5-4B (incluye pesos `visual.*`), aunque la evaluación publicada es solo de texto. Su relevancia ahora radica en que es la primera versión pública de la familia z3-mini y sirve como punto de partida para adaptadores entrenados por Zils; el autor ya publica una versión posterior (soup preview 2).
 
-El modelo se presenta como *feature-extraction* en el pipeline de Hugging Face, pero funcionalmente está orientado a decisiones: comparte la capa de respuesta, el prompt y el runtime de d3-mini (z3-mini v1), por lo que se ejecuta con los mismos ficheros de runtime y la misma API `/v1/systemone`. La información pública sobre idiomas soportados, contexto y benchmarks estándar es inexistente.
+La ficha se basa únicamente en la model card y los metadatos de Hugging Face. No hay información pública sobre composición del dataset de entrenamiento, número de tokens ni detalles del proceso de merge más allá del promedio uniforme de pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-4B); pesos promediados de tres fine-tunes |
-| Parametros totales | 4.539.265.536 |
+| Arquitectura | Transformer multimodal derivada de Qwen3.5-4B (pesos `language_model.*` y `visual.*`); model soup por promedio uniforme de pesos |
+| Parametros totales | 4.539.265.536 (4,54 B) |
 | Parametros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16; repo de 9,1 GB) |
+| Tipos de cuantizacion | no disponible (pesos en bf16 en el repo; no se documentan GGUF ni otras cuantizaciones) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (runtime Python propio: `d3_runtime.py`, `d3_server.py`) |
+| Licencia | Apache-2.0 (con LICENSE y NOTICE de cada ingrediente incluidos) |
+| Formato de pesos | safetensors (repo de 9,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo no se entrena: se construye por *model soup*. Los pesos de las ramas `language_model.*` y `visual.*` de tres fine-tunes de decisión sobre Qwen3.5-4B se promedian de forma uniforme en fp32 y se guardan en bf16. Los ingredientes son torchcast-decision-4b (commit `492bfb1`), pplx-decider-flash-v1.2 (commit `9ff7cf9`) y d3-mini, también conocido como z3-mini v1 (commit `df99bf4`), todos con licencia Apache-2.0. La capa de respuesta, el tokenizer, el prompt y el runtime son los de d3-mini, sin modificar; de hecho, la capa de respuesta es byte-idéntica a la de d3-mini. El hash del soup es `063e05dc12c15db265de911499582549e6acf02840dccc38dc1edb1482689cd6`.
+El modelo no se entrena desde cero: es un model soup, es decir, un promedio uniforme de pesos en fp32 (guardado en bf16) de las capas `language_model.*` y `visual.*` de tres modelos: torchcast-ai/torchcast-decision-4b (commit `492bfb1`), perplexity-ai/pplx-decider-flash-v1.2 (commit `9ff7cf9`) y vllm-sr/d3-mini (commit `df99bf4`, que es z3-mini v1). La capa de respuesta, el tokenizer, el prompt y el runtime se toman de d3-mini sin cambios. El hash del soup es `063e05dc12c15db265de911499582549e6acf02840dccc38dc1edb1482689cd6`.
 
-No hay información pública sobre el número de tokens de entrenamiento de los ingredientes, la composición de sus datasets ni si emplearon RLHF o DPO. La innovación técnica aquí es el procedimiento de selección: Zils construye un soup diario y solo añade un modelo al promedio si la media resultante mejora la puntuación en su examen privado. Este checkpoint corresponde a la primera ronda diaria y todavía no ha superado la puerta de release (selecciones selladas, tirada de confirmación y suite de adaptadores).
+Los modelos ingredientes proceden de un proceso abierto en la subred 127 de Bittensor: mineros entrenan modelos de decisión sobre Qwen3.5-4B y los validadores promedian los mejores. La model card no detalla el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO o calibración posterior. Tampoco se documentan innovaciones de decodificación o atención. El pipeline declarado en Hugging Face es `feature-extraction`, lo que es coherente con un uso como extractor de representaciones para decisión más que como generador de texto.
 
 ## Capacidades
 
-- Toma de decisiones sobre texto: clasificación y elección de respuesta en cinco categorías evaluadas (artes, lengua, razonamiento, recuperación y herramientas).
-- Recuperación de información (*retrieval*) y uso de herramientas (*tools*), las dos categorías con mejor puntuación en el examen del autor (87,3 y 84,1 sobre 100).
-- Generación de texto y razonamiento básico, heredados del base Qwen3.5-4B, aunque el razonamiento es la categoría más débil en el examen (50,7).
-- Soporte de *tool calling* / *function calling*: no hay confirmación explícita en la información disponible, pero la categoría "Tools" del examen sugiere capacidades en ese ámbito.
-- Capacidades multimodales parciales: los pesos `visual.*` se promedian, pero el autor advierte de que el examen es solo de texto y el comportamiento en imagen y cajas delimitadoras puede ser peor que el de cualquiera de los ingredientes.
-- API de servicio propia (`/v1/systemone`) mediante los ficheros de runtime incluidos.
-- Capacidades multilingües: no disponible.
+- Decisión sobre preguntas de decisión en texto: la evaluación privada de Zils usa 3.000 preguntas de decisión con etiquetas procedentes de datos reales.
+- Extracción de características (`feature-extraction`), adecuada para pipelines de clasificación y scoring.
+- Capacidades multimodales potenciales por herencia de Qwen3.5-4B (pesos `visual.*` incluidos), aunque la calidad de imagen y cajas no se midió según el autor.
+- Servicio mediante API `/v1/systemone` con el runtime de d3-mini v3.1.0 (mismos archivos de runtime, prompt y API).
+- Entrenamiento de adaptadores sobre el modelo mediante la plataforma Zils (calibración y test en filas no vistas por el entrenador).
+- Soporte de tool calling, agentes, thinking mode o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Clasificación y enrutamiento de consultas: el modelo puede etiquetar tickets o peticiones entrantes en categorías predefinidas, aprovechando su buen resultado en "Language" (80,1) y "Retrieval" (87,3) del examen privado.
-- Selección de herramienta en pipelines de agentes: dada una consulta y un catálogo de funciones, el modelo elige la herramienta adecuada; la categoría "Tools" (84,1) es la segunda mejor puntuada.
-- Filtrado y ranking de documentos recuperados: con 87,3 en "Retrieval", es adecuado para decidir qué fragmentos de un RAG son relevantes antes de pasarlos a un modelo generador mayor.
-- Moderación y decisión de contenido: clasificación binaria o multiclase de textos según políticas, usando la capa de respuesta de d3-mini y su prompt de decisión.
-- Evaluación comparativa de fine-tunes: sirve como referencia práctica para equipos que quieran replicar el método de *model soup* sobre Qwen3.5-4B y medir si el promedio supera a los modelos individuales.
-- Prototipado de servicios de decisión con API propia: al incluir `d3_server.py` y la API `/v1/systemone`, se puede desplegar un endpoint de decisión sin reescribir el runtime.
-- Investigación sobre promediado de pesos: caso de estudio reproducible (commits e ingredientes documentados) para estudiar cuándo el *soup* mejora y cuándo degrada capacidades multimodales.
+- Clasificación de decisiones operativas: dado un histórico de decisiones (por ejemplo, aprobación de créditos o triaje de tickets), Zils entrena un adaptador sobre z3-mini y sirve el ganador por API; el modelo base ya está optimizado para esta tarea de decisión.
+- Scoring de leads y priorización comercial: usar el modelo como extractor de características y capa de decisión sobre filas tabulares exportadas, aprovechando que la plataforma acepta la columna a decidir directamente.
+- Moderación y enrutado de contenido: decidir la categoría o acción sobre textos entrantes con un adaptador calibrado, sin necesidad de un LLM generativo grande.
+- Automatización de back-office: sustituir reglas heurísticas por un modelo de decisión entrenado con decisiones pasadas del equipo, con test sobre filas que el entrenador no ve.
+- Punto de partida para investigación en model soups: el repo documenta commits, hash del soup y licencias de ingredientes, lo que permite reproducir y comparar merges sobre Qwen3.5-4B.
+- Evaluación de la subred 127 de Bittensor: servir como referencia pública de la primera versión del soup para comparar con preview 2 y con los modelos ingredientes.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles proceden del examen privado de Zils (3.000 preguntas de decisión con etiquetas de datos reales, cinco categorías). El autor indica explícitamente que no son benchmarks públicos.
+Resultados del examen privado de Zils (3.000 preguntas de decisión en texto, etiquetas de datos reales; no es un benchmark público):
 
-| Modelo | Puntuación (0–100) |
+| Modelo | Puntuación |
 |---|---|
 | z3-mini-soup-preview (este soup) | 74,3 |
 | torchcast-decision-4b | 72,7 |
 | pplx-decider-flash-v1.2 | 71,4 |
 | d3-mini (z3-mini v1) | 69,7 |
 
-| Categoría | Puntuación del soup |
-|---|---|
-| Arts | 76,9 |
-| Language | 80,1 |
-| Reasoning | 50,7 |
-| Retrieval | 87,3 |
-| Tools | 84,1 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+El examen es solo de texto; la calidad en imagen y cajas no se midió. No hay resultados de MMLU, HumanEval, GSM8K ni otros benchmarks públicos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 9,1 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, se recomienda un mínimo de 12–16 GB.
-- Cuantización: no se documentan versiones GGUF ni cuantizadas; el repo solo incluye safetensors en bf16, por lo que no se puede confirmar su funcionamiento en GPUs de gama baja sin convertir los pesos.
-- GPU recomendadas: no disponible en la información del autor. Por tamaño, cabría en una RTX 4090 (24 GB) en bf16 y en GPUs de 16 GB con margen ajustado; para despliegue en servidor, A100 o H100 con holgura.
-- Despliegue: el autor indica que se ejecuta igual que d3-mini v3.1.0, con los ficheros `d3_runtime.py` y `d3_server.py` y la API `/v1/systemone`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia en bf16: aproximadamente 9,1 GB solo para pesos (4,54 B × 2 bytes), más overhead de activaciones y KV cache; en la práctica, alrededor de 10-12 GB según longitud de contexto (no documentada).
+- GPU recomendadas: A100 40/80 GB, H100, L40S para servicio concurrente; RTX 4090 (24 GB) y RTX 3090 (24 GB) suficientes para una instancia en bf16.
+- Cabe en GPU de consumo: sí, en tarjetas con 12-16 GB o más en bf16; con cuantización a 8 bits o 4 bits cabría en GPUs de 8 GB, aunque el repo no publica pesos cuantizados.
+- Opciones de despliegue: el autor indica ejecutarlo con el runtime de d3-mini v3.1.0 y la API `/v1/systemone`; la librería declarada es transformers. vLLM, llama.cpp, Ollama o TGI no se mencionan en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Puntuación examen Zils | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| z3-mini-soup-preview | 4,54 B | no disponible | 74,3 | Apache-2.0 | Hugging Face (preview) |
-| torchcast-decision-4b | ~4 B (base Qwen3.5-4B) | no disponible | 72,7 | Apache-2.0 | Hugging Face |
-| pplx-decider-flash-v1.2 | ~4 B (base Qwen3.5-4B) | no disponible | 71,4 | Apache-2.0 | Hugging Face |
-| d3-mini (z3-mini v1) | ~4 B (base Qwen3.5-4B) | no disponible | 69,7 | Apache-2.0 | Hugging Face |
+| z3-mini-soup-preview | 4,54 B | no disponible | 74,3 | Apache-2.0 | Hugging Face |
+| torchcast-decision-4b | ~4 B (derivado de Qwen3.5-4B) | no disponible | 72,7 | no disponible en esta ficha | Hugging Face |
+| pplx-decider-flash-v1.2 | ~4 B (derivado de Qwen3.5-4B) | no disponible | 71,4 | no disponible en esta ficha | Hugging Face |
+| d3-mini (z3-mini v1) | ~4 B (derivado de Qwen3.5-4B) | no disponible | 69,7 | no disponible en esta ficha | Hugging Face |
 
-Los cuatro modelos comparten base y familia, por lo que la comparación se limita al examen privado del autor; no hay datos públicos que permitan compararlos con alternativas de otros linajes.
+Los tres comparables son los ingredientes del soup, por lo que la comparación es directa y proviene del mismo examen privado del autor.
 
 ## Limitaciones y advertencias
 
-- Solo decisiones de texto: el examen no mide calidad en imagen, vídeo ni cajas delimitadoras; el comportamiento multimodal puede ser peor que el de cualquiera de los ingredientes.
-- No es un release oficial: no ha pasado la puerta de release de Zils (selecciones selladas, tirada de confirmación y suite de adaptadores); los adaptadores entrenados sobre z3-mini v1 no tienen garantía de funcionar.
-- Posible solapamiento con benchmarks públicos: los ingredientes son modelos de terceros y sus datos de entrenamiento pueden coincidir con evaluaciones públicas, lo que inflaría las puntuaciones.
-- Razonamiento débil: 50,7 sobre 100 en la categoría de razonamiento del examen privado, muy por debajo del resto de categorías.
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo de decisión con capa de respuesta fija, el riesgo se concentra en la clasificación errónea más que en la generación libre.
-- Idiomas y contexto: sin datos publicados; no se puede garantizar cobertura multilingüe ni ventanas largas.
-- Licencia: Apache-2.0 permite uso comercial, pero se deben conservar los ficheros `LICENSE` y `NOTICE` de los tres ingredientes incluidos en el repo; no implica afiliación ni respaldo de Qwen, Alibaba Cloud, torchcast-ai, Perplexity o vllm-sr.
-- Madurez: 14 descargas y 0 likes en el momento de la consulta; creado y actualizado el 31 de octubre de 2026, sin histórico de mantenimiento.
+- El benchmark de 74,3 procede de un examen privado de Zils, no de un benchmark público; no es comparable con resultados de MMLU u otros estándares.
+- La evaluación es solo de texto: no hay datos de calidad en imagen o detección de cajas pese a incluir pesos `visual.*`.
+- Es un modelo de decisión, no un asistente conversacional; no debe esperarse generación de texto libre de calidad.
+- No se documentan sesgos, riesgos de alucinación, idiomas soportados ni longitud de contexto; hay que validarlos antes de producción.
+- El promedio de pesos puede degradar capacidades específicas de cada ingrediente; el autor solo reporta la métrica agregada del examen.
+- Licencia Apache-2.0, pero con LICENSE y NOTICE de cada ingrediente (torchcast, pplx, Qwen) que deben conservarse; el autor declara no afiliación ni respaldo de los mismos.
+- Es una versión "preview" y el autor ya publica una versión posterior (soup preview 2); conviene evaluar esa antes de fijar una dependencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zils-ai/z3-mini-soup-preview
-- Ingrediente torchcast-decision-4b: https://huggingface.co/torchcast-ai/torchcast-decision-4b
-- Ingrediente pplx-decider-flash-v1.2: https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.2
-- Ingrediente d3-mini (z3-mini v1): https://huggingface.co/vllm-sr/d3-mini
-- Instrucciones de uso de d3-mini v3.1.0: https://huggingface.co/vllm-sr/d3-mini/blob/a475367de0d8133a3c1a2a0dc12303d89cfa2ab4/README.md
+- Soup preview 2: https://huggingface.co/zils-ai/z3-mini-soup-preview-2
+- Web de Zils: https://zils.ai
+- Entrenar un modelo: https://zils.ai/train/new
+- Playground: https://zils.ai/playground
+- Documentación: https://docs.zils.ai
+- Repositorio de la subred 127 (Bittensor): https://github.com/ooo-hq/zils
+- Documentación de mining: https://github.com/ooo-hq/zils/blob/main/docs/mining.md
+- Discord: https://discord.gg/a9PJ9wchGK
+- Modelo ingrediente torchcast-decision-4b: https://huggingface.co/torchcast-ai/torchcast-decision-4b
+- Modelo ingrediente pplx-decider-flash-v1.2: https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.2
+- Modelo ingrediente d3-mini: https://huggingface.co/vllm-sr/d3-mini
+- Instrucciones de uso de d3-mini: https://huggingface.co/vllm-sr/d3-mini/blob/a475367de0d8133a3c1a2a0dc12303d89cfa2ab4/README.md
 - Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B

@@ -2,83 +2,92 @@
 
 ## Resumen
 
-El modelo `loom-ai-org/lfm2-350m-modular-loom` es una exportación del modelo LFM2-350M de Liquid AI, un modelo de lenguaje de 350 millones de parámetros con arquitectura híbrida de convolución y atención. Esta versión concreta ha sido convertida al formato GGUF modular de loom.cpp, un motor de inferencia que permite ejecutar el modelo en dispositivos con recursos limitados, incluyendo CPU. El repositorio empaqueta los pesos originales sin modificar, pero los organiza en topologías por capas dentro de un único archivo GGUF autodescriptivo que incluye el tokenizador y el script de control.
+`loom-ai-org/lfm2-350m-modular-loom` es una reexportación modular del modelo LFM2-350M de Liquid AI, empaquetado en formato GGUF autodescriptivo para el runtime loom.cpp. No se trata de un modelo nuevo: los pesos son idénticos a los del modelo base y el repositorio solo cambia el contenedor y el formato de ejecución. El modelo original es un transformer híbrido que combina capas convolucionales y de atención, con 354.484.002 parámetros totales.
 
-La relevancia de este modelo radica en su capacidad para ejecutarse en dispositivos de borde (on-device) con alta eficiencia, gracias a la arquitectura híbrida de Liquid AI que combina capas convolucionales con atención selectiva. La versión modular de loom.cpp añade flexibilidad de despliegue al permitir cargar el modelo con un solo archivo y controlar la decodificación mediante un driver embebido. Está orientado a desarrolladores que necesitan un modelo pequeño, multilingüe y con soporte para instrucciones y function calling en entornos sin GPU dedicada.
+La relevancia de esta ficha es doble. Por un lado, documenta una alternativa de despliegue para un modelo pequeño y multilingüe de Liquid AI. Por otro, ilustra un patrón emergente de empaquetado: un único fichero GGUF que transporta sus propias topologías de grafo por capa, el tokenizador y un script controlador, de modo que el runtime no necesita código específico para cada arquitectura.
+
+El modelo cubre ocho idiomas (inglés, árabe, chino, francés, alemán, japonés, coreano y español) y está pensado para generación de texto y conversación. Su licencia es la LFM Open License v1.0, heredada del modelo base, con restricciones que conviene revisar antes de un uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida convolución + atención (LFM2) |
-| Parametros totales | 354.558.755 (0,35 mil millones) |
+| Arquitectura | Transformer híbrido conv/attention (LFM2 de Liquid AI) |
+| Parametros totales | 354.484.002 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato GGUF, cuantizaciones no especificadas) |
+| Tipos de cuantizacion | no disponible (el repo publica un GGUF; no se detallan niveles) |
 | Idiomas soportados | en, ar, zh, fr, de, ja, ko, es |
-| Licencia | LFM Open License v1.0 (heredada de LiquidAI/LFM2-350M) |
-| Formato de pesos | GGUF (modular, con topologías por capas) |
+| Licencia | other (LFM Open License v1.0) |
+| Formato de pesos | GGUF autodescriptivo (loom.cpp); safetensors en el modelo base |
+| Libreria de inferencia | loom-py-rt (PyPI) |
+| Tamano del repo | 7.1 GB |
+| Modelo base | LiquidAI/LFM2-350M |
+| Descargas | 129 |
+| Fecha de creacion | 2026-08-11 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LFM2-350M de Liquid AI emplea una arquitectura híbrida que combina capas convolucionales con mecanismos de atención, diseñada para optimizar la velocidad de prefill y decodificación en CPU y dispositivos de borde. Según el anuncio oficial de Liquid AI, esta arquitectura ofrece un rendimiento de decodificación y prefill un 200% superior al de Qwen3 y Gemma 3 en CPU, manteniendo una huella de memoria reducida. Los detalles exactos del entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no se especifican en la información disponible.
+La arquitectura subyacente es la de LFM2-350M de Liquid AI: un modelo de lenguaje híbrido que intercala capas convolucionales con capas de atención. La model card de esta reexportación no aporta detalles sobre el número de capas, la dimensión oculta, la composición del dataset de entrenamiento ni el proceso de alineación (RLHF/DPO); esos datos corresponden a la documentación del modelo base y no están incluidos en la información disponible.
 
-La exportación a loom.cpp no modifica los pesos, pero reorganiza el modelo en topologías por capas dentro de un único archivo GGUF autodescriptivo. Este formato incluye el tokenizador y un script driver que define los argumentos de inferencia, permitiendo un control fino sobre la decodificación. El motor loom.cpp está diseñado para ejecutar modelos en CPU con alta eficiencia, y la librería `loom-py-rt` proporciona bindings de Python para su uso.
+La innovación de este repositorio es de empaquetado, no de modelado. El fichero `lfm2-350m-modular.gguf` es autodescriptivo: contiene las topologías de grafo de cada capa, el tokenizador y un script controlador con un comentario de cabecera que documenta todos los argumentos aceptados. El export lo genera `loom-exporter` y lo consume `loom.cpp`. La API de alto nivel expone un método por par de modalidades (`model.text2text.chat`, `chat_stream`) con la ventana, el muestreo y el ensamblado ya aplicados; `model.infer(...)` pasa los argumentos directamente al controlador embebido para ajustes que la API de alto nivel no cubre.
 
 ## Capacidades
 
-- Generación de texto y chat multilingüe: soporta 8 idiomas (inglés, árabe, chino, francés, alemán, japonés, coreano y español).
-- Instrucción y function calling: según el anuncio de Liquid AI, LFM2 supera a modelos de su clase en seguimiento de instrucciones y llamada a funciones, aunque no se detallan los benchmarks específicos en la información disponible.
-- Ejecución en CPU y dispositivos de borde: gracias a la arquitectura híbrida y al formato GGUF modular, el modelo puede ejecutarse en hardware sin GPU.
-- Control de decodificación mediante driver: el archivo GGUF embebe un script que permite ajustar parámetros de muestreo, ventana de contexto y reglas de decodificación.
-- Integración con loom-py: API de alto nivel (`model.text2text.chat`) y acceso directo al driver para personalización avanzada.
+- Generación de texto y conversación multi-turno en ocho idiomas.
+- Decodificación en streaming mediante `chat_stream`, que devuelve fragmentos a medida que se generan.
+- Control explícito de la regla de decodificación (por ejemplo, temperatura 0.0 para salida determinista) en lugar de heredarla de valores por defecto.
+- Acceso a la capa de controlador mediante `model.infer(...)` para parámetros no expuestos en la API de alto nivel.
+- Inspección del controlador embebido con `model.driver_source`, que documenta los argumentos disponibles.
+- Tool calling, function calling, modo thinking, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistentes conversacionales en dispositivos móviles o embebidos: el modelo puede gestionar diálogos multi-turno con baja latencia en CPU, adecuado para aplicaciones de asistente personal sin conexión a la nube.
-- Traducción automática multilingüe: con soporte para 8 idiomas, puede usarse para traducir texto entre esos pares, aunque la calidad dependerá del entrenamiento del modelo base.
-- Clasificación y extracción de información en tiempo real: su tamaño reducido permite desplegarlo en pipelines de procesamiento de texto en servidores sin GPU, por ejemplo para etiquetado de documentos o análisis de sentimiento.
-- Generación de código en entornos de desarrollo integrado (IDE) ligeros: aunque no se especifican capacidades de código, el modelo base LFM2 está orientado a tareas de instrucción y function calling, lo que podría aprovecharse para autocompletado básico.
-- Prototipado rápido de agentes conversacionales: gracias a la API de loom-py, los desarrolladores pueden integrar el modelo en aplicaciones Python con pocas líneas de código, ideal para pruebas de concepto.
-- Educación y demostraciones de IA generativa: su tamaño y facilidad de despliegue lo hacen adecuado para entornos académicos o talleres donde se requiera un modelo funcional sin infraestructura costosa.
+- Prototipado rápido de asistentes conversacionales: el modelo cabe en un único GGUF y se carga con `loom.Model.from_pretrained`, lo que permite tener un chatbot funcional en pocas líneas para validar prompts y flujos antes de escalar a un modelo mayor.
+- Aplicaciones de escritorio o edge con presupuesto de memoria ajustado: con 354 millones de parámetros, el modelo es viable en equipos sin GPU dedicada, siempre que el runtime loom.cpp esté disponible para la plataforma objetivo.
+- Generación de texto multilingüe ligera: cubre inglés, árabe, chino, francés, alemán, japonés, coreano y español, útil para respuestas cortas o clasificación de texto en productos con base de usuarios internacional.
+- Interfaz de chat con streaming en aplicaciones web: `chat_stream` permite pintar la respuesta token a token, lo que reduce la latencia percibida en un modelo pequeño donde la generación completa es rápida pero no instantánea.
+- Evaluación de runtimes alternativos: sirve como banco de pruebas para comparar loom.cpp frente a llama.cpp u otros motores sobre los mismos pesos, ya que el modelo base también está disponible en formatos convencionales.
+- Experimentación educativa con arquitecturas híbridas: al ser un modelo pequeño y de pesos abiertos, permite estudiar el comportamiento de capas convolucionales y de atención combinadas sin requerir hardware de gama alta.
+- Sustitución determinista en pipelines de extracción: con temperatura 0.0 y `model.infer(...)` para fijar parámetros, encaja en tareas de normalización o reescritura donde se prioriza la reproducibilidad sobre la creatividad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks específicos para esta exportación modular en la información disponible. El anuncio de Liquid AI menciona que LFM2 supera a Qwen3 y Gemma 3 en velocidad de decodificación y prefill en CPU, y que destaca en instrucción y function calling, pero no se proporcionan cifras concretas. Se recomienda consultar la documentación oficial de Liquid AI para obtener datos de rendimiento del modelo base.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al ser un modelo de 350M de parámetros, puede ejecutarse en CPU sin necesidad de GPU. El uso de VRAM dependerá de la cuantización elegida; con cuantizaciones de 4 bits, la memoria necesaria rondaría los 200-300 MB, aunque no se especifican los formatos de cuantización disponibles.
-- GPU recomendadas: no se requiere GPU para inferencia básica; puede ejecutarse en CPU. Si se desea aceleración, cualquier GPU con al menos 4 GB de VRAM sería suficiente, pero no es necesario.
-- Compatibilidad con consumer GPU: sí, cualquier GPU moderna de consumo puede ejecutarlo, aunque el modelo está optimizado para CPU.
-- Opciones de despliegue: motor loom.cpp, librería loom-py (Python), y posiblemente integración con otros frameworks que soporten GGUF, aunque no se mencionan explícitamente.
-- Latencia y throughput: no disponible en la información proporcionada. Se espera una latencia baja en CPU gracias a la arquitectura híbrida, pero no hay cifras concretas.
+- VRAM estimada: no disponible de forma oficial. Con 354 millones de parámetros, una cuantización de 8 bits rondaría los 0,4 GB de pesos y una de 4 bits unos 0,2 GB, a lo que hay que sumar la memoria del runtime y del contexto; son estimaciones aritméticas, no cifras publicadas.
+- GPU recomendadas: no disponible. Por tamaño, cualquier GPU consumer con 4 GB o más debería ser suficiente en cuantizaciones bajas.
+- Cabe en GPU consumer: previsiblemente sí, en modelos como GTX 1650, RTX 3050 o superiores, aunque no hay confirmación oficial.
+- Despliegue: el soporte documentado es `loom-py-rt` sobre loom.cpp. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI para este repositorio concreto.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| LFM2-350M (modular loom) | 354M | no disponible | Híbrida conv+attention | LFM Open License v1.0 | GGUF |
-| Qwen3-0.6B | 0.6B | 32K (aprox.) | Transformer | Apache 2.0 | Safetensors, GGUF |
-| Gemma 3-0.4B | 0.4B | 32K (aprox.) | Transformer | Gemma License | Safetensors, GGUF |
+| lfm2-350m-modular-loom | 354 M | no disponible | LFM Open License v1.0 | GGUF (loom.cpp) | Reexportación del base; runtime propio |
+| LiquidAI/LFM2-350M | 354 M | no disponible | LFM Open License v1.0 | safetensors | Modelo original; ecosistema estándar |
+| Otros modelos de ~350 M | no disponible | no disponible | no disponible | no disponible | No hay datos verificables en la información proporcionada |
 
-La comparativa se basa en modelos de tamaño similar. LFM2-350M destaca por su arquitectura híbrida y su enfoque en eficiencia en CPU, mientras que Qwen3 y Gemma 3 son transformers convencionales con mayor contexto. No se dispone de datos de rendimiento comparativos fiables para esta exportación concreta.
+La comparación relevante es contra el propio modelo base: los pesos son idénticos, así que la diferencia se reduce al formato, al runtime y a las herramientas de despliegue, no a la calidad de las respuestas.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: la LFM Open License v1.0 puede imponer condiciones específicas para uso comercial; es necesario revisar el texto completo de la licencia antes de desplegar el modelo en producción.
-- Contexto no especificado: se desconoce la longitud máxima de contexto soportada, lo que limita la planificación de aplicaciones que requieran ventanas largas.
-- Sin benchmarks publicados: no hay datos de rendimiento verificables para esta exportación, por lo que las afirmaciones sobre calidad deben tomarse con cautela.
-- Riesgo de alucinación: como todo modelo de lenguaje, puede generar información falsa o inventada, especialmente en tareas de razonamiento complejo.
-- Sesgos potenciales: el entrenamiento del modelo base puede introducir sesgos culturales o lingüísticos, especialmente en idiomas con menos representación.
-- Dependencia de la comunidad loom: el formato GGUF modular y el driver embebido son específicos de loom.cpp; la compatibilidad con otras herramientas (Ollama, llama.cpp) no está garantizada.
+- Con 354 millones de parámetros, la capacidad de razonamiento, el conocimiento factual y la fiabilidad en tareas complejas son limitadas en comparación con modelos de mayor tamaño; es esperable una tasa alta de alucinación en preguntas de nicho.
+- No se han publicado datos de contexto máximo, por lo que no se puede garantizar el comportamiento en conversaciones largas ni en documentos extensos.
+- El rendimiento por idioma no está documentado; los ocho idiomas listados no implican una calidad homogénea, y el español puede estar menos representado que el inglés en el entrenamiento original.
+- La licencia LFM Open License v1.0 impone condiciones adicionales al uso comercial. Hay que leer el texto completo antes de desplegar el modelo en producción.
+- El repositorio depende de loom.cpp y loom-py-rt, un ecosistema joven con 129 descargas y sin likes; la madurez, el soporte y la compatibilidad a largo plazo del runtime no están garantizados.
+- El tamaño del repo (7.1 GB) es muy superior al de los pesos, lo que sugiere artefactos adicionales o versiones múltiples; conviene revisar los ficheros antes de descargar.
+- Los resultados de la búsqueda web sobre "Loom" corresponden a productos no relacionados (grabador de pantalla, marca de ropa) y no aportan información sobre este modelo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/loom-ai-org/lfm2-350m-modular-loom
-- Modelo base original: https://huggingface.co/LiquidAI/LFM2-350M
+- Modelo en Hugging Face: https://huggingface.co/loom-ai-org/lfm2-350m-modular-loom
+- Modelo base: https://huggingface.co/LiquidAI/LFM2-350M
 - Licencia del modelo base: https://huggingface.co/LiquidAI/LFM2-350M/blob/main/LICENSE
-- Blog de Liquid AI sobre LFM2: https://www.liquid.ai/blog/liquid-foundation-models-v2-our-second-series-of-generative-ai-models
-- Repositorio loom-py: https://github.com/loom-ai-org/loom-py
-- Repositorio loom.cpp: https://github.com/loom-ai-org/loom.cpp
-- Colección de modelos loom-ai-org: https://huggingface.co/collections/loom-ai-org/lms
+- Runtime loom.cpp: https://github.com/loom-ai-org/loom.cpp
+- Exportador loom-exporter: https://github.com/loom-ai-org/loom-exporter
+- API loom-py: https://github.com/loom-ai-org/loom-py

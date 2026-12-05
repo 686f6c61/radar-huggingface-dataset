@@ -40,7 +40,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 116,
+  "downloads_30d": 123,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -107,31 +107,5 @@
       "value": 12.56
     }
   ],
-  "sources": [
-    {
-      "title": "parakeet-tdt-0.6b-v2 Model by NVIDIA | NVIDIA NIM",
-      "url": "https://build.nvidia.com/nvidia/parakeet-tdt-0_6b-v2",
-      "snippet": "NVIDIA hosts a variety of AI models for developers and businesses to explore and evaluate."
-    },
-    {
-      "title": "nvidia/parakeet-tdt-0.6b-v3 · Hugging Face",
-      "url": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3",
-      "snippet": "🦜 parakeet-tdt-.6b-v3: Multilingual Speech-to-Text Model | | Description: parakeet-tdt-.6b-v3 is a 600-million-parameter multilingual automatic speech recognition (ASR) model designed for high-throughput speech-to-text transcription. It extends the parakeet-tdt-.6b-v2 model by expanding language support from English to 25 European languages. The model automatically detects the language ..."
-    },
-    {
-      "title": "parakeet-tdt-0.6b Model by NVIDIA | NVIDIA NIM",
-      "url": "https://build.nvidia.com/nvidia/parakeet-tdt-0_6b/deploy",
-      "snippet": "Refer to Supported Models for full list of models. The Parakeet TDT v3 multilingual model is served from the parakeet-.6b-tdt NIM by selecting the multi profile."
-    },
-    {
-      "title": "GitHub - jasonhoblin/nvidia-parakeet-tdt-0.6b-v2",
-      "url": "https://github.com/jasonhoblin/nvidia-parakeet-tdt-0.6b-v2",
-      "snippet": "This model serves developers, researchers, academics, and industries building applications that require speech-to-text capabilities, including but not limited to: conversational AI, voice assistants, transcription services, subtitle generation, and voice analytics platforms."
-    },
-    {
-      "title": "Parakeet 0.6b TDT collection | NVIDIA NGC",
-      "url": "https://catalog.ngc.nvidia.com/orgs/nvidia/collections/parakeet-tdt-0.6b",
-      "snippet": "Note: These models do not require separate language models, punctuation models, or ITN; they provide native punctuation, capitalization, and proper formatting directly from the acoustic model. Model variants and supported languages Parakeet TDT 0.6B v2 — English only Optimized for English transcription."
-    }
-  ]
+  "sources": []
 }

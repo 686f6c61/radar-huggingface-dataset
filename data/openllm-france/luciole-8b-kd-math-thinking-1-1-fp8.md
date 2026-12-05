@@ -2,51 +2,52 @@
 
 ## Resumen
 
-Luciole-8B-KD-Math-Thinking-1.1-FP8 es una versión cuantizada a FP8 del modelo Luciole-8B-KD-Math-Thinking-1.1, desarrollado por OpenLLM-France, un consorcio francés dedicado a la creación de modelos de lenguaje abiertos con especial énfasis en el idioma francés. El modelo base es un transformer de 8.360.209.920 parámetros (aproximadamente 8,36 mil millones) afinado específicamente para razonamiento matemático y modo "thinking", es decir, generación de cadenas de razonamiento explícitas antes de la respuesta final.
+Luciole-8B-KD-Math-Thinking-1.1-FP8 es una versión cuantizada a FP8 del modelo Luciole-8B-KD-Math-Thinking-1.1, desarrollado por LINAGORA dentro del consorcio OpenLLM-France (proyecto France2030 financiado por Bpifrance). Se trata de un modelo de lenguaje de 8.360 millones de parámetros orientado a generación de texto conversacional, con especial énfasis en razonamiento matemático y modo de pensamiento (thinking), y con soporte nativo para francés e inglés.
 
-La relevancia de esta versión FP8 radica en su formato de cuantización: utiliza compressed-tensors, el formato nativo de vLLM, lo que permite servir el modelo con aceleración FP8 en GPUs con soporte nativo para este tipo de precisión (arquitecturas NVIDIA Hopper, Ada Lovelace y Blackwell). Esto reduce los requisitos de memoria y aumenta el throughput en producción sin necesidad de conversiones adicionales.
+La relevancia de esta variante reside en su formato de cuantización FP8 en compressed-tensors, pensado para servirse con vLLM sobre GPUs con soporte nativo de FP8 (arquitecturas NVIDIA Hopper, Ada Lovelace o Blackwell). Esto permite reducir el peso del repositorio a 9,3 GB y acelerar la inferencia sin necesidad de conversiones adicionales por parte del usuario.
 
-El modelo está orientado a generación de texto conversacional en francés e inglés, con licencia Apache 2.0, lo que facilita su uso comercial. Su especialización en matemáticas y razonamiento paso a paso lo posiciona como una opción interesante para aplicaciones educativas, asistentes técnicos y pipelines de resolución de problemas en entornos francófonos.
+El modelo se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial, y hereda las capacidades del modelo base, incluyendo el modo de razonamiento con etiquetas think, útil para tareas de matemáticas y razonamiento multi-paso. Es una opción interesante para despliegues en producción que priorizan el idioma francés y necesitan un equilibrio entre tamaño, coste de inferencia y calidad en tareas de razonamiento.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (tipo Nemotron, según tags del repositorio) |
-| Parámetros totales | 8.360.209.920 (~8,36 B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | FP8 (compressed-tensors); el modelo base admite otras cuantizaciones no especificadas |
-| Idiomas soportados | Francés (fr), inglés (en) |
+| Arquitectura | Transformer (derivada de Nemotron, según tags del repositorio); detalles finos no disponibles |
+| Parametros totales | 8.360.209.920 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP8 (formato compressed-tensors, generado con LLM Compressor) |
+| Idiomas soportados | francés (fr), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con cuantización compressed-tensors (FP8) |
+| Formato de pesos | safetensors (compressed-tensors FP8) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer denso de aproximadamente 8,36 mil millones de parámetros, etiquetado en el repositorio con el tag "nemotron", lo que sugiere una base arquitectónica inspirada en la familia Nemotron de NVIDIA. El modelo base Luciole-8B-KD-Math-Thinking-1.1 incorpora un modo de razonamiento ("thinking") orientado a problemas matemáticos, probablemente mediante destilación de conocimiento (KD, knowledge distillation) desde un modelo mayor, tal como indica el sufijo "KD" en su nombre. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+La información disponible indica que el modelo base es Luciole-8B-KD-Math-Thinking-1.1, un transformer de 8.360 millones de parámetros con soporte de modo thinking y orientación a matemáticas. Los tags del repositorio incluyen "nemotron", lo que sugiere que la arquitectura deriva de la familia Nemotron de NVIDIA, aunque no se detalla la configuración interna (número de capas, dimensiones ocultas, cabezas de atención).
 
-La versión FP8 se ha generado con LLM Compressor, la herramienta del ecosistema vLLM, y se distribuye en formato compressed-tensors. Esta cuantización reduce el peso de los pesos de ~16 GB (BF16) a aproximadamente 9,3 GB, manteniendo la compatibilidad directa con vLLM para inferencia acelerada en hardware con soporte FP8 nativo. No se han documentado innovaciones adicionales como decodificación especulativa o atención lineal en la información disponible.
+El sufijo "KD" en el nombre sugiere destilación de conocimiento (knowledge distillation) desde un modelo mayor, y "Math-Thinking" indica un ajuste específico para razonamiento matemático con modo de pensamiento explícito. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF o DPO.
+
+La variante FP8 se ha generado con LLM Compressor y se empaqueta en el formato compressed-tensors, lo que permite su carga directa en vLLM. Esta cuantización reduce el peso del repositorio a 9,3 GB y habilita aceleración por hardware en GPUs con soporte FP8 nativo.
 
 ## Capacidades
 
-- Generación de texto conversacional en francés e inglés.
-- Razonamiento matemático con modo "thinking": el modelo genera cadenas de razonamiento explícitas antes de emitir la respuesta final.
-- Resolución de problemas paso a paso, adecuado para tareas que requieren descomposición lógica.
-- Destilación de conocimiento (KD) desde un modelo mayor, orientada a mejorar el rendimiento en matemáticas.
+- Generación de texto conversacional multi-turno en francés e inglés.
+- Razonamiento matemático con modo de pensamiento explícito (etiquetas think), orientado a problemas de varios pasos.
+- Razonamiento multi-paso y descomposición de problemas complejos.
+- Capacidades de generación de código y texto técnico (heredadas del modelo base, aunque no se detallan explícitamente en la model card).
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: parcialmente implícito por el modo thinking, pero no documentado explícitamente.
-- Capacidades multilingües limitadas a francés e inglés.
+- Capacidades de agente autónomo: no disponible en la información proporcionada.
 - Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Tutoría matemática automatizada: el modelo puede generar explicaciones paso a paso de problemas matemáticos, lo que lo hace adecuado para plataformas educativas en francés que requieran mostrar el razonamiento intermedio al estudiante.
-- Asistente técnico en francés: gracias a su entrenamiento específico en este idioma y su modo thinking, puede emplearse en atención al usuario para resolver consultas técnicas que impliquen cálculos o lógica.
-- Generación de contenido educativo: creación de ejercicios resueltos, guías de estudio y material didáctico con razonamiento explícito, aprovechando la licencia Apache 2.0 para uso comercial.
-- Integración en pipelines de vLLM: al estar en formato compressed-tensors FP8, se puede desplegar directamente con `vllm serve` para servir una API compatible con OpenAI en producción.
-- Procesamiento de documentación técnica bilingüe: traducción y resumen de documentación entre francés e inglés con razonamiento sobre el contenido.
-- Prototipado rápido de asistentes conversacionales: su tamaño de 8,36 B y su cuantización FP8 permiten desplegarlo en una sola GPU, facilitando iteración en entornos de desarrollo.
-- Análisis de problemas con verificación de pasos: en entornos de investigación, puede utilizarse para generar trazas de razonamiento que luego se validan manualmente o con herramientas externas.
+- Asistencia matemática educativa en francés: el modelo puede resolver problemas paso a paso aprovechando el modo thinking, mostrando el razonamiento intermedio, lo que resulta útil en plataformas de tutoría para estudiantes francófonos.
+- Generación de explicaciones técnicas en francés: para documentación, artículos o respuestas en foros donde se requiere precisión terminológica en francés y razonamiento estructurado.
+- Despliegue en producción con vLLM: al estar en formato FP8 compressed-tensors, se puede servir directamente con `vllm serve` sobre GPUs Hopper, Ada Lovelace o Blackwell, reduciendo el coste de memoria frente al modelo en BF16.
+- Procesamiento de consultas analíticas multi-paso: tareas de razonamiento encadenado como cálculo de métricas, verificación de hipótesis o resolución de problemas de lógica, donde el modo thinking mejora la trazabilidad del resultado.
+- Chatbot especializado bilingüe francés-inglés: atención a usuarios en ambos idiomas con contexto conversacional, adecuado para servicios de soporte en organizaciones francófonas con presencia internacional.
+- Generación de código con explicación razonada: el modelo puede producir fragmentos de código acompañados de justificación paso a paso, útil en entornos de revisión de código o formación de desarrolladores.
+- Evaluación comparativa de modelos en investigación: como variante cuantizada de un modelo abierto con licencia permisiva, sirve para estudiar el impacto de FP8 en la calidad del razonamiento matemático.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +55,39 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 9,3 GB solo para los pesos en FP8; con overhead de KV cache y activaciones, se recomienda un mínimo de 16 GB de VRAM para contextos moderados.
-- GPU recomendadas: NVIDIA H100, H200, B200 (Blackwell) y GPUs Ada Lovelace como L40S o RTX 4090, que cuentan con soporte nativo FP8.
-- Compatibilidad con consumer GPU: sí, en GPUs Ada Lovelace como la RTX 4090 (24 GB), siempre que se use vLLM con soporte FP8. En GPUs Ampere (RTX 3090, A100) el FP8 no tiene aceleración nativa y podría requerir fallback a BF16.
-- Opciones de despliegue: vLLM es el método recomendado (`vllm serve OpenLLM-France/Luciole-8B-KD-Math-Thinking-1.1-FP8`). No se documenta soporte para llama.cpp, Ollama o TGI en la información disponible.
+- VRAM estimada para inferencia: el repositorio pesa 9,3 GB en FP8, por lo que se necesita al menos ~10 GB de VRAM para cargar los pesos, más memoria para KV cache y overhead del runtime (estimación típica: 12-16 GB según longitud de contexto).
+- GPUs recomendadas con soporte FP8 nativo: NVIDIA H100, H200, B200 (Hopper/Blackwell), y GPUs Ada Lovelace como L40S, RTX 4090 y RTX 6000 Ada.
+- En GPUs sin soporte FP8 nativo (Ampere, Turing), vLLM puede ejecutar el modelo pero sin las ventajas de aceleración FP8, con posible degradación del rendimiento.
+- Cabe en GPUs de consumo como RTX 4090 (24 GB) con margen para contexto moderado.
+- Opciones de despliegue: vLLM es el runtime recomendado explícitamente por el autor. Otros runtimes (llama.cpp, Ollama, TGI) no están mencionados en la model card y requerirían conversión adicional del formato compressed-tensors.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Idiomas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Idiomas |
 |---|---|---|---|---|---|
-| Luciole-8B-KD-Math-Thinking-1.1-FP8 | ~8,36 B | No disponible | Apache 2.0 | safetensors FP8 (compressed-tensors) | fr, en |
-| Luciole-8B-KD-Math-Thinking-1.1 (base) | ~8,36 B | No disponible | Apache 2.0 | safetensors (BF16 presumiblemente) | fr, en |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Luciole-8B-KD-Math-Thinking-1.1-FP8 | 8,36 B | no disponible | FP8 | Apache 2.0 | fr, en |
+| Luciole-8B-KD-Math-Thinking-1.1 (base) | 8,36 B | no disponible | BF16 (presumible) | Apache 2.0 | fr, en |
+| Alternativas de 7-8 B con foco matemático (p. ej. Qwen2.5-Math-7B) | ~7 B | no disponible en esta ficha | múltiples | variable | en principalmente |
 
-No se dispone de información sobre modelos comparables de la misma categoría (8B especializados en matemáticas y francés) en la información proporcionada.
+La comparación con modelos de otras familias no puede completarse con datos verificados en la información proporcionada; los datos de contexto y rendimiento de los competidores no están disponibles aquí.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados, pero al ser un modelo entrenado principalmente con datos en francés e inglés, puede presentar sesgos culturales y lingüísticos propios de esos corpus.
-- Riesgo de alucinación: presente como en cualquier modelo de lenguaje; el modo thinking puede generar cadenas de razonamiento plausibles pero incorrectas, especialmente en problemas matemáticos complejos.
-- Limitaciones de contexto: la longitud de contexto no está documentada, lo que impide garantizar el rendimiento en conversaciones multi-turno largas o documentos extensos.
+- Sesgos conocidos: no documentados en la model card; al entrenarse principalmente con datos en francés e inglés, puede presentar sesgos culturales y lingüísticos propios de esos corpus.
+- Riesgo de alucinación: inherente a los modelos de 8 B; el modo thinking no garantiza corrección matemática, solo trazabilidad del razonamiento.
 - Limitaciones de idioma: solo se declaran francés e inglés; el rendimiento en castellano u otros idiomas no está garantizado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución, pero requiere mantener el aviso de licencia y no ofrece garantías.
-- Caveat de producción: la aceleración FP8 requiere hardware con soporte nativo (Hopper, Ada Lovelace, Blackwell); en GPUs Ampere o anteriores el rendimiento puede degradarse o requerir conversión a BF16.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un artefacto reciente y sin validación comunitaria extensa.
+- Longitud de contexto: no especificada, lo que dificulta planificar despliegues con documentos largos.
+- La cuantización FP8 puede introducir degradación de calidad respecto al modelo base en tareas sensibles; no se han publicado evaluaciones comparativas.
+- El formato compressed-tensors limita la portabilidad: no es directamente compatible con llama.cpp u Ollama sin conversión.
+- La aceleración FP8 requiere hardware específico (Hopper, Ada Lovelace, Blackwell); en GPUs anteriores el rendimiento puede no ser óptimo.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del proyecto OpenLLM-France y la atribución a LINAGORA.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OpenLLM-France/Luciole-8B-KD-Math-Thinking-1.1-FP8
+- Modelo en Hugging Face: https://huggingface.co/OpenLLM-France/Luciole-8B-KD-Math-Thinking-1.1-FP8
 - Modelo base: https://huggingface.co/OpenLLM-France/Luciole-8B-KD-Math-Thinking-1.1
-- Repositorio compressed-tensors: https://github.com/neuralmagic/compressed-tensors
+- Proyecto OpenLLM-France: https://openllm-france.fr/
 - LLM Compressor: https://github.com/vllm-project/llm-compressor
+- compressed-tensors: https://github.com/neuralmagic/compressed-tensors
 - vLLM: https://github.com/vllm-project/vllm

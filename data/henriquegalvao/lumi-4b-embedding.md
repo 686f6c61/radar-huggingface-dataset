@@ -2,102 +2,106 @@
 
 ## Resumen
 
-Lumi-Embed (publicado como `henriquegalvao/lumi-4b-embedding`) es un modelo de embeddings de texto en desarrollo derivado de `ceia-research/lumi-4b`, un LLM de 4.000 millones de parámetros con arquitectura híbrida Mamba-2 + atención orientado al portugués brasileño. El autor lo convierte en un encoder de frases mediante fine-tuning con sentence-transformers, empleando pooling del último token (EOS), normalización L2 y similitud de coseno sobre una dimensión de 3136. El repositorio se encuentra en estado embrionario: no hay pesos publicados (tamaño del repo 0,0 GB) ni resultados de evaluación de embeddings.
+Lumi-Embed (publicado como `lumi-4b-embedding`, rama `main` = `lumi-emb-long`) es un modelo de embeddings de texto para portugues de Brasil con foco en contexto largo, desarrollado por henriquegalvao y derivado del LLM hibrido Mamba-2 + atencion Lumi-4B de ceia-research. Convierte documentos de hasta 8k tokens en vectores densos para busqueda semantica y RAG, evitando el troceado agresivo de documentos largos.
 
-La relevancia del proyecto es metodológica: según su model card, constituye una de las primeras evaluaciones de un transformer híbrido Mamba-Transformer como embedder de texto, con un protocolo de entrenamiento contrastivo por etapas (débilmente supervisado seguido de supervisado con negativos duros positivos) y una política de contaminación zero-shot limpia. El backbone tiene 42 capas (21 Mamba-2, 17 MLP y 4 de atención), sin RoPE, y deriva del Nemotron 3 Nano 4B.
+Su relevancia radica en que es uno de los primeros embedders hibridos Mamba-Transformer evaluados en profundidad en portugues, y en que alcanza 76,00 de nDCG@10 en MLDR-pt leyendo documentos completos (frente a 47,88 antes del entrenamiento de contexto largo) y 62,13 en MTEB-BR sobre 22 tareas nativas en PT-BR, el doble que el backbone sin entrenar (30,65).
 
-El modelo se distribuye bajo licencia "other" con nombre "pendente" (pendiente), lo que en la práctica impide el uso comercial hasta que se aclare. Los idiomas declarados son portugués brasileño (principal) e inglés. El contexto de entrenamiento es de 512 tokens en las etapas S1/S2, con un checkpoint separado que extiende hasta 8k.
+El modelo tiene 3.562.515.040 parametros (3,56B) segun los pesos en safetensors, se distribuye via `sentence-transformers` y esta limitado a uso no comercial segun su licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Mamba-2 + atención (42 capas: 21 Mamba-2, 17 MLP, 4 de atención; sin RoPE); derivada de Nemotron 3 Nano 4B |
-| Parametros totales | 4B (heredados de `ceia-research/lumi-4b`) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 512 tokens en entrenamiento (S1/S2); checkpoint de contexto largo hasta 8k |
-| Tipos de cuantizacion | no disponible (la model card solo menciona carga en `bfloat16`) |
-| Idiomas soportados | Portugués brasileño (principal) e inglés |
-| Licencia | other / "pendente" (pendiente de definir) |
-| Formato de pesos | no disponible (repo de 0,0 GB, sin checkpoints publicados) |
-| Dimension de embedding | 3136 |
-| Pooling | Último token (`</s>`) tras normalización final, L2, similitud de coseno |
-| Formato de entrada | Query: `Instruct: {instrucción}\nQuery: {query}</s>`; documento: `{texto}</s>` sin instrucción |
-| Librería | sentence-transformers |
-| Carga nativa | transformers >= 5.23 (`NemotronHModel`), sin `trust_remote_code` |
+| Arquitectura | Hibrida Mamba-2 + atencion (base Nemotron-H, familia `nemotron_h`) |
+| Parametros totales | 3.562.515.040 (3,56B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 8k tokens (entrenado y evaluado hasta 8k) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | pt (PT-BR nativo), en |
+| Licencia | uso-nao-comercial (`license: other`, `license_name: uso-nao-comercial`) |
+| Formato de pesos | safetensors |
+| Pooling | last-token (EOS) |
+| Libreria | sentence-transformers |
+| Dimension de embedding | no disponible |
+| Modelo base | ceia-research/lumi-4b |
+| Tamano del repo | 71,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un transformer híbrido que combina capas Mamba-2 (modelo de espacio de estados) con capas de atención clásicas, sin RoPE, en una proporción de 21 capas Mamba-2 frente a 4 de atención y 17 MLP. Sobre él se aplica un cabezal de embeddings que toma el estado oculto del último token (`</s>`) tras la normalización final y lo normaliza con L2. El autor contempla una variante bidireccional con pooling por media como ablación. La carga se realiza de forma nativa con `NemotronHModel` en transformers >= 5.23, y opcionalmente con kernels Mamba-2 optimizados (`pip install kernels`, CUDA, torch 2.12).
+El modelo parte de Lumi-4B, un LLM hibrido que combina capas Mamba-2 (state space model) con capas de atencion, siguiendo el esquema Nemotron-H. Sobre ese backbone se aplica un ajuste con LoRA contrastivo por etapas: una etapa debilmente supervisada, una etapa supervisada con negativos duros *positive-aware*, y una etapa de contexto largo 2k → 4k → 8k con *replay* de textos cortos. El pooling es de ultimo token (EOS). Ademas se aplica interpolacion de pesos con una etapa anti-interferencia, que entrena al modelo a localizar un pasaje insertado entre otros.
 
-El entrenamiento es contrastivo por etapas: una fase débilmente supervisada seguida de una fase supervisada con negativos duros "conscientes de positivos" (positive-aware hard negatives). Los datos incluyen pares sintéticos nativos en PT-BR generados por tres generadores abiertos, además de pares naturales, con datasets declarados como `wikimedia/wikipedia`, `unicamp-dl/mmarco`, `HuggingFaceFW/fineweb-2`, `HuggingFaceFW/fineweb-edu`, `sentence-transformers/gooaq`, `all-nli`, `parallel-sentences-talks` y `parallel-sentences-tatoeba`. Se aplica fusión de checkpoints (merging) y selección sobre un conjunto de desarrollo reservado. La evaluación prevista cubre MTEB-BR (22 tareas nativas), MTEB-PT, LongEmbed y MTEB (inglés, v2).
-
-Un hallazgo técnico relevante documentado por el autor es la medición de la ventana efectiva del backbone mediante *needle-in-a-haystack* en PT-BR (2.610 prompts por modelo, de 2k a 255k tokens). El Lumi-4B recupera con una aguja hasta 32k, pero colapsa a 16k en multi-clave y multi-valor, mientras que el Nemotron-3-Nano-4B base mantiene 255k y 128k respectivamente. El autor atribuye la pérdida al preentrenamiento continuo en ventanas de 8k, lo que justifica entrenar el embedder a 512 tokens y extender el contexto en un estadio separado (C3-long).
+Los datos combinan pares naturales y datos sinteticos nativos en PT-BR generados por tres generadores abiertos, a partir de fuentes como `wikimedia/wikipedia`, `unicamp-dl/mmarco`, `HuggingFaceFW/fineweb-2`, `HuggingFaceFW/fineweb-edu`, `sentence-transformers/gooaq`, `all-nli`, `parallel-sentences-talks` y `parallel-sentences-tatoeba`. Los checkpoints y merges se seleccionan sobre un conjunto de desarrollo reservado, nunca sobre test. La evaluacion sigue una politica zero-shot de contaminacion; una auditoria post-hoc detecto solapamientos en como maximo el 0,1 % de los ejemplos de entrenamiento. En las ablaciones, la receta en dos etapas y el filtrado de negativos duros aportan mas de un punto cada uno, mientras que hacer el modelo hibrido bidireccional no ayuda.
 
 ## Capacidades
 
-- Generación de embeddings de texto para recuperación (retrieval) y búsqueda semántica, con dimensión 3136 y similitud de coseno.
-- Soporte de instrucciones por consulta mediante el prefijo `Instruct: {instrucción}\nQuery: {query}</s>`, con documentos sin instrucción.
-- Capacidad multilingüe limitada a portugués brasileño (principal) e inglés.
-- Evaluación prevista en tareas MTEB-BR, MTEB-PT, LongEmbed y MTEB inglés v2.
-- Extensión de contexto hasta 8k tokens mediante checkpoint específico (C3-long).
-- Carga nativa en transformers >= 5.23 sin `trust_remote_code`, y compatibilidad con sentence-transformers.
-- Soporte opcional de kernels Mamba-2 optimizados para inferencia en CUDA.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo thinking: es un modelo de embeddings, no un LLM generativo de propósito general.
+- Generacion de embeddings de texto para busqueda semantica y recuperacion (feature-extraction).
+- Lectura de documentos completos de hasta 8k tokens en una sola pasada (unas diez paginas).
+- Retrieval multilingue limitado a portugues y ingles.
+- Buen rendimiento en textos cortos ademas de largos (diferencia de -0,27 en MTEB-BR respecto a la version corta `lumi-emb`).
+- Clasificacion de textos: mayor media de clasificacion entre los modelos comparados (67,73 en las 4 tareas de clasificacion de MTEB-BR).
+- No es un modelo generativo: no soporta tool calling, function calling ni razonamiento multi-paso; su funcion es producir representaciones vectoriales.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Búsqueda semántica en portugués brasileño: indexar un corpus documental con embeddings de documentos y consultar con el prefijo de instrucción, aprovechando el entrenamiento específico en PT-BR y MTEB-BR.
-- Recuperación aumentada (RAG) sobre documentación técnica en portugués: generar embeddings de fragmentos de hasta 512 tokens y recuperar los pasajes más similares para alimentar un LLM generador.
-- Búsqueda de preguntas frecuentes y atención al cliente: comparar la consulta del usuario con un banco de respuestas preindexado mediante similitud de coseno, con instrucción de recuperación de pasajes que respondan a la pregunta.
-- Deduplicación y agrupamiento de documentos: calcular embeddings de artículos o tickets y agrupar por similitud para detectar duplicados o temas recurrentes en corpus en portugués.
-- Filtrado y reranking en pipelines de datos: usar el modelo como primera etapa de recuperación sobre candidatos y reordenar por similitud antes de un reranker más costoso.
-- Evaluación comparativa de arquitecturas híbridas: emplear los checkpoints intermedios (ramas con nombre, p. ej. `revision="C2"`) para estudiar el comportamiento de un backbone Mamba-Transformer como embedder en experimentos de investigación.
-- Recuperación en contextos largos: usar el checkpoint C3-long (hasta 8k tokens) para documentos que exceden la ventana estándar de 512 tokens, con la cautela de la ventana efectiva medida del backbone.
+- RAG sobre documentacion larga en portugues: indexar manuales, contratos o normativa de hasta 8k tokens sin trocear, reduciendo la perdida de contexto que introduce el chunking y mejorando la precision de los pasajes recuperados.
+- Busqueda semantica en bases de conocimiento juridicas o fiscales en PT-BR: el modelo acerca consultas coloquiales ("como declarar gastos com medico") a pasajes tecnicos ("despesas medicas podem ser deduzidas"), lo que permite recuperacion por significado y no por coincidencia lexica.
+- Atencion al cliente automatizada: usar el embedder como primera etapa de recuperacion sobre FAQs y articulos de ayuda en portugues, enviando solo los fragmentos relevantes al LLM que redacta la respuesta.
+- Deduplicacion y agrupacion de documentos: generar embeddings de articulos o tickets completos y aplicar clustering para detectar duplicados o temas recurrentes en corpus en portugues.
+- Clasificacion y enrutado de textos: aprovechar su buena media en tareas de clasificacion de MTEB-BR para etiquetar tickets, correos o noticias antes de pasarlos a un pipeline posterior.
+- Evaluacion comparativa de sistemas de recuperacion: al estar evaluado con MTEB-BR y MLDR-pt y publicar sus recetas, sirve como referencia reproducible para comparar pipelines de retrieval en portugues.
+- Busqueda bilingue portugues-ingles: recuperar pasajes en ingles para consultas en portugues en documentacion tecnica, dentro de los limites de sus dos idiomas soportados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que aún no hay resultados de embedding y que las tablas de evaluación contienen celdas "—" para lo no ejecutado. El único dato medido y publicado es la ventana efectiva del backbone en *needle-in-a-haystack*:
-
-| Modelo | L\* (1 aguja) | L\* (multi-clave) | L\* (multi-valor) |
+| Benchmark | Metrica | lumi-emb-long | Referencia |
 |---|---|---|---|
-| Lumi-4B | 32k | 16k | 16k |
-| Nemotron-3-Nano-4B (base) | 255k | 255k | 128k |
+| MLDR-pt (documento completo hasta 8k) | nDCG@10 | 76,00 | 47,88 sin etapa larga; 64,39 leyendo solo los primeros 512 tokens |
+| MTEB-BR (22 tareas nativas PT-BR) | media | 62,13 | 30,65 del Lumi-4B sin entrenar |
+| MTEB-BR, clasificacion (4 tareas) | media | 67,73 | mayor entre 5 modelos; siguiente: Qwen3-Embedding-8B con 67,13 |
+| MTEB-BR vs Qwen3-Embedding-0.6B | diferencia | +0,46 (p = 0,689) | empate estadistico |
+| MTEB-BR vs multilingual-e5-large-instruct | diferencia | -1,52 (p = 0,218) | empate estadistico |
+| MTEB-BR vs lumi-emb (version corta) | diferencia | -0,27 (p = 0,305) | sin perdida significativa en textos cortos |
+
+Segun la model card, el modelo supera a Qwen3-Embedding-4B (de tamano similar) en 9 de las 22 tareas de MTEB-BR, pero queda por detras de Qwen3-Embedding-4B en la media global, en clustering y en STS, y por detras tambien mas alla de 8k tokens.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 4B parámetros en `bfloat16` se requieren aproximadamente 8 GB solo para pesos, más memoria para activaciones y el estado de las capas Mamba-2.
-- GPU recomendadas: no especificadas por el autor; por tamaño, una GPU con 16-24 GB (RTX 4090, A10, L4) resulta suficiente para bfloat16 en batches moderados, y A100/H100 para mayor throughput.
-- Cabe en GPU de consumo: previsiblemente sí en RTX 4090 (24 GB) y en tarjetas de 16 GB con batches pequeños; no confirmado por el autor.
-- Opciones de despliegue: sentence-transformers y transformers >= 5.23 de forma nativa; kernels Mamba-2 opcionales vía `pip install kernels` (CUDA, torch 2.12). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM para inferencia en precision completa (fp16/bf16): aproximadamente 7-8 GB solo para pesos, mas overhead de activaciones y del tokenizador; el repo ocupa 71,3 GB porque incluye multiples checkpoints y merges.
+- Cuantizacion: no se documentan tipos de cuantizacion soportados; al ser un embedder hibrido Mamba-2, la compatibilidad con GGUF/llama.cpp no esta confirmada.
+- GPU recomendadas: A100 o H100 para lotes grandes y maxima longitud de 8k; RTX 4090 (24 GB) suficiente para inferencia en bf16 con lotes moderados.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 12-16 GB para bf16 con contexto largo; en 8 GB requeriria cuantizacion o reducir la longitud de secuencia.
+- Despliegue: `sentence-transformers` (libreria declarada), y por tanto integrable en pipelines de embeddings; vLLM, TGI, llama.cpp u Ollama no estan confirmados en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Estado |
+| Modelo | Parametros | Contexto | MTEB-BR | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| lumi-4b-embedding | 4B | 512 (hasta 8k en C3-long) | pt, en | other / pendente | Sin pesos publicados ni benchmarks |
-| `ceia-research/lumi-4b` (base) | 4B | ventana efectiva 16k-32k según prueba NIAH | pt (principal) | no disponible en la información | Publicado como LLM base |
-| Nemotron-3-Nano-4B | 4B | 255k (1 aguja), 128k (multi-valor) | no disponible | no disponible | Modelo base de referencia |
+| lumi-emb-long | 3,56B | 8k | 62,13 | no comercial | Hugging Face |
+| Qwen3-Embedding-4B | 4B | no disponible en la informacion | superior en media, clustering y STS | no disponible en la informacion | Hugging Face |
+| Qwen3-Embedding-0.6B | 0,6B | no disponible en la informacion | empate estadistico (Δ +0,46) | no disponible en la informacion | Hugging Face |
+| multilingual-e5-large-instruct | no disponible en la informacion | no disponible en la informacion | empate estadistico (Δ -1,52) | no disponible en la informacion | Hugging Face |
+| Qwen3-Embedding-8B | 8B | no disponible en la informacion | 67,13 en clasificacion | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de benchmarks para comparar el rendimiento de recuperación con otros embedders de la misma categoría.
+En clasificacion, lumi-emb-long lidera con 67,73 frente a los 67,13 de Qwen3-Embedding-8B, un modelo con mas del doble de parametros.
 
 ## Limitaciones y advertencias
 
-- El repositorio está en desarrollo: no contiene pesos publicados (0,0 GB) ni resultados de evaluación de embeddings; no es utilizable en producción en su estado actual.
-- Licencia "other" con nombre "pendente": las condiciones de uso comercial no están definidas, por lo que no debe asumirse permiso de uso comercial.
-- Ventana efectiva limitada del backbone: colapsa a partir de 64k tokens y confunde claves y valores ya en 32k; el entrenamiento del embedder se limita a 512 tokens, con extensión a 8k solo en un checkpoint específico.
-- Riesgo de alucinación no aplica directamente al ser un modelo de embeddings, pero la calidad de recuperación depende de la ventana efectiva y de los datos de entrenamiento, aún no evaluados.
-- Cobertura lingüística restringida a portugués brasileño e inglés; no se documenta soporte de otras lenguas ni de variantes europeas del portugués.
-- No se documentan sesgos conocidos ni resultados de evaluación de sesgo en la información disponible.
-- La evaluación zero-shot con política de contaminación limpia está planificada pero no ejecutada, por lo que no hay evidencia publicada de su calidad en MTEB-BR, MTEB-PT, LongEmbed ni MTEB inglés.
-- Requiere transformers >= 5.23 para carga nativa; versiones anteriores pueden no soportar `NemotronHModel`.
+- Licencia de uso no comercial: cualquier despliegue en produccion con fines comerciales requiere autorizacion expresa segun los terminos enlazados en la model card.
+- Cobertura linguistica limitada a portugues (PT-BR nativo) e ingles; el rendimiento en otras lenguas no esta evaluado.
+- Contexto maximo de 8k tokens; documentos mas largos deben trocearse y el rendimiento decae mas alla de ese limite.
+- No es un modelo generativo: no produce texto ni soporta agentes, tool calling o razonamiento multi-paso.
+- Queda por detras de Qwen3-Embedding-4B en la media global de MTEB-BR, en clustering y en STS.
+- Riesgo de sesgo y alucinacion: al ser un embedder, el riesgo se traslada a la recuperacion (pasajes irrelevantes que un LLM posterior puede tomar como base); los sesgos de los datos de entrenamiento (Wikipedia, mmarco, fineweb) pueden reflejarse en los vectores.
+- El autor declara solapamientos de hasta el 0,1 % entre entrenamiento y evaluacion, aunque las conclusiones se mantienen sin las tareas afectadas.
+- La model card esta redactada en portugues; no se documentan dimensiones de embedding ni tipos de cuantizacion, lo que complica la planificacion de infraestructura.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/henriquegalvao/lumi-4b-embedding
-- Modelo base: https://huggingface.co/ceia-research/lumi-4b
-- Repositorio de código y recetas: https://github.com/henriquegalva0/lumi-to-emb
-- Plan de experimentos (PDF): https://github.com/henriquegalva0/lumi-to-emb/blob/main/docs/embed/plano_experimento.pdf
-- Data card: https://github.com/henriquegalva0/lumi-to-emb/blob/main/docs/embed/DATA_CARD.md
-- Informe de la etapa 1 (ventana de contexto): https://github.com/henriquegalva0/lumi-to-emb/blob/main/docs/stage1/README.md
+- Hugging Face: https://huggingface.co/henriquegalvao/lumi-4b-embedding
+- Modelo base Lumi-4B: https://huggingface.co/ceia-research/lumi-4b
+- Repositorio de codigo y recetas: https://github.com/henriquegalva0/lumi-to-emb
+- Data card y licencia: https://github.com/henriquegalva0/lumi-to-emb/blob/main/docs/embed/DATA_CARD.md
+- Papers referenciados en la model card (arXiv): 2607.04581, 2607.04071, 2504.03624, 2408.08066, 2506.05176, 2511.07025, 2407.15831, 2404.05961, 2604.02045
+- Datasets citados: wikimedia/wikipedia, unicamp-dl/mmarco, HuggingFaceFW/fineweb-2, HuggingFaceFW/fineweb-edu, sentence-transformers/gooaq, sentence-transformers/all-nli, sentence-transformers/parallel-sentences-talks, sentence-transformers/parallel-sentences-tatoeba

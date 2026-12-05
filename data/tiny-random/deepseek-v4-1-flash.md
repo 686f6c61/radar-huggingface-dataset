@@ -2,98 +2,89 @@
 
 ## Resumen
 
-`tiny-random/deepseek-v4.1-flash` es un checkpoint de depuración de 67.984.458 parámetros (unos 68 M) publicado por el usuario `tiny-random` como Réplica estructural a escala reducida de `deepseek-ai/DeepSeek-V4.1-Flash`. No es un modelo entrenado: sus pesos están inicializados de forma aleatoria a partir de la configuración del modelo original, y su propósito declarado es servir de banco de pruebas para el stack de inferencia, no para generar contenido útil.
+`tiny-random/deepseek-v4.1-flash` es un modelo de depuracion (debug) publicado por el usuario `tiny-random` en Hugging Face. No es un modelo funcional: se trata de una reinicializacion aleatoria de pesos construida a partir de la configuracion del modelo `deepseek-ai/DeepSeek-V4.1-Flash`, con el objetivo de servir como banco de pruebas para infraestructura de inferencia. Su proposito es permitir a los desarrolladores validar pipelines de despliegue, kernels y topologias de particionado sin necesidad de descargar el checkpoint completo del modelo original.
 
-El interés no está en sus capacidades, que son nulas por construcción, sino en que conserva la topología del V4.1 Flash original: atención dispersa comprimida con indexador, cuatro corrientes residuales Hyper-Connections, tabla de lookup n-gram Engram, borrador especulativo DSpark/MTP de tres etapas, alineador de visión y empaquetado de cuantización FP4 para expertos con escalas FP8 en bloques de 32x32. Con 1.629 tensores y 96,7 MB en un único `model.safetensors`, permite ejercitar cargadores, kernels y servidores sin reservar los ~510,3 GB que ocupa el checkpoint público completo.
+El checkpoint tiene 67.984.458 parametros reales (segun safetensors) y un tamano de repositorio de 0,1 GB, frente a los aproximadamente 510,3 GB y 96.085 tensores del modelo original. La topologia se preserva a escala reducida: atencion dispersa con indexador, Hyper-Connections, Engram, DSpark/MTP, torre de vision y cuantizacion FP4/FP8. Esto lo convierte en una herramienta util para probar el stack de SGLang con soporte para DeepSeek-V4.1 antes de abordar el despliegue del modelo real.
 
-El modelo base del que deriva, DeepSeek-V4.1-Flash, es un transformer decoder-only multimodal (visión + texto) con mezcla de expertos: 40 capas de texto, tamaño oculto 5.120, 64 cabezas de atención con dimensión de cabeza 512, 384 expertos enrutados más uno compartido con top-6 y vocabulario de 129.280 tokens. Esta ficha describe tanto la Réplica tiny como la estructura de referencia del modelo original, indicando en cada caso qué dato procede de la model card.
+La relevancia de esta publicacion es practica: permite validar configuraciones de tensor parallelism (TP=2), decodificacion especulativa DSpark/MTP y peticiones multimodales texto+imagen en hardware modesto, reproduciendo la interfaz de inferencia (ABI) del modelo de produccion. Los pesos son aleatorios, por lo que no genera texto coherente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con MoE disperso, atención dispersa comprimida con indexador, Hyper-Connections, Engram y DSpark/MTP; torre de visión (multimodal visión + texto) |
-| Parametros totales | 67.984.458 (~68 M) |
-| Parametros activos | no disponible (MoE con 32 expertos enrutados + 1 compartido, top-6; el autor no publica el recuento de parámetros activos) |
-| Longitud de contexto | no disponible (el ejemplo de despliegue en SGLang fija `--context-length 4096`) |
-| Tipos de cuantizacion | FP4 en expertos enrutados; FP8 en la mayoría de las demás lineales; escalas UE8M0; bloques de 32x32; `dtype` de configuración bfloat16 |
+| Arquitectura | Transformer MoE multimodal (texto + vision) con atencion dispersa, indexador, Hyper-Connections y DSpark/MTP |
+| Parametros totales | 67.984.458 |
+| Parametros activos | no disponible (top-6 de 32 expertos enrutados, pero sin cifra oficial de parametros activos) |
+| Longitud de contexto | 1.048.576 posiciones maximas (`max_position_embeddings`), con RoPE YaRN factor 16 sobre 65.536 originales |
+| Tipos de cuantizacion | FP8 en la mayoria de lineales, FP4 en expertos enrutados, escalas UE8M0 con bloques 32x32 |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (`model.safetensors`, 96,7 MB, 1.629 tensores) |
-| Capas de texto | 6 (frente a 40 en el modelo original) |
-| Tamano oculto | 128 (frente a 5.120 en el original) |
-| Cabezas de atencion / dim. de cabeza | 4 / 512 (448 sin RoPE + 64 RoPE); 1 cabeza KV |
-| Expertos | 32 enrutados + 1 compartido, top-6; intermedio MoE de 256 |
-| Vocabulario | 129.280 tokens (BOS 0, EOS 1, PAD 2, imagen 129.264) |
-| Torre de vision | 2 capas, anchura 64, 4 cabezas; patch 14, downsample 3 |
+| Formato de pesos | safetensors (un unico `model.safetensors` de 96,7 MB) |
 
 ## Arquitectura y entrenamiento
 
-La Réplica se generó instanciando la implementación oficial de inferencia de DeepSeek V4.1 (revisión fijada por el autor) en el dispositivo `meta` y convirtiendo después su estado en tiempo de ejecución a la representación de checkpoint pública de Hugging Face. Por eso los nombres de tensor siguen el esquema del stack de inferencia (`inference/model.py`) y no la convención habitual de transformers, y la configuración es anidada (`text_config` + `vision_config`) con un `quantization_config` compartido. El autor indica que el `config.json` y el índice del checkpoint de las releases original y 1017 son idénticos byte a byte en nombres de tensor (96.085), de modo que el árbol fuente 1017 actúa como estructura ejecutable autoritativa.
+El modelo replica la topologia del DeepSeek-V4.1-Flash original con anchos y conteos reducidos. El backbone de texto tiene 6 capas (frente a 40 del original), hidden size de 128 (frente a 5.120), 4 cabezas de atencion con `head_dim` de 512 (448 sin RoPE + 64 con RoPE), proyecciones Q/O de bajo rango (q_lora_rank y o_lora_rank de 128, 2 grupos de salida) y un MoE con 32 expertos enrutados y 1 compartido, top-6, con tamano intermedio de 256. La atencion dispersa combina 2 capas solo deslizantes, 2 con ratio 2 y 2 con ratio 1; las capas fuente de KV e indexador son la 1 y la 3.
 
-Se preservan las piezas estructurales, con anchuras y cadencias reducidas: atención dispersa comprimida (2 capas solo sliding-window, 2 con ratio 2 y 2 con ratio 1 en el backbone; 3 solo sliding-window en el MTP), capas fuente de KV e índice en 1 y 3 con dimensión de cabeza de índice 128, proyecciones de baja dimensionalidad Q/O (q=128, o=128, 2 grupos de salida), cuatro corrientes residuales Hyper-Connections, tablas Engram en las capas 1 y 2 (4 cabezas x 64; 6.748 y 7.592 filas) y borrador especulativo DSpark/MTP de tres etapas con objetivos en las capas 3, 4 y 5, rango de Markov 16 y 8 expertos con top-3. La torre de visión conserva el alineador y el esquema de patch/downsample. En el original estas cifras son: 40 capas, hidden 5.120, 64 cabezas, 384 expertos enrutados + 1 compartido con top-6, intermedio MoE 2.304, Engram en capas 1 y 14 con 8 cabezas x 256 y ~384 M de filas por tabla, y DSpark de 3 etapas con objetivos en 37, 38 y 39.
+Se preservan componentes estructurales del original: Hyper-Connections con 4 flujos residuales, Engram en las capas 1 y 2 (4 cabezas x 64, 6.748 y 7.592 filas por tabla), DSpark/MTP de 3 etapas con objetivos en las capas 3, 4 y 5, rango de Markov 16 y 8 expertos top-3, y una torre de vision de 2 capas con ancho 64 y 4 cabezas, parche 14 y downsample 3. El vocabulario es de 129.280 entradas con los IDs especiales originales (BOS 0, EOS 1, PAD 2, imagen 129.264).
 
-No hay entrenamiento: los pesos son aleatorios. La model card no documenta datos de entrenamiento, número de tokens, composición del dataset ni fases de RLHF/DPO para el modelo original, por lo que esos datos figuran como no disponibles. La innovación técnica que sí queda expuesta es la combinación de atención dispersa comprimida con indexador, Hyper-Connections, lookup Engram y decodificación especulativa integrada en un único checkpoint, además del empaquetado FP4 de expertos con escalas de bloque FP8.
+No hubo entrenamiento: los pesos son aleatorios, inicializados sobre meta device a partir de la implementacion de inferencia del modelo fuente (`DeepSeek-V4.1-Flash-1017`). No se dispone de informacion sobre datos de entrenamiento, RLHF, DPO ni innovaciones de entrenamiento, porque el modelo no se entreno.
 
 ## Capacidades
 
-- No tiene capacidades funcionales de generación: los pesos son aleatorios, por lo que la salida de texto es incoherente por diseño.
-- Expone la interfaz multimodal completa (visión + texto): acepta `image_token_id` 129.264 y contiene torre de visión y alineador, lo que permite probar el camino de preprocesado de imagen.
-- Sirve para validar tool calling y plantillas conversacionales solo a nivel de formato: el pipeline es `text-generation` y la etiqueta es `conversational`, pero no hay razonamiento detrás.
-- Mantiene el vocabulario y los IDs especiales del original (129.280 tokens; BOS/EOS/PAD/imagen), útil para verificar tokenizadores y máscaras.
-- Conserva los puntos de anclaje del borrador especulativo DSpark/MTP de tres etapas, lo que permite probar decodificación especulativa y aceptación de tokens.
-- Compatible con endpoints (`endpoints_compatible`) a nivel de metadatos del repositorio.
-- Soporte multilingüe: no disponible.
+- Generacion de texto: la arquitectura la soporta, pero al tener pesos aleatorios la salida no es coherente ni util.
+- Razonamiento, codigo y matematicas: no aplicable con pesos aleatorios.
+- Vision: la torre de vision esta presente a escala reducida (2 capas, ancho 64, 4 cabezas) y acepta peticiones imagen+texto, pero sin capacidad real de comprension visual.
+- Tool calling / function calling: la topologia lo permite, pero no hay comportamiento aprendido.
+- Agentes y razonamiento multi-paso: no aplicable.
+- Multilingue: no disponible.
+- Capacidades especiales de infraestructura: decodificacion especulativa DSpark/MTP integrada de 3 etapas, atencion dispersa con indexador, cuantizacion FP4/FP8 y compatibilidad con el backend `dsv4` de SGLang.
 
 ## Casos de uso
 
-- Pruebas de integración de SGLang: el ejemplo de la model card arranca el servidor con `--attention-backend dsv4`, `--moe-runner-backend flashinfer_mxfp4`, `--speculative-algorithm DSPARK`, TP=2 y `--disable-custom-all-reduce`, sin necesidad de dos GPU con 500 GB de pesos. Es el escenario principal para el que se publicó.
-- Validación de kernels de cuantización FP8/FP4: al conservar el empaquetado FP4 de expertos, las escalas UE8M0 y los bloques 32x32, permite comprobar rutas de dequantización y fusión de kernels con un checkpoint de 96,7 MB.
-- CI de cargadores de Hugging Face: los 1.629 tensores y el esquema de nombres del stack de inferencia sirven para testear `trust_remote_code`, conversión de estado y mapeo de índices en pipelines automatizados.
-- Depuración de atención dispersa: las capas con ratio 1, ratio 2 y sliding-only, más el indexador, permiten verificar máscaras, selección de bloques y fuentes de KV/índice en un modelo de 6 capas.
-- Pruebas de memoria y CUDA Graph: el autor validó TP=2 con DSpark/MTP y CUDA Graph en dos NVIDIA H20, de modo que el checkpoint sirve para medir consumo de caché KV, reparto por rango y estabilidad del grafo sin coste de infraestructura.
-- Verificación de preprocesado multimodal: con la torre de visión reducida y el mismo esquema de patch 14 y downsample 3 se pueden probar formas de entrada, alineación de tokens de imagen y límites del tokenizador.
-- Desarrollo de harness de evaluación: permite ensayar el cableado de benchmarks (carga, prompts, extracción de respuestas) antes de lanzarlos contra el modelo real, sin obtener métricas válidas.
+- Validacion del stack SGLang para DeepSeek-V4.1: permite arrancar `sglang serve` con `--attention-backend dsv4` y `--speculative-algorithm DSPARK` sin descargar 510 GB, verificando que la version de SGLang compila y sirve peticiones correctamente.
+- Pruebas de tensor parallelism: con TP=2 todos los anchos, cabezas, expertos y filas de vocabulario dividen de forma exacta; sirve para validar el particionado y el all-reduce antes de pasar al modelo completo.
+- Validacion de kernels MXFP4/FP8: el checkpoint usa el mismo esquema de cuantizacion (expertos FP4, resto FP8, escalas UE8M0, bloques 32x32), lo que permite probar `flashinfer_mxfp4` y detectar problemas de kernel en hardware pequeno.
+- Pruebas de decodificacion especulativa: el DSpark/MTP de 3 etapas con block size 5 se puede activar y medir en dos NVIDIA H20, comprobando la integracion del draft embebido con CUDA Graph.
+- Integracion continua (CI) de infraestructura: al ocupar 96,7 MB, se puede incluir en pipelines de CI para hacer smoke tests de servidores de inferencia, endpoints compatibles y parseo de peticiones multimodales.
+- Validacion de peticiones imagen+texto: permite probar el flujo completo de vision (tokenizacion de imagen, IDs especiales, torre de vision) sin el coste del modelo real.
+- Depuracion de configuraciones: util para comparar `config.json` e indices de checkpoint entre releases, ya que el autor indica que el original y la release 1017 tienen ficheros byte-identicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Cualquier métrica de calidad (MMLU, HumanEval, GSM8K) carece de sentido sobre un checkpoint con pesos aleatorios, y el autor no reporta cifras de latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: los pesos ocupan 96,7 MB, por lo que la carga en transformers cabe holgadamente en menos de 1 GB incluyendo overhead de runtime; el dato exacto de VRAM pico no está publicado.
-- GPU consumer: sí, cualquier GPU con soporte para las operaciones de FP8/FP4 del stack (RTX 40xx/50xx, A100, H100/H20, entre otras) puede alojar los pesos; la validación oficial se hizo en 2x NVIDIA H20.
-- Configuración de referencia validada: TP=2 en dos NVIDIA H20, Python 3.12.13, CUDA 13.0, torch 2.14.1, SGLang `0.5.23.dev384+g9ab74b851`, FlashInfer 0.7.2 y Transformers 5.19.0.
-- Despliegue: transformers (librería declarada) y SGLang con backend `dsv4` y `flashinfer_mxfp4`. No hay soporte documentado para llama.cpp, Ollama, vLLM ni TGI; consúltese como no disponible.
-- El ejemplo de SGLang exige una build preview/main con soporte de DeepSeek-V4.1, `--trust-remote-code`, `--tp-size 2`, `--ep-size 1`, `--context-length 4096`, `--max-total-tokens 4096`, `--chunked-prefill-size 512` y `--mem-fraction-static 0.5`.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: inferior a 1 GB en bfloat16 para los 68 M de parametros; con cuantizacion FP8/FP4 el peso en disco es de 96,7 MB, por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con soporte para FlashInfer MXFP4; el autor valido el ejemplo en dos NVIDIA H20 con TP=2.
+- GPU consumer: cabe en RTX 3060, RTX 4060, RTX 4090 y similares; tambien en CPU mediante llama.cpp si se convierte el checkpoint, aunque el autor solo documenta SGLang.
+- Opciones de despliegue: SGLang (con backend `dsv4`, `flashinfer_mxfp4`, `--speculative-algorithm DSPARK`, `--tp-size 2`, `--ep-size 1`, `--context-length 4096`, `--max-total-tokens 4096`, `--chunked-prefill-size 512`, `--mem-fraction-static 0.5`, `--disable-custom-all-reduce`). Requiere una build preview/main de SGLang con soporte DeepSeek-V4.1.
+- Latencia y throughput: no disponibles; al ser un modelo de depuracion, las cifras no serian representativas del modelo real.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Proposito |
-|---|---|---|---|---|---|
-| `tiny-random/deepseek-v4.1-flash` | 67.984.458 (~68 M) | no disponible | no disponible | safetensors, 96,7 MB | Depuración estructural |
-| `deepseek-ai/DeepSeek-V4.1-Flash` | no disponible en la informacion (checkpoint de 96.085 tensores, ~510,3 GB) | no disponible | no disponible | safetensors, FP8/FP4 | Modelo multimodal de producción |
-| `deepseek-ai/DeepSeek-V4.1-Flash-1017` | no disponible (misma estructura de tensor que el anterior) | no disponible | no disponible | safetensors | Implementación de referencia del stack de inferencia |
+| Modelo | Parametros | Contexto | Licencia | Proposito |
+|---|---|---|---|---|
+| tiny-random/deepseek-v4.1-flash | 68 M | 1.048.576 | no disponible | Depuracion de infraestructura |
+| deepseek-ai/DeepSeek-V4.1-Flash | no disponible (checkpoint de ~510,3 GB) | 1.048.576 | no disponible | Modelo multimodal MoE de produccion |
+| deepseek-ai/DeepSeek-V4.1-Flash-1017 | no disponible | 1.048.576 | no disponible | Release de implementacion del mismo modelo |
 
-Las tres entradas comparten familia y topología, pero solo la primera está pensada para pruebas. No se han encontrado en la información proporcionada otros checkpoints de depuración comparables de otras familias con los que establecer una comparación de parámetros, contexto o rendimiento.
+No se dispone de datos de rendimiento comparables, ya que el modelo tiny no ha sido evaluado y el modelo original no aporta cifras en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Pesos aleatorios: el modelo no produce texto, código ni razonamiento utilizables. Cualquier uso en producción o en una demo pública dará resultados sin sentido.
-- Licencia no disponible: no se puede asumir permiso de uso comercial ni redistribución; hay que contactar con el autor o consultar la licencia del modelo base antes de cualquier despliegue.
-- Idiomas no declarados: no hay garantía de cobertura lingüística, y el tokenizador heredado del original no implica calidad en ningún idioma.
-- Longitud de contexto no documentada: los 4.096 tokens del ejemplo de SGLang son un parámetro de arranque, no una especificación del modelo.
-- Dependencia fuerte del stack: requiere `trust_remote_code`, esquema de nombres del stack de inferencia de DeepSeek y una build de SGLang con soporte V4.1; el `head_dim` de 512 y el indexador de 128 están fijados por el ABI de caché y kernels de SGLang, lo que limita la portabilidad a otros motores.
-- El propio ejemplo exige TP=2, de modo que no es un despliegue de una sola GPU sin adaptar la configuración.
-- Las tablas Engram y la torre de visión están drásticamente reducidas (4 cabezas x 64 y 2 capas), por lo que no reproducen fielmente el comportamiento del original en esas rutas.
-- No hay datos de sesgos, alucinación ni robustez: al no haber entrenamiento, esas propiedades no son medibles; en el modelo base tampoco se documentan en la información disponible.
-- No debe usarse como referencia de rendimiento del V4.1 Flash: la equivalencia es topológica, no funcional, y el número de tensores y anchuras difieren.
+- Pesos aleatorios: el modelo no produce texto, codigo ni respuestas coherentes; cualquier uso como modelo generativo es invalido.
+- No es un modelo entrenado: no ha visto datos, no tiene RLHF ni DPO, y no refleja sesgos aprendidos porque no ha aprendido nada.
+- No usar en produccion: su unico proposito es depuracion de infraestructura y pruebas de integracion.
+- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor del repositorio y al modelo base.
+- Idiomas no disponibles: no hay informacion sobre cobertura linguistica.
+- Dependencia de SGLang preview: el ejemplo de uso requiere una build con soporte DeepSeek-V4.1 y el backend `dsv4`; otras versiones pueden no cargar el checkpoint.
+- Compatibilidad de pesos: el checkpoint usa el nombrado de la implementacion de inferencia, no el de transformers estandar, por lo que `AutoModelForCausalLM` puede no cargarlo directamente.
+- Fecha de creacion futura (2026-10-19): conviene verificar la procedencia y vigencia del repositorio antes de integrarlo en un pipeline.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tiny-random/deepseek-v4.1-flash
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
-- Implementación de referencia citada en la model card: `deepseek-ai/DeepSeek-V4.1-Flash-1017` (revisión `1bae0e1088993b9b82de08f59de5be5a34e42170`)
-- Revisión del modelo base usada en la generación: `314113f8a7dadb388215396ba5fbee2c610a04d6`
-- La búsqueda web realizada no devolvió resultados relevantes sobre este modelo; no se han encontrado papers, blogs ni demos adicionales.
+- Release de implementacion: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Repositorio SGLang (requerido para el ejemplo de uso): https://github.com/sgl-project/sglang

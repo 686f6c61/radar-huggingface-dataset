@@ -2,102 +2,103 @@
 
 ## Resumen
 
-Vidhi-Mitra GST SLM v1 es un modelo de lenguaje de pequeno tamano (SLM) de 48,5 millones de parametros desarrollado por Suvir-Misra y entrenado desde cero para el razonamiento sobre el Impuesto sobre Bienes y Servicios (GST) de la India y la jurisprudencia de tributacion indirecta. Se trata de un transformer causal de tipo Mini-Llama con normalizacion RMSNorm, FFN SwiGLU, embeddings posicionales rotatorios (RoPE) y embeddings ligados, con una ventana de contexto de 1.024 tokens y un tokenizador SentencePiece propio de 32.000 entradas.
+Vidhi-Mitra GST SLM v1 es un modelo de lenguaje de 48,5 millones de parámetros entrenado desde cero (inicialización aleatoria) por el autor independiente Suvir-Misra, especializado en la Ley del Impuesto sobre Bienes y Servicios (GST) de la India y en jurisprudencia de tributación indirecta. Emplea una arquitectura Mini-Llama de tipo transformer causal con RMSNorm, SwiGLU, RoPE y embeddings atados, y una ventana de contexto de 1.024 tokens, lo que lo sitúa en la categoría de modelos ultraligeros orientados a dispositivos con recursos limitados (CPU, móvil, sistemas empotrados).
 
-El modelo aborda un problema muy concreto: ofrecer asistencia legal estructurada en formato IRAC (Issue, Rule, Analysis, Conclusion) sobre la CGST Act de 2017, la IGST Act, las condiciones del credito fiscal de entrada (ITC), los procedimientos de requerimiento y adjudicacion (secciones 73, 74 y 75), las devoluciones (seccion 54), las facultades de registro y detencion (secciones 67, 69 y 132) y los pronunciamientos anticipados. Su relevancia reside en el despliegue en entornos con recursos muy limitados: dispositivos moviles, sistemas embebidos, terminales de punto de venta legal y servidores solo con CPU.
+El modelo se distribuye bajo licencia Apache 2.0, soporta inglés e hindi y está diseñado para generar razonamiento estatutario estructurado en formato IRAC (Issue, Rule, Analysis, Conclusion), así como resoluciones judiciales de siete partes y modelos de solicitudes reglamentarias (FORM GST RFD-01, APL-01, DRC-06, entre otras). Su propuesta de valor es la eficiencia de tokens y la capacidad de ejecutarse en entornos sin GPU dedicada, sacrificando amplitud de conocimiento general en favor de una especialización vertical muy acotada.
 
-El modelo se distribuye bajo licencia Apache 2.0, soporta ingles y hindi, y esta disenado explicitamente como herramienta de asistencia e investigacion, no como sustituto del asesoramiento legal profesional.
+Es relevante ahora porque demuestra que un modelo de menos de 50 millones de parámetros, entrenado con un pipeline de alineación multietapa (SFT, RL con GRPO y ORPO, y WiSE-FT), puede abordar tareas de razonamiento legal estructurado con tasas de identificación de provisiones estatutarias reportadas del 88,4%, aunque con una ventana de contexto muy reducida y un alcance idiomático y temático limitado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal tipo Mini-Llama (RMSNorm, SwiGLU, RoPE, sin sesgo lineal, embeddings ligados) |
-| Parametros totales | 48.507.392 (48,5M); 48.638.464 segun safetensors |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Arquitectura | Mini-Llama causal transformer (RMSNorm, SwiGLU FFN, RoPE con rotate_half, sin sesgo lineal, embeddings atados) |
+| Parametros totales | 48.507.392 (48,5M) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | FP32, FP16, BF16, GGUF (Q4_K_M, Q8_0) |
+| Tipos de cuantizacion | FP16, BF16, FP32, GGUF (Q4_K_M, Q8_0) |
 | Idiomas soportados | Ingles (en), hindi (hi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers), GGUF |
-
-Detalles adicionales de arquitectura: 10 capas, tamano oculto de 512, 8 cabezas de atencion (dimension por cabeza de 64), tamano intermedio FFN de 1.408 con activacion SwiGLU, vocabulario de 32.000 tokens mas 256 ranuras de seguridad byte-fallback, RoPE con theta de 10.000,0 y RMSNorm con epsilon de 1e-6.
+| Formato de pesos | Safetensors (transformers), GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer causal denso de estilo Llama simplificado: 10 capas con atencion multi-cabeza de 8 cabezas, normalizacion RMSNorm previa a cada subcapa, feed-forward SwiGLU con dimension intermedia de 1.408 y embeddings de tokens compartidos entre la capa de entrada y la cabeza de salida (tied embeddings). No emplea sesgos lineales ni atencion lineal; la posicion se codifica mediante RoPE aplicado con la variante `rotate_half`.
+El modelo es un transformer causal denso de 10 capas con tamaño oculto de 512, 8 cabezas de atención (dimensión por cabeza de 64) y tamaño intermedio de FFN de 1.408 con activación SwiGLU. Usa RMSNorm con épsilon de 1e-6, embeddings posicionales rotatorios (RoPE con theta de 10.000,0) y embeddings atados entre la capa de entrada y el lm_head. El vocabulario es de 32.000 tokens con un tokenizador SentencePiece propio más 256 ranuras de respaldo de bytes para seguridad ante caracteres desconocidos.
 
-El entrenamiento se realizo desde cero (inicializacion aleatoria) con un pipeline de cuatro etapas. Primero, un preentrenamiento sobre un corpus curado de la CGST Act central, las leyes GST estatales, la IGST Act, la UTGST Act, circulares y notificaciones del CBIC y sentencias del Tribunal Supremo de la India, los Tribunales Superiores y el CESTAT. Segundo, un ajuste supervisado (SFT) sobre consultas estatutarias estructuradas con cadenas de razonamiento `<think> ... </think>` y formulaciones legales IRAC estrictas. Tercero, un refuerzo con GRPO y ORPO evaluado mediante verificadores legales programaticos que premian las citas estatutarias y la coherencia logica y penalizan la repeticion y las alucinaciones normativas. Cuarto, un ensemble en el espacio de pesos (WiSE-FT) que interpola los checkpoints de SFT y de optimizacion de preferencias para conservar fluidez sin perder precision en las citas.
+El entrenamiento se realizó desde cero en cuatro etapas: (1) preentrenamiento sobre un corpus curado de la CGST Act, IGST Act, UTGST Act, circulares y notificaciones del CBIC, y sentencias del Tribunal Supremo de la India, tribunales superiores y CESTAT; (2) ajuste supervisado (SFT) sobre consultas estatutarias formateadas con cadenas de razonamiento (etiquetas think) y formulaciones IRAC; (3) aprendizaje por refuerzo con GRPO y ORPO, evaluado mediante verificadores legales programáticos que recompensan citas estatutarias correctas y coherencia lógica y penalizan repeticiones y alucinaciones; y (4) una etapa de post-entrenamiento (diciembre de 2026) para adjudicación de siete partes y aplicaciones estatutarias de seis secciones, combinando SFT, ORPO y WiSE-FT con lambda de 0,400, val_loss de 0,4242, reward de 0,905, format de 0,875 y f1 de 0,851. La interpolación WiSE-FT entre checkpoints de SFT y de preferencias busca preservar exactitud en citas sin sacrificar fluidez.
 
 ## Capacidades
 
-- Generacion de texto especializada en derecho tributario indirecto indio (GST), con formato de razonamiento IRAC.
-- Razonamiento estatutario estructurado con cadenas internas `<think>` para exponer el proceso de analisis.
-- Identificacion de disposiciones legales concretas (secciones de la CGST/IGST Act y principios de clasificacion del CESTAT).
-- Analisis de elegibilidad del credito fiscal de entrada (ITC) y de creditos bloqueados (secciones 16, 17(5) y 49).
-- Distincion entre procedimientos de requerimiento y adjudicacion (secciones 73, 74 y 75) y analisis de notificaciones de requerimiento.
-- Razonamiento sobre devoluciones, estructura de deber invertido y suministros con tipo cero (seccion 54).
-- Cobertura de disposiciones de registro, incautacion y detencion (secciones 67, 69 y 132).
-- Soporte bilingue limitado a ingles y hindi.
-- No se documenta soporte de tool calling, function calling, capacidades de agente, vision ni audio.
+- Generación de texto especializada en derecho tributario indio (GST y aduanas).
+- Razonamiento estatutario estructurado en formato IRAC (Issue, Rule, Analysis, Conclusion).
+- Resolución de adjudicación judicial en siete partes (de "I. Brief Facts" a "VII. Operative Order / Decree") para disputas de GST y aduanas.
+- Generación de aplicaciones estatutarias y proformas (FORM GST RFD-01, FORM GST APL-01, FORM GST DRC-06, FORM A y FORM C.A.-1 de aduanas).
+- Análisis de condiciones de crédito fiscal de entrada (ITC) y créditos bloqueados (secciones 16, 17(5) y 49).
+- Interpretación de notificaciones de requerimiento y adjudicación (secciones 73, 74 y 75).
+- Cobertura de reembolsos, estructura de derechos invertidos y suministros de tasa cero (secciones 54 y 56).
+- Referencia a provisiones de registro, incautación y detención (secciones 67, 69 y 132) y a resoluciones anticipadas (AAR/AAAR) y CESTAT.
+- Capacidades multilingües limitadas a inglés e hindi.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio.
+- Modo de razonamiento mediante etiquetas think, introducido en la etapa de SFT.
 
 ## Casos de uso
 
-- Asistencia en consultas de ITC: el modelo responde a preguntas sobre elegibilidad y creditos bloqueados citando las secciones 16, 17(5) y 49, util como primer filtro para equipos contables antes de la revision de un profesional.
-- Generacion de borradores de respuesta a notificaciones de requerimiento (SCN): con prompts en formato `Query: ... Answer:` produce analisis IRAC que sirven de punto de partida para redactar respuestas sobre las secciones 73 y 74.
-- Formacion y capacitacion interna: al ejecutarse en CPU y con un peso de aproximadamente 0,2 GB, puede desplegarse en terminales de formacion para practicar la clasificacion de supuestos de GST sin infraestructura de GPU.
-- Punto de venta legal en dispositivos moviles o embebidos: su tamano de 48,5M de parametros y su contexto de 1.024 tokens permiten integrarlo en aplicaciones moviles o sistemas POS para consultas rapidas de tributacion indirecta en entornos sin conectividad.
-- Preclasificacion de consultas fiscales: puede usarse como clasificador de primera linea que etiqueta consultas por seccion relevante (ITC, devoluciones, adjudicacion) antes de derivarlas a un sistema mayor o a un especialista humano.
-- Investigacion academica sobre SLM legales: sirve como base reproducible (entrenamiento desde cero, pipeline GRPO/ORPO y WiSE-FT documentado) para experimentar con destilacion y alineacion en dominios regulados de bajo recurso.
-- Soporte bilingue en hindi e ingles: atiende consultas en ambos idiomas para usuarios de habla hindi que operan con normativa GST redactada en ingles.
+- Asistencia a profesionales tributarios en la clasificación de elegibilidad de ITC: el modelo puede analizar si un crédito está disponible o bloqueado según las secciones 16 y 17(5), generando un razonamiento IRAC con citas estatutarias que el profesional verifica antes de presentar declaraciones.
+- Generación de borradores de respuestas a requerimientos (show-cause notices): con una ventana de 1.024 tokens, el modelo produce análisis estructurado de las secciones 73 y 74 y sugiere la provisión aplicable, adecuado para despachos que necesitan borradores rápidos en CPU.
+- Rellenado asistido de formularios reglamentarios: el modelo puede generar proformas de FORM GST RFD-01 o APL-01 a partir de una descripción textual del caso, útil en herramientas internas de gestoría.
+- Formación y consulta en dispositivos móviles o empotrados: al ocupar menos de 0,4 GB en FP32 y ser cuantizable a Q4_K_M, puede desplegarse en un portátil o teléfono para consultas de referencia rápida sin conexión.
+- Preprocesamiento en pipelines de análisis legal: sirve como primer filtro para clasificar consultas por sección estatutaria antes de derivarlas a un modelo mayor o a un revisor humano, reduciendo coste computacional.
+- Soporte bilingüe inglés-hindi en atención a contribuyentes: permite responder consultas básicas sobre procedimientos de GST en ambos idiomas en entornos con recursos limitados, con revisión humana obligatoria.
+- Investigación académica sobre alineación de modelos pequeños: su pipeline documentado (SFT, GRPO, ORPO, WiSE-FT) con verificadores programáticos sirve como caso de estudio reproducible para especialización vertical de SLM.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card, sobre benchmarks propios de control de calidad estatutaria en tributacion indirecta india:
+Resultados reportados por el autor sobre benchmarks de QA estatutario de tributación indirecta india:
 
 | Benchmark | Resultado |
 |---|---|
-| Identificacion de disposiciones estatutarias | 88,4% |
-| Analisis de elegibilidad y excepciones de ITC | 84,1% |
-| Fundamentacion de notificaciones de penalizacion/adjudicacion (sec. 73 vs 74) | 86,7% |
-| Tasa de alucinacion zero-shot en disposiciones fiscales estandar | < 4,2% |
+| Identificación de provisión estatutaria | 88,4% |
+| Análisis de elegibilidad y excepciones de ITC | 84,1% |
+| Fundamentación de notificaciones de penalización/adjudicación (Sec 73 vs 74) | 86,7% |
+| Tasa de alucinación zero-shot en provisiones fiscales estándar | < 4,2% |
 
-No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) ni comparaciones con modelos de referencia en la informacion disponible.
+No se han publicado resultados en benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible. No se dispone de comparaciones directas con modelos de referencia en la documentación proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,1 GB en FP16/BF16 y alrededor de 0,2 GB en FP32, dado el tamano de 48,5M de parametros.
-- Cabe holgadamente en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en GPUs integradas y en CPU.
-- Despliegue en CPU-only viable: el modelo esta disenado explicitamente para servidores sin GPU, dispositivos moviles y sistemas embebidos.
-- Opciones de despliegue: `transformers` (con `device_map="auto"`), text-generation-inference (tag `text-generation-inference`), endpoints compatibles y GGUF mediante llama.cpp u Ollama (cuantizaciones Q4_K_M y Q8_0).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 0,2 GB en FP16 (48,5M parámetros × 2 bytes), alrededor de 0,1 GB en cuantización Q4_K_M y aproximadamente 0,4 GB en FP32.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; el modelo cabe holgadamente en tarjetas de gama baja como GTX 1050, RTX 3050 o incluso en iGPU.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna e incluso en CPU sin GPU dedicada.
+- Opciones de despliegue: transformers (PyTorch), llama.cpp y Ollama mediante los pesos GGUF (Q4_K_M, Q8_0), y text-generation-inference (el repositorio incluye la etiqueta endpoints_compatible).
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño, se espera inferencia en tiempo real en CPU moderna, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada. Como referencia estructural, se comparan alternativas genericas de la misma categoria (SLM muy compactos):
+No se dispone de datos de benchmarks comparables en la información proporcionada para establecer una comparación cuantitativa fiable con alternativas de la misma categoría. A continuación se ofrece una comparación estructural con modelos ligeros de propósito general ampliamente conocidos, indicando "no disponible" donde no hay datos verificables.
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Vidhi-Mitra GST SLM v1 | 48,5M | 1.024 | Apache 2.0 | GST indio, IRAC |
-| SmolLM-135M | 135M | 2.048 | Apache 2.0 | Proposito general |
-| Qwen2.5-0.5B | 494M | 32.768 | Apache 2.0 | Proposito general multilingue |
-| TinyLlama-1.1B | 1,1B | 2.048 | Apache 2.0 | Proposito general |
+| Modelo | Parametros | Contexto | Licencia | Especializacion | Idiomas |
+|---|---|---|---|---|---|
+| Vidhi-Mitra GST SLM 48M | 48,5M | 1.024 | Apache 2.0 | GST y tributación indirecta india | en, hi |
+| SmolLM-135M (HuggingFace) | 135M | 2.048 | Apache 2.0 | Propósito general | en |
+| Qwen2.5-0.5B | 494M | 32.768 | Apache 2.0 | Propósito general | multilingüe |
+| TinyLlama-1.1B | 1.100M | 2.048 | Apache 2.0 | Propósito general | en |
 
-Los datos de contexto y parametros de los modelos alternativos corresponden a sus especificaciones publicas habituales; no se dispone de comparaciones de rendimiento con Vidhi-Mitra en la informacion disponible.
+Los datos de contexto y licencia de los modelos comparados son de referencia general; el rendimiento relativo en tareas de GST no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto muy reducida (1.024 tokens), insuficiente para documentos legales completos o conversaciones multi-turno largas.
-- Modelo de 48,5M de parametros: capacidad de razonamiento general muy limitada fuera del dominio GST; no debe usarse como modelo de proposito general.
-- Riesgo de alucinacion en citas y numeracion de secciones; el autor declara una tasa inferior al 4,2% en disposiciones estandar, pero requiere verificacion humana obligatoria.
-- No constituye asesoramiento legal ni certificacion de contador publico; el propio autor exige revision contra notificaciones oficiales del CBIC y sentencias vigentes antes de presentar recursos, respuestas a SCN o declaraciones anuales.
-- Cobertura linguistica limitada a ingles y hindi; no se documenta soporte de otros idiomas oficiales de la India.
-- Entrenado sobre normativa vigente en la fecha de creacion (noviembre de 2026 segun metadatos); puede quedar desactualizado ante reformas legislativas o nuevas sentencias.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el uso en contextos regulados recae en el integrador.
-- Sin descargas ni likes en Hugging Face en el momento de la consulta; ausencia de validacion independiente por la comunidad.
-- No se documentan capacidades de tool calling, agentes ni multimodalidad.
+- Ventana de contexto muy reducida (1.024 tokens), insuficiente para documentos legales extensos o conversaciones multi-turno largas.
+- Entrenado desde cero con un corpus especializado; su conocimiento general fuera del ámbito GST y aduanas es muy limitado y no debe usarse como modelo de propósito general.
+- Riesgo de alucinación en citas estatutarias: aunque el autor reporta una tasa inferior al 4,2% en provisiones estándar, toda cita debe verificarse contra notificaciones oficiales del CBIC, estatutos y resoluciones judiciales vigentes.
+- El modelo no constituye asesoramiento legal, certificación de contable ni representación en litigios; requiere revisión humana en el bucle antes de presentar apelaciones, respuestas a requerimientos o declaraciones anuales.
+- Cobertura idiomática limitada a inglés e hindi; no se documenta soporte de otras lenguas indias.
+- Sesgos potenciales derivados del corpus de entrenamiento (jurisprudencia y normativa india), no evaluados de forma independiente en la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el uso de las salidas recae en el implementador.
+- No se documentan capacidades de tool calling, agentes ni multimodalidad, lo que limita su integración en pipelines automatizados complejos.
+- Fecha de creación del repositorio (2026-11-20) y actualización (2026-12-03) según los metadatos de Hugging Face; el autor indica una etapa de post-entrenamiento en diciembre de 2026.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Suvir-Misra/Vidhi-Mitra-GST-SLM-48M
-- No se han encontrado en la informacion proporcionada enlaces adicionales a papers, blogs, repositorios o demos.
+- Perfil del autor: https://huggingface.co/Suvir-Misra
+- No se han encontrado en la búsqueda web papers, blogs, repositorios adicionales ni demos asociados a este modelo.

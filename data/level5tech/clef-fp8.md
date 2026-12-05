@@ -2,85 +2,90 @@
 
 ## Resumen
 
-clef-FP8 es una versión cuantizada en FP8 (W8A8) del modelo Clef de Cloudflare, un modelo de 27.356.728.560 parámetros (aproximadamente 27B) publicado por Level5Tech. La cuantización se ha realizado con llm-compressor y está optimizada para su despliegue en vLLM. No se trata de una release oficial de Cloudflare, sino de una build de terceros creada para el trabajo "The Noise Floor of a Quantization Comparison" de Aleks Blagojevich y Trevor Sunderland (Level5).
+clef-FP8 es una compilación cuantizada en FP8 (W8A8) del modelo Clef de Cloudflare, un modelo multimodal de 27.000 millones de parámetros (27,36 B reales según safetensors) orientado a tareas de decisión y conversación sobre entradas de imagen y texto. La cuantización la ha realizado Level5Tech con la herramienta llm-compressor y está optimizada para su despliegue en vLLM. No se trata de un lanzamiento oficial de Cloudflare, sino de un artefacto de investigación asociado al artículo «The Noise Floor of a Quantization Comparison» de Aleks Blagojevich y Trevor Sunderland.
 
-El modelo base, Cloudflare/clef, emplea una arquitectura etiquetada como qwen3_5 en Hugging Face, e incorpora componentes poco habituales: una cabeza de esquema conjunta (joint schema head), un torre de visión (vision tower) y proyecciones de compuerta Gated DeltaNet. La receta de cuantización preserva explícitamente estos componentes en BF16, cuantizando únicamente las capas lineales principales en FP8.
+El modelo hereda la arquitectura del base (etiquetada como `qwen3_5` en los metadatos de Hugging Face), que combina atención con compuertas tipo Gated DeltaNet y un torre de visión, y conserva en BF16 componentes sensibles a la cuantización: la cabeza de esquema conjunto (joint schema head), el vision tower, las normas y las proyecciones de compuerta del Gated DeltaNet. Solo las capas lineales principales se han cuantizado a FP8, lo que reduce el peso del repositorio a 30,7 GB frente a los aproximadamente 54 GB que ocuparía el modelo en BF16.
 
-Su relevancia radica en que permite ejecutar un modelo multimodal de 27B con pesos de 8 bits en infraestructura de inferencia estándar (vLLM), reduciendo el footprint de memoria respecto a la versión BF16 a cambio de una posible degradación de calidad que el propio repositorio de benchmarks del autor documenta registro a registro.
+Su relevancia es doble: por un lado, ofrece una vía práctica de desplegar un modelo multimodal de 27 B con requisitos de VRAM notablemente menores; por otro, sirve como referencia metodológica para medir el impacto real de la cuantización de 8 y 4 bits en modelos de decisión, con recetas y salidas por registro publicadas en abierto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con vision tower, joint schema head y Gated DeltaNet (tag qwen3_5) |
-| Parametros totales | 27.356.728.560 |
+| Arquitectura | Transformer multimodal con atención Gated DeltaNet (etiqueta `qwen3_5`), torre de visión y cabeza de esquema conjunto |
+| Parametros totales | 27.356.728.560 (27,36 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 W8A8 (pesos y activaciones); vision tower, norms, joint schema head y compuertas Gated DeltaNet en BF16 |
+| Tipos de cuantizacion | FP8 W8A8 (capas lineales); BF16 en vision tower, normas, Gated DeltaNet y joint schema head |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors) |
+| Licencia | Apache-2.0 (heredada del modelo base Cloudflare/clef) |
+| Formato de pesos | safetensors (compressed-tensors), compatible con transformers y vLLM |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de los componentes citados en la model card. El modelo base Cloudflare/clef se etiqueta con la arquitectura qwen3_5, lo que sugiere una familia derivada de Qwen 3.5, e incluye un torre de visión, lo que lo convierte en un modelo multimodal. También incorpora una "joint schema head" y proyecciones de compuerta Gated DeltaNet, un mecanismo de atención lineal con estado recurrente que aparece en arquitecturas híbridas recientes.
+Clef es un modelo multimodal de tipo image-text-to-text con 27,36 B de parámetros. Los metadatos lo etiquetan como `qwen3_5`, lo que sugiere una arquitectura derivada de la familia Qwen 3.5, con capas de atención híbrida que incluyen Gated DeltaNet (una variante de atención lineal con compuertas) junto con atención estándar, más un codificador visual para procesar imágenes. La model card del build cuantizado no detalla la composición del dataset de entrenamiento ni el número de tokens utilizados.
 
-Esta build concreta no ha sido reentrenada: es una cuantización post-entrenamiento FP8 W8A8 generada con llm-compressor para vLLM. La receta mantiene en BF16 la torre de visión, las normas, la joint schema head y las proyecciones de compuerta de Gated DeltaNet, y cuantiza el resto de matrices lineales. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO) del modelo base.
+La contribución técnica de esta ficha no es el entrenamiento, sino la cuantización: Level5Tech aplica FP8 W8A8 mediante llm-compressor, manteniendo en BF16 las partes más sensibles (torre de visión, normas, proyecciones de compuerta del Gated DeltaNet y la cabeza de esquema conjunto). Las recetas exactas de cuantización están publicadas en el repositorio de GitHub del proyecto. El artículo asociado (arXiv:2611.15671) estudia el «ruido de fondo» de las comparaciones de cuantización, midiendo la deriva introducida por el motor de inferencia, los reinicios, el tamaño de batch y las variaciones de kernel frente a los efectos reales de 8 y 4 bits en dos modelos de decisión.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en un modelo de aproximadamente 27B parámetros.
-- Procesamiento de visión: el modelo base incluye un torre de visión, preservado en BF16 en esta build.
-- Soporte de una joint schema head, componente estructural del modelo base cuyo propósito concreto no se detalla en la información disponible.
-- Arquitectura con Gated DeltaNet, orientada a eficiencia en secuencias largas.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking, audio u otras capacidades especiales: no disponible en la información proporcionada.
+- Generación de texto y conversación multi-turno en formato chat.
+- Procesamiento conjunto de imagen y texto (image-text-to-text): descripción, razonamiento sobre imágenes y respuestas condicionadas por contenido visual.
+- Modelo orientado a decisión (decision-model): diseñado para tareas de clasificación, selección de acciones o salidas estructuradas mediante la cabeza de esquema conjunto.
+- Razonamiento multi-paso y agentes: la preservación de la joint schema head en BF16 sugiere soporte para salidas con esquema estructurado, útil en pipelines de agentes.
+- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo thinking explícito: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue de un modelo multimodal de 27B en vLLM con pesos FP8: permite servir el modelo en una GPU de 80 GB con margen para KV cache, algo ajustado en BF16. Adecuado para entornos de producción que ya usan el stack de vLLM.
-- Evaluación de cuantización: el repositorio clef-quant-bench del autor publica mediciones y salidas por registro, lo que permite comparar la degradación de calidad de FP8 frente a BF16 en tareas concretas antes de adoptar la build en producción.
-- Prototipado de pipelines visión-lenguaje: al conservar la torre de visión en BF16, se puede usar para tareas de descripción de imágenes o extracción de información de documentos sin reentrenar.
-- Investigación sobre arquitecturas híbridas: la presencia de Gated DeltaNet y una joint schema head lo hace útil para estudiar el comportamiento de estos componentes bajo cuantización de 8 bits.
-- Benchmarking reproducido: sirve como referencia para comparar recetas de cuantización (FP8 frente a otras) sobre un mismo modelo base, usando las recetas publicadas en el repositorio del autor.
-- Inferencia con requisitos de memoria reducidos: para equipos con GPUs de 40-80 GB que necesitan ejecutar un modelo de 27B multimodal sin recurrir a cuantizaciones de 4 bits, a costa de la pérdida de precisión inherente a FP8.
+- Despliegue de un asistente multimodal en producción con VRAM reducida: al ocupar unos 30,7 GB en FP8, el modelo cabe en una sola GPU de 40 GB (A100 40GB, L40S) o en dos GPUs de 24 GB, lo que abarata el coste por instancia frente al BF16.
+- Clasificación y enrutamiento de documentos con imagen: la cabeza de esquema conjunto permite obtener etiquetas estructuradas a partir de capturas, formularios o tickets, integrándose en pipelines de extracción de datos.
+- Atención al cliente con soporte visual: el modelo puede gestionar conversaciones multi-turno donde el usuario adjunta imágenes (capturas de error, fotos de producto) y el modelo responde en contexto.
+- Evaluación comparativa de cuantizaciones: investigadores pueden reproducir los experimentos del paper usando las recetas publicadas y las salidas por registro del repositorio, midiendo la deriva del motor frente al efecto de la cuantización.
+- Servicio de inferencia en vLLM: al estar construido con llm-compressor y formato compressed-tensors, se integra directamente en despliegues vLLM con kernels FP8 en GPUs Hopper o Ada.
+- Prototipado de agentes visuales: la combinación de visión y salida estructurada permite construir agentes que interpretan pantallas o documentos y emiten acciones en formato de esquema.
+- Investigación sobre robustez de cuantización: el modelo sirve como caso de estudio de cómo afecta FP8 a un modelo de decisión multimodal, con métricas reproducibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite a https://github.com/Level5Tech/clef-quant-bench para mediciones, recetas y salidas por registro, pero esos datos no se incluyen en la información proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite a las mediciones, recetas y salidas por registro del repositorio de GitHub del proyecto y al artículo arXiv:2611.15671, pero no incluye cifras concretas (MMLU, HumanEval, GSM8K u otras) en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos FP8 de 27.356.728.560 parámetros ocupan aproximadamente 27,4 GB; con overhead de activaciones, KV cache y componentes en BF16, se recomienda un mínimo de 40 GB y, para contextos largos, 80 GB.
-- GPU recomendadas: A100 80 GB, H100 80 GB, L40S 48 GB; en GPUs de 40 GB puede requerir límites de contexto o tensor parallelism.
-- GPU de consumo: no cabe en GPUs de 24 GB (RTX 4090) con FP8 nativo; sería necesario recurrir a cuantizaciones adicionales o a la versión BF16 con offloading, no documentado en la información disponible.
-- Opciones de despliegue: vLLM es el destino explícito de esta build (formato compressed-tensors). Otros motores (llama.cpp, Ollama, TGI) no están documentados para estos pesos.
+- VRAM estimada para inferencia: aproximadamente 31 GB solo para pesos en FP8; con caché KV y overhead de runtime, se recomienda al menos 40 GB para contexto moderado.
+- GPU recomendadas: NVIDIA H100, H200 o L40S para kernels FP8 nativos; A100 80GB como alternativa (soporte FP8 limitado en Ampere, se ejecutaría con conversión a BF16 o kernels emulados).
+- Consumer GPU: no cabe en una RTX 4090 (24 GB) en FP8 sin offloading o paralelismo entre dos GPUs; dos RTX 4090 con tensor parallelism podrían alojarlo, aunque el rendimiento FP8 no está optimizado en Ada para este tamaño.
+- Opciones de despliegue: vLLM (recomendado por el autor, con compressed-tensors), transformers con aceleración, TGI si soporta compressed-tensors; llama.cpp y Ollama requerirían conversión a GGUF, no publicada.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| clef-FP8 (este) | ~27,4B | no disponible | FP8 W8A8 | Apache-2.0 | Hugging Face, 0 descargas |
-| Cloudflare/clef (base) | ~27,4B | no disponible | BF16 | Apache-2.0 | Hugging Face |
-| Alternativas de ~27B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| clef-FP8 (este) | 27,36 B | no disponible | imagen + texto | Apache-2.0 | Hugging Face, 130 descargas |
+| Cloudflare/clef (base) | 27,36 B | no disponible | imagen + texto | Apache-2.0 | Hugging Face |
+| Otras compilaciones FP8 del mismo modelo (colección Level5Tech) | 27,36 B | no disponible | imagen + texto | Apache-2.0 | Hugging Face (colección) |
 
-No se dispone de información sobre modelos comparables de la misma categoría (multimodales de ~27B con arquitecturas híbridas) en los datos proporcionados, por lo que no se puede establecer una comparativa de rendimiento fiable.
+No se dispone de datos de benchmarks ni de otros modelos comparables de la misma categoría en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Es una build no oficial: no procede de Cloudflare y no debe presentarse como release oficial del modelo base.
-- La cuantización FP8 W8A8 introduce degradación de precisión respecto a BF16; el grado exacto no está documentado en la información disponible y debe consultarse en el repositorio de benchmarks del autor.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción ni validación comunitaria.
-- No se documentan los idiomas soportados ni el contexto máximo, lo que dificulta planificar su uso en aplicaciones multilingües o de contexto largo.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada; deben evaluarse sobre el modelo base Cloudflare/clef.
-- Licencia Apache-2.0 permite uso comercial, pero el NOTICE indica que los pesos han sido modificados por cuantización; conviene conservar LICENSE y NOTICE al redistribuir.
-- El despliegue está pensado para vLLM con compressed-tensors; otros motores de inferencia no están soportados de forma documentada.
+- No es un lanzamiento oficial de Cloudflare: los pesos han sido modificados por cuantización, como indica el NOTICE incluido.
+- La cuantización FP8 puede introducir degradación en tareas sensibles a precisión; el paper asociado mide esta deriva, pero no se ofrecen cifras en la información disponible.
+- Sesgos conocidos: no disponibles; al heredar el modelo base, arrastra los sesgos de sus datos de entrenamiento, no documentados en esta ficha.
+- Riesgo de alucinación: inherente a los modelos generativos; no se han publicado evaluaciones específicas de fidelidad para esta compilación.
+- Idiomas soportados: no disponibles; conviene validar el comportamiento multilingüe antes de usarlo en producción.
+- Longitud de contexto: no disponible; planificar el dimensionamiento de la caché KV es complicado sin este dato.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero debe conservarse el LICENSE y el NOTICE de modificación.
+- Compatibilidad: el formato compressed-tensors está pensado para vLLM; otros runtimes pueden requerir conversión.
+- El artículo asociado tiene fecha de 2026 y el repositorio se creó en noviembre de 2026; verificar la vigencia de las recetas y resultados antes de reproducir experimentos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Level5Tech/clef-FP8
+- Modelo en Hugging Face: https://huggingface.co/Level5Tech/clef-FP8
 - Modelo base: https://huggingface.co/Cloudflare/clef
+- Artículo (arXiv): https://arxiv.org/abs/2611.15671
 - Repositorio de benchmarks y recetas: https://github.com/Level5Tech/clef-quant-bench
+- Colección con las seis compilaciones: https://huggingface.co/collections/Level5Tech/the-noise-floor-of-a-quantization-comparison-6afd62e8288cc5e14becefaf
+- Release archivada (Zenodo): https://doi.org/10.5281/zenodo.24184497

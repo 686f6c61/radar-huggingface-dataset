@@ -2,94 +2,90 @@
 
 ## Resumen
 
-SenseNova-Loop-9B-EXL3-3.0bpw es una cuantizacion EXL3 (ExLlamaV3) a 3,0 bits por peso del modelo multimodal SenseNova-Loop-9B, desarrollado originalmente por SenseTime. La publica el usuario SourceHat-Labs como un checkpoint listo para servir con el runtime exllamav3, orientado a despliegues con memoria de GPU ajustada. El modelo base resuelve tareas de imagen-a-texto y conversacion multimodal, y esta cuantizacion busca reducir el espacio en VRAM manteniendo una cabeza de salida en BF16 y una codificacion posicional nativa de 524.288 tokens.
+SenseNova-Loop-9B-EXL3-3.0bpw es una cuantizacion EXL3 a 3.0 bits por peso del modelo multimodal SenseNova-Loop-9B de SenseTime, publicada por SourceHat-Labs. El modelo base es un transformer multimodal de tipo image-text-to-text orientado a conversacion, con atencion sobre una ventana de contexto nativa de 524.288 tokens. Esta version cuantizada reduce el peso en disco del repositorio a 6,4 GB, lo que la hace viable en GPUs de consumo con 16 GiB de VRAM en modo target-only.
 
-La relevancia de esta ficha esta en que el checkpoint no es una cuantizacion generica: conserva tensores criticos en mayor precision (144 tensores recurrentes y de router en FP32, embedding de entrada, lineales de vision y lineales nativas de draft en 8 bits) y documenta las asignaciones exactas en ficheros CSV y en `quantization_config.json`. Ademas incluye los pesos de decodificacion especulativa nativos del modelo original, aunque el autor advierte que la paridad especulativa exacta y un despliegue fisico en 16 GiB son comprobaciones pendientes.
+La relevancia de esta publicacion radica en la ingenieria de cuantizacion: mantiene la cabeza de salida en BF16, la codificacion posicional nativa de 524.288 tokens y 144 tensores recurrentes y de router en FP32, mientras aplica 8 bits a los embeddings de entrada, las capas lineales de vision y los lineales del draft especulativo nativo. El autor documenta la asignacion exacta de precisiones en ficheros CSV y un config de cuantizacion incluidos en el repositorio.
 
-El checkpoint ocupa 6,4 GB en el repositorio y declara 3.697.758.848 parametros reales en safetensors, una cifra inferior al "9B" nominal del nombre, probablemente por el recuento efectivo de tensores cuantizados. La licencia es Apache-2.0.
+El modelo esta pensado para despliegue con ExLlamaV3 (libreria `exllamav3`) y se distribuye con pesos en safetensors y codigo personalizado. La licencia es Apache 2.0, heredada del modelo base. El autor advierte que la paridad especulativa exacta y un despliegue fisico en 16 GiB son comprobaciones aun no completadas, y recomienda el modo target-only como configuracion verificada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SenseNova Loop (arquitectura propia con decodificacion especulativa nativa; port en exllamav3) |
-| Parametros totales | 3.697.758.848 (segun safetensors); nombre comercial 9B |
+| Arquitectura | Transformer multimodal image-text-to-text (familia SenseNova-Loop), con capas recurrentes y router; decodificacion especulativa nativa |
+| Parametros totales | 3.697.758.848 (segun safetensors del repo cuantizado) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 524.288 tokens de codificacion posicional nativa; el perfil de serving limita la longitud maxima por peticion segun la cache compartida (262.144 tokens Q8 en las pruebas) |
-| Tipos de cuantizacion | EXL3 a 3,0 bpw; cabeza de salida BF16; 144 tensores recurrentes y de router FP32; embedding de entrada, lineales de vision y lineales de draft en 8 bits |
+| Longitud de contexto | 524.288 tokens (codificacion posicional nativa); cache Q8 de 262.144 tokens usada en las pruebas |
+| Tipos de cuantizacion | EXL3 3.0 bpw; cabeza de salida BF16; 144 tensores recurrentes y de router FP32; embeddings de entrada, lineales de vision y lineales del draft en 8 bits |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (EXL3), requiere runtime exllamav3 con port de la arquitectura SenseNova Loop |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (ExLlamaV3, `exllamav3`), con `custom_code` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base SenseNova-Loop-9B emplea una arquitectura propia denominada SenseNova Loop, que integra pesos de decodificacion especulativa nativos junto al modelo objetivo. Esta cuantizacion no reentrena ni modifica el comportamiento del modelo original: parte de los pesos de SenseTime en el commit `fa381f7c466739475e172a7d3234e77351e4f613` y aplica cuantizacion EXL3 a 3,0 bits por peso, preservando en mayor precision los componentes mas sensibles. En concreto, mantiene una cabeza de salida BF16, la codificacion posicional nativa de 524.288 tokens, 144 tensores recurrentes y de router en FP32, y el embedding de entrada, las lineales de vision y las lineales de draft nativas en 8 bits.
+El modelo base SenseNova-Loop-9B emplea una arquitectura transformer multimodal con componentes recurrentes y de router, segun se deduce de la presencia de 144 tensores recurrentes y de router preservados en FP32 en esta cuantizacion. Incorpora un modulo de vision con capas lineales cuantizadas a 8 bits y un mecanismo de decodificacion especulativa nativo cuyos pesos draft se incluyen en el repositorio, tambien a 8 bits. La codificacion posicional nativa alcanza 524.288 tokens.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las tecnicas de alineacion (RLHF, DPO) del modelo base en la informacion proporcionada. La innovacion tecnica destacable de esta publicacion es la preservacion selectiva de precision y la inclusion de pesos especulativos nativos, junto con la documentacion de asignaciones exactas en `PRECISION-ALLOCATION.csv`, `TENSOR-INVENTORY.csv` y `quantization_config.json`. El autor verifico la release con dos cargas independientes en GPU, fixtures de texto y vision, y cuatro flujos target-only con una cache Q8 compartida de 262.144 tokens.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base utilizo RLHF o DPO. La model card de esta cuantizacion no detalla esos aspectos y se limita a describir las decisiones de precision y el proceso de verificacion: dos cargas independientes en GPU, fixtures de texto y vision, y cuatro streams target-only con una cache Q8 compartida de 262.144 tokens. Los picos medidos en modo target-only fueron de 14,71 y 15,30 GiB en las dos formas de prueba.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multimodal: pipeline declarado `image-text-to-text`, con soporte de entradas de imagen y texto.
-- Razonamiento y conversacion multi-turno: tag `conversational`.
-- Procesamiento de vision: lineales de vision conservadas en 8 bits, con fixtures de vision verificados por el autor.
-- Decodificacion especulativa: incluye los pesos nativos de draft, aunque la paridad especulativa exacta esta pendiente de verificacion.
-- Contexto largo: codificacion posicional nativa de 524.288 tokens, sujeta al limite de la cache compartida en el perfil de serving.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno con ventana de contexto muy extensa (hasta 524.288 tokens en codificacion nativa).
+- Procesamiento de imagen y texto combinados (pipeline `image-text-to-text`), adecuado para tareas de vision-lenguaje.
+- Decodificacion especulativa nativa incluida en los pesos, aunque el autor recomienda el modo target-only como configuracion verificada.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 - Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales (thinking mode, audio): no disponible en la informacion proporcionada.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistencia conversacional multimodal en produccion con VRAM limitada: el checkpoint a 3,0 bpw y 6,4 GB de repositorio permite servir un modelo de vision-lenguaje en GPUs de menor capacidad, usando el modo target-only verificado por el autor.
-- Analisis de documentos con imagenes y texto largo: la codificacion posicional nativa de 524.288 tokens y la cache Q8 compartida de 262.144 tokens permiten procesar conversaciones o documentos extensos con contenido visual intercalado.
-- Despliegue en entornos con CUDA y PyTorch controlados: el runtime exllamav3 incluido en `runtime/exllamav3-sensenova-source.tar.gz` se compila para el entorno concreto, lo que encaja en infraestructuras con versiones fijadas de CUDA y PyTorch.
-- Prototipado e investigacion sobre cuantizacion EXL3: los ficheros `PRECISION-ALLOCATION.csv`, `TENSOR-INVENTORY.csv` y `quantization_config.json` permiten auditar la asignacion de precision por tensor y reproducir el proceso.
-- Evaluacion de decodificacion especulativa: el checkpoint incluye los pesos nativos de draft, util para experimentar con aceleracion especulativa una vez validada la paridad.
-- Servicio de imagen-a-texto en modo target-only: el autor verifico cuatro flujos target-only con picos muestreados de 14,71 y 15,30 GiB en dos formas de prueba, lo que sirve como referencia para dimensionar GPUs.
-- Integracion en pipelines de inferencia con ExLlamaV3: el perfil de serving de referencia (`runtime/REFERENCE-PROFILE.json`) documenta los ajustes probados, lo que facilita replicar la configuracion en produccion.
+- Analisis de documentos extensos con imagenes intercaladas: la ventana de 524.288 tokens permite procesar informes, manuales o expedientes completos con figuras y tablas sin truncar el contexto.
+- Asistencia conversacional de largo alcance: el modelo puede mantener conversaciones multi-turno con historial muy extenso, util en soporte tecnico o tutoria donde el contexto acumulado es relevante.
+- Procesamiento de imagenes en pipelines de accesibilidad: descripcion de capturas, diagramas o graficos dentro de un flujo de texto, aprovechando el modulo de vision cuantizado a 8 bits.
+- Despliegue en estaciones de trabajo con GPU de 16 GiB: el peso de 6,4 GB y los picos medidos de 14,71-15,30 GiB en target-only permiten ejecutar el modelo en hardware de consumo de gama alta con ExLlamaV3.
+- Prototipado de aplicaciones multimodales en local: la licencia Apache 2.0 y el formato safetensors facilitan la integracion en entornos de investigacion sin restricciones comerciales.
+- Evaluacion de tecnicas de cuantizacion: el repositorio incluye `PRECISION-ALLOCATION.csv`, `TENSOR-INVENTORY.csv` y `quantization_config.json`, utiles para estudiar el impacto de mezclar precisiones en modelos multimodales.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-Los unicos datos de rendimiento aportados son los picos de memoria muestreados por el autor en modo target-only: 14,71 GiB y 15,30 GiB en dos formas de prueba, con una cache Q8 compartida de 262.144 tokens.
+Los unicos datos de rendimiento aportados por el autor son mediciones de memoria: picos de 14,71 y 15,30 GiB en modo target-only con cache Q8 de 262.144 tokens, en dos formas de prueba distintas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: picos muestreados de 14,71 y 15,30 GiB en modo target-only con cache Q8 compartida de 262.144 tokens; el autor advierte que un despliegue fisico en 16 GiB es una comprobacion pendiente.
-- GPU recomendadas: no disponible en la informacion proporcionada; por los picos de memoria, se requiere una GPU con al menos 16 GiB para el modo target-only verificado.
-- Cabe en consumer GPU: no confirmado; el autor indica que el despliegue fisico en 16 GiB esta sin terminar, por lo que no se puede garantizar en GPUs consumer de 16 GiB.
-- Opciones de despliegue: runtime exllamav3 con el port de SenseNova Loop incluido en `runtime/exllamav3-sensenova-source.tar.gz`, compilado para el entorno CUDA/PyTorch del usuario. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada: 14,71-15,30 GiB en modo target-only con cache Q8 de 262.144 tokens (medido por el autor); el peso en disco es de 6,4 GB.
+- GPU recomendadas: no especificadas por el autor; por el perfil de memoria, encaja en GPUs con 16 GiB o mas.
+- Cabe en GPU de consumo: si, en modelos de 16 GiB como RTX 4080/4090 o equivalentes, segun las mediciones del autor; un despliegue fisico en 16 GiB se describe como comprobacion pendiente.
+- Opciones de despliegue: ExLlamaV3 (libreria `exllamav3`), con guia de servicio en `runtime/SERVING.md` y perfil de referencia en `runtime/REFERENCE-PROFILE.json`.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la guia de servicio menciona ajustes seleccionados y throughput para esta cuantizacion, pero no se incluyen cifras en el material disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SenseNova-Loop-9B-EXL3-3.0bpw | 3.697.758.848 (safetensors) | 524.288 tokens nativos | EXL3 3,0 bpw | apache-2.0 | Hugging Face, runtime exllamav3 |
-| sensenova/SenseNova-Loop-9B (base) | no disponible | 524.288 tokens nativos | BF16 original | no disponible en la informacion | Hugging Face |
-| Otras cuantizaciones de SenseNova-Loop-9B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SenseNova-Loop-9B-EXL3-3.0bpw | 3.697.758.848 (repo cuantizado) | 524.288 tokens | EXL3 3.0 bpw | Apache 2.0 | Hugging Face, 159 descargas |
+| SenseNova-Loop-9B (base) | no disponible | 524.288 tokens | BF16 original | Apache 2.0 | Hugging Face (sensenova/SenseNova-Loop-9B) |
+| Alternativas de 9B multimodales | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos comparables en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre esta cuantizacion y otras alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La paridad exacta de la decodificacion especulativa esta pendiente de verificacion; el autor recomienda usar el modo target-only como configuracion verificada.
-- El despliegue fisico en 16 GiB no esta confirmado; los picos de memoria muestreados (14,71 y 15,30 GiB) dejan poco margen y no garantizan su funcionamiento en GPUs de 16 GiB.
-- La cuantizacion a 3,0 bpw puede degradar la calidad respecto al modelo base en BF16; no se aportan metricas de evaluacion que cuantifiquen esa perdida.
-- El checkpoint requiere compilar el runtime exllamav3 para el entorno CUDA/PyTorch concreto, lo que anade complejidad de despliegue y dependencia de versiones.
-- La longitud maxima por peticion en el perfil de serving esta limitada por la cache compartida (262.144 tokens Q8 en las pruebas), aunque la codificacion posicional nativa sea de 524.288 tokens.
-- No se dispone de informacion sobre sesgos conocidos, riesgo de alucinacion, idiomas soportados ni limitaciones de contexto del modelo base.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base y del runtime exllamav3 por separado.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad.
+- La paridad especulativa exacta con el modelo original no esta verificada; el autor recomienda usar el modo target-only.
+- El despliegue fisico en 16 GiB se describe como comprobacion no completada, pese a que los picos medidos quedan por debajo de ese umbral.
+- La cuantizacion a 3.0 bpw puede introducir degradacion en tareas sensibles a la precision; no se han publicado evaluaciones de calidad frente al modelo BF16.
+- No hay informacion sobre sesgos, tasas de alucinacion ni comportamiento multilingue.
+- Requiere ExLlamaV3 y codigo personalizado (`custom_code`), lo que limita la portabilidad a otros runtimes como llama.cpp, Ollama o vLLM.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base deben verificarse en su propia model card.
+- El modelo base es de SenseTime; conviene revisar las politicas de uso aceptable del autor original antes de un despliegue en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SourceHat-Labs/SenseNova-Loop-9B-EXL3-3.0bpw
+- Repositorio Hugging Face: https://huggingface.co/SourceHat-Labs/SenseNova-Loop-9B-EXL3-3.0bpw
 - Modelo base: https://huggingface.co/sensenova/SenseNova-Loop-9B
-- Runtime incluido en el repositorio: `runtime/exllamav3-sensenova-source.tar.gz`
-- Perfil de serving de referencia: `runtime/REFERENCE-PROFILE.json`
-- Asignacion de precision: `PRECISION-ALLOCATION.csv`
-- Inventario de tensores: `TENSOR-INVENTORY.csv`
-- Configuracion de cuantizacion: `quantization_config.json`
+- Fuente de servicio (incluida en el repo): runtime/exllamav3-sensenova-source.tar.gz
+- Perfil de referencia (incluido en el repo): runtime/REFERENCE-PROFILE.json
+- Guia de servicio (incluida en el repo): runtime/SERVING.md
+- Asignacion de precisiones (incluida en el repo): PRECISION-ALLOCATION.csv
+- Inventario de tensores (incluido en el repo): TENSOR-INVENTORY.csv

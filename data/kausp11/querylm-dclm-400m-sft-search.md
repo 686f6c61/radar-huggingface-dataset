@@ -1,84 +1,90 @@
 # Kausp11/querylm-dclm-400m-sft-search
 
 ## Resumen
-QueryLM 400M (DCLM-Edu), search fine-tuned, es un modelo de lenguaje de tipo decoder-only desarrollado por el usuario Kausp11 y publicado en Hugging Face. Se trata de la variante afinada para conversación del modelo base `Kausp11/querylm-dclm-400m`, entrenado desde cero sobre texto que incorpora bloques de búsqueda en línea (una consulta seguida de un pasaje recuperado). El objetivo es que el modelo aprenda a escribir consultas y a leer pasajes como parte de la generación de texto ordinaria, sin depender de una arquitectura externa de agentes.
 
-El modelo emplea una arquitectura estilo nanochat con 14 capas, anchura de 1.280, 10 cabezas de atención, feed-forward de 5.120 y una longitud de contexto de 4.095 tokens. Reporta 401,2 M de parámetros (842,2 M almacenados, incluyendo value embeddings) y se distribuye en formato safetensors con código personalizado (`modeling_nanochat.py`), por lo que requiere `trust_remote_code=True` para cargarse con transformers.
+QueryLM 400M (DCLM-Edu) search fine-tuned es un modelo de lenguaje causal de pequeno tamano desarrollado por el usuario Kausp11, derivado del modelo base `Kausp11/querylm-dclm-400m` mediante un ajuste fino supervisado (SFT) de una epoca sobre conversaciones usuario-asistente. Su particularidad es que esta disenado para emitir bloques de busqueda en linea (`<WEB_QUERY>` y `<WEB_RESPONSE>`) como parte de la generacion de texto normal, de modo que el propio modelo escribe la consulta, el llamante ejecuta la recuperacion y el modelo continua la respuesta leyendo el pasaje insertado.
 
-Su relevancia radica en que integra el mecanismo de búsqueda dentro del propio flujo generativo mediante tokens especiales (`<WEB_QUERY>`, `</WEB_QUERY>`, `<WEB_RESPONSE>`, `</WEB_RESPONSE>`), lo que permite al desarrollador intercalar un recuperador propio (BM25, API de búsqueda web, etc.) sin reentrenar el modelo. Es un modelo pequeño, en inglés y con licencia no especificada, orientado a experimentación e investigación más que a producción a gran escala.
+La arquitectura es un decoder estilo nanochat con 14 capas, anchura 1.280, 10 cabezas de atencion, feed-forward de 5.120 y una ventana de contexto de 4.095 tokens. El autor reporta 401,2 M de parametros, aunque el repositorio almacena 842,2 M en safetensors (incluyendo value embeddings). El modelo parte de un preentrenamiento sobre DCLM-Edu anotado con bloques de busqueda generados por un anotador (Gemma 4 E4B-it con adaptador LoRA) y pasajes recuperados con BM25 sobre el corpus Sphere.
+
+Es relevante ahora porque ejemplifica una via de bajo coste para dotar de recuperacion aumentada (RAG) a modelos pequenos sin depender de infraestructura externa de orquestacion: el flujo de busqueda queda codificado en los propios tokens del modelo. Con licencia Apache 2.0 y solo 1,7 GB de repositorio, es un candidato para experimentacion en entornos con recursos limitados y para estudiar el comportamiento de modelos que "deciden" cuando buscar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only estilo nanochat (transformer), 14 capas, anchura 1.280, 10 cabezas, feed-forward 5.120, head dim 128 |
-| Parametros totales | 401,2 M reportados (842,2 M almacenados, incluyendo value embeddings) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Decoder transformer estilo nanochat (14 capas, anchura 1.280, 10 cabezas, feed-forward 5.120, head dim 128) |
+| Parametros totales | 401,2 M reportados por el autor; 842,2 M almacenados en safetensors (incluye value embeddings) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 4.095 tokens |
-| Tipos de cuantizacion | No disponible (solo se documenta bfloat16 en el ejemplo de uso) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (con código personalizado `modeling_nanochat.py`) |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16; el autor no documenta cuantizaciones) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, con codigo personalizado (`modeling_nanochat.py`) y `trust_remote_code=True` |
 
 ## Arquitectura y entrenamiento
-La arquitectura es un decoder transformer de estilo nanochat con 14 capas, anchura de 1.280, 10 cabezas de atención, dimensión de cabeza 128 y feed-forward de 5.120, con un contexto máximo de 4.095 tokens. El tokenizador es el de SmolLM2 ampliado con cuatro tokens especiales para los bloques de búsqueda, alcanzando un vocabulario de 49.156 entradas. El modelo incorpora value embeddings, lo que explica la diferencia entre los 401,2 M de parámetros reportados y los 842,2 M almacenados en safetensors.
 
-El preentrenamiento se realizó sobre DCLM-Edu, anotado con bloques de búsqueda por un modelo anotador afinado (Gemma 4 E4B-it con un adaptador LoRA). El anotador marca posiciones donde una búsqueda resultaría útil (probabilidad de inserción de al menos 0,05 y separación mínima de 40 caracteres) y redacta consultas de hasta 24 tokens. Los pasajes provienen de recuperación BM25 sobre el corpus web público Sphere y se acortan mediante limpieza extractiva; una inserción solo se conserva si el pasaje solapa con el texto posterior del documento (ROUGE-1 F1 de al menos 0,1 frente a los siguientes 260 caracteres). El presupuesto de preentrenamiento fue de 10.100 actualizaciones, 10,6 B de tokens procesados (6,8 B de documentos), con lotes de 256 secuencias de 4.095 tokens (1.048.320 tokens por actualización), optimizador Muon para pesos matriciales (LR pico 0,02828) y AdamW para embeddings y cabeza de salida, con 40 pasos de calentamiento y decaimiento lineal hasta el 5 % del pico.
+El modelo es un transformer decoder de tipo GPT con atencion causal, siguiendo el diseno nanochat: 14 capas, dimension de modelo 1.280, 10 cabezas de atencion con dimension de cabeza 128 y capa feed-forward de 5.120. La tokenizacion parte del tokenizer de SmolLM2, ampliado con cuatro tokens especiales de busqueda: `<WEB_QUERY>` (id 49152), `</WEB_QUERY>` (49153), `<WEB_RESPONSE>` (49154) y `</WEB_RESPONSE>` (49155), alcanzando un vocabulario de 49.156 tokens. El preentrenamiento uso Muon para pesos matriciales (LR pico 0,02828) y AdamW para embeddings y cabeza de salida, con lotes de 256 secuencias de 4.095 tokens (1.048.320 tokens por actualizacion), 40 pasos de calentamiento y decaimiento lineal hasta el 5% del pico. El presupuesto fue de 10.100 actualizaciones, procesando 10,6 B tokens.
 
-El ajuste fino se realizó durante una época sobre aproximadamente 53.000 conversaciones usuario-asistente: un 64 % para habilidades generales de chat (subconjuntos de SmolTalk), un 15 % para tool calling (subconjuntos de SmolTalk2) sin búsqueda, y un 21 % de conversaciones de SmolTalk cuyos turnos del asistente fueron anotados con bloques de búsqueda mediante el mismo pipeline del preentrenamiento (38.436 bloques en 9.713 conversaciones). En total, 35,2 M de tokens empaquetados en secuencias de 4.096 tokens, con pérdida sobre el texto del asistente, las consultas y el fin de turno; los tags de respuesta y el pasaje no contribuyen a la pérdida, de modo que el modelo no genera pasajes: los aporta el llamador.
+Los datos de preentrenamiento son DCLM-Edu anotados con bloques de busqueda por un modelo anotador (Gemma 4 E4B-it con LoRA): se marcan posiciones donde una busqueda ayudaria (probabilidad de insercion de al menos 0,05, separadas al menos 40 caracteres) y se escribe una consulta de como maximo 24 tokens. Los pasajes provienen de recuperacion BM25 sobre el corpus web publico Sphere y se acortan con limpieza extractiva; una insercion solo se conserva si el pasaje solapa con el texto posterior del documento (ROUGE-1 F1 de al menos 0,1 frente a los siguientes 260 caracteres). El ajuste fino supervisado uso unas 53.000 conversaciones: aproximadamente el 64% ensenan habilidades de chat general (subconjuntos de SmolTalk), el 15% tool calling (subconjuntos de SmolTalk2) sin busqueda, y el 21% son conversaciones de SmolTalk cuyos turnos del asistente fueron anotados con bloques de busqueda por el mismo pipeline (38.436 bloques en 9.713 conversaciones). En total, 35,2 M de tokens empaquetados en secuencias de 4.096 tokens, con perdida sobre el texto del asistente, las consultas y el fin de turno. La perdida no cubre los tags de respuesta ni el pasaje, de modo que el modelo no genera pasajes: los aporta el llamante.
 
 ## Capacidades
-- Generación de texto causal en inglés, utilizable como modelo de lenguaje convencional sin búsqueda.
-- Generación de consultas de búsqueda estructuradas mediante los tokens `<WEB_QUERY>` y `</WEB_QUERY>` (hasta 24 tokens por consulta).
-- Lectura e integración de pasajes recuperados externamente insertados entre `<WEB_RESPONSE>` y `</WEB_RESPONSE>` para continuar la respuesta.
-- Conversación multi-turno en formato de texto plano con prefijos `System:`, `User:` y `Assistant:`, sin plantilla de chat (`apply_chat_template` no aplica).
-- Tool calling y function calling, adquiridos mediante el ajuste fino con subconjuntos de SmolTalk2 (15 % de los datos de SFT).
-- Habilidades generales de chat y asistencia, procedentes de los subconjuntos de SmolTalk (64 % de los datos de SFT).
-- No dispone de visión, audio ni modo de razonamiento extendido (thinking mode) documentados.
+
+- Generacion de texto causal en ingles, con formato de chat en texto plano mediante prefijos `System:`, `User:` y `Assistant:` (sin plantilla de chat; `apply_chat_template` no aplica).
+- Emision de bloques de busqueda: el modelo abre `<WEB_QUERY>`, escribe una consulta (hasta 24 tokens) y cierra con `</WEB_QUERY>`; tras insertar el pasaje recuperado entre `<WEB_RESPONSE>` y `</WEB_RESPONSE>`, continua la respuesta leyendo el pasaje.
+- Uso sin busqueda como modelo causal estandar, o con busqueda deshabilitada mediante `bad_words_ids` sobre el token de apertura de consulta.
+- Tool calling y function calling, aprendido de subconjuntos de SmolTalk2 durante el ajuste fino.
+- Conversacion multi-turno con contexto de 4.095 tokens.
+- Capacidad de razonamiento multi-paso limitada, apoyada en la insercion de busquedas en el flujo de generacion.
+- No dispone de vision, audio ni modo de pensamiento explicito.
 
 ## Casos de uso
-- Asistente conversacional con búsqueda web integrada: el desarrollador ejecuta el modelo para que emita una consulta, la envía a su recuperador (API de búsqueda, índice BM25) e inserta el pasaje en el bloque `<WEB_RESPONSE>` para que el modelo redacte la respuesta final; el formato de bloques hace que el flujo sea explícito y controlable.
-- Respuesta a preguntas sobre documentación interna: con un índice BM25 sobre manuales o wikis corporativas, el modelo genera la consulta, recibe el fragmento relevante y compone la respuesta, todo dentro de la ventana de 4.095 tokens.
-- Prototipado de pipelines RAG de bajo coste: al ser un modelo de 401,2 M de parámetros, puede ejecutarse en CPU en bfloat16 (como demuestra el ejemplo de la model card) para validar la lógica de recuperación antes de escalar a modelos mayores.
-- Investigación sobre modelos que aprenden a buscar: sirve como banco de pruebas para estudiar cómo un modelo pequeño aprende a decidir cuándo insertar una consulta y cómo interpreta el pasaje recuperado, dado que el preentrenamiento incluye bloques de búsqueda anotados.
-- Integración en agentes con tool calling: los datos de SmolTalk2 permiten al modelo emitir llamadas a funciones dentro de conversaciones, útil para asistentes que combinan búsqueda y herramientas externas.
-- Educación y demostraciones técnicas: el script de la model card muestra el ciclo completo consulta-recuperación-respuesta en pocas líneas, adecuado para talleres o tutoriales sobre recuperación aumentada.
-- Clasificación y reescritura de consultas: el modelo puede generar consultas cortas (máximo 24 tokens) a partir de una pregunta del usuario, reutilizables como entrada de un motor de búsqueda independiente.
+
+- Asistente de preguntas y respuestas con RAG ligero: el modelo escribe la consulta, un recuperador externo (BM25, API de busqueda web) devuelve un pasaje y el modelo responde leyendo el pasaje; adecuado por su bajo coste y porque el flujo de busqueda esta integrado en la generacion.
+- Prototipado de agentes de busqueda en entornos con pocos recursos: con 401,2 M de parametros reportados y pesos en bfloat16, puede ejecutarse en CPU o en GPU de gama baja para iterar sobre disenos de agentes.
+- Educacion e investigacion sobre comportamiento de busqueda: permite estudiar cuando un modelo pequeno decide insertar una consulta y como usa el pasaje recuperado, gracias a la anotacion explicita de posiciones de insercion.
+- Chatbot de dominio acotado con corpus propio: sustituyendo el recuperador por un indice interno (documentacion tecnica, base de conocimiento), el modelo responde con pasajes recuperados y mantiene conversaciones multi-turno dentro de 4.095 tokens.
+- Generacion de consultas de busqueda como subtarea: el modelo puede usarse solo para producir la consulta (`<WEB_QUERY>...`) que alimenta un motor de busqueda externo, integrandose en pipelines de recuperacion.
+- Evaluacion de tecnicas de recuperacion aumentada: al separar la generacion de consulta y la lectura del pasaje, sirve como banco de pruebas para comparar recuperadores (BM25, densos) manteniendo fijo el modelo generador.
+- Tool calling en asistentes simples: los subconjuntos de SmolTalk2 permiten integrarlo en flujos donde el modelo invoca funciones externas, aunque con las limitaciones de un modelo de 400 M.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente incluye la salida de un script de ejemplo en CPU con un pasaje fijo, que el propio autor advierte que muestra la mecánica y no la precisión del modelo.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye un ejemplo de ejecucion en CPU con bfloat16 que muestra la mecanica del flujo de busqueda, pero el propio autor advierte que el pasaje es una cadena fija y que la salida ilustra el funcionamiento, no la precision del modelo.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: al tratarse de un modelo de 401,2 M de parámetros reportados (842,2 M almacenados), en bfloat16 los pesos ocupan aproximadamente 1,7 GB (tamaño del repositorio); en float32 serían unos 3,4 GB.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM es suficiente; el ejemplo de la model card se ejecutó en CPU en bfloat16 con torch 2.8.0 y transformers 4.56.0.
-- Cabe en GPU consumer: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares, con amplio margen.
-- Opciones de despliegue: transformers con `trust_remote_code=True` (requisito del código personalizado `modeling_nanochat.py`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, y el formato GGUF no está disponible en el repositorio.
-- Latencia y throughput estimados: no disponibles; el autor solo reporta una ejecución de ejemplo en CPU sin métricas de tiempo.
+
+- VRAM estimada para inferencia: con pesos en bfloat16 y 842,2 M parametros almacenados, aproximadamente 1,7 GB; en float32, unos 3,4 GB. La cuantizacion a 8 o 4 bits no esta documentada por el autor.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien cabe en CPU, como demuestra el ejemplo de la model card ejecutado en CPU con bfloat16 y torch 2.8.0.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna con 4 GB o mas.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` (el repositorio incluye `modeling_nanochat.py`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y el codigo personalizado puede requerir adaptaciones para esos motores.
+- Latencia y throughput estimados: no disponibles; el ejemplo del autor se ejecuto en CPU con generacion determinista (`do_sample=False`), sin cifras de latencia publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| QueryLM 400M SFT search (este modelo) | 401,2 M reportados (842,2 M almacenados) | 4.095 tokens | Inglés | No disponible | safetensors + custom code | Búsqueda integrada mediante tokens especiales; SFT con tool calling |
-| SmolLM2 (familia, referencia del tokenizador) | No disponible en la informacion | No disponible | No disponible | No disponible | No disponible | El tokenizador de QueryLM se basa en el de SmolLM2 |
-| Gemma 4 E4B-it (anotador usado en el pipeline) | No disponible en la informacion | No disponible | No disponible | No disponible | No disponible | Usado con un adaptador LoRA para anotar bloques de búsqueda, no como modelo comparable directo |
+| Modelo | Parametros | Contexto | Enfoque de busqueda | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| QueryLM 400M SFT search (este) | 401,2 M reportados (842,2 M almacenados) | 4.095 tokens | Bloques de busqueda integrados en la generacion | Apache 2.0 | Hugging Face, requiere `trust_remote_code` |
+| SmolLM2 (familia) | 135 M a 1.700 M | hasta 8.192 tokens en variantes mayores | No integrado; RAG externo | Apache 2.0 | Hugging Face, transformers nativo |
+| Modelos nanochat de referencia | no disponible | no disponible | No integrado | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones completas de modelos alternativos en la información proporcionada para establecer una comparación cuantitativa rigurosa.
+La comparativa se limita a la familia SmolLM2, cuyo tokenizer sirve de base a este modelo y que constituye la alternativa natural de tamano similar para generacion de texto en ingles. No se dispone de datos de benchmarks para comparar rendimiento de forma cuantitativa.
 
 ## Limitaciones y advertencias
-- El modelo solo soporta inglés; no se documenta soporte multilingüe.
-- La ventana de contexto es de 4.095 tokens, muy limitada para conversaciones largas o documentos extensos.
-- Riesgo de alucinación: el ejemplo de la model card produce una respuesta factualmente incorrecta (afirma que Canberra es la ciudad más grande de Australia y capital de Queensland), lo que evidencia que el modelo puede deformar el pasaje recuperado; el autor advierte que la salida muestra la mecánica, no la precisión.
-- El modelo no genera pasajes: los tags de respuesta y el pasaje no contribuyen a la pérdida, por lo que el llamador debe aportar siempre el contenido recuperado.
-- No hay plantilla de chat: el formato es texto plano con prefijos `System:`, `User:` y `Assistant:`, y `apply_chat_template` no es aplicable.
-- Requiere `trust_remote_code=True`, lo que ejecuta código del repositorio; el autor recomienda fijar `revision=` a un commit revisado.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las restricciones de redistribución.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validación externa de la comunidad.
-- El pipeline de anotación depende de un modelo anotador (Gemma 4 E4B-it con LoRA) y de recuperación BM25 sobre Sphere; la calidad de los bloques de búsqueda hereda las limitaciones de ese pipeline.
-- No se documentan cuantizaciones oficiales ni soporte en motores de inferencia de alto rendimiento (vLLM, TGI, llama.cpp), lo que limita su despliegue en producción.
+
+- El modelo solo soporta ingles; no se documenta soporte multilingue.
+- Riesgo de alucinacion: el ejemplo de la model card muestra una respuesta incorrecta (afirma que Canberra es la ciudad mas grande y la capital de Queensland), lo que ilustra la fragilidad del modelo con 401,2 M de parametros.
+- El modelo no genera pasajes: la calidad de la respuesta depende del recuperador externo y del pasaje insertado; el autor no garantiza precision.
+- Contexto limitado a 4.095 tokens, lo que restringe conversaciones multi-turno y documentos largos.
+- Requiere `trust_remote_code=True` para cargar `modeling_nanochat.py`; el autor recomienda fijar `revision=` a un commit revisado, lo que anade riesgo de seguridad en produccion.
+- No hay plantilla de chat: el formato es texto plano con prefijos, lo que puede complicar la integracion con frameworks que esperan `apply_chat_template`.
+- La cuantizacion no esta documentada, por lo que el despliegue en motores como llama.cpp u Ollama requeriria conversion y validacion propias.
+- Sesgos conocidos: no documentados por el autor; al entrenarse sobre DCLM-Edu y SmolTalk, hereda los sesgos de esos corpus.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de benchmarks y de garantias de calidad desaconseja su uso en produccion sin evaluacion previa.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/Kausp11/querylm-dclm-400m-sft-search
 - Modelo base: https://huggingface.co/Kausp11/querylm-dclm-400m
 - Dataset de preentrenamiento DCLM-Edu: https://huggingface.co/datasets/HuggingFaceTB/dclm-edu
 - Corpus web Sphere: https://github.com/facebookresearch/Sphere
+- Referencia arXiv citada en los tags: arxiv:2611.26809 (no verificada en la informacion disponible)

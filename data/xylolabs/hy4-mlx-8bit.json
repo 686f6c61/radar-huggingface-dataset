@@ -32,11 +32,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 453,
+  "downloads_30d": 463,
   "trending_score": 0,
   "parameters": 769907408797,
   "parameters_human": "769.91B",
-  "storage_bytes": 828682452667,
+  "storage_bytes": 828681502977,
   "storage_human": "828.7 GB",
   "context_length": null,
   "base_model": "tencent/Hy4",

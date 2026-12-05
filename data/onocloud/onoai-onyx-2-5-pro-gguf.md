@@ -2,50 +2,50 @@
 
 ## Resumen
 
-onoai-onyx-2.5-pro-GGUF es una publicacion de pesos en formato GGUF alojada por el usuario onocloud en Hugging Face. Por los nombres de fichero incluidos en el repositorio (`Qwen2.5-VL-7B-Instruct.Q4_K_M.gguf` y `Qwen2.5-VL-7B-Instruct.F16-mmproj.gguf`) y por la etiqueta `qwen2_5_vl`, se trata de una conversion a GGUF de un modelo derivado de Qwen2.5-VL-7B-Instruct, un modelo vision-lenguaje de la familia Qwen2.5. El autor indica que el modelo fue afinado y convertido con Unsloth.
+Onoai Onyx 2.5 Pro es un modelo multimodal de tipo image-text-to-text desarrollado por Onocloud, distribuido en formato GGUF y construido sobre la arquitectura Qwen2.5-VL, tal como indican las etiquetas del repositorio. Con 7.615.616.512 parámetros totales (aproximadamente 7,6 mil millones), se posiciona en la franja de modelos de vision-lenguaje de tamano medio, pensados para despliegue en hardware asequible y en entornos de inferencia local mediante Ollama o llama.cpp.
 
-El repositorio tiene 6,0 GB y declara 7.615.616.512 parametros en safetensors, cifra coherente con un modelo de aproximadamente 7,6 mil millones de parametros. La model card no documenta el proceso de afinado, los datos utilizados, los idiomas soportados ni la licencia, por lo que buena parte de las especificaciones habituales quedan como no disponibles.
+El modelo se presenta bajo la etiqueta "sovereign", que sugiere un enfoque de despliegue soberano o autoalojado, y emplea una licencia propia denominada onocloud-sovereign-license. El repositorio tiene acceso restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargar los pesos. El pipeline declarado es image-text-to-text, y las etiquetas incluyen vision, multimodal y conversational.
 
-La relevancia practica del artefacto es que permite ejecutar un modelo multimodal (texto e imagen) de ~7,6B en llama.cpp mediante `llama-mtmd-cli`, con un fichero de proyeccion multimodal separado (`mmproj`) en F16 y el modelo principal cuantizado a Q4_K_M. Es, por tanto, un artefacto orientado a inferencia local en hardware de consumo, no una publicacion de investigacion con benchmarks propios.
+La relevancia actual del modelo radica en su combinacion de capacidades multimodales con un formato GGUF listo para cuantizacion y ejecucion en GPUs de consumo, ademas de su compatibilidad declarada con endpoints. No obstante, la informacion publica disponible es limitada: no se detallan idiomas soportados, composicion del dataset de entrenamiento ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-lenguaje (etiqueta `qwen2_5_vl`; derivado de Qwen2.5-VL-7B-Instruct) |
-| Parametros totales | 7.615.616.512 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Q4_K_M (modelo principal) y F16 (proyeccion multimodal, `mmproj`) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors declarados para el conteo de parametros) |
+| Arquitectura | Transformer multimodal basada en Qwen2.5-VL (vision-lenguaje) |
+| Parametros totales | 7.615.616.512 (~7,6 B) |
+| Parametros activos | no disponible (no es MoE segun los datos disponibles) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (el repo incluye pesos en formato GGUF; niveles concretos no disponibles) |
+| Idiomas soportados | no disponible (etiquetas de idioma: ar, en) |
+| Licencia | onocloud-sovereign-license (acceso restringido) |
+| Formato de pesos | GGUF (repo de 6,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-VL, un transformer multimodal que combina un codificador visual con un modelo de lenguaje para procesar imagenes y texto de forma conjunta. El repositorio incluye dos artefactos: el modelo lingual cuantizado en Q4_K_M y un fichero de proyeccion multimodal en F16, que es el esquema habitual de llama.cpp para modelos vision-lenguaje (el `mmproj` se carga por separado y conecta las representaciones visuales con el decoder de texto).
+El modelo se basa en la arquitectura Qwen2.5-VL, un transformer multimodal disenado para procesar imagenes y texto de forma conjunta. Qwen2.5-VL incorpora un codificador visual acoplado a un modelo de lenguaje, con soporte para entrada de imagenes y generacion de texto condicionada por contenido visual. Al tratarse de una adaptacion de Onocloud, es probable que se hayan aplicado ajustes posteriores sobre la base Qwen2.5-VL, aunque no se especifica en la informacion disponible el tipo de ajuste (fine-tuning supervisado, DPO, RLHF u otros).
 
-El autor afirma que el modelo fue afinado y convertido a GGUF con Unsloth, y menciona un entrenamiento "2x mas rapido" con dicha herramienta. No se especifica el numero de tokens de entrenamiento, la composicion del dataset de afinado, si hubo RLHF o DPO, ni que se modifico respecto al modelo base Qwen2.5-VL-7B-Instruct. Tampoco se documentan innovaciones tecnicas adicionales mas alla de la propia conversion a GGUF.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion ni innovaciones tecnicas especificas (como decodificacion especulativa o atencion lineal). La informacion publica del repositorio se limita a metadatos de etiquetado, formato y licencia.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato instruct, segun el nombre del fichero base (`Instruct`).
-- Procesamiento de imagenes y texto (vision-lenguaje), con soporte de entrada multimodal mediante `llama-mtmd-cli`.
-- Ejecucion en llama.cpp y llama-cpp, con soporte de plantillas de chat via `--jinja`.
-- Compatibilidad declarada con endpoints (`endpoints_compatible` en las etiquetas del repositorio).
-- Capacidades de tool calling, agentes o razonamiento multi-paso: no documentadas en la informacion proporcionada.
-- Capacidades multilingues: no documentadas; los idiomas soportados figuran como no disponibles.
-- Modo thinking, audio u otras capacidades especiales: no disponibles.
+- Generacion de texto condicionada por imagen (image-text-to-text), incluyendo descripcion de imagenes y respuesta a preguntas visuales.
+- Procesamiento multimodal: entrada conjunta de imagenes y texto.
+- Conversacion multi-turno (etiqueta "conversational").
+- Compatibilidad declarada con endpoints (etiqueta "endpoints_compatible").
+- Despliegue mediante Ollama y formatos GGUF (etiquetas "ollama" y "gguf").
+- Soporte de idiomas: las etiquetas indican arabe (ar) e ingles (en); el resto no disponible.
+- Capacidades de tool calling, agentes, razonamiento matematico o codigo: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente multimodal local: el modelo puede recibir una imagen junto a una pregunta de texto y responder de forma conversacional, lo que permite construir asistentes de escritorio o de linea de comandos que funcionen sin conexion usando llama.cpp.
-- Descripcion y analisis de imagenes en lotes: integrado en un script con `llama-mtmd-cli`, sirve para generar descripciones o extraer informacion de capturas, diagramas o fotografias de forma automatizada.
-- Prototipado rapido de aplicaciones vision-lenguaje: al estar en GGUF y caber en 6,0 GB de repositorio, permite validar ideas de producto en una GPU de consumo antes de invertir en modelos mayores.
-- Procesamiento de documentacion escaneada: con entrada de imagen, puede transcribir o resumir contenido visual de documentos en un pipeline local, evitando enviar datos a servicios externos.
-- Chat conversacional de proposito general: el fichero Q4_K_M puede usarse como LLM de texto con `llama-cli` para tareas de redaccion, resumen y respuesta a preguntas en entornos con recursos limitados.
-- Evaluacion comparativa de cuantizaciones: util para medir la perdida de calidad de Q4_K_M frente al modelo en bf16 en tareas de vision y texto, dado que el repositorio separa el modelo principal del `mmproj`.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse en local con llama.cpp, encaja en escenarios donde no se permite el envio de imagenes o texto a APIs de terceros.
+- Descripcion automatica de imagenes en catalogo: el modelo puede generar descripciones textuales de productos a partir de fotografias, aprovechando su pipeline image-text-to-text para enriquecer fichas de e-commerce.
+- Asistencia visual para accesibilidad: conversion de imagenes en descripciones textuales para lectores de pantalla, con inferencia local en GGUF para preservar privacidad.
+- Extraccion de informacion de documentos escaneados: procesamiento de imagenes de facturas o formularios y generacion de texto estructurado, adecuado por su naturaleza multimodal.
+- Chatbot con soporte de imagenes: conversaciones multi-turno donde el usuario adjunta imagenes y el modelo responde en ingles o arabe, segun las etiquetas de idioma.
+- Despliegue soberano en infraestructura propia: al emplear licencia propia y formato GGUF, encaja en escenarios donde se requiere ejecucion local sin dependencia de APIs externas.
+- Prototipado rapido con Ollama: integracion en entornos de desarrollo para probar flujos multimodales sin infraestructura GPU dedicada de gran escala.
+- Moderacion de contenido visual: analisis de imagenes para detectar contenido no deseado en plataformas, con despliegue en servidores propios.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +53,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero Q4_K_M ocupa aproximadamente 4-5 GB y el `mmproj` en F16 anade alrededor de 1 GB; se recomienda un margen adicional para el contexto KV, por lo que un presupuesto de 6-8 GB de VRAM es razonable para contextos moderados.
-- GPU recomendadas: tarjetas con 8 GB o mas de VRAM (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 4070) para el modelo cuantizado; A100 o H100 no son necesarias para este tamano.
-- Cabe en GPU de consumo: si, en la mayoria de GPU con 8 GB o mas; en GPU con menos VRAM puede recurrirse a offload parcial a CPU en llama.cpp.
-- Opciones de despliegue: llama.cpp (`llama-cli` para texto, `llama-mtmd-cli` para multimodal), llama-cpp y Ollama. La model card advierte que Ollama no soporta ficheros `mmproj` separados y propone crear un modelo unificado en bf16 desde el modelo fusionado con un `Modelfile`.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: con ~7,6 B parametros, una cuantizacion Q4 requiere aproximadamente 5-6 GB de VRAM; Q8 en torno a 8-9 GB; FP16 alrededor de 15-16 GB (estimaciones orientativas, no confirmadas por el autor).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para cuantizaciones bajas; A100 o H100 para precision completa y mayor throughput.
+- Cabe en GPU de consumo: si, en modelos con 8 GB o mas de VRAM usando cuantizaciones GGUF de 4-5 bits; el codificador visual anade requisitos adicionales no especificados.
+- Opciones de despliegue: Ollama (etiqueta explicita), llama.cpp por el formato GGUF, y potencialmente otros runners compatibles con GGUF; vLLM y TGI no estan confirmados para este repo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Multimodal | Licencia | Formato |
 |---|---|---|---|---|---|
-| onoai-onyx-2.5-pro-GGUF | 7,6B | no disponible | Si (vision-lenguaje) | no disponible | GGUF |
-| Qwen2.5-VL-7B-Instruct (base de referencia) | ~7,6B | no disponible en esta ficha | Si | no disponible en esta ficha | safetensors, GGUF |
-| Alternativas de ~7B vision-lenguaje | no disponible | no disponible | Si | no disponible | no disponible |
+| Onoai Onyx 2.5 Pro | ~7,6 B | no disponible | Si (Qwen2.5-VL) | onocloud-sovereign-license | GGUF |
+| Qwen2.5-VL-7B | ~7,6 B | 128K (segun model card original) | Si | Apache 2.0 (modelo base) | safetensors, GGUF |
+| LLaVA-OneVision-7B | ~7,6 B | 32K (segun model card) | Si | Apache 2.0 | safetensors |
+| InternVL2-8B | ~8 B | 8K-32K (segun variante) | Si | MIT (segun variante) | safetensors |
 
-La comparativa con alternativas concretas no puede completarse con la informacion proporcionada; el unico punto de referencia solido es el modelo base Qwen2.5-VL-7B-Instruct, del que este repositorio parece derivar.
+Nota: los datos de los modelos comparables provienen de sus model cards publicas; los de Onoai Onyx 2.5 Pro se limitan a lo indicado en la informacion disponible. La comparacion de rendimiento no puede realizarse por ausencia de benchmarks publicados para Onyx 2.5 Pro.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos del modelo ni del proceso de afinado.
-- Riesgo de alucinacion inherente a los modelos de ~7B, especialmente en tareas de razonamiento complejo y en la interpretacion de imagenes con texto denso.
-- No se especifican los idiomas soportados ni el contexto maximo; conviene validar ambos antes de usarlo en produccion.
-- La licencia figura como no disponible, lo que impide confirmar si se permite uso comercial; es imprescindible verificar la licencia del modelo base Qwen2.5-VL-7B-Instruct antes de desplegarlo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no hay evidencia publica de validacion independiente de la calidad del afinado.
-- La cuantizacion Q4_K_M introduce perdida de calidad frente a bf16, especialmente en tareas de vision que requieren precision en detalles.
-- Ollama no soporta el esquema de `mmproj` separado, segun la propia model card, lo que limita el despliegue directo en esa herramienta.
-- No hay informacion sobre el dataset de afinado, por lo que no puede evaluarse el riesgo de sobreajuste a dominios concretos ni la calidad de las respuestas fuera de ellos.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de su descarga.
+- Licencia propietaria (onocloud-sovereign-license): es imprescindible revisar los terminos para uso comercial, redistribucion y despliegue en produccion; no es una licencia open source estandar.
+- Idiomas limitados segun etiquetas (ar, en); el rendimiento en castellano no esta documentado.
+- Ausencia de benchmarks publicados: no hay evidencia cuantitativa de calidad en tareas como MMLU, HumanEval o GSM8K.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, no cuantificado para esta variante.
+- Sesgos desconocidos: no se documenta la composicion del dataset ni procesos de alineacion.
+- Longitud de contexto no disponible: limita la planificacion de casos de uso con documentos largos.
+- Al ser una adaptacion sobre Qwen2.5-VL, las limitaciones del modelo base (errores en razonamiento visual complejo, OCR en imagenes de baja calidad) podrian persistir.
+- El tamano del repo (6,0 GB) sugiere pesos cuantizados, pero no se detallan los niveles incluidos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/onocloud/onoai-onyx-2.5-pro-GGUF
-- Unsloth (herramienta citada por el autor): https://github.com/unslothai/unsloth
-- llama.cpp (motor de inferencia implicito en el formato GGUF): no se proporciona enlace en la informacion disponible
-- Paper, blog o demo del modelo: no disponible
+- Hugging Face: https://huggingface.co/onocloud/onoai-onyx-2.5-pro-GGUF
+- Repositorio base Qwen2.5-VL (referencia de arquitectura): https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
+- Ollama (runtime compatible con GGUF): https://ollama.com
+- llama.cpp (runtime compatible con GGUF): https://github.com/ggml-org/llama.cpp
+- Paper de Qwen2.5-VL: no disponible en la informacion proporcionada
+- Blog o demo oficial de Onocloud: no disponible en la informacion proporcionada

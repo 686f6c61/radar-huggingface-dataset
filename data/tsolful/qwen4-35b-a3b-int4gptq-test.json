@@ -5,7 +5,7 @@
   "author": "tsolful",
   "url": "https://huggingface.co/tsolful/Qwen4-35B-A3B-INT4GPTQ-test",
   "created_at": "2026-12-04T13:25:35.000Z",
-  "updated_at": "2026-12-04T13:40:42.000Z",
+  "updated_at": "2026-12-04T14:20:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

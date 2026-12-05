@@ -2,95 +2,91 @@
 
 ## Resumen
 
-GlowTTS-sw-biblia_takatifu es un modelo de síntesis de voz (text-to-speech) en formato ONNX, publicado por el usuario Phoonnx como una carpeta extraída del repositorio agregador `Phoonnx/phoonnx-glowtts`. Se trata de una voz concreta empaquetada para su uso con la librería phoonnx, un motor de inferencia TTS basado en ONNX que permite ejecutar modelos Larynx y GlowTTS sin depender de PyTorch en tiempo de ejecución. El identificador de voz asociado es `larynx/sw-biblia_takatifu-glow_tts`.
+Glow-TTS sw-biblia_takatifu es un modelo de síntesis de voz (text-to-speech) en suajili, empaquetado en formato ONNX para la librería phoonnx. El modelo original procede de Larynx v1.0 de Rhasspy, un proyecto de TTS de código abierto orientado a voces de baja latencia y despliegue local. Phoonnx se limita a reempaquetar los pesos originales para su ejecución con ONNX Runtime, añadiendo un front-end de texto basado en gruut que convierte el texto en fonemas IPA antes de la síntesis.
 
-El modelo emplea la arquitectura GlowTTS, un sistema de síntesis neuronal no autorregresivo basado en flujo normalizador que transforma texto en espectrogramas mel y posteriormente en audio mediante un vocoder. GlowTTS se caracteriza por un entrenamiento más rápido y estable que los modelos autorregresivos como Tacotron 2, a costa de una expresividad algo menor. El sufijo "sw" sugiere idioma suajili y "biblia_takatifu" apunta a un corpus de dominio bíblico, aunque la model card no confirma explícitamente ni el idioma ni el dataset de entrenamiento.
+La arquitectura es Glow-TTS, un modelo de síntesis no autorregresivo basado en normalizing flows que genera espectrogramas mel a partir de fonemas, combinado con el vocoder HiFi-GAN multi-VCTK small para convertir el espectrograma en audio. El repositorio ocupa 0,1 GB y está pensado para síntesis de frases cortas en suajili, con un único hablante y sin capacidades de clonación de voz ni control de estilo.
 
-La relevancia de esta ficha es limitada: el repositorio tiene 0 descargas y 0 likes, un tamaño de 0,1 GB y una licencia "other" sin especificar. No hay información pública sobre parámetros, contexto, benchmarks ni composición del dataset. Se documenta aquí como referencia técnica para quien evalúe voces TTS en suajili dentro del ecosistema phoonnx.
+Su relevancia es acotada: cubre un idioma de bajos recursos (suajili) con un modelo ligero que puede ejecutarse en CPU, integrable en asistentes de voz OVOS/Mycroft mediante el plugin ovos-tts-plugin-phoonnx. No es un modelo de propósito general ni un LLM; es un componente de un pipeline de voz.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | GlowTTS (flow-based, no autorregresiva) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (TTS, sin contexto de texto definido) |
-| Tipos de cuantización | no disponible (pesos en ONNX) |
-| Idiomas soportados | no disponible (el prefijo "sw" sugiere suajili, sin confirmar) |
-| Licencia | other (sin especificar) |
-| Formato de pesos | ONNX |
-| Tamaño del repositorio | 0,1 GB |
-| Librería de inferencia | phoonnx |
-| Pipeline | text-to-speech |
-| Identificador de voz | `larynx/sw-biblia_takatifu-glow_tts` |
-| Fecha de creación | 2026-11-14 |
-| Fecha de actualización | 2026-11-14 |
+| Arquitectura | Glow-TTS (normalizing flow, no autorregresivo) + vocoder HiFi-GAN multi-VCTK small |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (TTS por fonemas, sin ventana de contexto) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; el repo no documenta variantes cuantizadas) |
+| Idiomas soportados | suajili (sw) |
+| Licencia | other (sin licencia registrada; verificar upstream en Rhasspy Larynx v1.0) |
+| Formato de pesos | ONNX (modelo y vocoder empaquetados para phoonnx) |
 
 ## Arquitectura y entrenamiento
 
-GlowTTS es un modelo de síntesis de voz no autorregresivo que combina un encoder de texto con un flujo normalizador invertible para modelar la distribución del espectrograma mel. A diferencia de Tacotron 2, que genera frames de forma secuencial, GlowTTS produce la secuencia completa en paralelo, lo que reduce la latencia y facilita el entrenamiento. La arquitectura incluye alineamiento monotónico aprendido (MAS, monotonic alignment search) para alinear fonemas y frames sin atención autorregresiva. El modelo exportado aquí está en formato ONNX y se ejecuta con la librería phoonnx, que actúa como runtime.
+Glow-TTS es un modelo de síntesis de voz no autorregresivo que emplea normalizing flows para mapear fonemas a espectrogramas mel de forma paralela, evitando la decodificación secuencial de los modelos autoregresivos tipo Tacotron. Incluye un mecanismo de alineamiento monotónico (MAS) que aprende la alineación texto-audio sin supervisión explícita. El front-end de texto usa gruut (GruutPhonemizer de scriptconv) para normalizar el texto y convertirlo en fonemas IPA, que son la entrada del modelo. La salida es un espectrograma que el vocoder HiFi-GAN multi-VCTK small transforma en forma de onda.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el número de parámetros ni si hubo ajuste fino con RLHF o DPO. El nombre "biblia_takatifu" sugiere un corpus basado en la Biblia en suajili (Biblia Takatifu), lo que implicaría un dominio lingüístico muy acotado y un posible sesgo hacia vocabulario y prosodia religiosos. Tampoco se documenta el vocoder utilizado para convertir los espectrogramas mel en audio, ni la frecuencia de muestreo. La model card únicamente indica que los archivos conservan las rutas del repositorio original `Phoonnx/phoonnx-glowtts`.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF/DPO (no aplicables a un modelo TTS). El nombre del modelo ("biblia_takatifu") sugiere que el corpus de entrenamiento procede de la Biblia en suajili, aunque esto no se confirma en la model card. El modelo original fue entrenado por Rhasspy y publicado en Larynx v1.0; phoonnx solo lo reempaqueta en ONNX.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto (text-to-speech) en formato ONNX.
-- Ejecución mediante la librería phoonnx, que permite inferencia sin PyTorch.
-- Voz identificada como `larynx/sw-biblia_takatifu-glow_tts`, presumiblemente en suajili.
-- Generación de audio no autorregresiva, adecuada para inferencia en CPU o GPU de forma paralela.
-- No se documenta soporte de tool calling, function calling ni agentes.
-- No se documenta capacidad multilingüe más allá del posible suajili.
-- No se documentan modos especiales (thinking, visión, audio de entrada, clonación de voz).
-- No se documenta control de prosodia, emoción ni estilo.
+- Síntesis de voz en suajili a partir de texto escrito, con salida en formato WAV.
+- Conversión de texto a fonemas IPA mediante gruut, con normalización previa del texto.
+- Generación de espectrogramas mel y conversión a audio mediante HiFi-GAN.
+- Integración con asistentes de voz OVOS/Mycroft a través del plugin ovos-tts-plugin-phoonnx.
+- Ejecución en CPU mediante ONNX Runtime, sin necesidad de GPU.
+- Voz de un único hablante; no soporta clonación ni control de estilo.
+- No soporta tool calling, agentes, visión ni razonamiento multi-paso (no es un LLM).
 
 ## Casos de uso
 
-- Lectura de textos bíblicos en suajili: el nombre del modelo sugiere un ajuste sobre la Biblia Takatifu, por lo que sería adecuado para narrar pasajes religiosos con prosodia coherente con ese dominio.
-- Audiolibros de contenido religioso: permite convertir texto devocional en audio para distribución en comunidades de habla suajili.
-- Accesibilidad para personas con discapacidad visual: integración en lectores de pantalla que necesiten una voz en suajili dentro de aplicaciones basadas en phoonnx.
-- Asistentes de voz de bajo coste: al ser ONNX y ejecutarse con phoonnx, puede desplegarse en dispositivos con recursos limitados sin GPU dedicada.
-- Generación de avisos o mensajes pregrabados en suajili: útil en sistemas de megafonía o telefonía IVR con vocabulario acotado.
-- Prototipado de pipelines TTS en el ecosistema phoonnx: sirve como voz de referencia para comparar con otras voces del repositorio `phoonnx-glowtts`.
-- Investigación en TTS de bajos recursos: como ejemplo de voz entrenada sobre un corpus específico de dominio, útil para estudiar sobreajuste y cobertura léxica.
+- Asistentes de voz locales en suajili: el modelo se integra en OVOS/Mycroft mediante el plugin ovos-tts-plugin-phoonnx y permite respuestas habladas en suajili sin depender de servicios en la nube, gracias a su ejecución en CPU con ONNX Runtime.
+- Lectura de textos en suajili: dado que el corpus de entrenamiento parece basado en la Biblia en suajili, el modelo es adecuado para lectura de pasajes bíblicos y textos religiosos con pronunciación consistente.
+- Accesibilidad para hablantes de suajili: conversión de contenido escrito (noticias, avisos, documentación) a audio para personas con discapacidad visual, en entornos sin conectividad.
+- Sistemas de anuncios y avisos automatizados: generación de mensajes de voz pregrabados para servicios de atención telefónica o megafonía en regiones de habla suajili.
+- Prototipado de pipelines TTS: al ser un modelo ligero (0,1 GB) y ejecutable en CPU, sirve para validar arquitecturas de voz antes de invertir en modelos comerciales o de mayor tamaño.
+- Investigación en TTS de bajos recursos: como ejemplo de modelo Glow-TTS entrenado para un idioma africano, útil para estudiar transferencia de voz y fonemización en suajili.
+- Educación y aprendizaje de idiomas: generación de audio de pronunciación para materiales didácticos de suajili.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,1 GB, lo que sugiere un modelo pequeño que probablemente quepa en menos de 1 GB de memoria.
-- GPU recomendadas: no disponible; por el tamaño, cualquier GPU consumer moderna (RTX 3060 o superior) debería ser suficiente, pero no hay datos confirmados.
-- Cabe en GPU consumer: probablemente sí, dado el tamaño de 0,1 GB, aunque no está documentado.
-- Opciones de despliegue: librería phoonnx (runtime principal); al ser ONNX, también podría ejecutarse con ONNX Runtime directamente, aunque no está documentado por el autor.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no aplica; el modelo está pensado para inferencia en CPU con ONNX Runtime. El repositorio completo ocupa 0,1 GB, por lo que la huella en memoria es reducida.
+- GPU recomendadas: no necesarias; cualquier GPU con soporte ONNX Runtime podría acelerar la inferencia, pero no se documentan requisitos.
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna, aunque el caso de uso previsto es CPU.
+- Opciones de despliegue: phoonnx (Python), plugin ovos-tts-plugin-phoonnx para OVOS/Mycroft. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Formato | Licencia | Disponibilidad | Notas |
+| Modelo | Arquitectura | Idioma | Tamano | Licencia | Formato |
 |---|---|---|---|---|---|
-| glowtts-sw-biblia_takatifu | GlowTTS | ONNX | other | Hugging Face, 0 descargas | Voz suajili de dominio bíblico, sin métricas |
-| Otras voces de `Phoonnx/phoonnx-glowtts` | GlowTTS | ONNX | other | Hugging Face | Mismo runtime, distinto idioma/dominio |
-| Modelos Larynx (p. ej. voces suajili) | Larynx (basado en GlowTTS/Tacotron) | ONNX | varía | Hugging Face / GitHub | Ecosistema más amplio, algunas voces documentadas |
-| Coqui TTS (voces multilingües) | Tacotron 2 / VITS / GlowTTS | PyTorch / ONNX | MPL 2.0 (según modelo) | Hugging Face / GitHub | Mayor comunidad y documentación, pero requiere más recursos |
+| glowtts-sw-biblia_takatifu (este) | Glow-TTS + HiFi-GAN | suajili | 0,1 GB | other | ONNX |
+| Larynx v1.0 (upstream) | Glow-TTS + HiFi-GAN | múltiples | no disponible | no disponible | tar.gz (original) |
+| Piper (rhasspy) | VITS | múltiples | variable | MIT (mayoría) | ONNX |
+| Coqui TTS | Tacotron2/Glow-TTS/VITS | múltiples | variable | MPL 2.0 | varios |
 
-No se dispone de datos de rendimiento comparativo (MOS, RTF, WER) para este modelo concreto.
+La comparativa se limita a alternativas de la misma categoría (TTS ligero para despliegue local). No se dispone de datos de rendimiento comparativo (MOS, latencia) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia "other" sin texto de licencia: no se especifican condiciones de uso comercial, atribución ni redistribución; es imprescindible contactar con el autor antes de usarlo en producción.
-- Idiomas no confirmados: el prefijo "sw" sugiere suajili, pero la model card no lo declara; el uso en otro idioma produciría resultados degradados.
-- Dominio muy acotado: el sufijo "biblia_takatifu" indica un corpus religioso, lo que puede provocar un sesgo léxico y prosódico hacia ese registro.
-- Sin métricas de calidad: no hay MOS, ni comparaciones con otras voces, ni evaluación de inteligibilidad.
-- Riesgo de alucinación acústica: como todo TTS, puede generar pronunciaciones incorrectas en palabras fuera del vocabulario de entrenamiento (nombres propios, tecnicismos, siglas).
-- Cero tracción comunitaria: 0 descargas y 0 likes implican ausencia de validación externa y soporte.
-- Sin información sobre el vocoder: se desconoce la calidad del audio final y la frecuencia de muestreo.
-- Fecha de creación futura (2026-11-14): metadato anómalo que puede indicar un error de publicación o una fecha programada; conviene verificar la integridad del repositorio.
-- No apto para clonación de voz ni control emocional: la arquitectura GlowTTS estándar no lo soporta y no se documenta ninguna extensión.
+- Licencia sin registrar: la model card indica "other" y recomienda verificar la licencia upstream en Rhasspy Larynx v1.0 antes de cualquier uso, especialmente comercial.
+- Idioma único: solo suajili; no soporta otros idiomas ni code-switching.
+- Voz única: no permite clonación, control de estilo ni selección de hablante.
+- Corpus probablemente bíblico: el dominio de entrenamiento puede limitar la naturalidad en textos técnicos, coloquiales o con terminología moderna.
+- Riesgo de pronunciación incorrecta en palabras fuera del vocabulario de entrenamiento o en siglas y números.
+- Modelo de síntesis, no de razonamiento: no genera texto, no responde preguntas ni ejecuta herramientas.
+- Sin datos de benchmarks ni evaluación de calidad (MOS) publicados.
+- Dependencia de gruut y scriptconv para el front-end; cambios en estas librerías pueden afectar la fonemización.
+- Fecha de creación futura en los metadatos (2026): verificar la integridad y procedencia del repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Phoonnx/glowtts-sw-biblia_takatifu
-- Repositorio agregador: https://huggingface.co/Phoonnx/phoonnx-glowtts
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/glowtts-sw-biblia_takatifu
+- Upstream (Rhasspy Larynx v1.0): https://github.com/rhasspy/larynx/releases/download/v1.0/sw_biblia_takatifu-glow_tts.tar.gz
 - Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Librería scriptconv: https://github.com/TigreGotico/scriptconv
+- Colección Glow-TTS de phoonnx: https://huggingface.co/collections/Phoonnx/glow-tts-6af8ea830386ac5f126ba7e3
+- Vocoder HiFi-GAN multi-VCTK small: https://huggingface.co/Phoonnx/hifigan-multi-vctk-small

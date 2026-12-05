@@ -2,57 +2,58 @@
 
 ## Resumen
 
-`yolo26s-dental-xray-pathology-detection-tr` es un modelo de deteccion de objetos basado en la arquitectura YOLO26S de Ultralytics, entrenado especificamente para identificar patologias y tratamientos dentales en radiografias panoramicas y periapicales. Lo desarrolla Kenan Tabak en el marco de la plataforma turca EVREN (SSYZ), y detecta cuatro clases: caries (Cavity), empastes (Fillings), dientes impactados (Impacted Tooth) e implantes dentales (Implant).
+`yolo26s-dental-xray-pathology-detection-tr` es un modelo de deteccion de objetos basado en la arquitectura `yolo26s` de Ultralytics, entrenado por Kenan Tabak y publicado en la plataforma EVREN (SSYZ). Su proposito es la deteccion automatica de cuatro tipos de hallazgos en radiografias dentales (panoramicas y periapicales): caries (Cavity), empastes (Fillings), dientes impactados (Impacted Tooth) e implantes dentales (Implant). El modelo esta pensado como herramienta de pre-deteccion y triaje en flujos de imagen medica dental.
 
-El modelo resuelve un problema concreto de triaje radiografico: automatizar la localizacion de hallazgos odontologicos sobre imagenes en escala de grises, donde las tecnicas de aumento de datos habituales en vision por computador (variacion de tono y saturacion) no aportan informacion y pueden degradar la senal diagnostica. El autor ajusta explicitamente los hiperparametros de aumento para preservar el contraste radiografico y la anatomia mandibular.
+Se trata de un modelo de vision por computador puro, sin componente de lenguaje: recibe una imagen de rayos X en escala de grises y devuelve cajas delimitadoras con clase y confianza. Con 19,4 MB de pesos y una entrada de 640x640, esta disenado para inferencia ligera y despliegue en entornos con recursos limitados. Alcanza un mAP@50 del 79,80 % en su conjunto de validacion, aunque con una variacion muy marcada entre clases (del 95,52 % en implantes al 46,65 % en caries).
 
-Se trata de un modelo pequeno (pesos de 19,4 MB), entrenado sobre un conjunto de 1269 imagenes y 9280 anotaciones, con 60 epocas y un coste declarado de 0,095 horas-GPU. Alcanza un mAP@50 del 79,80 % y un mAP@50-95 del 51,15 % en validacion, con un rendimiento muy desigual entre clases: los implantes superan el 95 % de AP@50 mientras las caries se quedan en el 46,65 %. Es relevante como ejemplo de adaptacion de detectores YOLO de ultima generacion a dominios medicos con recursos limitados y como punto de partida para pipelines de pre-diagnostico odontologico.
+Su relevancia actual reside en la escasez de modelos abiertos especializados en odontologia y en su licencia CC BY 4.0, que facilita la reutilizacion con atribucion. No obstante, el rendimiento en la clase Cavity y el tamano reducido del dataset de entrenamiento (1269 imagenes) limitan su uso clinico directo sin validacion adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26S (Ultralytics), detector de objetos de una etapa |
+| Arquitectura | YOLO26s (Ultralytics, detector de objetos de una etapa) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada de imagen 640x640) |
-| Tipos de cuantizacion | no disponible (pesos en formato nativo Ultralytics `.pt`) |
-| Idiomas soportados | tr, en (etiquetas de la model card; el modelo no procesa texto) |
+| Longitud de contexto | no aplica (modelo de vision, entrada 640x640 px) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en formato nativo Ultralytics; exportacion a ONNX mencionada en tags) |
+| Idiomas soportados | tr, en (etiquetas de clase y documentacion; el modelo no procesa texto) |
 | Licencia | CC BY 4.0 (el framework Ultralytics subyacente es AGPL-3.0) |
-| Formato de pesos | `.pt` (checkpoint Ultralytics/PyTorch) |
+| Formato de pesos | `.pt` (PyTorch/Ultralytics); exportacion ONNX referenciada en tags |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura YOLO26S, un detector de objetos de una sola etapa de la familia Ultralytics, con entrada de imagen fija de 640x640 pixeles. La variante "s" (small) corresponde a un compromiso entre latencia y precision orientado a despliegue en hardware moderado; los pesos ocupan 19,4 MB. No se detallan en la informacion disponible el numero de parametros, la composicion exacta de la cabeza de deteccion ni las innovaciones internas de YOLO26 respecto a generaciones anteriores.
+El modelo emplea la arquitectura `yolo26s`, un detector de objetos de una etapa de la familia YOLO mantenida por Ultralytics, con backbone y cabeza de deteccion convolucionales. La entrada es de 640x640 pixeles. El entrenamiento se realizo durante 60 epocas con paciencia de 18, batch de 32, `cos_lr=True` y un coste declarado de 0,95 CR (0,095 horas-GPU), lo que sugiere un entrenamiento muy ligero sobre una unica GPU.
 
-El entrenamiento se realizo durante 60 epocas (mejor epoca en la 44) con batch de 32, paciencia de 18, programacion coseno del learning rate y un coste declarado de 0,95 CR (0,095 horas-GPU). El conjunto de datos, "Dis Rontgeni Anomali ve Tedavi Tespiti (4 Sinif)" v1.0, contiene 1269 imagenes y 9280 anotaciones repartidas en cuatro clases. El ajuste de aumento de datos es el elemento tecnico mas destacable: `hsv_h=0.0` y `hsv_s=0.0` porque las radiografias no tienen informacion de color; `flipud=0.0` para no alterar la anatomia mandibular; `fliplr=0.5` para aprovechar la simetria izquierda-derecha; `erasing=0.0` para no eliminar focos pequenos de caries; `mosaic=0.65` con `close_mosaic=12`, `degrees=5.0`, `scale=0.35` y `hsv_v=0.25`. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de destilacion.
+El dataset de entrenamiento, "Dis Rontgeni Anomali ve Tedavi Tespiti (4 Sinif) v1.0" (clasificado como Grade A en la plataforma EVREN), contiene 1269 imagenes y 9280 anotaciones repartidas en cuatro clases. El autor aplico un aumento de datos adaptado a radiografia en escala de grises: `hsv_h=0.0` y `hsv_s=0.0` para no introducir informacion de color inexistente, `flipud=0.0` para preservar la anatomia mandibular, `fliplr=0.5` para simetria izquierda-derecha, `erasing=0.0` para no eliminar focos de caries pequenos, `mosaic=0.65`, `close_mosaic=12`, `degrees=5.0`, `scale=0.35` y `hsv_v=0.25`. No se documenta uso de RLHF, DPO ni tecnicas de decodificacion especulativa, al no ser aplicables a un detector.
 
 ## Capacidades
 
-- Deteccion de objetos en radiografias dentales (panoramicas y periapicales) con cuatro clases: `Cavity`, `Fillings`, `Impacted Tooth` e `Implant`.
-- Salida de cajas delimitadoras con puntuacion de confianza por clase, apta para umbrales configurables (`conf`, `iou`).
-- Procesamiento de imagenes en escala de grises sin alteracion del contraste radiografico.
-- Inferencia a resolucion fija de 640x640, compatible con el pipeline estandar de Ultralytics (`model.predict`).
-- Soporte de inferencia por lotes y exportacion a otros formatos a traves del ecosistema Ultralytics (no verificado en la informacion disponible para este checkpoint).
-- Capacidades multilingues: no aplica; las etiquetas de idioma (tr, en) se refieren a la documentacion, no a procesamiento de lenguaje.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision generativa, audio ni modo "thinking": es un detector puro, no un modelo de lenguaje.
+- Deteccion de objetos en radiografias dentales en cuatro clases: `Implant`, `Fillings`, `Impacted Tooth` y `Cavity`.
+- Localizacion mediante cajas delimitadoras con puntuacion de confianza por deteccion.
+- Procesamiento de imagenes en escala de grises sin alterar el contraste radiografico.
+- Inferencia sobre imagenes individuales o lotes mediante la API de Ultralytics (`model.predict`).
+- Exportacion a otros formatos de despliegue (ONNX referenciado en los tags del repositorio).
+- No soporta tool calling, function calling, razonamiento multi-paso ni generacion de texto.
+- No dispone de capacidades multilingues mas alla de las etiquetas de clase en turco e ingles.
+- No dispone de modo thinking, vision multimodal generativa ni audio.
 
 ## Casos de uso
 
-- Triaje automatizado en clinicas dentales: el modelo puede pre-marcar implantes y empastes en radiografias panoramicas con alta fiabilidad (AP@50 del 95,52 % y 90,41 % respectivamente) para que el odontologo revise solo las regiones candidatas, reduciendo el tiempo de lectura inicial.
-- Segunda lectura en diagnosticos de caries: aunque la clase `Cavity` rinde peor (AP@50 del 46,65 %), el modelo sirve como recordatorio de posibles lesiones que el profesional podria pasar por alto, siempre con validacion humana obligatoria.
-- Documentacion y codificacion clinica: extraer automaticamente la presencia y localizacion de implantes y empastes para poblar historiales electronicos o informes estructurados a partir de la radiografia.
-- Investigacion epidemiologica: procesar lotes de radiografias retrospectivas para cuantificar prevalencia de implantes, empastes y dientes impactados en una poblacion, usando inferencia por lotes sobre GPU.
-- Control de calidad en laboratorios radiologicos: verificar que las imagenes capturadas contienen las estructuras esperadas y detectar artefactos o ausencias antes de enviarlas al especialista.
-- Pre-entrenamiento y transferencia: servir como punto de partida (fine-tuning) para otras tareas odontologicas o para ampliar el numero de clases, dado su tamano reducido (19,4 MB) y su licencia permisiva CC BY 4.0.
-- Prototipado en dispositivos de borde: por su tamano y arquitectura "small", puede desplegarse en estaciones de trabajo con GPU de gama media o incluso CPU para inferencia puntual, integrándose en el software de captura del gabinete.
+- Triaje previo en clinicas dentales: el modelo puede pre-marcar implantes y empastes (AP@50 del 95,52 % y 90,41 % respectivamente) sobre radiografias panoramicas para que el odontologo revise solo las regiones candidatas, reduciendo el tiempo de lectura inicial.
+- Control de calidad de historiales radiologicos: procesar lotes de radiografias para detectar presencia o ausencia de implantes y empastes y verificar la coherencia con el historial del paciente.
+- Investigacion en imagen medica dental: servir como linea base reproducible (pesos de 19,4 MB, entrenamiento de 0,095 horas-GPU) para comparar tecnicas de aumento de datos o arquitecturas en datasets odontologicos pequenos.
+- Deteccion de dientes impactados en planificacion de cirugia: la clase `Impacted Tooth` (AP@50 del 78,28 %) puede emplearse como senal de alerta en la revision preoperatoria, siempre con confirmacion del especialista.
+- Filtrado y anotacion asistida de datasets: usar las detecciones del modelo para pre-anotar nuevas radiografias y acelerar el etiquetado humano en la construccion de corpus odontologicos mayores.
+- Despliegue en dispositivos de borde: con 19,4 MB de pesos y entrada 640x640, el modelo puede ejecutarse en equipos con GPU de consumo o incluso CPU mediante exportacion ONNX, lo que permite integrarlo en estaciones de trabajo de consultorio sin infraestructura de servidor.
+- Educacion y demostraciones: material didactico para mostrar pipelines de deteccion de objetos en imagen medica con Ultralytics y datasets abiertos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el conjunto de validacion del dataset "Dis Rontgeni Anomali ve Tedavi Tespiti (4 Sinif)" (metricas no verificadas de forma independiente):
+Resultados declarados por el autor en el conjunto de validacion del dataset "Dis Rontgeni Anomali ve Tedavi Tespiti (4 Sinif)". No verificados de forma independiente (`verified: false`).
 
 | Metrica | Valor |
-|---|---:|
+|---|---|
 | mAP@50 | 79,80 % |
 | mAP@50-95 | 51,15 % |
 | Precision | 70,40 % |
@@ -63,51 +64,49 @@ Resultados declarados por el autor sobre el conjunto de validacion del dataset "
 Rendimiento por clase:
 
 | Clase | AP@50 | Precision | Recall | F1 |
-|---|---:|---:|---:|---:|
-| `Implant` | 95,52 % | 92,64 % | 93,71 % | 93,17 % |
-| `Fillings` | 90,41 % | 91,64 % | 77,19 % | 83,80 % |
-| `Impacted Tooth` | 78,28 % | 79,30 % | 57,89 % | 66,93 % |
-| `Cavity` | 46,65 % | 45,55 % | 51,16 % | 48,19 % |
+|---|---|---|---|---|
+| Implant | 95,52 % | 92,64 % | 93,71 % | 93,17 % |
+| Fillings | 90,41 % | 91,64 % | 77,19 % | 83,80 % |
+| Impacted Tooth | 78,28 % | 79,30 % | 57,89 % | 66,93 % |
+| Cavity | 46,65 % | 45,55 % | 51,16 % | 48,19 % |
 
-No se han publicado en la informacion disponible resultados comparativos con otros detectores sobre el mismo conjunto de datos.
+No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del checkpoint (19,4 MB) y la arquitectura "small" a 640x640, la huella de memoria es reducida y cabe con holgura en GPUs de consumo.
-- GPU recomendadas: no especificadas por el autor. Cualquier GPU con al menos 4-8 GB de VRAM deberia ser suficiente para inferencia; para entrenamiento, el coste declarado (0,095 horas-GPU) sugiere que una GPU de gama media o incluso una GPU en la nube de una sola unidad basta.
-- Cabe en GPU de consumo: si, previsiblemente en modelos tipo RTX 3060, RTX 4060, RTX 4090 y equivalentes; no confirmado con mediciones publicadas.
-- Opciones de despliegue: Ultralytics (Python, `model.predict`), exportacion a ONNX, TensorRT, OpenVINO u otros formatos compatibles con Ultralytics (no verificado para este checkpoint). Tambien es posible servir mediante FastAPI o similar envolviendo el pipeline de Ultralytics.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: inferior a 2 GB con los pesos en `.pt` a 640x640; el modelo pesa 19,4 MB, por lo que la huella en memoria es minima.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; funciona correctamente en RTX 3060, RTX 4060, RTX 4090, A100 y H100. Para lotes grandes, una RTX 4090 o superior ofrece mayor throughput.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU dedicada moderna e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: Ultralytics (`model.predict`), exportacion a ONNX Runtime, TensorRT o OpenVINO segun el hardware objetivo. No se documenta soporte nativo para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El coste de entrenamiento declarado (0,095 horas-GPU) sugiere una inferencia del orden de milisegundos por imagen en GPU moderna, pero no se aporta medicion.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de resultados de otros modelos sobre el mismo conjunto de datos ni de comparativas publicadas por el autor. Como referencia cualitativa de la categoria:
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada. Como referencia estructural, se puede contrastar con otras variantes de la familia YOLO de Ultralytics (YOLO11s, YOLO26s sin fine-tuning odontologico) y con detectores genericos como Faster R-CNN o DETR, pero no se aportan metricas de esos modelos sobre este dataset, por lo que la comparacion cuantitativa no esta disponible.
 
-| Modelo | Tipo | Clases | Contexto de aplicacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | mAP@50 (este dataset) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `yolo26s-dental-xray-pathology-detection-tr` | Detector YOLO26S | 4 (caries, empastes, impactados, implantes) | Radiografia dental | CC BY 4.0 (framework AGPL-3.0) | Hugging Face |
-| YOLO11 (variantes oficiales Ultralytics) | Detector generico | 80 (COCO) | Vision general | AGPL-3.0 | Ultralytics |
-| Otros detectores medicos YOLO en Hugging Face | Variable | Variable | Variable | Variable | Hugging Face |
-
-No disponible: comparacion cuantitativa con alternativas especificas de deteccion odontologica.
+| yolo26s-dental-xray-pathology-detection-tr | no disponible | 640x640 px | 79,80 % | CC BY 4.0 (framework AGPL-3.0) | Hugging Face |
+| YOLO26s base (sin fine-tuning) | no disponible | 640x640 px | no disponible | AGPL-3.0 | Ultralytics |
+| YOLO11s base (sin fine-tuning) | no disponible | 640x640 px | no disponible | AGPL-3.0 | Ultralytics |
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy desigual por clase: la deteccion de caries (AP@50 del 46,65 %) es claramente insuficiente para uso diagnostico autonomo; el modelo no debe emplearse como unico criterio clinico.
-- Conjunto de datos pequeno (1269 imagenes): riesgo elevado de sobreajuste y de baja generalizacion a otras poblaciones, equipos radiologicos o protocolos de captura.
-- Metricas no verificadas de forma independiente (`verified: false` en el model-index); los valores proceden del propio autor.
-- Riesgo de falsos negativos y falsos positivos en estructuras pequenas o de bajo contraste, especialmente en caries incipientes.
-- Sesgos potenciales derivados de la procedencia de los datos (probablemente turca) y de la distribucion de edades, sexos y tratamientos previos de la muestra.
-- El modelo no proporciona explicaciones ni intervalos de confianza calibrados mas alla de la puntuacion de deteccion; no es un sistema de diagnostico asistido certificado.
-- Licencia CC BY 4.0 para los pesos, pero el framework Ultralytics subyacente esta bajo AGPL-3.0, lo que puede condicionar el uso comercial del codigo de inferencia y de los derivados; conviene revisar la compatibilidad antes de un despliegue en produccion.
-- No apto para procesar texto, audio ni tareas multimodales; su uso esta limitado a deteccion de objetos en imagenes.
-- Fecha de creacion en la model card (2026) posterior a la de esta ficha; verificar la vigencia de los enlaces y del checkpoint antes de usarlo.
+- Rendimiento bajo en la clase `Cavity` (AP@50 del 46,65 %, F1 del 48,19 %): no es fiable para deteccion de caries sin revision humana.
+- Dataset de entrenamiento pequeno (1269 imagenes, 9280 anotaciones): riesgo elevado de sobreajuste y de baja generalizacion a otras poblaciones, equipos de rayos X o protocolos de adquisicion.
+- Metricas no verificadas de forma independiente (`verified: false`): los resultados proceden unicamente del autor.
+- Riesgo de falsos negativos y falsos positivos en clases minoritarias o con morfologia atipica; el recall de `Impacted Tooth` es del 57,89 %.
+- Modelo limitado a cuatro clases; no detecta otras patologias (periodontitis, quistes, fracturas, reabsorcion radicular).
+- Sin capacidades de texto, razonamiento ni agentes: no puede integrarse en pipelines que requieran explicacion o dialogo.
+- Restricciones de licencia: los pesos son CC BY 4.0 (requiere atribucion), pero el framework Ultralytics es AGPL-3.0, lo que puede imponer obligaciones de codigo abierto en productos derivados que lo incorporen; revisar antes de uso comercial cerrado.
+- No apto para diagnostico clinico autonomo: debe usarse como herramienta de apoyo y con validacion por profesionales sanitarios y comites de etica correspondientes.
+- Idiomas limitados a turco e ingles en etiquetas y documentacion; no hay soporte para otras lenguas en la interfaz del modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kenantabak/yolo26s-dental-xray-pathology-detection-tr
 - Pagina del modelo en EVREN: https://evren.ssyz.org.tr/models/u19979974710e/dis-rontgeni-curuk-dolgu-gomulu-dis-ve-implant-tespiti
-- Dataset de entrenamiento (EVREN): https://evren.ssyz.org.tr/datasets/u19979974710e/dis-rontgeni-anomali-ve-tedavi-tespiti-4-sinif
-- Perfil del autor en EVREN: https://evren.ssyz.org.tr/profile/u19979974710e
-- Catalogo de datasets turcos de vision por computador: https://huggingface.co/datasets/kenantabak/evren-turkish-computer-vision-316-datasets
-- Framework Ultralytics (YOLO): https://github.com/ultralytics/ultralytics
+- Dataset de entrenamiento en EVREN: https://evren.ssyz.org.tr/datasets/u19979974710e/dis-rontgeni-anomali-ve-tedavi-tespiti-4-sinif
+- Perfil del autor en EVREN: https://evren.ssyz.org.tr/users/u19979974710e
+- Catalogo de datasets de vision por computador turcos en Hugging Face: https://huggingface.co/datasets/kenantabak/evren-turkish-computer-vision-316-datasets
+- Framework Ultralytics: https://github.com/ultralytics/ultralytics

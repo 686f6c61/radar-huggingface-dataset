@@ -5,7 +5,7 @@
   "author": "Vishva007",
   "url": "https://huggingface.co/Vishva007/Qwen3.8-27B-W4A16-AutoRound-GPTQ",
   "created_at": "2026-08-14T18:09:44.000Z",
-  "updated_at": "2026-11-07T17:59:33.000Z",
+  "updated_at": "2026-12-04T10:19:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,8 +28,8 @@
     "4-bit",
     "region:us"
   ],
-  "likes": 11,
-  "downloads_30d": 3147,
+  "likes": 12,
+  "downloads_30d": 3097,
   "trending_score": 0,
   "parameters": 3029765360,
   "parameters_human": "3.03B",
@@ -46,19 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenTensorLab/Qwen3.8-27B-W4A16-AutoRound-GPTQ",
+  "renamed_at": "2026-12-05T05:49:04.977Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Vishva007/Qwen3.8-27B-W4A16-AutoRound-GPTQ · Hugging Face",
-      "url": "https://huggingface.co/Vishva007/Qwen3.8-27B-W4A16-AutoRound-GPTQ",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Qwen3.8-27B-DFLASH2-AutoRound-W4A16-2x3090 - GitHub",
-      "url": "https://github.com/tonyd2wild/Qwen3.8-27B-DFLASH2-AutoRound-W4A16-2x3090",
-      "snippet": "Production-oriented Docker deployment for Vishva007/Qwen3.8-27B-W4A16-AutoRound on two 24 GB RTX 3090 GPUs. The repository supports paired 3090s with NVLink and ordinary PCIe-only pairs. It exposes an OpenAI-compatible vLLM API with compiled CUDA graphs, speculative decoding, vision, structured tool calling, and separated reasoning."
-    }
-  ]
+  "sources": []
 }

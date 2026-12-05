@@ -2,85 +2,91 @@
 
 ## Resumen
 
-vits-hf_community_kakao-enterprise_vits-ljs-eng es un modelo de síntesis de voz (text-to-speech) en formato ONNX empaquetado por el usuario Phoonnx para la librería phoonnx. Se trata de una conversión del modelo original VITS de Kakao Enterprise, identificado como vits-ljs (variante entrenada sobre el corpus LJSpeech en inglés), redistribuido como un subconjunto del repositorio agregado Phoonnx/phoonnx-vits. El paquete conserva las rutas de ficheros del repositorio fuente y expone un identificador de voz interno (`hf_community/kakao-enterprise/vits-ljs-eng`) para su uso dentro del ecosistema phoonnx.
+Phoonnx/vits-hf_community_kakao-enterprise_vits-ljs-eng es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado en formato ONNX por el proyecto Phoonnx para su uso con su libreria de TTS homonima. El modelo original fue desarrollado por kakao-enterprise (el modelo upstream es kakao-enterprise/vits-ljs) y la conversion a ONNX corre a cargo de BricksDisplay. Se trata, por tanto, de un reempaquetado de un modelo existente, no de un entrenamiento nuevo.
 
-VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) es una arquitectura de síntesis end-to-end que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial entrenado de forma conjunta, lo que permite generar audio de forma directa sin vocoder externo. La variante ljs se refiere al entrenamiento sobre LJSpeech, un corpus monolingüe en inglés de una única hablante femenina con aproximadamente 24 horas de audio.
+El modelo resuelve la conversion de texto a audio en ingles estadounidense (en-US) a partir de caracteres (graphemes) como entrada de texto, sin necesidad de un fonemizador externo basado en fonemas. Su relevancia radica en que permite desplegar TTS en entornos Python y en el ecosistema OVOS (Open Voice OS) mediante un plugin dedicado, con pesos ONNX ligeros (el repositorio ocupa 0,1 GB) y licencia MIT.
 
-La relevancia de esta ficha es limitada: se trata de un artefacto de redistribución con cero descargas y cero likes en el momento de la consulta, sin model card propia detallada (la card solo referencia la del repositorio agregado) y con especificaciones técnicas no documentadas en la información disponible. Es útil principalmente para quienes ya utilizan phoonnx o necesitan un checkpoint VITS en ONNX para inferencia ligera en inglés.
+La ficha se basa exclusivamente en la informacion disponible en la model card y en los metadatos de Hugging Face; los datos no publicados se indican como no disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (text-to-speech end-to-end, condicional variacional con decodificador adversarial) |
+| Arquitectura | VITS (variational inference text-to-speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (variante ljs, entrenada sobre LJSpeech); el campo de idiomas del repo está vacío |
-| Licencia | mit |
+| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
+| Idiomas soportados | en-US (ingles estadounidense) |
+| Licencia | MIT |
 | Formato de pesos | ONNX |
+| Entrada de texto | caracteres (graphemes) |
+| Tamano del repositorio | 0,1 GB |
+| Libreria | phoonnx |
+| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz end-to-end que integra en un único modelo el front-end de texto, el modelo acústico y el vocoder. Emplea inferencia variacional con un prior normalizado condicionado por texto, un decodificador basado en flujos normalizadores y un discriminador multiperiodo entrenado de forma adversarial, junto con una pérdida de coincidencia espectral. Esto permite generar formas de onda directamente a partir de fonemas sin necesidad de un vocoder separado, con calidad perceptual cercana a la de sistemas en dos etapas.
+El modelo emplea la arquitectura VITS, un modelo generativo de sintesis de voz de extremo a extremo que combina un encoder de texto, un prior variacional y un decoder generativo (habitualmente basado en flujos normalizadores y un vocoder neuronal integrado). Esta arquitectura permite generar audio de forma directa desde texto sin un vocoder separado en la inferencia.
 
-En el caso de esta variante concreta (ljs-eng), el entrenamiento original de Kakao Enterprise se realizó sobre LJSpeech, un corpus de una sola hablante en inglés. No se dispone en la información proporcionada de detalles sobre número de tokens, composición exacta del dataset, ni sobre si hubo etapas de RLHF o ajuste fino posteriores. La contribución de Phoonnx consiste en la exportación a ONNX y el empaquetado para la librería phoonnx, no en un reentrenamiento.
+No se dispone de informacion sobre el numero de parametros, el volumen de datos de entrenamiento, la composicion del dataset ni sobre el uso de tecnicas de ajuste como RLHF o DPO. El modelo original (kakao-enterprise/vits-ljs) fue entrenado por kakao-enterprise; este repositorio unicamente contiene la conversion a ONNX realizada por BricksDisplay y el empaquetado para phoonnx. El front-end de texto utiliza `GraphemePhonemizer` de la libreria scriptconv, que normaliza el texto y lo convierte en la entrada del modelo a nivel de caracteres.
 
 ## Capacidades
 
-- Síntesis de voz en inglés a partir de texto (pipeline `text-to-speech`).
-- Generación de audio de una única hablante femenina (corpus LJSpeech).
-- Inferencia en formato ONNX, lo que permite ejecución con runtimes ligeros (ONNX Runtime) sin dependencia del framework original de PyTorch.
-- Integración con la librería phoonnx mediante el identificador de voz `hf_community/kakao-enterprise/vits-ljs-eng`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-step, visión, audio de entrada ni modo thinking; no aplican a un modelo TTS.
-- Soporte multilingüe: no disponible (el modelo está orientado a inglés).
+- Sintesis de voz (text-to-speech) en ingles estadounidense (en-US).
+- Entrada de texto a nivel de caracteres (graphemes), sin requerir transcripcion fonetica externa.
+- Generacion de audio en formato WAV mediante la API de phoonnx (`synthesize_wav`).
+- Integracion con el ecosistema OVOS a traves del plugin `ovos-tts-plugin-phoonnx`.
+- Ejecucion sobre pesos ONNX, lo que facilita el despliegue en entornos Python y potencialmente en otros runtimes compatibles con ONNX.
+- No se documentan capacidades de clonacion de voz, control de emocion, multilinguismo, tool calling ni razonamiento; es un modelo puramente de sintesis.
 
 ## Casos de uso
 
-- Lectura de artículos y documentos en inglés: el modelo convierte texto plano en audio de forma directa, adecuado para aplicaciones de accesibilidad o consumo de contenido escrito.
-- Asistentes de voz embebidos: al estar exportado a ONNX y ocupar unos 0,1 GB en el repositorio, puede integrarse en aplicaciones de escritorio o móviles con runtime ONNX para respuestas habladas en inglés.
-- Generación de audiolibros o pódcast sintéticos: la voz única de LJSpeech permite mantener consistencia de timbre a lo largo de textos largos, siempre que se trocee el texto en fragmentos.
-- Prototipado rápido de interfaces conversacionales: sirve como capa TTS de referencia en demos de asistentes, chatbots o sistemas de IVR en inglés.
-- Pruebas de pipelines de audio en CI: al ser un artefacto ONNX pequeño, se puede usar como voz de referencia en tests automatizados de sistemas de procesamiento de audio.
-- Investigación en TTS: útil como checkpoint base para comparativas de calidad o para experimentos de conversión de formato y cuantización, dado que la arquitectura VITS es un estándar de referencia.
+- Asistentes de voz en OVOS: el modelo se integra como plugin de TTS (`ovos-tts-plugin-phoonnx`) y se selecciona mediante el campo `voice` en `mycroft.conf`, permitiendo dotar de voz a un asistente domestico en ingles.
+- Lectura de notificaciones y alertas: sintesis de mensajes cortos en sistemas automatizados (monitorizacion, domotica) donde se requiere una voz en ingles con baja latencia y pesos ligeros.
+- Accesibilidad: conversion de texto a audio para lectores de pantalla o aplicaciones de asistencia a personas con discapacidad visual en entornos de habla inglesa.
+- Generacion de audio para prototipos: creacion rapida de locuciones en ingles para demos, videojuegos o aplicaciones antes de contratar una voz profesional.
+- Pruebas de pipelines TTS: validacion de infraestructuras de sintesis (normalizacion de texto, gestion de voces, formatos de salida) usando un modelo ONNX de tamano reducido (0,1 GB).
+- Integracion en aplicaciones Python: uso de la API `TTSModelManager` de phoonnx para cargar la voz y escribir audio WAV en un flujo de aplicacion, sin dependencias de servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; un modelo VITS de este tipo suele ejecutarse en CPU, y el tamaño del repositorio (0,1 GB) sugiere que cabe holgadamente en memoria de cualquier GPU consumer.
-- GPU recomendadas: no disponible; por tamaño, cualquier GPU con al menos unos pocos GB de VRAM debería ser suficiente, incluidas RTX 3060, RTX 4090 o incluso ejecución en CPU.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU consumer moderna; el repositorio de 0,1 GB apunta a un modelo compacto.
-- Opciones de despliegue: ONNX Runtime (formato nativo del artefacto) y la librería phoonnx; no se documentan otros formatos como GGUF, vLLM o TGI para este modelo.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,1 GB, por lo que el modelo es muy ligero y cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; por el tamano, cualquier GPU con soporte ONNX (incluidas GTX/RTX de gama baja) deberia ser suficiente. Tambien es viable la ejecucion en CPU.
+- Cabe en GPU consumer: si, previsiblemente en practicamente cualquier modelo con al menos unos cientos de MB de memoria disponible.
+- Opciones de despliegue: phoonnx (Python) y el plugin OVOS; al distribuirse en ONNX, puede ejecutarse con ONNX Runtime. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS de este tipo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Arquitectura | Idioma | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| vits-hf_community_kakao-enterprise_vits-ljs-eng | VITS | inglés (LJSpeech) | ONNX | MIT | Hugging Face (Phoonnx) |
-| Piper (voces en inglés) | VITS (variantes) | varios, incl. inglés | ONNX | según voz | Hugging Face / GitHub |
-| Coqui TTS (modelos VITS) | VITS | varios | PyTorch | según modelo | GitHub / Hugging Face |
+| Phoohnx/vits-hf_community_kakao-enterprise_vits-ljs-eng | VITS | en-US | ONNX | MIT | Hugging Face (empaquetado phoonnx) |
+| kakao-enterprise/vits-ljs (upstream) | VITS | en-US | no disponible en la informacion | MIT | Hugging Face |
+| BricksDisplay/vits-eng (conversion ONNX origen) | VITS | en-US | ONNX | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada para establecer una comparación cuantitativa.
+No se dispone de datos de rendimiento (benchmarks, MOS, latencia) para comparar cuantitativamente con alternativas. La comparativa se limita a arquitectura, idioma, formato y licencia segun la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo monolingüe en inglés; no soporta otros idiomas.
-- Voz única de hablante femenina (LJSpeech); no hay control de hablante ni cambio de timbre.
-- Al ser un modelo TTS, no realiza razonamiento, generación de texto ni tool calling; no debe evaluarse con benchmarks de LLM.
-- Riesgo de alucinación no aplica en el sentido de LLM; sin embargo, puede producir artefactos de audio o pronunciaciones incorrectas en texto fuera de dominio.
-- La licencia declarada es MIT, pero la model card referencia licencias heredadas del repositorio fuente y advierte que "las licencias siguen a los originales por subcarpeta"; conviene verificar la licencia efectiva del checkpoint original de Kakao Enterprise antes de uso comercial.
-- Repositorio con cero descargas y cero likes en la fecha de consulta; sin validación comunitaria.
-- La model card no aporta detalles de entrenamiento, parámetros ni cuantizaciones; la información técnica es limitada.
-- No se documenta soporte para entradas largas; probablemente requiera trocear el texto para evitar degradación.
+- Solo soporta ingles estadounidense (en-US); no es multilingue.
+- Es un reempaquetado de un modelo upstream; la calidad de sintesis depende del entrenamiento original de kakao-enterprise/vits-ljs, no de este repositorio.
+- No se documentan sesgos especificos, pero al ser un modelo entrenado con un corpus concreto (ljs) puede presentar sesgos de voz, acento y prosodia limitados a ese dominio.
+- Riesgo de pronunciacion incorrecta en palabras fuera de vocabulario, siglas, numeros o nombres propios, ya que la entrada se procesa a nivel de caracteres.
+- No se dispone de informacion sobre la calidad del audio (frecuencia de muestreo, MOS) ni sobre el rendimiento en produccion.
+- La licencia MIT se hereda del modelo upstream segun la model card; conviene verificar los terminos del modelo original antes de un uso comercial.
+- El repositorio tiene muy pocas descargas (145) y ningun "like", por lo que la validacion por parte de la comunidad es limitada.
+- No apto para tareas de razonamiento, generacion de texto, codigo o vision; es exclusivamente un modelo TTS.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Phoonnx/vits-hf_community_kakao-enterprise_vits-ljs-eng
-- Repositorio fuente agregado: https://huggingface.co/Phoonnx/phoonnx-vits
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Repositorio kasanoma (referenciado en la licencia): https://github.com/michsethowusu/kasanoma
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-hf_community_kakao-enterprise_vits-ljs-eng
+- Modelo upstream: https://huggingface.co/kakao-enterprise/vits-ljs
+- Conversion ONNX de origen: https://huggingface.co/BricksDisplay/vits-eng/tree/main/onnx
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion de modelos VITS empaquetados: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

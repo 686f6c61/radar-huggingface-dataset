@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "reyanshgupta/steady-simplifier-e2b-v2-GGUF",
+  "slug": "reyanshgupta-steady-simplifier-e2b-v2-gguf",
+  "author": "reyanshgupta",
+  "url": "https://huggingface.co/reyanshgupta/steady-simplifier-e2b-v2-GGUF",
+  "created_at": "2026-12-05T12:05:51.000Z",
+  "updated_at": "2026-12-05T12:06:03.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "accessibility",
+    "web",
+    "older-adults",
+    "steady",
+    "text-generation",
+    "en",
+    "base_model:google/gemma-4-E2B-it",
+    "base_model:quantized:google/gemma-4-E2B-it",
+    "license:gemma",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4647450147,
+  "parameters_human": "4.65B",
+  "storage_bytes": 3427880320,
+  "storage_human": "3.4 GB",
+  "context_length": 131072,
+  "base_model": "google/gemma-4-E2B-it",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

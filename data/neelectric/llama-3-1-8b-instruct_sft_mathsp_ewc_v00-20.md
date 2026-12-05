@@ -2,88 +2,92 @@
 
 ## Resumen
 
-Neelectric/Llama-3.1-8B-Instruct_SFT_mathsp_ewc_v00.20 es un modelo de generación de texto publicado en Hugging Face por el usuario Neelectric. Por el identificador y el tamaño real declarado en el repositorio (8.030.261.248 parámetros en safetensors), se trata de un ajuste de un modelo de la familia Llama 3.1 de 8.000 millones de parámetros, presumiblemente construido sobre Llama-3.1-8B-Instruct. La model card publicada es la plantilla automática de transformers sin cumplimentar: todos los campos relevantes (desarrollador, licencia, idiomas, datos de entrenamiento, evaluación) aparecen como "[More Information Needed]".
+Llama-3.1-8B-Instruct_SFT_mathsp_ewc_v00.20 es un ajuste fino supervisado (SFT) del modelo meta-llama/Llama-3.1-8B-Instruct, publicado por el usuario Neelectric en Hugging Face. El modelo parte de la arquitectura transformer densa de Llama 3.1 con 8.030.261.248 parametros y ha sido entrenado con la libreria TRL sobre el dataset Neelectric/OpenR1-Math-220k_all_Llama3_4096toks, una variante del corpus OpenR1-Math-220k preparada con secuencias de 4096 tokens y tokenizacion de Llama 3.
 
-El problema que aborda, a juzgar por el sufijo del nombre del repositorio, es el ajuste supervisado (SFT) de un modelo instruct con especialización en tareas matemáticas ("mathsp") y con algún mecanismo de consolidación de pesos tipo EWC (Elastic Weight Consolidation, regularización orientada a mitigar el olvido catastrófico durante el fine-tuning). La versión indicada es v00.20, lo que sugiere una iteración temprana de un pipeline experimental. Ninguna de estas inferencias está confirmada por el autor en la documentación disponible.
+El objetivo declarado es especializar el modelo base en tareas de matematicas y razonamiento paso a paso, siguiendo el paradigma de los modelos Open-R1. El nombre incluye el sufijo "ewc", que sugiere la aplicacion de Elastic Weight Consolidation para mitigar el olvido catastrofico durante el ajuste, aunque la model card no documenta explicitamente este extremo ni los hiperparametros del entrenamiento.
 
-Su relevancia ahora es limitada y fundamentalmente de tipo experimental: cero descargas y cero likes en el momento de la consulta, licencia no declarada y ausencia total de benchmarks. No es un modelo recomendable para producción sin una evaluación propia previa, pero puede resultar de interés para quien investigue técnicas de ajuste con regularización EWC sobre modelos de 8B o reproduzca pipelines de especialización matemática.
+Se trata de un modelo de investigacion con escasa traccion (129 descargas y 0 likes en el momento de la consulta), sin benchmarks publicados ni licencia declarada de forma explicita. Es relevante como ejemplo de pipeline reproducible de SFT con TRL sobre datos matematicos, pero no como opcion lista para produccion sin una evaluacion previa por parte del equipo que lo adopte.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Llama 3.1; no confirmado explícitamente por el autor) |
-| Parametros totales | 8.030.261.248 (dato real de safetensors) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 128.000 tokens segun la especificacion del modelo base Llama 3.1 8B; el autor no lo confirma |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no hay GGUF, GPTQ ni AWQ en el repositorio) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer decoder-only denso (familia Llama 3.1) |
+| Parametros totales | 8.030.261.248 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 131.072 tokens en el modelo base; el entrenamiento SFT uso secuencias de 4096 tokens |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (el modelo base admite cuantizaciones estandar de la comunidad: GGUF, AWQ, GPTQ, bitsandbytes) |
+| Idiomas soportados | No disponible en la model card; hereda los 8 idiomas oficiales de Llama 3.1 (ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes) |
+| Licencia | No disponible (la model card solo incluye el campo "licence: license" sin especificar; el modelo base usa Llama 3.1 Community License) |
+| Formato de pesos | safetensors (repo de 16,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion sobre la arquitectura ni sobre el procedimiento de entrenamiento en la informacion proporcionada. La model card es la plantilla automatica de Hugging Face sin rellenar y no incluye datos de arquitectura, objetivo de entrenamiento, hiperparametros, regimen de precision ni composicion del dataset. El unico dato tecnico verificable es el recuento de parametros de los ficheros safetensors (8.030.261.248), compatible con un transformer decoder-only de la familia Llama 3.1 8B (arquitectura con Grouped Query Attention, vocabulario de 128.256 tokens y RoPE), aunque el autor no lo declara.
+La arquitectura es la de Llama 3.1 8B Instruct: un transformer decoder-only denso con atencion por cabezas agrupadas (GQA), RoPE y normalizacion RMSNorm, sin mezcla de expertos. El ajuste no modifica la topologia del modelo base; unicamente actualiza los pesos mediante SFT. El contexto nativo del base es de 131.072 tokens, aunque el dataset de entrenamiento se construyo con ventanas de 4096 tokens, por lo que el modelo no ha sido especificamente adaptado para contextos largos durante este fine-tuning.
 
-A partir del identificador del repositorio pueden formularse hipotesis no confirmadas: "SFT" apuntaria a un ajuste supervisado sobre un modelo instruct; "mathsp" sugeriria especializacion en matematicas; "ewc" haria referencia a Elastic Weight Consolidation, una tecnica de regularizacion que penaliza la modificacion de pesos importantes para tareas previas con el fin de reducir el olvido catastrofico; y "v00.20" indicaria una version o iteracion concreta del experimento. El unico enlace a un paper presente en las etiquetas del repositorio (arxiv:1910.09700) corresponde a Lacoste et al. (2019), el calculo de impacto de carbono, incluido por defecto en la plantilla y sin relacion con el metodo de entrenamiento. No se dispone de informacion sobre RLHF, DPO ni decodificacion especulativa.
+El entrenamiento se realizo con TRL 1.1.0.dev0, Transformers 4.57.6, PyTorch 2.9.0, Datasets 5.0.1 y Tokenizers 0.22.2, y el run esta registrado en Weights & Biases. El dataset es una version tokenizada y truncada a 4096 tokens de OpenR1-Math-220k, un corpus de problemas matematicos con cadenas de razonamiento generadas y filtradas. No se documentan el numero de pasos, la tasa de aprendizaje, el numero de epocas ni la composicion exacta del dataset. El sufijo "ewc" del nombre apunta a la posible regularizacion con Elastic Weight Consolidation, pero la model card no lo confirma ni detalla su implementacion.
 
 ## Capacidades
 
-No se ha publicado informacion sobre las capacidades del modelo en la documentacion disponible. Las etiquetas del repositorio (text-generation, conversational) indican que esta configurado para generacion de texto conversacional mediante la libreria transformers, y los tags endpoints_compatible y text-generation-inference sugieren compatibilidad con despliegue en endpoints gestionados y con TGI. Cualquier otra capacidad (razonamiento, codigo, matematicas, tool calling, agentes, capacidades multilingues, modo thinking) es no disponible y no debe asumirse sin evaluacion propia, mas alla de lo que herede del modelo base sobre el que se haya ajustado.
+- Generacion de texto conversacional en formato chat, con plantilla de Llama 3.1.
+- Razonamiento matematico paso a paso, especialidad declarada del ajuste fino.
+- Resolucion de problemas aritmeticos y algebraicos de nivel escolar y competitivo, segun el corpus OpenR1-Math.
+- Generacion de codigo y explicaciones tecnicas heredadas del modelo base.
+- Soporte de tool calling y function calling heredado de Llama 3.1 Instruct (no verificado tras el fine-tuning).
+- Capacidad multilingue heredada del base, con especial enfasis en ingles.
+- No incluye vision, audio ni modo thinking explicito con etiquetas think; el razonamiento se emite como texto plano dentro de la respuesta.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos con garantias, dado que no hay licencia declarada, ni idiomas confirmados, ni evaluacion publicada. Los siguientes escenarios son planteamientos condicionales a que el modelo supere una evaluacion previa:
-
-- Experimentacion academica con regularizacion EWC: el modelo puede emplearse como punto de partida para estudiar el olvido catastrofico en ajustes sobre Llama 3.1 8B, comparando la degradacion en tareas generales frente al modelo base.
-- Investigacion en especializacion matematica: si el sufijo "mathsp" corresponde a un ajuste en ese dominio, serviria como baseline interno para pipelines de SFT orientados a razonamiento aritmetico y algebraico, siempre con validacion en conjuntos como GSM8K o MATH.
-- Reproducibilidad de pipelines de fine-tuning: el repositorio puede utilizarse para auditar configuraciones de entrenamiento y comparar recuentos de parametros y pesos frente al modelo original.
-- Prototipado conversacional en local: con 8B parametros, cabe en una GPU de consumo con cuantizacion (previa conversion a GGUF), lo que permite probar dialogos multi-turno en entornos sin infraestructura dedicada.
-- Generacion de texto asistida en entornos de investigacion: clasificacion, resumen o reformulacion de documentos, sujeto a la validacion de calidad y de sesgos que no se ha publicado.
-- Evaluacion comparativa de tecnicas de ajuste: uso como uno de los brazos de un experimento A/B frente a Llama-3.1-8B-Instruct sin ajustar para medir el efecto neto del SFT aplicado.
+- Tutoria matematica automatizada: el modelo puede descomponer problemas en pasos intermedios y explicar el razonamiento, aprovechando el entrenamiento sobre cadenas de solucion de OpenR1-Math.
+- Generacion de datasets sinteticos de matematicas: util para producir pares problema-solucion que alimenten posteriores etapas de RL o evaluaciones internas.
+- Prototipado de asistentes de estudio: integrado en una interfaz conversacional, sirve para iterar sobre prompts y plantillas antes de pasar a un modelo mayor.
+- Investigacion sobre olvido catastrofico: el sufijo "ewc" lo convierte en un candidato para reproducir experimentos de regularizacion durante SFT y comparar retencion de capacidades generales.
+- Evaluacion comparativa de pipelines TRL: sirve como referencia reproducible de un SFT con TRL 1.1 y Transformers 4.57 sobre un dataset publico.
+- Generacion de codigo auxiliar en cuadernos y scripts de analisis matematico, con la salvedad de que conviene validar la salida con tests.
+- Fine-tuning posterior (RLHF, DPO o GRPO): al estar en safetensors y con la plantilla de Llama 3.1, puede usarse como punto de partida para etapas de preferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye la seccion de evaluacion cumplimentada y no se han encontrado datos de MMLU, HumanEval, GSM8K ni de ninguna otra prueba en las fuentes consultadas. No se debe asumir ningun nivel de rendimiento sin medirlo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, GSM8K, MATH ni HumanEval, y tampoco se aportan curvas de entrenamiento o de validacion mas alla del enlace al run de Weights & Biases.
 
 ## Requisitos de hardware
 
-Las siguientes cifras son estimaciones derivadas del tamano del modelo (8.030 millones de parametros) y de la arquitectura presumible, no de datos publicados por el autor:
-
-- VRAM estimada para inferencia: aproximadamente 16 GB en FP16/BF16 (pesos), 8-10 GB en cuantizacion de 8 bits y 5-6 GB en cuantizacion de 4 bits, mas el consumo del contexto (que crece de forma apreciable con ventanas de 128.000 tokens por el cache KV).
-- GPU recomendadas: A100 40/80 GB y H100 para servicio en alta concurrencia; RTX 4090 (24 GB), RTX 3090 (24 GB) o L40S para FP16 en una sola tarjeta; GPUs de 8-16 GB viables solo con cuantizacion.
-- Cabe en GPU de consumo: si, en RTX 4090/3090 en FP16 y en GPUs de 8-12 GB (RTX 3060, 4070, Apple Silicon unificado) con cuantizacion de 4 u 8 bits, siempre que se conviertan los pesos, ya que el repositorio solo ofrece safetensors.
-- Opciones de despliegue: transformers de forma nativa; vLLM y TGI para servicio con safetensors; llama.cpp u Ollama requieren convertir previamente a GGUF, conversion que no esta publicada en el repositorio.
-- Latencia y throughput estimados: no disponible. No hay mediciones publicadas de tokens por segundo ni de tiempo hasta el primer token.
+- VRAM estimada en fp16/bf16: aproximadamente 16 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomiendan 24 GB o mas.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 8-9 GB de pesos, manejable en GPUs de 12-16 GB.
+- VRAM estimada en cuantizacion de 4 bits (GGUF Q4_K_M o GPTQ/AWQ): en torno a 5-6 GB de pesos, viable en GPUs consumer de 8 GB con contexto moderado.
+- GPUs recomendadas: A100 40/80 GB o H100 para inferencia en bf16 con contexto largo; RTX 4090 (24 GB) para bf16 con contexto medio; RTX 3090, 4080 o 4070 Ti para cuantizaciones de 8 y 4 bits.
+- Cabe en GPU consumer: si, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores usando cuantizacion de 4 u 8 bits.
+- Opciones de despliegue: transformers con pipeline, vLLM y TGI (el modelo esta etiquetado como text-generation-inference y endpoints_compatible), llama.cpp y Ollama previa conversion a GGUF, y LM Studio.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento |
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Neelectric/Llama-3.1-8B-Instruct_SFT_mathsp_ewc_v00.20 | 8,03 B | no confirmado (128k segun base) | no disponible | Hugging Face, 0 descargas | Sin benchmarks publicados |
-| Meta Llama-3.1-8B-Instruct | 8,03 B | 128.000 tokens | Llama 3.1 Community License | Hugging Face, ampliamente desplegado | Benchmarks publicos de Meta |
-| Qwen2.5-7B-Instruct | 7,6 B | 128.000 tokens | Apache 2.0 | Hugging Face | Benchmarks publicos de Alibaba |
-| Mistral-7B-Instruct-v0.3 | 7,2 B | 32.000 tokens | Apache 2.0 | Hugging Face | Benchmarks publicos de Mistral |
+| Neelectric/Llama-3.1-8B-Instruct_SFT_mathsp_ewc_v00.20 | 8,03 B | 131.072 (base); SFT a 4.096 | Matematicas (SFT sobre OpenR1-Math) | No disponible | Hugging Face, 129 descargas |
+| meta-llama/Llama-3.1-8B-Instruct | 8,03 B | 131.072 | Instrucciones generales | Llama 3.1 Community License | Hugging Face, ampliamente adoptado |
+| Qwen2.5-Math-7B-Instruct | 7,6 B | 4.096 (extensible) | Matematicas y razonamiento | Apache 2.0 | Hugging Face |
+| DeepSeek-R1-Distill-Llama-8B | 8,03 B | 131.072 | Razonamiento y matematicas via destilacion | MIT (pesos derivados de Llama) | Hugging Face |
 
-La comparacion de rendimiento con estas alternativas no es posible: el modelo de Neelectric no publica resultados de evaluacion. En licencia y soporte, los tres modelos de referencia parten con ventaja clara al declarar terminos de uso y ofrecer versiones cuantizadas y endpoints oficiales.
+La comparativa se limita a parametros, contexto y licencia porque no hay benchmarks publicados de este ajuste. Frente al base, la unica diferencia documentada es el corpus de SFT; frente a Qwen2.5-Math y DeepSeek-R1-Distill-Llama-8B, la falta de evaluacion publica impide establecer una jerarquia de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible. No se ha publicado ninguna evaluacion de sesgo ni de toxicidad.
-- Riesgo de alucinacion: no evaluado. Cualquier modelo de 8B sin evaluacion documentada debe tratarse como propenso a generar afirmaciones incorrectas, especialmente en dominios tecnicos.
-- Limitaciones de contexto e idioma: los idiomas soportados no estan declarados; la longitud de contexto efectiva del ajuste no esta confirmada y podria diferir de los 128.000 tokens del modelo base.
-- Restricciones de licencia: la licencia figura como no disponible. Esto impide determinar si el uso comercial esta permitido o que obligaciones de atribucion aplican; en la practica, bloquea su adopcion en produccion hasta que el autor la declare.
-- Model card vacia: toda la documentacion es la plantilla automatica, sin informacion de datos de entrenamiento, hiperparametros ni evaluacion. No es trazable ni auditable.
-- Cero adopcion: 0 descargas y 0 likes en el momento de la consulta, sin senales de la comunidad sobre su calidad o estabilidad.
-- Riesgo de olvido catastrofico: si el ajuste se realizo unicamente sobre datos matematicos, es plausible una degradacion de capacidades generales de conversacion, instruccion y codigo. Debe verificarse antes de cualquier uso.
-- Formato unico: solo hay pesos safetensors; no existen versiones GGUF, GPTQ ni AWQ publicadas, lo que anade un paso de conversion para despliegues en edge o con llama.cpp.
-- Metadatos anomalos: las fechas de creacion y actualizacion del repositorio (septiembre de 2026) son posteriores a la fecha de consulta habitual de estos registros, lo que conviene tener en cuenta al citar el recurso.
+- Ausencia total de benchmarks: no hay evidencia publica de mejora sobre el modelo base en GSM8K, MATH u otras pruebas.
+- Licencia no declarada de forma explicita: la model card solo indica "licence: license", lo que impide confirmar si se permite uso comercial; al derivar de Llama 3.1, se heredan las restricciones de la Llama 3.1 Community License.
+- Riesgo de alucinacion en pasos intermedios de razonamiento matematico: el SFT sobre cadenas generadas no garantiza correccion formal.
+- Contexto efectivo limitado por el entrenamiento a 4096 tokens: aunque el base soporte 131.072, el ajuste puede degradar el comportamiento en ventanas largas.
+- Dataset de entrenamiento de un unico autor y sin documentacion de filtrado: posible contaminacion o sesgo hacia el estilo de generacion de OpenR1.
+- Sin informacion sobre hiperparametros, epocas ni criterios de seleccion de checkpoint, lo que dificulta la reproducibilidad.
+- Traccion minima (129 descargas, 0 likes): no hay validacion de la comunidad ni issues reportados.
+- El termino "ewc" no esta justificado en la model card; no debe asumirse que la regularizacion se aplico correctamente.
+- Idiomas no declarados: el rendimiento fuera del ingles no esta verificado tras el fine-tuning.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Neelectric/Llama-3.1-8B-Instruct_SFT_mathsp_ewc_v00.20
-- Perfil del autor: https://huggingface.co/Neelectric
-- Paper referenciado en las etiquetas (Lacoste et al., 2019, impacto de carbono, incluido por defecto en la plantilla): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto de carbono citada en la plantilla: https://mlco2.github.io/impact
-
-No se han encontrado en la busqueda web enlaces relevantes sobre este modelo: los resultados devueltos corresponden a documentacion de WikiLeaks y no guardan relacion con el recurso descrito.
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
+- Dataset de entrenamiento: https://huggingface.co/datasets/Neelectric/OpenR1-Math-220k_all_Llama3_4096toks
+- Run de entrenamiento en Weights & Biases: https://wandb.ai/neelectric/open-r1_math/runs/ndkz883n
+- Repositorio TRL: https://github.com/huggingface/trl

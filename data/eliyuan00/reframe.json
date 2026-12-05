@@ -49,16 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Reframe AI",
-      "url": "https://www.getreframe.ai/",
-      "snippet": "Powered by AI and ML, The First Small Language Model That Helps Leaders Modernize DEI While Operationalizing Inclusive Change and Growth"
-    },
-    {
-      "title": "GitHub - ilya-makarov-dev/Reframe: AI-native design engine. Agents live ...",
-      "url": "https://github.com/ilya-makarov-dev/Reframe",
-      "snippet": "AI-native design engine. Design anything — pages, decks, motion, video. Open-source alternative to Figma & Claude Design. Claude Code inside the canvas · no switching · your subscription (Codex coming) Cursor / Cline / any MCP client via external connection Created in reframe · every pixel above authored end-to-end by the pipeline reframe ships with reframe is an open-source design tool ..."
-    }
-  ]
+  "sources": []
 }

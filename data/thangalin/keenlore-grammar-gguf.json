@@ -5,7 +5,7 @@
   "author": "thangalin",
   "url": "https://huggingface.co/thangalin/KeenLore-Grammar-GGUF",
   "created_at": "2026-11-27T19:55:02.000Z",
-  "updated_at": "2026-11-27T19:57:45.000Z",
+  "updated_at": "2026-12-05T00:41:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 68,
+  "downloads_30d": 86,
   "trending_score": 0,
   "parameters": 42332160,
   "parameters_human": "42.3M",

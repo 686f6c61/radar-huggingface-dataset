@@ -5,13 +5,14 @@
   "author": "SourceHat-Labs",
   "url": "https://huggingface.co/SourceHat-Labs/Qwen4-35B-A3B-EXL3-8.0bpw",
   "created_at": "2026-12-04T05:44:57.000Z",
-  "updated_at": "2026-12-04T12:28:02.000Z",
+  "updated_at": "2026-12-04T17:48:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
-  "library": null,
+  "library": "exllamav3",
   "languages": [],
   "tags": [
+    "exllamav3",
     "safetensors",
     "qwen4_moe",
     "exl3",
@@ -26,8 +27,8 @@
     "8-bit",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 0,
+  "likes": 1,
+  "downloads_30d": 44,
   "trending_score": 0,
   "parameters": 40795777683,
   "parameters_human": "40.80B",
@@ -44,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "SourceHat-Labs/Qwen4-35B-A3B-EXL3-8.68bpw",
+  "renamed_at": "2026-12-05T05:25:53.401Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,133 +2,122 @@
 
 ## Resumen
 
-Vela-1.0-Omni-Mini es un modelo de extraccion de caracteristicas (feature extraction) desarrollado por el equipo de vLLM Semantic Router (organizacion llm-semantic-router). Su funcion no es generar texto, sino proyectar texto, imagenes y audio a un espacio de embeddings compartido de 768 dimensiones, con vectores L2-normalizados y comparables mediante producto escalar. Resuelve el problema de disponer de un unico codificador multimodal para busqueda, enrutado semantico y agrupamiento (clustering) de contenido heterogeneo.
+Vela-1.0-Omni-Mini es un modelo de embeddings multimodales desarrollado por el equipo de vLLM Semantic Router (llm-semantic-router en Hugging Face). Su funcion principal no es generar texto, sino proyectar texto, imagenes, voz y sonidos ambientales en un unico espacio vectorial compartido de 768 dimensiones, con salida L2-normalizada que permite comparar directamente similitudes por coseno entre modalidades. Resuelve el problema de construir sistemas de recuperacion, enrutado y agrupamiento que necesitan operar sobre entradas heterogeneas sin mantener un modelo distinto por modalidad.
 
-El modelo cuenta con 1.044.152.640 parametros (aproximadamente 1.044M) y se distribuye en safetensors bajo licencia Apache 2.0, con un tamano de repositorio de 7,2 GB. Esta pensado para integrarse en el enrutador semantico del proyecto vLLM Semantic Router, donde cada destino (modelo, herramienta o categoria) se representa con un embedding y la peticion entrante se dirige al vector mas cercano.
+El modelo tiene 1.361.475.288 parametros (aproximadamente 1,36B) y se distribuye bajo licencia Apache 2.0 con pesos en safetensors. Su contexto de texto alcanza los 32.768 tokens, incluyendo prefijos de instruccion y tokens especiales, y admite audio PCM mono a frecuencia original de hasta 30 segundos. La tarea declarada en el Hub es feature-extraction.
 
-Es relevante ahora porque cubre las tres modalidades (texto, imagen y audio) en un unico espacio, algo que sus propios modelos comparables no hacen: frente a multi-modal-embed-large, mejora el recall en recuperacion imagen-texto y, de forma muy marcada, en recuperacion audio-texto (por ejemplo, R@1 de audio a texto pasa de 56,99 a 90,23). El modelo se publico el 17 de septiembre de 2026 y, en el momento de redactar esta ficha, acumula 0 descargas y 1 like.
+Es relevante ahora porque compite en las mismas categorias que especialistas unimodales de mayor tamano: en MTEB English v2 (41 tareas, texto instruido) alcanza un Mean(TaskType) de 64,68, y en MAEB audio-only (19 tareas) un 54,87, situandose en el puesto 10 de 134 y 5 de 50 respectivamente entre modelos de tamano igual o inferior. Su enfoque practico es el enrutado semantico dentro de infraestructuras vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador multimodal (texto, imagen y audio) que proyecta a un espacio de embeddings compartido de 768 dimensiones; no se detalla la arquitectura interna en la informacion disponible |
-| Parametros totales | 1.044.152.640 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible para el modelo; la evaluacion publicada usa un limite comun de 128 tokens de texto y clips de audio de hasta 30 segundos |
-| Tipos de cuantizacion | No disponible (pesos distribuidos en safetensors; la evaluacion usa embeddings en FP32) |
-| Idiomas soportados | No disponible (las evaluaciones de texto usan conjuntos en ingles: Banking77, MASSIVE English y LibriSpeech) |
-| Licencia | Apache 2.0 (con atribucion de componentes en NOTICE) |
-| Formato de pesos | Safetensors (libreria PyTorch; incluye codigo nativo del modelo, configuraciones de componentes, tokenizer y ficheros de procesador) |
-| Dimension del embedding | 768 (L2-normalizado) |
-| Tamano del repositorio | 7,2 GB |
-| Pipeline declarado | feature-extraction |
-| Fecha de creacion / actualizacion | 2026-09-17 / 2026-09-17 |
+| Arquitectura | no disponible (modelo de embeddings multimodales; detalles de la red no publicados en la informacion disponible) |
+| Parametros totales | 1.361.475.288 (1,36B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 32.768 tokens de texto (incluye prefijo de instruccion y tokens especiales); audio de hasta 30 s |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (evaluado en ingles: MASSIVE English, SIB-FLEURS) |
+| Licencia | Apache 2.0 (con atribucion de componentes) |
+| Formato de pesos | safetensors (libreria pytorch) |
+| Dimensiones del embedding | 768 |
+| Modalidades | texto, imagenes, voz y sonidos ambientales |
+| Normalizacion de salida | L2, similitud por coseno |
+| Entrada de audio | PCM mono a frecuencia original, hasta 30 s |
+| Modos de texto | espacio compartido por defecto; instruccion de tarea o personalizada opcional |
+| Tamano del repo | 23,4 GB |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible describe un modelo multimodal que mapea texto, imagenes y voz a un espacio de embeddings comun, con salidas de 768 dimensiones normalizadas L2. El repositorio incluye el codigo nativo del modelo y las configuraciones de sus componentes, lo que sugiere una arquitectura modular con codificadores especificos por modalidad y una proyeccion a un espacio compartido, pero el detalle de la arquitectura interna (tipo de transformer, atencion, etc.) no se especifica en la model card.
+La informacion disponible no detalla la arquitectura interna (tipo de encoder por modalidad, mecanismo de alineacion ni composicion del dataset de entrenamiento). Lo que si se documenta es el comportamiento del espacio de embeddings: salida unica de 768 dimensiones L2-normalizada para texto, imagen, voz y sonidos ambientales, lo que implica encoders especificos por modalidad proyectados a un espacio comun. El modelo opera en dos modos de texto: un espacio compartido por defecto y un modo con instruccion de tarea (fija o personalizada), este ultimo con impacto medible en rendimiento.
 
-En cuanto al entrenamiento, la model card indica que la alineacion entre modalidades se realiza con pares imagen-caption de COCO (subconjunto de imagenes CC-BY 2.0) y pares voz-transcripcion de LibriSpeech (CC-BY 4.0). Ademas, el modelo se adapta usando ejemplos de entrenamiento y etiquetas de intencion de Banking77 y MASSIVE (ambos CC-BY 4.0), lo que significa que las puntuaciones de texto miden adaptacion supervisada con clasificacion por prototipo mas cercano, no transferencia zero-shot ni el protocolo MTEB. No se detalla el numero de tokens de entrenamiento, la composicion completa del dataset, ni si se aplicaron tecnicas de RLHF o DPO (poco probables en un modelo de embeddings).
+En cuanto a entrenamiento y ajuste, la model card reporta una comparacion emparejada con los mismos pesos de texto y ajustes de evaluacion que eleva el Mean(TaskType) de texto de 58,79 a 64,68 (+5,89 pp), con 38 tareas que mejoran, tres que empeoran y mejora en los siete tipos de tarea. No se especifica si hubo RLHF, DPO ni el volumen de tokens de entrenamiento. El modelo se presenta como una version Mini que supera al modelo large original en todas las metricas de recuperacion y clasificacion publicadas.
 
 ## Capacidades
 
-- Extraccion de caracteristicas: genera embeddings de 768 dimensiones L2-normalizados para texto (`encode_text`), imagenes (Pillow, `encode_image`) y audio (ondas mono NumPy, `encode_audio` a 16 kHz).
-- Recuperacion imagen-texto (image-text retrieval) y texto-imagen.
-- Recuperacion audio-texto (audio-text retrieval) y texto-audio.
-- Clasificacion por prototipos: asignacion de clases comparando el embedding de la consulta con prototipos fijos (usado en Banking77 y MASSIVE).
-- Enrutado semantico: seleccion del destino mas cercano a partir de los embeddings del nombre y la descripcion de cada destino.
-- Clustering y descubrimiento de categorias: agrupamiento de embeddings multimedia para inspeccionar grupos.
-- Similitud por producto escalar entre vectores normalizados.
-- No aplica generacion de texto, razonamiento, codigo ni matematicas: es un modelo de embeddings, no un LLM generativo.
-- No se documenta soporte de tool calling / function calling ni de flujos de agentes o razonamiento multi-paso.
-- Capacidades multilingues: no disponibles.
-- Capacidad especial: cobertura de tres modalidades (texto, imagen y audio) en un unico espacio vectorial.
+- Generacion de embeddings de texto con contexto de 32.768 tokens, apto para documentos largos y conversaciones multi-turno.
+- Embeddings de imagen para recuperacion imagen-texto y texto-imagen.
+- Embeddings de audio (voz y sonidos ambientales) para recuperacion audio-texto y texto-audio.
+- Clasificacion de texto por prototipos (evaluada en Banking77 y MASSIVE English).
+- Recuperacion cross-modal en un espacio vectorial comun comparable por coseno.
+- Modo de instruccion de tarea o instruccion personalizada para adaptar el embedding al dominio.
+- Agrupamiento (clustering) y busqueda semantica multimodales.
+- Enrutado semantico de peticiones, caso de uso central del proyecto vLLM Semantic Router.
+- No se documenta soporte de tool calling, agentes, generacion de texto ni modo de razonamiento: es un modelo de representacion, no generativo.
 
 ## Casos de uso
 
-- Busqueda multimodal unificada: indexar un corpus mixto de textos, imagenes y audios y recuperar elementos por consulta en cualquier modalidad, gracias a que los tres tipos comparten un mismo espacio de 768 dimensiones.
-- Enrutado semantico de peticiones hacia backends o modelos: embeber el nombre y la descripcion de cada destino y elegir el vector mas cercano a la consulta, que es el caso de uso principal del proyecto vLLM Semantic Router.
-- Clasificacion de intenciones en atencion al cliente: usar prototipos de intencion (como en Banking77) para etiquetar consultas entrantes con un clasificador de prototipo mas cercano, sin reentrenar el codificador.
-- Recuperacion sobre archivos de audio: buscar el fragmento o la transcripcion asociada a un clip de hasta 30 segundos mediante recuperacion texto-audio y audio-texto (LibriSpeech).
-- Clustering y taxonomia de contenido: agrupar un catalogo de imagenes, audios y textos para descubrir categorias emergentes e inspeccionar cada grupo antes de definir etiquetas.
-- Sistemas RAG multimodales: servir como recuperador sobre una base documental que combine texto, imagenes y notas de voz, entregando los fragmentos mas similares a un LLM generativo externo.
-- Deduplicacion de contenido multimedia: detectar elementos casi identicos en una biblioteca de medios comparando la similitud coseno entre embeddings normalizados.
-- Moderacion y organizacion de bibliotecas de medios: ordenar y filtrar activos por similitud respecto a un vector de referencia (por ejemplo, una imagen o una descripcion textual de politica).
+- Enrutado semantico en gateways LLM: el modelo convierte la consulta entrante en un vector y la compara contra prototipos de tareas o dominios para decidir a que modelo o endpoint derivarla, aprovechando el espacio compartido y la similitud por coseno.
+- Busqueda multimodal unificada: indexar un corpus con imagenes, audio y texto y permitir consultas cruzadas (buscar imagenes con una descripcion textual o audio con una frase) gracias a los 768 dimensiones comunes.
+- Moderacion y clasificacion de contenido: clasificacion por prototipos con el modo de instruccion, util para etiquetar tickets, resenas o mensajes sin entrenar un clasificador dedicado.
+- Recuperacion aumentada (RAG) sobre documentacion larga: el contexto de 32.768 tokens permite embeber fragmentos extensos y mantener coherencia semantica en la recuperacion.
+- Analisis de llamadas y audio de contacto: transcripcion-agnostica, el modelo embebe directamente audio de hasta 30 s para agrupar llamadas por tematica o detectar similitud con casos previos.
+- Deduplicacion y agrupamiento de catalogos multimedia: clustering de imagenes y audios por similitud vectorial para consolidar inventarios o detectar duplicados.
+- Deteccion de similitud entre sonidos ambientales: aplicaciones de monitorizacion acustica o busqueda por fragmentos sonoros.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (escala 0-100, mayor es mejor; N/A indica modalidad no soportada por el modelo solo-texto):
+Comparacion directa con el modelo large original (escala 0-100, mayor es mejor; mismo protocolo, pool de recuperacion completo y limite de 128 tokens de texto):
 
-| Metrica | Vela-1.0-Encoder-307M-Embedding | multi-modal-embed-small | multi-modal-embed-large | Vela-1.0-Omni-Mini |
-|---|---:|---:|---:|---:|
-| Banking77 · Accuracy | 80,00 | 70,42 | 75,78 | 77,99 |
-| MASSIVE English · Accuracy | 75,64 | 65,95 | 72,31 | 73,35 |
-| COCO · Image → text · R@1 | N/A | 40,83 | 42,53 | 54,92 |
-| COCO · Image → text · R@5 | N/A | 67,19 | 75,21 | 83,72 |
-| COCO · Image → text · R@10 | N/A | 78,49 | 87,61 | 93,80 |
-| COCO · Text → image · R@1 | N/A | 30,18 | 35,04 | 45,76 |
-| COCO · Text → image · R@5 | N/A | 59,42 | 70,09 | 79,56 |
-| COCO · Text → image · R@10 | N/A | 74,29 | 83,91 | 90,69 |
-| LibriSpeech · Audio → text · R@1 | N/A | 4,21 | 56,99 | 90,23 |
-| LibriSpeech · Audio → text · R@5 | N/A | 11,99 | 81,85 | 97,09 |
-| LibriSpeech · Audio → text · R@10 | N/A | 19,03 | 87,94 | 98,12 |
-| LibriSpeech · Text → audio · R@1 | N/A | 9,58 | 78,58 | 92,22 |
-| LibriSpeech · Text → audio · R@5 | N/A | 22,53 | 94,02 | 98,16 |
-| LibriSpeech · Text → audio · R@10 | N/A | 30,69 | 97,01 | 99,12 |
+| Metrica | Original large | Vela Mini |
+|---|---:|---:|
+| Banking77 · Accuracy | 75,78 | 86,56 |
+| MASSIVE English · Accuracy | 72,31 | 80,96 |
+| COCO · Imagen → texto · R@1 | 42,53 | 67,44 |
+| COCO · Texto → imagen · R@1 | 35,04 | 61,60 |
+| LibriSpeech · Audio → texto · R@1 | 56,99 | 86,14 |
+| LibriSpeech · Texto → audio · R@1 | 78,58 | 94,90 |
 
-Protocolo segun la model card: la evaluacion de texto usa prototipos de clase fijos (3.080 consultas de Banking77 y 2.972 de MASSIVE English) y el modelo se adapta con ejemplos de entrenamiento y etiquetas de esos dos conjuntos, mientras que los modelos de comparacion se evaluan tal cual se publicaron. La recuperacion de imagen usa el subconjunto COCO Karpathy CC-BY 2.0 (823 imagenes y 4.115 captions) y la de voz usa 2.611 clips de LibriSpeech test-clean y 2.610 transcripciones unicas, con clips limitados a 30 segundos. El recall se mide contra el pool completo de candidatos, aceptando todos los positivos coincidentes. Los embeddings son FP32, con similitud coseno y un limite comun de 128 tokens de texto. Las puntuaciones completas y el protocolo detallado estan en `scores.json` dentro del repositorio.
+Benchmarks estandar y rankings (snapshots del registro de 17 de septiembre de 2026):
+
+| Benchmark | Mean(TaskType) | Rango global | Rango a tamano ≤ | Brecha al mejor a ≤ tamano | Mean(Task) |
+|---|---:|---:|---:|---:|---:|
+| MTEB English v2 · 41 tareas · texto instruido | 64,68 | 38/188 | 10/134 | 3,78 pp | 70,38 |
+| MAEB audio-only · 19 tareas | 54,87 | 12/64 | 5/50 | 2,85 pp | 47,77 |
+
+Notas de rendimiento reportadas: el Mean(TaskType) de audio sube de 52,94 a 54,87 sin anadir parametros, mientras que SpeechCommands zero-shot baja de 40,35 a 38,12 y varias metricas de recuperacion de voz y clasificacion de audio empeoran. El rango suplementario de audio por Mean(Task) es 3/50. El modelo large original no ha sido evaluado en estos paneles completos.
 
 ## Requisitos de hardware
 
-- Pesos en FP32: aproximadamente 4,2 GB solo para parametros (1.044M × 4 bytes), mas activaciones y buffers; estimacion propia, no publicada en la model card.
-- Pesos en FP16/BF16: aproximadamente 2,1 GB solo para parametros; estimacion propia.
-- Tamano del repositorio completo descargado: 7,2 GB, ya que incluye codigo, configuraciones y ficheros de tokenizer/procesador ademas de los pesos.
-- Cabe en GPU de consumo: si, con los pesos en FP32 basta una GPU de 12 GB (por ejemplo RTX 3060 12 GB, RTX 4070, RTX 4080/4090); con FP16 el margen es amplio incluso en GPUs de 8 GB.
-- La model card muestra inferencia en CPU (`VelaOmni.from_pretrained(path, device="cpu")`), por lo que es viable sin GPU para cargas moderadas.
-- GPUs de centro de datos (A100, H100) no son necesarias para este tamano, si bien pueden usarse para servir por lotes a gran volumen.
-- Opciones de despliegue documentadas: PyTorch con Transformers 4.57.6, huggingface_hub, safetensors, NumPy y Pillow, cargando el modulo nativo `vela_omni` incluido en el repositorio.
-- No se documentan en la informacion disponible formatos GGUF, soporte para llama.cpp, Ollama, TGI o vLLM, ni latencias o throughput medidos.
+- VRAM estimada: no publicada. Con 1,36B parametros, en precision completa (fp32) los pesos ocupan aproximadamente 5,4 GB; en fp16/bf16, unos 2,7 GB; en int8, unos 1,4 GB. Son estimaciones por tamano de parametros, no cifras oficiales.
+- GPU recomendadas: no especificadas. Por tamano, una GPU consumer de gama media-alta (RTX 3060 12 GB o superior) deberia alojar los pesos en fp16; para lotes grandes o el encoder de audio e imagen conviene una A100 o H100.
+- Cabe en GPU consumer: previsiblemente si, en fp16 o cuantizado, segun el tamano de pesos indicado.
+- Despliegue: el modelo se distribuye para PyTorch con torchaudio compatible, Transformers 4.57.6, Hugging Face Hub, safetensors, NumPy y Pillow. La carga en CPU fue verificada con PyTorch/torchaudio 2.8. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-Todos los modelos comparables pertenecen al mismo autor (llm-semantic-router) y forman parte de la coleccion Vela 1.0.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Vela-1.0-Omni-Mini | 1,36B | 32.768 tokens de texto; audio 30 s | Embeddings multimodales (texto, imagen, audio) | Apache 2.0 | Hugging Face |
+| Vela large original | no disponible | no disponible | Embeddings multimodales | no disponible | Hugging Face |
+| Especialistas unimodales de MTEB/MAEB ≤ 1,36B | ≤ 1,36B | variable | Texto o audio por separado | variable | registros MTEB/MAEB |
 
-| Modelo | Parametros | Modalidades | Banking77 (accuracy) | COCO Image → text R@1 | LibriSpeech Audio → text R@1 | Licencia |
-|---|---|---|---|---|---|---|
-| Vela-1.0-Omni-Mini | 1.044.152.640 | Texto, imagen y audio | 77,99 | 54,92 | 90,23 | Apache 2.0 |
-| Vela-1.0-Encoder-307M-Embedding | 307M (segun el nombre) | Solo texto | 80,00 | N/A | N/A | No disponible |
-| multi-modal-embed-large | No disponible | Texto, imagen y audio | 75,78 | 42,53 | 56,99 | No disponible |
-| multi-modal-embed-small | No disponible | Texto, imagen y audio | 70,42 | 40,83 | 4,21 | No disponible |
-
-Observaciones: Vela-1.0-Encoder-307M-Embedding supera a Vela-1.0-Omni-Mini en las dos tareas de clasificacion de texto (80,00 frente a 77,99 en Banking77; 75,64 frente a 73,35 en MASSIVE English), pero no cubre imagen ni audio. Frente a multi-modal-embed-large, Vela-1.0-Omni-Mini mejora en todas las metricas multimodales publicadas, con una ventaja especialmente grande en recuperacion de voz. No se dispone de datos de parametros, contexto ni licencia de los modelos multi-modal-embed-small y multi-modal-embed-large.
+En MTEB English v2 instruido, Vela Mini ocupa el puesto 10 de 134 modelos de tamano igual o inferior, con 3,78 pp de brecha respecto al mejor; en MAEB audio-only, el 5 de 50, con 2,85 pp de brecha. Los rankings incluyen especialistas unimodales y protocolos reportados por terceros. No se dispone de una comparativa nominal con modelos concretos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, codigo ni razonamiento; solo genera embeddings para recuperacion, clasificacion y clustering.
-- Las puntuaciones de similitud son rankings, no probabilidades calibradas; no deben interpretarse como niveles de confianza.
-- Las metricas de texto miden adaptacion supervisada con clasificacion por prototipo mas cercano, no transferencia zero-shot ni el protocolo MTEB, por lo que no son comparables directamente con puntuaciones MTEB de otros modelos.
-- El modelo se adapta con ejemplos de entrenamiento y etiquetas de Banking77 y MASSIVE, mientras que los modelos de comparacion se evaluan sin esa adaptacion; existe riesgo de sobreajuste a esos conjuntos y de sesgo en la comparativa publicada.
-- Los clips de audio deben ser de 30 segundos como maximo; no se documenta comportamiento para audios mas largos.
-- La evaluacion de texto usa un limite de 128 tokens; la longitud de contexto real del modelo no esta documentada.
-- Idiomas soportados no disponibles: toda la evaluacion publicada es en ingles, por lo que el comportamiento en castellano u otros idiomas no esta verificado.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de recuperaciones espurias cuando los embeddings de modalidades distintas quedan proximos sin correspondencia semantica real.
-- Licencia Apache 2.0 para el modelo, pero el repositorio incluye un fichero NOTICE con la atribucion y las condiciones de licencia de componentes de terceros; conviene revisarlo antes de un uso comercial.
-- Modelo muy reciente y con adopcion nula (0 descargas, 1 like en el momento de la consulta): no hay validacion independiente ni ecosistema de terceros.
-- No se documentan tecnicas de cuantizacion, formatos GGUF ni soporte en frameworks de servido habituales, lo que puede complicar el despliegue en produccion.
+- Es un modelo de embeddings: no genera texto, no soporta tool calling ni razonamiento multi-paso.
+- Idiomas: la evaluacion publicada es en ingles (MASSIVE English, SIB-FLEURS); el rendimiento en castellano u otros idiomas no esta documentado.
+- Audio limitado a 30 segundos por entrada, lo que restringe el analisis de grabaciones largas sin troceado previo.
+- La ventana de 32.768 tokens incluye el prefijo de instruccion y los tokens especiales, reduciendo el texto util efectivo.
+- Regresiones reportadas: SpeechCommands zero-shot cae de 40,35 a 38,12 y varias metricas de recuperacion de voz y clasificacion de audio empeoran respecto a versiones previas.
+- El modelo large original no ha sido evaluado en los paneles completos, por lo que la comparacion entre ambos es parcial.
+- Las cifras de benchmarks usan protocolos propios (prototipos de TRAIN para clasificacion, todos los positivos para recuperacion) distintos de MTEB oficial; no son directamente comparables con resultados publicados bajo protocolo estandar.
+- Licencia Apache 2.0 permite uso comercial, pero la model card exige atender a la atribucion de componentes, que no se detalla en la informacion disponible.
+- Riesgo de alucinacion no aplicable en sentido generativo, pero si de falsos positivos en similitud cuando los dominios de entrada se alejan de los datos de evaluacion.
+- No se documentan sesgos conocidos ni cuantizaciones oficiales; el despliegue en produccion requerira validacion propia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/llm-semantic-router/Vela-1.0-Omni-Mini
-- Demo Vela Studio: https://huggingface.co/spaces/llm-semantic-router/vela-studio
-- Coleccion Vela 1.0: https://huggingface.co/collections/llm-semantic-router/vela-10-6aa555ba70cc6997d6d67798
-- Modelo comparable Vela-1.0-Encoder-307M-Embedding: https://huggingface.co/llm-semantic-router/Vela-1.0-Encoder-307M-Embedding
-- Modelo comparable multi-modal-embed-small: https://huggingface.co/llm-semantic-router/multi-modal-embed-small
-- Modelo comparable multi-modal-embed-large: https://huggingface.co/llm-semantic-router/multi-modal-embed-large
-- Repositorio GitHub del proyecto: https://github.com/vllm-project/semantic-router
+- Hugging Face: https://huggingface.co/llm-semantic-router/Vela-1.0-Omni-Mini
 - Documentacion: https://vllm-sr.ai/
 - Blog: https://vllm-sr.ai/blog/
-- Slack del proyecto: https://vllm-dev.slack.com/archives/C09CTGF8KCN
-- Dataset LibriSpeech: https://www.openslr.org/12/
-- Puntuaciones completas y protocolo de evaluacion: `scores.json` (dentro del repositorio del modelo)
-- Atribucion y licencias de componentes: `NOTICE` y `LICENSE` (dentro del repositorio del modelo)
+- GitHub: https://github.com/vllm-project/semantic-router
+- Slack: https://vllm-dev.slack.com/archives/C09CTGF8KCN
+- Demo Vela Studio: https://huggingface.co/spaces/vllm-sr/vela-studio
+- Coleccion Vela: https://huggingface.co/collections/vllm-sr/vela-10-6aa555ba70cc6997d6d67798
+- Evaluacion detallada: benchmarks/EVALUATION.md (en el repositorio del modelo)
+- Modelo large original: https://huggingface.co/vllm-sr/multi-modal-embed-large/tree/e21cde3ccc414c56f504b322662f42c603a939ee
+- Comparacion emparejada: benchmarks/instruction-mode.md#matched-raw-comparison
+- Rankings completos: benchmarks/complete-panel-ranks.md

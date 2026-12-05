@@ -2,95 +2,88 @@
 
 ## Resumen
 
-Qwen3-Coder-Next-TQ-4bit es una cuantizacion a 4 bits del modelo Qwen3-Coder-Next, un transformer de tipo Mixture-of-Experts (MoE) desarrollado por Alibaba Qwen y orientado a generacion de codigo y flujos agenticos. La cuantizacion la publica el usuario textclf en Hugging Face y emplea Coded Quantization (CQ), un metodo sin calibracion que empaqueta los pesos en 4 bits para reducir de forma sustancial los requisitos de memoria frente a un despliegue en BF16/FP16.
+Qwen3-Coder-Next-TQ-4bit es una cuantización a 4 bits del modelo Qwen3-Coder-Next, un mixture of experts (MoE) orientado a generación de código desarrollado por el equipo Qwen de Alibaba. La cuantización la publica el usuario textclf en Hugging Face empleando la técnica CQ de ThousandML, que no requiere datos de calibración. El modelo base cuenta con 80.000 millones de parámetros totales, aproximadamente 3.000 millones activos por token, y una ventana de contexto de 262.144 tokens.
 
-El modelo base declara aproximadamente 80.000 millones de parametros totales con unos 3.000 millones activados por token, y una longitud de contexto de 262.144 tokens. Esa combinacion de contexto largo y activacion dispersa lo hace adecuado para tareas de ingenieria de software sobre repositorios extensos, uso de herramientas y razonamiento multi-paso. El checkpoint cuantizado mantiene la licencia Apache 2.0 del modelo original.
+El objetivo de esta versión es reducir el coste de memoria y de despliegue del modelo original manteniendo la calidad: las capas lineales (incluidos todos los expertos enrutados) se almacenan en CQ 4-bit, mientras que embeddings, normalizaciones, routers y capa de salida permanecen en 16 bits. Además, cualquier matriz cuyo error tras la cuantización supere -22 dB (MSE normalizado) se conserva automáticamente en 16 bits.
 
-La relevancia de esta ficha esta en que el formato CQ no es un GGUF ni un GPTQ/AWQ convencional: requiere el plugin de cuantizacion de vLLM y los kernels CUDA propios incluidos en la imagen Docker de ThousandML. Esto condiciona por completo el despliegue y conviene tenerlo claro antes de evaluar el modelo. Nota importante: el Hub reporta 752.270.080 parametros en los tensores safetensors del repositorio, cifra que el autor atribuye al empaquetado 4-bit y no al numero de parametros de la arquitectura original.
+Es relevante para desarrolladores que quieran servir un modelo de código de gran escala en infraestructura más modesta, ya que se integra con vLLM mediante un plugin de cuantización y admite fine-tuning con adaptadores GCMP sobre la base congelada en 4 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), familia Qwen3-Next; detalles de capas no disponibles |
-| Parametros totales | ~80B en el modelo base; 752.270.080 en los tensores safetensors del repo (empaquetado 4-bit) |
-| Parametros activos | ~3B por token |
+| Arquitectura | Mixture of experts (MoE) tipo transformer, familia Qwen3-Next |
+| Parametros totales | 80.000 millones (modelo base); el repo declara 752.270.080 en safetensors por contar los tensores empaquetados en 4 bits |
+| Parametros activos | Aproximadamente 3.000 millones por token |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Coded Quantization (CQ) 4-bit, sin calibracion; nombre de cuantizacion `cq` |
+| Tipos de cuantizacion | CQ 4-bit en capas lineales y expertos enrutados; 16-bit en embeddings, norms, routers y capa de salida; fallback automático a 16-bit por matriz si el error supera -22 dB |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (empaquetado 4-bit CQ); no compatible con GGUF |
-| Runtime | vLLM con plugin CQ y kernels CUDA propios (imagen Docker `thousandml/cq:4bit-main`) |
-| Tamano del repositorio | 41,8 GB |
-| Descargas / likes | 639 / 0 |
-| Creado / actualizado | 2026-08-30 / 2026-10-16 |
+| Formato de pesos | safetensors (empaquetado CQ 4-bit), librería transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3-Coder-Next, un transformer con capas de mezcla de expertos en el que cada token activa aproximadamente 3.000 millones de parametros de un total de unos 80.000 millones. La model card de esta cuantizacion no detalla el numero de capas, la configuracion de expertos, el mecanismo de atencion ni la composicion del dataset de entrenamiento; esa informacion corresponde a la model card original de Qwen, que el autor remite explicitamente y que no forma parte de la informacion disponible aqui. Tampoco se documentan fases de RLHF, DPO ni datos de post-entrenamiento.
+El modelo base es un transformer con arquitectura MoE de la familia Qwen3-Next: 80.000 millones de parámetros totales con enrutamiento que activa aproximadamente 3.000 millones por token, lo que permite un coste de cómputo por token mucho menor que el de un modelo denso del mismo tamaño. La ventana de contexto alcanza los 262.144 tokens, adecuada para repositorios de código extensos y conversaciones multi-turno largas.
 
-La innovacion tecnica de este checkpoint no esta en la arquitectura sino en el esquema de cuantizacion. CQ es un metodo post-entrenamiento sin calibracion: no requiere un corpus representativo para estimar parametros de cuantizacion, lo que evita atar el resultado a la distribucion de un dataset concreto y, segun el autor, favorece la generalizacion a cargas de trabajo distintas de las de calibracion. El precio es una dependencia fuerte del runtime: los pesos solo se ejecutan con el plugin de vLLM y los kernels CUDA de ThousandML, no con llama.cpp, Ollama ni TGI.
+Esta publicación no entrena el modelo desde cero: aplica la cuantización CQ de ThousandML sobre los pesos de Qwen3-Coder-Next. CQ no necesita datos de calibración y verifica cada matriz tras la cuantización, conservando en 16 bits aquellas con error superior a -22 dB en MSE normalizado. La model card no detalla la composición del dataset de entrenamiento original, el número de tokens ni si hubo RLHF o DPO; esa información correspondería a la model card del modelo base.
 
 ## Capacidades
 
-- Generacion de codigo en multiples lenguajes, con enfasis en tareas de desarrollo de software segun la descripcion del modelo base.
-- Razonamiento multi-paso y flujos agenticos de codificacion.
-- Tool calling / function calling, con soporte de eleccion automatica de herramienta en vLLM mediante `--enable-auto-tool-choice` y el parser `--tool-call-parser qwen3_coder`.
-- Procesamiento de contexto largo: hasta 262.144 tokens, adecuado para repositorios completos o historiales extensos.
-- Servicio mediante API compatible con OpenAI a traves de vLLM.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision, audio o modo thinking explicito: no disponibles en la informacion proporcionada.
+- Generación de texto y código en múltiples lenguajes de programación, heredadas del modelo base Qwen3-Coder-Next.
+- Razonamiento multi-paso y resolución de tareas de programación complejas.
+- Soporte de tool calling y function calling, con parser específico `qwen3_coder` en vLLM y `--enable-auto-tool-choice`.
+- Uso en flujos agénticos: la ventana de 262.144 tokens permite mantener estado de repositorio y resultados de herramientas en contexto.
+- Fine-tuning con adaptadores GCMP sobre la base congelada en 4 bits, con servicio multi-adaptador en un único servidor vLLM.
+- API compatible con OpenAI a través de vLLM.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de codigo sobre repositorios completos: con 262.144 tokens de contexto puede ingerir varios modulos, tests y ficheros de configuracion en una sola peticion y responder preguntas transversales sobre el codigo sin trocear el contexto.
-- Agentes de ingenieria de software: el soporte de tool calling con parser dedicado permite encadenar lecturas de ficheros, ejecucion de tests y aplicacion de parches en bucles multi-paso gestionados por un orquestador externo.
-- Revision de pull requests automatizada: el modelo puede analizar el diff junto con el contexto de los ficheros afectados y emitir comentarios tecnicos, aprovechando la ventana larga para no perder dependencias.
-- Migracion y refactorizacion de bases de codigo: la combinacion de contexto extenso y capacidades de codigo permite proponer cambios coherentes en multiples ficheros a la vez.
-- Generacion de tests y documentacion tecnica: a partir de modulos existentes, el modelo puede producir suites de pruebas y documentacion de API, tarea donde el contexto largo reduce la necesidad de resumir el codigo de entrada.
-- Backend de autocompletado y chat para IDE: desplegado con vLLM y la API compatible con OpenAI, puede servir peticiones de baja latencia desde un editor, aunque el throughput real dependera del hardware y de la carga.
-- Automatizacion en pipelines de CI/CD: integrado como servicio HTTP, puede generar parches candidatos, resumir fallos de build o clasificar errores a partir de logs extensos.
+- Asistente de código en IDE: el modelo puede completar y explicar fragmentos con contexto de hasta 262.144 tokens, suficiente para incluir varios ficheros de un proyecto en la misma ventana.
+- Revisión de pull requests automatizada: se le pasa el diff junto con los ficheros afectados y genera comentarios o parches; el formato safetensors y la integración con vLLM permiten desplegarlo como servicio interno.
+- Agentes de refactorización multi-paso: con tool calling activado, el modelo puede invocar herramientas de búsqueda, ejecución de tests y edición de ficheros en un bucle agéntico.
+- Generación de tests unitarios: dado un módulo, produce casos de prueba y los ejecuta mediante herramientas externas dentro del mismo contexto.
+- Fine-tuning por dominio con GCMP: una empresa puede entrenar adaptadores ligeros sobre la base 4-bit para su estilo de código o su API interna y servir varios adaptadores desde un único servidor vLLM.
+- Migración de código entre lenguajes o frameworks: la ventana larga permite procesar módulos completos y mantener coherencia entre ficheros.
+- Documentación técnica automatizada: generar docstrings y documentación de API a partir del código fuente, con contexto suficiente para respetar convenciones del repositorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de esta cuantizacion no incluye tablas de MMLU, HumanEval, GSM8K, SWE-bench ni metricas de latencia o throughput, y tampoco se aportan datos de degradacion respecto al modelo en BF16.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con pesos empaquetados en 4 bits, el repositorio ocupa 41,8 GB, por lo que se necesita al menos esa cantidad de memoria para los pesos, mas el espacio de cache KV y buffers de activacion. Para 262.144 tokens de contexto la cache KV puede ser muy voluminosa y exigir GPUs de 80 GB o configuraciones multi-GPU.
-- GPU recomendadas: no disponibles de forma explicita en la informacion proporcionada. Por el tamano del checkpoint, un despliegue comodo apunta a A100/H100 de 80 GB o a varias GPUs; no hay datos publicados de funcionamiento en RTX 4090.
-- GPU de consumo: no confirmado. Los 41,8 GB de pesos empaquetados exceden la VRAM de una RTX 4090 (24 GB) y de una RTX 5090 (32 GB), por lo que no cabe en una unica GPU consumer convencional sin tecnicas adicionales no documentadas.
-- Despliegue: exclusivamente mediante la imagen Docker `docker.io/thousandml/cq:4bit-main` con `vllm serve ... --quantization cq`. No hay soporte documentado para llama.cpp, Ollama, TGI ni vLLM estandar sin el plugin CQ.
-- Entornos WSL2: requiere la variable `VLLM_WSL2_ENABLE_PIN_MEMORY=1` si vLLM reporta que UVA no esta disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- El repo ocupa 41,8 GB, por lo que el despliegue en 4 bits requiere del orden de 40-45 GB de VRAM solo para pesos, más overhead de caché KV.
+- La caché KV para 262.144 tokens de contexto puede ser muy exigente en memoria; conviene limitar `max_model_len` según el hardware.
+- GPU recomendadas: no disponibles de forma explícita; por tamaño de pesos, una A100 80 GB o H100 80 GB son opciones razonables para contexto largo. En GPUs consumer de 24 GB (RTX 4090) no cabe el modelo completo en 4 bits.
+- Despliegue: vLLM con el plugin de cuantización CQ (imagen Docker `thousandml/cq:4bit-main` o Training Factory instalado). No se menciona soporte de llama.cpp, Ollama ni TGI.
+- En Windows con WSL2 se recomienda la variable `VLLM_WSL2_ENABLE_PIN_MEMORY=1`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Runtime | Licencia |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3-Coder-Next-TQ-4bit (esta ficha) | ~80B totales / ~3B activos (base); 752M en tensores del repo | 262.144 | CQ 4-bit sin calibracion | vLLM + plugin CQ | Apache 2.0 |
-| Qwen/Qwen3-Coder-Next (base) | ~80B totales / ~3B activos | 262.144 | BF16/FP16 (presumiblemente) | vLLM estandar y otros | Apache 2.0 |
-| Alternativas de codigo de ~30B densos | no disponible | no disponible | GPTQ/AWQ/GGUF habituales | llama.cpp, vLLM, TGI | variable |
-| Alternativas MoE de codigo de gran tamano | no disponible | no disponible | variable | variable | variable |
-
-La informacion proporcionada solo permite comparar de forma fiable con el modelo base. Cualquier comparacion con otras familias de modelos de codigo requeriria datos que no estan disponibles en esta ficha.
+| Qwen3-Coder-Next-TQ-4bit | 80B totales / ~3B activos | 262.144 | CQ 4-bit | Apache 2.0 | Requiere plugin CQ en vLLM |
+| Qwen3-Coder-Next (base) | 80B totales / ~3B activos | 262.144 | 16-bit | Apache 2.0 | Mayor huella de memoria |
+| Otras cuantizaciones del mismo base (GPTQ, AWQ, GGUF) | 80B totales / ~3B activos | 262.144 | 4-bit alternativas | Apache 2.0 | No disponibles en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Dependencia total del runtime propietario: los pesos CQ solo funcionan con el plugin de vLLM y los kernels CUDA de ThousandML. Esto limita la portabilidad, complica la auditoria del codigo de inferencia y crea un punto unico de dependencia en produccion.
-- Sin datos de calidad: no hay benchmarks que cuantifiquen la perdida de rendimiento respecto al modelo en BF16, ni evaluaciones de robustez tras la cuantizacion.
-- Numero de parametros confuso: el Hub reporta 752.270.080 parametros, muy por debajo de los ~80B del modelo base. Cualquier herramienta que dimensione recursos a partir de ese dato subestimara los requisitos reales.
-- Riesgo de alucinacion: inherente a los modelos de codigo; puede generar APIs inexistentes, imports erroneos o tests que pasan por casualidad. Requiere validacion con ejecucion real y revision humana.
-- Sesgos: no documentados en la informacion disponible. Al ser un modelo entrenado principalmente para codigo, su comportamiento fuera de ese dominio puede ser deficiente.
-- Idiomas: no se especifica la cobertura linguistica; el soporte de castellano no esta confirmado.
-- Contexto largo: aunque se declaran 262.144 tokens, no hay datos sobre degradacion de calidad en ventanas muy extensas ni sobre el coste real de cache KV a esa longitud.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar los terminos de la imagen Docker y de los kernels CQ de ThousandML, que son componentes separados del modelo.
-- Madurez: el repositorio tiene 0 likes y 639 descargas, y no hay comunidad ni issues documentados; es un artefacto reciente y poco contrastado.
+- La cuantización a 4 bits puede degradar la calidad en tareas de razonamiento o código frente al modelo base en 16 bits; el propio autor aplica un umbral de error (-22 dB) para mitigarlo, pero no se publican evaluaciones comparativas.
+- El recuento de parámetros que muestra el Hub (752 millones) no refleja el tamaño real del modelo, porque cuenta tensores empaquetados en 4 bits; no debe usarse para dimensionar hardware.
+- El despliegue depende del plugin propietario CQ de ThousandML: los kernels nativos requieren una comprobación de licencia (gratuita durante el early access), lo que introduce una dependencia de terceros en producción.
+- El fine-tuning con GCMP también depende de Training Factory y de su licencia específica, distinta de la Apache 2.0 de los pesos.
+- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en APIs o librerías poco representadas en el entrenamiento.
+- Idiomas soportados no documentados en esta ficha; la cobertura multilingüe debe verificarse contra la model card del modelo base.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- La licencia Apache 2.0 permite uso comercial de los pesos, pero las herramientas de ThousandML (CQ, GCMP, Training Factory) tienen su propia licencia que debe revisarse.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/textclf/Qwen3-Coder-Next-TQ-4bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Coder-Next
-- ThousandML (Coded Quantization): https://thousandml.com
-- Imagen Docker CQ: https://hub.docker.com/r/thousandml/cq
-- Documentacion de vLLM: https://docs.vllm.ai
+- Training Factory: https://github.com/thousandml/training-factory
+- Licencia de Training Factory: https://github.com/thousandml/training-factory/blob/main/LICENSE.md
+- Issues de soporte: https://github.com/thousandml/training-factory/issues
+- Imagen Docker CQ: docker.io/thousandml/cq:4bit-main

@@ -2,48 +2,50 @@
 
 ## Resumen
 
-Inkling-2-Mini-Vision es un paquete de pesos que extrae el *vision tower* y el *projector* del modelo multimodal Inkling 2 Mini, desarrollado por Thinking Machines, y los publica como un codificador de características de imagen independiente. El repositorio lo mantiene el usuario immanuelpeter y esta pensado para su uso con la libreria `timm`, bajo la etiqueta de pipeline `image-feature-extraction`. No es un modelo de lenguaje: es exclusivamente la rama visual, sin cabecera de generacion ni decodificador.
+Inkling-2-Mini-Vision es un paquete de pesos que extrae la torre de visión (vision tower) y el proyector del modelo multimodal Inkling 2 Mini, desarrollado por Thinking Machines. El repositorio lo publica el usuario immanuelpeter y su función es aislar el codificador de percepción visual para poder reutilizarlo como extractor de características de imagen, sin necesidad de cargar el modelo lingüístico completo. Está pensado para tareas de image-feature-extraction y como componente de percepción en pipelines multimodales.
 
-La torre se inicializo a partir de PE-Lang L de Meta (`vit_pe_lang_large_patch14_448_timm`) y se entreno de forma conjunta con el modelo de lenguaje padre. Comparte arquitectura e inicializacion con Inkling-2-Small-Vision, pero los pesos difieren porque cada torre se coentreno con un LLM distinto. El resultado es un ViT de 23 bloques, 1024 dimensiones ocultas y 16 cabezas, con un total de 292.041.728 parametros y un peso en repositorio de 0,6 GB.
+La torre se inicializó a partir de PE-Lang L de Meta (un ViT con patch size 14 y resolución 448 en su versión original) y posteriormente se coentrenó junto al modelo de lenguaje de Inkling 2 Mini, por lo que sus pesos difieren tanto de PE-Lang L como de la variante Inkling-2-Small-Vision. El paquete incluye únicamente 422 tensores repartidos entre la torre y el proyector, con un total de 292.041.728 parámetros y un peso de repositorio de 0,6 GB en safetensors.
 
-Su relevancia practica es doble: por un lado permite reutilizar el codificador visual de Inkling 2 Mini de forma aislada para tareas de percepcion (extraccion de embeddings, retrieval multimodal, pipelines propios); por otro, sirve como referencia reproducible para verificar la implementacion de la vision en vLLM, ya que el autor publica un test de paridad tensor a tensor contra el modelo padre.
+Su relevancia actual radica en que permite reutilizar el codificador visual de un modelo multimodal moderno de forma aislada y con licencia Apache-2.0, lo que facilita integrarlo en sistemas propios de búsqueda visual, indexación o preprocesado multimodal sin arrastrar el coste computacional del decodificador de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision transformer (ViT) tipo Perception Encoder, 23 bloques, 1024 ocultas, 16 cabezas, patch size 20, RoPE 2D, GELU exacta, LayerScale |
+| Arquitectura | Vision Transformer (timm) con 2D RoPE, exact GELU y LayerScale; torre + proyector |
 | Parametros totales | 292.041.728 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplicable (codificador de imagen); resolucion nativa 640 px, rejilla de 32 x 32 parches |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión); resolución nativa de 640 px según la model card |
+| Tipos de cuantizacion | no disponible (pesos exportados en BF16) |
+| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`model.safetensors` con 420 tensores, `projector.safetensors` con 2 tensores) |
+| Formato de pesos | safetensors (model.safetensors y projector.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-La torre sigue la arquitectura Perception Encoder de Meta: 23 bloques transformer con 1024 dimensiones ocultas, 16 cabezas de atencion, parches de 20 px y RoPE bidimensional, activacion GELU exacta y LayerScale. A la salida de la torre se aplica una compresion espacial 2x2 sin parametros aprendidos que agrupa parches de 1024 dimensiones en tokens de 4096. El projector consta de dos capas lineales sin sesgo, `Linear(4096, 4096)` con GELU exacta seguida de `Linear(4096, 2304)`, que proyecta a la anchura oculta del modelo de lenguaje padre.
+La torre consta de 23 bloques transformer con dimensión oculta de 1024, 16 cabezas de atención, patch size de 20 y RoPE bidimensional, con activación GELU exacta y LayerScale. Tras la torre se aplica una compresión de tokens mediante agrupación espacial 2x2 (sin parámetros aprendidos) que reduce la secuencia a 4096 dimensiones por token fusionado. El proyector es un MLP sin sesgos compuesto por `Linear(4096, 4096)`, GELU exacto y `Linear(4096, 2304)`. A 640 px de resolución, la torre produce 1024 tokens de 1024 dimensiones, que se fusionan en 256 tokens de 4096 dimensiones y se proyectan a 256 tokens de 2304 dimensiones.
 
-En la resolucion nativa de 640 px (rejilla de 32 x 32 parches) la torre produce 1024 tokens de 1024 dimensiones, el merge los reduce a 256 tokens de 4096 dimensiones y el projector los lleva a 256 tokens de 2304 dimensiones. La torre se inicializo desde PE-Lang L y se entreno de forma conjunta con el LLM de Inkling 2 Mini; el autor no detalla el volumen de tokens, la composicion del dataset ni si hubo etapas de alineacion adicionales, por lo que esos datos no estan disponibles. La validacion incluye un test de paridad que compara cada tensor publicado con el padre fijado mediante `torch.equal` y comprueba que ninguno coincide con PE-Lang L ni con Inkling 2 Small.
+El entrenamiento consistió en un coentrenamiento de la torre junto al modelo de lenguaje Inkling 2 Mini, partiendo de los pesos de PE-Lang L de Meta. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. La model card documenta una verificación de paridad que compara los 422 tensores con el modelo padre fijado mediante `torch.equal`, confirma que difieren de PE-Lang L y de Inkling 2 Small, y valida las salidas de forward contra la referencia de vLLM.
 
 ## Capacidades
 
-- Extraccion de caracteristicas de imagen: genera embeddings visuales a partir de imagenes a 640 px de resolucion nativa.
-- Codificador de percepcion reutilizable: puede integrarse como torre visual en pipelines multimodales propios junto a un LLM independiente.
-- Salida compatible con la anchura oculta de 2304 del modelo padre, lo que facilita sustituir la torre original en arquitecturas Inkling 2 Mini.
-- Compresion de tokens 2x2 integrada, que reduce el numero de tokens enviados al LLM de 1024 a 256.
-- Verificacion de paridad reproducible contra la implementacion de referencia en vLLM.
-- No dispone de generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues: es exclusivamente un extractor de caracteristicas.
+- Extracción de características de imagen (image-feature-extraction) mediante la torre ViT.
+- Generación de embeddings visuales fusionados y proyectados a 2304 dimensiones, listos para alimentar un decodificador multimodal.
+- Codificación de parches con RoPE 2D, adecuada para imágenes de resolución variable hasta la resolución nativa de 640 px.
+- Compresión espacial 2x2 que reduce el número de tokens sin parámetros adicionales.
+- Integración como componente de percepción en arquitecturas visión-lenguaje.
+- No incluye generación de texto, razonamiento, código, matemáticas ni tool calling: es exclusivamente un codificador visual.
+- No dispone de capacidades multilingües ni de agentes.
 
 ## Casos de uso
 
-- Busqueda y retrieval visual: usar los embeddings de 2304 dimensiones por token para indexar imagenes en un motor vectorial y recuperar candidatas por similitud, aprovechando la resolucion de 640 px y la rejilla de 32 x 32.
-- Sustitucion de la torre visual en despliegues de Inkling 2 Mini: al mantener la anchura de salida de 2304, puede reemplazar a la torre original en un pipeline multimodal que ya consuma tokens de 2304 dimensiones.
-- Clasificacion y etiquetado de imagenes por transferencia: congelar la torre y entrenar una cabeza lineal ligera sobre los embeddings de 4096 dimensiones previos al projector para tareas de clasificacion especificas.
-- Auditoria de implementaciones: emplear el test de paridad incluido para validar que una implementacion propia de la vision de Inkling 2 Mini reproduce los tensores y las activaciones de referencia.
-- Investigacion en percepcion visual: comparar el comportamiento de esta torre con PE-Lang L y con Inkling 2 Small, al haber sido coentrenada con LLMs distintos partiendo de la misma inicializacion.
-- Preprocesado en pipelines de datos: generar caracteristicas visuales en lote para datasets de imagenes antes de un entrenamiento multimodal, con un coste de 292 millones de parametros por imagen.
+- Búsqueda visual y recuperación de imágenes: los embeddings de 2304 dimensiones por token fusionado permiten indexar imágenes en un motor vectorial y recuperar vecinos por similitud, reutilizando solo la torre y el proyector.
+- Preprocesado para pipelines visión-lenguaje: el paquete entrega exactamente la representación que espera el decodificador de Inkling 2 Mini, por lo que sirve para reconstruir o depurar la rama visual de ese modelo en entornos propios.
+- Clasificación y etiquetado de imágenes por transferencia: congelando la torre y entrenando una cabeza lineal sobre los 256 tokens proyectados se obtiene un clasificador ligero para dominios específicos.
+- Detección de duplicados y near-duplicates en catálogos: la comparación de embeddings permite agrupar imágenes casi idénticas en lotes grandes sin coste de decodificador.
+- Moderación de contenido visual: extracción de características para alimentar clasificadores de contenido sensible en un pipeline de revisión previa.
+- Investigación en interpretabilidad multimodal: al aislar la torre y el proyector con paridad verificada frente al modelo padre, se pueden estudiar las representaciones visuales sin cargar el modelo completo.
+- Extracción de características por lotes en servidores modestos: con 292 M de parámetros y 0,6 GB de pesos, la torre cabe en una GPU de consumo y permite procesar lotes de imágenes con latencia baja.
 
 ## Benchmarks y rendimiento
 
@@ -51,38 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en BF16, los 292 millones de parametros ocupan aproximadamente 0,58 GB; con activaciones y lotes pequenos, entre 1 y 2 GB es suficiente.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; una RTX 3060, RTX 4060 o superior es suficiente. Para procesamiento por lotes a gran escala, A100 o H100 aportan mayor throughput.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna, incluida una GTX 1650 de 4 GB con lotes pequenos.
-- Opciones de despliegue: la libreria `timm` es la via oficial segun el autor; tambien puede servirse mediante TorchServe o un contenedor FastAPI propio. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI para este paquete aislado.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: en BF16, los 292 M de parámetros ocupan aproximadamente 0,6 GB de pesos, más activaciones; en la práctica cabe holgadamente en 4-8 GB de VRAM según el tamaño del lote y la resolución.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM; para lotes grandes o mayor resolución, A100 o H100.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o RTX 4090, incluso con cuantización a FP16 o BF16.
+- Opciones de despliegue: timm para carga directa de la torre, vLLM para la referencia de forward del modelo multimodal, y exportación a ONNX o TensorRT para servir la extracción de características.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Resolucion / contexto | Salida | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / resolucion | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Vision | 292 M | 640 px, rejilla 32 x 32 | 256 tokens de 2304 | Apache-2.0 | Hugging Face |
-| PE-Lang L (facebook) | no disponible | 448 px, patch 14 | embeddings de vision | no disponible | Hugging Face |
-| Inkling-2-Small-Vision | no disponible | misma arquitectura que Mini | no disponible | no disponible | Hugging Face |
-
-La comparacion con PE-Lang L es directa porque es su inicializacion, pero el autor no publica cifras de rendimiento que permitan contrastar calidad. Frente a Inkling-2-Small-Vision comparte arquitectura e inicializacion, aunque los pesos difieren por el coentrenamiento con LLMs distintos. No se dispone de datos de benchmarks para establecer una comparacion cuantitativa.
+| Inkling-2-Mini-Vision | 292 M | 640 px nativo | Extraccion de caracteristicas visuales | Apache-2.0 | Hugging Face (este repo) |
+| PE-Lang L (Meta) | no disponible en la informacion | 448 px en su version timm | Vision backbone | no disponible en la informacion | Hugging Face (facebook/vit_pe_lang_large_patch14_448_timm) |
+| Inkling-2-Small-Vision | no disponible en la informacion | no disponible | Extraccion de caracteristicas visuales | no disponible en la informacion | Hugging Face (immanuelpeter/Inkling-2-Small-Vision) |
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto ni responde a instrucciones; cualquier uso como LLM fallara.
-- Sin datos de sesgo, alucinacion o robustez publicados por el autor; al ser un codificador visual, los sesgos potenciales son los del dataset de imagenes de entrenamiento, que no se documenta.
-- Resolucion nativa fija de 640 px; no se documenta comportamiento con otras resoluciones o relaciones de aspecto.
-- Dependencia de la implementacion concreta de `timm` (`vit_pe_lang_large_patch14_448` adaptado a patch size 20); cambios en versiones de la libreria pueden romper la carga.
-- Los pesos son una exportacion de un modelo padre; si Thinking Machines actualiza Inkling 2 Mini, este paquete no se actualiza automaticamente.
-- Licencia Apache-2.0 declarada por el autor, heredada de la model card del modelo fuente; conviene verificar que el modelo padre mantiene la misma licencia para uso comercial.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion ni de mantenimiento a largo plazo.
+- Es exclusivamente un codificador visual: no genera texto ni razona; su uso requiere un decodificador o una cabeza de tarea aguas abajo.
+- La resolución nativa documentada es de 640 px; usarlo a resoluciones muy distintas puede degradar la calidad de las características.
+- No se documentan sesgos del dataset de coentrenamiento ni evaluación de robustez ante dominios visuales distintos del original.
+- Riesgo de alucinación no aplica directamente al no generar texto, pero los embeddings pueden producir falsos positivos en tareas de recuperación o clasificación.
+- La licencia Apache-2.0 se hereda de la model card del modelo fuente; conviene verificar las condiciones del modelo base thinkingmachines/Inkling-2-Mini antes de un uso comercial.
+- El repositorio tiene muy poca tracción (202 descargas y 1 like en el momento de la consulta), por lo que la validación comunitaria es escasa.
+- La paridad se verificó contra el modelo padre fijado y la referencia de vLLM, pero no se publican métricas de calidad en tareas downstream.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/immanuelpeter/Inkling-2-Mini-Vision
-- Modelo padre: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Modelo hermano: https://huggingface.co/immanuelpeter/Inkling-2-Small-Vision
-- Inicializacion visual (PE-Lang L): https://huggingface.co/facebook/vit_pe_lang_large_patch14_448_timm
-- Test de paridad: https://github.com/immanuel-peter/vision-tower-bench/blob/main/vtb/parity/pe.py
-- Script de exportacion: https://github.com/immanuel-peter/vision-tower-bench/blob/main/vtb/adapters/pe.py
-- PR de referencia en vLLM: https://github.com/vllm-project/vllm/pull/67325
+- Repositorio Hugging Face: https://huggingface.co/immanuelpeter/Inkling-2-Mini-Vision
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- PE-Lang L de Meta: https://huggingface.co/facebook/vit_pe_lang_large_patch14_448_timm
+- Inkling-2-Small-Vision: https://huggingface.co/immanuelpeter/Inkling-2-Small-Vision
+- Script de paridad: https://github.com/immanuel-peter/vision-tower-bench/blob/main/vtb/parity/pe.py
+- Script de exportación: https://github.com/immanuel-peter/vision-tower-bench/blob/main/vtb/adapters/pe.py
+- Referencia de forward en vLLM: https://github.com/vllm-project/vllm/pull/67325

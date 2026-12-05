@@ -24,7 +24,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 153,
+  "downloads_30d": 131,
   "trending_score": 0,
   "parameters": 25546171904,
   "parameters_human": "25.55B",
@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Unicredit, per analisti il titolo può volare (e tanto). Focus su conti ...",
-      "url": "https://www.finanzaonline.com/notizie/unicredit-titolo-analisti-conti-orcel-generali",
-      "snippet": "Apr 27, 2026 · Per analisti il titolo Unicredit ha potenziale upside di oltre il 30%. Focus su conti del 5 maggio e strategia su Generali"
-    },
-    {
-      "title": "Unicredit pronta a osare in risposta a Intesa-Mps, ecco a cosa mira ...",
-      "url": "https://www.finanzaonline.com/notizie/unicredit-pronta-a-osare-in-risposta-a-intesa-mps-ecco-a-cosa-mira-orcel",
-      "snippet": "Jun 18, 2026 · Mentre attende l'esito della scalata a Commerzbank, Unicredit esplora nuove opzioni in Italia. Contatti con Delfin su …"
-    },
-    {
-      "title": "Unicredit azzanna Commerz, ora è virtualmente al 50%. Ecco la …",
-      "url": "https://www.finanzaonline.com/notizie/unicredit-azzanna-commerz-ora-e-virtualmente-al-50-ecco-la-prossima-soglia-chiave",
-      "snippet": "Jun 3, 2026 · Le adesioni all'Ops hanno portato Unicredit ben oltre la soglia del 30%, quota che lievita a oltre il 50% considerando gli …"
-    },
-    {
-      "title": "UniCredit tocca nuove vette in Borsa e per analisti correrà ancora ...",
-      "url": "https://www.finanzaonline.com/notizie/unicredit-tocca-nuove-vette-in-borsa-e-per-analisti-correra-ancora-termina-oggi-lops-commerz-orcel-pronto-a-esultare",
-      "snippet": "Jul 3, 2026 · UniCredit tocca nuove vette in Borsa e per analisti correrà ancora. Termina oggi l’Ops Commerz, Orcel pronto a esultare"
-    },
-    {
-      "title": "Unicredit stupisce con super profitti a 3,2 miliardi e nuova guidance ...",
-      "url": "https://www.finanzaonline.com/notizie/unicredit-stupisce-con-utili-a-32-miliardi-e-nuova-guidance-2026-reazione-borsa-orcel",
-      "snippet": "May 5, 2026 · UniCredit sorprende con utili a 3,2 miliardi (+16%). Guidance al rialzo e via libera all’aumento da 6,7 miliardi per Ops …"
-    }
-  ]
+  "sources": []
 }

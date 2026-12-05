@@ -1,0 +1,91 @@
+{
+  "schema": 2,
+  "id": "duplicater/LBMCRN-v1.0",
+  "slug": "duplicater-lbmcrn-v1-0",
+  "author": "duplicater",
+  "url": "https://huggingface.co/duplicater/LBMCRN-v1.0",
+  "created_at": "2026-12-05T07:38:44.000Z",
+  "updated_at": "2026-12-05T07:38:59.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "audio-to-audio",
+  "library": "pytorch",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "pytorch",
+    "lbmcrn",
+    "speech-enhancement",
+    "noise-suppression",
+    "audio-denoising",
+    "esp32-s3",
+    "esp-idf",
+    "esp-dl",
+    "tinyml",
+    "edge-ai",
+    "embedded-ml",
+    "real-time-audio",
+    "causal",
+    "16khz",
+    "microcontroller",
+    "audio-to-audio",
+    "en",
+    "zh",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 362712,
+  "storage_human": "362712 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Speech Enhancement",
+      "dataset": "Paired Development Benchmark (FSD50K + DNS5, 1,792 utterances)",
+      "metric": "STOI",
+      "value": 0.8216
+    },
+    {
+      "task": "Speech Enhancement",
+      "dataset": "Paired Development Benchmark (FSD50K + DNS5, 1,792 utterances)",
+      "metric": "ESTOI",
+      "value": 0.6923
+    },
+    {
+      "task": "Speech Enhancement",
+      "dataset": "Paired Development Benchmark (FSD50K + DNS5, 1,792 utterances)",
+      "metric": "WB-PESQ",
+      "value": 1.9751
+    },
+    {
+      "task": "Speech Enhancement",
+      "dataset": "Paired Development Benchmark (FSD50K + DNS5, 1,792 utterances)",
+      "metric": "SI-SDR (dB)",
+      "value": 13.21
+    },
+    {
+      "task": "Speech Enhancement",
+      "dataset": "Paired Development Benchmark (FSD50K + DNS5, 1,792 utterances)",
+      "metric": "SI-SDRi (dB)",
+      "value": 5.19
+    }
+  ],
+  "sources": []
+}

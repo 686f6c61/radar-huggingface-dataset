@@ -2,88 +2,87 @@
 
 ## Resumen
 
-Ruri v3 Reranker 310M es un modelo de reranking (reordenación de documentos recuperados) de propósito general para japonés, construido sobre la arquitectura ModernBERT Ja. El modelo original lo desarrolla el equipo de cl-nagoya, y esta variante concreta (`nakotsuko13/ruri-v3-reranker-310m-rag-sft`) es un ajuste fino supervisado (SFT) orientado a pipelines de RAG (Retrieval-Augmented Generation), publicado por el usuario nakotsuko13 bajo licencia Apache 2.0.
+Ruri v3 reranker 310m rag sft es un modelo de reranking (reordenación de resultados de recuperación) desarrollado por el usuario nakotsuko13, publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un ajuste fino supervisado (SFT) del modelo base Ruri v3 en su variante de 310 millones de parámetros, orientado específicamente a tareas de generación aumentada por recuperación (RAG). El nombre del repositorio indica que el ajuste se ha realizado sobre el reranker de la familia Ruri v3, un modelo de la estirpe ModernBERT según los tags del repositorio.
 
-El modelo resuelve el segundo paso del pipeline de recuperación de información: dado un conjunto de pasajes candidatos devueltos por un retriever (típicamente bi-encoder o búsqueda léxica), el reranker asigna una puntuación de relevancia más precisa a cada par consulta-pasaje, mejorando la calidad del contexto que finalmente se inyecta en el LLM generador. Con 310 millones de parámetros, se sitúa en un punto de equilibrio entre precisión y coste computacional, lo que permite reordenar decenas de candidatos por consulta con latencia reducida.
+El modelo cuenta con 315.203.329 parámetros reales según los pesos en safetensors, lo que lo sitúa en la gama de modelos compactos aptos para despliegue en hardware modesto. Su función principal es tomar un par consulta-documento y emitir una puntuación de relevancia que permita reordenar los candidatos devueltos por un recuperador inicial (retriever), mejorando la precisión del contexto que finalmente se inyecta en un LLM generador dentro de un pipeline RAG.
 
-La relevancia de esta ficha radica en que se trata de un ajuste fino específico para RAG sobre un modelo base ya consolidado en el ecosistema japonés, con soporte de secuencias de hasta 8192 tokens y un vocabulario expandido de 100 000 tokens, lo que lo hace adecuado para pasajes largos y dominios técnicos con terminología especializada.
+La relevancia de este modelo radica en su especialización: frente a rerankers genéricos, ha sido ajustado específicamente para el flujo RAG, lo que potencialmente mejora la calidad de las respuestas en sistemas de búsqueda aumentada. Sin embargo, la información pública disponible es muy escasa: la model card no incluye detalles sobre datos de entrenamiento, benchmarks ni idiomas soportados, por lo que muchas especificaciones deben marcarse como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT Ja (transformer encoder con FlashAttention) |
-| Parametros totales | 310 millones |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 8192 tokens |
+| Arquitectura | ModernBERT (según tags del repositorio) |
+| Parametros totales | 315.203.329 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | japones (principal); resto no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato estandar de Hugging Face; no confirmado explicitamente en la informacion disponible) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es ModernBERT Ja, una implementación de la familia ModernBERT adaptada al japonés. ModernBERT es un transformer encoder que incorpora mejoras sobre BERT clásico: atención con FlashAttention, RoPE (rotary positional embeddings), alternancia entre atención global y local para manejar contextos largos, y un vocabulario expandido. En el caso de Ruri v3, el vocabulario alcanza los 100 000 tokens, frente a los 32 000 de las versiones v1 y v2, lo que reduce la fragmentación de tokens en japonés y en terminología técnica.
+La arquitectura corresponde a ModernBERT, según los tags del repositorio de Hugging Face. ModernBERT es una familia de modelos encoder basados en transformer con mejoras de eficiencia respecto a BERT clásico, incluyendo atención con RoPE, alternancia de capas de atención local y global, y soporte para secuencias largas. El modelo tiene 315 millones de parámetros, lo que lo sitúa en la variante de 310M de la familia Ruri v3.
 
-Esta variante concreta (`rag-sft`) es un ajuste fino supervisado sobre el reranker base, orientado específicamente a tareas de RAG. No se dispone en la información proporcionada de detalles sobre el dataset de ajuste (número de pares consulta-pasaje, composición, si hubo negativos hard mining, ni si se aplicó DPO o RLHF). La model card publicada por el autor está prácticamente vacía, por lo que los detalles de entrenamiento de este checkpoint específico deben considerarse no disponibles.
+El ajuste se realizó mediante SFT (supervised fine-tuning) sobre el reranker base de Ruri v3, orientado a tareas RAG. No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas específicas del ajuste. La model card pública no aporta detalles adicionales más allá de la licencia Apache 2.0.
 
 ## Capacidades
 
-- Reranking de pares consulta-pasaje: asigna una puntuación de relevancia a cada candidato recuperado, permitiendo reordenar los resultados de un retriever previo.
-- Procesamiento de secuencias largas de hasta 8192 tokens, adecuado para pasajes extensos o documentos técnicos.
-- Tokenización eficiente en japonés gracias al vocabulario de 100 000 tokens.
-- Integración con pipelines de RAG como etapa de segunda fase (second-stage reranking).
-- Inferencia acelerada mediante FlashAttention.
-- No se dispone de información sobre soporte de tool calling, agentes, visión, audio o modo de razonamiento explícito; al ser un modelo encoder de reranking, estas capacidades no aplican por diseño.
-- Capacidades multilingües: no disponibles más allá del japonés según la información proporcionada.
+- Reranking de pares consulta-documento: el modelo puntúa la relevancia de un documento respecto a una consulta, permitiendo reordenar los resultados de un recuperador inicial.
+- Integración en pipelines RAG: diseñado específicamente para la fase de reordenación dentro de sistemas de generación aumentada por recuperación.
+- Procesamiento de texto en formato encoder: al estar basado en ModernBERT, procesa secuencias de entrada y produce representaciones o puntuaciones, no generación autoregresiva.
+- Soporte de tool calling / function calling: no disponible (no es un modelo generativo).
+- Soporte de agentes y multi-step reasoning: no disponible.
+- Capacidades multilingües: no disponible; la model card no especifica idiomas.
+- Capacidades especiales (thinking mode, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Búsqueda empresarial en japonés: reordenar los resultados de un motor de búsqueda léxico o vectorial sobre documentación interna, mejorando la precisión de los primeros puestos que se muestran al usuario.
-- Pipelines RAG sobre base documental japonesa: usar el modelo como reranker entre el retriever y el LLM generador, de modo que solo los pasajes más relevantes (por ejemplo, top-5 de top-50) se inyecten en el contexto del generador.
-- Atención al cliente automatizada: reordenar artículos de base de conocimiento en japonés antes de que un LLM componga la respuesta, reduciendo respuestas basadas en documentación irrelevante.
-- Búsqueda legal o regulatoria: con contexto de 8192 tokens, el modelo puede puntuar pasajes largos de contratos o normativas sin truncar secciones relevantes.
-- Búsqueda académica y técnica: el vocabulario expandido reduce la fragmentación de términos especializados, lo que mejora el reranking en dominios con jerga técnica.
-- Evaluación y filtrado de datasets: puntuar pares consulta-documento para construir conjuntos de entrenamiento o validar la calidad de un corpus de recuperación.
-- Recuperación en asistentes de código o documentación de API en japonés: reordenar fragmentos de documentación técnica antes de pasarlos a un modelo generador de código.
+- Reordenación en pipelines RAG: tras una primera fase de recuperación por similitud vectorial (por ejemplo, con embeddings), el modelo reordena los N candidatos según relevancia real respecto a la consulta, mejorando la precisión del contexto inyectado al LLM generador.
+- Búsqueda documental empresarial: en un sistema de búsqueda sobre documentación interna, el reranker filtra y ordena los fragmentos recuperados para que el usuario reciba primero los más relevantes, reduciendo ruido en los resultados.
+- Atención al cliente con base de conocimiento: en un chatbot que consulta artículos de soporte, el modelo reordena los artículos recuperados antes de que el LLM redacte la respuesta, disminuyendo alucinaciones por contexto irrelevante.
+- Sistemas de preguntas y respuestas sobre corpus técnicos: para consultas sobre documentación de APIs o manuales, el reranker prioriza los pasajes que contienen la respuesta exacta frente a pasajes tangencialmente relacionados.
+- Filtrado de candidatos en motores de búsqueda semántica: integrado como segunda etapa tras un retriever bi-encoder, mejora la calidad del top-k devuelto al usuario final en aplicaciones de búsqueda.
+- Evaluación y depuración de pipelines RAG: el modelo puede usarse para medir la calidad de la recuperación (puntuando pares consulta-documento) y detectar fallos en la fase de recuperación antes de llegar al generador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para este checkpoint específico (`nakotsuko13/ruri-v3-reranker-310m-rag-sft`). El modelo base `cl-nagoya/ruri-v3-reranker-310m` declara en su model card un rendimiento state-of-the-art en reranking para japonés con robustez en múltiples dominios, pero no se dispone de las cifras concretas en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 0,7 GB solo para pesos (310 M × 2 bytes), más overhead de activaciones; en la práctica, menos de 2 GB para lotes pequeños.
-- VRAM estimada en cuantización de 8 bits: alrededor de 0,4 GB para pesos; en 4 bits, alrededor de 0,2 GB (si bien no se confirman formatos de cuantización publicados para este checkpoint).
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente (RTX 3060, RTX 4060, RTX 4090); para despliegue de alto throughput, A100 o H100 permiten lotes grandes y paralelismo.
-- Cabe holgadamente en GPU consumer e incluso en CPU para volúmenes moderados de consultas.
-- Opciones de despliegue: Hugging Face Transformers, Text Embedding Inference (TEI) para rerankers, vLLM no aplica (no es un modelo generativo), llama.cpp/Ollama no aplican por el mismo motivo. Para servir el modelo como endpoint de reranking, TEI es la opción más directa.
-- Latencia y throughput: no disponibles en la información proporcionada; dependen del hardware, la longitud de los pasajes y el tamaño de lote.
+- VRAM estimada para inferencia en FP16: aproximadamente 0,6-0,7 GB solo para pesos (315M parámetros × 2 bytes), más overhead de activaciones y batch; en la práctica, 1-2 GB para lotes pequeños.
+- VRAM estimada en cuantización INT8: aproximadamente 0,3-0,4 GB para pesos.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para inferencia en FP16 con lotes moderados; A100/H100 no son necesarias pero aceleran el throughput en producción.
+- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4090 y similares; también puede ejecutarse en CPU para volúmenes bajos.
+- Opciones de despliegue: al ser un modelo encoder con pesos safetensors, puede servirse con Text Embeddings Inference (TEI) de Hugging Face, con vLLM (soporte de modelos de embedding/reranking limitado según versión), con ONNX Runtime o mediante PyTorch nativo. llama.cpp/Ollama no son la vía habitual para rerankers encoder, aunque podrían convertirse a GGUF.
+- Latencia y throughput estimados: no disponibles; dependen del hardware y del tamaño de lote.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma principal | Licencia | Notas |
-|---|---|---|---|---|---|
-| nakotsuko13/ruri-v3-reranker-310m-rag-sft | 310 M | 8192 | Japones | Apache 2.0 | Ajuste fino SFT para RAG; sin benchmarks publicados |
-| cl-nagoya/ruri-v3-reranker-310m | 310 M | 8192 | Japones | no disponible en la informacion | Modelo base; declara SOTA en japones |
-| BGE Reranker v2 (m3) | no disponible en la informacion | no disponible en la informacion | Multilingue | no disponible en la informacion | Alternativa multilingue de reranking |
-| Jina Reranker v2 | no disponible en la informacion | no disponible en la informacion | Multilingue | no disponible en la informacion | Alternativa multilingue de reranking |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| nakotsuko13/ruri-v3-reranker-310m-rag-sft | 315M | no disponible | Apache 2.0 | Hugging Face |
+| BAAI/bge-reranker-v2-m3 | ~568M | 8192 tokens | Apache 2.0 | Hugging Face |
+| jinaai/jina-reranker-v2-base-multilingual | ~278M | 1024 tokens | CC BY-NC 4.0 | Hugging Face |
+| cross-encoder/ms-marco-MiniLM-L-6-v2 | ~22M | 512 tokens | Apache 2.0 | Hugging Face |
 
-La comparación cuantitativa con alternativas no es posible con la información disponible, ya que no se han publicado métricas de este checkpoint ni se dispone de cifras verificadas de los modelos comparados en el material proporcionado.
+La comparativa se basa en características públicas de modelos de reranking de propósito general; no se dispone de datos de rendimiento del modelo evaluado para comparar numéricamente. El modelo de nakotsuko13 se distingue por su especialización en RAG y su licencia permisiva, pero carece de documentación pública sobre contexto máximo e idiomas, a diferencia de bge-reranker-v2-m3 y jina-reranker-v2.
 
 ## Limitaciones y advertencias
 
-- La model card del autor está prácticamente vacía: no documenta datos de entrenamiento, composición del dataset de SFT, ni métricas de evaluación. Esto dificulta auditar el comportamiento del modelo en producción.
-- El modelo está especializado en japonés; su rendimiento en castellano u otros idiomas no está documentado y probablemente sea deficiente.
-- Al ser un modelo de reranking, no genera texto: no puede usarse como LLM ni como chatbot.
-- Riesgo de sesgos heredados del corpus de entrenamiento del modelo base y del dataset de ajuste, no documentados.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de puntuaciones de relevancia mal calibradas en dominios alejados de la distribución de entrenamiento.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base `cl-nagoya/ruri-v3-reranker-310m` antes de un despliegue comercial, ya que la información disponible no detalla su licencia.
-- Con 0 descargas y 0 likes en el momento de la consulta, el checkpoint carece de validación comunitaria; se recomienda evaluarlo contra el modelo base antes de adoptarlo.
-- El límite de contexto de 8192 tokens debe respetarse; pasajes más largos requieren truncado o fragmentación, lo que puede degradar la puntuación.
+- Información pública muy limitada: la model card no documenta datos de entrenamiento, benchmarks, idiomas ni longitud de contexto, lo que dificulta evaluar su idoneidad antes de desplegarlo.
+- Sesgos conocidos: no disponibles; al no documentarse el dataset de ajuste, no puede evaluarse el sesgo introducido.
+- Riesgo de alucinación: al ser un modelo de reranking (encoder), no genera texto, por lo que el riesgo de alucinación se traslada al LLM generador del pipeline, no al reranker.
+- Limitaciones de contexto o idioma: no documentadas; se desconoce si el ajuste SFT se realizó en japonés (la familia Ruri es de origen japonés) o en otros idiomas, lo que es crítico para su uso en castellano.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no obstante, conviene verificar que el modelo base Ruri v3 tenga la misma licencia compatible.
+- Caveat para producción: con solo 150 descargas y sin likes, el modelo tiene validación comunitaria mínima; se recomienda evaluarlo en el dominio objetivo antes de sustituir un reranker establecido.
+- Al ser un ajuste SFT específico para RAG, puede degradarse en tareas de reranking fuera de ese dominio (por ejemplo, búsqueda web general).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nakotsuko13/ruri-v3-reranker-310m-rag-sft
-- Modelo base en Hugging Face: https://huggingface.co/cl-nagoya/ruri-v3-reranker-310m
-- Ficha del modelo base en Inferix: https://inferix.co/models/cl-nagoya/ruri-v3-reranker-310m
+- Hugging Face: https://huggingface.co/nakotsuko13/ruri-v3-reranker-310m-rag-sft
+- Repositorio del modelo base Ruri v3: no disponible en la información proporcionada
+- Paper o blog del ajuste: no disponible en la información proporcionada
+- Demo: no disponible en la información proporcionada

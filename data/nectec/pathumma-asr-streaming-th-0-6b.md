@@ -2,90 +2,96 @@
 
 ## Resumen
 
-Pathumma ASR Streaming 0.6B (TH) es un modelo de reconocimiento automatico del habla (ASR) en streaming para tailandes e ingles, desarrollado por NECTEC y publicado en Hugging Face. Se trata de un ajuste fino del modelo NVIDIA Nemotron Speech Streaming EN 0.6B, un FastConformer con decodificador RNNT de aproximadamente 600 millones de parametros, adaptado al tailandes mediante la sustitucion del tokenizador original por uno nuevo que cubre texto tailandes y mixto tailandes-ingles.
+Pathumma ASR Streaming 0.6B (TH) es un modelo de reconocimiento automático del habla (ASR) en streaming para tailandés e inglés, desarrollado por NECTEC (Centro Nacional de Electrónica y Tecnología Informática de Tailandia). Se trata de un ajuste fino del modelo `nvidia/nemotron-speech-streaming-en-0.6b`, un FastConformer con decodificador RNNT de aproximadamente 600 millones de parámetros, al que se le ha sustituido el tokenizador original por uno nuevo que cubre texto tailandés y mixto tailandés-inglés.
 
-La propuesta de valor del modelo es la inferencia en tiempo real con latencia configurable: permite elegir en el momento de la inferencia tamanos de bloque de 80 ms a 1,12 s sin reentrenar, gracias a su encoder cache-aware que reutiliza las cache de atencion y convolucion entre bloques. Ademas, esta disenado para manejar code-switching tailandes-ingles, ruido de fondo y dominios diversos como tecnologia, noticias, finanzas, ciencia y derecho.
+El modelo resuelve el problema de la transcripción en tiempo real de audio con cambios de código (code-switching) entre tailandés e inglés, ruido de fondo y condiciones de grabación difíciles. Su principal atractivo es la latencia configurable en tiempo de inferencia, desde 80 ms hasta 1,12 s, sin necesidad de reentrenar, lo que lo hace adecuado para asistentes de voz, subtitulado en directo y centros de llamadas.
 
-Es relevante para el ecosistema de IA open source porque cubre un hueco poco poblado: ASR en streaming para tailandes con soporte de mezcla de idiomas, una combinacion escasa en modelos abiertos. Su licencia es la NVIDIA Open Model License, no una licencia permisiva generica, lo que condiciona su uso comercial.
+La relevancia actual radica en que cubre un nicho poco atendido: el ASR en streaming para tailandés con mezcla de inglés, con licencia abierta (NVIDIA Open Model License) y pesos en formato NeMo, lo que facilita su integración en pipelines de producción con NVIDIA NeMo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Cache-Aware FastConformer (24 capas) + decodificador RNNT |
-| Parametros totales | ~600M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | contexto de atencion configurable: `att_context_size` de [70,0] a [70,13] en tramas de 80 ms (bloques de 0,08 s a 1,12 s) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | tailandes (th), ingles (en), incluido code-switching th-en |
-| Licencia | NVIDIA Open Model License (nvidia-open-model-license) |
-| Formato de pesos | pesos NeMo/PyTorch (repo de 2,5 GB); no se indica GGUF ni safetensors |
+| Arquitectura | FastConformer Cache-Aware con decodificador RNNT |
+| Parámetros totales | ~600M |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | configurable en inferencia: 80 ms a 1,12 s (frames de 80 ms) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | tailandés (th), inglés (en), con code-switching th-en |
+| Licencia | NVIDIA Open Model License |
+| Formato de pesos | NeMo (.nemo), PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un encoder Cache-Aware FastConformer de 24 capas con decodificador RNNT (Recurrent Neural Network Transducer), heredado del modelo base nvidia/nemotron-speech-streaming-en-0.6b. El encoder mantiene cache de todas las capas de self-attention y convolucion, de modo que cada nuevo bloque de audio reutiliza el contexto previo en lugar de recalcular el audio solapado; esto es lo que habilita el streaming con latencia baja y coste computacional acotado.
+El modelo emplea un encoder Cache-Aware FastConformer de 24 capas con un decodificador RNNT (Recurrent Neural Network Transducer), heredado del modelo base de NVIDIA. La característica clave es que el encoder mantiene cachés para todas las capas de self-attention y convolución, de modo que cada nuevo fragmento de audio reutiliza el contexto anterior en lugar de recalcular el audio solapado. Esto permite streaming real con latencia configurable mediante el parámetro `att_context_size = [left_context, right_context]`, medido en frames de 80 ms.
 
-El ajuste fino se realizo con el toolkit NVIDIA NeMo, usando el script de ejemplo de transducer BPE y la configuracion de cache-aware streaming del repositorio. Los cambios respecto al modelo base son: sustitucion del tokenizador ingles por uno nuevo tailandes-ingles (el tipo y tamano de vocabulario no se detallan en la model card), adaptacion del decodificador RNNT y de la red joint al nuevo vocabulario, y ajuste fino de todo el modelo sobre habla tailandesa y mixta tailandes-ingles. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
+El ajuste fino consistió en cuatro pasos: sustitución del tokenizador inglés por un tokenizador SentencePiece (BPE) inicializado con 2.048 tokens que cubre tailandés y texto mixto; adaptación del decodificador RNNT y de la red conjunta al nuevo vocabulario; ajuste fino de todo el modelo sobre habla tailandesa y tailandés-inglés; y verificación de la salida en ambos idiomas. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset, ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en streaming con latencia configurable (bloques de 80 ms a 1,12 s) sin reentrenamiento.
-- Transcripcion de tailandes e ingles, incluido code-switching (palabras y frases en ingles dentro de habla tailandesa).
-- Robustez declarada frente a ruido de fondo y condiciones de grabacion dificiles.
-- Cobertura de multiples dominios: tecnologia, noticias, finanzas, ciencia y derecho.
-- Salida con marcas de tiempo a nivel de palabra, segmento y caracter (`timestamps=True`).
-- Inferencia por lotes (`batch_size`) en el script de streaming de NeMo.
-- No se documenta soporte de tool calling, agentes, vision, audio de entrada mas alla del propio ASR ni modo de razonamiento explicito.
+- Reconocimiento automático del habla en streaming con latencia configurable (80 ms a 1,12 s).
+- Transcripción de tailandés e inglés, incluyendo code-switching (palabras y frases en inglés dentro de habla tailandesa).
+- Robustez frente a ruido de fondo y condiciones de grabación difíciles.
+- Cobertura de múltiples dominios: tecnología, noticias, finanzas, ciencia y derecho.
+- Decodificación greedy sin modelo de lenguaje externo (aunque se puede añadir uno).
+- Inferencia por lotes y en streaming mediante scripts de NVIDIA NeMo.
+- No se menciona soporte de tool calling, agentes ni visión en la información disponible.
 
 ## Casos de uso
 
-- Asistentes de voz en tailandes: el modelo puede transcribir en streaming con bloques de 80-160 ms, adecuado para activacion por voz y dialogos de baja latencia en dispositivos o servidores.
-- Subtitulado en directo: con bloques de 0,56 s o 1,12 s se obtiene un equilibrio entre latencia y precision para retransmisiones, reuniones y eventos en tailandes.
-- Centros de llamadas: transcripcion de conversaciones multi-turno con mezcla de tailandes e ingles, util para analitica, cumplimiento y busqueda sobre grabaciones.
-- Dominios especializados: transcripcion de contenido tecnico, financiero, cientifico o juridico gracias al entrenamiento declarado en esos ambitos.
-- Code-switching en entornos profesionales: reuniones donde se alterna tailandes e ingles sin cambiar de modelo.
-- Pipelines de accesibilidad: generacion de subtitulos y transcripciones para contenido audiovisual tailandes con marcas de tiempo por palabra.
-- Prototipado rapido con NeMo: integracion en scripts de streaming existentes mediante `pretrained_name` y `att_context_size`.
+- Asistentes de voz en tailandés: el modelo transcribe en tiempo real con latencia de 80-560 ms, adecuado para interacción conversacional con respuesta rápida.
+- Subtitulado en directo de reuniones o eventos: con chunks de 0,56 s se alcanza cerca del 88% de la mejora de precisión respecto a la latencia mínima, equilibrando precisión y retardo.
+- Centros de llamadas: transcripción de conversaciones tailandés-inglés con ruido de fondo, útil para análisis posterior y cumplimiento normativo.
+- Transcripción de contenido multimedia (noticias, podcasts, vídeos técnicos) en dominios de tecnología, finanzas y ciencia.
+- Sistemas de accesibilidad para personas con discapacidad auditiva en entornos tailandeses.
+- Análisis de audio de campo (far-field) en entornos con reverberación, aunque con mayor tasa de error (CER ~27,5% en LOTUS Far-field).
+- Integración en pipelines de procesamiento de audio con NVIDIA NeMo para aplicaciones de reconocimiento en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card declara metricas CER y WER en los metadatos, pero no incluye valores numericos ni tablas comparativas.
+Los resultados se miden con Character Error Rate (CER), métrica estándar para tailandés (escritura sin espacios). Referencias y predicciones se normalizan eliminando puntuación y espacios y pasando letras latinas a minúsculas. Decodificación greedy sin modelo de lenguaje externo.
+
+| Test set | 0,08 s | 0,16 s | 0,56 s | 1,12 s |
+|---|:---:|:---:|:---:|:---:|
+| Common Voice TH | 2,33 | 2,24 | 2,11 | 2,06 |
+| GigaSpeech 2 | 16,32 | 15,12 | 13,57 | 13,26 |
+| LOTUS Far-field (30 s) | 28,77 | 28,44 | 27,77 | 27,5 |
+
+El CER medio cae del 11,58% al 9,67% entre 80 ms y 1,12 s (mejora relativa del 16,5%). Aproximadamente el 88% de esa ganancia ya se alcanza a 0,56 s, con la mitad de latencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con ~600M parametros en precision completa el peso ronda los 2,4 GB, por lo que la VRAM necesaria es modesta, pero no se confirma en la informacion proporcionada.
-- GPU recomendadas: no especificadas; el modelo se ejecuta con PyTorch y NeMo en CUDA o CPU (`device = "cuda" if torch.cuda.is_available() else "cpu"`).
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano del repo (2,5 GB) y los ~600M parametros, aunque no se confirma oficialmente.
-- Opciones de despliegue: NVIDIA NeMo (`nemo_toolkit[asr]`), script `speech_to_text_cache_aware_streaming_infer.py`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo ASR).
-- Latencia y throughput: la latencia viene determinada por `att_context_size` (0,08 s, 0,16 s, 0,56 s o 1,12 s); no se publican cifras de throughput.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con ~600M parámetros, en FP16 se estiman alrededor de 1,2-1,5 GB de pesos, más overhead de activaciones y cachés.
+- GPU recomendadas: no especificadas; el modelo se ejecuta con NVIDIA NeMo y PyTorch, por lo que se recomienda GPU NVIDIA (A100, H100, RTX 4090, etc.).
+- Cabe en GPU de consumo: probablemente sí en RTX 4090 y similares, aunque no se confirma en la información disponible.
+- Opciones de despliegue: NVIDIA NeMo (inferencia Python y script de streaming cache-aware), PyTorch.
+- Latencia y throughput: latencia configurable de 80 ms a 1,12 s; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / streaming | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto/latencia | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Pathumma ASR Streaming 0.6B (TH) | ~600M | cache-aware, bloques 0,08-1,12 s | th, en (code-switching) | NVIDIA Open Model License | Hugging Face (nectec) |
-| nvidia/nemotron-speech-streaming-en-0.6b | ~600M | cache-aware, streaming | en | NVIDIA Open Model License | Hugging Face (NVIDIA) |
-| Alternativas ASR tailandesas abiertas | no disponible | no disponible | th | no disponible | no disponible |
+| Pathumma ASR Streaming 0.6B (TH) | ~600M | 80 ms - 1,12 s configurable | th, en (code-switching) | NVIDIA Open Model License | Hugging Face (nectec) |
+| nvidia/nemotron-speech-streaming-en-0.6b | ~600M | streaming cache-aware | en | NVIDIA Open Model License | Hugging Face (nvidia) |
+| Otros modelos ASR tailandeses | no disponible | no disponible | th | no disponible | no disponible |
 
-El modelo base NVIDIA es el referente directo: misma arquitectura y tamano, pero solo ingles. No se dispone en la informacion proporcionada de otros modelos comparables de ASR en streaming para tailandes con los que contrastar parametros, contexto o rendimiento.
+El modelo base de NVIDIA es el comparable más directo, del que hereda arquitectura y parámetros, pero solo cubre inglés. No se dispone de datos de otros modelos ASR tailandeses en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card contiene varios campos marcados como TODO (tipo y tamano del tokenizador, reinitializacion del decodificador, salida de puntuacion), lo que indica documentacion incompleta.
-- No se publican resultados de CER/WER, por lo que no es posible evaluar la precision real frente a alternativas.
-- El rendimiento con bloques mas pequenos (menor latencia) empeora ligeramente, segun advierte el propio autor.
-- Riesgo de alucinacion y errores en audio con ruido extremo, acentos no representados o dominios fuera de los entrenados; no se documenta el dataset de entrenamiento.
-- Cobertura limitada a tailandes e ingles; no se declaran otros idiomas.
-- La licencia NVIDIA Open Model License no es una licencia permisiva generica: impone condiciones para uso comercial y redistribucion que deben revisarse antes de produccion.
-- No se especifican requisitos de hardware ni cifras de throughput, lo que dificulta el dimensionamiento de despliegues.
-- El modelo es solo ASR: no soporta tool calling, agentes ni multimodalidad mas alla del audio de entrada.
+- El CER en dominios difíciles como audio de campo lejano (LOTUS Far-field) es elevado (~27,5%), lo que limita su uso en entornos muy ruidosos o reverberantes.
+- La latencia menor (80 ms) conlleva mayor tasa de error (CER medio 11,58% frente a 9,67% a 1,12 s).
+- No se especifican sesgos conocidos ni datos demográficos del conjunto de entrenamiento.
+- Riesgo de alucinación inherente a los modelos ASR, especialmente en audio con ruido o acentos no representados.
+- Licencia NVIDIA Open Model License: es necesario revisar sus términos para uso comercial; no es una licencia de código abierto estándar.
+- El modelo está optimizado para tailandés e inglés; no se garantiza su rendimiento en otros idiomas.
+- Requiere NVIDIA NeMo y PyTorch para su ejecución, lo que añade dependencias técnicas.
+- No se dispone de información sobre cuantización ni sobre despliegue en CPU.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nectec/Pathumma-asr-streaming-th-0.6b
+- Hugging Face: https://huggingface.co/nectec/Pathumma-asr-streaming-th-0.6b
 - Modelo base: https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b
+- NVIDIA NeMo (repositorio): https://github.com/NVIDIA/NeMo
+- Script de streaming cache-aware: https://github.com/NVIDIA-NeMo/NeMo/blob/main/examples/asr/asr_cache_aware_streaming/speech_to_text_cache_aware_streaming_infer.py
 - Licencia NVIDIA Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
-- Repositorio NVIDIA NeMo: https://github.com/NVIDIA/NeMo
-- Script de inferencia streaming cache-aware: https://github.com/NVIDIA-NeMo/NeMo/blob/main/examples/asr/asr_cache_aware_streaming/speech_to_text_cache_aware_streaming_infer.py
-- Script de entrenamiento RNNT BPE: https://github.com/NVIDIA/NeMo/blob/main/examples/asr/asr_transducer/speech_to_text_rnnt_bpe.py
-- Configuracion cache-aware streaming: https://github.com/NVIDIA/NeMo/tree/main/examples/asr/conf/fastconformer/cache_aware_streaming

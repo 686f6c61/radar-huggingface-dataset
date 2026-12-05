@@ -2,96 +2,98 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Tenstorrent-Tensix-BFP4 es una cuantizacion del modelo base nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16, publicada por Xylolabs y optimizada especificamente para aceleradores NPU de Tenstorrent (arquitecturas Wormhole y Blackhole). El modelo base es una variante "Lightning" de la familia Nemotron 3.5 de NVIDIA, con arquitectura hibrida NemotronH (Mamba-2 + atencion) y un esquema Mixture-of-Experts con 31.577.940.288 parametros totales y aproximadamente 3.000 millones de parametros activos por token (de ahi el sufijo A3B).
+NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Tenstorrent-Tensix-BFP4 es una cuantizacion del modelo base nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16, publicada por Xylolabs y optimizada especificamente para su ejecucion sobre aceleradores Tenstorrent Tensix. El modelo base es un transformer hibrido de NVIDIA con arquitectura NemotronH (atencion y capas Mamba-2 combinadas) y diseno MoE, con 31.577.940.288 parametros totales y aproximadamente 3.000 millones de parametros activos por token (el sufijo A3B indica esa activacion dispersa).
 
-El problema que resuelve esta version concreta es el despliegue eficiente en hardware Tenstorrent: reduce el peso empaquetado de 63,16 GB (BF16) a 19,533 GB mediante cuantizacion de punto flotante por bloques (BFP4 para expertos enrutados, BFP8 para proyecciones Mamba y atencion), manteniendo una fidelidad respecto a BF16 ligeramente mejor que la cuantizacion Q4_K_M de llama.cpp (KL media de 0,0328 frente a 0,0346).
+El problema que resuelve esta variante concreta es el despliegue eficiente del modelo en hardware NPU de Tenstorrent: los pesos se han reempaquetado en formatos de coma flotante por bloques propios del silicio Tensix (bfloat4_b para los expertos enrutados y bfloat8_b para atencion, Mamba-2 y el experto compartido), reduciendo el peso empaquetado a 19,533 GB frente a los 63,16 GB del BF16 original. La ficha es relevante ahora porque demuestra que la cuantizacion BFP4 con GPTQ puede mantener una divergencia KL de 0,0328 frente al BF16, ligeramente mejor que la referencia Q4_K_M de llama.cpp (0,0346), con un ahorro de memoria sustancial.
 
-Es relevante ahora porque demuestra que un modelo MoE de 30B con contexto y capacidades conversacionales puede ejecutarse en NPUs de Tenstorrent con perdida de calidad medible y acotada, abriendo una alternativa de hardware no-GPU para inferencia en produccion. La ficha se centra en esta variante cuantizada; los detalles de entrenamiento del modelo original no se detallan en la informacion proporcionada.
+La relevancia practica esta en el ecosistema: permite servir un modelo de ~31.600 millones de parametros con activacion de ~3.000 millones en placas Tenstorrent mediante tt-metal y ttnn, manteniendo el soporte multilingue del modelo original (ingles, espanol, frances, aleman, italiano y japones) y la licencia OpenMDW-1.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NemotronH (hibrida: Mamba-2 + atencion, con Mixture-of-Experts enrutados); 52 capas principales, 23 capas Mamba-2, 6 capas de atencion |
-| Parametros totales | 31.577.940.288 |
-| Parametros activos | Aproximadamente 3.000 millones (sufijo A3B); no se detalla el reparto exacto en la informacion disponible |
+| Arquitectura | Transformer hibrido NemotronH (atencion + capas Mamba-2) con mezcla de expertos (MoE); cuantizacion BFP4/BFP8 por bloques para Tensix |
+| Parametros totales | 31.577.940.288 (~31,6 B) |
+| Parametros activos | ~3 B por token (designacion A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BFP4 (bfloat4_b) para expertos enrutados; BFP8 (bfloat8_b) para proyecciones Mamba y atencion; bf16 para LM head, embeddings y normas; GPTQ con busqueda de exponente por bloque para BFP4, round-to-nearest para BFP8 |
+| Tipos de cuantizacion | bfloat4_b (expertos enrutados), bfloat8_b (atencion, Mamba-2 in/out y experto compartido), bf16/float32 para el resto; referencia Q4_K_M en llama.cpp |
 | Idiomas soportados | en, es, fr, de, it, ja |
-| Licencia | openmdw-1.1 |
-| Formato de pesos | safetensors (empaquetado Tensix BFP; compatible con transformers y con ttnn) |
+| Licencia | OpenMDW-1.1 |
+| Formato de pesos | safetensors (carpeta `bfp4/`), con metadatos de cuantizacion en `quant4.json` e indice `model.safetensors.index.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es NemotronH, un diseno hibrido que combina capas Mamba-2 (23 capas) con capas de atencion (6 capas) sobre un total de 52 capas principales, e incorpora un esquema Mixture-of-Experts con expertos enrutados y un experto compartido. El checkpoint cuantizado conserva el modelo principal de 52 capas y excluye los tensores opcionales MTP (multi-token prediction), con `num_nextn_predict_layers` fijado a cero.
+El modelo base emplea la arquitectura NemotronH de NVIDIA, un transformer hibrido que intercala capas de atencion con capas de estado espacial Mamba-2, y una capa MoE con expertos enrutados mas un experto compartido. El checkpoint de Xylolabs conserva esa topologia pero reempaqueta los pesos para el silicio Tensix: los expertos enrutados se almacenan en bfloat4_b (formato de coma flotante por bloques de 4 bits con exponente compartido por bloque) y las proyecciones de atencion, las entradas y salidas de Mamba-2 y el experto compartido en bfloat8_b. Los tensores MTP opcionales se han excluido y `num_nextn_predict_layers` se fija a cero.
 
-El proceso de cuantizacion de Xylolabs aplica GPTQ con busqueda de exponente por bloque a los tensores BFP4 de los expertos enrutados, y redondeo al mas cercano para los tensores BFP8 de proyecciones Mamba (entrada y salida) y atencion (q, k, v, o). El LM head, los embeddings, las normas y el sesgo de correccion de puntuacion del router (`backbone.layers.N.mixer.gate.e_score_correction_bias`) permanecen en sus precisiones originales (bf16 y float32 respectivamente). El fichero `quant4.json` documenta el formato de cada proyeccion. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni las etapas de RLHF/DPO del modelo original.
+La cuantizacion se realizo con la herramienta tensix-bfp-gptq v0.1.0 (licencia Apache 2.0), que aplica GPTQ para adaptar los pesos al formato BFP antes del empaquetado. La calidad se midio como divergencia KL frente al BF16 sobre 8.188 posiciones de texto en ingles y coreano (WikiText-2 test y Wikipedia en coreano): 0,0328 para el paquete bfp4, frente a 0,0346 de Q4_K_M. No se dispone de informacion sobre el volumen de tokens de entrenamiento del modelo base, la composicion del dataset ni las fases de RLHF/DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno mediante plantilla de chat (`apply_chat_template`).
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Nemotron 3.5, si bien no se detallan evaluaciones especificas en la informacion disponible.
-- Soporte multilingue en ingles, espanol, frances, aleman, italiano y japones.
-- Compatibilidad con el ecosistema transformers mediante la implementacion integrada `NemotronHForCausalLM` (Transformers 5.23.0).
-- Ejecucion en NPUs Tenstorrent Tensix (Wormhole, Blackhole) a traves de ttnn, con kernels y runner propios (tensix-kernels, tensix-runner).
-- Verificacion de empaquetado bit-exacto: las matrices BFP4 y BFP8 se reempaquetan de forma exacta en ttnn (`assert torch.equal` en el ejemplo de la model card).
-- Tool calling, function calling, modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Generacion de texto autoregresiva en seis idiomas (en, es, fr, de, it, ja).
+- Razonamiento y respuesta conversacional multi-turno, con plantilla de chat aplicable mediante `apply_chat_template`.
+- Capacidades de mezcla de expertos con activacion dispersa (~3 B activos), lo que reduce el coste computacional por token frente a un denso de 31,6 B.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Capacidades de vision o audio: no disponibles en esta variante (pipeline text-generation).
+- Modo thinking explicito: no confirmado en la informacion disponible.
+- Inferencia sobre Tenstorrent Tensix mediante ttnn y tt-metal, con empaquetado y verificacion round-trip incluidos.
 
 ## Casos de uso
 
-- Despliegue en infraestructura Tenstorrent: el modelo esta empaquetado para NPUs Wormhole y Blackhole con ttnn 0.81.1, lo que permite servir generacion de texto sobre hardware no-GPU reduciendo dependencia de CUDA.
-- Servicio conversacional multilingue: con soporte para seis idiomas (en, es, fr, de, it, ja) y plantilla de chat, es adecuado para asistentes de atencion al cliente en mercados europeos y japoneses.
-- Inferencia con restricciones de memoria: el empaquetado de 19,533 GB frente a los 63,16 GB en BF16 permite alojar el modelo en aceleradores con DRAM limitada, manteniendo una KL media de 0,0328 respecto a BF16.
-- Validacion y auditoria de cuantizaciones: los scripts `pack_tensix.py` y `verify_grid.py` permiten comprobar bit a bit cada matriz empaquetada, util en pipelines de CI para modelos cuantizados destinados a produccion.
-- Prototipado en simulador: la comprobacion con ttsim (simulador Blackhole de Tenstorrent) permite desarrollar y depurar kernels sin hardware fisico antes del despliegue.
-- Evaluacion comparativa de fidelidad: al estar medida frente a Q4_K_M de llama.cpp con la misma metodologia (WikiText-2 y Wikipedia en coreano), sirve como referencia para decidir entre formatos de cuantizacion en funcion del hardware objetivo.
-- Investigacion en arquitecturas hibridas Mamba-2 + atencion: el checkpoint permite estudiar el comportamiento de un MoE hibrido de 30B en precisiones bajas (BFP4/BFP8) sobre datos multilingues.
+- Despliegue en infraestructura Tenstorrent: el paquete bfp4 esta pensado para cargarse en NPUs Tensix con ttnn, permitiendo servir un modelo de 31,6 B en placas que no admitirian el BF16 de 63,16 GB. Se usaria `pack_tensix.py` y `verify_grid.py` para validar el empaquetado antes de produccion.
+- Servicio de chat multilingue: al cubrir en, es, fr, de, it y ja, puede atender un asistente conversacional europeo y japones con un unico checkpoint, aplicando la plantilla de chat del tokenizer.
+- Generacion de texto en ingles con contexto de calidad: util para resumen, redaccion y extraccion de informacion donde la fidelidad al BF16 importa; la KL de 0,0328 indica una degradacion acotada frente al modelo original.
+- Prototipado en investigacion de cuantizacion: sirve como referencia para comparar BFP4 con GPTQ frente a Q4_K_M en terminos de KL, con scripts reproducibles de empaquetado y verificacion.
+- Evaluacion de hardware alternativo: equipos que prueban aceleradores no-GPU pueden usar este checkpoint para medir latencia y throughput reales en Tensix sin reentrenar ni recuantizar.
+- Integracion en pipelines de transformers: la carga con `AutoModelForCausalLM` y `dtype="bfloat16"` y `device_map="auto"` permite usarlo como cualquier modelo de la libreria, util para pruebas de regresion antes de pasar a la NPU.
+- Generacion de codigo: no confirmado de forma especifica en la informacion disponible; el modelo base podria soportarlo, pero esta variante no documenta esa capacidad.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Tamano (GB) | KL media a BF16 | Top-1 (%) |
-|---|---:|---:|---:|
-| BF16 main model (nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16) | 63,16 | 0 | 100 |
-| Este modelo (Tensix BFP4) | 19,533 | 0,0328 | 92,5 |
-| Q4_K_M (llama.cpp) | 25,431 | 0,0346 | 92,13 |
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La unica metrica reportada es la divergencia KL frente al BF16:
 
-Las metricas de KL y top-1 se calculan sobre 8.188 posiciones de texto en ingles y coreano (test de WikiText-2 y Wikipedia en coreano), en texto plano. Q4_K_M se genero a partir del mismo checkpoint con llama.cpp v0.9.0 (`cd959bae`) sin matriz de importancia. El BF16 propio de llama.cpp presenta una KL media de 0,0887 respecto al de referencia, segun la model card. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Formato | Tamano empaquetado (GB) | KL media vs BF16 |
+|---|---|---|
+| bfp4 (esta variante) | 19,533 | 0,0328 |
+| Q4_K_M (llama.cpp) | 25,431 | 0,0346 |
+| BF16 (modelo base) | 63,16 | 0 |
+
+La KL se calculo sobre 8.188 posiciones de texto en ingles y coreano (WikiText-2 test y Wikipedia en coreano).
 
 ## Requisitos de hardware
 
-- VRAM/DRAM estimada: 19,533 GB empaquetado para Tensix; el repo completo ocupa 63,2 GB.
-- Hardware objetivo: NPUs Tenstorrent Wormhole y Blackhole; validado con ttnn 0.81.1 sobre ttsim (simulador Blackhole).
-- GPU consumer: no se documenta soporte especifico; la carga via transformers con `device_map="auto"` y `dtype="bfloat16"` es posible en teoria, pero el checkpoint esta empaquetado en formato Tensix BFP, no en un formato GPU estandar.
-- Opciones de despliegue: ttnn (Tenstorrent), tensix-runner v0.1.0 para ejecucion en Tensix, y transformers 5.23.0 con `NemotronHForCausalLM` para inspeccion o conversion.
-- Latencia y throughput: no disponible.
+- VRAM/NPU: el paquete bfp4 ocupa 19,533 GB empaquetado, por lo que requiere al menos ~20 GB de memoria del dispositivo para los pesos, mas overhead de activaciones y cache KV.
+- GPU: puede cargarse en GPUs con suficiente memoria via transformers (`device_map="auto"`), aunque el objetivo principal es Tenstorrent Tensix; no se especifican modelos de GPU concretos en la informacion disponible.
+- Consumer GPU: no confirmado; 19,5 GB de pesos exceden la VRAM de la mayoria de GPUs de consumo de 16 GB, aunque podrian caber en variantes de 24 GB o superiores si el runtime lo permite (no verificado).
+- Despliegue: transformers 5.23.0 o superior con `NemotronHForCausalLM`; en Tensix, ttnn y tt-metal con `pack_tensix.py` y `verify_grid.py`; opcion alternativa Q4_K_M para llama.cpp.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | KL media a BF16 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (Tensix BFP4) | 31,58B totales / ~3B activos | no disponible | 0,0328 | openmdw-1.1 | Hugging Face |
-| Q4_K_M (llama.cpp) | 31,58B totales / ~3B activos | no disponible | 0,0346 | openmdw-1.1 (derivado) | Hugging Face / llama.cpp |
-| nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 | 31,58B totales / ~3B activos | no disponible | 0 (referencia) | openmdw-1.1 | Hugging Face |
+| Esta variante (Xylolabs) | 31,6 B totales / ~3 B activos | no disponible | safetensors BFP4/BFP8 | OpenMDW-1.1 | Hugging Face |
+| nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 | 31,6 B totales / ~3 B activos | no disponible | safetensors BF16 | OpenMDW-1.1 | Hugging Face |
+| Q4_K_M (llama.cpp) del mismo base | 31,6 B totales / ~3 B activos | no disponible | GGUF Q4_K_M | OpenMDW-1.1 | Hugging Face / llama.cpp |
 
-La comparativa se limita a variantes del mismo checkpoint base, ya que no se dispone de datos de rendimiento en tareas frente a modelos de otras familias en la informacion proporcionada.
+La comparativa con modelos de otros fabricantes no esta disponible en la informacion proporcionada; las unicas alternativas documentadas son el BF16 original y la cuantizacion Q4_K_M del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce una perdida medible: KL media de 0,0328 y top-1 del 92,5 % frente al 100 % de BF16; aceptable para generacion, pero a considerar en tareas de alta precision.
-- El checkpoint esta empaquetado en formato Tensix BFP; no es un GGUF ni un safetensors BF16 estandar, por lo que su uso fuera de Tenstorrent requiere conversion.
-- Excluye los tensores MTP del modelo base (`num_nextn_predict_layers = 0`), por lo que no se beneficia de decodificacion multi-token especulativa.
-- Requiere Transformers 5.23.0 o superior para la implementacion `NemotronHForCausalLM`; versiones anteriores no cargaran el modelo.
-- La evaluacion de fidelidad se limita a 8.188 posiciones de ingles y coreano; el coreano no figura entre los idiomas declarados del modelo, lo que limita la extrapolacion a los seis idiomas soportados.
-- No se documentan sesgos conocidos, riesgos de alucinacion especificos ni restricciones adicionales de la licencia openmdw-1.1 en la informacion disponible; se recomienda revisar el texto completo de la licencia antes de uso comercial.
-- El modelo base no detalla contexto maximo, datos de entrenamiento ni etapas de alineacion, lo que dificulta evaluar su robustez en produccion.
+- La cuantizacion introduce una divergencia respecto al BF16 (KL 0,0328); en tareas sensibles a la precision puede degradarse la calidad frente al modelo original.
+- La licencia OpenMDW-1.1 debe revisarse antes de uso comercial; los cambios de esta variante se documentan en `NOTICE` y los scripts en `CODE_LICENSE` (Apache 2.0).
+- El checkpoint esta optimizado para Tensix; usarlo en GPU o CPU requiere el camino de transformers y no aprovecha el empaquetado BFP, por lo que el rendimiento puede no ser representativo.
+- Los tensores MTP se han excluido y `num_nextn_predict_layers` es cero, lo que desactiva la decodificacion especulativa multi-token si el modelo base la soportaba.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; son heredados del modelo base, que no se detalla aqui.
+- Longitud de contexto no especificada en esta ficha; conviene consultar la model card del modelo base antes de disenar aplicaciones con contexto largo.
+- Soporte de tool calling, agentes y modo thinking no confirmado en esta variante.
+- El idioma coreano se uso en la evaluacion KL pero no figura en la lista oficial de idiomas soportados (en, es, fr, de, it, ja).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Tenstorrent-Tensix-BFP4
+- Hugging Face: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Tenstorrent-Tensix-BFP4
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
 - Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0
-- Release tensix-bfp-gptq v0.1.0: https://github.com/XylolabsInc/tensix-bfp-gptq/releases/tag/v0.1.0
-- Kernels Tensix: https://github.com/XylolabsInc/tensix-kernels/releases/tag/v0.1.0
-- Runner Tensix: https://github.com/XylolabsInc/tensix-runner/releases/tag/v0.1.0
+- Herramientas: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0/tools
 - Documentacion de Tenstorrent: https://docs.tenstorrent.com
-- Licencia OpenMDW-1.1: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Tenstorrent-Tensix-BFP4/blob/main/LICENSE
+- Licencia: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Tenstorrent-Tensix/blob/main/LICENSE

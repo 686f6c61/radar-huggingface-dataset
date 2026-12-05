@@ -27,7 +27,7 @@
     "ko",
     "en",
     "base_model:datalab-to/indra-ocr",
-    "base_model:finetune:datalab-to/indra-ocr",
+    "base_model:quantized:datalab-to/indra-ocr",
     "license:other",
     "region:us"
   ],

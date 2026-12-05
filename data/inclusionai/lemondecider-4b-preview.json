@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "inclusionAI/LemonDecider-4B-preview",
+  "slug": "inclusionai-lemondecider-4b-preview",
+  "author": "inclusionAI",
+  "url": "https://huggingface.co/inclusionAI/LemonDecider-4B-preview",
+  "created_at": "2026-12-03T10:18:04.000Z",
+  "updated_at": "2026-12-05T07:08:42.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "lemondecider_decision",
+    "custom_code",
+    "region:us"
+  ],
+  "likes": 3,
+  "downloads_30d": 235,
+  "trending_score": 0,
+  "parameters": 4539918336,
+  "parameters_human": "4.54B",
+  "storage_bytes": 9099917764,
+  "storage_human": "9.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,102 +2,87 @@
 
 ## Resumen
 
-gguf-trainer es una herramienta de entrenamiento con interfaz grafica (GUI en navegador y CLI en Python) desarrollada por gguf-org y publicada en Hugging Face como `gguf-org/trainer` bajo licencia MIT. No es un modelo de lenguaje, sino un entrenador de adaptadores `pig_clip`: pequenas redes resampler que permiten que `pig_clip` (un modelo nativo de entrenamiento y ajuste fino distribuido en formato GGUF) sustituya al codificador de texto original de un modelo de difusion dentro del motor `ggk`. El primer paquete de entrenamiento incluido (`trainer llada`) tiene como objetivo LLaDA-Image-Turbo, cuyo stack de texto LLaDA2-MoE de 16B se reemplaza por `pig_clip` mas un adaptador de 256 queries.
+`gguf-org/trainer` es un conjunto de herramientas de entrenamiento (trainer packs) para crear adaptadores `pig_clip`, pequeñas redes puente que sustituyen al codificador de texto original de diversos modelos de difusión en el motor `ggk`. El repositorio no contiene un modelo de lenguaje generativo al uso, sino los materiales y la interfaz gráfica (GUI local en el navegador) para entrenar adaptadores que permiten prescindir de codificadores de texto pesados como T5-XXL (4,7B), Qwen3-VL-8B o el stack de texto LLaDA2-MoE de 16B.
 
-El problema que resuelve es practico: permite destilar el comportamiento del codificador de texto de un modelo de difusion sobre un estudiante mucho mas ligero, sin necesidad de instalar diffusers ni de mantener un checkout de referencia, y con un pipeline por etapas (corpus, precalculo de validacion, precalculo de entrenamiento, entrenamiento, exportacion y evaluacion) que es idempotente y reanudable tras un reinicio. Todo el flujo es local: los modelos, los datasets y las salidas se referencian por ruta del sistema de archivos mediante un explorador de ficheros integrado, y nada se sube a la nube.
+El artefacto pesa aproximadamente 1,2 GB y declara 596.049.920 parámetros en formato safetensors, correspondientes a los componentes del estudiante (`pig_clip-f16.gguf`) y utilidades asociadas. La licencia es MIT y el proyecto se distribuye como paquete Python (`pip install gguf-trainer`) con backend local: nada se sube a la nube, los modelos y datasets se referencian por rutas del sistema de ficheros.
 
-Es relevante ahora porque reduce el coste de inferencia y de VRAM de la generacion y edicion de imagenes al eliminar la necesidad de cargar un stack de texto de 16B en produccion, y porque el adaptador resultante es solo de texto, por lo que se combina sin cambios con el codificador de vision SigVQ del modelo para tareas de edicion de imagen. El adaptador exportado se distribuye como GGUF en f16 y se consume desde `ggk` version 0.5.7 o superior.
+Su relevancia actual radica en la reducción de requisitos de hardware para pipelines de difusión: en lugar de cargar codificadores de texto de miles de millones de parámetros, el adaptador entrenado permite que un `pig_clip` compacto cumpla esa función en el motor `ggk`, manteniendo los codificadores de visión originales cuando la tarea lo requiere (edición de imagen).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo de lenguaje: es una herramienta de entrenamiento (GUI + CLI en Python). El componente entrenable es un adaptador Perceiver resampler sin semilla, con self-attention, cross-attention y MLP con GELU, head_dim 64, ancho 1024 y profundidad 6 |
-| Parametros totales | No disponible (el stack docente LLaDA2-MoE tiene 16B, pero no es el artefacto que se entrena ni el que se publica) |
-| Parametros activos | No aplica al artefacto entrenado. El docente LLaDA2-MoE es MoE, pero su numero de parametros activos no se detalla en la informacion disponible |
-| Longitud de contexto | No disponible. El adaptador produce 256 queries (256 filas de QueryFormer, `cap_feats` de `[256, 2560]`) |
-| Tipos de cuantizacion | Exportacion en f16 para los pesos, con f32 para normas, sesgos y query. No se documentan otros niveles de cuantizacion |
-| Idiomas soportados | No disponible. El tokenizador del estudiante es Qwen BPE sin tokens especiales |
+| Arquitectura | Adaptadores puente (resampler con banco de queries y adaptador alineado a tokens) sobre `pig_clip`; GUI de entrenamiento con backend Python |
+| Parametros totales | 596.049.920 (safetensors declarados) |
+| Parametros activos | no disponible (no es un modelo MoE desplegable; los teachers MoE se usan solo para destilación) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | f16 en los GGUF exportados (`pig_clip-f16.gguf`, adaptadores `-f16.gguf`) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (por ejemplo, `pig_llada_adapter-f16.gguf`) y checkpoints de PyTorch (`.pt`: `last.pt`, `best.pt`) |
-| Distribucion | Paquete Python instalable con `pip install gguf-trainer`; GUI en `http://127.0.0.1:8655/` |
-| Motor destino | `ggk` >= 0.5.7 |
+| Formato de pesos | GGUF (adaptadores y estudiante), safetensors (artefacto del repo) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline destila el stack de texto de LLaDA-Image-Turbo. El objetivo docente por prompt son las 256 filas de QueryFormer de `cap_feats` (`[256, 2560]`): LLaDA2-MoE se ejecuta sobre `[tokens ; 256 queries]` con el texto enmascarado para que no vea las queries, y despues se aplica una `text_projection` de 6 capas. Tanto QueryFormer como `text_projection` estan reimplementados en PyTorch puro, con resultados bit-exactos frente a los originales de diffusers, de modo que no hace falta instalar diffusers ni disponer de un checkout de referencia. El backbone MoE se carga mediante `trust_remote_code` desde el snapshot y se coloca de forma secuencial: primero la GPU elegida hasta agotar su presupuesto, despues el resto de dispositivos CUDA y, por ultimo, la RAM de la CPU. La pestana de precalculo permite cambiar al reparto balanceado de accelerate, que limita la tarjeta mayor a una cuota uniforme del modelo y descarga el resto, a costa de aproximadamente la mitad del rendimiento.
+El proyecto entrena adaptadores que se insertan entre un codificador visual y el motor de difusión `ggk`. Se documentan cinco recetas (trainer packs): LLaDA-Image-Turbo (resampler de 256 queries, receta trainer8, sustituye el stack de texto LLaDA2-MoE de 16B), MageFlow-Edit (adaptador alineado a tokens con extensión de visión, receta trainer5, sustituye Qwen3-VL-4B-Instruct), Qwen-Image 2.1 (adaptador destilado del modelo completo de Hugging Face, con deepstack, posiciones de imagen M-RoPE y tap pre-norm, sustituye Qwen3-VL-8B-Instruct), Ming-Image 0.1 (resampler con banco de 256 filas de caption más un slot por token de prompt Ling, sembrado con PCA congelado de la tabla de embeddings Ling; el tokenizador Ling viaja dentro del GGUF del adaptador) y PixArt (resampler de 120 queries sembrado con los ids de token T5, receta trainer original).
 
-El estudiante es `pig_clip`, del que se toman los estados ocultos tras la normalizacion final sobre la plantilla exacta del motor (`<role>HUMAN</role> Generate an image: {text}\n<role>ASSISTANT</role>\n<IMAGE1>`), con tokenizador Qwen BPE sin tokens especiales. El adaptador es un Perceiver resampler sin semilla (self-attention mas cross-attention mas MLP con GELU, head_dim 64) entrenado con MSE blanqueado mas coseno sobre objetivos estandarizados por dimension. La exportacion pliega la estandarizacion dentro de `out_proj` y escribe pesos en f16 y normas, sesgos y query en f32. Los hiperparametros por defecto del recetario (`trainer8`) son ancho 1024, profundidad 6, 20.000 pasos, batch 32 y learning rate 2e-4, todos editables. El corpus se construye con datasets publicos de prompts (Stable Diffusion prompts, Midjourney prompts, DiffusionDB, VidProM) y con ficheros propios `.txt` o `.jsonl`, inyectando aproximadamente un 1% de prompts vacios para que el adaptador aprenda el prompt vacio de CFG.
+El entrenamiento es de destilación: el estudiante es siempre `pig_clip-f16.gguf` y el teacher es el codificador de texto original descargado de Hugging Face (por ejemplo, `inclusionAI/LLaDA-Image-Turbo`, unos 33 GB, o `Qwen/Qwen3-VL-4B-Instruct`, unos 8,3 GB). El corpus combina datasets públicos de prompts (Stable Diffusion prompts, Midjourney prompts, DiffusionDB, VidProM) y ficheros propios `.txt`/`.jsonl`, con inyección de aproximadamente un 1 % de prompts vacíos para aprender el prompt vacío de CFG. Los packs de imagen añaden datasets de imagen (Flickr30k, COCO captions) y carpetas locales con captions opcionales; las instrucciones de edición se sintetizan a partir de los captions. Los hiperparámetros de referencia son editables: en LLaDA, anchura 1024, profundidad 6, 20k pasos, batch 32, lr 2e-4; en MageFlow, anchura 1024, profundidad 4, 20k pasos, batch 32. El pipeline se ejecuta como proceso separado (detached) y es reanudable tras reinicio.
 
 ## Capacidades
 
-- Entrenamiento de adaptadores resampler `pig_clip` para sustituir el codificador de texto de un modelo de difusion por `pig_clip` mas un adaptador de 256 queries.
-- Destilacion del stack de texto LLaDA2-MoE de 16B de LLaDA-Image-Turbo mediante objetivos QueryFormer y `text_projection` reimplementados en PyTorch puro.
-- Precalculo por etapas con pipeline idempotente y checkpointed: corpus, precalculo de validacion, precalculo de entrenamiento, entrenamiento, exportacion y evaluacion.
-- Reanudacion tras interrupcion o reinicio: cada shard se escribe de forma atomica y se omite si ya existe; el entrenamiento guarda `last.pt` cada N pasos (y en Stop o SIGTERM) incluyendo optimizador, RNG y posicion exacta en el flujo de shards.
-- Exportacion a GGUF (`pig_llada_adapter-f16.gguf`) con pesos f16 y parametros auxiliares en f32, y regeneracion bajo demanda desde `best.pt`.
-- Gestion de materiales: descarga de lo que falte, deteccion automatica de ficheros ya presentes en el proyecto, en el directorio de arranque, en `materials/` de otro proyecto o en la carpeta indicada por `GGUF_TRAINER_MATERIALS`, y enlace en lugar de descarga duplicada.
-- Descargas en procesos independientes que sobreviven al cierre de la GUI y se reanudan tras una interrupcion o un reinicio.
-- Interfaz grafica con pestanas de configuracion, entrenamiento, hardware, logs y salida, grafica de perdida y coseno en vivo, metricas actuales y lecturas de GPU, CPU y RAM.
-- Interfaz de linea de comandos equivalente en modo headless: `run`, `start`, `stop`, `status` y `download`.
-- Monitorizacion de hardware: GPUs via `nvidia-smi` y torch, RAM, disco y versiones de Python, torch y transformers.
-- Colocacion del docente en multiples GPU con descarga a CPU RAM, o reparto balanceado mediante accelerate.
-- Emparejamiento del adaptador, que es solo de texto, con el codificador de vision SigVQ del modelo para edicion de imagen.
-- Uso del adaptador exportado desde `ggk` 0.5.7 o superior mediante el comando de difusion.
-- Soporte de tool calling, function calling, agentes o razonamiento multi-paso: no disponible (no es un modelo de lenguaje generativo).
+- Entrenamiento de adaptadores `pig_clip` para sustituir codificadores de texto en pipelines de difusión del motor `ggk`.
+- Cinco recetas predefinidas: LLaDA-Image-Turbo, MageFlow-Edit, Qwen-Image 2.1, Ming-Image 0.1 (Design y Design-Layer) y PixArt.
+- Soporte de texto-a-imagen y de edición de imagen (los adaptadores con extensión de visión se emparejan con codificadores visuales sin modificar: `mmproj-qwen3vl-4b-it-f16.gguf`, `mmproj-qwen3vl-8b-it-f16.gguf`, `pig_ming_vision-f16.gguf`, SigVQ opcional).
+- Precomputación de shards del corpus, entrenamiento, exportación a GGUF y evaluación integrados en un pipeline por etapas con progreso y ETA.
+- Descarga de materiales con reanudación y detección de ficheros ya presentes (en el proyecto, en el directorio de arranque, en `materials/` de otro proyecto o en `GGUF_TRAINER_MATERIALS`).
+- Interfaz gráfica local en navegador (`http://127.0.0.1:8655/`) con pestañas de Setup, Train, Hardware, Logs y Output; nada se sube a servicios externos.
+- Modo headless: `gguf-trainer download --project DIR`.
+- Monitorización en vivo de pérdida, cosine y val-cosine, métricas y lecturas de GPU/CPU/RAM.
 
 ## Casos de uso
 
-- Reduccion de VRAM en produccion de generacion de imagenes: sustituir el stack de texto LLaDA2-MoE de 16B de LLaDA-Image-Turbo por `pig_clip` mas el adaptador de 256 queries reduce drasticamente la memoria necesaria para el condicionamiento textual, manteniendo el codificador de vision SigVQ.
-- Ajuste del condicionamiento textual a un dominio propio: entrenar el adaptador con un corpus propio en `.txt` o `.jsonl` (prompts de producto, estilo de marca, vocabulario tecnico) para que el modelo responda mejor a ese lenguaje sin reentrenar el modelo de difusion.
-- Edicion de imagenes con SigVQ: como el adaptador es solo de texto, se combina sin cambios con el codificador de vision SigVQ (2,4 GB, opcional) para tareas de edicion guiadas por instrucciones textuales.
-- Entrenamiento desatendido en servidores: lanzar el pipeline como proceso independiente (`gguf-trainer start`) y reanudarlo tras un reinicio sin perder el optimizador, el estado del RNG ni la posicion en el flujo de shards.
-- Aprovechamiento de equipos con varias GPU o con VRAM limitada: colocar el docente de forma secuencial por presupuestos por dispositivo con descarga a RAM, o usar el reparto balanceado de accelerate cuando la tarjeta principal es el cuello de botella.
-- Reutilizacion de materiales entre proyectos: los ficheros ya descargados se detectan en el proyecto, en el directorio de arranque, en `materials/` de otro proyecto o en `GGUF_TRAINER_MATERIALS`, evitando descargas duplicadas de los 33 GB del docente.
-- Automatizacion en pipelines de CI o scripts: usar los subcomandos `download`, `run`, `start`, `stop` y `status` para integrar el entrenamiento y la exportacion sin interfaz grafica.
-- Evaluacion del artefacto exportado: la propia herramienta evalua el GGUF generado y muestra el comando de `ggk` que lo consume, lo que facilita la verificacion antes de desplegarlo.
+- Sustitución del codificador de texto en pipelines de texto-a-imagen: entrenar un adaptador para PixArt y evitar cargar T5-XXL (4,7B), reduciendo el consumo de memoria en el motor `ggk` manteniendo el tokenizador T5 en inferencia.
+- Edición de imagen con MageFlow-Edit: entrenar el adaptador alineado a tokens con extensión de visión y emparejarlo con `mmproj-qwen3vl-4b-it-f16.gguf` para tareas de edición guiadas por instrucciones.
+- Destilación de un codificador grande a uno compacto: usar Qwen-Image 2.1 como caso de destilación desde el modelo completo de Hugging Face (deepstack, M-RoPE, tap pre-norm) para obtener un adaptador que funcione con el codificador visual de 8B sin modificar.
+- Investigación en destilación multimodal: comparar recetas (resampler de 256 queries frente a adaptador alineado a tokens) sobre el mismo estudiante `pig_clip` y medir el impacto en val-cosine y en la evaluación del GGUF exportado.
+- Preparación de datasets de prompts e imágenes: combinar DiffusionDB, VidProM, Flickr30k y COCO captions con carpetas locales y captions para generar corpus de entrenamiento reproducibles dentro de un proyecto.
+- Despliegue de adaptadores en producción con `ggk`: exportar el GGUF a la carpeta de modelos del motor y reutilizar el comando que la pestaña Output genera (botón Copy) para integrarlo en el flujo de inferencia.
+- Automatización de entrenamientos en máquinas sin supervisión: lanzar el pipeline como proceso detached y reanudarlo tras un reinicio, con descargas que se reanudan donde se interrumpieron.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de calidad del adaptador entrenado (por ejemplo, similitud con el docente, FID o CLIP score) ni comparaciones numericas con alternativas. El unico dato de rendimiento mencionado es cualitativo: el reparto balanceado de accelerate en la fase de precalculo reduce el throughput a aproximadamente la mitad.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Materiales del paquete LLaDA-Image: stack de texto docente desde `inclusionAI/LLaDA-Image-Turbo` (codificador de texto, QueryFormer, `text_projection` y tokenizador), 33 GB; tokenizador y config del estudiante desde `callgg/pig-clip-tokenizer`, 11 MB; codificador de vision SigVQ opcional, 2,4 GB; y el fichero local `pig_clip-f16.gguf` que aporta el usuario.
-- VRAM para inferencia del adaptador exportado: no disponible de forma explicita. El adaptador es una red resampler de ancho 1024 y profundidad 6, mucho mas pequena que el stack de 16B al que sustituye, por lo que la reduccion de memoria es el objetivo declarado del proyecto.
-- Colocacion del docente durante el precalculo: la GPU elegida hasta su presupuesto, despues el resto de dispositivos CUDA y, por ultimo, RAM de CPU. El reparto balanceado de accelerate limita la tarjeta mayor a una cuota uniforme del modelo y descarga el resto, con aproximadamente la mitad de rendimiento.
-- Presupuestos de memoria para el docente y dispositivo: editables desde la pestana de configuracion del precalculo.
-- GPUs recomendadas: no disponible. La herramienta detecta GPUs via `nvidia-smi` y torch, pero no publica una lista de modelos recomendados.
-- Encaje en GPU de consumo: no disponible como dato explicito; la arquitectura de descarga secuencial a otras GPU y a RAM de CPU esta pensada precisamente para hardware con memoria limitada.
-- Opciones de despliegue: `gguf-trainer` como herramienta de entrenamiento (GUI en `http://127.0.0.1:8655/` o CLI headless) y `ggk` version 0.5.7 o superior para consumir el adaptador GGUF exportado. vLLM, llama.cpp, Ollama o TGI no se mencionan en la informacion disponible.
-- Latencia y throughput: no disponible, salvo la observacion de que el reparto balanceado de accelerate ronda la mitad del rendimiento del modo secuencial.
-- Almacenamiento: los materiales del docente (33 GB) mas corpus, shards precalculados, checkpoints y GGUFs exportados dentro de la carpeta del proyecto.
+- VRAM estimada para inferencia: no disponible para los adaptadores; el estudiante `pig_clip-f16.gguf` y los adaptadores exportados son ficheros GGUF en f16 de tamaño reducido frente a los teachers.
+- VRAM estimada para entrenamiento: depende del teacher. LLaDA-Image-Turbo requiere descargar unos 33 GB de materiales (codificador de texto, QueryFormer, text_projection, tokenizador) más el codificador SigVQ opcional de unos 2,4 GB; MageFlow requiere unos 8,3 GB de teacher. La GUI permite configurar presupuestos de memoria para el teacher.
+- GPU recomendadas: no disponible en la información proporcionada; la pestaña Hardware lee GPUs vía `nvidia-smi` y torch, por lo que se espera soporte CUDA.
+- Ajuste en GPU de consumo: no disponible; el tamaño del teacher (33 GB en LLaDA) hace improbable el entrenamiento completo en GPUs de consumo sin cuantización u offload, pero no se documentan cifras.
+- Opciones de despliegue: el motor `ggk` para los adaptadores exportados; el entrenamiento se ejecuta mediante el backend Python local de `gguf-trainer`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye herramientas comparables de entrenamiento de adaptadores para motores de difusion, ni datos de rendimiento del adaptador resultante que permitan una comparacion con alternativas. La unica referencia funcional es el propio stack docente LLaDA2-MoE de 16B, que este pipeline sustituye, pero no se ofrecen metricas de la sustitucion.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (herramientas de entrenamiento de adaptadores para sustitución de codificadores de texto en pipelines de difusión).
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje generativo: no produce texto, codigo ni razonamiento. Es una herramienta de entrenamiento, por lo que las capacidades tipo MMLU, HumanEval o GSM8K no aplican.
-- La model card publicada esta truncada en el apartado de uso con `ggk`; el comando de ejemplo aparece cortado (`ggk diffuser engine -- --diffusion-model LLaDA-im`).
-- No se publican benchmarks ni evaluaciones cuantitativas de la calidad del adaptador entrenado.
-- El adaptador es solo de texto. La parte de vision depende del codificador SigVQ, que es opcional y se descarga aparte si se necesita.
-- El paquete documentado esta especializado en LLaDA-Image-Turbo (`trainer llada`); no se detalla soporte para otros modelos de difusion.
-- El flujo requiere descargar 33 GB de materiales docentes, ademas del `pig_clip-f16.gguf` que debe aportar el usuario, y de los 2,4 GB del codificador de vision si se usa.
-- La reanudacion depende de que se conserve la carpeta del proyecto: `project.json` (configuracion) y `state.json` (progreso), junto con checkpoints y shards.
-- La carga del backbone MoE usa `trust_remote_code` desde el snapshot, lo que implica ejecutar codigo remoto; conviene revisar el origen de los ficheros.
-- El reparto balanceado de accelerate reduce el throughput aproximadamente a la mitad durante el precalculo.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion con atribucion y sin garantia. Conviene verificar las licencias de los materiales docentes descargados por separado, ya que no dependen de la licencia de esta herramienta.
-- Riesgo de alucinacion: no aplica al artefacto (no genera texto). La calidad del adaptador depende de la fidelidad con la que reproduzca el comportamiento del docente y del corpus utilizado.
-- La informacion sobre idiomas soportados no esta disponible; el tokenizador del estudiante es Qwen BPE sin tokens especiales y el corpus de prompts sugerido esta mayoritariamente en ingles.
-- Los datos de la ficha de Hugging Face indican 0 descargas y 1 like, con fecha de creacion y actualizacion del 10 de septiembre de 2026, lo que sugiere un proyecto muy reciente y con poca validacion externa.
+- No es un modelo de lenguaje: es una herramienta de entrenamiento y un conjunto de adaptadores; no debe evaluarse con benchmarks de texto (MMLU, HumanEval, GSM8K).
+- Los adaptadores son específicos de cada receta y del motor `ggk`; no son intercambiables entre packs sin reentrenar.
+- Los adaptadores de LLaDA son solo de texto y deben emparejarse con el codificador visual SigVQ sin modificar para edición de imagen.
+- El adaptador de Ming-Image incluye el tokenizador Ling dentro del GGUF; su sustitución requiere respetar el banco de queries y el sembrado PCA documentado.
+- Dependencia de materiales externos de gran tamaño (hasta ~33 GB en LLaDA) y de rutas locales; la detección automática de ficheros puede requerir revisar `GGUF_TRAINER_MATERIALS`.
+- Licencia MIT para el repositorio, pero los teachers descargados (LLaDA, Qwen3-VL, T5-XXL, Ling) tienen sus propias licencias que deben verificarse antes de uso comercial.
+- No se documentan idiomas soportados ni sesgos; la calidad del adaptador depende de la composición del corpus (prompts públicos y captions), con riesgo de heredar sesgos de esas fuentes.
+- Riesgo de sobreajuste a los datasets de prompts empleados; la evaluación se limita al `eval.json` del proyecto y a la evaluación del GGUF exportado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/gguf-org/trainer
-- Stack docente referenciado en la model card: https://huggingface.co/inclusionAI/LLaDA-Image-Turbo
-- Tokenizador y config del estudiante referenciados en la model card: https://huggingface.co/callgg/pig-clip-tokenizer
-- Paquete Python: `pip install gguf-trainer` (indice de PyPI, no se proporciona URL directa)
-- Interfaz grafica local: http://127.0.0.1:8655/
-- No se han encontrado enlaces relevantes (papers, blogs, repos o demos) en los resultados de la busqueda web proporcionada; los resultados recibidos no guardan relacion con el modelo.
+- Repositorio en Hugging Face: https://huggingface.co/gguf-org/trainer
+- Estudiante `pig_clip-f16.gguf`: https://huggingface.co/gguf-org/trainer/blob/main/pig_clip-f16.gguf
+- Tokenizador del estudiante: https://huggingface.co/callgg/pig-clip-tokenizer
+- Teacher LLaDA-Image-Turbo: https://huggingface.co/inclusionAI/LLaDA-Image-Turbo
+- Teacher MageFlow: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
+- Repositorio del motor `ggk`: https://github.com/gguf-org/ggk
+- Captura de la GUI (Setup): https://raw.githubusercontent.com/gguf-org/ggk/master/media/trainer1.png
+- Captura de la GUI (Train): https://raw.githubusercontent.com/gguf-org/ggk/master/media/trainer2.png

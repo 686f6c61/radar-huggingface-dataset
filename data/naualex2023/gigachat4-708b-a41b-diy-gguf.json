@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "naualex2023/GigaChat4-708B-A41B-DIY-GGUF",
+  "slug": "naualex2023-gigachat4-708b-a41b-diy-gguf",
+  "author": "naualex2023",
+  "url": "https://huggingface.co/naualex2023/GigaChat4-708B-A41B-DIY-GGUF",
+  "created_at": "2026-12-05T09:51:30.000Z",
+  "updated_at": "2026-12-05T09:51:36.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "ru",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "moe",
+    "quantized",
+    "diy-quant",
+    "importance-matrix",
+    "text-generation",
+    "ru",
+    "en",
+    "base_model:ai-sage/GigaChat4-708B-A41B",
+    "base_model:quantized:ai-sage/GigaChat4-708B-A41B",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 262456756,
+  "parameters_human": "262.5M",
+  "storage_bytes": 1050178368,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": "ai-sage/GigaChat4-708B-A41B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

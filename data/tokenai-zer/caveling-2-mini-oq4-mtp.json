@@ -5,7 +5,7 @@
   "author": "TokenAI-zer",
   "url": "https://huggingface.co/TokenAI-zer/caveling-2-mini-oQ4-mtp",
   "created_at": "2026-12-02T20:52:13.000Z",
-  "updated_at": "2026-12-02T20:52:56.000Z",
+  "updated_at": "2026-12-04T15:33:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -40,7 +40,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 34,
+  "downloads_30d": 142,
   "trending_score": 0,
   "parameters": 26388646400,
   "parameters_human": "26.39B",

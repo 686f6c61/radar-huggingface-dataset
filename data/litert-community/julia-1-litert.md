@@ -2,115 +2,115 @@
 
 ## Resumen
 
-Julia-1-LiteRT es la conversion a LiteRT del modelo de decision SupersonicLabs/Julia-1, publicada por la organizacion litert-community. Se trata de un modelo compacto de clasificacion de texto y enrutamiento (routing) que, dado un estado (texto o JSON), una pregunta tipada y entre 2 y 20 opciones, devuelve una probabilidad por opcion en una sola pasada hacia delante. No es un modelo generativo: responde a preguntas de tipo `choice` (elige la opcion ganadora), `score` (indice esperado en una rubrica ordenada) y `noul` (probabilidad de verdadero para preguntas de si/no). Esta pensado explicitamente para ejecutarse en el dispositivo, con aceleracion por GPU en Android mediante LiteRT (el sucesor de TensorFlow Lite).
+Julia-1-LiteRT es la conversión a LiteRT (el runtime de Google AI Edge para despliegue en dispositivos) del modelo de decisión Julia-1, desarrollado originalmente por SupersonicLabs. No es un modelo generativo: es un clasificador de texto que recibe un estado (texto libre o JSON), una pregunta tipada y entre 2 y 20 opciones, y devuelve una distribución de probabilidad sobre esas opciones en un único forward pass. Está pensado para tareas de enrutamiento y decisión estructurada en el borde, como clasificar tickets de soporte por equipo, urgencia o intención de reembolso.
 
-La arquitectura subyacente es el encoder mmBERT-small de ModernBERT, sobre el que se anaden un embedding de tipo de pregunta, dos capas de cabeza y un scorer de opciones que emite un logit por posicion. El repositorio distribuye dos grafos TFLite con los pesos en FP32: uno para ventanas de 512 tokens y otro para 1.024 tokens, ademas de una tabla de tokens en FP16 y el tokenizer original. El conjunto de ficheros para la variante S512 ocupa unos 416 MB en total (grafo + tabla de tokens + tokenizer).
+La arquitectura subyacente es mmBERT-small, un encoder compacto multilingüe, al que SupersonicLabs añade un embedding de tipo de pregunta, dos capas de cabeza y un scorer de opciones que emite un logit por posición marcada con el token `<mask>`. Esta conversión conserva los pesos en float32 del checkpoint y externaliza la tabla de embeddings de tokens (256.000 filas × 384 dimensiones) a un fichero aparte en float16, lo que permite ejecutar el grafo en la GPU de un móvil Android con cómputo FP32 explícito.
 
-Su relevancia actual radica en que demuestra un flujo de trabajo de decision en el borde (edge) con latencias de decenas de milisegundos y fidelidad casi exacta respecto al runtime de referencia del autor, sin necesidad de Torch, transformers ni del paquete `julia` en el host. El modelo solo soporta ingles y se distribuye bajo licencia Apache 2.0.
+Su relevancia actual es práctica: demuestra que un modelo de decisión de ~185 MB de grafo puede responder en 80-112 ms de tiempo de grafo en la GPU de un Samsung Galaxy S26, con una ventana de 512 tokens, y con paridad de respuestas verificada frente al runtime original del autor sobre 706 filas de validación en el dispositivo y 2.065 filas en CPU de escritorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer ModernBERT (mmBERT-small) con embedding de tipo de pregunta, dos capas de cabeza y scorer de opciones |
-| Parametros totales | no disponible |
+| Arquitectura | Encoder transformer tipo mmBERT-small con embedding de tipo de pregunta, dos capas de cabeza y scorer de opciones (un logit por posición `<mask>`) |
+| Parametros totales | no disponible (el grafo S512 ocupa 185.095.348 bytes en float32) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 512 tokens (grafo S512) y 1.024 tokens (grafo S1024) |
-| Tipos de cuantizacion | Pesos del grafo en FP32; tabla de tokens en FP16 (y alternativa FP32 en el checkpoint original) |
-| Idiomas soportados | en (solo ingles) |
+| Tipos de cuantizacion | Pesos del grafo en float32; tabla de embeddings de tokens en float16 (196.608.000 bytes) o float32 (393.216.000 bytes) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | TFLite (`.tflite`), tabla de tokens binaria (`.bin`), tokenizer JSON |
-| Tamano del repositorio | 0,6 GB |
-| Tamano de ficheros (S512) | grafo 185.095.348 B + tabla de tokens 196.608.000 B + tokenizer 34.363.188 B = 416.066.536 B |
-| Tamano del grafo S1024 | 188.503.220 B |
-| Dimension de embedding / vocabulario | hidden dim 384; tabla de tokens de forma [256000, 384] |
-| Pipeline | text-classification, zero-shot-classification, routing |
-| Framework | LiteRT (via litert-torch) |
+| Formato de pesos | LiteRT / TFLite (`.tflite`), más tabla de tokens binaria little-endian (`.bin`) y `tokenizer.json` |
+| Tamano del repo | 0,6 GB |
+| Pipeline | text-classification (también zero-shot-classification y routing) |
+| Modelo base | SupersonicLabs/Julia-1 (relación: quantized) |
+| Descargas / likes | 141 / 1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de tipo ModernBERT (variante mmBERT-small) que procesa la secuencia de entrada completa y produce una representacion contextual. Sobre el encoder se anaden tres componentes: un embedding que codifica el tipo de pregunta (`choice`, `score`, `noul`), dos capas de cabeza y un scorer de opciones que genera un logit por cada posicion candidata. El host construye la secuencia insertando un marcador `<mask>` por cada opcion, lee los logits en esas posiciones y aplica softmax para obtener una probabilidad por opcion. Los grafos TFLite conservan los pesos en float32 del checkpoint original, mientras que el host realiza la tokenizacion, la busqueda de filas en la tabla de tokens y la decodificacion de las respuestas.
+El grafo LiteRT empaqueta el encoder mmBERT-small junto con el embedding de tipo de pregunta, las dos capas de cabeza y el scorer de opciones, manteniendo los pesos float32 del checkpoint original. El host asume el resto del trabajo: tokeniza la entrada, construye la secuencia insertando un marcador `<mask>` por cada opción, busca la fila correspondiente de cada token en la tabla de embeddings, ejecuta el grafo, lee los logits en las posiciones de los marcadores y aplica softmax para obtener las probabilidades. Esta separación entre grafo y tabla de tokens es lo que permite reducir el tamaño del modelo desplegado a costa de una indirección de memoria en el host.
 
-No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF, DPO u otro ajuste por preferencias. La innovacion tecnica destacable de esta publicacion es la conversion a LiteRT con litert-torch y la separacion del calculo entre el grafo en el dispositivo y el host: la tabla de tokens se almacena en FP16 para reducir tamano (196.608.000 B frente a los 393.216.000 B de la tabla FP32) sin alterar ninguna respuesta y con una desviacion maxima de probabilidad de 0,0077 en las comprobaciones realizadas. En todas las validaciones, las 706 filas del conjunto de validacion en el telefono y las 2.000 preguntas de typed-decisions en CPU de escritorio (mas 2.065 filas que caben en 512 tokens) devolvieron la misma respuesta que el runtime del autor.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La conversión en sí no reentrena: es una exportación mediante litert-torch documentada en `REPRODUCE.md`, con scripts de conversión y verificación incluidos en el repositorio. La innovación técnica destacable es el esquema de decisión tipada (preguntas `choice`, `score` y `noul`) resuelto en un solo forward pass, junto con la verificación de equivalencia numérica frente al runtime del autor: desviación máxima de 0,0077 en probabilidades con tabla float16 y de 0,00005 con tabla float32.
 
 ## Capacidades
 
-- Clasificacion y enrutamiento de decisiones: dado un estado en texto o JSON, una pregunta tipada y entre 2 y 20 opciones, devuelve una probabilidad por opcion en una sola pasada.
-- Preguntas de tipo `choice`: selecciona la opcion ganadora (por ejemplo, asignar un ticket a un equipo concreto).
-- Preguntas de tipo `score`: devuelve el indice esperado sobre una rubrica ordenada (por ejemplo, nivel de urgencia).
-- Preguntas de tipo `noul` (si/no): devuelve la probabilidad de verdadero para afirmaciones booleanas.
-- Clasificacion zero-shot: las opciones y criterios se definen en tiempo de inferencia, sin reentrenamiento.
-- Procesamiento de entradas estructuradas: acepta el estado como texto libre o como JSON.
-- Ejecucion en el dispositivo sin dependencias de Torch, transformers ni del paquete `julia` en el host (solo numpy, tokenizers y ai-edge-litert en Python).
-- No dispone de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales (vision o audio); es un modelo discriminativo, no generativo.
+- Clasificación de texto con opciones definidas en tiempo de inferencia: entre 2 y 20 opciones por pregunta.
+- Preguntas de tipo `choice`: devuelve la opción ganadora y la distribución completa de probabilidades.
+- Preguntas de tipo `score`: devuelve el índice esperado sobre una rúbrica ordenada.
+- Preguntas de tipo `noul` (sí/no): devuelve la probabilidad de verdadero.
+- Clasificación zero-shot: las opciones y sus descripciones se proporcionan en la propia consulta, sin reentrenamiento.
+- Enrutamiento y decisión estructurada: varias preguntas sobre el mismo estado en una sola llamada.
+- Entrada en texto libre o JSON como estado de partida.
+- Ejecución en GPU Android con FP32 explícito y en CPU de escritorio.
+- No soporta generación de texto libre, tool calling, razonamiento multi-paso ni agentes.
+- No dispone de modo thinking, visión ni audio.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: dado el texto de una incidencia, el modelo asigna el equipo responsable (facturacion, envios, acceso, etc.) devolviendo una probabilidad por equipo. El ejemplo de la model card resuelve un caso de doble cargo a facturacion con probabilidad 0,7925.
-- Priorizacion y triaje: mediante preguntas `score` sobre una rubrica de urgencia, se obtiene el indice esperado para ordenar una cola de trabajo sin reglas manuales.
-- Extraccion de intenciones binarias: con preguntas `noul`, se detecta si una peticion implica reembolso, cancelacion u otra accion booleana a partir del estado.
-- Clasificacion zero-shot en produccion: al definir opciones y criterios en la propia peticion, se pueden anadir nuevas categorias sin reentrenar el modelo, util para taxonomias cambiantes.
-- Procesamiento en el dispositivo en Android: el grafo S512 corre en la GPU de un Samsung Galaxy S26 con una mediana de 80,7 ms (primera sesion) a 112,1 ms (segunda sesion) de tiempo de grafo en FP32 explicito, lo que permite clasificar localmente sin enviar datos a un servidor.
-- Clasificacion de documentos de hasta 1.024 tokens: el grafo S1024 gestiona peticiones mas largas que no caben en la ventana de 512 tokens, manteniendo la fidelidad de respuesta.
-- Preprocesado de pipelines RAG o agentes: usar el modelo como primer filtro para decidir si una consulta va a un flujo, a otro o requiere escalado humano.
-- Moderacion o etiquetado por criterios: definir criterios como opciones y usar la pregunta `choice` para asignar etiquetas a contenido de forma determinista.
+- Triaje de tickets de soporte: el modelo recibe el texto del ticket como estado y un conjunto de preguntas tipadas (equipo responsable, urgencia en rúbrica de cuatro niveles, si se solicita reembolso) y devuelve las tres respuestas en una sola pasada. El ejemplo de la model card resuelve un ticket de facturación con 151 tokens de prompt en 229,7 ms de extremo a extremo en la GPU de un Galaxy S26.
+- Enrutamiento en aplicaciones móviles sin conexión: al ejecutarse como grafo LiteRT en la GPU del dispositivo, permite clasificar consultas del usuario localmente, sin enviar texto a un servidor, lo que reduce latencia y exposición de datos personales.
+- Moderación y etiquetado ligero en el borde: clasificación de mensajes en categorías predefinidas con probabilidades calibradas, útil cuando se necesita una decisión rápida y explicable en forma de distribución sobre opciones.
+- Extracción de intención en asistentes de voz o chatbots embebidos: dado un turno de usuario, decidir entre un conjunto acotado de intenciones antes de invocar lógica de negocio local.
+- Priorización de colas de trabajo: uso de preguntas `score` sobre una rúbrica ordenada para asignar un nivel de severidad numérico (índice esperado) a incidencias, con la distribución completa disponible para umbrales ajustables.
+- Filtrado previo en pipelines de datos: clasificación zero-shot de documentos o registros JSON por categorías definidas en la consulta, como paso barato antes de un modelo mayor o de una revisión humana.
+- Decisión binaria con umbral configurable: preguntas `noul` para comprobaciones del tipo "¿el cliente pide dinero?", con la probabilidad de verdadero disponible para fijar el punto de corte según el coste de falsos positivos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los datos de validacion aportados por el autor son de fidelidad y latencia, no de exactitud frente a tareas estandar:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí reporta mediciones de latencia y equivalencia numérica:
 
-| Metrica | Valor |
-|---|---|
-| Latencia de grafo en Samsung Galaxy S26 GPU (S512, FP32 explicito, mediana) | 80,7 ms (primera sesion) a 112,1 ms (segunda sesion); tres ejecuciones el 2026-09-30 |
-| Fidelidad en telefono (706 filas de validacion, S512) | Misma respuesta que el runtime del autor; desviacion de probabilidad <= 0,0077 (tabla FP16) y <= 0,00005 (tabla FP32) |
-| Fidelidad en telefono (S1024) | 100 filas, misma respuesta con FP32 explicito |
-| Fidelidad en CPU de escritorio (S512) | 2.065 filas que caben en 512 tokens, misma respuesta |
-| Fidelidad en CPU de escritorio (S1024) | 2.000 preguntas de typed-decisions, misma respuesta |
-| Ejemplo de salida (Mac CPU, caso de reembolso) | billing 0,7925 / shipping 0,2073 / access 0,0002; urgencia 0,8169; reembolso 0,6915 |
+| Medición | Entorno | Resultado |
+|---|---|---|
+| Tiempo de grafo, ventana 512, primera sesión | GPU Samsung Galaxy S26, FP32 explícito | 80,7 ms (mediana) |
+| Tiempo de grafo, ventana 512, segunda sesión | GPU Samsung Galaxy S26, FP32 explícito | 112,1 ms (mediana) |
+| Tres preguntas de ticket de soporte, extremo a extremo | GPU Galaxy S26, 151 tokens de prompt | 229,7 ms |
+| Equivalencia de respuestas, 706 filas de validación | GPU Galaxy S26, tabla float16 | Mismas respuestas; probabilidades dentro de 0,0077 |
+| Equivalencia de respuestas, 706 filas de validación | GPU Galaxy S26, tabla float32 | Mismas respuestas; probabilidades dentro de 0,00005 |
+| Equivalencia de respuestas, 2.000 preguntas | CPU de escritorio, grafo S1024 | Mismas respuestas que el runtime del autor |
+| Equivalencia de respuestas, 2.065 filas de hasta 512 tokens | CPU de escritorio, grafo S512 | Mismas respuestas que el runtime del autor |
 
 ## Requisitos de hardware
 
-- VRAM / memoria estimada: el grafo S512 ocupa 185 MB y el S1024 188 MB; sumando la tabla de tokens FP16 (196 MB) y el tokenizer (34 MB) el conjunto S512 ronda los 416 MB. Al conservarse los pesos en FP32, la huella en memoria es mayor que la de una cuantizacion de 8 o 4 bits.
-- GPU compatibles: GPU de Android via LiteRT (validado en Samsung Galaxy S26 con FP32 explicito). En escritorio se ha probado en CPU (Mac). No se enumeran GPU de escritorio concretas en la informacion disponible.
-- Consumer GPU: el tamano (menos de 0,5 GB de ficheros) hace viable su ejecucion en GPU de consumo y en telefonos, aunque no se aportan pruebas de rendimiento en GPU de escritorio (por ejemplo RTX 4090) ni en A100/H100.
-- Opciones de despliegue: LiteRT (`ai-edge-litert` 2.1.6 probado, con `numpy` y `tokenizers`) para escritorio y `com.google.ai.edge.litert` (`CompiledModel`, `Accelerator`) para Android. Existen otras exportaciones del modelo base en ONNX/WebGPU, MLX y GGUF para otros runtimes.
-- Latencia y throughput: mediana de 80,7 a 112,1 ms de tiempo de grafo en la GPU del Galaxy S26 con el grafo S512 en FP32 explicito. No se aportan datos de throughput (peticiones por segundo) ni de latencia en escritorio.
+- Tamaño del grafo: 185.095.348 bytes (S512) y 188.503.220 bytes (S1024), con pesos float32.
+- Tabla de tokens: 196.608.000 bytes en float16 o 393.216.000 bytes en float32; el conjunto S512 más tabla float16 y tokenizer suma 416.066.536 bytes.
+- VRAM/RAM estimada para inferencia: en torno a 0,4-0,6 GB considerando grafo, tabla y tokenizer, más el overhead del runtime.
+- GPU verificadas: GPU de Samsung Galaxy S26 con FP32 explícito (Android). CPU de escritorio verificada en macOS y en el ejemplo de Python.
+- Cabe en hardware de gama alta móvil; no se han publicado pruebas en GPU de consumo de escritorio (RTX 4090, etc.).
+- Opciones de despliegue: LiteRT con `ai-edge-litert` (probado con 2.1.6) en Python, y LiteRT en Android con host Kotlin y UI Jetpack Compose. Requiere `numpy` y `tokenizers` en el host Python; no necesita Torch ni transformers.
+- Otras distribuciones del mismo modelo base: ONNX con adaptador WebGPU, MLX y GGUF, publicadas por otros autores.
+- Latencia: 80,7-112,1 ms de tiempo de grafo en la GPU del S26 a 512 tokens; no se han publicado cifras de throughput.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks que permitan comparar Julia-1 con otros modelos de decision de la misma categoria. La comparacion disponible se limita a las distintas exportaciones del mismo modelo base, utiles para elegir formato de despliegue:
-
-| Modelo | Formato / runtime | Tamano | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto | Despliegue | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| litert-community/Julia-1-LiteRT (este) | TFLite / LiteRT (Android GPU, CPU escritorio) | ~416 MB (S512, con tabla de tokens) | 512 y 1.024 tokens | Apache 2.0 | Hugging Face, litert-community |
-| SupersonicLabs/Julia-1-ONNX | ONNX / WebGPU | no disponible | no disponible | Apache 2.0 | Hugging Face, autor |
-| zainmerchan/Julia-1-MLX | MLX (Apple Silicon) | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| andrelucas/Julia-1-GGUF | GGUF / llama.cpp | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Julia-1-LiteRT (esta ficha) | Clasificador de decisión tipada, encoder mmBERT-small | 512 / 1.024 tokens | LiteRT en Android GPU y CPU de escritorio | Apache 2.0 | Hugging Face, repo de 0,6 GB |
+| SupersonicLabs/Julia-1 | Modelo de decisión original | no disponible | Runtime propio del autor (CPU FP32) | Apache 2.0 | Hugging Face |
+| SupersonicLabs/Julia-1-ONNX | Exportación ONNX con adaptador WebGPU | no disponible | ONNX / WebGPU | Apache 2.0 | Hugging Face |
+| andrelucas/Julia-1-GGUF | Conversión GGUF del mismo modelo base | no disponible | llama.cpp y derivados | Apache 2.0 | Hugging Face |
 
-Alternativas de terceros de la misma tarea (clasificacion/enrutamiento compacto): no disponible.
+No se dispone de datos de benchmarks que permitan comparar rendimiento cualitativo frente a clasificadores alternativos de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay evidencia de capacidades multilingues.
-- Es un modelo discriminativo, no generativo: no produce texto libre ni mantiene conversaciones multi-turno por si mismo.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de clasificacion incorrecta cuando la pregunta o las opciones estan mal definidas; las probabilidades deben umbralizarse con cautela en produccion.
-- Limitacion de contexto: la ventana maxima documentada es de 1.024 tokens; las peticiones mas largas deben recortarse o dividirse.
-- No se detallan sesgos conocidos ni la composicion del dataset de entrenamiento, por lo que no es posible evaluar sesgos de dominio o demograficos.
-- El modelo base (SupersonicLabs/Julia-1) no dispone de parametros totales ni datos de entrenamiento publicados en la informacion disponible, lo que dificulta auditar su comportamiento.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe conservar el texto de licencia y la atribucion (ficheros LICENSE y NOTICE incluidos en el repo).
-- Caveat de reproduccion: los grafos conservan pesos FP32 y la tabla de tokens por defecto es FP16; cambiar a una tabla FP32 reduce la desviacion, pero duplica el tamano de dicho fichero (393.216.000 B).
-- Las cifras de latencia y fidelidad corresponden a comprobaciones concretas del autor (Galaxy S26, Mac CPU) en una fecha determinada y pueden variar segun el dispositivo y el estado termico.
-- El repositorio registra 0 descargas y 0 "likes" en el momento de la consulta, por lo que aun carece de validacion independiente por parte de la comunidad.
+- Solo inglés: el modelo base declara únicamente el idioma `en`, por lo que el uso en castellano u otros idiomas no está soportado.
+- No es un modelo generativo: no produce texto libre, y forzar ese uso daría resultados sin sentido.
+- Ventana limitada: 512 tokens en el grafo S512 y 1.024 en el S1024; las peticiones más largas requieren el grafo mayor y no se ha verificado más allá de ese límite.
+- Número de opciones acotado: entre 2 y 20 opciones por pregunta según la model card.
+- Riesgo de alucinación estructural: al devolver siempre una distribución sobre las opciones dadas, puede asignar probabilidad alta a una opción incorrecta cuando el estado no encaja en ninguna categoría; conviene calibrar umbrales con datos propios.
+- Sesgos: no se documentan análisis de sesgo en la información disponible; al derivar de un encoder entrenado con datos no especificados, pueden persistir sesgos del corpus original.
+- Dependencia del host: la corrección del resultado depende de que el host replique exactamente el tokenizador, la construcción de la secuencia con marcadores `<mask>` y la lectura de logits; errores en esa capa no los detecta el grafo.
+- Deriva numérica con tabla float16: hasta 0,0077 en probabilidades, suficiente para cambiar una decisión en casos de empate ajustado; usar tabla float32 si se necesita máxima fidelidad.
+- Licencia Apache 2.0: permite uso comercial, pero exige conservar el texto de licencia y el fichero `NOTICE` de atribución.
+- Madurez: 141 descargas y 1 like en el momento de la consulta, con verificación limitada a un modelo de teléfono concreto (Galaxy S26) y a CPU de escritorio; no hay evidencia publicada de despliegue en producción a mayor escala.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/litert-community/Julia-1-LiteRT
 - Modelo base: https://huggingface.co/SupersonicLabs/Julia-1
-- Exportacion ONNX del autor: https://huggingface.co/SupersonicLabs/Julia-1-ONNX
-- Exportacion MLX: https://huggingface.co/zainmerchan/Julia-1-MLX
-- Exportacion GGUF: https://huggingface.co/andrelucas/Julia-1-GGUF
-- Pagina de investigacion de Julia 1 (Supersonic Labs): https://supersoniclabs.ia.br/julia-1/
+- Exportación ONNX del autor: https://huggingface.co/SupersonicLabs/Julia-1-ONNX
+- Conversión MLX: https://huggingface.co/zainmerchan/Julia-1-MLX
+- Conversión GGUF: https://huggingface.co/andrelucas/Julia-1-GGUF
 - Repositorio de LiteRT: https://github.com/google-ai-edge/litert
-- Documentacion de LiteRT (Google): https://developers.google.com/edge/litert
-- Organizacion LiteRT Community en Hugging Face: https://huggingface.co/litert-community
-- Colecciones de LiteRT Community: https://huggingface.co/litert-community/collections
+- Ejemplo Android incluido en el repo: `android/README.md`
+- Instrucciones de reproducción de la conversión: `REPRODUCE.md` en el repositorio del modelo

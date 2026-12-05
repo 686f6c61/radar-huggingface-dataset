@@ -2,128 +2,91 @@
 
 ## Resumen
 
-Ocean-1-4B-DSpark es un modelo de lenguaje de aproximadamente 3.920 millones de parámetros publicado por OceanLabs en Hugging Face, derivado del modelo base D-Spark-4B (D-Spark Team) y distribuido bajo licencia Apache 2.0. Se trata de un transformer denso de 36 capas con atención híbrida: la mayoría de capas emplean ventana deslizante de 512 tokens y una de cada cinco mantiene atención completa, un patrón que reduce el coste de la caché KV en hardware limitado sin renunciar al contexto largo.
+Ocean-1-4B-DSpark es un modelo de lenguaje de tipo decoder-only publicado por OceanLabs bajo el identificador `OceanLabs/Ocean-1-4B-DSpark`, aunque su propia model card lo denomina D-Spark-4B. Se presenta como un modelo compacto de proposito general optimizado para inferencia eficiente en dispositivos pequenos, con soporte declarado de hasta 1.048.576 tokens de contexto y mas de 200 idiomas. Su interes tecnico principal reside en la arquitectura hibrida de atencion: la mayoria de capas usan sliding-window attention de 512 tokens y solo una de cada cinco es de atencion completa, lo que reduce el coste del KV-cache.
 
-El modelo declara una ventana de contexto de 1.048.576 tokens (1M) y soporte de más de 200 idiomas, con modo de razonamiento (thinking) activado por defecto en la plantilla de chat. Su vocabulario es de 131.072 tokens, el tamaño oculto de 2560 y el tamaño intermedio de 9216, deliberadamente reducido respecto a otros modelos de la misma clase (aproximadamente 3,6 veces el tamaño oculto) para mejorar el TTFT y el consumo de memoria en dispositivos de borde.
+Es fundamental senalar una advertencia publicada por el propio autor el 23 de noviembre de 2026: los pesos de este repositorio son byte a byte identicos a los de `XHToken/Spark-X2.5-4B` (verificado por SHA-256 de los ficheros safetensors). Solo se han modificado la configuracion, el chat template y la documentacion, ademas del patron de capas sliding/full (4:1 en lugar de 3:1) y el valor de intermediate size (10240 en lugar de 9216). Por tanto, no existe entrenamiento adicional ni mejora de benchmarks atribuible a este repositorio.
 
-Es relevante porque combina una ventana de contexto poco habitual en la categoría de 4B con un diseño orientado a inferencia local en NVIDIA, Apple Silicon (MLX) y CPU. Como contrapartida, el repositorio no publica resultados de benchmarks, no incluye pesos cuantizados y su model card es idéntica a la del modelo base, sin detallar qué aporta este checkpoint concreto.
+El modelo tiene 3.920.000.000 parametros segun los safetensors, hidden size de 2560, 36 capas, 16 cabezas de atencion (4 de KV), dimension de cabeza 256 y vocabulario de 131.072 tokens, en precision bfloat16. Se distribuye con licencia Apache 2.0, lo que permite uso comercial, pero requiere `trust_remote_code=True` y la revision previa de los ficheros Python incluidos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con atención híbrida (sliding-window attention mayoritaria + capas dispersas de atención completa) |
-| Parámetros totales | 3.920.000.000 (~3,9 B) |
-| Parámetros activos | No aplica: modelo denso, no es MoE |
-| Longitud de contexto | 1.048.576 tokens (1M) |
-| Tipos de cuantización | bfloat16 en los pesos publicados; no se publican cuantizaciones GGUF, AWQ, GPTQ ni MLX en el repositorio (no disponible) |
-| Idiomas soportados | La model card declara más de 200 idiomas; los metadatos de Hugging Face no especifican lista de idiomas (no disponible) |
+| Arquitectura | Transformer decoder-only hibrido con sliding-window attention (512) y capas de atencion completa dispersas; patron 4 sliding : 1 full |
+| Parametros totales | 3.920.000.000 (aprox. 4,1 B segun model card) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1.048.576 tokens (maximo declarado) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos publicados en bfloat16) |
+| Idiomas soportados | Ingles declarado en metadatos; la model card afirma mas de 200 idiomas, sin listado |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bfloat16); requiere `trust_remote_code=True` (tag `custom_code`) |
-| Tamaño oculto (hidden size) | 2560 |
-| Tamaño intermedio | 9216 |
-| Capas | 36 |
-| Cabezas de atención | 16 cabezas de consulta, 4 cabezas KV (GQA) |
-| Dimensión de cabeza | 256 |
-| Ventana deslizante | 512 tokens |
-| Patrón de capas | 4 × sliding → 1 × full (repetido), terminando en sliding |
-| Tamaño de vocabulario | 131.072 |
-| Precisión | bfloat16 |
-| Modelo base | D-Spark-4B |
-| Tamaño del repositorio | 8,2 GB |
-| Descargas / likes | 0 descargas, 1 like |
-| Fecha de creación | 26 de septiembre de 2026 |
-| Fecha de actualización | 26 de septiembre de 2026 |
+| Formato de pesos | safetensors (tamano del repo: 8,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de 36 capas con atención híbrida. El patrón publicado es de cuatro capas con ventana deslizante de 512 tokens seguidas de una capa con atención completa, repetido a lo largo del modelo y cerrando con una capa deslizante. Aplicando ese patrón a 36 capas, se obtienen 7 capas de atención completa y 29 de ventana deslizante (cálculo derivado de la configuración publicada, no confirmado explícitamente por el autor). El resultado es una caché KV con dos regímenes: las capas deslizantes quedan acotadas a 512 tokens por cabeza, mientras que las capas completas crecen linealmente con el contexto. La atención usa GQA con 16 cabezas de consulta y 4 cabezas KV de dimensión 256, lo que reduce el tamaño de la caché frente a atención multi-cabeza convencional.
+La arquitectura es un transformer decoder-only con 36 capas, hidden size 2560, intermediate size 10240, 16 cabezas de atencion y 4 cabezas KV, con dimension de cabeza 256. La innovacion declarada es el patron hibrido de atencion: cuatro capas consecutivas con sliding-window attention de 512 tokens seguidas de una capa de atencion completa, repetido a lo largo de la red y terminando en sliding. Este diseno reduce el KV-cache y el coste computacional en contextos largos, a costa de que la mayoria de capas solo vean una ventana local de 512 tokens.
 
-El bloque de alimentación hacia delante emplea un tamaño intermedio de 9216, inferior al habitual en modelos de este tamaño, decisión que la model card justifica por eficiencia en memoria y latencia. No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF, DPO u otras técnicas de alineamiento, ni sobre la existencia de decodificación especulativa o variantes de atención lineal. Tampoco se detalla qué proceso de ajuste produce este checkpoint respecto al modelo base D-Spark-4B. El modo de razonamiento (thinking) viene activado por defecto a través de la plantilla de chat y puede desactivarse con `"chat_template_kwargs": {"enable_thinking": false}`. Los parámetros de muestreo recomendados son temperature 1.0, top_p 0.95, top_k -1 y repetition_penalty 1.0.
+No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF, DPO o similar. La model card menciona un modo de razonamiento (thinking) activado por defecto mediante el chat template, desactivable con `chat_template_kwargs: {"enable_thinking": false}`, pero no detalla el proceso de entrenamiento que lo produce. Dado el aviso de correccion, debe asumirse que las capacidades reales son las del modelo base `XHToken/Spark-X2.5-4B`, y que cualquier afirmacion sobre entrenamiento adicional en este repositorio no esta respaldada por los pesos.
 
 ## Capacidades
 
-- Generación de texto conversacional en modo multi-turno, con plantilla de chat propia.
-- Razonamiento explícito mediante modo thinking activado por defecto (desactivable por configuración).
-- Escritura y redacción de contenido general.
-- Traducción y uso multilingüe: la model card declara soporte de más de 200 idiomas, aunque no se publica la lista ni evaluaciones por idioma.
-- Programación: la model card declara resultados competitivos en tareas de código cotidianas, sin cifras de benchmarks disponibles.
-- Uso de herramientas (tool use) y flujos agénticos: se declara compatibilidad con frameworks de agentes populares, aunque no se especifica el formato exacto de function calling ni el esquema del tokenizer para herramientas.
-- Razonamiento multi-paso y flujos de agente, orientados a ejecución en dispositivo.
-- Contexto largo: ventana declarada de hasta 1.048.576 tokens.
-- Despliegue multiplataforma: NVIDIA, Apple Silicon vía MLX, CPU y otros, con compatibilidad declarada con vLLM, SGLang, llama.cpp, Ollama, LM Studio y ajuste fino con Llama-Factory.
-- No se declaran capacidades de visión, audio ni multimodalidad: es un modelo de generación de texto.
+- Generacion de texto conversacional y de proposito general: asistencia, redaccion y traduccion.
+- Razonamiento y matematicas a nivel de modelo de 4B, sin datos de benchmark propios publicados.
+- Generacion de codigo y tareas de programacion cotidiana.
+- Soporte declarado de tool calling y function calling, orientado a flujos de agentes.
+- Flujos agenticos multi-paso y compatibilidad con frameworks de agentes populares.
+- Capacidades multilingues: la model card afirma mas de 200 idiomas, aunque los metadatos solo declaran ingles.
+- Modo de razonamiento (thinking) activado por defecto via chat template, desactivable por parametro.
+- Contexto largo declarado de hasta 1.048.576 tokens, con la salvedad del patron de atencion mayoritariamente local.
+- Compatibilidad de despliegue con vLLM, SGLang, llama.cpp, Ollama, LM Studio y MLX en Apple Silicon; fine-tuning con Llama-Factory.
 
 ## Casos de uso
 
-- Asistente de documentos en local: con una ventana declarada de 1M tokens, el modelo puede ingerir manuales técnicos, contratos o expedientes completos sin fragmentación ni recuperación externa, ejecutándose en un portátil con GPU de consumo si se cuantiza.
-- Agentes de escritorio y automatización de tareas: su tamaño de ~3,9 B y la orientación a inferencia en borde permiten integrarlo en aplicaciones de escritorio que necesitan llamadas a herramientas en varios pasos sin depender de la nube.
-- Autocompletado y asistencia de código en IDE: el modelo cabe en memoria de GPUs de gama media y declara capacidades de código; puede servir como motor local de sugerencias en entornos con requisitos de privacidad.
-- Traducción y localización de contenidos: con soporte declarado de más de 200 idiomas, es utilizable para traducción de documentación y atención multilingüe, siempre que se validen los pares de idiomas concretos por falta de evaluaciones publicadas.
-- Procesamiento de registros y análisis de incidencias: el contexto largo permite cargar ficheros de log extensos o trazas completas y pedir resúmenes, correlaciones y causas raíz en una sola pasada.
-- Atención al cliente automatizada con contexto largo: puede mantener conversaciones multi-turno con historial extenso y documentación de producto inyectada en el prompt, con la ventaja del coste reducido de la caché KV por el diseño de ventana deslizante.
-- Generación aumentada por recuperación (RAG) en infraestructura propia: al soportar vLLM, SGLang y llama.cpp, puede desplegarse como servicio interno con licencia Apache 2.0 sin restricciones de uso comercial.
-- Filtrado y clasificación de grandes volúmenes de texto: tareas de etiquetado, extracción de entidades o moderación por lotes donde el coste por token y la huella de memoria son determinantes.
+- Asistente conversacional en dispositivo: el modelo cabe en GPUs de consumo y en Apple Silicon via MLX, por lo que puede ejecutarse localmente para un asistente personal sin enviar datos a la nube; el sliding-window de 512 tokens mantiene bajo el consumo de KV-cache en conversaciones largas.
+- Generacion de codigo en pipelines de desarrollo: con soporte de tool calling puede integrarse en flujos de CI/CD o en editores para autocompletado y generacion de tests, verificando siempre la salida por el riesgo de codigo incorrecto.
+- Agentes automatizados de tareas: su compatibilidad con frameworks de agentes y el modo thinking permiten construir agentes multi-paso para consultas a APIs, extraccion de datos o automatizacion de tramites internos, con contexto suficiente para mantener el historial de herramientas.
+- Traduccion y redaccion multilingue: la afirmacion de mas de 200 idiomas lo hace apto para borradores de traduccion y redaccion en entornos con recursos limitados, aunque conviene validar la calidad en los idiomas de interes dado que solo el ingles esta declarado en metadatos.
+- Procesamiento de documentos largos en local: con 1M de tokens declarados puede indexar o resumir contratos, manuales o expedientes extensos en hardware modesto, si bien la atencion mayoritariamente local limita la recuperacion de informacion muy distante; es recomendable combinar con RAG.
+- Prototipado e investigacion: al ser Apache 2.0 y de tamano reducido, sirve para experimentar con fine-tuning (Llama-Factory), evaluar estrategias de atencion hibrida o comparar tecnicas de decodificacion sin coste de infraestructura elevado.
+- Atencion al cliente automatizada de bajo coste: conversaciones multi-turno con contexto largo y tool calling para consultar estado de pedidos o bases de conocimiento, desplegable en vLLM o SGLang sobre una sola GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona de forma cualitativa resultados "competitivos" en código cotidiano, flujos agénticos, razonamiento y seguimiento de instrucciones, pero no incluye cifras de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluación, ni comparaciones numéricas con modelos de la misma clase.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se han ejecutado benchmarks propios para este repositorio y remite a la tarjeta del modelo base `XHToken/Spark-X2.5-4B` para las puntuaciones medidas. Dado que los pesos son identicos al original, cualquier cifra del modelo base seria aplicable en teoria, pero no se dispone de esos numeros en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-Las cifras de VRAM son estimaciones calculadas a partir de la configuración publicada (3,92 B de parámetros, 36 capas, 4 cabezas KV de dimensión 256, ventana deslizante de 512 y 7 capas de atención completa derivadas del patrón), no datos oficiales del autor.
-
-- Pesos en bfloat16: ~7,8 GB solo para parámetros, más activaciones y overhead del runtime. En la práctica, unos 8,5-10 GB de VRAM.
-- Caché KV estimada: ~28 KB por token para las capas de atención completa (~4 KB por capa y token en bf16). A 8K de contexto, ~230 MB; a 32K, ~0,9 GB; a 128K, ~3,7 GB; a 1M, ~29 GB. Las capas deslizantes añaden un coste prácticamente constante de ~60 MB.
-- Presupuesto total estimado en bf16: ~8,3 GB a 8K de contexto, ~9 GB a 32K, ~11,7 GB a 128K y ~37 GB para agotar los 1M tokens declarados.
-- Cuantización estimada: ~4,2 GB en 8 bits y ~2,4 GB en 4 bits para los pesos, más la caché KV correspondiente al contexto usado.
-- GPU recomendadas: H100 o A100 40/80 GB para contexto muy largo (256K-1M) o lotes grandes; A10G, L4, L40S o RTX 4090 para contextos de hasta 32K-128K; RTX 4080/4070 Ti y GPUs de 12-16 GB para contextos moderados en bf16.
-- Cabe en GPU de consumo: sí. Con 12 GB de VRAM es viable en bf16 a contextos bajos y en cuantización de 8 bits a contextos medios; con 8 GB conviene usar cuantización de 4 bits (no publicada en el repositorio, habría que generarla).
-- Opciones de despliegue declaradas: vLLM, SGLang, llama.cpp, Ollama, LM Studio, MLX en Apple Silicon y ejecución en CPU. El ajuste fino se declara compatible con Llama-Factory.
-- Latencia y throughput: no disponibles. La model card afirma mejoras de TTFT y throughput frente a modelos de clase 4B similares, pero no publica mediciones.
+- VRAM estimada en bfloat16: aproximadamente 8 GB solo para pesos (3,92 B parametros x 2 bytes), mas KV-cache y activaciones; en la practica se recomienda 12-16 GB para contexto moderado.
+- Cuantizacion a 8 bits: unos 4 GB de pesos; a 4 bits: unos 2-2,5 GB, lo que permite ejecucion en GPUs de consumo con 6-8 GB de VRAM.
+- GPU recomendadas: RTX 4090, RTX 3090, RTX 4080 para bfloat16 con contexto amplio; A100 o H100 para contexto muy largo o alto throughput; GPUs de 8 GB (RTX 3060 Ti, RTX 4060) viables con cuantizacion.
+- Cabe en GPU de consumo: si, tanto en bfloat16 en tarjetas de 12 GB o mas como cuantizado en tarjetas de 6-8 GB.
+- Apple Silicon: soporte declarado via MLX, adecuado para equipos con memoria unificada de 16 GB o mas.
+- Opciones de despliegue: vLLM, SGLang, llama.cpp, Ollama, LM Studio, Transformers con `trust_remote_code=True`.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La model card afirma mejoras de TTFT y throughput frente a modelos de 4B similares gracias al mayor ratio de capas sliding-window, pero sin cifras.
 
 ## Comparativa con modelos similares
 
-Los datos de los modelos alternativos proceden de su documentación pública habitual y pueden variar según la versión consultada. No se incluye comparación de rendimiento porque Ocean-1-4B-DSpark no publica benchmarks.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Ocean-1-4B-DSpark | 3,92 B | 1.048.576 | Apache 2.0 | Pesos identicos a Spark-X2.5-4B; atencion hibrida 4:1 |
+| XHToken/Spark-X2.5-4B | no disponible | no disponible | no disponible | Modelo base del que proceden los pesos; unica fuente de benchmarks segun el autor |
+| Otros modelos de clase 4B | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
 
-| Modelo | Parámetros | Contexto | Tipo de atención | Licencia | Contexto / notas |
-|---|---|---|---|---|---|
-| Ocean-1-4B-DSpark | ~3,92 B | 1.048.576 tokens | Híbrida: sliding-window 512 + full attention dispersa | Apache 2.0 | Sin benchmarks publicados; pesos solo en bfloat16 |
-| Qwen3-4B | ~4,0 B | 32.768 tokens nativos (ampliable con YaRN) | Densa con GQA | Apache 2.0 | Modo thinking; benchmarks publicados por el autor |
-| Llama-3.2-3B-Instruct | ~3,2 B | 128.000 tokens | Densa con GQA | Llama 3.2 Community License | Licencia con restricciones para despliegues a gran escala |
-| Phi-3.5-mini-instruct | ~3,8 B | 128.000 tokens | Densa | MIT | Orientado a razonamiento; benchmarks publicados |
-| SmolLM3-3B | ~3,1 B | 64.000 tokens | Densa con GQA | Apache 2.0 | Modo thinking y soporte multilingüe declarado |
-
-La ventaja diferencial de Ocean-1-4B-DSpark frente a estas alternativas es la ventana de contexto declarada (1M frente a 32K-128K) junto con un coste de caché KV reducido por el diseño de ventana deslizante. Sus desventajas son la ausencia de benchmarks, la falta de pesos cuantizados publicados y una adopción prácticamente nula (0 descargas), frente a ecosistemas consolidados en los modelos comparados.
+No se dispone de informacion suficiente para comparar con alternativas concretas de la misma categoria (por ejemplo, modelos de 3-4B de otras familias) en parametros, contexto, rendimiento y disponibilidad. La comparacion mas directa y verificable es con el modelo base, del que este repositorio solo difiere en configuracion y chat template.
 
 ## Limitaciones y advertencias
 
-- No se han publicado benchmarks: cualquier afirmación de rendimiento relativa a código, razonamiento o agentes proviene únicamente de la model card y no está verificada con cifras.
-- La model card del repositorio es la del modelo base D-Spark-4B y no describe qué ajuste o modificación introduce este checkpoint, ni su dataset de entrenamiento.
-- No hay información sobre datos de entrenamiento, composición del corpus, filtrado ni procesos de alineamiento (RLHF, DPO), por lo que los sesgos son desconocidos e inevaluables.
-- Riesgo de alucinación: inherente a un modelo de ~4 B sin evaluaciones publicadas de fidelidad factual; el modo thinking activado por defecto puede aumentar la longitud de salida y el consumo de cómputo si no se desactiva.
-- Soporte multilingüe declarado de más de 200 idiomas sin lista ni evaluaciones por idioma: la calidad en lenguas distintas del inglés es una incógnita.
-- El contexto de 1M tokens es una capacidad declarada, no verificada; agotarlo exige un presupuesto de memoria muy superior al del caso típico (estimado en ~37 GB en bf16).
-- Requiere `trust_remote_code=True` (tag `custom_code`): implica ejecutar código del repositorio al cargar el modelo, un riesgo de cadena de suministro que conviene auditar antes de usarlo en producción.
-- Los pesos se distribuyen únicamente en bfloat16 (8,2 GB de repositorio): no hay GGUF ni cuantizaciones listas para usar, aunque la model card declare compatibilidad con llama.cpp y Ollama; habrá que generarlas.
-- Licencia Apache 2.0: permite uso comercial sin restricciones de atribución más allá de las habituales, pero no hay garantías del autor ni soporte declarado.
-- Adopción mínima (0 descargas, 1 like) y fechas de creación y actualización separadas por cuatro minutos: no existe validación por parte de la comunidad ni histórico de mantenimiento.
-- No se dispone de información sobre latencia, throughput ni comportamiento en producción, por lo que se recomienda una evaluación propia antes de desplegarlo en un sistema crítico.
+- Los pesos son byte a byte identicos a `XHToken/Spark-X2.5-4B`; no hay entrenamiento adicional. Cualquier afirmacion de mejora en benchmarks debe tratarse con escepticismo y verificarse contra el modelo base.
+- Riesgo de alucinacion y de generar codigo incorrecto; la propia model card recomienda verificar las salidas.
+- No hay benchmarks propios medidos para este repositorio.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo Python incluido en el repositorio; debe revisarse antes de usarlo en produccion.
+- Los contextos muy largos (hasta 1M tokens declarados) consumen mucha memoria de GPU; ademas, la mayoria de capas solo atienden una ventana de 512 tokens, por lo que la recuperacion de informacion distante puede degradarse.
+- Solo el ingles esta declarado en los metadatos de idioma; la afirmacion de mas de 200 idiomas no esta respaldada por un listado ni por evaluaciones.
+- Hereda los sesgos y limitaciones del modelo base, no documentados en detalle.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar el fichero LICENSE del repositorio y las condiciones del modelo base.
+- El modo thinking activado por defecto puede aumentar la longitud de las respuestas y la latencia; desactivarlo si no se necesita razonamiento explicito.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OceanLabs/Ocean-1-4B-DSpark
-- Modelo base declarado: D-Spark-4B (no se proporciona URL en la información disponible)
-- Paper: no disponible
-- Repositorio de código: no disponible
-- Blog o anuncio: no disponible
-- Demo: no disponible
-- Citación indicada en la model card:
-
-```bibtex
-@misc{dspark,
-    title  = {D-Spark-4B: Efficient On-Device Language Model},
-    author = {D-Spark Team},
-    year   = {2026}
-}
-```
+- Repositorio Hugging Face: https://huggingface.co/OceanLabs/Ocean-1-4B-DSpark
+- Modelo base: https://huggingface.co/XHToken/Spark-X2.5-4B
+- Licencia: https://huggingface.co/OceanLabs/Ocean-1-4B-DSpark/blob/main/LICENSE

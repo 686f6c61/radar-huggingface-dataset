@@ -73,13 +73,13 @@
       "task": "PII detection (10 shared groups",
       "dataset": "nvidia/Nemotron-PII test (1000 documents)",
       "metric": "micro F1",
-      "value": 0.94
+      "value": 0.976
     },
     {
       "task": "PII detection (10 shared groups",
       "dataset": "gretelai/gretel-pii-masking-en-v1 test (1000 documents)",
       "metric": "micro F1",
-      "value": 0.92
+      "value": 0.964
     },
     {
       "task": "PII detection (10 shared groups",

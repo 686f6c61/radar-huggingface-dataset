@@ -2,98 +2,88 @@
 
 ## Resumen
 
-AX-Unlimited-OCR-3B-MoE-MLX-AXQ-MXFP8 es una distribución cuantizada del modelo multimodal `baidu/Unlimited-OCR`, publicada por AutomatosX para su ejecución en Apple Silicon mediante MLX y MLX-VLM. No se trata de un modelo entrenado desde cero, sino de un empaquetado de pesos en formato MLX con cuantización AXQuant (AXQ) en modo MXFP8 para las partes de lenguaje, manteniendo en BF16 los codificadores de visión, el proyector, las normas, los routers MoE y la cabeza del modelo de lenguaje. El repositorio ocupa 4,0 GB y declara 3.336.106.240 parámetros totales, con una media medida de 9,57 bits por peso (BPW).
+AX-Unlimited-OCR-3B-MoE-MLX-AXQ-MXFP8 es un empaquetado cuantizado en formato MLX del modelo baidu/Unlimited-OCR, un modelo de vision-lenguaje especializado en reconocimiento optico de caracteres (OCR) y conversion de imagenes de documentos a texto. Lo publica AutomatosX como parte de su linea de empaquetados AXQuant (AXQ), orientada a ejecutar modelos en Apple Silicon mediante la libreria MLX y MLX-VLM. El modelo base pertenece a Baidu y se distribuye bajo licencia MIT.
 
-El modelo base es un sistema image-text-to-text con arquitectura de mezcla de expertos (MoE) y visión dual compuesta por CLIP y SAM. La conversión se realizó a partir de `tokimoa/unlimited-ocr-mlx-bf16`, un remaster comunitario en BF16 que AutomatosX verificó byte a byte contra los pesos originales de Baidu (592 comparaciones directas, 6 de convolución transpuesta y 33 de expertos empaquetados, sin diferencias). El pipeline empleado fue AXQuant 1.9.0 con plan manual y `convert --q-mode mxfp8 --allow-unmeasured`.
+El paquete aplica cuantizacion MXFP8 (grupo de 32) a los expertos de lenguaje, las capas de atencion, las MLP y los embeddings, manteniendo en BF16 los dos codificadores de vision (CLIP y SAM), el proyector, las normas, los routers del MoE y la cabeza del modelo de lenguaje. El resultado medido es de 9,57 bits por peso (BPW) sobre 3.336.106.240 parametros (aproximadamente 3,3 mil millones), con un repositorio de 4 GB.
 
-Su relevancia actual es acotada y conviene ser explícito: la propia model card lo etiqueta como artefacto de **desarrollo**, sin certificación de release y **sin ninguna afirmación de precisión OCR ni de puntuaciones en benchmarks de documentos**. Su interés real es servir como material de prueba para pipelines de OCR local en Mac con memoria unificada, no como sustituto validado de un modelo en producción.
+Es relevante porque permite desplegar un OCR multimodal con arquitectura MoE en hardware de Apple mediante MLX, sin necesidad de GPUs NVIDIA. No obstante, el propio autor lo etiqueta explicitamente como evidencia de desarrollo y no como una version certificada: no reclama exactitud OCR, no declara resultados de benchmarks y anuncia una reconstruccion futura del paquete con una version mejorada de la herramienta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Multimodal image-text-to-text con mezcla de expertos (MoE) y visión dual CLIP + SAM; el repositorio no detalla el número de expertos ni la dimensión oculta |
-| Parámetros totales | 3.336.106.240 (≈3,34 mil millones), dato real de safetensors |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer multimodal con mezcla de expertos (MoE); vision doble CLIP + SAM y torre de lenguaje MoE |
+| Parametros totales | 3.336.106.240 (aproximadamente 3,3 mil millones) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | MXFP8 (grupo 32) en expertos de lenguaje, atención, MLP y embeddings; BF16 preservado en visión, proyector, normas, routers MoE y LM head; media medida de 9,57 BPW; modo de reempaquetado físico, no método de planner medido |
+| Tipos de cuantizacion | MXFP8 (grupo 32) en expertos de lenguaje, atencion, MLP y embeddings; BF16 en vision, proyector, normas, routers y LM head; 9,57 BPW medidos |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors en formato MLX (`library_name: mlx`, `mlx-vlm`) |
-| Tamaño del repositorio | 4,0 GB |
-| Pipeline declarado | image-text-to-text |
-| Revisiones base | `baidu/Unlimited-OCR` @ `07dea832e22aefee32ad281d4b80551282e1c168`; `tokimoa/unlimited-ocr-mlx-bf16` @ `cd57bdd8d4efa47a2e49c2123550cbd698ff529a` |
+| Formato de pesos | safetensors (formato MLX, libreria mlx-vlm) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no documenta ningún proceso de entrenamiento propio: es una conversión de pesos. La model card indica que los expertos de lenguaje, las capas de atención, las MLP y los embeddings se almacenan en MXFP8 con grupo de 32, mientras que los dos codificadores de visión (CLIP y SAM), el proyector, las normas, los routers MoE y el LM head se conservan en BF16. Es decir, la cuantización afecta a la torre de lenguaje, pero no a la torre de visión ni a los componentes de enrutamiento, lo que implica que la ruta visual mantiene precisión completa y que el ahorro de memoria procede casi en su totalidad del stack lingüístico.
+El modelo base es un sistema de vision-lenguaje con dos codificadores visuales (CLIP y SAM) y una torre de lenguaje con arquitectura de mezcla de expertos. En este empaquetado, los tensores de lenguaje, atencion, MLP y embeddings se han reempaquetado fisicamente a MXFP8 con grupo de 32; los codificadores de vision, el proyector, las normas, los routers del MoE y la cabeza del modelo de lenguaje se conservan en BF16. No hay tensores n-gram en esta familia, segun la auditoria de formato del autor.
 
-El proceso se ejecutó con AXQuant 1.9.0 en modo `plan-manual` y `convert --q-mode mxfp8 --allow-unmeasured`. La model card aclara de forma explícita que MXFP8 es aquí un modo de reempaquetado físico de asignaciones de 8 bits sin refinar, no un método medido del planner. La verificación de carga («load smoke») confirma que `mlx-vlm` carga 616 módulos, pero el autor señala que esa auditoría remota de formato no otorga un perfil de runtime oMLX/MTPLX ni constituye una afirmación de carga y generación correctas. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+La conversion se realizo con AXQuant 1.9.0 mediante el modo `plan-manual` y `convert --q-mode mxfp8` con la opcion `--allow-unmeasured`, partiendo de la version comunitaria MLX BF16 tokimoa/unlimited-ocr-mlx-bf16, que el autor verifico byte a byte contra los pesos originales de Baidu (592 comparaciones directas, 6 de convolucion transpuesta y 33 de expertos empaquetados, sin diferencias). La prueba de carga con mlx-vlm carga 616 modulos. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación image-text-to-text: el pipeline declarado es `image-text-to-text`, orientado a OCR según el tag `unlimited-ocr`.
-- Reconocimiento óptico de caracteres sobre imágenes, en línea con el modelo base de Baidu (la precisión concreta no está afirmada por el autor).
-- Visión dual con codificadores CLIP y SAM, ambos preservados en BF16, lo que en principio favorece la localización y segmentación de regiones de texto.
-- Modo conversacional (tag `conversational`), es decir, admite interacción multi-turno sobre la entrada visual.
-- Ejecución nativa en Apple Silicon mediante MLX y MLX-VLM.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; no se declaran idiomas soportados.
-- Modos especiales (thinking, audio u otros): no disponible.
+- Conversion de imagenes de documentos a texto (OCR) mediante entrada image-text-to-text.
+- Procesamiento multimodal con doble codificador visual (CLIP para semantica global y SAM para segmentacion y detalle espacial).
+- Generacion de texto conversacional a partir de imagenes, segun el pipeline declarado.
+- Razonamiento sobre contenido visual de documentos, sujeto a la precision del modelo base.
+- Soporte de tool calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades especiales (modo thinking, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Digitalización de archivos escaneados en local: al ejecutarse sobre MLX en un Mac, permite extraer texto de imágenes y PDFs sin enviar documentos a servicios externos, algo relevante para material sujeto a confidencialidad. La ausencia de validación de precisión obliga a verificar la salida antes de darla por buena.
-- Extracción de campos en facturas y albaranes: el modelo recibe la imagen del documento y devuelve el texto reconocido, que después se parsea con expresiones regulares o un LLM secundario. Es adecuado para prototipos internos, no para contabilidad en producción sin validación previa.
-- Preprocesado para pipelines RAG sobre documentación: OCR de páginas escaneadas para alimentar un índice vectorial cuando el PDF no contiene capa de texto. El modelo actúa como primer eslabón del pipeline, y los errores de reconocimiento se propagan al índice, por lo que conviene auditar una muestra.
-- Procesamiento por lotes en estaciones de trabajo Mac: un parque de Mac Studio o MacBook Pro con memoria unificada puede ejecutar la inferencia sin GPU dedicada ni CUDA, lo que reduce el coste de infraestructura para volúmenes moderados.
-- Accesibilidad: convertir capturas, carteles o documentos fotografiados en texto legible para lectores de pantalla, ejecutándose en el propio dispositivo sin conexión.
-- Evaluación y desarrollo de tooling MLX: dado que es un artefacto de desarrollo con auditoría de formato publicada (`runtime_audit.json`), sirve para probar cargadores MLX-VLM, validar reempaquetados MXFP8 y comparar el comportamiento del stack de lenguaje en 8 bits frente al remaster BF16.
-- Análisis documental con contexto visual: al conservar CLIP y SAM en BF16, es un candidato razonable para tareas donde importa localizar regiones (tablas, sellos, firmas) además de transcribir, siempre que se valide el resultado.
+- Digitalizacion de facturas y albaranes: el modelo recibe la imagen del documento y devuelve el texto estructurado, aprovechando el codificador SAM para localizar regiones densas de texto y el CLIP para el contexto global de la pagina.
+- Extraccion de texto de articulos cientificos escaneados: util para pipelines de investigacion que necesitan convertir PDFs con formulas y tablas a texto procesable en hardware Apple.
+- Procesamiento por lotes en Mac: al estar empaquetado en MLX, permite ejecutar OCR sobre grandes volumenes de imagenes en un Mac Studio o MacBook con chip de la serie M, sin depender de servidores con GPU NVIDIA.
+- Archivado y busqueda documental: integrado en un flujo que indexe documentos escaneados, el modelo genera el texto que alimenta el indice de busqueda, con la ventaja de un despliegue local que evita enviar documentos sensibles a la nube.
+- Prototipado de aplicaciones de vision en Apple Silicon: desarrolladores que ya usan mlx-vlm pueden cargar este paquete directamente para validar flujos de OCR antes de decidir una solucion definitiva.
+- Preprocesado para pipelines RAG sobre documentos fisicos: el texto extraido de imagenes se incorpora a una base vectorial, y el modelo actua como primer eslabon del pipeline en entornos locales.
+- Evaluacion comparativa de cuantizaciones: investigadores que estudian el impacto de MXFP8 frente a BF16 en tareas de OCR pueden usar este paquete como referencia de desarrollo, aunque el autor no reclama metricas de calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card es explícita al respecto: la fila «OCR accuracy / document-bench scores» figura con estado **Not claimed**, y la fila «Certified release» con **No**. Tampoco se aportan métricas de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor declara explicitamente que no reclama exactitud OCR ni puntuaciones en pruebas de documentos, y que el empaquetado es evidencia de desarrollo, no un certificado de calidad.
 
 ## Requisitos de hardware
 
-- Peso de los pesos: aproximadamente 4,0 GB, coherente con 3,336 mil millones de parámetros a 9,57 BPW.
-- Plataforma: MLX requiere Apple Silicon (serie M). No hay variante CUDA, GGUF ni compatible con vLLM o TGI en la información proporcionada.
-- Memoria unificada estimada para inferencia: por encima de los 4 GB de pesos hay que sumar activaciones y las cachés de los codificadores CLIP y SAM en BF16; como referencia prudente, un equipo con 16 GB de memoria unificada ofrece margen, y 8 GB es el mínimo teórico del que no hay confirmación por parte del autor (estimación propia, no dato publicado).
-- GPU recomendadas: no disponible. El autor no publica perfiles de rendimiento; el único dato de ejecución es que `mlx-vlm` carga 616 módulos.
-- Compatibilidad con GPU de consumo: aplicable a chips Apple Silicon de consumo (M1/M2/M3/M4 y variantes Pro, Max, Ultra), sin datos de latencia publicados.
-- Opciones de despliegue: `mlx-vlm` (confirmado por la model card). No se documentan Ollama, llama.cpp, vLLM, TGI ni SGLang para este repositorio.
-- Latencia y throughput: no disponible.
+- VRAM o memoria unificada estimada: el repositorio ocupa 4 GB, por lo que se necesita al menos esa cantidad de memoria unificada para cargar los pesos, mas el margen para activaciones y el contexto.
+- Hardware objetivo: Apple Silicon con MLX (chips de la serie M). No esta pensado para GPUs NVIDIA ni para CUDA.
+- GPU recomendadas: no aplica en el sentido tradicional; el equivalente seria un Mac con memoria unificada suficiente (16 GB o mas recomendable para trabajar con comodidad).
+- Cabe en GPU de consumo: si, en el ecosistema Apple; en GPUs NVIDIA no es el formato nativo.
+- Opciones de despliegue: mlx-vlm (verificado con carga de 616 modulos). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no soportan este formato de empaquetado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Formato / cuantización | Precisión de visión | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| AutomatosX/AX-Unlimited-OCR-3B-MoE-MLX-AXQ-MXFP8 | 3,34 mil millones (activos no disponibles) | MLX, safetensors, MXFP8 + BF16 | CLIP + SAM preservados en BF16 | MIT | Artefacto de desarrollo; precisión OCR no afirmada |
-| baidu/Unlimited-OCR | no disponible en la información proporcionada | Pesos originales | CLIP + SAM | MIT | Modelo base de referencia |
-| tokimoa/unlimited-ocr-mlx-bf16 | no disponible en la información proporcionada | MLX, BF16 | CLIP + SAM | MIT (heredada del base) | Remaster comunitario verificado byte a byte; mayor huella de memoria al no cuantizar el stack de lenguaje |
+| AX-Unlimited-OCR-3B-MoE-MLX-AXQ-MXFP8 | 3,3 mil millones | no disponible | MLX safetensors, MXFP8 | MIT | Empaquetado de desarrollo para Apple Silicon |
+| baidu/Unlimited-OCR | no disponible | no disponible | safetensors original | MIT (segun el paquete) | Modelo base de Baidu |
+| tokimoa/unlimited-ocr-mlx-bf16 | no disponible | no disponible | MLX BF16 | no disponible | Remaster comunitario BF16 en el que se basa este paquete |
 
-No se dispone de datos para comparar con alternativas de OCR de otros fabricantes, ni de benchmarks que permitan ordenar estos tres artefactos por precisión.
+No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card indica de forma explícita que no se reclama precisión OCR ni puntuaciones en benchmarks de documentos. Cualquier uso en producción exige una evaluación propia.
-- No es un release certificado («Certified release: No»). El autor lo clasifica como cuantización de desarrollo basada en priors de arquitectura.
-- No hay optimización de visión declarada («Vision optimization: No»): los codificadores CLIP y SAM se mantienen en BF16, por lo que el ahorro de memoria solo aplica al stack de lenguaje.
-- MXFP8 se describe como modo de reempaquetado físico de asignaciones de 8 bits sin refinar, no como método medido del planner; el propio autor advierte que la auditoría de formato remota no constituye una afirmación de calidad, exactitud MTP, velocidad ni certificación.
-- Riesgo de alucinación: inherente a los modelos multimodal de generación de texto; no hay información específica sobre tasas de error en este artefacto.
-- Idioma y cobertura multilingüe: no disponibles. No se declaran idiomas soportados, lo que impide garantizar un rendimiento concreto en castellano.
-- Longitud de contexto y número de parámetros activos: no disponibles, lo que dificulta planificar despliegues con documentos largos.
-- Restricción de plataforma: MLX solo se ejecuta en Apple Silicon. No hay ruta documentada para CUDA.
-- Licencia MIT: permite uso comercial y modificación, pero se distribuye sin garantías. Al derivar de `baidu/Unlimited-OCR` (MIT) y de un remaster comunitario, conviene conservar la atribución a Baidu, a tokimoa y a AXQuant.
-- Adopción muy limitada: 41 descargas y 0 «likes» en el momento de la consulta, sin validación independiente publicada.
-- Fechas de creación y actualización del repositorio (2026-10-03 y 2026-10-06) proceden de los metadatos; la auditoría de formato está fechada el 2026-10-06 y la evidencia histórica queda ligada a su revisión original.
+- Paquete de desarrollo: el autor lo describe como evidencia de desarrollo, no como certificado de calidad, y anuncia una reconstruccion futura que reemplazara los archivos actuales; conviene fijar un commit si se depende de el.
+- Sin garantia de exactitud OCR: no se reclaman puntuaciones de precision ni resultados en pruebas de documentos.
+- Vision no optimizada: los codificadores CLIP y SAM se conservan en BF16, por lo que no se benefician de la cuantizacion y dominan parte del coste de memoria.
+- MXFP8 es un modo de reempaquetado fisico, no un metodo de planificacion medido; su impacto en la calidad frente a BF16 no esta cuantificado.
+- Sin datos de sesgos, alucinacion, idiomas o contexto: la informacion disponible no permite evaluar estos aspectos.
+- Dependencia del ecosistema Apple: el formato MLX limita el despliegue a hardware Apple Silicon con mlx-vlm.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo en produccion.
+- La auditoria de formato remota no otorga un perfil de ejecucion oMLX/MTPLX ni una garantia de carga y generacion exitosas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AutomatosX/AX-Unlimited-OCR-3B-MoE-MLX-AXQ-MXFP8
-- Auditoría de formato declarada en el repositorio: `runtime_audit.json` (ruta relativa dentro del repositorio del modelo)
-- Modelo base: https://huggingface.co/baidu/Unlimited-OCR (revisión `07dea832e22aefee32ad281d4b80551282e1c168`)
-- Remaster MLX en BF16 utilizado como origen de la conversión: https://huggingface.co/tokimoa/unlimited-ocr-mlx-bf16 (revisión `cd57bdd8d4efa47a2e49c2123550cbd698ff529a`)
-- Paper, blog o demo oficiales: no disponibles en la información proporcionada.
+- Repositorio Hugging Face: https://huggingface.co/AutomatosX/AX-Unlimited-OCR-3B-MoE-MLX-AXQ-MXFP8
+- Modelo base: https://huggingface.co/baidu/Unlimited-OCR
+- Remaster MLX BF16 de referencia: https://huggingface.co/tokimoa/unlimited-ocr-mlx-bf16

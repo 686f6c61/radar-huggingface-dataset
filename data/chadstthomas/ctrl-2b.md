@@ -2,110 +2,105 @@
 
 ## Resumen
 
-CTRL-2B es un adaptador QLoRA publicado por el usuario chadstthomas sobre el modelo base openbmb/MiniCPM5-2B (arquitectura LlamaForCausalLM, licencia Apache-2.0). No es un modelo entrenado desde cero: se distribuye como un fine-tune PEFT que aporta el "estilo" de respuesta de un agente de soporte tecnico para la base de conocimiento de Expedient, una empresa de infraestructura cloud. El diseno es explicitamente retrieval-grounded: el adaptador no responde en modo closed-book de forma fiable, sino que debe combinarse con fragmentos recuperados de un indice de conocimiento (bge-small-en-v1.5, reranking con cross-encoder y top-3 inyectado) y una compuerta de abstencion calibrada.
+CTRL-2B es un adaptador QLoRA sobre el modelo base MiniCPM5-2B, desarrollado por el usuario chadstthomas bajo el paraguas del proyecto Expedient. Su propósito es responder preguntas de soporte técnico sobre la infraestructura cloud de Expedient, operando siempre en un modo "retrieval-grounded": el runtime recupera y reordena pasajes de una base de conocimiento, entrega los tres mejores al modelo y verifica la confianza de la respuesta antes de emitirla. No es un modelo de propósito general, sino un componente especializado dentro de un pipeline de soporte empresarial.
 
-El modelo tiene 2.516.756.480 parametros totales segun los pesos safetensors del repositorio (2,8 GB), lo que lo situa en la categoria de modelos pequenos desplegables en hardware de consumo. Su relevancia actual es acotada pero ilustrativa: demuestra un patron de "adaptador para la voz, recuperacion para la verdad" con metricas de evaluacion publicadas y una compuerta de abstencion medida, en lugar de presentar el fine-tune como un asistente general.
+El modelo se distribuye como adaptador PEFT (QLoRA r16, α32) sobre MiniCPM5-2B, con pesos en safetensors y una exportación GGUF Q8_0 verificada. El repositorio ocupa 4,7 GB e incluye tanto los pesos del adaptador como artefactos de evaluación. La licencia es Apache 2.0.
 
-La informacion disponible es limitada: cero descargas y cero likes en el momento de la consulta, sin idiomas declarados, y la model card esta parcialmente truncada. Los datos de entrenamiento y evaluacion son, no obstante, inusualmente detallados para un modelo de este tamano.
+La relevancia de CTRL-2B reside en su enfoque de evaluación: en lugar de métricas genéricas, mide recall y precisión de hechos numéricos sobre un corpus de 939 pasajes y 94 preguntas, con una compuerta de abstención calibrada que detecta 15 de 15 preguntas fuera de dominio. Es un ejemplo de modelo verticalizado con métricas de producción explícitas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (LlamaForCausalLM, base MiniCPM5-2B) con adaptador QLoRA (PEFT) |
-| Parametros totales | 2.516.756.480 |
+| Arquitectura | Transformer decoder-only (MiniCPM5-2B) con adaptador QLoRA |
+| Parametros totales | 596.049.920 (adaptador PEFT; el base es MiniCPM5-2B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | QLoRA NF4 double-quant para el entrenamiento; export GGUF Q8_0 publicado |
+| Tipos de cuantizacion | NF4 double-quant (entrenamiento); GGUF Q8_0 (exportacion verificada) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT), GGUF (Q8_0) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PEFT), GGUF |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena sobre MiniCPM5-2B, un transformer decoder-only de tipo LlamaForCausalLM. El fine-tune usa QLoRA con rango 16, alpha 32, learning rate 2e-4 con schedule coseno, batch efectivo de 16, 4 epocas y 211 pasos, lo que supone aproximadamente 54 minutos en una RTX 4050 Laptop con 6 GB de VRAM, con computo en bf16 y base cuantizada en NF4 double-quant. La supervision es assistant-only mediante enmascaramiento por prefijo de cadena con fallo explicito (fail-loud string-prefix masking). El autor probo tambien una variante de 4B como control y no obtuvo una mejora clara de calidad a cambio del doble de tamano (19,9 s por paso frente a 15,4 s), por lo que se quedo con la version de 2B.
+El modelo es un adaptador QLoRA de rango 16 y alpha 32 sobre MiniCPM5-2B, con learning rate 2e-4, scheduler coseno, batch efectivo de 16 y 4 épocas, totalizando 211 pasos de entrenamiento (~54 minutos en una RTX 4050 Laptop de 6 GB). El cómputo se realizó en bf16 con cuantización NF4 double-quant del modelo base. La supervisión se aplica únicamente sobre los turnos del asistente mediante enmascaramiento por prefijo de cadena con fallo explícito ("fail-loud string-prefix masking").
 
-El corpus de entrenamiento consta de 939 filas (845 de entrenamiento y 94 de validacion) tras revision y deduplicacion, provenientes de cinco fuentes: documentacion de Nutanix (522 filas), VMware VCF9 (504), la base de conocimiento propia de Expedient (218), Zerto (71) y Cohesity (62), sumando 1.377 filas en bruto. Del total, 258 filas son de revision propia y 681 se promovieron mediante verificacion automatizada de paginas fuente. De las 1.005 filas de proveedor no revisadas, 682 se aceptaron, 207 se rechazaron y 116 quedaron pendientes de revision humana. No se menciona RLHF ni DPO; el entrenamiento es exclusivamente supervisado sobre pares pregunta/respuesta.
+El corpus de entrenamiento consta de 939 filas (845 train / 94 val) tras revisión y deduplicación, provenientes de cinco fuentes: documentación de Nutanix (522 filas), VMware VCF9 (504), base de conocimiento propia de Expedient (218), Zerto (71) y Cohesity (62). Del total inicial de 1.377 filas, 258 fueron revisadas por humanos y 681 promovidas mediante verificación automatizada de páginas fuente. Un experimento de control con un modelo de 4B no aportó ganancia clara de calidad a cambio del doble de tamaño (19,9 s/paso frente a 15,4), por lo que se optó por la variante de 2B.
 
 ## Capacidades
 
-- Generacion de texto conversacional orientada a soporte tecnico sobre infraestructura cloud (Nutanix, VMware VCF9, Zerto, Cohesity y la KB de Expedient).
-- Respuestas ancladas a recuperacion: el adaptador esta disenado para operar con los top-3 fragmentos recuperados inyectados en el prompt.
-- Abstencion ante preguntas fuera de dominio mediante una compuerta compuesta calibrada con umbral de "lens" de 0,74.
-- Manejo de hechos numericos y versiones exactas (RPO, footprint de centros de datos, vCPU por nodo, versiones de VCF).
-- Navegacion de procedimientos y rutas de interfaz (por ejemplo, VM Details -> Hardware section).
-- Export GGUF Q8_0 compatible con llama-server para inferencia en CPU/GPU de consumo.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada.
-- Capacidades multilingues: no disponibles (sin idiomas declarados).
-- Vision, audio o modo thinking: no disponibles.
+- Generación de texto especializada en respuestas de soporte técnico sobre infraestructura cloud (Nutanix, VMware, Zerto, Cohesity, Expedient).
+- Respuestas ancladas a pasajes recuperados (retrieval-grounded): el modelo está entrenado para usar los tres extractos proporcionados por el runtime.
+- Abstención calibrada: la compuerta compuesta (lens 0.74) detecta preguntas fuera de dominio y evita responder.
+- Reproducción precisa de hechos numéricos y versiones (RPO, vCPUs, footprint de centros de datos, etc.).
+- Robustez ante parafraseo: recall y precisión de 0.962 sobre preguntas reescritas manualmente.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (thinking mode, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Soporte de primer nivel para la base de conocimiento de Expedient: el adaptador responde consultas sobre Nutanix, VMware VCF9, Zerto y Cohesity usando los fragmentos recuperados del indice, con la compuerta de abstencion activada para derivar a un humano cuando la pregunta queda fuera de dominio.
-- Asistente interno de operaciones cloud: responde preguntas sobre configuracion de RPO en DR con Nutanix (Async 1 hora, NearSync 1-15 minutos, sincrono no soportado) apoyandose en la recuperacion de la documentacion de proveedor.
-- Consulta de procedimientos de interfaz: guia al usuario por rutas concretas como VM Details -> Hardware section para cambiar CPU, memoria, disco o NIC en una VM EEC, con aviso de que requiere reinicio del guest.
-- Verificacion de versiones y rutas de actualizacion: responde si un despliegue nuevo puede ir directamente a VCF 9.0.2 sin pasar por 9.0.0/9.0.1, un caso tipico de soporte de migraciones.
-- Filtrado y redaccion de PII en prompts: responde que tipos de datos detecta el filtro de AI CTRL (email, telefono, SSN, tarjeta de credito, direcciones IP), util para formar a operadores en el uso del gateway.
-- Despliegue en hardware de consumo para demos y pruebas: el adaptador se entrena en una RTX 4050 de 6 GB y se exporta a GGUF Q8_0, lo que permite montar un prototipo de asistente de soporte en un portatil o en un servidor modesto con llama-server.
-- Evaluacion de pipelines RAG: sirve como banco de pruebas para medir hit@3, recall y precision de un pipeline de recuperacion con reranking, dado que el autor publica las metricas por brazo.
+- Atención al cliente automatizada sobre infraestructura cloud: el modelo responde consultas sobre Nutanix, VMware VCF9, Zerto y Cohesity usando los tres pasajes recuperados, con una precisión de hechos numéricos del 94,5% en la evaluación de producción.
+- Mesa de ayuda interna para operaciones de TI: responde preguntas sobre solicitudes de "remote hands", tickets OSC/SMC y project change requests, reduciendo escalados a nivel 2.
+- Consultas de recuperación ante desastres: responde sobre configuraciones de RPO (Async 1 hora, NearSync 1–15 min) y limitaciones (síncrono no soportado) en despliegues de Nutanix DR.
+- Filtrado y redacción de PII: responde sobre qué tipos de datos detecta el filtro de prompts de AI CTRL (email, teléfono, SSN, tarjeta de crédito, direcciones IP), útil como capa de documentación interactiva.
+- Dimensionamiento de clústeres Kubernetes: responde sobre requisitos de vCPUs por nodo trabajador en clústeres CSE, evitando errores de despliegue.
+- Asistente de preventa técnica: responde sobre el footprint agregado de centros de datos (35 MW, 472K sq ft, 247K raised floor) para propuestas comerciales.
+- Despliegue en navegador (variante hermana CTRL-0.6B): para demos interactivas dentro de una pestaña, usando el GGUF Q4_K_M de 378 MB con llama.cpp WASM.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de las evaluaciones del autor (resumenes en disco, `LINEAGE.json` y `MEASUREMENTS.md`). Las metricas son recall de hechos numericos (los numeros gold presentes en la respuesta) y precision (los numeros de la respuesta presentes en el gold, de modo que los numeros inventados penalizan).
-
-Closed-book, preguntas held-out (26 filas):
-
-| Brazo | Recall | Precision |
-|---|---|---|
-| MiniCPM5-2B base | 0,692 | no disponible |
-| Este adaptador | 0,772 | 0,865 |
-
-Open-book (adaptador + extractos recuperados):
+Resultados medidos por el autor sobre el corpus de evaluación (94 preguntas, 939 pasajes):
 
 | Evaluacion | Filas | Indice | Hit@3 | Recall | Precision |
 |---|---|---|---|---|---|
-| Validacion held-out | 26 | 257 | 26/26 (rank 0,0) | 0,962 | 0,962 |
-| Forma de produccion | 94 | 939 | 94/94 (rank 0,0) | 0,943 | 0,945 |
+| Held-out val (open-book) | 26 | 257 | 26/26 | 0.962 | 0.962 |
+| Produccion (open-book) | 94 | 939 | 94/94 | 0.943 | 0.945 |
+| Closed-book, held-out (adaptador) | 26 | — | — | 0.772 | 0.865 |
+| Closed-book, held-out (base MiniCPM5-2B) | 26 | — | — | 0.692 | — |
+| GGUF Q8_0 (llama-server, open-book) | 26 | — | — | 1.000 | 0.981 |
+| Parafraseo manual (open-book) | 26 | — | 26/26 | 0.962 | 0.962 |
 
-Paridad del motor GGUF Q8_0 (llama-server, 26 filas): open-book 1,000 / 0,981; global 0,889.
-
-Robustez: preguntas parafraseadas reescritas a mano dan recall 0,962, precision 0,962 y hit@3 26/26. En preguntas fuera de dominio (conocimiento general, plataformas competidoras), la compuerta compuesta de abstencion (lens 0,74) captura 15/15; la abstencion solo por prompt no funciona (20%).
+Compuerta de abstención: 15/15 preguntas fuera de dominio detectadas (máximo OOD 0.723, umbral 0.740, percentil 25 de parafraseo 0.748). La abstención solo por prompt alcanza únicamente el 20%, por lo que la compuerta es imprescindible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base tiene 2,52 mil millones de parametros; en bf16 requiere aproximadamente 5 GB de pesos, y en cuantizacion de 8 bits o GGUF Q8_0 alrededor de 2,5-3 GB.
-- GPU recomendadas: cualquier GPU con 6 GB o mas para cuantizaciones de 8 bits; el autor entreno el adaptador en una RTX 4050 Laptop de 6 GB, lo que indica que la inferencia cabe holgadamente en GPU de consumo.
-- Cabe en GPU de consumo: si, incluidas RTX 3060, RTX 4060, RTX 4090 y similares; tambien en CPU via llama.cpp.
-- Opciones de despliegue: llama.cpp / llama-server (export GGUF Q8_0 verificado con paridad), vLLM y TGI para el adaptador PEFT sobre el modelo base, y Ollama si se importa el GGUF.
-- Latencia y throughput: no disponibles de forma agregada; el autor reporta 15,4 s por paso de entrenamiento en una RTX 4050 Laptop, dato no trasladable directamente a inferencia.
+- VRAM estimada para inferencia: el adaptador PEFT sobre MiniCPM5-2B en bf16 requiere aproximadamente 4–5 GB; en cuantización NF4 ronda los 2–3 GB.
+- GPU recomendadas: RTX 4050 Laptop (6 GB) suficiente para entrenamiento e inferencia; RTX 4090, A100 o H100 para mayor throughput en producción.
+- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores; también en GPUs de 6 GB con cuantización.
+- Opciones de despliegue: llama.cpp / llama-server (GGUF Q8_0 verificado con paridad), PEFT + transformers, vLLM (compatible con endpoints), Ollama.
+- Latencia y throughput: no disponible (el autor reporta 15,4 s/paso durante entrenamiento, no inferencia).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CTRL-2B | 2,52 B | no disponible | Adaptador QLoRA para soporte retrieval-grounded | Apache-2.0 | Hugging Face (0 descargas) |
-| openbmb/MiniCPM5-2B (base) | ~2 B | no disponible | Modelo generalista | Apache-2.0 | Hugging Face |
-| Variante de control 4B del autor | ~4 B | no disponible | Mismo corpus, mayor tamano | no disponible | No publicada segun la informacion disponible |
+| Modelo | Parametros | Contexto | Recall (closed-book) | Precision | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| CTRL-2B | 596M (adaptador) | no disponible | 0.772 | 0.865 | Apache 2.0 | Hugging Face |
+| CTRL-0.6B (hermano) | ~600M base Qwen3-0.6B | no disponible | 0.692 | 0.846 | Apache 2.0 | Hugging Face, GGUF Q4_K_M 378 MB |
+| MiniCPM5-2B (base) | ~2B | no disponible | 0.692 | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks de terceros ni de modelos directamente comparables en la informacion proporcionada; la comparacion con la base MiniCPM5-2B solo cubre el brazo closed-book (recall 0,692 frente a 0,772).
+La comparativa con modelos de propósito general de tamaño similar no está disponible en la información proporcionada, ya que CTRL-2B está verticalizado a un corpus concreto y sus métricas no son trasladables a benchmarks estándar (MMLU, HumanEval, GSM8K).
 
 ## Limitaciones y advertencias
 
-- No es un asistente general: el modo closed-book no esta soportado y el propio autor lo desaconseja; sin recuperacion y sin compuerta de abstencion el comportamiento se degrada.
-- La abstencion solo por prompt falla (20% de acierto en OOD); es obligatoria la compuerta compuesta con umbral lens de 0,74, calibrado para este modelo concreto.
-- El corpus es pequeno (939 filas) y muy especifico de un unico entorno empresarial (Expedient y cuatro proveedores), lo que limita la generalizacion a otros dominios.
-- Riesgo de alucinacion de numeros y versiones: la metrica de precision mide precisamente numeros inventados; en produccion conviene validar cifras contra la fuente.
-- Sin idiomas declarados; no hay evidencia de capacidades multilingues.
-- Longitud de contexto no disponible; no se debe asumir una ventana amplia para conversaciones largas.
-- 116 filas del corpus quedaron pendientes de revision humana y 682 se aceptaron mediante verificacion automatizada, lo que introduce posible ruido en el entrenamiento.
-- Licencia Apache-2.0 permite uso comercial, pero el contenido de la base de conocimiento subyacente puede tener restricciones propias de los proveedores.
-- Cero descargas y cero likes: no hay validacion independiente de las metricas declaradas por el autor.
-- La model card esta truncada en la informacion disponible; faltan secciones sobre uso responsable y limitaciones declaradas por el autor.
+- Modelo verticalizado: solo responde con fiabilidad sobre el corpus de Expedient (Nutanix, VMware VCF9, Zerto, Cohesity y KB propia); fuera de ese dominio debe abstenerse.
+- Dependencia de la compuerta: la abstención solo por prompt funciona en el 20% de los casos; sin la compuerta compuesta (lens 0.74) el modelo responde a preguntas fuera de dominio.
+- Dependencia del retrieval: el rendimiento open-book (0.943/0.945) cae a 0.772/0.865 en closed-book; el sistema requiere el pipeline de recuperación y reranking.
+- Riesgo de alucinación numérica: aunque la precisión es alta, la métrica de precisión mide números inventados como señal de alucinación; en producción conviene validar cifras críticas.
+- Sesgos conocidos: no disponible.
+- Idiomas soportados: no disponible; la model card está en inglés y el corpus es en inglés.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base MiniCPM5-2B tiene su propia licencia que debe verificarse por separado.
+- Corpus parcialmente revisado: 681 de las 939 filas fueron promovidas por verificación automatizada, no por revisión humana.
+- Fecha de creación y actualización (2026) y referencias a "v2 corpus" sugieren un proyecto en evolución; verificar la versión antes de desplegar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/chadstthomas/CTRL-2B
+- Hugging Face: https://huggingface.co/chadstthomas/CTRL-2B
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
-- Demo Space: https://huggingface.co/spaces/chadstthomas/ctrl-2b-demo
-- Card Space interactiva: https://huggingface.co/spaces/chadstthomas/ctrl-2b-info
+- Model card interactiva: https://huggingface.co/spaces/expedient-ai/ctrl-2b-info
+- Demo del hermano CTRL-0.6B: https://huggingface.co/spaces/expedient-ai/ctrl-0.6b-demo
+- Hermano CTRL-0.6B: https://huggingface.co/expedient-ai/CTRL-0.6B
+- LINEAGE.json: https://huggingface.co/expedient-ai/CTRL-2B/blob/main/LINEAGE.json
+- MEASUREMENTS.md: https://huggingface.co/expedient-ai/CTRL-2B/blob/main/MEASUREMENTS.md
+- INSTRUMENTS.sha256: https://huggingface.co/expedient-ai/CTRL-2B/blob/main/INSTRUMENTS.sha256

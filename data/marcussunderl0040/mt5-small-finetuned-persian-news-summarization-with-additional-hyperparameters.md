@@ -2,113 +2,108 @@
 
 ## Resumen
 
-`marcussunderl0040/mt5-small-finetuned-persian-news-summarization-with-additional-hyperparameters` es un ajuste fino de `google/mt5-small` orientado al resumen de noticias en persa. Lo publica el usuario de Hugging Face marcussunderl0040 y su model card reconoce explícitamente que se entrenó sobre un conjunto de datos no documentado ("an unknown dataset"), sin especificar composición, procedencia ni idioma exacto del corpus.
+Este modelo es un ajuste fino (fine-tuning) de google/mt5-small, el modelo multilingüe de tipo encoder-decoder de la familia T5 desarrollado por Google Research, especializado en la generación de resúmenes de noticias en persa (farsi). Lo publica el usuario marcussunderl0040 en Hugging Face y su propósito declarado es la tarea de summarization sobre textos periodísticos en lengua persa, un dominio con escasa cobertura de modelos especializados y donde los recursos abiertos son limitados.
 
-Arquitectónicamente es un transformer encoder-decoder de tipo T5/mT5 para text2text-generation, con 300.176.768 parámetros (unos 300M) y un vocabulario SentencePiece multilingüe de aproximadamente 250.000 tokens heredado del preentrenamiento de mT5 sobre 101 idiomas. Se distribuye en safetensors bajo licencia Apache-2.0, con pipeline declarado de summarization y compatibilidad con endpoints de inferencia.
+El modelo parte de la arquitectura mT5-small, un transformer encoder-decoder con 300.176.768 parámetros totales, y ha sido entrenado durante 4 épocas con un learning rate de 4e-05, batch size de 8 y scheduler coseno con warmup del 10 %. La model card indica que se entrenó sobre un dataset no especificado, lo que limita la reproducibilidad del ajuste, aunque se reportan métricas ROUGE sobre el conjunto de evaluación que alcanzan un ROUGE-1 F1 de 56,79, ROUGE-2 F1 de 40,16 y ROUGE-L F1 de 49,10.
 
-Su relevancia es experimental y muy acotada: acumula 24 descargas y 0 likes, el `model-index` está vacío y la propia ficha deja sin completar las secciones de descripción, usos previstos y datos de entrenamiento. Sirve como posible baseline de resumen persa y como ejemplo de ajuste fino sobre mT5, pero no como componente listo para producción sin una evaluación independiente.
+Su relevancia actual es acotada pero concreta: cubre la summarization de noticias en persa con un modelo pequeño (300M parámetros) que puede ejecutarse en hardware modesto, y su licencia Apache 2.0 permite uso comercial sin restricciones adicionales. No obstante, la documentación es prácticamente inexistente más allá de las métricas de entrenamiento, por lo que debe evaluarse con cautela antes de llevarlo a producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (familia T5/mT5), text2text-generation |
-| Parametros totales | 300.176.768 (300M, medidos sobre safetensors) |
-| Parametros activos | no aplica (modelo denso, no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada; la arquitectura T5/mT5 usa sesgos posicionales relativos en lugar de embeddings absolutos |
-| Tipos de cuantizacion | no disponible; el repositorio solo publica pesos en safetensors (fp32) |
-| Idiomas soportados | no disponible en la model card; el modelo base `google/mt5-small` fue preentrenado en 101 idiomas |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (biblioteca transformers; tamano del repositorio 3,6 GB) |
-| Modelo base | google/mt5-small |
-| Pipeline declarado | summarization |
-| Descargas / likes | 24 / 0 |
-| Fechas del repositorio | creado el 2026-07-28, actualizado el 2026-09-19 |
-| Versiones declaradas | Transformers 5.13.1, PyTorch 2.11.0+cu128, Datasets 4.0.0, Tokenizers 0.22.2 |
+| Arquitectura | Transformer encoder-decoder (mT5, variante small) |
+| Parametros totales | 300.176.768 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible (mT5-small soporta hasta 512 tokens de entrada por configuración estándar, no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantización estándar de transformers/GGUF mediante conversión, no documentado por el autor) |
+| Idiomas soportados | persa (farsi) para la tarea de summarization; el modelo base mT5 es multilingüe (101 idiomas), pero el ajuste está orientado a persa y la model card no declara lista de idiomas |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/mt5-small`, un transformer encoder-decoder con atención multi-cabeza y sesgos posicionales relativos (32 buckets, distancia máxima 128) en lugar de embeddings posicionales absolutos. El vocabulario multilingüe de unos 250.000 tokens concentra una parte muy significativa del total de parámetros del modelo, por lo que el cuerpo del encoder-decoder es comparativamente pequeño (dimensiones propias de la configuración small de la familia T5). No emplea atención lineal, mezcla de expertos ni arquitecturas híbridas SSM.
+El modelo se basa en mT5-small, la variante reducida de la familia mT5 (Multilingual T5) de Google, que emplea una arquitectura transformer encoder-decoder con atención completa y un vocabulario multilingüe compartido de aproximadamente 250.000 tokens SentencePiece. mT5 fue preentrenado con un objetivo de span corruption sobre el dataset mC4 (texto web multilingüe), y este ajuste parte de esos pesos para especializarlos en la generación de resúmenes de noticias en persa.
 
-El ajuste fino es un entrenamiento supervisado seq2seq estándar, sin evidencia de RLHF, DPO ni preferencias humanas. Los hiperparámetros documentados son: learning rate 4e-05, batch de entrenamiento y evaluación de 8, semilla 42, optimizador AdamW (betas 0,9/0,999, epsilon 1e-08), scheduler coseno con warmup del 10 % y 4 épocas. El entrenamiento totalizó 4.820 pasos (1.205 por época), lo que implica aproximadamente 9.640 ejemplos por época (unos 38.560 ejemplos procesados en total), una estimación derivada del batch size y del número de pasos, no un dato declarado. El conjunto de datos de entrenamiento y evaluación no está documentado, por lo que no se puede reproducir el experimento ni auditar la composición del corpus.
+El procedimiento de entrenamiento documentado incluye 4 épocas con AdamW (betas 0,9 y 0,999, epsilon 1e-08), learning rate de 4e-05, scheduler coseno con warmup ratio de 0,1, batch size de 8 tanto en entrenamiento como en evaluación y semilla 42. No se especifica el dataset de entrenamiento (la model card indica "unknown dataset" y "More information needed" en las secciones de datos y descripción), ni si hubo etapas de RLHF, DPO o instrucción adicional. Tampoco se documentan innovaciones técnicas más allá del ajuste supervisado estándar con Trainer de Hugging Face (versión 4.57.6, PyTorch 2.11.0+cu128, Datasets 4.8.5, Tokenizers 0.22.2).
 
 ## Capacidades
 
-- Generación de texto condicionada en formato text2text, con salida de resumen a partir de una entrada de texto.
-- Resumen de noticias, presumiblemente en persa segun el nombre del repositorio, aunque la model card no declara idiomas soportados.
-- Herencia multilingüe potencial del preentrenamiento de mT5 (101 idiomas del modelo base), no verificada tras el ajuste fino.
-- No soporta tool calling ni function calling: es un encoder-decoder T5 sin plantilla de chat ni manejo estructurado de herramientas.
-- No soporta uso agéntico ni razonamiento multi-paso con planificación; no hay modo de pensamiento (thinking mode).
-- Sin capacidades de visión, audio, vídeo ni entrada multimodal.
-- Sin modo conversacional nativo: el modelo espera una única entrada de texto y devuelve una única salida.
-- Capacidad de razonamiento y matemáticas limitada por su tamaño (300M parámetros) y por el objetivo de entrenamiento, centrado en resumen.
+- Generación de resúmenes abstractivos de textos periodísticos en persa (farsi), que es la tarea principal para la que fue ajustado.
+- Generación de texto text2text genérica heredada del modelo base mT5-small, aunque sin garantías de calidad tras el ajuste específico.
+- Procesamiento de entradas de hasta 512 tokens (límite estándar de mT5-small, no confirmado explícitamente en la model card).
+- Capacidad multilingüe residual del modelo base mT5, no validada para este ajuste concreto.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, visión ni audio.
+- No se declaran capacidades especiales adicionales en la model card.
 
 ## Casos de uso
 
-- Agregadores de noticias en persa: generación automática de resúmenes de una o dos frases para listados y boletines, con el modelo como extractor de la idea principal de cada pieza.
-- Monitorización de medios (media monitoring): condensación de cientos de noticias diarias en resúmenes breves para paneles de seguimiento de temas o marcas.
-- Curación editorial y CMS: propuesta de entradillas y sumarios para redactores, que revisan y editan antes de publicar.
-- Indexación y búsqueda semántica: precomputación de resúmenes que sirven como texto compacto para embeddings y recuperación en pipelines RAG, reduciendo la longitud de los documentos indexados.
-- Preselección de contenido (triaje): resumen de grandes volúmenes de noticias para clasificar relevancia antes de un análisis humano más costoso.
-- Accesibilidad y lectura rápida: generación de versiones condensadas de artículos largos para lectores con poco tiempo o con dificultades de lectura.
-- Investigación en PLN persa: uso como baseline reproducible (parcialmente) en experimentos de resumen abstractivo y comparación con arquitecturas mayores.
-- Punto de partida para ajustes posteriores: al ser un mT5-small Apache-2.0, puede reentrenarse o adaptarse a otros dominios o idiomas con coste computacional bajo.
+- Resumen automático de noticias en persa para portales y agregadores: el modelo está ajustado específicamente para condensar artículos periodísticos en farsi, con métricas ROUGE reportadas sobre un conjunto de evaluación, lo que lo hace adecuado para generar sumarios de titulares y entradillas en medios digitales.
+- Generación de newsletters y boletines en persa: a partir de varios artículos, se pueden generar resúmenes individuales y componer un boletín con un pipeline que llame al modelo por cada pieza; su tamaño de 300M permite ejecutarlo en CPU o GPU modesta para volúmenes moderados.
+- Moderación y triaje de contenido editorial: resumir grandes volúmenes de texto en persa para que editores humanos revisen rápidamente de qué trata cada pieza antes de publicarla, reduciendo el tiempo de lectura.
+- Accesibilidad y síntesis de voz: generar resúmenes cortos que alimenten sistemas de lectura en voz alta o de texto a voz en persa para usuarios con discapacidad visual.
+- Investigación en PLN persa: servir como baseline pequeño y reproducible (licencia Apache 2.0, pesos safetensors) para experimentos de summarization en farsi y comparaciones con modelos mayores.
+- Preprocesado en pipelines de análisis de medios: resumir noticias antes de pasarlas a clasificadores de tema, análisis de sentimiento o sistemas de extracción de entidades, reduciendo la longitud de entrada y el coste computacional aguas abajo.
+- Prototipado rápido en entornos con recursos limitados: al ser un modelo de 300M parámetros, permite desplegar un servicio de resumen en persa en una sola GPU consumer o incluso en CPU para demos y pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
-El `model-index` de la model card está vacío (`results: []`), por lo que no hay benchmarks oficiales declarados. El autor sí publica métricas ROUGE sobre un conjunto de evaluación no documentado, obtenidas con `evaluate` durante el entrenamiento. Se reproducen a continuación tal cual, con separador decimal en coma:
+Los únicos datos disponibles son las métricas de evaluación declaradas por el autor en la model card (conjunto de evaluación no especificado). No hay resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, que además no aplican a un modelo de summarization.
 
 | Metrica | Epoca 1 | Epoca 2 | Epoca 3 | Epoca 4 (final) |
 |---|---|---|---|---|
-| Validation loss | 1,1927 | 1,0989 | 1,0687 | 1,0637 |
-| ROUGE-1 F1 | 59,5606 | 61,6838 | 62,3445 | 62,4343 |
-| ROUGE-2 F1 | 44,8935 | 47,0151 | 47,5839 | 47,6823 |
-| ROUGE-L F1 | 53,8995 | 55,8599 | 56,5670 | 56,6994 |
+| Validation loss | 1,2617 | 1,1533 | 1,1242 | 1,1164 |
+| ROUGE-1 F1 | 51,8527 | 55,6793 | 56,6985 | 56,7956 |
+| ROUGE-1 Precision | 61,6615 | 58,3728 | 56,8560 | 57,5473 |
+| ROUGE-1 Recall | 48,1083 | 56,0708 | 59,0696 | 58,6205 |
+| ROUGE-2 F1 | 37,2937 | 39,5451 | 39,9610 | 40,1594 |
+| ROUGE-2 Precision | 44,4226 | 41,3271 | 39,8776 | 40,4966 |
+| ROUGE-2 Recall | 34,6390 | 40,0375 | 41,9066 | 41,7103 |
+| ROUGE-L F1 | 45,3777 | 48,2426 | 48,8833 | 49,1004 |
+| ROUGE-L Precision | 53,9129 | 50,4432 | 48,9108 | 49,6461 |
+| ROUGE-L Recall | 42,1657 | 48,7276 | 51,0644 | 50,8065 |
 
-Valores finales de precisión y exhaustividad en la época 4: ROUGE-1 precisión 62,4992 y recall 62,5670; ROUGE-2 precisión 47,6762 y recall 47,8425; ROUGE-L precisión 56,7376 y recall 56,8395.
-
-No se han publicado resultados de benchmarks comparables (MMLU, HumanEval, GSM8K u otros) en la información disponible, y la ausencia de documentación sobre el conjunto de evaluación impide comparar estas cifras con las de otros modelos de resumen persa.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, y no son aplicables a esta tarea.
 
 ## Requisitos de hardware
 
-- Pesos en fp32: aproximadamente 1,2 GB (300M parámetros x 4 bytes). El repositorio ocupa 3,6 GB porque incluye además checkpoints y estados del optimizador.
-- Pesos en fp16/bf16: aproximadamente 600 MB.
-- VRAM estimada para inferencia: del orden de 2-3 GB en fp32 con transformers (pesos, activaciones y overhead del runtime) y alrededor de 1-1,5 GB en fp16. Son estimaciones aritméticas a partir del tamaño del modelo, no mediciones publicadas.
-- Cabe holgadamente en cualquier GPU de consumo: GTX 1650 4 GB, RTX 3060, RTX 4060, RTX 4090, e incluso en CPU con latencias mayores.
-- No requiere A100, H100 ni GPUs de centro de datos; el modelo es demasiado pequeño para aprovechar su ancho de banda.
-- Opciones de despliegue: pipeline `summarization` de transformers, vLLM y TGI (soportan arquitecturas T5/mT5 encoder-decoder), CTranslate2 y ONNX Runtime para optimización en CPU, y conversión a GGUF para su uso en runtimes compatibles con T5.
-- Latencia y throughput: no se han publicado mediciones. Al tratarse de un encoder-decoder de 300M parámetros, el coste por resumen es bajo, pero no hay cifras verificables de tokens por segundo ni de latencia extremo a extremo.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,2 GB solo para pesos (300M parámetros × 4 bytes), más overhead de activaciones y tokenizador; en la práctica, entre 2 y 3 GB.
+- VRAM estimada en fp16/bf16: aproximadamente 0,6 GB para pesos, con un total práctico de 1,5 a 2 GB.
+- VRAM estimada en cuantización de 8 bits: alrededor de 0,3 GB para pesos; en 4 bits, unos 0,15 GB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente (RTX 3060, RTX 4060, RTX 4090); también funciona en GPU de datacenter (A100, H100) aunque está sobredimensionada para este modelo.
+- Cabe holgadamente en GPU consumer e incluso en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: transformers (pipeline de summarization), TGI (Text Generation Inference), vLLM (soporte de encoder-decoder limitado, verificar compatibilidad), llama.cpp/Ollama mediante conversión a GGUF, y ONNX Runtime.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo, se espera un throughput alto en GPU consumer, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No se han encontrado en los resultados de búsqueda modelos de resumen persa con métricas publicadas sobre el mismo conjunto de evaluación, por lo que la comparación de rendimiento no está disponible. La comparación estructural con la familia base es la siguiente:
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| mt5-small-finetuned-persian-news-summarization (este modelo) | 300M | no disponible (estándar mT5-small: 512) | Summarization en persa | Apache 2.0 | Hugging Face, 129 descargas |
+| google/mt5-small (modelo base) | 300M | 512 | Generación multilingüe general | Apache 2.0 | Hugging Face, ampliamente usado |
+| google/mt5-base | 580M | 512 | Generación multilingüe general | Apache 2.0 | Hugging Face |
+| Modelos específicos de summarization en persa (p. ej. variantes de mT5 o BART fine-tuned) | variable | variable | Summarization en persa | variable | no disponible en la información proporcionada |
 
-| Modelo | Parametros | Tipo | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Este modelo (ajuste fino) | 300M | mT5-small ajustado para resumen (corpus no documentado) | Apache-2.0 | Hugging Face, 24 descargas |
-| google/mt5-small | 300M | Preentrenado multilingüe T5 (101 idiomas) | Apache-2.0 | Hugging Face, ampliamente usado |
-| google/mt5-base | 580M | Preentrenado multilingüe T5 | Apache-2.0 | Hugging Face |
-| google/mt5-large | 1,2B | Preentrenado multilingüe T5 | Apache-2.0 | Hugging Face |
-
-Rendimiento comparado, contexto y calidad de resumen: no disponible. Cualquier comparación cuantitativa requeriría evaluar los cuatro modelos sobre el mismo conjunto de prueba en persa, algo que no se ha hecho en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada; las métricas ROUGE del modelo no son directamente comparables con otros modelos sin un conjunto de evaluación común.
 
 ## Limitaciones y advertencias
 
-- Conjunto de datos no documentado: la model card indica literalmente "an unknown dataset", de modo que no se puede verificar la licencia, el idioma, el dominio ni la calidad del corpus de entrenamiento.
-- Riesgo legal potencial: aunque la licencia del modelo es Apache-2.0 (permite uso comercial), la procedencia de los datos de entrenamiento es desconocida; si el corpus periodístico no era de uso libre, el uso comercial podría conllevar riesgos que la licencia del repositorio no cubre.
-- Métricas no auditables: los valores de ROUGE-1 F1 de 62,43 son muy elevados para resumen abstractivo y no vienen acompañados del conjunto de evaluación ni de la definición del preprocesado; podrían reflejar solapamiento con resúmenes extractivos o filtración de datos.
-- Inconsistencia en la tabla publicada: las dos últimas filas de resultados del README presentan los valores de F1, precisión y recall permutados entre sí, lo que impide saber cuál es la cifra final exacta de cada métrica.
-- Riesgo de alucinación: en resumen de noticias, los errores más críticos son nombres propios, cifras, fechas y cargos alterados; un modelo de 300M sin verificación factual es especialmente propenso a ellos.
-- Idioma no declarado: la model card no especifica idiomas soportados; el nombre del repositorio sugiere persa, pero no hay confirmación oficial ni evaluación en otros idiomas.
-- Sesgos no evaluados: no existe ningún análisis de sesgo sobre el corpus periodístico utilizado, que podría trasladar sesgos editoriales, geopolíticos o de género a los resúmenes.
-- Longitud de entrada limitada en la práctica: es un modelo T5/mT5 con sesgos posicionales relativos y sin configuración de contexto documentada; los documentos largos requieren truncado o segmentación previa.
-- Calidad limitada por tamaño: con 300M parámetros, cabe esperar repeticiones, resúmenes incompletos y errores gramaticales en comparación con modelos de miles de millones de parámetros.
-- Validación comunitaria nula: 0 likes y 24 descargas implican que el modelo no ha sido revisado ni reproducido por terceros.
-- Versionado no verificable: las versiones declaradas (Transformers 5.13.1, PyTorch 2.11.0+cu128) y las fechas del repositorio no se pueden contrastar con la información disponible, lo que dificulta reproducir el entorno de entrenamiento.
+- La model card está generada automáticamente y contiene secciones sin completar ("More information needed") en descripción, usos previstos, limitaciones y datos de entrenamiento; no se especifica el dataset utilizado ni su procedencia.
+- Las métricas ROUGE reportadas corresponden a un conjunto de evaluación no descrito, por lo que no son reproducibles ni comparables de forma fiable con otros modelos.
+- Riesgo de alucinación inherente a los modelos generativos: puede inventar datos, cifras o nombres que no aparecen en el texto original, algo especialmente crítico en resúmenes de noticias.
+- Sesgos potenciales heredados del preentrenamiento de mT5 sobre mC4 (texto web multilingüe), que puede incluir contenido sesgado o de baja calidad; no se documenta ningún proceso de mitigación.
+- Limitación de contexto: mT5-small estándar admite 512 tokens de entrada, lo que obliga a truncar artículos largos o a dividirlos en fragmentos; no se confirma en la model card si se amplió la ventana.
+- El ajuste está orientado a persa; el rendimiento en otros idiomas no está validado y probablemente sea deficiente para summarization.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; la ausencia de documentación sobre el dataset de entrenamiento puede plantear dudas sobre la procedencia de los datos.
+- Solo 129 descargas y 0 likes en el momento de la consulta: modelo con validación comunitaria prácticamente nula.
+- No se documentan limitaciones específicas de idioma, sesgos conocidos ni caveats de producción por parte del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/marcussunderl0040/mt5-small-finetuned-persian-news-summarization-with-additional-hyperparameters
-- Modelo base: https://huggingface.co/google/mt5-small
-- Paper de mT5 (referencia del modelo base): https://arxiv.org/abs/2010.11934
-- Resultados de búsqueda web: no se encontraron enlaces relevantes; las únicas coincidencias corresponden al portal de estudiantado ZEuS de la Universidad de Konstanz, sin relación con el modelo.
+- Modelo base google/mt5-small: https://huggingface.co/google/mt5-small
+- Paper de mT5 (Xue et al., 2020): https://arxiv.org/abs/2010.11934
+- Repositorio de transformers: https://github.com/huggingface/transformers
+- Documentación de mT5 en transformers: https://huggingface.co/docs/transformers/model_doc/mt5

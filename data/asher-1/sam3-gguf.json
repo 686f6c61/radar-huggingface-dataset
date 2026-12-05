@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "Asher-1/sam3-gguf",
+  "slug": "asher-1-sam3-gguf",
+  "author": "Asher-1",
+  "url": "https://huggingface.co/Asher-1/sam3-gguf",
+  "created_at": "2026-08-28T04:31:12.000Z",
+  "updated_at": "2026-12-05T05:59:34.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 5058,
+  "trending_score": 0,
+  "parameters": 80833922,
+  "parameters_human": "80.8M",
+  "storage_bytes": 29188392416,
+  "storage_human": "29.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

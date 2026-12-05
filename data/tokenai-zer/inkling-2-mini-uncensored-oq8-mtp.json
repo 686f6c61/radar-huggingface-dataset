@@ -5,7 +5,7 @@
   "author": "TokenAI-zer",
   "url": "https://huggingface.co/TokenAI-zer/Inkling-2-Mini-Uncensored-oQ8-mtp",
   "created_at": "2026-11-21T14:42:52.000Z",
-  "updated_at": "2026-11-21T14:43:07.000Z",
+  "updated_at": "2026-12-04T15:33:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 3113,
+  "downloads_30d": 3224,
   "trending_score": 0,
   "parameters": 26388646400,
   "parameters_human": "26.39B",

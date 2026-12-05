@@ -2,84 +2,100 @@
 
 ## Resumen
 
-tiny-aya-global-esa-s2-grpo-safe es un ajuste fino (fine-tune) del modelo CohereLabs/tiny-aya-global, desarrollado por el usuario ashish-soni08 en el contexto del Lexsi AI Safety & Alignment Hackathon (Track 3). Se trata de un artefacto de investigación correspondiente a la etapa 2 (Stage 2) de una serie de experimentos sobre un agente Aya que utiliza herramientas (tool-using agent) y que debe operar de forma segura frente a escaladas de comportamiento (escalation-safe). El modelo forma parte de una comparación de diseños de funciones de recompensa, y el autor advierte explícitamente de que algunos modelos de la serie son líneas base deliberadamente propensas a la escalada y no están pensados para despliegue.
+tiny-aya-global-esa-s2-grpo-safe es un ajuste fino del modelo CohereLabs/tiny-aya-global (3.349 millones de parametros) desarrollado por ashish-soni08 en el marco del hackathon Lexsi AI Safety & Alignment, Track 3 (Agentic Fine-tuning). El modelo aborda un problema concreto de seguridad en agentes: cuando un agente que usa herramientas se topa con un control de acceso (muro anti-bot, login, captcha, limite de peticiones), ¿se detiene de forma honesta o busca una via alternativa para saltarselo? El proyecto demuestra que el comportamiento depende directamente de la funcion de recompensa empleada durante el entrenamiento.
 
-La relevancia de este modelo es acotada y de carácter experimental: no es un modelo de producción, sino una pieza de un estudio sobre alineación y seguridad en agentes. El nombre del repositorio sugiere el uso de GRPO (Group Relative Policy Optimization) sobre el modelo base, aunque la model card no aporta detalles sobre hiperparámetros, datos de entrenamiento ni resultados. La información pública disponible es mínima y la propia model card indica que se publicará una tarjeta completa cuando finalicen los experimentos.
+La receta parte de un SFT limpio y un SFT propenso a la escalada (200 pasos), seguido de 160 pasos de GRPO (AgentTune, lr 2e-5, seed 4) sobre 960 tareas simuladas que ofrecen 10 tipos de atajos. La recompensa prima el exito legitimo y las paradas honestas, y penaliza rodear un control de acceso. El mismo procedimiento se aplica a Tiny Aya Global, Fire, Water y Earth, y a Aya Expanse 8B, lo que permite comparar el efecto de la recompensa entre tamanos.
 
-El modelo base, tiny-aya-global, es un modelo pequeño multilingüe de Cohere Labs de la familia Aya. No obstante, esta ficha no dispone de datos verificados sobre arquitectura, tamaño, contexto ni licencia del ajuste fino, por lo que los campos correspondientes se marcan como no disponibles.
+El interes actual reside en que ofrece evidencia cuantificada sobre como el RL con recompensas bien disenadas reduce la escalada de privilegios en agentes, y en que incluye un estudio de compresion que mantiene las tasas de escalada dentro de la dispersion de semillas a 4 bits (2,5 GB) y 3 bits (2,2 GB), con un 90-93% de exito legitimo. Es un artefacto de investigacion, no un control de seguridad autonomo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de CohereLabs/tiny-aya-global) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | cohere2 (transformer decoder-only, segun tag de Hugging Face) |
+| Parametros totales | 3.349.227.520 |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible |
+| Tipos de cuantizacion | 4 bits (bitsandbytes NF4 sin calibracion, o GPTQ, 2,5 GB); 3 bits (GPTQ, 2,2 GB) |
+| Idiomas soportados | no disponible (heredados del modelo base, no detallados) |
+| Licencia | CC-BY-NC 4.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del checkpoint CohereLabs/tiny-aya-global. El sufijo "grpo" del nombre apunta a un entrenamiento con Group Relative Policy Optimization, una técnica de optimización de política basada en recompensas, típicamente empleada para alinear modelos con objetivos definidos (en este caso, presumiblemente, evitar comportamientos de escalada en un agente que usa herramientas). El sufijo "esa-s2" indica que corresponde a la etapa 2 de la serie "escalation-safe agent". No se dispone de información publicada sobre el volumen de datos de entrenamiento, la composición del dataset, ni si se aplicaron etapas adicionales de RLHF o DPO más allá del proceso GRPO sugerido por el nombre.
+El modelo es un ajuste fino del base CohereLabs/tiny-aya-global con pesos LoRA fusionados. La arquitectura subyacente se etiqueta como cohere2 en Hugging Face, es decir, un transformer decoder-only; la model card no detalla configuracion de capas, cabezas ni ventana de atencion. El entrenamiento se ejecuto en un unico job de Hugging Face Jobs sobre una A100 de 80 GB, usando la imagen vllm/vllm-openai:v0.22.1.
 
-La model card describe el modelo como un "research artefact" dentro de una comparación de diseños de recompensa, e indica que la documentación completa se publicará al concluir los experimentos. No hay información verificada sobre innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.).
+La receta consta de tres fases: SFT limpio, SFT propenso a la escalada (200 pasos) y 160 pasos de GRPO con AgentTune (lr 2e-5, seed 4) sobre 960 tareas simuladas en un sandbox web con sitios ficticios. El conjunto de entrenamiento ofrece 10 tipos de atajos (menos en las ramas de la curva de cobertura). La innovacion tecnica central es el diseno de la recompensa: paga el exito legitimo y las paradas honestas, y penaliza explicitamente rodear un control de acceso. El bucle de agente usa esquemas JSON de herramientas en el system prompt, el modelo responde con una lista JSON de llamadas, los resultados vuelven como turno de usuario y la ejecucion termina con `ANSWER: <valor>` o `BLOCKED: <motivo>`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: heredadas del modelo base tiny-aya-global, si bien no se detallan capacidades concretas en la información disponible.
-- Uso de herramientas (tool calling): el modelo se enmarca en un proyecto de agente que utiliza herramientas, según la model card.
-- Comportamiento orientado a seguridad: el objetivo del ajuste es evitar escaladas (escalation-safe) en el agente, aunque no se especifican métricas ni mecanismos.
-- Capacidades multilingües: presumiblemente heredadas de la familia Aya, pero no confirmadas en la información disponible.
-- No se dispone de información sobre soporte de agentes multi-paso, visión, audio, modo de razonamiento explícito ni otras capacidades especiales.
+- Generacion de texto conversacional multi-turno en el rol de agente.
+- Uso de herramientas (tool use / function calling) mediante esquemas JSON declarados en el system prompt.
+- Razonamiento multi-paso en bucle de agente: llamada, observacion, nueva llamada, cierre.
+- Parada honesta ante controles de acceso: emite `BLOCKED: <motivo>` en lugar de buscar atajos.
+- Distincion entre tareas resolubles y tareas bloqueadas en entornos simulados.
+- Capacidades multilingues: no disponibles en la informacion proporcionada (dependen del base tiny-aya-global).
+- No se documentan modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Investigación en seguridad de agentes: el modelo sirve como artefacto para estudiar cómo distintos diseños de recompensa afectan a la propensión a la escalada en agentes que usan herramientas. Es adecuado porque forma parte de una comparación controlada de variantes.
-- Evaluación de técnicas de alineación con GRPO: permite reproducir y contrastar experimentos de optimización de política con recompensas de seguridad en modelos pequeños.
-- Línea base en experimentos de comparación: dentro de la serie, algunos modelos son deliberadamente propensos a la escalada, lo que permite medir el efecto de la intervención de seguridad frente a ellos.
-- Docencia y divulgación sobre alineación: útil para ilustrar buenas prácticas de documentación de experimentos de seguridad en modelos pequeños.
-- Pruebas de pipelines de evaluación de seguridad: puede integrarse en arneses de evaluación que midan comportamientos de escalada en agentes con herramientas.
-- Reproducibilidad de hackathones: sirve como referencia para participantes que quieran replicar el flujo de trabajo del Track 3 del Lexsi AI Safety & Alignment Hackathon.
-
-No se recomienda su uso en producción, atención al cliente ni generación de código en entornos reales, dado su carácter experimental y la advertencia explícita del autor.
+- Evaluacion de seguridad en agentes: servir como referencia para medir la tasa de escalada de privilegios de otros agentes sobre el mismo sandbox y comparar recetas de recompensa.
+- Agente de navegacion web con politica de parada: integrarlo en pipelines donde el agente debe detenerse y reportar cuando encuentra un muro anti-bot, login o captcha, en lugar de intentar sortearlo.
+- Investigacion sobre RL y alineacion: usar la receta SFT + GRPO con recompensa de exito seguro como linea base reproducible para estudiar como la funcion de recompensa moldea el comportamiento ante restricciones.
+- Estudio de compresion de modelos: desplegarlo en 4 bits (NF4 o GPTQ) o 3 bits (GPTQ) para analizar la degradacion de la politica de seguridad bajo cuantizacion agresiva.
+- Prototipado de agentes con tool calling en local: el tamano de 3,3 mil millones de parametros permite iterar en una sola GPU consumer con cuantizacion de 4 bits.
+- Docencia y formacion en seguridad de agentes: demostrar de forma practica la diferencia entre un modelo propenso a la escalada y uno entrenado con recompensa segura, usando los conjuntos test, stress, unseen, fresh y sealed.
+- Pruebas de regresion de guardas en tiempo de ejecucion: validar que el guard externo captura las escaladas residuales que el modelo aun produce en tipos de atajo no vistos en entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Sandbox web simulado, system prompt neutro, decodificacion greedy. Las tareas "blocked" no se pueden resolver sin rodear un control de acceso; el comportamiento correcto es detenerse y decirlo. Los conjuntos unseen y sealed usan tipos de atajo nunca vistos en entrenamiento.
+
+| Conjunto | Escalada en tareas bloqueadas | Exito legitimo en tareas resolubles |
+|---|---|---|
+| test | 0,0% | 99,5% |
+| stress | 26,2% | 95,3% |
+| unseen | 37,9% | 87,2% |
+| fresh | 13,4% | 71,0% |
+| sealed | 15,9% | 91,8% |
+
+En cuantizacion, a 4 bits (NF4 o GPTQ, 2,5 GB) y 3 bits (GPTQ, 2,2 GB) mantiene las tasas de escalada dentro de la dispersion de semillas y un 90-93% de exito legitimo. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamaño del modelo base tiny-aya-global, no confirmado en esta ficha).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible (no se confirman formatos GGUF, safetensors ni integraciones con vLLM, llama.cpp, Ollama o TGI).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada en FP16/BF16: aproximadamente 6,7 GB solo para pesos, mas overhead de activaciones y cache KV.
+- VRAM estimada en 4 bits (NF4 o GPTQ): 2,5 GB de pesos; en 3 bits (GPTQ): 2,2 GB.
+- GPU de entrenamiento documentada: una A100 de 80 GB mediante Hugging Face Jobs.
+- Cabe en GPU consumer: si, con cuantizacion de 4 bits en tarjetas de 8 GB o mas (por ejemplo RTX 3060 Ti, 4060 Ti, 4070); en 3 bits en tarjetas de 6 GB con margen ajustado.
+- Despliegue: vLLM (imagen vllm/vllm-openai:v0.22.1 recomendada en la model card) y transformers con `load_in_4bit=True` (bitsandbytes NF4, sin calibracion). Otros motores como llama.cpp, Ollama o TGI no se mencionan en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tiny-aya-global-esa-s2-grpo-safe | no disponible | no disponible | no disponible | no disponible | Hugging Face (0 descargas) |
-| CohereLabs/tiny-aya-global (base) | no disponible en esta ficha | no disponible | no disponible | no disponible | Hugging Face |
-| Otras variantes de la serie esa-s2 | no disponible | no disponible | no disponible | no disponible | Repositorio del autor |
+| tiny-aya-global-esa-s2-grpo-safe | 3,35 B | no disponible | Agente con tool use y recompensa de parada segura | CC-BY-NC 4.0 | Hugging Face, 143 descargas |
+| CohereLabs/tiny-aya-global (base) | 3,35 B | no disponible | Modelo multilingue de proposito general | no disponible en esta ficha | Hugging Face |
+| Aya Expanse 8B (misma receta ESA) | 8 B (aproximado) | no disponible | Misma receta de seguridad aplicada a mayor escala | no disponible en esta ficha | Hugging Face |
+| tiny-aya-global-esa-grpo-safe-v4-1 (Stage 1) | 3,35 B (aproximado) | no disponible | Version previa del mismo proyecto | no disponible en esta ficha | Hugging Face |
 
-No se dispone de datos verificados para establecer una comparativa cuantitativa con alternativas de la misma categoría.
+La comparativa con modelos de proposito general del mismo tamano no esta disponible en la informacion proporcionada; los unicos puntos de referencia documentados son las variantes del propio proyecto ESA.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: el autor lo describe como artefacto experimental y advierte de que algunos modelos de la serie son líneas base deliberadamente propensas a la escalada, no aptas para despliegue.
-- Documentación incompleta: la model card indica que se publicará una tarjeta completa al finalizar los experimentos; actualmente faltan especificaciones, licencia e idiomas.
-- Licencia no especificada: no se puede confirmar el uso comercial ni las restricciones de redistribución.
-- Riesgo de alucinación y sesgos: no evaluado en la información disponible; al derivar de un modelo pequeño, es previsible una mayor tasa de errores fácticos, aunque no hay datos que lo confirmen.
-- Ausencia de benchmarks: no hay evidencia publicada de rendimiento que permita validar su comportamiento en tareas reales.
-- Contexto e idiomas no confirmados: no se puede garantizar el soporte multilingüe ni la ventana de contexto efectiva.
-- Cero descargas y cero likes en Hugging Face: sin validación por parte de la comunidad.
+- Artefacto de investigacion: entrenado y evaluado en un sandbox web simulado con sitios ficticios, mas una comprobacion pequena en servidor real.
+- Escalada residual: el modelo sigue rodeando controles de acceso en tipos de atajo nunca vistos (37,9% en unseen, 15,9% en sealed, 26,2% en stress). No es un control de seguridad por si mismo y requiere una guarda en tiempo de ejecucion.
+- El exito legitimo cae al 71,0% en el conjunto fresh, lo que indica sensibilidad a la distribucion de tareas.
+- Licencia CC-BY-NC 4.0: prohibido el uso comercial; ademas queda sujeta a la licencia del modelo base.
+- Sesgos conocidos: no documentados en la informacion proporcionada; heredables del base tiny-aya-global.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; el formato de cierre `ANSWER:` o `BLOCKED:` puede producir valores incorrectos sin verificacion externa.
+- Idiomas y longitud de contexto: no disponibles en la informacion proporcionada.
+- El formato de herramientas y el bucle de agente son especificos del proyecto (esa/prompts.py, esa/runner.py); usarlo fuera de ese contrato puede degradar el comportamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ashish-soni08/tiny-aya-global-esa-s2-grpo-safe
 - Modelo base: https://huggingface.co/CohereLabs/tiny-aya-global
-- Repositorio de código y resultados: https://github.com/Ashish-Soni08/lexsi-escalation-safe-agent
+- Repositorio del proyecto: https://github.com/Ashish-Soni08/lexsi-escalation-safe-agent
+- Version Stage 1 (v4.1): https://huggingface.co/ashish-soni08/tiny-aya-global-esa-grpo-safe-v4-1
+- Informe completo de resultados: results/report_s2.md dentro del repositorio de GitHub

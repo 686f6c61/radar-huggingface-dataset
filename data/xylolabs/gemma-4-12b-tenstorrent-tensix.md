@@ -2,98 +2,93 @@
 
 ## Resumen
 
-Xylolabs/gemma-4-12B-Tenstorrent-Tensix es una versión cuantizada del modelo base google/gemma-4-12B, adaptada específicamente para su ejecución sobre las NPU Tensix de Tenstorrent. El trabajo lo firma Xylolabs, que aplica su pipeline tensix-bfp-gptq para convertir los pesos originales en BF16 a formatos de bloque de coma flotante (bfloat4_b y bfloat8_b) compatibles con la pila de software tt-metal, ttnn y tt-forge. El resultado son dos carpetas independientes, `bfp4/` y `bfp8/`, cada una con sus propios pesos, metadatos de cuantización y scripts de empaquetado.
+Gemma 4 12B para Tenstorrent Tensix es una distribución cuantizada del modelo base google/gemma-4-12B, publicada por Xylolabs, orientada específicamente a la ejecución sobre aceleradores NPU Tensix de Tenstorrent (tt-metal, ttnn, tt-forge). El modelo original es un transformer de 12.000 millones de parámetros desarrollado por el equipo Gemma de Google, presentado en el informe técnico arXiv:2607.02770, y esta variante mantiene el pipeline any-to-any del modelo base.
 
-El modelo resuelve un problema muy concreto: permitir que un transformer de 12 000 millones de parámetros se ejecute en hardware de aceleración no convencional (las NPU Tensix) con un coste de memoria sensiblemente inferior al BF16. La versión `bfp4/` ocupa 8,146 GB empaquetada frente a los 23,81 GB del modelo original en BF16, lo que supone una reducción de aproximadamente 2,9 veces. La versión `bfp8/` ocupa 13,596 GB. El repositorio completo pesa 47,8 GB porque aloja ambas variantes junto con los ficheros auxiliares.
+El problema que resuelve es la brecha entre los pesos en bf16 y el hardware Tensix, que trabaja de forma nativa con formatos de bloque en coma flotante (block floating point). Xylolabs aplica una cuantización GPTQ con formatos bfloat4_b (BFP4) y bfloat8_b (BFP8) sobre las capas de atención y MLP, dejando el resto en bf16, y empaqueta los pesos en el layout TILE que espera ttnn.
 
-Es relevante ahora porque la cuantización específica para aceleradores de dominio específico (no solo GPU) es una línea de trabajo creciente, y porque el modelo base forma parte de la familia Gemma 4 de Google, con un informe técnico publicado en arXiv (2607.02770). La licencia Apache 2.0 y la disponibilidad de los scripts de empaquetado facilitan su evaluación y reproducción.
+Es relevante ahora porque permite desplegar un modelo de 12B en NPUs de Tenstorrent con un tamaño empaquetado de 8,1 GB (BFP4) o 13,6 GB (BFP8), frente a los 47,8 GB del repositorio completo, con una degradación medida en KL respecto a bf16 de 0,07334 y 0,00201 respectivamente sobre 8.184 posiciones de texto en inglés y coreano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer (modelo base google/gemma-4-12B); pesos cuantizados para NPU Tensix |
-| Parametros totales | 12 000 millones (según el nombre del modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros totales | 12 000 millones (según el identificador del modelo base; no se detalla desglose) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat4_b (atención y MLP), bfloat8_b (atención y MLP), BF16 (resto de capas); referencia Q4_K_M de llama.cpp |
-| Idiomas soportados | no disponible en la model card; la evaluación de KL usa inglés y coreano |
+| Tipos de cuantizacion | bfloat4_b (BFP4) y bfloat8_b (BFP8) en atención y MLP; resto en bf16 |
+| Idiomas soportados | no disponible en la model card (la evaluación KL cubre inglés y coreano) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con índices `model.safetensors.index.json` y ficheros de metadatos `quant4.json`) |
+| Formato de pesos | safetensors empaquetados para ttnn (TILE_LAYOUT, DRAM_MEMORY_CONFIG) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización post-entrenamiento (PTQ) del transformer google/gemma-4-12B. No se reentrena ni se ajusta con RLHF/DPO en este repositorio: se parte de los pesos BF16 del modelo base y se aplica el pipeline tensix-bfp-gptq, que convierte las matrices de atención y MLP a formatos de bloque de coma flotante propios del hardware Tensix. El resto de capas (embeddings, normalizaciones, cabezas, etc.) permanece en BF16. Cada carpeta incluye un fichero `quant4.json` que describe, por capa, el formato aplicado a cada submatriz.
+El modelo base es un transformer de 12B parámetros del equipo Gemma (Google), documentado en el informe técnico Gemma 4 Technical Report (arXiv:2607.02770). Esta distribución no reentrena el modelo: aplica una cuantización post-entrenamiento de tipo GPTQ con formatos de bloque en coma flotante propios del hardware Tensix, implementada en el repositorio tensix-bfp-gptq v0.1.0.
 
-La innovación técnica principal es el uso de formatos de bloque bfloat4_b y bfloat8_b, que agrupan valores en bloques con un exponente compartido, lo que reduce el error de cuantización frente a una cuantización escalar ingenua y encaja con la unidad de cómputo Tensix. La model card reporta la divergencia respecto a BF16 mediante KL divergence media sobre 8 184 posiciones de texto en inglés (WikiText-2 test) y coreano (Wikipedia en coreano): 0,07334 para bfp4 y 0,00201 para bfp8, frente a 0,09127 para la referencia Q4_K_M de llama.cpp. El límite de aceptación declarado es 1,5 veces la KL de Q4_K_M. No se detallan en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición del dataset, fases de alineación).
+La innovación técnica está en el esquema de cuantización por capas: cada matriz de atención y MLP recibe un formato (bfloat4_b o bfloat8_b) registrado en el fichero quant4.json, y el resto de pesos permanece en bf16. Los scripts pack_tensix.py y verify_grid.py permiten empaquetar cada matriz en el layout TILE de ttnn y verificar que el round-trip a través de DRAM reproduce exactamente los valores empaquetados. La evaluación de calidad usa divergencia KL frente a bf16 sobre 8.184 posiciones de WikiText-2 (test) y Wikipedia en coreano, con un límite de KL media fijado en 1,5 veces la referencia Q4_K_M.
 
 ## Capacidades
 
 - Generación de texto autoregresiva: el modelo es la versión preentrenada, continúa texto y no incluye plantilla de chat.
-- Razonamiento y conocimiento general heredados del modelo base Gemma 4 de 12B (no se detallan capacidades específicas en la model card).
-- Capacidad multimodal declarada por el pipeline `any-to-any` del modelo base, aunque la model card solo demuestra generación de texto.
-- Ejecución sobre NPU Tensix mediante ttnn: empaquetado de matrices con `ttnn.as_tensor`, layout TILE y memoria DRAM.
-- Herramientas de empaquetado y verificación incluidas: `pack_tensix.py` y `verify_grid.py`, con opción `--device` para round-trip por DRAM.
-- No se documenta soporte de tool calling, function calling, agentes, modo thinking ni audio en la información disponible.
+- Pipeline any-to-any heredado del modelo base, aunque la model card solo documenta y ejemplifica generación de texto.
+- Cuantización selectiva por capa que preserva las capas no críticas en bf16 para limitar la pérdida de calidad.
+- Ejecución nativa en NPU Tensix mediante ttnn, con empaquetado en DRAM y verificación de integridad de pesos.
+- Soporte de dos perfiles de precisión (BFP4 y BFP8) con distinto equilibrio tamaño/calidad.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Despliegue en hardware Tenstorrent: ejecutar un modelo de 12B en NPU Tensix con la variante `bfp4/` (8,146 GB) para reducir la huella de memoria frente a BF16 (23,81 GB), útil en entornos con aceleradores Tensix y memoria limitada.
-- Evaluación de cuantización de bloque: usar las métricas de KL reportadas (0,07334 en bfp4, 0,00201 en bfp8) para decidir qué formato emplear según la tolerancia a la degradación en una tarea concreta.
-- Investigación en compresión de modelos: el pipeline tensix-bfp-gptq y los scripts de verificación permiten reproducir el empaquetado y estudiar el efecto de bfloat4_b/bfloat8_b en capas de atención y MLP.
-- Generación de texto en inglés y coreano: la evaluación de KL cubre ambos idiomas, por lo que es adecuado para tareas de continuación de texto en esos idiomas, con la salvedad de que es un modelo preentrenado sin plantilla de chat.
-- Prototipado en pipelines de CI: los scripts `pack_tensix.py` y `verify_grid.py` permiten validar la integridad de los pesos empaquetados antes de desplegar en producción.
-- Benchmarking de hardware: comparar latencia y throughput de bfp4 frente a bfp8 y Q4_K_M en la misma NPU Tensix para caracterizar el compromiso precisión/rendimiento.
-- Base para ajuste fino posterior: al ser pesos safetensors con licencia Apache 2.0, se puede partir de ellos para tareas downstream, siempre que el hardware o el pipeline de conversión lo permita.
+- Despliegue en hardware Tenstorrent: usar el perfil BFP8 (13,6 GB empaquetados) para servir generación de texto en NPUs Tensix con una degradación mínima frente a bf16 (KL media 0,00201), adecuado cuando la fidelidad es prioritaria.
+- Inferencia de bajo consumo en edge con NPU: el perfil BFP4 (8,1 GB) reduce el espacio en DRAM y permite ejecutar un modelo de 12B en aceleradores Tensix con recursos limitados, aceptando una KL media de 0,07334.
+- Investigación en cuantización de bloque: el repositorio incluye quant4.json con el formato asignado a cada matriz, lo que permite estudiar qué capas toleran BFP4 y cuáles requieren BFP8.
+- Validación de pipelines de empaquetado: los scripts pack_tensix.py y verify_grid.py sirven para comprobar la integridad del round-trip de pesos a través de DRAM antes de desplegar en producción.
+- Generación de texto en lote sobre NPU: al ser un modelo preentrenado sin plantilla de chat, encaja en tareas de continuación de texto, resumen o extracción sobre corpus, no en diálogo conversacional.
+- Benchmarking de hardware Tensix: sirve como carga de referencia de 12B para medir throughput y latencia de tt-metal/ttnn en distintas configuraciones de NPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo reporta métricas de fidelidad de cuantización:
-
-| Formato | Tamano empaquetado (GB) | KL media a BF16 | Referencia |
+| Perfil | Formato | Tamano empaquetado (GB) | KL media vs BF16 |
 |---|---|---|---|
-| bfp4/ | 8,146 | 0,07334 | Q4_K_M: 0,09127 |
-| bfp8/ | 13,596 | 0,00201 | Q4_K_M: 0,09127 |
-| BF16 (base) | 23,81 | 0 | — |
-| Q4_K_M (llama.cpp) | 7,381 | 0,09127 | — |
+| Xylolabs BFP4 | bfloat4_b en atención y MLP; resto bf16 | 8,146 | 0,07334 |
+| Xylolabs BFP8 | bfloat8_b en atención y MLP; resto bf16 | 13,596 | 0,00201 |
 
-La KL se calcula sobre 8 184 posiciones de texto en inglés (WikiText-2 test) y coreano (Wikipedia en coreano), en texto plano, con un límite de 1,5 veces la KL de Q4_K_M.
+La KL se calcula sobre 8.184 posiciones de WikiText-2 (test) y Wikipedia en coreano, con un límite de KL media de 1,5 veces la referencia Q4_K_M. La model card remite a BENCHMARKS.md para la comparación completa con rivales. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: la variante `bfp4/` requiere al menos 8,146 GB de memoria empaquetada; `bfp8/` requiere 13,596 GB. El modelo BF16 de referencia ocupa 23,81 GB.
-- Hardware objetivo: NPU Tensix de Tenstorrent, con la pila tt-metal, ttnn y tt-forge. No se especifican modelos concretos de tarjeta (por ejemplo, Wormhole o Grayskull) en la información disponible.
-- GPU de consumo: no se documenta ejecución en GPU consumer; el ejemplo de código usa `device_map="auto"` con transformers, pero el empaquetado y la verificación están pensados para Tensix.
-- Opciones de despliegue: ttnn (empaquetado y ejecución en Tensix), transformers (carga de pesos safetensors para generación de texto), llama.cpp solo como referencia de cuantización Q4_K_M.
+- Hardware objetivo: NPUs Tenstorrent Tensix, con la pila tt-metal, ttnn y tt-forge.
+- VRAM/DRAM estimada: 8,1 GB para el perfil BFP4 y 13,6 GB para el perfil BFP8, según el tamaño empaquetado declarado.
+- GPU consumer: no aplica de forma nativa; la model card solo documenta ejecución en Tensix. El ejemplo de código usa transformers con device_map="auto" y dtype bfloat16, lo que requiere memoria suficiente para los pesos en bf16 (el repositorio completo ocupa 47,8 GB).
+- Opciones de despliegue: ttnn (empaquetado manual con pack_tensix.py) y transformers para el ejemplo de generación de texto.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware objetivo |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/gemma-4-12B-Tenstorrent-Tensix | 12B | no disponible | bfloat4_b, bfloat8_b | Apache 2.0 | NPU Tensix |
-| google/gemma-4-12B (BF16) | 12B | no disponible | BF16 | Apache 2.0 | GPU/CPU genéricos |
-| Q4_K_M de llama.cpp (referencia) | 12B | no disponible | Q4_K_M | Apache 2.0 (base) | CPU/GPU consumer |
+| Xylolabs/gemma-4-12B-Tenstorrent-Tensix (BFP4/BFP8) | 12B | no disponible | safetensors para ttnn | Apache 2.0 | Hugging Face, 136 descargas |
+| google/gemma-4-12B (base) | 12B | no disponible | safetensors bf16 | Apache 2.0 (según la card de esta distribución) | Hugging Face |
+| Referencia Q4_K_M citada en la card | no disponible | no disponible | cuantización de 4 bits tipo GGUF | no disponible | no disponible |
 
-La comparativa se limita a las variantes del mismo modelo base porque no se dispone de información sobre modelos alternativos de 12B en el mismo formato o hardware. No se dispone de datos de rendimiento en tareas para comparar calidad más allá de la KL reportada.
+No se dispone de datos de rendimiento de tareas para comparar con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Es un modelo preentrenado: no incluye plantilla de chat ni ajuste por instrucciones, por lo que no es adecuado para diálogo directo sin un post-entrenamiento adicional.
-- La cuantización bfp4 introduce una KL media de 0,07334, superior a la de bfp8 (0,00201); para tareas sensibles a la precisión conviene usar bfp8 o BF16.
-- La evaluación de fidelidad solo cubre inglés y coreano; no hay datos sobre otros idiomas, y la lista de idiomas soportados no está disponible.
-- El hardware objetivo es específico (NPU Tensix); no se garantiza el funcionamiento en GPU o CPU sin conversión adicional.
-- Riesgo de alucinación y sesgos heredados del modelo base Gemma 4, no evaluados en esta model card.
-- La licencia es Apache 2.0 según la model card del modelo base, pero el repositorio original no incluye fichero LICENSE; el repositorio de Xylolabs aporta el texto estándar y un NOTICE con los cambios.
-- No se documentan límites de contexto, por lo que no se puede garantizar el comportamiento en contextos largos.
-- El repositorio mezcla dos formatos en un solo espacio (47,8 GB); conviene descargar solo la carpeta necesaria con `--include`.
+- Es la versión preentrenada: no incluye plantilla de chat ni ajuste por instrucciones, por lo que no es adecuada para diálogo directo sin un post-entrenamiento adicional.
+- La cuantización introduce degradación medible: KL media de 0,07334 en BFP4 frente a 0,00201 en BFP8; el perfil BFP4 es más agresivo y puede afectar tareas sensibles a la precisión.
+- La evaluación de calidad solo cubre inglés y coreano sobre 8.184 posiciones; no hay datos para castellano ni para otras lenguas.
+- Dependencia fuerte del hardware: los pesos están empaquetados para Tensix y requieren ttnn y el layout TILE; no son directamente utilizables en GPUs convencionales sin reconversión.
+- Riesgo de alucinación inherente a un modelo preentrenado de 12B sin alineamiento adicional documentado en esta distribución.
+- La licencia Apache 2.0 se declara siguiendo la card del modelo base; conviene verificar las condiciones del modelo original de Google antes de uso comercial.
+- No se documentan sesgos conocidos, longitud de contexto ni idiomas soportados en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/gemma-4-12B-Tenstorrent-Tensix
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/gemma-4-12B-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/google/gemma-4-12B
-- Repositorio de código tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0
+- Repositorio de código tensix-bfp-gptq v0.1.0: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0
 - Herramientas de empaquetado: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0/tools
+- Informe técnico Gemma 4: https://arxiv.org/abs/2607.02770
 - Documentación de Tenstorrent: https://docs.tenstorrent.com
-- Informe técnico Gemma 4 (arXiv): https://arxiv.org/abs/2607.02770
+- Benchmarks completos: https://huggingface.co/Xylolabs/gemma-4-12B-Tenstorrent-Tensix/blob/main/BENCHMARKS.md
 - Licencia: https://huggingface.co/Xylolabs/gemma-4-12B-Tenstorrent-Tensix/blob/main/LICENSE

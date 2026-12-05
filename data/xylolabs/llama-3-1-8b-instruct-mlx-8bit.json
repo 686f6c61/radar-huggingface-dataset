@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Llama-3.1-8B-Instruct-MLX-8bit",
   "created_at": "2026-11-26T22:08:20.000Z",
-  "updated_at": "2026-12-02T03:14:41.000Z",
+  "updated_at": "2026-12-05T04:54:48.000Z",
   "license": "llama3.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 128,
+  "downloads_30d": 129,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -48,11 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Aerodrome Finance: The Engine Powering Base’s DeFi Liquidity",
-      "url": "https://aerodromefinance.to/",
-      "snippet": "Whether you’re researching Aerodrome Finance for the first time or looking to understand its role in Base’s growth story, this …"
-    }
-  ]
+  "sources": []
 }

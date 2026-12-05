@@ -51,7 +51,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 87,
+  "downloads_30d": 341,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -76,5 +76,11 @@
       "value": 59.35
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "Target Unveils Circle Week - rttnews.com",
+      "url": "https://www.rttnews.com/3520743/target-unveils-circle-week.aspx",
+      "snippet": "Mar 12, 2025 · Target Corporation (TGT) announced Target Circle Week - March 23-29, delivering seven days of exclusive deals …Read more"
+    }
+  ]
 }

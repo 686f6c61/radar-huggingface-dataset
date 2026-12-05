@@ -2,52 +2,50 @@
 
 ## Resumen
 
-Nemotron-Speech-Streaming-EN-0.6B-English-Hebrew-Codeswitching es un ajuste fino (fine-tune) del modelo de reconocimiento automatico del habla (ASR) en streaming de NVIDIA, `nvidia/nemotron-speech-streaming-en-0.6b`, realizado por el usuario Hebrish. El objetivo es dotar al modelo base, entrenado originalmente solo en ingles, de capacidad para transcribir conversaciones con alternancia de codigo (code-switching) entre ingles y hebreo, un fenomeno muy comun en comunidades bilingues. El modelo conserva la arquitectura FastConformer con decodificador RNNT del original y un tamano de aproximadamente 0,6 mil millones de parametros.
+Nemotron-Speech-Streaming-EN-0.6B-English-Hebrew-Codeswitching es un ajuste fino (fine-tune) del modelo de reconocimiento automatico del habla en streaming de NVIDIA, `nvidia/nemotron-speech-streaming-en-0.6b`, adaptado por el usuario Hebrish para transcribir conversaciones que alternan entre ingles y hebreo (code-switching). El modelo parte de una arquitectura FastConformer con decodificador RNNT, disenada especificamente para ASR de baja latencia en modo streaming, y hereda los 0,6 mil millones de parametros del modelo base.
 
-La relevancia de este modelo radica en que aborda un caso practico poco cubierto: el ASR multilingue en tiempo real para pares de idiomas con escrituras y fonetica muy distintas (alfabeto latino frente a alfabeto hebreo). Al partir de un modelo optimizado para streaming de baja latencia, el fine-tune mantiene la capacidad de transcripcion incremental, lo que lo hace adecuado para subtitulado en vivo, asistentes de voz y analisis de reuniones bilingues.
+El problema que aborda es concreto: los sistemas ASR monolingues fallan cuando un hablante cambia de idioma a mitad de frase, algo habitual en comunidades bilingues. Este ajuste incorpora hebreo al vocabulario y al comportamiento del modelo original, que solo cubria ingles, manteniendo la capacidad de streaming. Es relevante para desarrolladores que necesitan transcripcion en tiempo real en entornos bilingues ingles-hebreo, aunque su adopcion es todavia muy limitada (139 descargas, 0 likes en el momento de la consulta).
 
-El repositorio esta publicado bajo la licencia NVIDIA Open Model License y tiene acceso restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo. El modelo base declara solo el idioma ingles en sus metadatos, aunque el fine-tune incorpora hebreo en la practica.
+El acceso al repositorio esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia es la NVIDIA Open Model License, que impone restricciones adicionales sobre el uso comercial respecto a licencias puramente permisivas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | FastConformer con decodificador RNNT (transducer) |
-| Parametros totales | aproximadamente 0,6 mil millones (heredado del modelo base) |
+| Parametros totales | 0,6 mil millones (heredados del modelo base) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio en streaming; ventana dependiente de la configuracion de chunks) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles y hebreo (code-switching); metadatos declaran solo `en` |
+| Idiomas soportados | ingles y hebreo (code-switching); la model card declara `en` como idioma |
 | Licencia | NVIDIA Open Model License |
-| Formato de pesos | NeMo (`.nemo`); no se indica safetensors ni GGUF |
-| Tamano del repositorio | 4,9 GB |
-| Libreria | NeMo |
-| Acceso | restringido (gated) |
+| Formato de pesos | no disponible (repositorio NeMo, tamano 4,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura FastConformer del modelo base de NVIDIA, un encoder convolucional-autoattention disenado para ASR de baja latencia, acoplado a un decodificador RNNT (Recurrent Neural Network Transducer). Esta combinacion permite transcripcion en streaming con emision incremental de tokens, lo que reduce la latencia frente a arquitecturas de atencion completa. El tamano de 0,6 B de parametros lo situa en la gama compacta, apta para despliegue en GPU de consumo o incluso CPU con optimizaciones.
+El modelo base es un FastConformer, una variante del Conformer que reduce el coste computacional mediante subsampling de las representaciones acusticas, acoplado a un decodificador RNNT (Recurrent Neural Network Transducer) que permite decodificacion incremental sin esperar a la frase completa. Esta combinacion es la habitual en los modelos de streaming de NVIDIA NeMo porque ofrece un buen equilibrio entre latencia, precision y consumo de memoria.
 
-El ajuste fino se realizo sobre el checkpoint `nvidia/nemotron-speech-streaming-en-0.6b` utilizando, segun los metadatos del repositorio, el dataset `danielrosehill/Read-Aloud-Voice-Sentences` y `openslr/librispeech_asr`. No se especifican en la informacion disponible el numero de horas de audio de entrenamiento, la composicion exacta del corpus bilingue ni si se aplicaron tecnicas de aumento de datos o regularizacion especificas. Tampoco se documentan detalles sobre el esquema de entrenamiento (learning rate, epocas, estrategia de congelacion de capas) ni sobre posibles etapas de alineacion o rescoring.
+El ajuste fino se ha realizado sobre el checkpoint `nvidia/nemotron-speech-streaming-en-0.6b` e incorpora dos conjuntos de datos: `danielrosehill/Read-Aloud-Voice-Sentences` y `openslr/librispeech_asr`. La informacion disponible no detalla el numero de horas de audio, la composicion exacta del corpus de code-switching ni si se aplicaron tecnicas de aumento de datos o regularizacion especificas. Tampoco se documentan procesos de RLHF ni de optimizacion por preferencias, algo esperable en un modelo ASR.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) en streaming con emision incremental de transcripciones.
-- Transcripcion con alternancia de codigo (code-switching) entre ingles y hebreo dentro de una misma frase o turno de habla.
-- Manejo de audio en tiempo real gracias a la arquitectura FastConformer orientada a baja latencia.
-- Salida de transcripcion en texto con marcas temporales segun la configuracion del decodificador RNNT.
-- Capacidad multilingue limitada a los dos idiomas del fine-tune (ingles y hebreo); no se documentan otros idiomas.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio generation ni modo de razonamiento explicito (thinking mode).
+- Reconocimiento automatico del habla en modo streaming, con emision incremental de transcripciones.
+- Transcripcion de audio que alterna entre ingles y hebreo dentro de una misma locucion (code-switching).
+- Reconocimiento de habla inglesa, heredado del modelo base.
+- Salida de transcripcion con marcas de tiempo a nivel de token o segmento, segun la configuracion de NeMo (no confirmado en la informacion disponible).
+- Integracion con el ecosistema NVIDIA NeMo para entrenamiento, evaluacion e inferencia.
+- No se documenta soporte de tool calling, agentes, vision ni audio multimodal.
+- No se documenta modo de razonamiento explicito ni etiquetas think.
 
 ## Casos de uso
 
-- Subtitulado en vivo para reuniones bilingues ingles-hebreo: el modelo puede transcribir de forma incremental intervenciones que mezclan ambos idiomas, aprovechando la naturaleza streaming de FastConformer para emitir texto con latencia reducida.
-- Asistentes de voz para comunidades bilingues: integracion en pipelines de reconocimiento de comandos donde el usuario alterna ingles y hebreo, manteniendo una sola llamada al modelo en lugar de encadenar dos ASR monolingues.
-- Transcripcion de clases y seminarios en entornos academicos israelies o angloparlantes con estudiantes hebreoparlantes, donde la alternancia de codigo es frecuente.
-- Analisis de llamadas de atencion al cliente: procesamiento por lotes o en tiempo real de grabaciones donde el agente habla ingles y el cliente hebreo, generando transcripciones unificadas para control de calidad.
-- Accesibilidad para personas con discapacidad auditiva en entornos bilingues: generacion de subtitulos en directo para eventos y retransmisiones que combinan ambos idiomas.
-- Investigacion en linguistica computacional sobre code-switching: el modelo sirve como linea base para estudiar el rendimiento de ASR en pares de idiomas con escrituras distintas y para comparar estrategias de fine-tune frente a modelos multilingues genericos.
-- Prototipado de aplicaciones de voz en dispositivos con recursos limitados: su tamano de 0,6 B permite desplegarlo en GPU de consumo o entornos edge, facilitando pruebas de concepto sin infraestructura de datacenter.
+- Transcripcion en tiempo real de reuniones bilingues ingles-hebreo: el modo streaming permite mostrar subtitulos conforme se habla, sin esperar al final de la intervencion, lo que encaja con equipos distribuidos que mezclan ambos idiomas.
+- Subtitulado en directo de webinars y eventos: la baja latencia del decodificador RNNT permite generar subtitulos con retardo acotado, y el ajuste cubre ponentes que alternan idiomas.
+- Atencion al cliente en centros de llamadas: transcripcion de conversaciones donde el agente habla ingles y el cliente hebreo (o viceversa), para alimentar sistemas de analitica y control de calidad.
+- Generacion de actas y notas de reunion: transcripcion diferida de grabaciones con mezcla de idiomas, aprovechando que el modelo mantiene el vocabulario ingles del base y anade hebreo.
+- Accesibilidad para personas con discapacidad auditiva: subtitulado en vivo de contenido audiovisual bilingue, con la ventaja de que el streaming reduce la dependencia de servicios en la nube.
+- Investigacion en ASR multilingue: punto de partida para experimentos de code-switching, fine-tuning adicional o evaluacion de tecnicas de adaptacion sobre FastConformer.
+- Preprocesado de corpus para entrenamiento de otros modelos: transcripcion de audio bilingue para construir datasets etiquetados en dominios donde escasean.
 
 ## Benchmarks y rendimiento
 
@@ -55,40 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamano de 0,6 B de parametros, una estimacion razonable en FP16 ronda los 1,2-1,5 GB de pesos mas overhead de runtime, aunque no se confirma en la documentacion.
-- GPU recomendadas: no especificadas; por tamano, cabria en GPUs de consumo como RTX 3060, RTX 4060 o superiores, asi como en A100/H100 para despliegues de alta concurrencia.
-- Compatibilidad con GPU de consumo: probable por el tamano del modelo, aunque no confirmada oficialmente.
-- Opciones de despliegue: NeMo (libreria nativa), con posibilidad de exportacion a ONNX o TensorRT segun el ecosistema NVIDIA; no se documenta soporte directo en vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 0,6 mil millones de parametros, en FP16 el peso ronda 1,2 GB, y en FP32 unos 2,4 GB, a lo que hay que sumar memoria para buffers de audio y estados del decodificador.
+- GPU recomendadas: no documentadas en la informacion disponible; por tamano, cualquier GPU con al menos 4-6 GB de VRAM deberia poder ejecutar el modelo en FP16, aunque no hay cifras oficiales.
+- Cabe en GPU de consumo: probablemente si, en tarjetas tipo RTX 3060, RTX 4060 o superiores, aunque no esta confirmado por el autor.
+- Opciones de despliegue: NVIDIA NeMo (framework nativo, indicado en la libreria del repositorio). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no estan orientados a modelos ASR de este tipo.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Idiomas | Streaming | Licencia | Acceso |
 |---|---|---|---|---|---|
-| Hebrish/Nemotron-Speech-Streaming-EN-0.6B-English-Hebrew-Codeswitching | ~0,6 B | en, he (code-switching) | no disponible | NVIDIA Open Model License | gated en Hugging Face |
-| nvidia/nemotron-speech-streaming-en-0.6b | ~0,6 B | en | no disponible | NVIDIA Open Model License | publico en Hugging Face |
-| Whisper (OpenAI) | 0,039 B a 1,55 B | multilingue (99 idiomas) | 30 s de audio | MIT | publico |
-| SeamlessM4T (Meta) | ~2,3 B | multilingue | no disponible | CC-BY-NC 4.0 | publico |
+| Este modelo (Hebrish/Nemotron-Speech-Streaming-EN-0.6B-English-Hebrew-Codeswitching) | 0,6 B | ingles, hebreo (code-switching) | si | NVIDIA Open Model License | restringido (gated) |
+| nvidia/nemotron-speech-streaming-en-0.6b | 0,6 B | ingles | si | NVIDIA Open Model License | publico |
+| Whisper large-v3 (OpenAI) | 1,55 B | multilingue (incluye hebreo) | no nativo | MIT | publico |
 
-El modelo se distingue de Whisper por su enfoque streaming nativo y su especializacion en un par de idiomas concreto, mientras que Whisper ofrece cobertura multilingue amplia pero no esta optimizado para baja latencia. Frente al modelo base de NVIDIA, la diferencia clave es la incorporacion del hebreo y la capacidad de code-switching.
+El modelo base de NVIDIA es la referencia directa: mismo tamano y arquitectura, pero sin hebreo ni code-switching. Whisper large-v3 cubre hebreo e ingles de forma nativa, pero no esta disenado para streaming de baja latencia y su licencia es mas permisiva. No se dispone de datos de rendimiento comparativo entre ellos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El fine-tune se ha realizado sobre un corpus limitado (`Read-Aloud-Voice-Sentences` y `LibriSpeech`), lo que puede provocar sobreajuste al dominio de lectura y un rendimiento inferior en habla espontanea o con ruido.
-- El modelo base esta entrenado solo en ingles; la incorporacion del hebreo mediante fine-tune puede presentar sesgos y una calidad desigual entre ambos idiomas, especialmente en hebreo.
-- Riesgo de alucinacion y errores de transcripcion en segmentos con code-switching denso o en acentos no representados en el corpus de entrenamiento.
-- Los metadatos declaran unicamente el idioma `en`, lo que puede inducir a error a herramientas que filtren por idioma.
-- La licencia NVIDIA Open Model License impone condiciones especificas para uso comercial; es necesario revisar sus terminos antes de desplegar en produccion.
-- El acceso es restringido (gated): requiere aceptar condiciones en Hugging Face y no puede descargarse de forma anonima.
-- No se documentan cuantizaciones oficiales ni formatos alternativos (GGUF, ONNX), lo que limita su uso fuera del ecosistema NeMo.
-- El modelo tiene 0 likes y 120 descargas en el momento de la consulta, lo que sugiere una validacion comunitaria muy limitada.
+- Acceso restringido: es necesario aceptar las condiciones en Hugging Face para descargar los pesos, lo que complica la automatizacion de despliegues.
+- Licencia NVIDIA Open Model License: no es una licencia permisiva al estilo Apache o MIT; conviene revisar las clausulas sobre uso comercial y redistribucion antes de integrarlo en producto.
+- Idiomas declarados: la model card solo lista `en`, aunque el nombre y el ajuste indican soporte de hebreo; la cobertura real del hebreo no esta cuantificada.
+- Riesgo de alucinacion y errores en segmentos con ruido, acentos marcados o cambios de idioma muy rapidos, comportamiento habitual en modelos ASR de este tamano.
+- No hay datos publicados de WER ni de evaluacion especifica de code-switching, por lo que la calidad real del ajuste es desconocida.
+- El repositorio tiene 139 descargas y 0 likes: es un ajuste comunitario sin validacion externa amplia.
+- No se documentan sesgos especificos; al derivar de un modelo entrenado principalmente con ingles, es probable que el rendimiento en hebreo sea inferior al del ingles.
+- Para produccion conviene validar con un conjunto propio de audio bilingue antes de confiar en el modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Hebrish/Nemotron-Speech-Streaming-EN-0.6B-English-Hebrew-Codeswitching
 - Modelo base: https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b
 - Dataset Read-Aloud-Voice-Sentences: https://huggingface.co/datasets/danielrosehill/Read-Aloud-Voice-Sentences
-- Dataset LibriSpeech ASR (OpenSLR): https://huggingface.co/datasets/openslr/librispeech_asr
-- DOI del modelo: https://doi.org/10.57967/hf/11107
-- Licencia NVIDIA Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
-- Documentacion de NeMo: https://docs.nvidia.com/nemo-framework/
+- Dataset LibriSpeech ASR: https://huggingface.co/datasets/openslr/librispeech_asr
+- DOI asociado: https://doi.org/10.57967/hf/11107

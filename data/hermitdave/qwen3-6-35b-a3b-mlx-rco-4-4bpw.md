@@ -2,108 +2,100 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-MLX-RCO-4.4bpw es una cuantizacion en formato MLX del modelo Qwen3.6-35B-A3B, desarrollado originalmente por el equipo Qwen (Alibaba). El modelo base es un transformer MoE (Mixture of Experts) hibrido con atencion lineal y atencion completa, torre de vision y cabeza MTP (multi-token prediction), con 35.950 millones de parametros totales y aproximadamente 3.000 millones activos por token. Esta version concreta la prepara Hermit Dave mediante la tecnica RCO (rate-constrained optimization), un asignador de precision mixta con restriccion exacta de bits por peso.
+Qwen3.6-35B-A3B-MLX-RCO-4.4bpw es una cuantización de precisión mixta en formato MLX del modelo Qwen3.6-35B-A3B, desarrollado originalmente por el equipo Qwen de Alibaba. La publica el usuario hermitdave, conocido por sus trabajos de cuantización para el ecosistema Apple Silicon, y está pensada para ejecutar un modelo de arquitectura MoE de 35.951.822.704 parámetros totales en equipos con memoria unificada, alcanzando un tamaño de pesos de aproximadamente 21 GB.
 
-El problema que resuelve esta ficha es el de ejecutar un modelo MoE de casi 36.000 millones de parametros en hardware Apple Silicon con memoria unificada limitada. El checkpoint ocupa 22,76 GB en disco con un bpw efectivo de 5,064, lo que permite cargarlo en una maquina de 64 GB (validado en un M3 Max). La cuantizacion distribuye el presupuesto de bits segun el error de reconstruccion medido por tensor, en lugar de aplicar una penalizacion uniforme.
+El modelo base emplea una arquitectura de mezcla de expertos (MoE) con enrutamiento disperso: el checkpoint almacena los expertos enrutados de forma fusionada en el tensor `mlp.experts.gate_up_proj`, sin índice por experto. La cuantización aplicada es RCO (Rate-Constrained Optimization) de precisión mixta con group size 64 y escala en bfloat16, logrando un promedio de 4,3894 bits por peso (bpw) y manteniendo la cabeza MTP (multi-token prediction) en 4 bits.
 
-Es relevante para desarrolladores que trabajan en inferencia local sobre macOS con MLX: ofrece un equilibrio medido entre tamano, perplexity y rendimiento zero-shot frente a una referencia de tamano equivalente (oQ4e-mtp, 22,13 GB / 4,92 bpw). La validacion reporta perplexity de 7,9726 en WikiText-2 y una media zero-shot de 0,5965 en cinco tareas.
+Su relevancia práctica es doble: por un lado, permite desplegar un MoE de casi 36.000 millones de parámetros en Macs con 32 GB o más de memoria unificada; por otro, demuestra una metodología de cuantización calibrada con FineWeb-Edu e imatrix por experto que conserva un rendimiento razonable en tareas de conocimiento general. La licencia es "other", heredada del modelo base, y los idiomas declarados se limitan al inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido (atencion lineal + atencion completa), torre de vision, cabeza MTP NextN |
-| Parametros totales | 35.817.604.976 (segun safetensors); 35,95 B segun model card |
-| Parametros activos | ~3 B por token (MoE top-8 sobre 256 expertos) |
+| Arquitectura | MoE (mezcla de expertos) transformer, tipo `qwen3_5_moe` |
+| Parametros totales | 35.951.822.704 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX affine, precision mixta RCO, group size 64, escalas y sesgos en bfloat16; anchuras por clase de 3 a 8 bits |
-| Idiomas soportados | en (segun metadatos de Hugging Face) |
-| Licencia | no disponible (la model card remite a la licencia del modelo upstream) |
-| Formato de pesos | safetensors (MLX), cuantizacion affine con config.json["quantization"] |
+| Tipos de cuantizacion | 4-bit MLX de precision mixta (RCO), 4,3894 bpw, group size 64 affine, escala bfloat16; cabeza MTP en 4 bits |
+| Idiomas soportados | inglés (declarado) |
+| Licencia | other |
+| Formato de pesos | safetensors MLX (librería mlx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base consta de 40 capas con atencion hibrida (lineal y completa), tamano oculto de 2048 y una capa MoE con 256 expertos, top-8 y moe_intermediate_size de 512. Incluye una torre de vision (333 tensores en BF16, sin cuantizar) y una cabeza MTP NextN de 1 capa para decodificacion especulativa. Los parametros activos por token rondan los 3.000 millones, lo que reduce el coste computacional por paso frente a un modelo denso del mismo tamano.
+El modelo base es un transformer de mezcla de expertos con enrutamiento top-k: la model card indica que el router es "casi empate", con un margen entre el octavo y el noveno logit inferior a 0,01 para aproximadamente el 29 % de los tokens, lo que implica que una fracción notable de tokens tiene una asignación de experto poco definida. El checkpoint almacena los expertos enrutados fusionados en `mlp.experts.gate_up_proj`, sin índice individual por experto, lo que condiciona el proceso de cuantización.
 
-Esta version no es un reentrenamiento, sino una conversion a MLX y cuantizacion del checkpoint upstream. La tecnica RCO (arXiv:2605.00649, ISTA-DASLab) asigna anchuras de bits por proyeccion resolviendo un problema de optimizacion con restriccion exacta de bits por peso, usando como calibracion la imatrix de bartowski (Qwen_Qwen3.6-35B-A3B-imatrix.gguf) con clip por grupo. Las anchuras resultantes: expertos enrutados a 3 bits (2 tensores) y 4 bits (80 tensores); experto compartido a 4 bits (4) y 8 bits (160); atencion lineal a 6 bits (34) y 8 bits (116); atencion completa a 4 bits (4), 6 bits (15) y 8 bits (25); MTP a 4 bits (1). Se mantienen en BF16 los embeddings, la cabeza de salida, la torre de vision, todas las normas y las puertas del router MoE. El resultado son 22,76 GB en disco y 5,064 bpw efectivos sobre los 35,95 B de parametros fuente.
+La cuantización la realiza hermitdave con su pipeline RCO para MLX. La calibración usa FineWeb-Edu con 512 muestras de 2048 tokens y el tokenizador propio del checkpoint (roundtrip de 1,000). Se aplica una imatrix propia (`hermitdave/Qwen3.6-35B-A3B-imatrix`, 31.111 tensores) con ponderación por experto, aunque, según el autor, solo los tensores de atención y densos reciben dicha ponderación porque los expertos fusionados no son direccionables por índice. El flujo de trabajo contó con asistencia de Hermes Agent (Nous Research). No se detallan en la información disponible los datos de preentrenamiento del modelo base, el número de tokens ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional con plantilla de chat (apply_chat_template).
-- Razonamiento y respuesta a preguntas de conocimiento general (arc, hellaswag, mmlu, winogrande evaluados).
-- Capacidad multimodal imagen-texto segun los tags del repositorio (image-text-to-text) y la torre de vision incluida; no disponible su uso efectivo en mlx-lm, que ignora la torre.
-- Decodificacion especulativa mediante la cabeza MTP NextN (aceptacion greedy a 1 paso del 64,9 %), explotable con runtimes como MTPLX.
-- Capacidades multilingues limitadas al ingles segun los metadatos (language: en).
-- No se documenta soporte de tool calling, function calling ni agentes multi-paso en la informacion disponible.
+- Generación de texto y respuesta a preguntas de conocimiento general, con rendimiento medido en MMLU (0,5325), ARC-Challenge (0,5400), ARC-Easy (0,8175), HellaSwag (0,5425) y Winogrande (0,5300).
+- Razonamiento de sentido común y elección múltiple, evaluado en los cinco benchmarks citados.
+- Cabeza MTP (multi-token prediction) conservada en la cuantización a 4 bits, lo que habilita decodificación especulativa en el runtime MLX.
+- Capacidad multilingüe: no disponible más allá del inglés declarado.
+- Soporte de tool calling, agentes y visión: no disponible en la información proporcionada.
+- Modo de razonamiento extendido (thinking): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: cargar el checkpoint en mlx-lm sobre un Mac con 64 GB de memoria unificada permite servir el modelo sin GPU dedicada, con un pico de memoria medido de 25,2 GB.
-- Prototipado de aplicaciones de chat: la plantilla de chat y el pipeline text-generation permiten montar rapidamente un endpoint conversacional local para pruebas de producto.
-- Evaluacion de estrategias de cuantizacion: investigadores pueden comparar RCO frente a otras tecnicas (oQ4e, GGUF) usando la perplexity y las tareas zero-shot reportadas como referencia reproducible.
-- Decodificacion especulativa acelerada: integrando la cabeza MTP con MTPLX se puede reducir la latencia de decodificacion aprovechando la aceptacion del 64,9 % a un paso.
-- Experimentos con modelos MoE de gran tamano: el bajo numero de parametros activos (~3 B) permite estudiar el comportamiento de expertos y routers en hardware de consumo.
-- Benchmarking de perplexity sobre WikiText-2: la configuracion de validacion (256 secuencias de 512 tokens, 130.816 tokens, sin BOS) sirve como protocolo de comparacion entre checkpoints.
-- Base para pipelines de vision futuros: la torre de vision se conserva intacta en BF16, aunque el runtime actual no la explota; queda disponible para runtimes que la soporten.
+- Asistente local en Mac: el modelo cabe en 21 GB de pesos, por lo que puede ejecutarse en un Mac con 32 GB de memoria unificada y ofrecer generación de texto completamente offline sin depender de APIs externas.
+- Prototipado de aplicaciones de texto en Apple Silicon: gracias al formato MLX nativo, se integra con `mlx-lm` para iterar rápidamente sobre prompts y pipelines de generación en un portátil.
+- Evaluación comparativa de cuantizaciones: sirve como referencia para medir el impacto de distintas imatrix (por ejemplo, frente a la de bartowski) en tareas zero-shot, con una diferencia medida de 0,003 puntos (error estándar aproximado de 0,006).
+- Generación de texto de conocimiento general: adecuado para tareas de resumen y respuesta factual donde el rendimiento en MMLU y ARC-Easy es suficiente, con la cautela de la tasa de alucinación propia de un modelo de este tamaño.
+- Investigación sobre precisión mixta: el checkpoint documenta bpw, group size y calibración, lo que lo convierte en un caso de estudio reproducible para estudiar la pérdida de calidad al cuantizar MoE con expertos fusionados.
+- Inferencia con decodificación especulativa: la cabeza MTP en 4 bits permite experimentar con decodificación especulativa en MLX para reducir la latencia por token en hardware Apple.
+- Despliegue en entornos con restricciones de red: al ser un artefacto local de 45,5 GB de repositorio, puede distribuirse internamente para entornos aislados, siempre que la licencia lo permita.
 
 ## Benchmarks y rendimiento
 
-Validacion en WikiText-2 test (256 x 512 = 130.816 tokens) frente a la referencia de tamano equivalente Jundot/Qwen3.6-35B-A3B-oQ4e-mtp (22,13 GB / 4,92 bpw):
+Evaluación zero-shot del autor, 5 tareas con 400 ejemplos cada una, precisión bruta (sin referencia BF16 puntuada para este checkpoint):
 
-| Metrica | Esta cuantizacion | oQ4e-mtp |
-|---|---|---|
-| Perplexity (menor es mejor) | 7,9726 ± 0,0581 | 7,9772 ± 0,0582 |
-| Media zero-shot (5 tareas x 400) | 0,5965 | 0,5910 |
-| Aceptacion greedy MTP a 1 paso | 64,9 % | 66,0 % |
-| Prefill / decode (tok/s) | 664,2 / 60,0 | no disponible |
-| Memoria pico | 25,2 GB | no disponible |
+| Tarea | Precisión (n=400) |
+|---|---|
+| arc_challenge | 0,5400 |
+| arc_easy | 0,8175 |
+| hellaswag | 0,5425 |
+| winogrande | 0,5300 |
+| mmlu | 0,5325 |
+| Media | 0,5925 |
 
-Precision zero-shot por tarea:
-
-| Tarea | Esta cuantizacion | oQ4e-mtp | Delta |
-|---|---|---|---|
-| arc_challenge | 0,5400 | 0,5275 | +0,0125 |
-| arc_easy | 0,8075 | 0,8050 | +0,0025 |
-| hellaswag | 0,5425 | 0,5325 | +0,0100 |
-| winogrande | 0,5300 | 0,5350 | -0,0050 |
-| mmlu | 0,5625 | 0,5550 | +0,0075 |
-
-No se reporta ratio de recuperacion frente al profesor BF16 de 72 GB porque este no cabe en una maquina de 64 GB.
+Comparación directa con la misma build usando la imatrix de bartowski: 0,5955 frente a 0,5925, diferencia emparejada de -0,003 con error estándar aproximado de 0,006, es decir, empate estadístico. No se han publicado en la información disponible resultados de HumanEval, GSM8K ni comparaciones con el modelo en BF16.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada: pico medido de 25,2 GB durante la inferencia; el checkpoint ocupa 22,76 GB en disco.
-- GPU recomendadas: validado en Apple Silicon M3 Max con 64 GB de memoria unificada; no se reportan pruebas en A100, H100 ni RTX 4090.
-- Consumer GPU: no disponible; el formato MLX esta orientado a Apple Silicon, no a CUDA.
-- Opciones de despliegue: mlx-lm 0.32.2 con MLX 0.32.3 (macOS); para explotar la cabeza MTP, MTPLX. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill de 664,2 tok/s y decode de 60,0 tok/s en el hardware de validacion.
+- VRAM o memoria unificada estimada: unos 21 GB solo para los pesos; con overhead de contexto y caché KV conviene disponer de 24-32 GB.
+- Cabe en Mac con memoria unificada de 32 GB o superior (familias M1 Pro/Max, M2 Pro/Max/Ultra, M3 Pro/Max/Ultra, M4 Pro/Max). No cabe en configuraciones de 16 GB.
+- GPU dedicadas (A100, H100, RTX 4090): el formato MLX está orientado a Apple Silicon; para CUDA sería necesario convertir los pesos o usar otra cuantización del modelo base.
+- Despliegue: `mlx-lm` es el runtime natural; para otros entornos habría que recurrir a versiones GGUF o safetensors del modelo base (vLLM, llama.cpp, Ollama, TGI) no incluidas en este repositorio.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / tamano | Licencia | Rendimiento |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Esta cuantizacion (RCO 4.4bpw) | 35,95 B totales / ~3 B activos | no disponible | MLX safetensors, 22,76 GB, 5,064 bpw | no disponible | PPL 7,9726; zero-shot 0,5965 |
-| Jundot/Qwen3.6-35B-A3B-oQ4e-mtp | 35,95 B totales / ~3 B activos | no disponible | MLX, 22,13 GB, 4,92 bpw | no disponible | PPL 7,9772; zero-shot 0,5910 |
-| Qwen/Qwen3.6-35B-A3B (upstream) | 35,95 B totales / ~3 B activos | no disponible | BF16, ~72 GB | no disponible | no disponible en esta informacion |
+| hermitdave/Qwen3.6-35B-A3B-MLX-RCO-4.4bpw | 35.951.822.704 (MoE) | no disponible | MLX safetensors 4,3894 bpw | other | Hugging Face, 152 descargas |
+| Qwen/Qwen3.6-35B-A3B (base) | 35.951.822.704 (MoE) | no disponible | safetensors BF16 | other | Hugging Face |
+| bartowski/Qwen_Qwen3.6-35B-A3B-GGUF | 35.951.822.704 (MoE) | no disponible | GGUF | other | Hugging Face |
+
+La comparación se limita al mismo modelo base en distintas cuantizaciones, ya que la información disponible no incluye alternativas de otros fabricantes con parámetros y contexto verificables. En calidad medida, la diferencia entre la imatrix propia y la de bartowski es estadísticamente nula (0,5925 frente a 0,5955 de media).
 
 ## Limitaciones y advertencias
 
-- El modelo base esta etiquetado solo para ingles; el rendimiento en castellano no esta documentado.
-- La licencia no esta disponible en los metadatos; la model card remite a la del modelo upstream, por lo que debe verificarse antes de uso comercial.
-- La cuantizacion introduce perdida frente al profesor BF16; no se puede medir el ratio de recuperacion porque el profesor de 72 GB no cabe en 64 GB.
-- mlx-lm ignora la torre de vision y la cabeza MTP: la inferencia es solo de texto y la multimodalidad no esta operativa en ese runtime.
-- La aceptacion MTP a 1 paso (64,9 %) es ligeramente inferior a la referencia (66,0 %), lo que afecta la ganancia de la decodificacion especulativa.
-- winogrande empeora frente a la referencia (-0,0050); las demas tareas mejoran marginalmente.
-- El checkpoint esta validado en un unico entorno (M3 Max 64 GB, macOS, mlx-lm 0.32.2); no hay datos de estabilidad en otros sistemas.
-- Riesgo de alucinacion inherente a modelos generativos; no se documentan evaluaciones especificas de sesgo o toxicidad.
-- El repositorio registra 0 descargas y 0 likes en el momento de la ficha, por lo que no cuenta con validacion de la comunidad.
+- Solo se declara inglés como idioma soportado; el rendimiento en castellano no está evaluado y probablemente sea inferior.
+- El router presenta empates frecuentes (margen inferior a 0,01 entre el octavo y noveno logit en cerca del 29 % de los tokens), lo que puede introducir variabilidad en la selección de expertos y en la calidad de la salida.
+- La imatrix no se aplica a los expertos fusionados, solo a atención y tensores densos, por lo que la cuantización de los expertos es menos informada de lo que sería deseable.
+- No hay referencia BF16 puntuada para este checkpoint, de modo que la pérdida exacta de calidad frente al modelo original no está cuantificada.
+- Riesgo de alucinación inherente a un modelo de este tamaño con MMLU en torno al 53 %; no debe usarse como fuente de verdad sin verificación.
+- Licencia "other" heredada del modelo base: es imprescindible revisar los términos de Qwen antes de cualquier uso comercial.
+- Formato MLX específico de Apple Silicon; no es directamente desplegable en CUDA sin conversión.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- El repositorio ocupa 45,5 GB, aunque los pesos cuantizados son de unos 21 GB; conviene planificar el espacio en disco.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hermitdave/Qwen3.6-35B-A3B-MLX-RCO-4.4bpw
+- Modelo en Hugging Face: https://huggingface.co/hermitdave/Qwen3.6-35B-A3B-MLX-RCO-4.4bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Referencia de tamano equivalente: https://huggingface.co/Jundot/Qwen3.6-35B-A3B-oQ4e-mtp
-- Repositorio RCO: https://github.com/ISTA-DASLab/RCO
-- Paper RCO: arXiv:2605.00649
-- Runtime MTP: https://github.com/youssofal/MTPLX
-- Imatrix de calibracion: Qwen_Qwen3.6-35B-A3B-imatrix.gguf (bartowski)
+- Imatrix del autor: https://huggingface.co/hermitdave/Qwen3.6-35B-A3B-imatrix
+- Cuantización GGUF de bartowski: https://huggingface.co/bartowski/Qwen_Qwen3.6-35B-A3B-GGUF
+- Hermes Agent (Nous Research): https://hermes-agent.nousresearch.com
+- Papers, blogs y demos adicionales: no disponibles en la información proporcionada.

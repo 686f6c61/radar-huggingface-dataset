@@ -2,68 +2,55 @@
 
 ## Resumen
 
-YOLO12s-aerial-vehicle-person es un detector de objetos basado en la arquitectura YOLO12 en su variante "s" (small), ajustado para detectar personas y vehículos en imágenes aéreas capturadas desde drones o UAV. Lo publica el usuario Has1tas (identificado en la model card como hasbitas) como un proyecto independiente orientado a la competición TEKNOFEST de imágenes aéreas. El modelo resuelve la tarea de detección de dos clases concretas (persona y vehículo) sobre vistas cenitales, un dominio en el que los detectores genéricos entrenados con imágenes a nivel del suelo rinden peor por la escala reducida de los objetos, la perspectiva y la variabilidad de iluminación.
+YOLO12s aerial vehicle and person detector es un modelo de deteccion de objetos basado en la arquitectura YOLOv12s de Ultralytics, ajustado para identificar vehiculos y personas en imagenes aereas capturadas por drones. Lo desarrolla el autor independiente Has1tas (publicado tambien bajo el alias 1at33) en el contexto de la competicion TEKNOFEST, un certamen turco de tecnologia aeronautica. El modelo resuelve el problema de la deteccion de blancos pequenos desde perspectiva cenital, un escenario donde los detectores genericos entrenados en imagenes terrestres rinden por debajo de lo esperado.
 
-El checkpoint se generó mediante Ultralytics 8.4.38 con la arquitectura `yolov12s.yaml`, entrenado a 640 píxeles de resolución con batch size 8 y hasta 100 épocas solicitadas (la época guardada es la 48, índice zero-based). Los pesos se distribuyen en formato `.pt` de PyTorch, el formato nativo de Ultralytics, y el repositorio incluye metadatos de entrenamiento y un informe de verificación de empaquetado. La licencia es AGPL-3.0, heredada del framework Ultralytics del que deriva.
+Se distribuye como un unico checkpoint de pesos en formato PyTorch (`.pt`) compatible con la libreria Ultralytics 8.4.38, con dos clases: persona y vehiculo. El checkpoint almacena metricas de validacion agregadas sobre el propio split del proyecto (mAP50 de 0,885 y mAP50-95 de 0,506), aunque no se ha publicado una evaluacion independiente. Su relevancia actual reside en que es un ejemplo de ajuste fino de YOLOv12 para dominio aereo con licencia AGPL-3.0, lo que permite inspeccionar y reutilizar el pipeline completo.
 
-Es relevante ahora por su nicho muy específico: detección aérea de dos clases en el contexto de competiciones de drones, con métricas de validación agregadas publicadas (mAP50 de 0,885 y mAP50-95 de 0,506) y una corrección documentada del orden de las etiquetas de clase respecto al checkpoint original. No es un modelo de propósito general ni un benchmark independiente, sino un artefacto de competición con utilidad acotada.
+El modelo es de proposito especifico: no incluye clases de zonas de aterrizaje ni estimacion de movimiento, y su dataset de entrenamiento es privado y de tamano no documentado. Es, por tanto, una pieza de portafolio y competicion mas que un detector listo para produccion general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO12s (checkpoint `yolov12s.yaml`, Ultralytics 8.4.38) |
+| Arquitectura | YOLOv12s (detector de una etapa, segun `yolov12s.yaml`) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (formato nativo `.pt`; no se documentan exportaciones a ONNX, TensorRT ni GGUF) |
-| Idiomas soportados | no aplica (detección de objetos; las etiquetas de clase se publican en inglés) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (solo se publica checkpoint PyTorch `.pt`; no hay GGUF, ONNX ni TensorRT en el repo) |
+| Idiomas soportados | no disponible (no procesa texto; las etiquetas de clase estan en ingles) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch `.pt` (`yolo12s-aerial-vehicle-person.pt`) |
-
-Otros datos técnicos relevantes extraídos de la model card:
-
-| Parametro | Valor |
-|---|---|
-| Resolución de entrenamiento (`imgsz`) | 640 |
-| Batch size | 8 |
-| Épocas solicitadas | 100 |
-| Época guardada (zero-based) | 48 |
-| Fecha del checkpoint | 2026-04-17T12:39:56 |
-| Clases | 0 = Person, 1 = Vehicle |
-| Tamaño del repositorio | 0,0 GB (según Hugging Face) |
-| Descargas | 29 |
+| Formato de pesos | PyTorch `.pt` (checkpoint Ultralytics) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura YOLO12 en variante small, tal como queda registrado en el campo `train_args` del checkpoint (`yolov12s.yaml`). YOLO12 es la familia de detectores de Ultralytics que introduce mecanismos de atención en el backbone y el cuello, manteniendo el paradigma de detección en una sola pasada y la salida en forma de cajas delimitadoras con puntuaciones de clase. El checkpoint fue entrenado con Ultralytics 8.4.38 a 640 píxeles de entrada, batch de 8 y hasta 100 épocas solicitadas; el estado guardado corresponde a la época 48 (índice zero-based), lo que indica que el entrenamiento no completó necesariamente todas las épocas configuradas.
+El modelo emplea la arquitectura YOLOv12s, un detector de objetos de una etapa de la familia YOLO mantenida por Ultralytics. El checkpoint embebido referencia el fichero de configuracion `yolov12s.yaml`, lo que confirma la variante "small" de la familia. No se dispone de informacion sobre el numero exacto de parametros ni sobre innovaciones de atencion especificas de esta version en la documentacion proporcionada.
 
-No se documenta el número de tokens ni la composición del dataset: la model card indica explícitamente que el entrenamiento se realizó sobre un dataset privado pequeño no publicado, y que ni el tamaño ni la composición exacta del split pueden establecerse a partir de los metadatos del checkpoint. No se menciona RLHF, DPO ni técnicas de alineación (no aplican a un detector). Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal más allá de lo que aporta la propia arquitectura YOLO12. El checkpoint fue sanitizado (se eliminó el estado del optimizador y se redujeron rutas locales a nombres base) y se verificó la equivalencia de predicciones con el original sobre tres imágenes.
+El entrenamiento se realizo con Ultralytics 8.4.38, con `imgsz=640`, batch de 8 y 100 epochs solicitadas; el checkpoint guardado corresponde a la epoch 48 (indice base cero), con fecha 2026-04-17. El dataset es privado, de tamano no documentado y especifico de imagenes de competicion TEKNOFEST; no se especifica el numero de imagenes, la composicion ni si hubo aumentos de datos particulares. No consta RLHF, DPO ni tecnicas de alineacion, algo esperable en un detector. El autor indica que se elimino el estado del optimizador y se sanitizaron rutas personales del checkpoint, preservando hiperparametros, metricas y fechas.
 
 ## Capacidades
 
-- Detección de objetos en imágenes aéreas: dibuja cajas delimitadoras con identificador de clase y puntuación de confianza para las dos clases entrenadas (persona y vehículo).
-- Inferencia sobre CPU: la model card confirma que funciona sin GPU NVIDIA, con `device="cpu"`.
-- Salida estructurada: cada resultado expone `results[0].boxes` con coordenadas, IDs de clase y confianzas, apto para postprocesado programático.
+- Deteccion de objetos en imagenes aereas con dos clases: persona (ID 0) y vehiculo (ID 1).
+- Salida de cajas delimitadoras, IDs de clase y puntuaciones de confianza accesibles via `results[0].boxes`.
+- Inferencia en CPU sin GPU NVIDIA, segun la model card.
+- Compatibilidad con el ecosistema Ultralytics: carga con `YOLO(path)`, prediccion con `model.predict(...)` y guardado de imagenes anotadas.
 - Umbral de confianza configurable (ejemplo con `conf=0.25`).
-- Guardado de predicciones visuales con cajas y etiquetas superpuestas (`results[0].save(...)`).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un detector puro, no un modelo de lenguaje.
-- No soporta capacidades multilingües ni generación de texto.
-- No incluye clases de zonas de aterrizaje ni estimación de movimiento de vehículos a partir de una sola imagen (limitación declarada explícitamente por el autor).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No incluye capacidades multilingues, vision-lenguaje, audio ni modo thinking.
+- No detecta zonas de aterrizaje ni estima movimiento de vehiculos a partir de una sola imagen.
 
 ## Casos de uso
 
-- Detección de personas en imágenes de dron para competiciones TEKNOFEST: el modelo está entrenado específicamente sobre imágenes aéreas de ese contexto, por lo que es adecuado para tareas de localización de personas en vistas cenitales dentro de ese dominio acotado.
-- Conteo de vehículos en estacionamientos o vías vistas desde el aire: permite extraer el número de cajas de clase Vehicle mediante `results[0].boxes`, útil para análisis de ocupación en imágenes capturadas a altitudes similares a las del entrenamiento.
-- Prototipado rápido en pipelines de visión aérea: al cargarse con `ultralytics` y `huggingface_hub` en pocas líneas, sirve como punto de partida para validar una idea de detección aérea antes de invertir en un dataset propio.
-- Análisis offline de fotogramas de vídeo de UAV: la model card menciona que se compararon predicciones sobre fotogramas de vídeo, lo que indica que el modelo puede aplicarse a frames extraídos de grabaciones aéreas para tareas de revisión posterior.
-- Educación y demostraciones de detección aérea: el ejemplo de la model card muestra predicciones reales sobre una imagen de test, útil para ilustrar el funcionamiento de un detector YOLO en dominio aéreo en material docente o demos.
-- Base para fine-tuning en dominios aéreos relacionados: al ser un checkpoint Ultralytics estándar, puede recargarse y reentrenarse sobre un dataset propio de personas y vehículos vistos desde el aire, sirviendo como inicialización.
-- Integración en aplicaciones de inspección visual con CPU: al funcionar sin GPU, puede desplegarse en entornos de borde o portátiles para revisiones no críticas de imágenes aéreas.
+- Monitorizacion de trafico aereo no tripulado: el modelo puede procesar fotogramas de un dron para contar vehiculos y personas en una zona, aprovechando su entrenamiento en perspectiva cenital y su inferencia ligera en CPU o GPU.
+- Analisis posterior de vuelos (post-flight analytics): dado un conjunto de imagenes capturadas durante una mision, el detector etiqueta vehiculos y personas para generar mapas de ocupacion y estadisticas de densidad.
+- Prototipado en competiciones de vision aerea: sirve como baseline ajustado para TEKNOFEST y certamenes similares, permitiendo a equipos partir de pesos ya adaptados al dominio aereo en lugar de entrenar desde cero.
+- Busqueda y rescate simulado: en escenarios de entrenamiento, el detector puede localizar personas en imagenes aereas para validar protocolos de respuesta, siempre con supervision humana y sin uso como sistema certificado.
+- Investigacion en deteccion de objetos pequenos: util como punto de partida para estudiar el rendimiento de YOLOv12s en blancos de baja resolucion y comparar con otros detectores en el mismo dataset.
+- Integracion en pipelines de vision con Ultralytics: al cargarse con la API estandar, puede encadenarse con modulos de seguimiento, georreferenciacion o conteo para construir demos y cuadros de mando.
+- Educacion y divulgacion: ejemplo reproducible de ajuste fino de un detector YOLO para dominio aereo, con checkpoint sanitizado y documentacion de hiperparametros.
 
 ## Benchmarks y rendimiento
 
-Métricas de validación agregadas almacenadas en el checkpoint (split de validación propio del proyecto, no un benchmark independiente):
+Los unicos datos disponibles son las metricas de validacion agregadas almacenadas en el checkpoint, calculadas sobre el split propio del proyecto (no son un benchmark independiente):
 
 | Metrica | Valor |
 |---|---|
@@ -76,48 +63,47 @@ Métricas de validación agregadas almacenadas en el checkpoint (split de valida
 | val/dfl_loss | 1,02543 |
 | fitness | 0,50612 |
 
-No se publican métricas por clase en el checkpoint. No se han publicado resultados de benchmarks independientes (COCO, VisDrone u otros) en la información disponible.
+No se han publicado resultados de benchmarks independientes (COCO, VisDrone u otros) en la informacion disponible, ni metricas por clase.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al ser un YOLO12s a 640 píxeles, la huella es reducida y la model card confirma que la inferencia en CPU es viable.
-- GPU recomendadas: no se especifican en la información proporcionada; el ejemplo oficial usa CPU (`device="cpu"`).
-- ¿Cabe en GPU de consumo? No se documenta, pero el tamaño del repositorio (0,0 GB según Hugging Face) y la variante "s" sugieren un modelo ligero; no se confirma con datos del autor.
-- Opciones de despliegue: Ultralytics (carga nativa con `YOLO(path)`), con dependencias `ultralytics` y `huggingface_hub`. No se documentan exportaciones a vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial; para un detector YOLOv12s a `imgsz=640` en FP32 se sitúa tipicamente en el rango de 1 a 3 GB, aunque el autor no publica cifras.
+- GPU recomendadas: no especificadas por el autor. Por el tamano de la variante "s", cabria esperar buen rendimiento en RTX 3060/4060/4090, A100 o H100, pero no hay datos medidos.
+- CPU: la model card confirma que la inferencia funciona en CPU sin GPU NVIDIA, con `device="cpu"`.
+- Despliegue: la via documentada es Ultralytics (`pip install ultralytics huggingface_hub`) y `hf_hub_download`. No se documentan exportaciones a ONNX, TensorRT, OpenVINO ni integraciones con vLLM, llama.cpp u Ollama (no aplicables a un detector).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Clases | Contexto / entrada | Métricas publicadas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Has1tas/yolo12s-aerial-vehicle-person | YOLO12s | 2 (persona, vehículo) | 640 px | mAP50 0,885; mAP50-95 0,506 (validación propia) | AGPL-3.0 | Hugging Face |
-| Has1tas/yolo26s-aerial-uav | YOLO26s | no disponible en la información | no disponible | no disponible | no disponible | Hugging Face |
-| Has1tas/yolo26m-landing-zones | YOLO26m | zonas de aterrizaje | no disponible | no disponible | no disponible | Hugging Face |
-| YOLO12s estándar (Ultralytics) | YOLO12s | 80 (COCO) | 640 px | no disponible en esta información | AGPL-3.0 | Repositorio Ultralytics |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| YOLO12s aerial vehicle and person (este) | no disponible | imagen 640x640 | mAP50 0,885 / mAP50-95 0,506 (split propio) | AGPL-3.0 | Hugging Face |
+| yolo26s-aerial-uav (mismo autor) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| yolo26m-landing-zones (mismo autor) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| YOLOv12s base (Ultralytics) | no disponible | imagen variable | no disponible en esta ficha | AGPL-3.0 | GitHub Ultralytics |
 
-Los modelos del mismo autor tienen layouts de clase distintos y la model card advierte explícitamente que no deben asumirse intercambiables.
+No se dispone de datos comparativos con detectores aereos de terceros (por ejemplo, variantes de VisDrone) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dataset de entrenamiento privado y pequeño, no publicado; su tamaño y composición no pueden establecerse a partir de los metadatos del checkpoint.
-- Las imágenes y etiquetas específicas de la competición pueden no generalizar a nuevas cámaras, altitudes, ubicaciones o condiciones de iluminación.
-- Objetos pequeños, oclusiones y escenas no vistas pueden provocar detecciones perdidas o etiquetas incorrectas.
-- Las métricas agregadas no establecen el rendimiento por clase; no se publican métricas por clase.
-- No es un sistema certificado de control de vuelo, respuesta a emergencias ni seguridad de aterrizaje; el autor lo declara explícitamente.
-- No incluye clases de zonas de aterrizaje ni estimación de movimiento de vehículos desde una sola imagen.
-- El orden de las etiquetas de clase fue corregido respecto al checkpoint original (los pesos y los IDs de clase se mantuvieron); conviene verificar la correspondencia clase-etiqueta en integraciones.
-- Licencia AGPL-3.0: impone obligaciones de copyleft sobre el código que lo integre en servicios en red; revisar implicaciones para uso comercial.
-- Riesgo de sesgo derivado del dominio de entrenamiento (TEKNOFEST), con posible peor rendimiento fuera de ese contexto.
-- No se documentan cuantizaciones ni exportaciones a otros formatos, lo que limita el despliegue en runtimes no PyTorch sin trabajo adicional.
-- Las métricas provienen del split de validación propio del proyecto y no constituyen un benchmark independiente.
+- Dataset de entrenamiento privado y de tamano no documentado; la composicion exacta del split no se establece en los metadatos.
+- Las imagenes y etiquetas son especificas de competicion, por lo que puede no generalizar a nuevas camaras, altitudes, ubicaciones o condiciones de iluminacion.
+- Objetos pequenos, oclusiones y escenas no familiares pueden provocar detecciones perdidas o etiquetas incorrectas.
+- Las metricas agregadas no permiten conocer el rendimiento por clase; no hay evaluacion independiente.
+- El autor corrige en esta release el orden de las etiquetas de clase (los IDs y pesos se mantienen), lo que puede confundir a quien haya usado el checkpoint original.
+- No es un sistema certificado de control de vuelo, respuesta a emergencias ni seguridad de aterrizaje.
+- Licencia AGPL-3.0: el uso comercial exige cumplir las obligaciones de copyleft del proyecto Ultralytics; conviene revisar los terminos antes de integrarlo en productos propietarios.
+- Riesgo de alucinacion en sentido estricto no aplica (no es generativo), pero si existe riesgo de falsos positivos y negativos.
+- No disponible informacion sobre sesgos demograficos o geograficos del dataset.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Has1tas/yolo12s-aerial-vehicle-person
-- Pesos: https://huggingface.co/Has1tas/yolo12s-aerial-vehicle-person/blob/main/yolo12s-aerial-vehicle-person.pt
-- Proyecto y código fuente: https://github.com/hasbitas/aerial-detection-pipeline
+- Pesos: https://huggingface.co/1at33/yolo12s-aerial-vehicle-person/blob/main/yolo12s-aerial-vehicle-person.pt
+- Metadatos del checkpoint: https://huggingface.co/1at33/yolo12s-aerial-vehicle-person/blob/main/checkpoint_info.json
+- Proyecto companion y codigo fuente: https://github.com/hasbitas/aerial-detection-pipeline
 - Licencia del proyecto: https://github.com/hasbitas/aerial-detection-pipeline/blob/main/LICENSE
-- Modelo relacionado yolo26s-aerial-uav: https://huggingface.co/Has1tas/yolo26s-aerial-uav
-- Modelo relacionado yolo26m-landing-zones: https://huggingface.co/Has1tas/yolo26m-landing-zones
-- Perfil del autor en GitHub: https://github.com/hasbitas
-- Framework Ultralytics: https://github.com/ultralytics/ultralytics
+- Modelo relacionado yolo26s-aerial-uav: https://huggingface.co/1at33/yolo26s-aerial-uav
+- Modelo relacionado yolo26m-landing-zones: https://huggingface.co/1at33/yolo26m-landing-zones
+- Perfil del autor: https://github.com/hasbitas
+- Ultralytics (framework base): https://github.com/ultralytics/ultralytics

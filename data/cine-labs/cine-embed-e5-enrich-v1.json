@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 148,
+  "downloads_30d": 153,
   "trending_score": 0,
   "parameters": 278043648,
   "parameters_human": "278.0M",
@@ -47,32 +47,24 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "CGR Rodez - Horaires des séances & Réservation en Ligne — CGR",
-      "url": "https://www.cgrcinemas.fr/horaire-film/w1200-cgr-rodez/",
-      "snippet": "Consultez les séances des films actuellement à l’affiche au CGR Rodez. Réservez vos places en ligne facilement et découvrez notre …"
-    },
+      "task": "Catalog similarity (held-out)",
+      "dataset": "80 held-out TMDB titles (never trained on)",
+      "metric": "Held-out genre-Jaccard@5",
+      "value": 0.31
+    }
+  ],
+  "sources": [
     {
       "title": "AlloCiné : Cinéma, Séries TV, BO de films et séries, Vidéos, DVD et …",
       "url": "https://www.allocine.fr/",
-      "snippet": "Avec Louise Coldefy, Julia Piaton, Artus et Albert Dupontel, au cinéma le 11 novembre. Peut-on faire le mal en croyant faire le bien ? …"
+      "snippet": "AlloCiné, le site de référence du cinéma et des séries tv ! Découvrez notre recherche d'horaires de films, le programme tv de vos …Read more"
     },
     {
-      "title": "Cinéma CGR Rodez à Rodez (12000 ) - Achat ticket cinéma …",
-      "url": "https://www.allocine.fr/seance/salle_gen_csalle=W1200.html",
-      "snippet": "nov. jeu. nov. ven. nov. sam. nov. dim. nov. lun. nov. mar. nov. jeu. nov. ven. nov. sam. nov. dim. nov. lun. nov. mar. nov. jeu. nov. …"
-    },
-    {
-      "title": "CGR Rodez – Votre cinéma, tarifs et infos pratiques — CGR",
-      "url": "https://www.cgrcinemas.fr/cinema/w1200-cgr-rodez/",
-      "snippet": "Découvrez toutes les infos pratiques de votre cinéma CGR Rodez : tarifs (plein, réduits, 3D), cartes de rechargement et Club CGR."
-    },
-    {
-      "title": "CGR Rodez: programmation et horaires - Cinéfil",
-      "url": "https://www.cinefil.com/cinema/cgr-rodez/programmation",
-      "snippet": "Retrouvez toutes les séances de cinéma du CGR Rodez (Rodez). Les films en salles cette semaine : L’Affaire Marie-Claire, Il faut …"
+      "title": "Cinéma - AlloCiné",
+      "url": "https://www.allocine.fr/film/",
+      "snippet": "Retrouvez tous les films au cinéma, les séances dans toute la France, le guide des meilleurs films à voir, les films à voir à la TV, ...Read more"
     }
   ]
 }

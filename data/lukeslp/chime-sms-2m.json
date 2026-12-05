@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 117,
+  "downloads_30d": 123,
   "trending_score": 0,
   "parameters": 2025114,
   "parameters_human": "2.0M",
@@ -54,31 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "lukeslp (Luke Steuber) - Hugging Face",
-      "url": "https://huggingface.co/lukeslp/datasets",
-      "snippet": "Systemic Functional Linguistics, Communication Disorders, Assistive Technology. @coolhand on bluesky"
-    },
-    {
-      "title": "LLM Leaderboard - Comparison of AI models from OpenAI, Anthropic ...",
-      "url": "https://artificialanalysis.ai/leaderboards/models",
-      "snippet": "Comparison and ranking the performance of over 250 AI models (LLMs) across key metrics including intelligence, price, performance and speed (output speed - tokens per second & latency - TTFT), context window & others."
-    },
-    {
-      "title": "Video Chat SDK - Amazon Chime SDK - AWS",
-      "url": "https://aws.amazon.com/chime/chime-sdk/",
-      "snippet": "The Amazon Chime SDK allows builders to add real-time voice, video, and messaging powered by machine learning into their applications."
-    },
-    {
-      "title": "Comparison of AI Models across Intelligence, Performance, and Price ...",
-      "url": "https://artificialanalysis.ai/models",
-      "snippet": "Comparison and analysis of AI models across key performance metrics including quality, price, output speed, latency, context window & others."
-    },
-    {
-      "title": "ChatGPT: Chat, Work, Create & Code with AI",
-      "url": "https://chatgpt.com/",
-      "snippet": "Use ChatGPT to answer questions, write, create images, complete work, and code—all in one place. Get started for free or download the app."
-    }
-  ]
+  "sources": []
 }

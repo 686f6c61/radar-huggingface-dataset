@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 149,
+  "downloads_30d": 141,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "litert-community (LiteRT Community (FKA TFLite)) - Hugging Face",
-      "url": "https://huggingface.co/litert-community/collections",
-      "snippet": "AI for Mobile, Web, and Embedded Vision models for LiteRT: image classification, detection, segmentation, keypoints, depth, OCR, enhancement, and zero-shot vision ..."
-    },
-    {
-      "title": "LiteRT Community (FKA TFLite) - Hugging Face",
-      "url": "https://huggingface.co/litert-community",
-      "snippet": "LiteRT Community. LiteRT is Google&#x27;s on-device framework for high-performance ML & GenAI deployment on edge platforms. It is the improved successor to TensorFlow Lite. On this com"
-    },
-    {
-      "title": "Introducing Julia 1 | Supersonic Labs",
-      "url": "https://supersoniclabs.ia.br/julia-1/",
-      "snippet": "Julia 1 is our compact decision model. Explore the research, evaluation results, limitations, and model repository."
-    },
-    {
-      "title": "GitHub - google-ai-edge/LiteRT: LiteRT, successor to TensorFlow Lite ...",
-      "url": "https://github.com/google-ai-edge/litert",
-      "snippet": "LiteRT, successor to TensorFlow Lite. is Google's On-device framework for high-performance ML &amp; GenAI deployment on edge platforms, via efficient conversion, runtime, and optimization - goo..."
-    },
-    {
-      "title": "LiteRT: High-Performance On-Device Machine Learning Framework | Google ...",
-      "url": "https://developers.google.com/edge/litert",
-      "snippet": "LiteRT (formerly TensorFlow Lite) is Google&#x27;s framework for running ML and generative AI models on-device, with CPU, GPU, and NPU acceleration."
-    }
-  ]
+  "sources": []
 }

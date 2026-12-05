@@ -2,69 +2,59 @@
 
 ## Resumen
 
-ResearchModel-Prairie-s23 es un checkpoint de generación de texto publicado en Hugging Face por el usuario 123sg bajo licencia Apache 2.0. El autor lo describe como el checkpoint seleccionado de una ejecución de entrenamiento denominada `prairie-release-candidate`, e incluye configuración, pesos, metadatos del tokenizador, estado de entrenamiento y figuras de la release. La model card declara la etiqueta de arquitectura `bert` junto con el pipeline `text-generation`, una combinación poco habitual que sugiere que el modelo podría estar basado en un encoder BERT reutilizado para tareas de generación, aunque no se aporta confirmación explícita.
+ResearchModel-Prairie-s23 es un checkpoint de generación de texto publicado por el usuario 123sg bajo licencia Apache 2.0. El repositorio corresponde a la selección de un checkpoint concreto de una ejecución de entrenamiento denominada `prairie-release-candidate`, e incluye configuración, pesos, metadatos del tokenizador, estado de entrenamiento y figuras de la release. La model card lo presenta como un paquete de release autocontenido, sin detallar el origen de los datos ni la metodología de entrenamiento.
 
-La información pública disponible es muy limitada: no se especifican el número de parámetros, la longitud de contexto, los idiomas soportados ni la composición del dataset de entrenamiento. El tamaño del repositorio aparece como 0.0 GB y el modelo no registra descargas ni likes en el momento de la consulta, lo que apunta a una publicación reciente o de ámbito experimental.
+La información disponible es muy limitada: el repositorio tiene un tamaño de 0.0 GB, no declara idiomas soportados y la model card no especifica arquitectura, número de parámetros ni longitud de contexto. La etiqueta de la librería es `transformers` y la de pipeline es `text-generation`, pero el tag `bert` sugiere una posible base encoder-only, lo que entra en conflicto con la tarea declarada de generación de texto. Esta inconsistencia debe tenerse en cuenta antes de cualquier uso en producción.
 
-La relevancia de esta ficha es, por tanto, la de documentar rigurosamente lo que el autor declara y señalar de forma explícita los vacíos de información. La model card incluye una matriz de evaluación con puntuaciones en escala de cero a uno para quince tareas, pero no se detallan los conjuntos de evaluación utilizados ni la metodología, por lo que esos valores deben interpretarse con cautela.
+La relevancia actual del modelo es escasa para evaluación técnica seria: no hay benchmarks estándar publicados (MMLU, HumanEval, GSM8K), no se documenta el dataset de entrenamiento y las puntuaciones que aparecen en la model card son una matriz de evaluación interna en escala 0-1 sin referencia a conjuntos de test reconocidos. Se recomienda tratarlo como un artefacto de investigación reproducible más que como un modelo listo para despliegue.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | declarada como `bert` en los tags; sin confirmación de si es encoder, decoder o encoder-decoder |
+| Arquitectura | no disponible (tag `bert` en Hugging Face; pipeline declarado `text-generation`) |
 | Parámetros totales | no disponible |
 | Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio incluye pesos y `tokenizer_config.json`, pero no se detalla el formato) |
+| Formato de pesos | no disponible (repo de 0.0 GB; se citan `trainer_state.json` y `tokenizer_config.json`) |
 
 ## Arquitectura y entrenamiento
 
-El autor identifica el modelo con la etiqueta `bert` y la librería `transformers`, e indica que el paquete contiene la configuración, los pesos, los metadatos del tokenizador, el estado de entrenamiento y las figuras de la release. No se especifica si se trata de un transformer encoder, decoder o encoder-decoder, ni se detalla ninguna innovación arquitectónica como atención lineal, decodificación especulativa o mezcla de expertos.
+La model card no describe la arquitectura. El tag `bert` en Hugging Face apunta a una familia encoder-only, mientras que el `pipeline_tag` es `text-generation`, lo que resulta contradictorio. Tampoco se especifican el número de capas, la dimensión oculta, el número de cabezas de atención ni la función de activación. No hay información sobre si se trata de un transformer denso, un MoE o una arquitectura híbrida.
 
-Respecto al entrenamiento, la model card menciona una ejecución llamada `prairie-release-candidate` y señala que el checkpoint fue seleccionado por el runner de evaluación del espacio de trabajo según su resultado agregado de `eval_accuracy`. No se aportan datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni la existencia de fases de ajuste fino supervisado. El archivo `trainer_state.json` se cita como referencia para consultar el paso de entrenamiento seleccionado, pero su contenido no se reproduce en la información disponible.
+Respecto al entrenamiento, solo se indica que el checkpoint fue seleccionado por el "workspace evaluation runner" en función de su resultado agregado `eval_accuracy`, y que la ejecución se llama `prairie-release-candidate`. No se documentan el número de tokens de entrenamiento, la composición del dataset, la existencia de RLHF, DPO o SFT, ni innovaciones técnicas como decodificación especulativa o atención lineal. El archivo `trainer_state.json` se menciona como fuente del paso de entrenamiento seleccionado, pero su contenido no se reproduce en la información disponible.
 
 ## Capacidades
 
-- Generación de texto: es la tarea declarada en el pipeline (`text-generation`).
-- Razonamiento matemático: la model card reporta una puntuación de 0.699 en "Math Reasoning".
-- Razonamiento lógico: puntuación declarada de 0.850 en "Logical Reasoning".
-- Sentido común: puntuación declarada de 0.813 en "Common Sense".
-- Comprensión lectora: puntuación declarada de 0.800 en "Reading Comprehension".
-- Pregunta-respuesta: puntuación declarada de 0.689 en "Question Answering".
-- Clasificación de texto: puntuación declarada de 0.850 en "Text Classification".
-- Análisis de sentimiento: puntuación declarada de 0.833 en "Sentiment Analysis".
-- Generación de código: puntuación declarada de 0.783 en "Code Generation".
-- Escritura creativa: puntuación declarada de 0.764 en "Creative Writing".
-- Generación de diálogo: puntuación declarada de 0.748 en "Dialogue Generation".
-- Resumen: puntuación declarada de 0.826 en "Summarization".
-- Traducción: puntuación declarada de 0.837 en "Translation".
-- Recuperación de conocimiento: puntuación declarada de 0.753 en "Knowledge Retrieval".
-- Seguimiento de instrucciones: puntuación declarada de 0.822 en "Instruction Following".
-- Evaluación de seguridad: puntuación declarada de 0.808 en "Safety Evaluation".
+- Generación de texto: el pipeline declarado es `text-generation`, aunque no se detallan las condiciones de decodificación ni la calidad esperada.
+- Razonamiento matemático y lógico: la model card reporta puntuaciones internas de 0.699 y 0.850 respectivamente, sin especificar los conjuntos de evaluación.
+- Comprensión lectora y question answering: puntuaciones internas de 0.800 y 0.689.
+- Clasificación de texto y análisis de sentimiento: puntuaciones internas de 0.850 y 0.833.
+- Generación de código: puntuación interna de 0.783, sin datos sobre lenguajes soportados ni ejecución de tests.
+- Escritura creativa, diálogo y resumen: puntuaciones internas de 0.764, 0.748 y 0.826.
+- Traducción: puntuación interna de 0.837, sin pares de idiomas declarados.
 - Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se listan idiomas).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Capacidades multilingües: no disponibles (el campo de idiomas está vacío).
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Generación de texto asistida en prototipos: el pipeline declarado es `text-generation`, por lo que puede emplearse para completar prompts y generar borradores en entornos de experimentación, siempre que se valide previamente la calidad real de las salidas.
-- Clasificación y etiquetado de documentos: la model card reporta 0.850 en "Text Classification" y 0.833 en "Sentiment Analysis", lo que sugiere un uso potencial en tareas de categorización de textos y análisis de opinión, sujeto a verificación con datos propios.
-- Resumen automático de documentos: con una puntuación declarada de 0.826 en "Summarization", podría integrarse en flujos de condensación de informes o actas, aunque sin datos sobre longitud de contexto no es posible garantizar el manejo de documentos largos.
-- Traducción asistida: la puntuación declarada de 0.837 en "Translation" permite plantearlo como componente en pipelines de traducción, pero la ausencia de idiomas soportados impide confirmar pares concretos.
-- Generación de código en entornos de desarrollo: la puntuación declarada de 0.783 en "Code Generation" lo hace candidato para asistentes de autocompletado o generación de fragmentos, sin soporte confirmado de tool calling.
-- Sistemas de pregunta-respuesta sobre documentación: la puntuación declarada de 0.689 en "Question Answering" y 0.753 en "Knowledge Retrieval" permiten explorar su uso en asistentes de consulta interna, con validación obligatoria sobre el corpus objetivo.
-- Experimentación académica con arquitecturas BERT para generación: dado el etiquetado `bert` combinado con `text-generation`, resulta útil como caso de estudio para investigar la adaptación de encoders a tareas generativas.
+- Evaluación interna de checkpoints: el modelo puede utilizarse como referencia en pipelines de comparación de checkpoints dentro de un mismo workspace, ya que la model card documenta el criterio de selección (`eval_accuracy` agregado). Es adecuado únicamente en entornos controlados donde se conozca el conjunto de evaluación.
+- Reproducción de experimentos de investigación: al incluir `trainer_state.json` y `tokenizer_config.json`, permite reconstruir el estado de entrenamiento y verificar la reproducibilidad del checkpoint seleccionado.
+- Pruebas de integración con Transformers: sirve para validar que un runtime compatible con `transformers` carga correctamente configuración, pesos y tokenizador antes de desplegar modelos mayores.
+- Generación de texto en prototipos: para tareas de completado de texto en fase de prueba, siempre que se valide la coherencia de las salidas con un conjunto propio, dado que no hay benchmarks estándar publicados.
+- Clasificación y análisis de sentimiento en entornos de laboratorio: las puntuaciones internas de 0.850 y 0.833 sugieren un comportamiento razonable en estas tareas, pero deben revalidarse con datos propios antes de cualquier uso real.
+- Docencia y demostraciones: útil para ilustrar el ciclo completo de publicación de un checkpoint (configuración, pesos, tokenizador, figuras de release) en cursos o talleres de IA open source.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona una matriz de evaluación propia con puntuaciones en escala de cero a uno. No se especifican los conjuntos de evaluación, el tamaño de las muestras ni la metodología, por lo que los valores no son directamente comparables con benchmarks estándar como MMLU, HumanEval o GSM8K.
+La model card presenta una matriz de evaluación interna en escala 0-1, sin indicar los conjuntos de test, el número de ejemplos ni la metodología. Se reproduce a continuación tal cual, sin comparación con modelos externos:
 
-| Evaluación | Puntuación declarada |
+| Evaluación | Puntuación |
 |---|---:|
 | Math Reasoning | 0.699 |
 | Logical Reasoning | 0.850 |
@@ -82,34 +72,32 @@ La model card proporciona una matriz de evaluación propia con puntuaciones en e
 | Instruction Following | 0.822 |
 | Safety Evaluation | 0.808 |
 
-No se han publicado resultados en benchmarks estándar reconocidos (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, ARC, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no conocerse el número de parámetros ni la longitud de contexto.
+- VRAM estimada para inferencia: no disponible, al desconocerse el número de parámetros y la longitud de contexto.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la librería declarada es `transformers`, por lo que el despliegue se realizaría a través de un runtime compatible de Transformers; no se confirma soporte para vLLM, llama.cpp, Ollama o TGI.
+- Compatibilidad con GPU de consumo: no disponible; el tamaño del repo (0.0 GB) no permite estimar si los pesos están incluidos o si se trata de un puntero a artefactos externos.
+- Opciones de despliegue: al declararse `transformers` como librería, se puede intentar la carga con el runtime estándar de Hugging Face. No hay confirmación de compatibilidad con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no identifica modelos comparables de la misma categoría, y la combinación de etiquetas `bert` y `text-generation` junto con la falta de especificaciones impide establecer una comparación fundamentada con alternativas concretas.
+No disponible. La información proporcionada no incluye arquitectura, tamaño ni benchmarks estándar que permitan una comparación rigurosa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Información técnica incompleta: se desconocen parámetros, contexto, idiomas y composición del dataset, lo que impide evaluar su idoneidad para producción.
-- Metodología de evaluación no documentada: las puntuaciones de la model card no indican conjuntos de prueba ni tamaño de muestra, por lo que no son verificables ni comparables con benchmarks estándar.
-- Riesgo de alucinación: no evaluado en la información disponible; cualquier uso generativo requiere validación humana.
-- Sesgos conocidos: no documentados en la información disponible.
-- Limitaciones de idioma: no se especifican idiomas soportados, por lo que no puede garantizarse un rendimiento adecuado en castellano ni en ningún otro idioma concreto.
-- Licencia: Apache 2.0 permite uso comercial y modificación, pero el autor no ofrece garantías sobre el origen de los datos de entrenamiento ni sobre posibles reclamaciones de terceros.
-- Estado del repositorio: tamaño declarado de 0.0 GB y cero descargas, lo que sugiere que los pesos podrían no estar efectivamente subidos o que la publicación es meramente experimental.
-- Ausencia de soporte comunitario: sin descargas ni likes, no hay evidencia de uso en producción ni de validación independiente.
-- Coherencia de etiquetas: la combinación de `bert` con `text-generation` no está explicada en la model card y conviene verificarla antes de integrar el modelo.
+- Inconsistencia de arquitectura: el tag `bert` (encoder-only) choca con el pipeline `text-generation`; conviene verificar la configuración real antes de asumir capacidades generativas.
+- Ausencia de benchmarks estándar: las puntuaciones de la model card son internas, en escala 0-1 y sin conjuntos de test identificados; no son comparables con MMLU, HumanEval o GSM8K.
+- Idiomas no declarados: se desconoce si el modelo soporta castellano u otros idiomas, lo que impide garantizar calidad multilingüe.
+- Contexto desconocido: sin longitud de contexto documentada no se pueden planificar casos de uso con ventanas largas.
+- Riesgo de alucinación: no cuantificado; al no haber evaluación de fidelidad ni de calibración, debe asumirse un riesgo alto en producción.
+- Sesgos: no documentados; no hay información sobre composición del dataset ni evaluaciones de sesgo.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte; la responsabilidad de validación recae en el usuario.
+- Tamaño del repo de 0.0 GB: sugiere que los pesos podrían no estar realmente incluidos o que el artefacto está vacío; verificar antes de integrar en cualquier pipeline.
+- Fecha de creación futura (2026-11-15): metadato anómalo que conviene contrastar con el autor antes de citar el modelo en publicaciones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/123sg/ResearchModel-Prairie-s23
-- Repositorio del autor en Hugging Face: https://huggingface.co/123sg
-- No se han encontrado en la información disponible enlaces adicionales a papers, blogs, repositorios de código o demos.

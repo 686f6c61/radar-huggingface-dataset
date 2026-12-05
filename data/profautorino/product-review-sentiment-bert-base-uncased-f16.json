@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 137,
+  "downloads_30d": 140,
   "trending_score": 0,
   "parameters": 66955010,
   "parameters_human": "67.0M",
@@ -64,5 +64,11 @@
       "value": 0.1785
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "Best DEX Aggregators in 2026 - Slashdot",
+      "url": "https://slashdot.org/software/dex-aggregators/",
+      "snippet": "View a comparison of the best DEX Aggregators software in 2026. Compare DEX Aggregators software user reviews, pricing, …Read more"
+    }
+  ]
 }

@@ -52,7 +52,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 133,
+  "downloads_30d": 134,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -70,16 +70,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "litert-community/LFM2.5-Embedding-350M · Hugging Face",
-      "url": "https://huggingface.co/litert-community/LFM2.5-Embedding-350M",
-      "snippet": "LFM2.5-Embedding-350M_wi8fc.tflite int8 dynamic-range (linears + embedding, convs float) 371 MB mobile + desktop (iPhone-verified bit-exact, 1.2 GiB peak ..."
-    },
-    {
-      "title": "litert-community/LFM2.5-Embedding-350M at main - Hugging Face",
-      "url": "https://huggingface.co/litert-community/LFM2.5-Embedding-350M/tree/main",
-      "snippet": "Notebooks Google Colab Kaggle main LFM2.5-Embedding-350M 2.11 GB Ctrl+K Ctrl+K 1 contributor History:11 commits mlboydaisuke Card: definition line (LiteRT, 2026-09) 040bda1 verifiedabout 2 months ago .gitattributes Safe 1.66 kBAdd LiteRT-LM EmbeddingEngine bundle (LFM2.5-Embedding-350M_fp16.litertlm) — litert-lm >= 0.17.0; same weights and quantization as the .tflite, vectors identicalabout ..."
-    }
-  ]
+  "sources": []
 }

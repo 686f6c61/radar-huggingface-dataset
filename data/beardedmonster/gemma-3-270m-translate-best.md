@@ -2,102 +2,102 @@
 
 ## Resumen
 
-`gemma-3-270m-translate-best` es un modelo de traducción automática de inglés a 77 lenguas africanas, desarrollado por el usuario de Hugging Face BeardedMonster. Se construye mediante ajuste fino completo del modelo `google/gemma-3-270m-it` (268.098.176 parámetros reales según safetensors) y combina un entrenamiento supervisado inicial con una fase de aprendizaje por refuerzo mediante GRPO (Group Relative Policy Optimization) con una recompensa sin referencia ("reference-free"). El checkpoint publicado corresponde a la etapa final de RL (paso 1.433, fase 2c) de una familia de modelos experimentales denominada "Small but Sabi".
+gemma-3-270m-translate-best es un modelo de traducción automática desarrollado por BeardedMonster (Aletheia AI) que traduce del inglés a 77 lenguas africanas. Se construye a partir de un ajuste fino supervisado y posterior aprendizaje por refuerzo con GRPO sobre el modelo base google/gemma-3-270m-it de Google, un transformer decoder-only de 270 millones de parámetros. El modelo resuelve un problema concreto: la escasa cobertura de traducción de alta calidad hacia lenguas africanas de bajos recursos en sistemas abiertos y ligeros.
 
-El modelo resuelve un problema concreto: la cobertura de traducción de calidad hacia lenguas africanas de bajos recursos, un ámbito donde los modelos multilingües generalistas suelen tener un rendimiento muy desigual. La arquitectura subyacente es la de Gemma 3 270M (18 capas, dimensión oculta 640, vocabulario de 262.144 tokens) y el modelo acepta únicamente inglés como lengua origen. La lengua destino se selecciona mediante una convención de etiqueta de texto en el prompt: se indica el nombre de la lengua en inglés y el modelo antepone una etiqueta de tres letras a la traducción.
+La relevancia actual del modelo reside en su tamaño reducido (268.098.176 parámetros reales según safetensors) combinado con una cobertura lingüística amplia: 77 lenguas objetivo de entrenamiento más 8 adicionales marcadas como zero-shot no soportadas. El autor reporta una media de chrF++ de 31,7 en el subconjunto core y 34,1 en el extendido de FLORES+ devtest (45 lenguas, decodificación greedy), frente a 25,1 y 28,7 antes del RL.
 
-Es relevante ahora porque demuestra que un modelo de solo 270M de parámetros puede alcanzar un chrF++ macro de 31,7 en FLORES+ devtest (45 lenguas, subconjunto "clean"), frente a 25,1 del modelo de partida SFT, aunque queda 3,1 puntos por debajo de NLLB-200-3.3B y 0,7 por debajo de NLLB-200-distilled-600M en las 44 lenguas compartidas. Se trata de un lanzamiento de investigación con licencia en estado de borrador y calidad reconocidamente inferior a NLLB-200 en varias lenguas.
+El modelo selecciona el idioma destino mediante el nombre de la lengua en el prompt y antepone una etiqueta de tres letras a la traducción. Solo traduce de inglés a lengua africana, no en sentido inverso ni entre lenguas africanas. Su licencia es de uso comercial libre con atribución obligatoria al autor, sujeta además a los términos de uso de Gemma 3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3 270M: 18 capas, hidden size 640) |
+| Arquitectura | Transformer decoder-only (gemma3_text), ajuste fino de google/gemma-3-270m-it |
 | Parametros totales | 268.098.176 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | ventana de entrenamiento de hasta ~1.000 tokens de origen; generación de documento completo fiable solo hasta ~512 tokens de origen |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el repo ocupa 1,1 GB) |
-| Idiomas soportados | inglés (origen) y 77 lenguas africanas destino (yor, hau, ibo, pcm, efi, twi, ewe, fon, wol, swh, kin, som, orm, amh, tir, lug, lin, zul, xho, afr, sna, nya, sot, tsn, mlg, ibb, urh, bem, tum, run, ven, tso, nso, ssw, nbl, sag, tiv, umb, kmb, mos, kik, luo, kam, bin, dag, oke, shi, dyu, bam, kbp, bbj, kon, kea, kab, nus, swc, lua, kqn, lun, iso, loz, wal, ach, tsc, vmw, kua, seh, nyn, her, yao, sid, ndc, kri, ish, dua, bas, wes) |
-| Licencia | sabiyarn-open-output-v0.1-draft (borrador, no revisado por asesoría legal, no en vigor); sujeto además a los Gemma Terms of Use |
-| Formato de pesos | safetensors |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible de forma explícita; el autor recomienda max_model_len de 4096 en vLLM y advierte de degradación en documentos largos |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; el autor usa bfloat16) |
+| Idiomas soportados | Inglés (origen) y 77 lenguas africanas de destino entrenadas con RL, más 8 zero-shot no soportadas (nde, fat, knc, gaa, men, luy, tzm, ful) |
+| Licencia | Other: uso comercial libre con atribución a "Translation models by Aletheia AI" y cita del paper; sujeto a Gemma Terms of Use y Prohibited Use Policy |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de `google/gemma-3-270m-it`: un transformer decoder-only de 18 capas con dimensión oculta 640 y un vocabulario de 262.144 tokens. El ajuste fino es completo (no LoRA ni adaptadores) sobre el checkpoint instructivo de Gemma 3. La elección de un vocabulario tan amplio para un modelo de este tamaño responde a la arquitectura original de Gemma 3, no a una decisión específica de este ajuste.
+El modelo es un transformer decoder-only de la familia Gemma 3, en su variante de texto de 270 millones de parámetros, partiendo de google/gemma-3-270m-it. El autor aplica primero un ajuste fino supervisado (SFT) y después aprendizaje por refuerzo con GRPO (Group Relative Policy Optimization), una técnica de RL sin modelo crítico separado que optimiza la política directamente a partir de recompensas comparativas por grupo. El pipeline declarado es text-generation y la tarea es traducción.
 
-El entrenamiento se estructura en dos fases: primero un ajuste supervisado (SFT) sobre pares de traducción inglés-lengua africana, y después una fase de RL con GRPO hasta el paso 1.433 (fase 2c), empleando una recompensa sin referencia y endurecida ("hardened reward"). El modelo se entrenó con ventanas de hasta aproximadamente 1.000 tokens de origen. La convención de prompt es estricta: un único turno de usuario con la forma `Translate the text to {Language}:  {english}` (dos espacios tras los dos puntos, sin mensaje de sistema) y el modelo responde con una etiqueta de tres letras seguida de la traducción. Esta familia de 270M usa etiquetas de texto; los modelos de 385M y 1B de la misma familia emplean 125 etiquetas `<iso>` de token único con un prompt distinto.
+El entrenamiento se orienta exclusivamente a la dirección inglés a lengua africana, con el idioma destino especificado por nombre en el prompt y una etiqueta de tres letras como prefijo de salida. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni la función de recompensa empleada en el RL. El autor reporta que el RL mejora la media de chrF++ en FLORES+ devtest de 25,1 a 31,7 (core) y de 28,7 a 34,1 (extendido), lo que cuantifica el efecto del refuerzo. El script es latino salvo amárico y tigriña, que emplean escritura etiópica.
 
 ## Capacidades
 
-- Traducción de inglés a 77 lenguas africanas, seleccionando la lengua destino por su nombre en inglés en el prompt.
-- Salida con etiqueta de tres letras delante de la traducción (requiere post-procesado para eliminar la etiqueta).
-- Decodificación greedy por defecto; el autor documenta que beam search de 4 haces mejora ligeramente el chrF++ (+0,66) y beam 8 (+0,74).
-- No es un modelo conversacional: no mantiene diálogo multi-turno ni traduce hacia inglés ni entre lenguas africanas.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento (thinking mode).
-- Capacidad multilingüe limitada al eje inglés → lengua africana; no se documenta calidad en otras direcciones.
+- Traducción del inglés a 77 lenguas africanas entrenadas con RL, seleccionando el destino por nombre en el prompt.
+- Salida con etiqueta de tres letras al inicio (por ejemplo `yor `) seguida de la traducción, que el usuario debe eliminar.
+- Manejo de una frase o un párrafo corto por prompt; admite decodificación greedy, beam search y penalización de repetición.
+- Cobertura de lenguas con escritura latina y, para amárico y tigriña, escritura etiópica.
+- Ocho lenguas adicionales reconocidas en el prompt pero marcadas como zero-shot no soportadas, no recomendadas para uso.
+- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido según la información disponible.
+- Capacidad multilingüe limitada a la dirección inglés a lengua africana; no traduce en sentido inverso ni entre lenguas africanas.
 
 ## Casos de uso
 
-- Traducción de frases sueltas en aplicaciones de mensajería o atención al ciudadano: el modelo traduce oraciones de forma fiable con decodificación greedy y un presupuesto de 256 tokens nuevos, suficiente para mensajes cortos en lenguas como yoruba, hausa o suajili.
-- Localización de contenidos breves (notificaciones, titulares, formularios) hacia lenguas africanas de bajos recursos: el modelo cubre 77 destinos, incluidos idiomas con muy poca representación en modelos generalistas, y su tamaño de 270M permite desplegarlo en infraestructura modesta.
-- Investigación en traducción de bajos recursos: sirve como línea base reproducible para estudiar el efecto del RL con GRPO sobre un modelo pequeño, ya que el autor publica checkpoints intermedios (SFT y cada etapa de RL) en el archivo privado `AletheiaAING/gemma-3-270m-translate-rl`.
-- Pre-traducción asistida por humanos en ONG o medios locales: el modelo genera un borrador que un hablante nativo revisa, con la ventaja de que el chrF++ de 31,7 (clean) supera claramente al modelo SFT de partida (25,1), lo que reduce el esfuerzo de postedición.
-- Traducción por lotes de frases en pipelines de datos: al ser un modelo de 270M, puede ejecutarse en GPU de consumo y procesar grandes volúmenes de oraciones cortas con decodificación greedy, dividiendo documentos largos en oraciones.
-- Prototipado de sistemas de traducción en entornos con restricciones de hardware: cabe en GPUs de gama media y permite iterar sobre prompts y decodificación sin depender de infraestructura de gran escala.
-- Evaluación comparativa frente a NLLB-200: útil para medir brechas de calidad por lengua y decidir en qué idiomas conviene recurrir a NLLB-200 y en cuáles este modelo es suficiente.
+- Traducción de contenido sanitario y educativo: el modelo puede traducir frases y párrafos cortos del inglés a lenguas como yoruba, hausa o suajili para materiales comunitarios, aprovechando su tamaño reducido para despliegue en entornos con recursos limitados.
+- Localización de interfaces y mensajes de aplicaciones: al aceptar instrucciones de una frase por prompt, encaja en pipelines que traducen cadenas cortas de UI hacia las 77 lenguas entrenadas.
+- Atención al cliente en lenguas africanas: puede generar respuestas o mensajes de soporte en la lengua del usuario a partir de un texto fuente en inglés, con decodificación greedy para resultados deterministas.
+- Traducción de subtítulos y textos breves: su comportamiento estable con beam search de 4 haces (+0,66 chrF++ sobre greedy) lo hace adecuado para líneas de subtítulo de una sola frase.
+- Investigación en traducción de bajos recursos: sirve como línea base ligera y reproducible (270M parámetros) para comparar con NLLB-200 en las 44 lenguas compartidas, con una diferencia reportada de 3,1 chrF++ frente a NLLB-200-3.3B en el subconjunto core.
+- Despliegue en dispositivos o servidores modestos: con 268 millones de parámetros y pesos en bfloat16, puede servirse con vLLM o transformers en hardware consumer, útil para organizaciones con presupuesto limitado.
+- Generación de datos multilingües sintéticos: puede producir traducciones de referencia en inglés a lengua africana para aumentar corpus de entrenamiento de otros sistemas, siempre con revisión humana.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en FLORES+ devtest, inglés → X, decodificación greedy, 45 lenguas, 48 frases por lengua:
+Resultados reportados por el autor en FLORES+ devtest (45 lenguas, decodificación greedy) mediante chrF++:
 
-| Conjunto | Metrica | Este modelo (RL-final) | Modelo SFT de partida |
-|---|---|---|---|
-| clean (frase inglesa nunca vista en SFT) | macro chrF++ | 31,7 | 25,1 |
-| no_pair (par de referencia no visto en SFT) | macro chrF++ | 34,1 | 28,7 |
+| Metrica | Antes de RL | Despues de RL |
+|---|---|---|
+| Subconjunto core (48 frases) | 25,1 | 31,7 |
+| Subconjunto extendido | 28,7 | 34,1 |
 
-Comparación con NLLB-200 en las 44 lenguas compartidas: el modelo queda 3,1 chrF++ (clean) y 3,8 (no_pair) por debajo de NLLB-200-3.3B, y 0,7 (clean) y 1,7 (no_pair) por debajo de NLLB-200-distilled-600M.
+Comparación en las 44 lenguas compartidas con NLLB-200 (subconjunto core):
 
-Estudio de decodificación (20 lenguas × 200 frases, presupuesto de 320 tokens): greedy 32,52 chrF++; beam 4 33,18; beam 8 33,26. La penalización por repetición de 1,1 reduce el chrF++ en 1,48 y `no_repeat_ngram_size` 3 en 1,06; el muestreo con temperatura es peor que greedy.
+| Modelo | Diferencia chrF++ frente a este modelo |
+|---|---|
+| NLLB-200-3.3B | +3,1 a favor de NLLB |
+| NLLB-200-distilled-600M | +0,7 a favor de NLLB |
 
-Generación de documento completo (tasa de finalización / tasa de bucles por bin de longitud de origen): b64 98 % / 0 %; b256 97 % / 1 %; b512 92 % / 13 %; b1024 65 % / 53 %; b2048 42 % / 73 %; b4096 31 % / 73 %.
-
-No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible.
+Ajustes de decodificación medidos por el autor: beam search con 4 haces aporta +0,66 chrF++ sobre greedy (20 lenguas x 200 frases); una penalización de repetición de 1,1 reduce chrF++ en 1,48; el muestreo rinde peor que greedy. En documentos completos, la decodificación greedy finaliza el 98, 97, 92, 65, 42 y 31 % de los documentos con aproximadamente 64, 256, 512, 1.024, 2.048 y 4.096 tokens de origen respectivamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 268M parámetros, en bfloat16 los pesos ocupan aproximadamente 0,54 GB; el repo completo pesa 1,1 GB. La VRAM total dependerá del backend y de la longitud de secuencia, pero es muy reducida.
-- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; el autor usa `device_map="auto"` con `torch_dtype=torch.bfloat16`. Funciona en A100, H100, RTX 4090 y GPUs de gama media.
-- Cabe en GPU de consumo: sí, con amplio margen, incluidas GPUs de gama baja con suficiente VRAM para el contexto.
-- Opciones de despliegue: la model card documenta `transformers` (`AutoModelForCausalLM`); los tags incluyen `text-generation-inference` y `endpoints_compatible`. No se documentan instrucciones para llama.cpp, Ollama ni vLLM.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: en bfloat16, los 268 millones de parámetros ocupan aproximadamente 0,54 GB de pesos, más overhead de activaciones y caché KV; cabe holgadamente en GPUs con 4-8 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; en servidor, A100 o H100 no son necesarias pero funcionan.
+- Cabe en GPU consumer: sí, en la práctica totalidad de GPUs con al menos 4 GB de VRAM.
+- Opciones de despliegue: transformers (código de ejemplo con AutoModelForCausalLM y bfloat16) y vLLM (max_model_len 4096, temperatura 0,0, stop_token_ids [106]). No se documentan llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles de forma numérica; el tamaño reducido sugiere latencias bajas, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (FLORES+ devtest, 44 lenguas compartidas) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (chrF++ core) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gemma-3-270m-translate-best | 268M | entrenamiento ~1.000 tokens origen; documento completo fiable hasta ~512 | 31,7 chrF++ (clean) / 34,1 (no_pair) | sabiyarn-open-output-v0.1-draft (borrador) + Gemma Terms | Hugging Face, safetensors |
-| NLLB-200-3.3B | 3.300M | no disponible | 3,1 chrF++ (clean) / 3,8 (no_pair) por encima de este modelo | no disponible en la información | no disponible en la información |
-| NLLB-200-distilled-600M | 600M | no disponible | 0,7 chrF++ (clean) / 1,7 (no_pair) por encima de este modelo | no disponible en la información | no disponible en la información |
-| gemma-3-270m-science-translate-best | 270M | no disponible | no disponible | misma familia (borrador) | Hugging Face (variante de dominio científico) |
+| gemma-3-270m-translate-best | 268M | no disponible (recomendado 4096 en vLLM) | 31,7 | Comercial con atribución + Gemma Terms | Hugging Face |
+| NLLB-200-3.3B | 3.300M | no disponible | 34,8 (3,1 por encima) | CC-BY-NC (no comercial) | Hugging Face |
+| NLLB-200-distilled-600M | 600M | no disponible | 32,4 (0,7 por encima) | CC-BY-NC (no comercial) | Hugging Face |
+
+La comparación se limita a las 44 lenguas compartidas con NLLB-200 en el subconjunto core. Este modelo ofrece un tamaño mucho menor y licencia de uso comercial, a cambio de una calidad ligeramente inferior a NLLB-200-distilled-600M y claramente inferior a NLLB-200-3.3B en esas lenguas.
 
 ## Limitaciones y advertencias
 
-- Licencia en estado de borrador: `sabiyarn-open-output-v0.1-draft` no ha sido revisada por asesoría legal y no está en vigor; además, el modelo deriva de Gemma 3 y queda sujeto a los Gemma Terms of Use.
-- Varias fuentes de entrenamiento son no comerciales o de licencia no declarada, según la propia model card, lo que condiciona el uso comercial.
-- Calidad inferior a NLLB-200 en varias lenguas: 3,1 chrF++ por debajo de NLLB-200-3.3B y 0,7 por debajo de NLLB-200-distilled-600M en las 44 lenguas compartidas.
-- Solo traduce desde inglés; no traduce hacia inglés ni entre lenguas africanas, y no es un modelo conversacional.
-- Riesgo de bucles y repeticiones en textos largos: la generación de documento completo falla en el 53 % de los documentos de 1.024 tokens de origen y en el 73 % de los de 2.048 y 4.096; se recomienda dividir en oraciones.
-- El beam search produce bucles con más frecuencia que greedy en algunas lenguas (nuer, kabiye); el autor recomienda beam 4 con fallback a greedy si la salida está inacabada, repetitiva o vacía.
-- Las penalizaciones por repetición y frecuencia degradan la calidad medida (penalización 1,1: −1,48 chrF++; `no_repeat_ngram_size` 3: −1,06); no se recomienda `frequency_penalty`.
-- Riesgo de alucinación y de sesgos: no se documentan evaluaciones específicas de sesgo ni de fidelidad semántica más allá de chrF++.
-- Es un lanzamiento de investigación preliminar ("Small but Sabi", paper en preparación); el autor advierte que la calidad está muy por debajo de NLLB-200 en varias lenguas.
-- El modelo fue publicado anteriormente como `BeardedMonster/gemma-3-270m-translate-rl2c` (rama `latest`), lo que puede generar confusión sobre la versión canónica.
+- Solo traduce de inglés a lengua africana; no soporta la dirección inversa ni traducción entre lenguas africanas.
+- Ocho lenguas del prompt (nde, fat, knc, gaa, men, luy, tzm, ful) son zero-shot no soportadas; para nde y knc el modelo ni siquiera emite la etiqueta.
+- Degradación severa en documentos largos: solo el 31 % de los documentos de 4.096 tokens de origen se completan con greedy; el autor recomienda dividir en frases.
+- Riesgo de alucinación y de traducciones inexactas en lenguas de bajos recursos, coherente con su tamaño de 270M y su calidad inferior a NLLB-200 en las lenguas comparadas.
+- La salida incluye una etiqueta de tres letras que debe eliminarse manualmente; el prompt exige dos espacios tras los dos puntos y ningún mensaje de sistema.
+- El muestreo y la penalización de repetición empeoran la calidad; se recomienda greedy o beam search.
+- Licencia comercial con atribución obligatoria ("Translation models by Aletheia AI") y cita del paper; además aplican los Gemma Terms of Use y la Prohibited Use Policy, que imponen restricciones adicionales.
+- No se documentan sesgos específicos ni evaluación de robustez más allá de FLORES+ y otros benchmarks citados parcialmente.
+- No hay datos publicados sobre cuantización ni sobre despliegue en llama.cpp u Ollama.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BeardedMonster/gemma-3-270m-translate-best
-- Licencia (borrador): https://huggingface.co/BeardedMonster/gemma-3-270m-translate-best/blob/main/LICENSE_DRAFT.md
-- Variante de dominio científico: https://huggingface.co/BeardedMonster/gemma-3-270m-science-translate-best
 - Modelo base: https://huggingface.co/google/gemma-3-270m-it
-- Archivo de checkpoints intermedios (privado): AletheiaAING/gemma-3-270m-translate-rl
-- Paper, blog o demo: no disponible en la información proporcionada.
+- Paper citado por el autor: no disponible en la información proporcionada
+- Repositorio o demo adicional: no disponible en la información proporcionada

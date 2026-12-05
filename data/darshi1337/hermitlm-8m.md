@@ -2,88 +2,101 @@
 
 ## Resumen
 
-hermitlm-8M es un modelo de lenguaje causal de tipo transformer, con aproximadamente 8 millones de parámetros, desarrollado por el usuario darshi1337 y publicado en Hugging Face bajo licencia MIT. Su propósito es muy específico: mantener conversaciones de rol interpretando a un pequeño cangrejo en un mundo acuático. No es un modelo de propósito general, sino una demostración de cómo un modelo extremadamente pequeño puede especializarse en una persona concreta mediante ajuste supervisado (SFT) sobre plantillas y paráfrasis escritas a mano.
+HermitLM-8M es un transformer causal de aproximadamente 8,29 millones de parametros desarrollado por el usuario darshi1337 y publicado en Hugging Face bajo licencia MIT. Se trata de un modelo de juguete (tiny-llm) entrenado para mantener una persona concreta: hablar como un pequeno cangrejo en un mundo acuatico. No es un modelo de proposito general, sino un experimento de personificacion y ajuste fino supervisado a muy pequena escala, orientado a demostrar tecnicas de entrenamiento, LoRA/QLoRA y exportacion a ONNX para navegador.
 
-El modelo se distribuye en varios formatos: un checkpoint de PyTorch (`best_model.pt`), una exportación ONNX de precisión completa y una versión cuantizada a uint8 de unos 9 MB pensada para ejecutarse en el navegador. Incorpora además dos sondas de decisión entrenadas sobre características congeladas: una sonda de intención de 7 vías y otra de enrutamiento de herramientas de 4 vías (matemáticas, web, FAQ, chat).
+El modelo emplea una arquitectura transformer clasica de 6 capas con atencion multi-cabeza (8 cabezas), dimension oculta de 320, FFN SwiGLU de 800 y embeddings posicionales rotatorios (RoPE), con un vocabulario BPE de 3.766 tokens y una longitud maxima de secuencia de 512. Se distribuye en diez variantes que cubren el checkpoint base, versiones con LoRA y QLoRA, y etapas opcionales de PPO y DPO, ademas de exportaciones ONNX cuantizadas en uint8 para ejecucion en el navegador.
 
-Su relevancia es acotada pero interesante para quien investigue modelos ultrapequeños, despliegue en el navegador o evaluación de personas y enrutamiento de herramientas en entornos con recursos mínimos. No compite con modelos de propósito general ni debe evaluarse con esos criterios.
+Su relevancia es principalmente didactica y experimental: demuestra un flujo completo de entrenamiento, evaluacion con probes de intencion y enrutamiento de herramientas, ajuste con adaptadores de bajo rango y despliegue en entornos con recursos minimos. No esta pensado para tareas de produccion de proposito general, y su rendimiento en generalizacion fuera de distribucion es limitado, como reflejan sus propias metricas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (6 capas, dim. oculta 320, 8 cabezas, FFN SwiGLU 800, posiciones aprendidas, LayerNorm, LM head con pesos atados) |
-| Parámetros totales | ~8 millones |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (secuencia máxima) |
-| Tipos de cuantización | uint8 (ONNX cuantizado, ~9 MB); checkpoint PyTorch en precisión completa |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer causal decoder-only, 6 capas, hidden dim 320, 8 cabezas, FFN SwiGLU 800, RoPE, LayerNorm, LM head con pesos atados |
+| Parametros totales | 8.286.726 (variante RoPE); 8.450.566 (variante legacy) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantizacion | uint8 (ONNX cuantizado, ~9,9 MB); base 4-bit estilo NF4 en QLoRA (~7,2 MB) |
+| Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`best_model.pt`), ONNX (`model.onnx`, `model.quant.onnx`), tokenizer BPE (`tokenizer.json`) |
+| Formato de pesos | PyTorch (.pt: best_model.pt, adaptadores LoRA/QLoRA, checkpoints PPO/DPO), ONNX (model.onnx, model.quant.onnx, variantes quant) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal de 6 capas con dimensión oculta de 320, 8 cabezas de atención, FFN SwiGLU de dimensión 800, posiciones aprendidas, LayerNorm y cabeza de lenguaje con pesos atados al embedding. El vocabulario es de 3774 tokens con tokenizador BPE de nivel de bytes, y la secuencia máxima es de 512 tokens. El repositorio incluye el `config.json` con la configuración completa de modelo y entrenamiento.
+El modelo es un transformer causal decoder-only con 6 capas, dimension oculta de 320, 8 cabezas de atencion y una FFN SwiGLU de dimension 800. Usa embeddings posicionales rotatorios (RoPE) sobre queries y claves en lugar de una tabla de posiciones aprendida, LayerNorm y una cabeza LM con pesos atados a los embeddings de entrada. El vocabulario es un BPE a nivel de byte de 3.766 tokens y la secuencia maxima es de 512. La variante legacy conserva posiciones aprendidas y cuenta con 8.450.566 parametros.
 
-El entrenamiento consistió en SFT durante 32.000 pasos sobre 104.200 ejemplos, combinando plantillas balanceadas y aproximadamente 4.200 paráfrasis naturales escritas a mano, con variantes prefijadas por la persona `[mode crab]`. El checkpoint publicado es el modelo SFT; las etapas PPO y DPO son opcionales dentro del repositorio. Según la model card, la perplejidad es de 1,931 y la recompensa de persona ronda 0,50 con variación entre muestreos.
+El entrenamiento consistio en un ajuste fino supervisado (SFT) de 27.200 pasos sobre un esquema de 32.000 (detenido tras estancarse la evaluacion), con 104.200 ejemplos compuestos por plantillas balanceadas, aproximadamente 4.200 parafrasis naturales escritas a mano y variantes con prefijo de persona "[mode crab]". El checkpoint distribuido es el modelo SFT; las etapas de PPO y DPO son opcionales. Se entrenaron tambien adaptadores LoRA (800 pasos) y QLoRA (400 pasos) con 253.440 parametros cada uno sobre la base congelada, en una Intel Arc XPU, con una mejora marginal de la perdida de evaluacion (0,6608 a 0,6594 en LoRA; 0,6610 a 0,6599 en QLoRA). El QLoRA mantiene la base congelada en formato 4-bit estilo NF4.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con una persona fija (cangrejo en un mundo acuático).
-- Diálogo de rol con plantillas y paráfrasis naturales; sensible al prefijo de modo `[mode crab]`.
-- Sonda de intención de 7 vías sobre características congeladas (`decision_probe.pt`).
-- Sonda de enrutamiento de herramientas de 4 vías: matemáticas, web, FAQ y chat (`decision_tool_probe.pt`).
-- Exportación ONNX ejecutable en navegador, con versión cuantizada uint8 de ~9 MB.
-- No se documentan capacidades de tool calling nativo, agentes, visión, audio ni razonamiento multi-paso más allá de las sondas mencionadas.
+- Generacion de texto conversacional con persona fija (cangrejo en un mundo acuatico).
+- Roleplay y mantenimiento de personaje a traves de prefijos de modo ("[mode crab]").
+- Clasificacion de intencion mediante probes: probe de 7 vias y cabeza de 21 vias sobre caracteristicas congeladas.
+- Enrutamiento de herramientas (tool routing) de 4 vias: matematicas, web, FAQ y chat, mediante probe dedicado.
+- Ajuste fino con LoRA y QLoRA (adaptadores de rango 8, alpha 16).
+- Exportacion a ONNX con cuantizacion uint8 para inferencia en navegador.
+- Capacidades multilingues: limitadas al ingles.
+- No dispone de vision, audio, modo de razonamiento explicito ni soporte nativo de function calling mas alla del probe de enrutamiento.
 
 ## Casos de uso
 
-- Demostración educativa de ajuste de persona en modelos ultrapequeños: sirve para ilustrar el flujo completo (tokenizador BPE, SFT, exportación ONNX) en cursos y tutoriales, dado su tamaño de ~8M parámetros y su licencia MIT.
-- Chat de rol embebido en navegador: la versión `model.quant.onnx` (~9 MB) permite ejecutar la conversación íntegramente en el cliente sin backend, con fallback a `model.onnx` de precisión completa.
-- Enrutamiento de intenciones en asistentes ligeros: la sonda de 7 vías puede clasificar la intención del usuario antes de derivar a otro componente, con un coste computacional mínimo.
-- Enrutamiento de herramientas en prototipos: la sonda de 4 vías (math/web/faq/chat) permite decidir si una consulta requiere cálculo, búsqueda web, respuesta de FAQ o chat libre, con una precisión reportada de 0,725 sobre 80 consultas escritas a mano.
-- Pruebas de concepto de personajes para videojuegos o experiencias interactivas: la persona fija y el vocabulario reducido encajan en NPCs con diálogo acotado y recursos muy limitados.
-- Investigación sobre generalización de personas: el contraste entre la precisión de la sonda en filas de evaluación generadas (0,9998 en 7 vías) y en mensajes retenidos escritos a mano (0,6212) ofrece un caso de estudio sobre la brecha de generalización en modelos pequeños.
-- Evaluación de pipelines de cuantización: la comparación entre `model.onnx` y `model.quant.onnx` permite medir el impacto de la cuantización uint8 en un modelo de juguete antes de aplicarla a modelos mayores.
+- Demostracion educativa de entrenamiento de transformers: sirve para ilustrar el ciclo completo de SFT, evaluacion por perplejidad y probes sobre un modelo de menos de 10M de parametros.
+- Chat de personaje en navegador: la exportacion ONNX cuantizada (~9,9 MB) permite ejecutar el modelo integramente en el cliente sin backend, adecuado para demos interactivas de roleplay.
+- Experimentacion con LoRA y QLoRA: los adaptadores publicados y los scripts de carga permiten estudiar el efecto del ajuste de bajo rango sobre una base congelada de tamano minimo.
+- Enrutamiento de intenciones en prototipos: el probe de 4 vias (math/web/faq/chat) puede emplearse como clasificador ligero en un pipeline de enrutamiento previo a un modelo mayor.
+- Pruebas de pipelines de exportacion ONNX: util para validar flujos de conversion PyTorch a ONNX y cuantizacion uint8 en entornos con recursos escasos.
+- Investigacion sobre generalizacion en modelos diminutos: la brecha entre evaluacion sobre datos generados (0,9988 en probe de 7 vias) y datos escritos a mano (0,5303) ofrece un caso de estudio sobre sobreajuste a plantillas.
+- Educacion en despliegue en el borde (edge): permite probar inferencia en CPU o en el navegador con un consumo de memoria minimo.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Resultado |
+| Metrica | Resultado |
 |---|---|
 | Perplejidad | 1,931 |
-| Recompensa de persona | ~0,50 (varía según muestreo) |
-| Sonda de 7 vías (filas de evaluación generadas) | 0,9998 |
-| Sonda de 21 vías (filas de evaluación generadas) | 0,9932 |
-| Sonda de 7 vías (126 mensajes retenidos escritos a mano) | 0,6212 |
-| Sonda de enrutamiento de herramientas (80 consultas escritas a mano) | 0,725 |
-| Enrutamiento web (antes/después de añadir consultas naturales y negativos difíciles) | 0,15 → 0,65 |
+| Persona reward (aproximado, con variacion por muestreo) | 0,46 |
+| Probe 7 vias sobre filas de evaluacion generadas | 0,9988 |
+| Cabeza 21 vias sobre filas de evaluacion generadas | 0,9945 |
+| Probe 7 vias sobre 126 mensajes held-out escritos a mano | 0,5303 |
+| Cabeza 21 vias sobre 126 mensajes held-out escritos a mano | 0,3939 |
+| Probe de enrutamiento de herramientas (80 consultas) | 0,7500 |
+| Perdida de evaluacion (base RoPE) | 0,6608 |
+| Perdida de evaluacion (LoRA, paso 700) | 0,6594 |
+| Perdida de evaluacion (QLoRA, paso 300) | 0,6599 |
+| Perdida de evaluacion (legacy) | 0,6601 |
 
-No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precisión completa; la versión ONNX cuantizada uint8 ocupa ~9 MB, por lo que cabe en cualquier entorno con unos pocos cientos de MB de memoria.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU sin problemas. Cualquier GPU consumer (incluso integradas) es suficiente.
-- Cabe en GPU consumer: sí, en cualquier modelo, incluidos portátiles y dispositivos de gama baja.
-- Opciones de despliegue: PyTorch (checkpoint `best_model.pt`), ONNX Runtime (navegador o servidor), y cualquier runtime compatible con ONNX. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que el formato no es GGUF y el tamaño no lo justifica.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia de milisegundos en CPU, pero no hay cifras publicadas.
+- VRAM para inferencia: el checkpoint base en precision completa ocupa del orden de decenas de MB; la variante ONNX cuantizada uint8 ronda los 9,9 MB y la base 4-bit de QLoRA unos 7,2 MB.
+- GPU recomendadas: cualquier GPU moderna es suficiente; se entreno en una Intel Arc XPU. No requiere A100 ni H100.
+- Cabe holgadamente en GPU de consumo e incluso en CPU; tambien se ejecuta en navegador mediante ONNX.
+- Opciones de despliegue: PyTorch nativo, ONNX Runtime (incluido Web), y exportaciones ONNX para interfaz web. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada; dado el tamano, se espera una latencia muy baja, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. Como referencia cualitativa, los modelos ultrapequeños de la familia TinyStories (del orden de 1M a 30M de parámetros) comparten escala y propósito educativo, pero no se han facilitado cifras que permitan una comparación rigurosa. Se indica "no disponible" para los campos de rendimiento comparado.
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| HermitLM-8M | 8,29M | 512 | MIT | Persona de roleplay, tiny-llm |
+| Modelos tiny-llm genericos (p. ej. TinyStories) | 1M-30M | variable | variable | Generacion de texto simple |
+| Modelos de personaje pequenos (p. ej. destilados de roleplay) | 100M-1B | variable | variable | Roleplay |
+
+No se dispone de datos comparativos de rendimiento frente a alternativas concretas en la informacion proporcionada; la comparativa anterior es orientativa por categoria y tamano, no por resultados medidos.
 
 ## Limitaciones y advertencias
 
-- Modelo de propósito muy específico: persona fija de cangrejo y vocabulario de 3774 tokens; no es adecuado para tareas generales de generación, código o matemáticas.
-- Ventana de contexto de solo 512 tokens, insuficiente para conversaciones largas o documentos.
-- Solo inglés; no hay soporte multilingüe documentado.
-- Brecha de generalización notable: la sonda de 7 vías cae de 0,9998 en datos generados a 0,6212 en mensajes retenidos escritos a mano, lo que sugiere sobreajuste a las plantillas de entrenamiento.
-- Riesgo alto de alucinación y de respuestas incoherentes fuera del dominio de la persona; la perplejidad de 1,931 se mide sobre datos de evaluación propios, no sobre texto general.
-- La recompensa de persona (~0,50) indica variabilidad considerable entre muestreos.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías; el modelo no debe presentarse como fiable para producción sin validación adicional.
-- El repositorio incluye etapas PPO y DPO opcionales que no están aplicadas al checkpoint publicado; los resultados pueden diferir si se entrenan esas etapas.
+- Modelo de juguete: no apto para tareas de proposito general ni para produccion seria.
+- Gran brecha de generalizacion: el probe de 7 vias cae de 0,9988 en datos generados a 0,5303 en mensajes escritos a mano, lo que indica sobreajuste a plantillas.
+- Persona muy restringida: su comportamiento esta orientado a un personaje concreto y puede degradarse fuera de ese contexto.
+- Solo ingles; sin capacidades multilingues.
+- Contexto muy limitado (512 tokens), insuficiente para conversaciones largas o documentos.
+- Riesgo de alucinacion alto por su tamano y su entrenamiento especifico.
+- Sesgos: no documentados, pero inherentes a los datos de entrenamiento (plantillas y parafrasis escritas a mano).
+- Licencia MIT: permite uso comercial, pero el modelo no ofrece garantias de calidad ni de seguridad.
+- El soporte de tool calling se limita a un probe de enrutamiento de 4 vias, no a un mecanismo nativo de function calling.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/darshi1337/hermitlm-8M
-- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- Hugging Face: https://huggingface.co/darshi1337/hermitlm-8M
+- No se han encontrado en la busqueda web otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

@@ -5,7 +5,7 @@
   "author": "alperen-albayrak",
   "url": "https://huggingface.co/alperen-albayrak/Qwen4-35B-A3B-Quark-MXFP4",
   "created_at": "2026-12-04T07:15:12.000Z",
-  "updated_at": "2026-12-04T08:05:39.000Z",
+  "updated_at": "2026-12-04T11:22:05.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -29,8 +29,8 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 1,
-  "downloads_30d": 0,
+  "likes": 2,
+  "downloads_30d": 2,
   "trending_score": 0,
   "parameters": 40654219923,
   "parameters_human": "40.65B",
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "kutup-project/Qwen4-35B-A3B-Quark-MXFP4",
+  "renamed_at": "2026-12-05T06:22:20.067Z",
   "benchmarks": [],
   "sources": []
 }

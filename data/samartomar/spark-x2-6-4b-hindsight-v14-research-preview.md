@@ -2,113 +2,125 @@
 
 ## Resumen
 
-Spark-X2.6-4B Hindsight V14 es un adaptador LoRA de investigación publicado por el usuario samartomar sobre el modelo base XHToken/Spark-X2.6-4B, un transformer de 4.000 millones de parámetros. El adaptador está especializado en las tareas de escritura de memoria de Hindsight, un sistema de memoria persistente para agentes: extracción de hechos estructurados, consolidación y deduplicación de recuerdos, creación y actualización de páginas de memoria, retracción de afirmaciones retiradas y apoyo a la recuperación y respuesta. El objetivo declarado es disponer de un escritor de memoria pequeño y ejecutable en local, dejando las etapas de decisión a un modelo separado.
+spark-x2.6-4b-hindsight-v14-research-preview es un adaptador LoRA de tipo PEFT desarrollado por el usuario samartomar sobre el modelo base XHToken/Spark-X2.6-4B. No es un modelo completo, sino un ajuste fino especializado en tareas de memoria estructurada para el sistema Hindsight (hindsight.vectorize.io): extraccion de hechos, consolidacion de observaciones, actualizacion de paginas de memoria y redaccion de respuestas estructuradas en local. El adaptador anade 65 millones de parametros (260 MB) al modelo base de 4B y se entreno con 2.857 ejemplos repartidos en 11 roles de tarea.
 
-La relevancia de esta publicación es doble. Por un lado, documenta de forma inusualmente honesta el proceso de ajuste fino y sus fallos: el autor publica el artefacto V14 tras descartar la reparación V17 por falta de generalización en casos frescos. Por otro, ejemplifica el patrón de adaptadores LoRA de bajo rango (rank 32, alpha 64, 64.899.072 parámetros, 432 tensores FP32) para tareas de estructuración de salida y gestión de estado en agentes.
+El proyecto es una research preview (estado a 16 de noviembre de 2026) y el propio autor recomienda la version V14 frente a la posterior 1.1, que rindio peor en flujos multi-paso. La relevancia actual reside en su enfoque: un modelo pequeno (4B) especializado mediante LoRA que, segun las mediciones del autor, comete menos errores criticos que modelos hosted como Claude Haiku 5.5 o Claude Sonnet 5.5 en 30 flujos encadenados de Hindsight, con 5 errores criticos frente a 23 y 26 respectivamente.
 
-Se trata de un paquete exclusivamente de adaptador (0,3 GB), no de un modelo completo ni de una aplicación de memoria instalable. El modelo base debe descargarse por separado en la revisión indicada por el autor. La licencia es Apache 2.0 y el idioma declarado es únicamente inglés.
+La ficha se basa exclusivamente en la informacion publicada en la model card y en los metadatos de Hugging Face; los datos de benchmarks son los reportados por el autor y no han sido verificados de forma independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer denso XHToken/Spark-X2.6-4B |
-| Parametros totales | 64.899.072 (solo adaptador); total del modelo base no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | LoRA (PEFT) sobre transformer base XHToken/Spark-X2.6-4B |
+| Parametros totales | 4B en el modelo base; adaptador LoRA de 65M parametros (260 MB) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); 432 tensores LoRA A/B en FP32 |
-| Rango LoRA | 32 (alpha 64) |
-| Modelo base | XHToken/Spark-X2.6-4B, revision 64ca8f2a295b8ceb2757b9d4749a6558c4759e5b |
-| Tamano del repositorio | 0,3 GB |
+| Formato de pesos | safetensors (adaptador LoRA, libreria peft) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica mediante PEFT sobre el transformer denso Spark-X2.6-4B. La arquitectura interna del modelo base (número de capas, atención, tokenizador) no está detallada en la información disponible. El adaptador contiene 432 tensores LoRA A/B en FP32, con rango 32 y alpha 64, sin tensores base ni módulos adicionales guardados. El checkpoint original se preserva; solo se modificaron el ID y la revisión del modelo base en la configuración de exportación por portabilidad.
+El modelo es un adaptador LoRA entrenado sobre el checkpoint de instrucciones XHToken/Spark-X2.6-4B. El proyecto anade 65 millones de parametros (260 MB) al modelo base mediante 2.857 ejemplos de entrenamiento distribuidos en 11 roles de tarea de Hindsight: extraccion de hechos (retain), consolidacion, creacion inicial de pagina, actualizacion de pagina, extraccion final estructurada, reescritura de consultas, argumentos de herramientas de seguimiento, acortamiento de respuestas, deduplicacion, retraccion de afirmaciones y respuesta de cierre.
 
-El entrenamiento de V14 partió del checkpoint V13 (paso 620) con estado de optimizador nuevo, sobre 2.857 filas TRAIN sintéticas o de autoría de fuentes, durante dos épocas y 716 actualizaciones. Cubrió 11 roles de dataset. La reparación posterior V17 se inició desde V14 con V14 como referencia fija y empleó 128 preferencias de tabla (64 escenarios en dos disposiciones de columnas) y 32 positivos de replay TRAIN, con DPO beta 0,1 más un coeficiente NLL de 1 sobre la respuesta elegida, tasa de aprendizaje 2e-6, una época y 20 actualizaciones, sin barrido de hiperparámetros. El autor declara que V17 no mejoró la generalización en 16 casos frescos de tabla y detuvo la reparación, liberando V14 con sus limitaciones documentadas.
+No se detalla en la informacion disponible la composicion del dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de RLHF o DPO. El autor indica que una etapa adicional de entrenamiento sobre V14 no mejoro los resultados (462 de 495 casos de desarrollo frente a 463 de V14, por debajo del umbral de 471 fijado de antemano), por lo que el entrenamiento se detuvo. El objetivo del ajuste es la adherencia estricta a instrucciones en tareas de memoria estructurada, con salidas en formato JSON y actualizaciones de paginas de memoria.
 
 ## Capacidades
 
-- Extracción de hechos estructurados (retain): identificación de personas, lugares y fechas a partir de conversaciones y documentos fuente.
-- Consolidación y deduplicación de memorias: actualización de observaciones relacionadas preservando las relaciones de procedencia y evitando duplicados.
-- Creación y actualización de páginas de memoria: generación y revisión de resúmenes conservando la información válida.
-- Retracción: eliminación de afirmaciones retiradas sin borrar contenido soportado no relacionado.
-- Apoyo a recuperación: reescritura de consultas, selección de llamadas de seguimiento, respuestas de cierre y salidas finales estructuradas, además de acortamiento de respuestas.
-- Salida estructurada en JSON validable por parser nativo.
-- Generación de texto en inglés; no se declaran capacidades multilingües.
-- No se documentan tool calling genérico, visión, audio ni modo de razonamiento explícito.
+- Extraccion de hechos (fact extraction / retain) a partir de documentos fuente.
+- Consolidacion de observaciones y deduplicacion de registros.
+- Creacion inicial de paginas de memoria y actualizacion de paginas existentes.
+- Retraccion de afirmaciones (claim retraction) y sustitucion de valores.
+- Reescritura de consultas (query rewriting) para recuperacion.
+- Generacion de argumentos de herramientas de seguimiento (follow-up tool arguments).
+- Extraccion final estructurada en formato JSON.
+- Acortamiento de respuestas y redaccion de respuestas de cierre multi-parte.
+- Salida estructurada (structured-output) como capacidad central del adaptador.
+- Soporte de tool calling en el contexto del pipeline Hindsight.
+- Capacidad multilingue limitada al ingles segun la model card.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (thinking mode).
 
 ## Casos de uso
 
-- Memoria persistente de agentes conversacionales: el adaptador convierte los turnos de una conversación en hechos estructurados con personas, lugares y fechas, lo que permite alimentar un almacén de memoria de largo plazo sin intervención humana en la fase de escritura.
-- Deduplicación de un almacén de recuerdos: en pipelines que acumulan observaciones repetidas de distintas fuentes, el modelo consolida entradas relacionadas y conserva la procedencia, reduciendo el ruido del índice de recuperación.
-- Mantenimiento de páginas de memoria de un asistente: actualización incremental de resúmenes cuando llega información nueva, conservando lo que sigue siendo válido y sustituyendo lo obsoleto.
-- Gestión de retracciones en sistemas documentales: cuando una fuente retira una afirmación, el modelo elimina esa afirmación de la página correspondiente sin tocar el resto del contenido soportado, siempre con revisión humana previa.
-- Reescritura de consultas para recuperación: en un sistema RAG o de memoria, el adaptador reformula la consulta del usuario y selecciona llamadas de seguimiento, mejorando la precisión de la recuperación.
-- Investigación sobre ajuste fino con DPO en tareas de estructuración: el historial de evaluación publicado permite reproducir el protocolo de comparación entre versiones (V13, V14, V16, V17) sobre suites de desarrollo y casos frescos.
-- Prototipado local de sistemas de memoria: al ser un adaptador de 0,3 GB sobre un modelo de 4B, puede ejecutarse en hardware de consumo para experimentación, aunque el autor no lo cualifica para producción.
+- Memoria persistente para agentes conversacionales: el adaptador extrae y consolida hechos de las conversaciones para mantener paginas de memoria actualizadas, aprovechando su entrenamiento especifico en las 11 tareas de Hindsight.
+- Sistemas RAG con memoria evolutiva: se usa para reescribir consultas, deduplicar registros y actualizar paginas de memoria cuando llega informacion nueva, reduciendo la necesidad de un modelo hosted.
+- Procesamiento local de datos sensibles: al ejecutarse sobre un modelo base de 4B en una RTX 3090 (probado por el autor), permite gestionar memoria de documentos sin enviar datos a la nube.
+- Extraccion estructurada de documentos: la tarea de extraccion final estructurada alcanza el 100% de adherencia en los 495 casos de desarrollo reportados, adecuada para pipelines que necesitan JSON validado.
+- Gestion de registros con valores reemplazados: la retraccion de afirmaciones (100% en desarrollo) y la actualizacion de paginas (95%) lo hacen util para bases de conocimiento donde los datos cambian con el tiempo.
+- Preprocesamiento de memoria en pipelines de agentes multi-paso: puede encadenarse en flujos de ocho etapas (retain, consolidate, create page, update, delete, refresh, respuesta final) como demuestra la evaluacion del autor con 30 flujos encadenados.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados son evaluaciones de desarrollo del propio autor sobre una suite de 495 casos ya expuesta durante el desarrollo, no un benchmark independiente.
+Resultados reportados por el autor sobre 495 casos de desarrollo (adherencia estricta a instrucciones, mismos prompts y decodificacion):
 
-| Medida registrada | V13 | V14 |
+| Tarea | Base Spark-X2.6-4B | V14 |
 |---|---:|---:|
-| Casos superados en la tarea fuente | 482/495 | 486/495 |
-| Casos superados en instrucciones estrictas | 384/495 | 461/495 |
-| Aceptación del parser/acción nativo | 490/495 | 493/495 |
-| Errores críticos conocidos | 3 | 1 |
+| Extraccion de hechos (retain) | 20,6% | 85,3% |
+| Consolidacion | 22,3% | 91,3% |
+| Respuesta de cierre | 42,6% | 96,3% |
+| Creacion inicial de pagina | 35,2% | 98,1% |
+| Extraccion final estructurada | 75,0% | 100,0% |
+| Reescritura de consultas | 100,0% | 91,7% |
+| Argumentos de herramientas de seguimiento | 83,3% | 66,7% |
+| Acortamiento de respuestas | 91,7% | 100,0% |
+| Deduplicacion | 87,5% | 100,0% |
+| Actualizacion de paginas | 65,0% | 95,0% |
+| Retraccion de afirmaciones | 31,2% | 100,0% |
 
-| Pantalla de tabla congelada (mismo autor) | V14 | V17 |
-|---|---:|---:|
-| Documentos exactos, 16 casos frescos | 9/16 | 9/16 |
-| Eliminación completa, casos aplicables | 10/14 | 10/14 |
-| Casos con pérdida de contenido válido | 2 | 2 |
-| Reparaciones exactas expuestas W07/F01 | 0/2 | 1/2 |
+Adherencia global a instrucciones: 46,3% a 93,1%. Correccion en tareas fuente: 72,9% a 98,2%.
 
-El autor indica que V17 corrigió el error de actor de almacenamiento de Nia y que, con la comprobación posterior offline de eliminación de copias, los resultados exactos conocidos alcanzan 2/2, mientras los frescos no cambian. Se realizaron 24 llamadas de generación por modelo (48 en total) y no hubo repetición de la suite completa ni integración en producción. Sobre 50 respuestas elegidas únicas de los pares TRAIN de V16, este aumentó la probabilidad de la respuesta preferida frente a V14 en todos los casos, pese a la pérdida de contenido fresco observada. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Comparativa en 30 flujos encadenados de Hindsight (240 salidas de etapa juzgadas a ciegas):
+
+| Escritor | Salidas correctas / incompletas / erroneas (de 240) | Flujos con error critico (de 30) | Flujos correctos en las 8 etapas |
+|---|---:|---:|---:|
+| V14 | 219 / 6 / 15 | 5 (rango 4-5) | 18 |
+| Claude Haiku 5.5 | 120 / 17 / 103 | 23 (rango 18-23) | 3 |
+| Claude Sonnet 5.5 | 69 / 2 / 169 | 26 (rango 7-26) | 0 |
+| 1.1 con thinking | 109 / 52 / 79 | 27 | 0 |
+| 1.1 sin thinking | 122 / 37 / 81 | 26 | 0 |
+
+Por tipo de tarea (salidas correctas, lectura estricta a mas laxa): V14 obtiene 113-118 de 120 en hechos y consolidacion, 83 de 90 en paginas y 23 de 30 en respuestas finales. El autor senala que la respuesta final es la etapa mas debil y que un modelo hosted escribiendo solo las respuestas finales corrigio esa carencia en dos pruebas pequenas. Limitaciones declaradas: un unico conjunto de 30 flujos construidos en torno a nombres similares y valores reemplazados, y V14 fue entrenado en esas operaciones mientras los modelos hosted no recibieron prompts especificos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; como referencia, un modelo denso de 4B en FP16 requiere aproximadamente 8 GB de pesos, y en cuantización de 4 bits alrededor de 2,5-3 GB, más el adaptador LoRA (0,3 GB) y la caché KV.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, cabría en RTX 4090, RTX 3090, A100 y H100; en GPUs de consumo de 8-12 GB requeriría cuantización.
-- Cabe en GPU de consumo: previsiblemente sí con cuantización, aunque no hay confirmación del autor.
-- Opciones de despliegue: PEFT con Transformers y, para el modelo base cuantizado, vLLM, llama.cpp u Ollama si se genera un GGUF con el adaptador fusionado; no documentado.
+- VRAM estimada: no disponible de forma oficial. El modelo base es de 4B; en FP16 requiere aproximadamente 8 GB solo para pesos, y en cuantizacion de 4 bits alrededor de 2,5-3 GB, mas el adaptador LoRA de 260 MB y el overhead de contexto.
+- GPU probada por el autor: RTX 3090 (24 GB).
+- GPU recomendadas: RTX 3090, RTX 4090, A100 o H100 para mayor throughput; el modelo base de 4B cabe en GPUs de consumo con cuantizacion.
+- Despliegue: al ser un adaptador PEFT, requiere cargar el modelo base XHToken/Spark-X2.6-4B y aplicar el adaptador con la libreria peft (transformers). No se documentan integraciones especificas con vLLM, llama.cpp, Ollama o TGI; para vLLM seria necesario fusionar el adaptador en el modelo base.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks independientes ni de alternativas directamente comparables en la información proporcionada. Como referencia cualitativa de la categoría (modelos pequeños para tareas de estructuración y memoria de agentes):
+| Modelo | Parametros | Contexto | Rendimiento en flujos Hindsight (errores criticos de 30) | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| spark-x2.6-4b-hindsight-v14 | 4B + LoRA 65M | no disponible | 5 | apache-2.0 | Hugging Face |
+| spark-x2.6-4b-hindsight-1.1 | 4B + LoRA | no disponible | 26-27 | apache-2.0 | Hugging Face |
+| Claude Haiku 5.5 | no disponible | no disponible | 23 | propietaria | API hosted |
+| Claude Sonnet 5.5 | no disponible | no disponible | 26 | propietaria | API hosted |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Spark-X2.6-4B Hindsight V14 (adaptador) | 4B base + 64,9M adaptador | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| Modelos de 3-4B de propósito general (p. ej. familias Llama, Qwen, Phi) | 3-4B | 8K-128K según variante | variables | amplia |
-| Adaptadores LoRA especializados en extracción de hechos | variables | depende del base | variables | dispersa |
-
-La comparación cuantitativa con alternativas no está disponible.
+La comparativa se limita a los datos publicados por el autor; no se dispone de informacion sobre parametros ni contexto de los modelos Claude en la informacion proporcionada. No se han identificado otros adaptadores LoRA publicos especializados en memoria Hindsight para comparar.
 
 ## Limitaciones y advertencias
 
-- Publicación de investigación; el autor la declara no cualificada para producción.
-- En pruebas de flujo nativo, las páginas de memoria podían conservar afirmaciones retiradas y las respuestas posteriores las repetían.
-- El modelo puede borrar contenido válido, inventar un actor o resolver mal una fecha.
-- Una forma JSON correcta o una edición aceptada por el parser no garantizan contenido correcto en la memoria.
-- No debe usarse para eliminación desatendida ni para actualizaciones de registros factuales sin revisión humana.
-- La cobertura de 11 roles de dataset no establece comportamiento fiable en todas las ramas nativas de la aplicación.
-- Los resultados comparan V14 con V13; no demuestran mejora sobre el modelo base sin ajustar ni sobre otros modelos.
-- La suite de 495 casos ya había sido expuesta durante el desarrollo, por lo que los resultados pueden estar sobreajustados a ella.
-- Idioma limitado al inglés; sin capacidades multilingües declaradas.
-- Es solo un adaptador: requiere descargar el modelo base en la revisión exacta indicada; no incluye servidor Hindsight ni aplicación de memoria completa.
-- Los escenarios de entrenamiento son sintéticos o de autoría de fuentes; no se liberan memorias personales de usuarios.
-- Riesgo de sesgos y alucinaciones inherente al modelo base y a los datos sintéticos; no cuantificado en la información disponible.
+- Research preview: el autor advierte explicitamente que es una version de investigacion y que la version 1.1 posterior rindio peor; no debe tratarse como un modelo estable de produccion.
+- Resultados no verificados de forma independiente: las cifras de benchmarks proceden del autor y de un juez automatico con lecturas alternativas (rangos en los datos).
+- Evaluacion limitada: un unico conjunto de 30 flujos construidos en torno a nombres similares y valores reemplazados, con posible sesgo por el entrenamiento del modelo en esas operaciones.
+- Etapa mas debil: la respuesta final; V14 dejo 5 respuestas incompletas y 2 erroneas de 30 en la evaluacion. El autor sugiere combinar con un modelo hosted para esa etapa.
+- Regresiones frente al modelo base: reescritura de consultas (91,7% frente a 100%) y argumentos de herramientas de seguimiento (66,7% frente a 83,3%).
+- Errores de retirada de memoria en flujos end-to-end no resueltos, segun el autor.
+- Idioma: solo ingles; no se documenta soporte multilingue.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; el modelo esta disenado para extraer hechos de documentos fuente, pero no se detallan tasas de alucinacion.
+- Sesgos: no documentados en la informacion disponible.
+- Licencia Apache 2.0: permite uso comercial, pero al derivar del modelo base XHToken/Spark-X2.6-4B conviene verificar la licencia y condiciones de dicho modelo base.
+- Dependencia del pipeline Hindsight: el adaptador esta especializado en sus 11 tareas y su rendimiento fuera de ese contexto no esta evaluado.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/samartomar/spark-x2.6-4b-hindsight-v14-research-preview)
-- [Modelo base XHToken/Spark-X2.6-4B](https://huggingface.co/XHToken/Spark-X2.6-4B)
-- EVALUATION_HISTORY.md (incluido en el repositorio del modelo)
-- SMOKE_CHECK.json (incluido en el repositorio del modelo)
+- Modelo en Hugging Face: https://huggingface.co/samartomar/spark-x2.6-4b-hindsight-v14-research-preview
+- Modelo base: https://huggingface.co/XHToken/Spark-X2.6-4B
+- Release 1.1 (peor rendimiento segun el autor): https://huggingface.co/samartomar/spark-x2.6-4b-hindsight-1.1-research-preview
+- Hindsight memory: https://hindsight.vectorize.io/
+- Metodologia y resultados completos: EVALUATION_HISTORY.md (referenciado en el repositorio del modelo)
+- Datos de comparacion: BASE_COMPARISON.json (referenciado en el repositorio del modelo)

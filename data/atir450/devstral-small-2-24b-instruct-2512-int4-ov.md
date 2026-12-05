@@ -2,84 +2,89 @@
 
 ## Resumen
 
-Devstral-Small-2-24B-Instruct-2512-int4-ov es una conversión al formato OpenVINO del modelo Devstral-Small-2-24B-Instruct-2512, publicado por el usuario ATIR450 en Hugging Face. El modelo original lo desarrolla Mistral AI y está orientado a tareas de generación de texto con capacidades de instrucción y razonamiento, con especial énfasis en el uso como agente de código. Esta versión concreta aplica cuantización INT4 sobre los pesos para reducir el tamaño del repositorio a 26,3 GB y facilitar su despliegue en hardware Intel mediante el runtime de OpenVINO.
+Devstral-Small-2-24B-Instruct-2512-int4-ov es una cuantizacion INT4 en formato OpenVINO IR del modelo mistralai/Devstral-Small-2-24B-Instruct-2512, publicada por el usuario ATIR450. No se trata de un modelo entrenado desde cero ni de un fine-tuning: los pesos subyacentes son los originales de Mistral AI, convertidos mediante cuantizacion directa weight-only con la herramienta optimum-cli de optimum-intel. El objetivo es permitir el despliegue del modelo Devstral en hardware Intel (CPU, iGPU, NPU y aceleradores) con un footprint de memoria notablemente reducido.
 
-El modelo base es un transformer de 24.000 millones de parámetros (según indica el propio nombre del checkpoint), con licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales. La conversión a OpenVINO busca optimizar la inferencia en CPU y en aceleradores Intel (GPU integradas, Arc y NPU), un escenario relevante para equipos sin GPUs NVIDIA dedicadas.
+El modelo base pertenece a la familia Devstral de Mistral AI, orientada a tareas de ingenieria de software y uso agente (coding agents). Con 24 mil millones de parametros, esta pensado para flujos de trabajo donde el modelo debe interpretar repositorios, editar ficheros y ejecutar herramientas en multiples pasos. Esta version cuantizada a INT4 reduce el peso de los pesos a aproximadamente una cuarta parte del original en FP16, lo que facilita su ejecucion en equipos sin GPUs de gran VRAM.
 
-La relevancia de esta ficha radica en que se trata de una variante de despliegue, no de un modelo nuevo: su valor está en la cuantización INT4 y el formato OpenVINO, que permiten ejecutar un modelo de 24B en entornos con recursos limitados. No obstante, la información pública disponible sobre esta conversión concreta es muy escasa: la model card no incluye detalles de entrenamiento, benchmarks ni idiomas soportados.
+La relevancia de esta ficha radica en que combina un modelo de codigo y agentes de tamano medio con un runtime (OpenVINO) historicamente menos cubierto en el ecosistema de cuantizaciones (donde dominan GGUF, AWQ y GPTQ). Para desarrolladores que trabajan sobre infraestructura Intel, esta variante ofrece una via directa de despliegue sin necesidad de GPUs NVIDIA.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Mistral; detalles no disponibles) |
-| Parámetros totales | 24B (según nombre del checkpoint; no confirmado en la model card) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | INT4 (OpenVINO) |
+| Arquitectura | Transformer decoder-only (heredada del modelo base Mistral; detalles no disponibles en la informacion proporcionada) |
+| Parametros totales | 24B (segun el nombre del modelo base) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | INT4 weight-only (direct-quantization a OpenVINO IR) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | OpenVINO (IR); repo de 26,3 GB |
+| Licencia | apache-2.0 |
+| Formato de pesos | OpenVINO IR (INT4) |
+| Tamano del repositorio | 26,3 GB |
+| Herramienta de conversion | optimum-intel (optimum-cli export openvino --weight-format int4) |
+| Modelo base | mistralai/Devstral-Small-2-24B-Instruct-2512 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo base en la documentación proporcionada. Por el nombre del checkpoint (Devstral-Small-2-24B-Instruct-2512) se deduce que es un modelo de 24B parámetros afinado para instrucciones, pero la model card de esta conversión no especifica si emplea atención con ventana deslizante, GQA, ni otros detalles propios de la familia Mistral. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
+Esta publicacion no incluye entrenamiento propio: es una conversion de pesos. El autor declara explicitamente que los pesos upstream no han sido modificados (sin fine-tuning, sin merging, sin weight ablation) y que la unica transformacion aplicada es la cuantizacion weight-only a INT4 en formato OpenVINO IR mediante optimum-cli con los parametros por defecto de compresion de pesos. Por tanto, las caracteristicas arquitectonicas, el dataset de entrenamiento, el proceso de alineacion (si lo hubo) y cualquier innovacion tecnica del modelo base deben consultarse en la model card de mistralai/Devstral-Small-2-24B-Instruct-2512, que no forma parte de la informacion proporcionada en esta ficha.
 
-En cuanto a esta variante concreta, la única innovación técnica documentada es la cuantización a INT4 y la conversión al formato OpenVINO, que permite ejecutar el modelo con el runtime de Intel. No se detallan el método de cuantización (GPTQ, AWQ, RTN u otro), ni el impacto en precisión respecto al modelo original, ni si se ha validado la calidad tras la cuantización.
+La unica innovacion tecnica documentada en esta publicacion es la propia cuantizacion: la compresion INT4 weight-only reduce el peso de los pesos a nivel de almacenamiento y acelera la inferencia en hardware Intel a traves de OpenVINO. El autor advierte de un efecto secundario concreto de este esquema: con temperature 0.0 y sin penalizacion de repeticion, el modelo puede entrar en bucles de atencion durante auditorias de codigo estructuradas o salidas largas y repetitivas. Por ello recomienda unos parametros de muestreo especificos (ver seccion de limitaciones).
 
 ## Capacidades
 
-- Generación de texto e instrucciones: el modelo está etiquetado como text-generation y conversational, por lo que se espera que responda a prompts en formato de chat.
-- Razonamiento y código: por la denominación "Devstral", el modelo base está orientado a tareas de desarrollo de software, aunque no se documentan capacidades específicas en esta conversión.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; la model card no lista idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto conversacional (pipeline text-generation, tag conversational).
+- Capacidades de codigo y tareas de ingenieria de software heredadas del modelo base Devstral (orientado a coding agents).
+- Uso en flujos agente y multi-step: el modelo base Devstral esta disenado para interpretar repositorios y ejecutar herramientas; esta variante conserva esas capacidades en la medida en que la cuantizacion INT4 las preserve.
+- Tool calling / function calling: no confirmado de forma explicita en la informacion proporcionada para esta variante.
+- Capacidades multilingues: no disponibles.
+- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Ejecucion en hardware Intel mediante OpenVINO (CPU, iGPU, NPU y aceleradores compatibles).
 
 ## Casos de uso
 
-- Despliegue en CPU Intel sin GPU dedicada: la cuantización INT4 y el formato OpenVINO permiten ejecutar un modelo de 24B en servidores con CPU Intel Xeon, usando el runtime de OpenVINO para inferencia optimizada.
-- Prototipado en estaciones de trabajo con GPU integrada Intel: útil para desarrolladores que quieran probar un modelo de instrucciones de 24B en equipos con gráficos Intel Arc o Iris Xe sin depender de CUDA.
-- Asistencia de código en entornos locales: dado el origen Devstral, puede emplearse como asistente de programación en IDE o pipelines locales, siempre que se valide la calidad tras la cuantización.
-- Evaluación comparativa de cuantizaciones: sirve como referencia para medir la degradación de calidad de un modelo de 24B al pasar a INT4 frente a la versión original en FP16/BF16.
-- Inferencia en el edge o en dispositivos con NPU Intel: el formato OpenVINO facilita el despliegue en plataformas con aceleradores Intel, aunque no se documenta el rendimiento concreto.
-- Investigación sobre formatos de despliegue: útil para estudiar la portabilidad de checkpoints Mistral a OpenVINO y las herramientas de conversión asociadas.
+- Asistente de codigo en estaciones de trabajo Intel: al estar en formato OpenVINO IR, el modelo puede desplegarse en portatiles y equipos de sobremesa con CPU Intel moderna o iGPU, sin GPU dedicada, para autocompletado y explicacion de codigo.
+- Revision de codigo automatizada en CI: el modelo puede analizar diffs y ficheros en pipelines de integracion continua ejecutados sobre runners con CPU Intel, aprovechando la inferencia INT4 para reducir coste por ejecucion. Conviene fijar los parametros de muestreo recomendados para evitar bucles en auditorias largas.
+- Agentes de refactorizacion en local: para tareas de edicion multi-fichero y multi-paso donde el desarrollador prefiere no enviar codigo propietario a la nube, el modelo corre en hardware propio con OpenVINO.
+- Despliegue en entornos edge o air-gapped: al no requerir GPUs NVIDIA y caber en un repositorio de 26,3 GB, puede instalarse en servidores Intel aislados sin acceso a servicios externos.
+- Prototipado de asistentes conversacionales tecnicos: con pipeline text-generation y soporte conversacional, sirve para construir chatbots de soporte a desarrolladores sobre infraestructura Intel existente.
+- Evaluacion comparativa de runtimes: util para equipos que quieran medir el rendimiento de Devstral en OpenVINO frente a otras cuantizaciones (GGUF, AWQ, GPTQ) antes de comprometerse con un stack de despliegue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el repositorio ocupa 26,3 GB en INT4, por lo que se necesita al menos esa cantidad de memoria para cargar los pesos, más overhead del runtime.
-- GPU recomendadas: no se especifican; al ser OpenVINO, el objetivo son CPU Intel, GPU Intel Arc/Iris Xe y NPU Intel. No se documenta compatibilidad con NVIDIA.
-- ¿Cabe en GPU de consumo? No disponible; en INT4 el tamaño de 26,3 GB supera la VRAM de la mayoría de GPUs de consumo (por ejemplo, 24 GB de una RTX 4090), por lo que probablemente requiera descarga a RAM o particionado, pero no se confirma.
-- Opciones de despliegue: OpenVINO Runtime, OpenVINO GenAI; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM/memoria estimada: el repositorio ocupa 26,3 GB en INT4; la inferencia requiere al menos esa cantidad de memoria disponible (RAM del sistema o memoria unificada en iGPU), mas overhead del runtime OpenVINO. No se dispone de cifras exactas de pico de memoria en la informacion proporcionada.
+- GPU recomendadas: al ser una conversion OpenVINO, el objetivo principal es hardware Intel (CPU, iGPU integrada, NPU y aceleradores Intel). No se documenta soporte para GPUs NVIDIA en esta publicacion.
+- ¿Cabe en GPU de consumo? No hay datos para GPUs NVIDIA de consumo; en el ecosistema Intel, cabe en equipos con suficiente RAM del sistema o memoria unificada (por encima de 26 GB disponibles), lo que excluye configuraciones de 16 GB.
+- Opciones de despliegue: runtime OpenVINO (OpenVINO GenAI / optimum-intel). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI para este formato.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Devstral-Small-2-24B-Instruct-2512-int4-ov (este) | 24B (según nombre) | no disponible | OpenVINO INT4 | Apache 2.0 | Hugging Face (81 descargas) |
-| mistralai/Devstral-Small-2-24B-Instruct-2512 (base) | 24B (según nombre) | no disponible | safetensors (presumible) | Apache 2.0 | Hugging Face (oficial) |
-| Otras cuantizaciones del mismo base (GGUF, AWQ) | 24B | no disponible | GGUF / AWQ | Apache 2.0 | no disponible en la información |
+| Devstral-Small-2-24B-Instruct-2512-int4-ov (esta ficha) | 24B | no disponible | OpenVINO IR INT4 | apache-2.0 | Cuantizacion comunitaria para hardware Intel |
+| mistralai/Devstral-Small-2-24B-Instruct-2512 (base) | 24B | no disponible | safetensors (presumiblemente) | apache-2.0 | Pesos originales de Mistral AI; referencia de calidad |
+| Otras cuantizaciones del mismo base (GGUF, AWQ, GPTQ) | 24B | no disponible | GGUF / AWQ / GPTQ | apache-2.0 (segun derivado) | No se dispone de datos concretos de estas variantes en la informacion proporcionada |
 
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Información muy limitada: la model card no documenta arquitectura, contexto, idiomas ni proceso de entrenamiento, lo que dificulta evaluar su idoneidad en producción.
-- Riesgo de degradación por cuantización: al ser una conversión INT4 no se aportan métricas de calidad; la precisión puede diferir del modelo original.
-- Sesgos: no documentados; se heredan los del modelo base, que no se detallan.
-- Alucinación: no se aportan evaluaciones de fiabilidad; como todo modelo generativo, puede producir contenido incorrecto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base original.
-- Compatibilidad: el formato OpenVINO limita el despliegue a entornos Intel; no es directamente utilizable con runtimes CUDA o ROCm.
-- Autoría: la conversión la realiza un usuario tercero (ATIR450), no Mistral AI; no hay garantías de soporte ni mantenimiento.
+- No es un modelo entrenado ni afinado: cualquier limitacion, sesgo o riesgo de alucinacion del modelo base se hereda sin cambios; consultese la model card de mistralai/Devstral-Small-2-24B-Instruct-2512 para el detalle.
+- Bucles de atencion con temperature 0.0: el autor advierte de que la cuantizacion INT4 puede provocar repeticiones en auditorias de codigo estructuradas o salidas largas. Recomienda temperature 0.25, repetition_penalty 1.15, frequency_penalty 0.35 y presence_penalty 0.2.
+- Degradacion por cuantizacion: la compresion INT4 weight-only puede reducir la calidad frente a los pesos originales en tareas sensibles; no se han publicado evaluaciones que cuantifiquen esta perdida.
+- Dependencia de OpenVINO: el formato no es portable a runtimes como llama.cpp, vLLM u Ollama, lo que limita su uso fuera del ecosistema Intel.
+- Idiomas soportados no documentados en esta publicacion.
+- Longitud de contexto no documentada en esta publicacion.
+- Licencia apache-2.0: permite uso comercial, pero debe verificarse que la licencia del modelo base y de los datos subyacentes sea compatible (la model card del base es la fuente autoritativa).
+- Publicacion comunitaria con 125 descargas y 0 likes en el momento de la consulta: no es una conversion oficial de Mistral AI ni de Intel; conviene validar la integridad de los pesos antes de usarla en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ATIR450/Devstral-Small-2-24B-Instruct-2512-int4-ov
+- Repositorio en Hugging Face: https://huggingface.co/ATIR450/Devstral-Small-2-24B-Instruct-2512-int4-ov
 - Modelo base: https://huggingface.co/mistralai/Devstral-Small-2-24B-Instruct-2512
-- OpenVINO (Intel): no disponible en la información proporcionada.
-- Paper, blog o demo del modelo base: no disponible en la información proporcionada.
+- optimum-intel (herramienta de conversion): no se proporciona enlace en la informacion disponible
+- OpenVINO: no se proporciona enlace en la informacion disponible

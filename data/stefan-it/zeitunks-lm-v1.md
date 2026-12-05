@@ -2,104 +2,108 @@
 
 ## Resumen
 
-Zeitunks-LM v1 es un modelo de lenguaje enmascarado (masked language model) bidireccional entrenado sobre textos de periódicos históricos alemanes (siglos XIX y principios del XX). Lo desarrolla Stefan Schweter (stefan-it), autor también del modelo predecesor Zeitungs-LM. Su particularidad es que no emplea atención transformer: la arquitectura **BiXl-Kron** se basa en bloques KronLSTM, un tipo de atención lineal recurrente derivada de la regla delta de Kronecker, presentada en el artículo "Kronecker Delta Rule for Long Context Linear Attention".
+Zeitunks-LM v1 es un modelo de lenguaje bidireccional para alemán histórico, desarrollado por Stefan Schweter (stefan-it) y publicado en Hugging Face bajo licencia Apache 2.0. No es un transformer generativo al uso: se trata de un encoder sin atención basado en KronLSTM, una arquitectura de atención lineal derivada de la regla delta de Kronecker. Su objetivo es servir como base para tareas de comprensión sobre corpus de prensa histórica alemana, fundamentalmente reconocimiento de entidades nombradas (NER), donde el vocabulario y la ortografía han variado mucho a lo largo de los siglos.
 
-El modelo tiene 96,9 millones de parámetros, un tamaño oculto de 512, 4 cabezas con dimensión de cabeza 128 y un vocabulario word-piece de 64K reutilizado de Zeitungs-LM. Se entrenó con enmascaramiento de palabra completa al 30% durante 2.125.000 pasos sobre 69,9G subtokens, la mitad que su predecesor basado en atención, con el objetivo de demostrar que una arquitectura lineal recurrente puede competir en eficiencia y calidad en el dominio del patrimonio documental alemán.
+El modelo tiene 96,9 millones de parámetros, un tamaño oculto de 512, 4 cabezas con dimensión de cabeza 128 y un vocabulario de 64K word-pieces reutilizado del Zeitungs-LM. La arquitectura, denominada BiXl-Kron, aplica 8 capas distintas dos veces con pesos compartidos (profundidad efectiva de 16) y fusiona las lecturas hacia delante y hacia atrás de cada capa mediante una puerta sigmoide. Se entrenó con enmascaramiento de palabras completas al 30% sobre 69,9G subtokens.
 
-Es relevante ahora porque explora una vía alternativa a los transformers para el procesamiento de corpus históricos OCR, un caso de uso con secuencias largas y vocabulario ruidoso donde el coste cuadrático de la atención resulta problemático. No obstante, en el momento de redactar esta ficha los resultados de evaluación (NER) han sido retirados y están pendientes de republicación.
+Su relevancia actual radica en dos factores: por un lado, demuestra que una arquitectura recurrente de atención lineal puede igualar a un encoder basado en atención en una tarea downstream exigente como el NER histórico, con la mitad de tokens de entrenamiento; por otro, ofrece una alternativa de menor coste computacional para digitalización de archivos y humanidades digitales. El modelo solo soporta alemán y no está pensado para generación de texto libre.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | BiXl-Kron (bidireccional, sin atención, basada en bloques KronLSTM con profundidad en bucle) |
-| Parámetros totales | 96.935.488 (96,9M) |
-| Parámetros activos | no disponible (no es MoE; el bucle de profundidad comparte pesos) |
-| Longitud de contexto | 512 tokens (longitud de preentrenamiento; entradas más largas no probadas) |
-| Tipos de cuantización | no disponible (no se documentan cuantizaciones publicadas) |
-| Idiomas soportados | alemán (`de`), registro histórico de prensa |
+| Arquitectura | BiXl-Kron (encoder bidireccional sin atención, basado en KronLSTM; 8 capas aplicadas dos veces con pesos compartidos, profundidad efectiva 16) |
+| Parametros totales | 96.935.488 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | aleman (de), orientado a aleman historico |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, con código remoto (`modeling_bixl.py`, `bixl_model.py`) |
-| Tamaño oculto | 512 |
-| Cabezas / dimensión de cabeza | 4 / 128 |
-| Vocabulario | 64K word-piece (heredado de Zeitungs-LM) |
-| Profundidad efectiva | 16 (8 capas aplicadas dos veces con pesos compartidos) |
-| Tamaño del repositorio | 0,4 GB |
+| Formato de pesos | safetensors (requiere custom_code) |
 
 ## Arquitectura y entrenamiento
 
-BiXl-Kron es un codificador bidireccional sin atención ni transformer. Cada capa combina un bloque KronLSTM directo y otro inverso, cuyas representaciones se fusionan por posición mediante una puerta sigmoide. Los bloques KronLSTM actualizan su memoria matricial con la regla delta de Kronecker, sustituyendo tanto los bloques mLSTM como las capas sLSTM de la familia BiXL original, de modo que todo el modelo usa un único tipo de bloque. La profundidad está en bucle: 8 capas distintas se aplican dos veces con pesos compartidos, dando una profundidad efectiva de 16.
+BiXl-Kron es un encoder bidireccional sin atención ni transformer. Cada capa consta de un bloque KronLSTM hacia delante y otro hacia atrás, cuyas salidas se fusionan por posición con una puerta sigmoide. KronLSTM, presentado en el artículo "Kronecker Delta Rule for Long Context Linear Attention" (Hartl, Zólyomi, List, Klambauer, Böck y Hochreiter), sustituye la atención por una memoria matricial actualizada mediante la regla delta de Kronecker. A diferencia de la variante BiXL con bloques mLSTM y capas sLSTM para seguimiento de estado, BiXl-Kron usa un único tipo de bloque en todas las capas. El modelo aplica 8 capas distintas dos veces con pesos compartidos, lo que da una profundidad efectiva de 16 con la mitad de parámetros.
 
-El preentrenamiento emplea modelado de lenguaje enmascarado a nivel de palabra completa con un 30% de enmascaramiento y cálculo de pérdida solo en las posiciones enmascaradas. Se usaron 69,9G subtokens durante 2.125.000 pasos con tamaño de lote 64, sobre un corpus de 133 GB compuesto por `biglam/europeana_newspapers` y `storytracer/German-PD-Newspapers`. No se documenta en la información disponible el uso de RLHF, DPO ni ajuste por preferencias (es un modelo base tipo encoder). El modelo requiere el fork de NX-AI de `flash-linear-attention` con los kernels KronLSTM, fijado a un commit concreto; los kernels Triton se compilan en CUDA y hay una implementación de referencia en CPU.
+El preentrenamiento emplea masked language modelling de palabra completa con un 30% de enmascaramiento y pérdida únicamente en las posiciones enmascaradas. Se entrenó durante 2.125.000 pasos con batch size de 64 sobre 69,9G subtokens, aproximadamente la mitad que el Zeitungs-LM basado en atención, usando el mismo corpus: los datasets `biglam/europeana_newspapers` y `storytracer/German-PD-Newspapers`, con un total de 133 GB. El vocabulario de 64K word-pieces se hereda del Zeitungs-LM. No se menciona en la información disponible ninguna fase de RLHF, DPO ni ajuste instructivo; es un modelo base.
 
 ## Capacidades
 
-- Codificación de texto bidireccional: produce `last_hidden_state` de forma `(batch, length, 512)`; no incluye cabeza MLM en el checkpoint publicado.
-- Representaciones contextuales para ajuste fino en tareas de comprensión (clasificación de tokens y de secuencia).
-- Base para reconocimiento de entidades nombradas (NER) en alemán histórico, tarea objetivo declarada por el autor.
-- Procesamiento de texto histórico con ruido OCR de prensa de los siglos XIX y XX.
-- Soporte multilingüe: no disponible (solo alemán).
-- Tool calling / function calling: no disponible (no es un modelo generativo instruido).
-- Capacidades de agente o razonamiento multi-paso: no disponible.
+- Codificación bidireccional de texto alemán, especialmente prensa histórica con ortografía y tipografía variables.
+- Representaciones contextuales de palabra completa adecuadas para etiquetado de secuencias.
+- Reconocimiento de entidades nombradas (personas, lugares, organizaciones) tras fine-tuning, evaluado en siete corpus históricos.
+- Extracción de características para clasificación de documentos, búsqueda semántica o clustering sobre archivos digitalizados.
+- Capacidad multilingüe: no disponible; solo alemán.
+- Tool calling / function calling: no soportado.
+- Razonamiento multi-paso o uso como agente: no soportado.
+- Generación de texto libre: no soportada (no es un modelo causal).
 - Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Reconocimiento de entidades nombradas en corpus de prensa histórica: se ajusta una cabeza de clasificación token a token sobre `last_hidden_state` para etiquetar personas, lugares y organizaciones en digitalizaciones de periódicos, aprovechando el preentrenamiento específico de dominio.
-- Enriquecimiento de archivos digitales: extracción de entidades y relaciones para construir índices navegables sobre colecciones como Europeana Newspapers, con un modelo de 96,9M parámetros que cabe en una sola GPU.
-- Búsqueda semántica en hemerotecas: generación de embeddings de fragmentos de 512 tokens para recuperación de pasajes en colecciones históricas alemanas.
-- Clasificación de documentos históricos: categorización de páginas o artículos (género periodístico, sección, fecha aproximada) mediante ajuste fino de la representación del token `[CLS]` o de pooling.
-- Preprocesamiento de pipelines OCR: detección y corrección de errores de reconocimiento mediante modelos de etiquetado entrenados sobre las representaciones del modelo.
-- Investigación en arquitecturas lineales: banco de pruebas reproducible para comparar KronLSTM frente a atención transformer en tareas de comprensión de dominio, dado que comparte corpus y vocabulario con Zeitungs-LM.
+- Reconocimiento de entidades en archivos de prensa histórica: fine-tuning sobre corpus como HIPE-2020 o ZEFYS 2025 para extraer personas, lugares y organizaciones de páginas OCRizadas, aprovechando que el modelo fue preentrenado sobre el mismo tipo de material.
+- Enriquecimiento de metadatos en bibliotecas digitales: usar las representaciones del encoder para clasificar y agrupar artículos por tema o entidad mencionada, alimentando índices de búsqueda.
+- Búsqueda semántica sobre colecciones de periódicos: generar embeddings de pasajes con el encoder y construir un índice vectorial que permita recuperar noticias por similitud conceptual pese a variaciones ortográficas históricas.
+- Desambiguación de nombres en humanidades digitales: fine-tuning ligero para resolver si dos menciones de un nombre corresponden a la misma persona a lo largo de distintas décadas.
+- Etiquetado de secuencias en pipelines de digitalización: integrar el modelo en un flujo OCR → NER → base de datos estructurada para proyectos de preservación patrimonial, con un coste de inferencia bajo al no usar atención cuadrática.
+- Investigación en arquitecturas recurrentes: servir como referencia reproducible para comparar KronLSTM frente a transformers en tareas de comprensión, dado que el autor publica código de fine-tuning y resultados con 10 semillas.
+- Detección de contenido en corpus periodísticos: clasificación de fragmentos (anuncios, obituarios, noticias) mediante una cabeza de clasificación sobre las representaciones del encoder.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que los resultados previos de NER (sobre HIPE-2020 de, ZEFYS 2025, HisGermaNER, NewsEye de, AjMC de, LFT y ONB) fueron retirados y que la evaluación se está reejecutando con búsqueda de hiperparámetros, 5 semillas y selección en desarrollo; la publicación está prevista para el 1 de diciembre de 2026.
+Resultados de NER reportados como (dev) / test, F1 micro a nivel de span, media ± desviación estándar sobre 10 semillas. Fine-tuning con el mismo código e hiperparámetros para ambos modelos.
+
+| Dataset | Zeitunks-LM | Zeitungs-LM |
+|---|---|---|
+| HIPE-2020 (de) | (82,63 ± 0,50) / 78,71 ± 0,74 | (80,96 ± 0,70) / 78,92 ± 0,61 |
+| ZEFYS 2025 | (88,17 ± 0,39) / 87,01 ± 0,49 | (87,41 ± 0,32) / 86,45 ± 0,45 |
+| HisGermaNER | (81,58 ± 1,22) / 85,73 ± 1,17 | (81,66 ± 0,75) / 85,49 ± 1,13 |
+| NewsEye (de) | (41,21 ± 2,88) / 45,42 ± 4,29 | (42,72 ± 1,03) / 45,85 ± 3,41 |
+| AjMC (de) | (89,57 ± 0,72) / 91,85 ± 1,05 | (89,53 ± 0,64) / 91,56 ± 1,07 |
+| LFT | (79,86 ± 0,52) / 79,90 ± 0,36 | (78,66 ± 0,76) / 79,83 ± 1,10 |
+| ONB | (88,90 ± 0,78) / 86,94 ± 1,14 | (88,54 ± 0,47) / 85,85 ± 0,72 |
+| Media | (78,85) / 79,37 | (78,50) / 79,14 |
+
+Sin NewsEye, la media sobre los seis datasets restantes es (85,12) / 85,02 para Zeitunks-LM y (84,46) / 84,68 para Zeitungs-LM. Las diferencias son pequeñas (unas dos veces el error estándar en test). El modelo requiere learning rates de fine-tuning más bajos (1e-5 a 3e-5) que el Zeitungs-LM (5e-5 a 1e-4); a 1e-4 pierde varios puntos. No se han publicado resultados de benchmarks en la información disponible para tareas distintas de NER.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,4 GB de pesos; en fp16/bf16, unos 0,2 GB. El coste real lo domina el estado recurrente y las activaciones, no los pesos.
-- GPU recomendadas: cualquier GPU CUDA moderna (T4, L4, RTX 3090/4090, A100, H100) es suficiente por tamaño; los kernels Triton requieren CUDA.
-- Cabe en GPU de consumo: sí, en cualquier GPU con soporte CUDA y memoria suficiente para el lote; también en CPU mediante la implementación de referencia.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` y el fork de `flash-linear-attention` de NX-AI fijado al commit de entrenamiento. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: con 96,9M parámetros en fp32, aproximadamente 0,4 GB de pesos; en fp16, unos 0,2 GB. El repo ocupa 0,4 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente para inferencia en fp16; una RTX 3090 o RTX 4090 permite lotes grandes y fine-tuning cómodo. Para entrenamiento a escala, A100 o H100 no son necesarias.
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna (GTX 1660, RTX 3060, RTX 4090) e incluso en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: requiere `custom_code` (el modelo no es compatible con transformers estándar sin cargar el código del repositorio). No hay confirmación de soporte en vLLM, llama.cpp, Ollama o TGI en la información disponible; al no ser un modelo generativo causal, estas herramientas no son el destino natural.
+- Latencia y throughput: no disponibles en la información proporcionada. Al usar atención lineal, se espera un coste lineal con la longitud de secuencia, pero no se aportan medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Arquitectura | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Zeitunks-LM v1 | 96,9M | 512 | BiXl-Kron (KronLSTM, sin atención) | Apache 2.0 | Entrenado con la mitad de tokens que Zeitungs-LM |
-| Zeitungs-LM v1 | no disponible | no disponible | Transformer con atención | no disponible en la información | Mismo corpus y vocabulario; referencia directa de comparación |
-| Modelos NER históricos alemanes (p. ej. variantes ajustadas sobre HIPE-2020) | no disponible | no disponible | no disponible | no disponible | Citados como destino de comparación, sin cifras publicadas |
+| Zeitunks-LM v1 | 96,9M | no disponible | KronLSTM bidireccional sin atención | Apache 2.0 | Hugging Face |
+| Zeitungs-LM v1 | no disponible | no disponible | Encoder transformer con atención | no disponible | Hugging Face |
+| Modelos NER alemanes históricos (p. ej. basados en BERT alemán) | ~110M (BERT-base) | 512 tokens típicamente | Transformer con atención | variable | Hugging Face |
 
-La comparación cuantitativa con alternativas no está disponible: los resultados de NER frente a Zeitungs-LM y a los sistemas del "Named Entity Recognition Shootout for German" están pendientes de publicación.
+La comparación directa publicada por el autor es contra Zeitungs-LM, con resultados prácticamente equivalentes en NER y la mitad de tokens de entrenamiento. Frente a BERT-base alemán, el modelo está especializado en dominio histórico y no requiere tanto ajuste para vocabulario arcaico, aunque no se aportan cifras comparativas contra BERT en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con OCR de prensa histórica alemana (siglos XIX y principios del XX); no evaluado en texto moderno ni en otros idiomas.
-- Longitud de secuencia de preentrenamiento de 512 tokens; entradas más largas no han sido probadas.
-- Es un modelo base tipo encoder: no genera texto ni sigue instrucciones; requiere ajuste fino para cada tarea.
-- El checkpoint no incluye la cabeza MLM; solo expone `last_hidden_state`.
-- Dependencia frágil: requiere el fork NX-AI de `flash-linear-attention` fijado a un commit concreto y código remoto con `trust_remote_code=True`, lo que implica ejecutar código del autor.
-- Los kernels Triton se compilan en tiempo de carga en CUDA; el rendimiento y la portabilidad fuera de CUDA dependen de la implementación de referencia.
-- Riesgo de sesgo heredado del corpus periodístico histórico, incluyendo sesgos de época en el lenguaje y en las entidades representadas.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí de representaciones erróneas sobre texto OCR ruidoso.
-- Licencia Apache 2.0 permite uso comercial, pero no se documentan garantías ni evaluaciones de robustez en producción.
-- Sin resultados de benchmarks publicados en el momento de la ficha; cualquier decisión de adopción debería esperar a la evaluación anunciada.
+- Modelo solo para alemán; no soporta otros idiomas ni cambio de código.
+- No es un modelo generativo: no puede usarse para chat, resumen ni generación de texto libre.
+- Es un modelo base; requiere fine-tuning para cualquier tarea downstream.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí puede producir etiquetas erróneas en NER, especialmente en corpus con anotación incompleta (el caso de NewsEye, con F1 en torno a 45).
+- Sesgos conocidos: no documentados en la información disponible; al entrenarse con prensa histórica, puede reflejar sesgos de época presentes en el corpus.
+- Longitud de contexto no especificada; conviene validar el comportamiento en documentos largos antes de producción.
+- Requiere cargar código personalizado (`custom_code`), lo que complica el despliegue en entornos con restricciones de ejecución remota.
+- Licencia Apache 2.0 permite uso comercial, pero el corpus de preentrenamiento puede tener condiciones propias que conviene revisar.
+- El fine-tuning es sensible al learning rate: valores altos (1e-4) degradan el rendimiento varios puntos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/stefan-it/zeitunks-lm-v1
-- Modelo predecesor Zeitungs-LM: https://huggingface.co/stefan-it/zeitungs-lm-v1
-- Repositorio Zeitungs-LM (tareas NER): https://github.com/stefan-it/zeitungs-lm
+- Zeitungs-LM (modelo comparable): https://huggingface.co/stefan-it/zeitungs-lm-v1
+- Repositorio de fine-tuning NER de Zeitungs-LM: https://github.com/stefan-it/zeitungs-lm
 - Dataset Europeana Newspapers: https://huggingface.co/datasets/biglam/europeana_newspapers
 - Dataset German-PD-Newspapers: https://huggingface.co/datasets/storytracer/German-PD-Newspapers
-- Dataset ZEFYS 2025: https://huggingface.co/datasets/SBB/ZEFYS2025
-- Dataset HisGermaNER: https://huggingface.co/datasets/stefan-it/HisGermaNER
-- Documentación HIPE-2020: https://github.com/hipe-eval/HIPE-2022-data/blob/main/documentation/README-hipe2020.md
-- Documentación NewsEye: https://github.com/hipe-eval/HIPE-2022-data/blob/main/documentation/README-newseye.md
-- Documentación AjMC: https://github.com/hipe-eval/HIPE-2022-data/blob/main/documentation/README-ajmc.md
-- Paper "A Named Entity Recognition Shootout for German": https://aclanthology.org/P18-2020/
-- Fork KronLSTM de NX-AI: https://github.com/NX-AI/KronLSTM
-- Paper "Kronecker Delta Rule for Long Context Linear Attention": arXiv 2610.26834 (referenciado en los tags del modelo)
-- Referencias adicionales en tags: arXiv 2405.04517, arXiv 2503.13427
+- Artículo "Kronecker Delta Rule for Long Context Linear Attention": arXiv 2610.26834
+- Artículo xLSTM: arXiv 2405.04517
+- Artículo adicional referenciado: arXiv 2503.13427
+- Artículo "A Named Entity Recognition Shootout for German": https://aclanthology.org/P18-2020/

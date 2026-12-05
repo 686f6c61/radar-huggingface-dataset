@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Sporer/sherpa-onnx-indic-canary-ne-int8",
+  "slug": "sporer-sherpa-onnx-indic-canary-ne-int8",
+  "author": "Sporer",
+  "url": "https://huggingface.co/Sporer/sherpa-onnx-indic-canary-ne-int8",
+  "created_at": "2026-12-05T12:05:34.000Z",
+  "updated_at": "2026-12-05T12:10:35.000Z",
+  "license": "indic-open-model-license",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "nemo",
+  "languages": [
+    "ne"
+  ],
+  "tags": [
+    "nemo",
+    "onnx",
+    "sherpa-onnx",
+    "canary",
+    "asr",
+    "nepali",
+    "ne",
+    "base_model:bodhan-ai/indic-transcribe-core",
+    "base_model:quantized:bodhan-ai/indic-transcribe-core",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1537022762,
+  "storage_human": "1.5 GB",
+  "context_length": null,
+  "base_model": "bodhan-ai/indic-transcribe-core",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -118,42 +118,36 @@
   "benchmarks": [
     {
       "task": "Text Generation",
-      "dataset": "MMLU (5-shot, n=14042)",
+      "dataset": "MMLU (200-question sample, build 1.11.804, 2026-08-24)",
       "metric": "accuracy",
-      "value": 0.7437
-    },
-    {
-      "task": "Text Generation",
-      "dataset": "HumanEval",
-      "metric": "pass@1",
-      "value": 0.5793
+      "value": 0.52
     }
   ],
   "sources": [
     {
-      "title": "Train the Next Generation of AI as a Freelancer | Outlier AI",
+      "title": "Where experts shape the future of AI | Outlier",
       "url": "https://outlier.ai/",
-      "snippet": "What is Outlier? A platform for building AI with expert human input. Discover Outlier AI, join a community for freelancers, and shape the next generation of AI."
-    },
-    {
-      "title": "Outlier-Ai/Outlier-Nano-4B-MLX-4bit · Hugging Face",
-      "url": "https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
+      "snippet": "Outlier is an expert network for PhDs, researchers and domain professionals. Bring your expertise to AI training work in your field, on …Read more"
     },
     {
       "title": "Outlier",
-      "url": "https://app.outlier.ai/expert/login",
-      "snippet": "Welcome to Outlier Competitive pay, delivered weekly Set your own schedule Improve pre-release AI models using your existing …"
+      "url": "https://app.outlier.ai/opportunities",
+      "snippet": "General Inbound (Coding) – Join the Outlier Expert Community Highest Pay Highest Pay"
     },
     {
-      "title": "README.md · Outlier-Ai/Outlier-Nano-4B-MLX-4bit at main",
-      "url": "https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit/blob/main/README.md",
-      "snippet": "Outlier-Ai / Outlier-Nano-4B-MLX-4bit like 0 Follow Outlier 6 Text Generation MLX Safetensors 15 languages qwen3_5 4-bit precision 4bit 8gb-mac apple-silicon chat conversational edge-ai efficient fast function-calling instruct local-llm low-ram m1 m2 m3 m4 mac mac-mini mac-studio macbook-air macbook-pro macos metal mlx-lm mmlu-verified nano no-cloud offline on-device outlier outlier-app ..."
+      "title": "Train the Next Generation of AI as an Expert| Outlier AI",
+      "url": "https://outlier.ai/faq",
+      "snippet": "What is Outlier? A platform for building AI with expert human input. Discover Outlier AI, join a community of experts and shape the …Read more"
     },
     {
       "title": "Outlier",
       "url": "https://app.outlier.ai/en/expert/opportunities/4499019005",
-      "snippet": "Outlier aide les entreprises les plus innovantes au monde à améliorer leurs modèles d’IA en fournissant des retours humains. Êtes …"
+      "snippet": "Outlier recherche des rédacteurs talentueux maîtrisant parfaitement le français pour aider à former des modèles d’intelligence …Read more"
+    },
+    {
+      "title": "Outlier",
+      "url": "https://app.outlier.bet/login",
+      "snippet": "Comb through a curated feed of trending picks and insights to uncover smart betting opportunities."
     }
   ]
 }

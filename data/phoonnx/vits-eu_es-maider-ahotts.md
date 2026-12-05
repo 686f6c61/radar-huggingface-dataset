@@ -2,85 +2,82 @@
 
 ## Resumen
 
-vits-eu_es-maider-ahotts es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por el HiTZ Center (Universidad del País Vasco) bajo el identificador HiTZ/TTS-eu_maider y empaquetado por Phoonnx para su uso con la librería ONNX phoonnx. El modelo convierte texto en euskera (variante eu-ES) en audio inteligible, resolviendo el problema de la síntesis de voz para una lengua de bajos recursos como el euskera.
+vits-eu_es-maider-ahotts es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por el HiTZ Center (Universidad del País Vasco) bajo el identificador HiTZ/TTS-eu_maider y empaquetado por Phoonnx en formato ONNX para su uso con la librería phoonnx. El modelo está especializado en la síntesis de euskera (variante eu-ES) y toma como entrada fonemas en alfabeto IPA generados por el fonemizador AhoTTS.
 
-La relevancia de este modelo radica en su empaquetado para inferencia ONNX, lo que facilita su despliegue en entornos de producción ligeros y su integración con el asistente de voz OVOS mediante el plugin ovos-tts-plugin-phoonnx. El repositorio ocupa aproximadamente 0,1 GB, lo que indica un modelo compacto orientado a inferencia eficiente.
+La relevancia de este modelo radica en su carácter específico para una lengua de bajos recursos como el euskera, un ámbito donde los sistemas TTS comerciales suelen tener cobertura limitada. Al estar empaquetado en ONNX y disponible bajo licencia Apache 2.0, puede integrarse en pipelines de producción sin depender de infraestructura propietaria, y su reducido tamaño de repositorio (aproximadamente 0,1 GB) facilita el despliegue en entornos con recursos limitados.
 
-El front-end de texto no es trivial: la entrada no es texto plano, sino fonemas en alfabeto IPA generados por el fonemizador AhoTTSPhonemizer de la librería scriptconv, lo que condiciona tanto el pipeline de uso como las dependencias de instalación.
+El modelo forma parte del ecosistema phoonnx/OVOS, orientado a asistentes de voz de código abierto, y se distribuye con una única voz identificada como `hitz/eu_maider-vits`. No se dispone de información pública sobre el número de parámetros ni sobre el volumen de datos de entrenamiento en la documentación proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference text-to-speech) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto) |
-| Tipos de cuantizacion | no disponible (pesos en ONNX) |
+| Arquitectura | VITS (end-to-end TTS con VAE + normalizing flows + decoder adversario) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto textual) |
+| Tipos de cuantización | no disponible (pesos distribuidos en ONNX) |
 | Idiomas soportados | euskera (eu-ES) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
-| Entrada de texto | fonemas ahotts en alfabeto IPA |
-| Tamano del repositorio | 0,1 GB |
-| Libreria de inferencia | phoonnx |
-| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura VITS, un sistema de síntesis de voz de extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial durante el entrenamiento. VITS es conocida por generar audio de forma paralela (no autorregresiva) con calidad natural y latencia baja, lo que lo hace adecuado para inferencia en tiempo real.
+El modelo emplea la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), que combina un codificador variacional, normalizing flows y un decodificador generativo entrenado con un discriminador adversario. Esta arquitectura produce audio de forma directa a partir de la secuencia de fonemas, sin necesidad de un vocoder separado, lo que simplifica el despliegue.
 
-No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o ajuste fino específico. El modelo original procede de HiTZ/TTS-eu_maider, del HiTZ Center, y esta versión es un empaquetado ONNX para phoonnx. El front-end de texto utiliza el fonemizador AhoTTSPhonemizer de scriptconv, que normaliza el texto en euskera y lo convierte a fonemas IPA antes de la síntesis.
+La entrada del modelo no es texto en bruto, sino fonemas en alfabeto IPA generados por el fonemizador AhoTTS, integrado en la librería scriptconv mediante el extra `scriptconv[eu]`. El modelo upstream es HiTZ/TTS-eu_maider, desarrollado por el HiTZ Center. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o fine-tuning preferencial, ya que la model card no detalla estos aspectos.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en euskera (eu-ES), con salida en formato WAV.
-- Conversión de texto a fonemas IPA mediante el fonemizador AhoTTSPhonemizer (scriptconv[eu]).
-- Inferencia ONNX optimizada para despliegue ligero.
-- Integración con el asistente de voz OVOS mediante el plugin ovos-tts-plugin-phoonnx.
-- Gestión de voces mediante TTSModelManager de phoonnx (carga, merge de voces por defecto y síntesis).
-- No soporta tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso: es exclusivamente un modelo TTS.
-- Capacidad multilingüe limitada al euskera; no se documentan otros idiomas.
+- Síntesis de voz (text-to-speech) en euskera (eu-ES) a partir de fonemas IPA.
+- Generación de audio en formato WAV mediante la API de phoonnx (`synthesize_wav`).
+- Integración con asistentes de voz OVOS a través del plugin `ovos-tts-plugin-phoonnx`.
+- Normalización y conversión de texto a fonemas delegada en scriptconv (fonemizador AhoTTS).
+- Una única voz disponible: `hitz/eu_maider-vits`.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales; es un modelo exclusivamente TTS.
 
 ## Casos de uso
 
-- Asistentes de voz en euskera: integración en OVOS mediante ovos-tts-plugin-phoonnx para responder oralmente a consultas de usuarios en euskera, con configuración declarativa en mycroft.conf.
-- Lectura de contenidos en euskera: conversión de artículos, noticias o documentación a audio para accesibilidad o consumo pasivo, usando la API de síntesis WAV de phoonnx.
-- Señalización y avisos automatizados: generación de mensajes de voz pregrabados para transporte público, aeropuertos o edificios públicos en comunidades vascoparlantes.
-- Aplicaciones educativas: síntesis de material didáctico en euskera para aprendizaje de idiomas o apoyo a personas con dificultades lectoras.
-- Integración en pipelines de accesibilidad web: generación bajo demanda de audio para páginas y aplicaciones en euskera, aprovechando el tamaño reducido del modelo (0,1 GB) para despliegue en servidores modestos.
-- Prototipado de interfaces conversacionales: uso del modelo como componente TTS en sistemas de diálogo experimentales en euskera, con la ventaja de su licencia Apache 2.0 y su formato ONNX para despliegue multiplataforma.
+- Asistentes de voz en euskera: integración en OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, configurando la voz `hitz/eu_maider-vits` en `mycroft.conf` para respuestas habladas en euskera.
+- Lectura de contenido en euskera: conversión de artículos, noticias o documentación a audio para aplicaciones de accesibilidad o consumo pasivo.
+- Sistemas de navegación o información pública en euskera: generación de avisos hablados en transporte, aeropuertos o edificios públicos donde se requiera cobertura de la lengua vasca.
+- Aplicaciones educativas: síntesis de pronunciación para aprendizaje de euskera, aprovechando la entrada fonémica IPA para un control preciso de la pronunciación.
+- Integración en pipelines de código abierto: al distribuirse en ONNX y con licencia Apache 2.0, puede incorporarse en servicios backend sin dependencias propietarias ni costes de licencia.
+- Prototipado de interfaces conversacionales: el reducido tamaño del repositorio (0,1 GB) permite desplegar el modelo en entornos de desarrollo y contenedores ligeros para pruebas rápidas.
+- Audiolibros o podcasts en euskera: generación de narración automática para contenido textual en euskera, con la limitación de disponer de una sola voz.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,1 GB, lo que sugiere un modelo compacto que probablemente cabe en GPU de gama baja o incluso en CPU.
-- GPU recomendadas: no disponibles; por el tamaño del modelo, es probable que funcione en GPUs consumer, aunque no se documenta.
-- Cabe en GPU consumer: probablemente sí, dado el tamaño reducido del repositorio, aunque no se confirma en la información proporcionada.
-- Opciones de despliegue: phoonnx (Python) y OVOS mediante ovos-tts-plugin-phoonnx; el formato ONNX permite otros runtimes ONNX, aunque no se documentan.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el tamaño del repositorio (0,1 GB) sugiere un modelo ligero que probablemente cabe en GPUs de consumo, aunque no se confirma en la documentación.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: probable dado el reducido tamaño, pero no confirmado.
+- Opciones de despliegue: phoonnx (Python), plugin OVOS (`ovos-tts-plugin-phoonnx`), ejecución mediante ONNX Runtime.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Licencia | Formato | Tamano |
-|---|---|---|---|---|---|
-| vits-eu_es-maider-ahotts | VITS | eu-ES | Apache 2.0 | ONNX | 0,1 GB |
-| HiTZ/TTS-eu_maider (upstream) | VITS | eu-ES | Apache 2.0 | no disponible | no disponible |
-| Otros modelos VITS de la colección Phoonnx | VITS | varios | Apache 2.0 (segun coleccion) | ONNX | variable |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia contextual, el modelo upstream HiTZ/TTS-eu_maider es la fuente original, y otros modelos VITS empaquetados para phoonnx se recogen en la colección VITS de Phoonnx, pero no se aportan datos de rendimiento que permitan una comparación cuantitativa.
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+| Modelo | Idioma | Arquitectura | Licencia | Formato |
+|---|---|---|---|---|
+| vits-eu_es-maider-ahotts | eu-ES | VITS | Apache 2.0 | ONNX |
+| HiTZ/TTS-eu_maider (upstream) | eu-ES | VITS | Apache 2.0 | no disponible |
+| Otros VITS de la colección Phoonnx | varios | VITS | variable | ONNX |
 
 ## Limitaciones y advertencias
 
-- El modelo solo sintetiza euskera (eu-ES); no admite otros idiomas.
-- La entrada debe ser texto procesado por el fonemizador AhoTTSPhonemizer de scriptconv; no acepta texto plano directamente sin ese front-end.
-- No se documentan sesgos específicos, pero al ser un modelo entrenado con datos limitados de una lengua de bajos recursos, puede presentar menor naturalidad o cobertura en dominios especializados.
-- Riesgo de alucinación no aplica en el sentido de generación de texto, pero puede producir pronunciaciones incorrectas o artefactos en palabras fuera del vocabulario de entrenamiento.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo upstream HiTZ/TTS-eu_maider y de las dependencias (scriptconv, phoonnx).
-- El fonemizador AhoTTSPhonemizer se distribuye en el extra scriptconv[eu] bajo scriptconv_copyleft, lo que puede implicar condiciones de licencia adicionales (copyleft) que deben revisarse antes de su uso en producción.
-- No se documentan requisitos de latencia ni throughput, por lo que la viabilidad en tiempo real debe validarse empíricamente.
+- Cobertura lingüística restringida exclusivamente al euskera (eu-ES); no sintetiza otros idiomas.
+- Una única voz disponible (`hitz/eu_maider-vits`), lo que limita la variedad de hablantes en aplicaciones que requieran múltiples voces.
+- La entrada debe ser fonemas IPA generados por el fonemizador AhoTTS; un uso directo con texto en bruto requiere el front-end de scriptconv.
+- No se dispone de información sobre sesgos acústicos, calidad perceptual (MOS) ni robustez ante texto fuera de dominio.
+- Riesgo de pronunciación incorrecta en palabras extranjeras, neologismos o nombres propios no cubiertos por el fonemizador.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo upstream HiTZ/TTS-eu_maider antes de un uso comercial a gran escala.
+- El modelo está empaquetado para phoonnx; su uso fuera de ese ecosistema requiere adaptar la integración con ONNX Runtime.
+- No apto para tareas de generación de texto, razonamiento, código o visión.
 
 ## Enlaces
 

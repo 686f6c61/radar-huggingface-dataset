@@ -2,58 +2,73 @@
 
 ## Resumen
 
-`scottlowry/Qwen3.8-Flash-Next-oQ6e-fp16-mtp` es una cuantización de precisión mixta de 6 bits del modelo base `Qwen/Qwen3.8-Flash-Next`, publicada por el usuario scottlowry. No se trata de un modelo entrenado desde cero, sino de una conversión de pesos orientada a ejecución local en hardware Apple Silicon mediante la librería MLX. El proceso se ha realizado con la herramienta oQ (oMLX v0.7.1.dev1), que aplica cuantización de precisión mixta en lugar de un esquema uniforme.
+Qwen3.8-Flash-Next-oQ6e-fp16-mtp es una cuantizacion mixta del modelo Qwen/Qwen3.8-Flash-Next, publicada por el usuario scottlowry. El modelo base lo desarrolla el equipo Qwen (Alibaba), y esta version concreta es un checkpoint cuantizado en formato MLX pensado para su ejecucion en hardware Apple Silicon. El checkpoint completo ocupa 152,2 GB en disco y contiene 180.000 millones de parametros logicos, con un promedio efectivo de 6,764 bits por peso (6,671 si se excluye la tabla de embeddings N-gram).
 
-El modelo base pertenece a la familia Qwen y, según la documentación pública del repositorio oficial, Qwen3.8-Flash-Next es una vista previa experimental de la arquitectura que sustentará Qwen4. Esa arquitectura introduce una atención híbrida GDN + QSA y reorganiza cuatro ejes del diseño (atención, residual, embeddings y optimización) con el objetivo de mejorar capacidad y eficiencia computacional simultáneamente. El checkpoint cuantizado declara 179.999.981.459 parámetros totales, es decir, aproximadamente 180.000 millones, lo que lo sitúa en la gama alta de modelos abiertos.
+La relevancia de esta ficha radica en que no se trata de un modelo original, sino de una redistribucion cuantizada con una receta mixta poco habitual: combina capas en 6 bits (grupo 64), capas en 8 bits, FP16 y FP32, ademas de una tabla de embeddings N-gram de 51.200 millones de parametros cuantizada a 6 bits con grupo 32. Incorpora tambien una cabeza MTP (multi-token prediction) de 2.607 millones de parametros y un modulo de vision de 449 millones, lo que sugiere que el modelo base es multimodal y esta disenado para decodificacion especulativa o prediccion multi-token.
 
-La relevancia de esta ficha es acotada pero concreta: se trata de una de las primeras conversiones a 6 bits de un modelo de ~180B con arquitectura experimental, publicada con muy poca difusión (2 descargas y 0 likes en el momento de la consulta). Su interés principal es poder ejecutar un modelo de ese tamaño en un único equipo con memoria unificada grande, a costa de un formato (MLX safetensors) que no es portable a GPUs NVIDIA y de una documentación del autor prácticamente inexistente más allá de los parámetros de cuantización.
+Al tratarse de una cuantizacion derivada, no hay informacion publica sobre el entrenamiento, los datos utilizados ni los benchmarks del modelo base en la informacion disponible. Esta ficha documenta por tanto lo que se puede verificar a partir de los metadatos y la model card del checkpoint: arquitectura de almacenamiento, distribucion de bits, componentes y requisitos de despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible para este checkpoint; el modelo base usa atención híbrida GDN + QSA (tipo `qwen4_exp`) |
-| Parametros totales | 179.999.981.459 (~180B) |
-| Parametros activos | no disponible (no se confirma si la arquitectura es MoE) |
+| Arquitectura | Transformer (base Qwen3.8-Flash-Next), con cabeza MTP y modulo de vision; checkpoint en formato MLX |
+| Parametros totales | 179.999.981.459 (180.000 millones logicos) |
+| Parametros activos | no disponible (no se confirma si el modelo base es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 6 bits, group size 64, precisión mixta (oQ); algunas capas en fp16 (sufijo `fp16-mtp`) |
+| Tipos de cuantizacion | Mixta: affine 6-bit grupo 64, affine 8-bit grupo 128, affine 8-bit grupo 64, FP16, FP32, N-gram affine 6-bit grupo 32; promedio 6,764 bits/peso |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | MLX safetensors |
-| Libreria de inferencia | mlx |
-| Tamano del repositorio | 151,5 GB |
-| Modelo base | Qwen/Qwen3.8-Flash-Next |
-| Fecha de publicacion | 2026-10-14 |
+| Formato de pesos | safetensors (MLX), libreria mlx |
+
+Desglose de almacenamiento por componente:
+
+| Componente | Pesos logicos | Almacenamiento |
+|---|---|---|
+| Modelo de lenguaje | 125,744B | 103,458 GB / 96,352 GiB |
+| Embedding N-gram | 51,200B | 44,800 GB / 41,723 GiB |
+| Vision | 0,449B | 1,796 GB / 1,672 GiB |
+| Cabeza MTP | 2,607B | 2,142 GB / 1,995 GiB |
+| Total | 180,000B | 152,196 GB / 141,743 GiB |
+
+Distribucion de bits por formato:
+
+| Formato de almacenamiento | Pesos logicos | Porcentaje | Almacenamiento | Bits/peso efectivos |
+|---|---|---|---|---|
+| Affine 6-bit, grupo 64 | 123,313B | 68,507% | 93,311 GiB | 6,50 |
+| Affine 8-bit, grupo 128 | 0,241B | 0,134% | 0,231 GiB | 8,25 |
+| Affine 8-bit, grupo 64 | 4,731B | 2,628% | 4,681 GiB | 8,50 |
+| FP16 | 0,067B | 0,037% | 0,124 GiB | 16,00 |
+| FP32 | 0,449B | 0,249% | 1,672 GiB | 32,00 |
+| I64 | 0,000B | 0,000% | 0,000 GiB | 64,00 |
+| N-gram affine 6-bit, grupo 32 | 51,200B | 28,445% | 41,723 GiB | 7,00 |
+| Total | 180,000B | 100% | 141,743 GiB | 6,764 |
 
 ## Arquitectura y entrenamiento
 
-Este checkpoint no aporta información propia sobre arquitectura ni entrenamiento: es una conversión de pesos. Los únicos datos técnicos declarados por el autor son el tipo de modelo (`qwen4_exp`), la cuantización a 6 bits con group size 64 y el uso de precisión mixta mediante oQ. El sufijo `fp16-mtp` sugiere que un subconjunto de tensores, presumiblemente la cabeza de predicción multi-token, se mantiene en fp16 para preservar precisión, mientras que el resto del cuerpo se cuantiza.
+El checkpoint es una cuantizacion del modelo Qwen3.8-Flash-Next, del que no se detalla la arquitectura interna en la informacion disponible. Por los componentes presentes se puede inferir que el modelo base combina un transformer de lenguaje de 125.744 millones de parametros con una tabla de embeddings N-gram de 51.200 millones (probablemente para recuperacion o memorizacion de secuencias), un modulo de vision de 449 millones de parametros y una cabeza MTP de 2.607 millones. La presencia de la cabeza MTP es consistente con tecnicas de prediccion multi-token, que suelen emplearse para acelerar la decodificacion especulativa o el entrenamiento con objetivos auxiliares.
 
-Respecto al modelo base, la documentación oficial de QwenLM indica que Qwen3.8-Flash-Next se construye sobre una atención híbrida GDN + QSA y modifica sistemáticamente cuatro aspectos del diseño: atención, residuales, embeddings y optimización. El objetivo declarado es mejorar la capacidad del modelo al tiempo que se optimizan la eficiencia computacional, la capacidad del modelo y la estabilidad del entrenamiento. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset, ni sobre si hubo fases de RLHF, DPO u optimización por preferencias. Tampoco hay información pública sobre innovaciones de decodificación (especulativa u otras) asociadas a este checkpoint concreto.
+La cuantizacion se realizo con oQ (oMLX v0.7.4.dev1), una herramienta de cuantizacion de precision mixta para MLX. La receta asigna 6 bits con grupo 64 a la mayor parte de los pesos (68,5%), 8 bits a una fraccion pequena (2,8%), y mantiene en FP32 el modulo de vision (0,449B) y en FP16 una parte residual. La tabla N-gram se cuantiza por separado a 6 bits con grupo 32, mas fino que el resto, lo que sugiere que se busca preservar la fidelidad de las representaciones de recuperacion. No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-No se ha publicado ninguna evaluación funcional de este checkpoint cuantizado, por lo que las capacidades enumeradas a continuación son las que cabría esperar de un modelo de ~180B de la familia Qwen, no capacidades verificadas en esta conversión concreta:
-
-- Generacion de texto y razonamiento general: el modelo base es un LLM de gran escala; la cuantización a 6 bits con group size 64 suele preservar la mayor parte de la calidad del modelo original, aunque no hay medición publicada para esta conversión.
-- Codigo y matematicas: presumiblemente soportados, sin datos verificables.
+- Generacion de texto y razonamiento: heredadas del modelo base Qwen3.8-Flash-Next, aunque no se documentan capacidades concretas en la informacion disponible.
+- Vision: el checkpoint incluye un modulo de vision de 449 millones de parametros, por lo que el modelo base es presumiblemente multimodal (entrada de imagenes).
+- Prediccion multi-token: la cabeza MTP de 2.607 millones de parametros apunta a decodificacion especulativa o generacion multi-token.
+- Recuperacion N-gram: la tabla de embeddings N-gram de 51.200 millones de parametros sugiere capacidades de memorizacion o recuperacion de secuencias.
 - Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible para este checkpoint. La familia Qwen3.8 se posiciona hacia tareas agénticas de horizonte largo en otras variantes, pero no hay confirmación para Flash-Next.
-- Capacidades multilingues: no disponible (no se declaran idiomas en la model card ni en los metadatos).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Prediccion multi-token (MTP): inferida del sufijo `fp16-mtp`; sin confirmacion documental del autor.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-Los siguientes escenarios son aplicaciones plausibles dado el perfil técnico del checkpoint (modelo de ~180B ejecutable en memoria unificada Apple Silicon). Ninguno está validado con evaluaciones publicadas:
-
-- Inferencia local en estación de trabajo Apple Silicon: un equipo con 192 GB o más de memoria unificada puede cargar los ~151,5 GB del repositorio y ejecutar el modelo sin conexión, útil para investigación con requisitos de confidencialidad de datos.
-- Evaluación de la arquitectura experimental Qwen4: dado que Flash-Next es una vista previa de la arquitectura de Qwen4, este checkpoint sirve para comparar en local el comportamiento de GDN + QSA frente a arquitecturas transformer convencionales antes de que Qwen4 se publique.
-- Base para comparativas de cuantización: al existir variantes hermanas del mismo autor (por ejemplo `Swift1.5-Qwen3.8-Flash-Next-oQ6e-fp16-mtp`), el checkpoint permite medir el impacto de distintos esquemas de cuantización sobre el mismo modelo base.
-- Prototipado de pipelines de generación de texto a gran escala en local: con 180B de parámetros ofrece más capacidad que modelos de 7B-70B para tareas de redacción técnica, sin coste de API.
-- Docencia y formación en cuantización: el repositorio es un caso de estudio práctico de precisión mixta a 6 bits con group size 64 sobre un modelo de gran tamaño.
-- Investigación sobre huella de memoria en inferencia: el salto de ~360 GB en fp16 a ~135 GB de pesos permite estudiar compromisos entre precisión, latencia y memoria en entornos con memoria unificada.
-- Despliegue mediante servidor compatible con OpenAI: usando `mlx_lm.server` se puede exponer el modelo como endpoint HTTP y conectarlo a clientes existentes, siempre dentro del ecosistema macOS.
+- Inferencia local en Apple Silicon: el checkpoint esta en formato MLX y cuantizado a ~6,7 bits/peso, lo que permite ejecutar un modelo de 180.000 millones de parametros logicos en equipos con memoria unificada grande (Mac Studio con 192 GB o superior), algo inviable con los pesos en FP16.
+- Investigacion sobre cuantizacion mixta: la distribucion de bits por componente (6-bit grupo 64, 8-bit, FP16, FP32, N-gram 6-bit grupo 32) sirve como caso de estudio para evaluar el impacto de distintas precisiones en la calidad de un modelo grande.
+- Evaluacion de decodificacion especulativa: la cabeza MTP incluida permite experimentar con generacion multi-token y medir aceleraciones frente a decodificacion autoregresiva estandar.
+- Prototipado multimodal: el modulo de vision en FP32 permite probar tareas de imagen-texto en local sin depender de servicios en la nube.
+- Recuperacion y memorizacion de secuencias: la tabla N-gram de 51.200 millones de parametros puede emplearse en experimentos de recuperacion de contexto o aumento de memoria del modelo.
+- Despliegue de bajo consumo en estaciones de trabajo: al reducir el peso a 152 GB en disco y 141,7 GiB en memoria, es posible servir el modelo en una unica maquina Apple de gama alta para tareas de generacion de texto y analisis de documentos.
 
 ## Benchmarks y rendimiento
 
@@ -61,44 +76,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos a 6 bits: aproximadamente 135 GB solo para los tensores cuantizados (180.000 millones de parametros x 0,75 bytes); el repositorio ocupa 151,5 GB, coherente con las capas que se mantienen en fp16.
-- Memoria unificada recomendada: del orden de 160 GB o mas para dejar margen para el contexto, el cache KV y el runtime de MLX.
-- Equipos compatibles: Apple Silicon con memoria unificada grande, como Mac Studio con M2 Ultra de 192 GB (ajustado) o M3 Ultra de 512 GB. Un MacBook Pro con M4 Max de 128 GB no dispone de memoria suficiente para cargar el modelo completo.
-- GPU dedicadas: no compatible con CUDA ni ROCm en este formato; MLX esta disenado para Apple Silicon. No cabe en ninguna GPU de consumo (RTX 4090 con 24 GB, por ejemplo).
-- Despliegue: `mlx-lm`, servidor HTTP de `mlx_lm`, LM Studio (soporte MLX) y la propia herramienta oMLX/oQ. No es utilizable directamente con vLLM, TGI o llama.cpp sin una reconversion de formato a GGUF.
+- VRAM/memoria estimada: el checkpoint ocupa 141,743 GiB en almacenamiento; en inferencia se necesita memoria unificada suficiente para los pesos mas el estado de activaciones y cache KV. Con 180.000 millones de parametros logicos a ~6,7 bits/peso, se requiere un equipo con al menos 192 GB de memoria unificada para dejar margen a contexto y overhead.
+- GPU recomendadas: hardware Apple Silicon con memoria unificada grande (Mac Studio M2/M3 Ultra con 192 GB o 512 GB). No es compatible de forma nativa con CUDA sin conversion de formato.
+- Cabe en consumer GPU: no en GPUs de consumo convencionales (RTX 4090 con 24 GB, etc.); solo en equipos Apple de gama alta con memoria unificada muy grande.
+- Opciones de despliegue: MLX (libreria nativa del checkpoint), oMLX; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
 - Latencia y throughput: no disponible.
-- Alternativas si no se dispone de Apple Silicon: usar el modelo base FP16 en GPUs de datacenter (A100 80 GB x4, H100 80 GB x4) o buscar conversiones GGUF del mismo base, que no se han identificado en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Formato | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| scottlowry/Qwen3.8-Flash-Next-oQ6e-fp16-mtp | ~180B | 6 bits, group 64, mixta | MLX safetensors | no disponible | no disponible | Publico en Hugging Face (2 descargas) |
-| scottlowry/Swift1.5-Qwen3.8-Flash-Next-oQ6e-fp16-mtp | no disponible | 6 bits, group 64, mixta | MLX safetensors | no disponible | no disponible | Publico en Hugging Face |
-| Qwen/Qwen3.8-Flash-Next (modelo base) | ~180B (inferido del checkpoint) | fp16 / BF16 | safetensors | no disponible | no disponible | Publico en Hugging Face |
-| Qwen3.8-27B | 27B denso | no aplicable | no disponible | 262.144 tokens | no disponible | Publico (LM Studio) |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next-oQ6e-fp16-mtp | 180.000M logicos (6,764 bits/peso) | no disponible | MLX safetensors | no disponible | Hugging Face (152 descargas) |
+| Qwen/Qwen3.8-Flash-Next (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Alternativas de mismo tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento para ninguna de las variantes, por lo que la comparativa se limita a parametros, formato y disponibilidad. Qwen3.8-27B pertenece a la misma familia pero es un modelo denso de 27B y vision-lenguaje, de categoria distinta.
+No se dispone de informacion suficiente sobre modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Informacion documental minima: la model card se limita a describir la cuantizacion. No hay licencia declarada, ni idiomas, ni contexto, ni guia de uso. Esto impide evaluar la idoneidad legal y tecnica del checkpoint para produccion.
-- Licencia no disponible: al no especificarse licencia ni en los metadatos ni en la model card, no puede asumirse permiso de uso comercial. Debe consultarse la licencia del modelo base en Qwen/Qwen3.8-Flash-Next antes de cualquier explotacion.
-- Riesgo de degradacion por cuantizacion: no se han publicado metricas que cuantifiquen la perdida de calidad respecto al modelo base en fp16. La precision mixta y el group size 64 son agresivos para un modelo de este tamano.
-- Riesgo de alucinacion: inherente a cualquier LLM de esta escala; no existe evaluacion especifica para este checkpoint.
-- Sesgos: no disponibles; no se documenta composicion del dataset de entrenamiento del modelo base.
-- Limitacion de plataforma: al ser un formato MLX, el modelo queda restringido a Apple Silicon. No hay conversiones oficiales a GGUF, AWQ o GPTQ en la informacion disponible.
-- Adopcion practicamente nula: 2 descargas y 0 likes, sin issues ni validacion por parte de terceros. No hay garantia de que los pesos se carguen correctamente ni de que el proceso de cuantizacion sea reproducible.
-- Ambiguedad del base: el propio modelo base se describe como vista previa experimental de la arquitectura de Qwen4, por lo que su comportamiento y su soporte pueden cambiar sin aviso.
-- Contexto desconocido: no se declara la ventana de contexto, lo que impide planificar casos de uso que dependan de contextos largos.
-- Requisito de memoria elevado: ~160 GB de memoria unificada excluye a la practica totalidad de equipos de consumo del mercado.
+- Al ser una cuantizacion, puede haber perdida de calidad respecto al modelo base en tareas sensibles a la precision numerica, especialmente en razonamiento aritmetico y generacion de codigo.
+- La licencia no esta declarada en la informacion disponible; no se puede confirmar si el uso comercial esta permitido. Conviene verificar la licencia del modelo base Qwen/Qwen3.8-Flash-Next antes de usarlo en produccion.
+- Solo es ejecutable de forma nativa en MLX (Apple Silicon); no hay garantias de compatibilidad con ecosistemas CUDA, vLLM o llama.cpp.
+- El checkpoint se actualizo el 2026-11-11 (re-cuantizado con oMLX v0.7.4.dev1); las copias anteriores pueden diferir en calidad.
+- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinacion.
+- El elevado requisito de memoria unificada (192 GB o mas) limita su uso a equipos de gama alta.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/scottlowry/Qwen3.8-Flash-Next-oQ6e-fp16-mtp
-- Variante hermana (Swift1.5): https://huggingface.co/scottlowry/Swift1.5-Qwen3.8-Flash-Next-oQ6e-fp16-mtp
-- Modelo base en Hugging Face: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Repositorio oficial de Qwen3.8-Flash-Next: https://github.com/QwenLM/Qwen3.8-Flash-Next/
-- Herramienta de cuantizacion oQ / oMLX: https://github.com/jundot/omlx
-- Pagina en LM Studio del modelo base: https://lmstudio.ai/models/qwen/qwen3.8-flash-next
-- Pagina de la familia Qwen3.8 en LM Studio: https://lmstudio.ai/models/qwen3.8
+- Hugging Face: https://huggingface.co/scottlowry/Qwen3.8-Flash-Next-oQ6e-fp16-mtp
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Herramienta de cuantizacion oQ (oMLX): https://github.com/jundot/omlx

@@ -2,84 +2,92 @@
 
 ## Resumen
 
-`samyhaff/qwen3-0.6b-reranker-ed` es un modelo de reranking especializado en tareas de *entity linking* (enlazado de entidades) y *entity disambiguation* (desambiguacion de entidades), desarrollado por el usuario samyhaff. Se trata de un fine-tuning del modelo Qwen3-Reranker-0.6B de Alibaba, a su vez adaptado por tomaarsen a la tarea de clasificacion de secuencias (`Qwen3-Reranker-0.6B-seq-cls`), lo que lo convierte en un reranker de pares consulta-documento con salida de clasificacion.
+qwen3-0.6b-reranker-ed es un modelo de reranking pointwise especializado en desambiguación de entidades (entity disambiguation, ED), desarrollado por Samy Haffoudhi en el marco de un trabajo académico publicado en Findings de EACL 2027. Parte de Qwen3-Reranker-0.6B, en su conversión a clasificación de secuencias, y se ha afinado con LoRA (fusionado posteriormente) sobre el conjunto de datos ZELDA para puntuar pares (mención en contexto, entidad candidata).
 
-El modelo resuelve un problema concreto en pipelines de recuperacion de informacion: dado un candidato de entidad y un contexto, determinar la relevancia o correspondencia entre ambos. Con 595.777.536 parametros (aproximadamente 0.6B), es lo suficientemente pequeno para desplegarse en hardware modesto, lo que lo hace atractivo para integrarse como etapa de reranking en sistemas de entity linking en produccion.
+El modelo resuelve un problema concreto dentro de pipelines de entity linking: dada una mención marcada con corchetes en un texto y una lista de entidades candidatas con sus descripciones, asigna una puntuación a cada par y permite seleccionar la entidad correcta o construir una lista corta para un modelo de selección posterior. Con 595.777.536 parámetros, es lo bastante pequeño para desplegarse en hardware modesto y para integrarse en flujos de recuperación con latencia baja.
 
-Es relevante ahora porque los pipelines de entity linking y RAG requieren etapas de reranking precisas y economicas. Un modelo de 0.6B especializado permite refinar candidatos sin el coste computacional de un reranker grande, y su licencia Apache 2.0 facilita el uso comercial. No obstante, la informacion publicada por el autor es minima: la model card no incluye detalles de entrenamiento, datos, benchmarks ni idiomas soportados.
+Su relevancia actual reside en que evalúa explícitamente si el razonamiento ayuda en ED con modelos pequeños, tanto en dominio (ZELDA) como bajo cambio de distribución (ZESHEL en zero-shot). Los resultados reportados por el autor son 78,7 de accuracy en ZELDA y 66,0 de accuracy normalizada en ZESHEL, lo que lo sitúa como una pieza práctica para pipelines de linking y como referencia para estudiar la transferibilidad de rerankers pequeños.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3), adaptado a clasificacion de secuencias |
+| Arquitectura | Transformer decoder-only (Qwen3) con cabeza de clasificación de secuencias para scoring de pares |
 | Parametros totales | 595.777.536 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; compatible con text-embeddings-inference y vLLM) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la familia Qwen3, una arquitectura transformer decoder-only. La variante base `Qwen3-Reranker-0.6B` esta disenada para reranking, y la version intermedia `tomaarsen/Qwen3-Reranker-0.6B-seq-cls` la reformula como un modelo de clasificacion de secuencias, lo que permite obtener una puntuacion de relevancia directamente desde la cabeza de clasificacion en lugar de generar texto. El fine-tuning de samyhaff especializa este modelo en entity linking y desambiguacion de entidades.
+El modelo se construye sobre Qwen3-Reranker-0.6B, un transformer decoder-only de la familia Qwen3 adaptado a reranking mediante una cabeza de clasificación de secuencias (la conversión seq-cls de tomaarsen). Sobre esa base se aplicó un ajuste fino con LoRA que posteriormente se fusionó en los pesos, dando lugar a un reranker pointwise: cada par (mención en contexto, candidato con descripción) se puntúa de forma independiente, y las puntuaciones se comparan para elegir la entidad o construir una lista corta.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens utilizados, la composicion de los datos, ni si se emplearon tecnicas de RLHF, DPO o ajuste supervisado. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. Toda la informacion disponible se limita a los metadatos del repositorio y a los tags de la model card.
+El entrenamiento se realizó sobre ZELDA, un conjunto de datos de desambiguación de entidades. La evaluación del autor incluye ZELDA en dominio y ZESHEL en un régimen descrito como zero-shot verdadero, con accuracy normalizada. El prompt de inferencia sigue el formato de Qwen3-Reranker con etiquetas de sistema y usuario, una instrucción específica de ED y etiquetas think vacías en la respuesta del asistente, de modo que el modelo emite una puntuación de relevancia en lugar de texto libre.
 
 ## Capacidades
 
-- Clasificacion de pares consulta-documento para reranking: produce una puntuacion de relevancia util para ordenar candidatos.
-- Entity linking: evaluacion de la correspondencia entre una mencion y una entidad candidata.
-- Entity disambiguation: seleccion entre multiples entidades candidatas para una misma mencion.
-- Salida de clasificacion de secuencias (pipeline `text-classification`), adecuada para integracion en pipelines de recuperacion.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking.
-- Capacidades multilingues: no disponibles en la informacion publicada.
-- No se documentan capacidades de vision ni audio.
+- Puntuación pointwise de pares (texto con mención marcada entre corchetes, entidad candidata con descripción).
+- Desambiguación de entidades: selección de la entidad correcta entre candidatos o generación de una lista corta (top 10) para un modelo de selección posterior.
+- Integración en pipelines de entity linking como etapa de reranking tras la recuperación de candidatos.
+- Soporte de scoring por lotes mediante vLLM con runner de pooling y mediante text-embeddings-inference.
+- Evaluación en dominio (ZELDA) y bajo cambio de distribución (ZESHEL zero-shot).
+- No se documentan capacidades de generación libre, tool calling, agentes, visión ni audio; el modelo está especializado en clasificación/scoring.
 
 ## Casos de uso
 
-- Reranking en pipelines de entity linking: dado un conjunto de entidades candidatas recuperadas por un retriever (por ejemplo, busqueda por embeddings o BM25), el modelo puntua cada par mencion-entidad y reordena los candidatos para seleccionar el mas probable. Su tamano de 0.6B permite ejecutarlo en cada consulta sin latencia excesiva.
-- Desambiguacion de entidades en articulos periodisticos: al procesar un texto con menciones ambiguas (por ejemplo, "Paris" como ciudad o persona), el modelo evalua el contexto frente a cada entidad candidata de la base de conocimiento y elige la correcta.
-- Enriquecimiento de bases de conocimiento: durante la construccion o mantenimiento de un grafo de conocimiento, el modelo se usa para validar enlaces entre menciones extraidas y entidades existentes, reduciendo falsos positivos antes de la insercion.
-- Reranking en sistemas RAG: aunque el modelo esta especializado en entidades, su base de reranker permite puntuar pares pregunta-fragmento en recuperacion aumentada, filtrando los documentos mas relevantes antes de pasarlos al generador.
-- Normalizacion de entidades en datos de cliente: en CRM o bases de datos empresariales, el modelo puede ayudar a resolver duplicados y variantes de nombres de empresas o personas comparando menciones con registros candidatos.
-- Filtrado de candidatos en busqueda semantica: integrado como segunda etapa tras un retriever vectorial, reduce el numero de candidatos que llegan a etapas posteriores mas costosas, mejorando la precision del sistema global.
+- Entity linking en pipelines de extracción de información: tras recuperar candidatos de una base de conocimiento, el modelo puntúa cada par mención-candidato y selecciona el más probable, reduciendo errores de linking en textos periodísticos o científicos.
+- Construcción de listas cortas para un modelo de selección: se conservan las 10 mejores entidades según la puntuación y se pasan a un selector más costoso, equilibrando precisión y coste computacional.
+- Desambiguación en dominios con cambio de distribución: su rendimiento en ZESHEL zero-shot lo hace adecuado para dominios no vistos durante el entrenamiento, como textos técnicos o de nicho.
+- Enriquecimiento de bases de conocimiento: procesamiento por lotes de menciones en corpus grandes para asignar entidades y poblar grafos de conocimiento con enlaces verificados.
+- Búsqueda semántica con entidades: integración como etapa de reranking en sistemas de recuperación que necesitan resolver menciones ambiguas antes de responder.
+- Evaluación y experimentación académica: reproducción de los experimentos del paper sobre el papel del razonamiento en ED con modelos pequeños, usando el pipeline publicado en el repositorio del autor.
+- Filtrado de candidatos en asistentes documentales: cuando una consulta menciona una entidad ambigua (por ejemplo, un topónimo o un nombre propio), el modelo ayuda a fijar la interpretación correcta antes de generar la respuesta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Metrica | Resultado |
+|---|---|---|
+| ZELDA | Accuracy | 78,7 |
+| ZESHEL (zero-shot verdadero) | Accuracy normalizada | 66,0 |
+
+No se han publicado en la informacion disponible resultados adicionales (MMLU, HumanEval, GSM8K u otros) ni comparaciones numericas con modelos alternativos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Para un modelo de aproximadamente 0.6B parametros, en precision FP16 se estiman alrededor de 1.2 GB de pesos, y en cuantizacion de 8 bits alrededor de 0.6 GB, sin contar overhead de activaciones y contexto.
-- GPU recomendadas: no disponible. Por tamano, el modelo es compatible con GPUs consumer como RTX 3060, RTX 4060, RTX 4090, asi como con A100 y H100 para despliegues de mayor throughput.
-- Cabe en GPU consumer: si, por el reducido numero de parametros, aunque no se documentan requisitos oficiales.
-- Opciones de despliegue: no disponible. Al ser un modelo de clasificacion de secuencias en safetensors, es compatible con librerias estandar de transformers; no se confirma soporte de vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: en fp16, aproximadamente 1,2 GB de pesos mas overhead de activaciones y KV cache; en cuantizaciones de 8 bits o 4 bits, por debajo de 1 GB de pesos.
+- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM para fp16 con lotes moderados; A100, H100 o L40S para throughput alto por lotes.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares, especialmente con cuantizacion.
+- Opciones de despliegue: vLLM con runner de pooling (ejemplo oficial de la model card), text-embeddings-inference, y transformers con la cabeza de clasificación de secuencias.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el tamano reducido del modelo sugiere latencias bajas por par, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| samyhaff/qwen3-0.6b-reranker-ed | 595.777.536 | no disponible | Reranking para entity linking | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-Reranker-0.6B | no disponible | no disponible | Reranking general | no disponible | Hugging Face |
-| tomaarsen/Qwen3-Reranker-0.6B-seq-cls | no disponible | no disponible | Reranking como clasificacion de secuencias | no disponible | Hugging Face |
+| samyhaff/qwen3-0.6b-reranker-ed | 595.777.536 | No disponible | Reranking pointwise para ED | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-Reranker-0.6B | No disponible en la informacion | No disponible | Reranking general | No disponible en la informacion | Hugging Face |
+| tomaarsen/Qwen3-Reranker-0.6B-seq-cls | No disponible en la informacion | No disponible | Reranking en formato seq-cls | No disponible en la informacion | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento de los modelos base en las mismas condiciones de evaluacion (ZELDA, ZESHEL), por lo que la comparacion cuantitativa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos ni evaluaciones de equidad; se desconoce el comportamiento en dominios sensibles.
-- Riesgo de alucinacion: al ser un modelo de clasificacion, el riesgo se manifiesta como falsos positivos o negativos en la puntuacion de relevancia, no como generacion de texto inventado.
-- Limitaciones de contexto e idioma: no se especifican la longitud maxima de contexto ni los idiomas soportados, lo que impide garantizar su comportamiento fuera del ingles o en secuencias largas.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones de los modelos base (`Qwen/Qwen3-Reranker-0.6B` y `tomaarsen/Qwen3-Reranker-0.6B-seq-cls`), ya que podrian imponer terminos adicionales.
-- El repositorio tiene 0 descargas y 1 like, lo que sugiere que no ha sido validado por la comunidad; no hay evidencia de calidad en produccion.
-- No se documentan procesos de evaluacion, conjuntos de validacion ni metricas, por lo que su rendimiento real es desconocido.
-- Al ser un fine-tuning sobre un modelo ya adaptado, existe riesgo de sobreajuste a la tarea de entity linking en detrimento de un reranking general.
+- Modelo especializado exclusivamente en desambiguacion de entidades y reranking; no es un modelo generativo de proposito general.
+- El rendimiento cae bajo cambio de distribucion: 66,0 de accuracy normalizada en ZESHEL zero-shot frente a 78,7 en ZELDA en dominio.
+- Riesgo de errores en menciones ambiguas o candidatos con descripciones escasas; la calidad depende de la cobertura y precision de las descripciones de las entidades candidatas.
+- No se documentan sesgos especificos ni cobertura linguistica; los idiomas soportados no estan disponibles, por lo que conviene validar el comportamiento en el idioma objetivo antes de produccion.
+- Licencia Apache 2.0, que permite uso comercial con las obligaciones habituales de atribucion y aviso de licencia.
+- El modelo se evalua con un formato de prompt concreto (etiquetas de sistema, instruccion y etiquetas think vacias); desviarse de ese formato puede degradar las puntuaciones.
+- No se han publicado cifras de latencia ni de throughput, por lo que el dimensionamiento en produccion requiere medicion propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/samyhaff/qwen3-0.6b-reranker-ed
-- Modelo base intermedio: https://huggingface.co/tomaarsen/Qwen3-Reranker-0.6B-seq-cls
-- Modelo base original: https://huggingface.co/Qwen/Qwen3-Reranker-0.6B
+- Modelo en Hugging Face: https://huggingface.co/samyhaff/qwen3-0.6b-reranker-ed
+- Modelo base: https://huggingface.co/Qwen/Qwen3-Reranker-0.6B
+- Conversion seq-cls: https://huggingface.co/tomaarsen/Qwen3-Reranker-0.6B-seq-cls
+- Paper (arXiv): https://arxiv.org/abs/2611.30334
+- Repositorio del pipeline y evaluacion: https://github.com/samyhaff/ed-study
+- Coleccion de modelos del estudio: https://huggingface.co/collections/samyhaff/ed-study

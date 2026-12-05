@@ -2,103 +2,101 @@
 
 ## Resumen
 
-OLMo-2-0425-1B-Instruct-GGUF es una redistribución en formato GGUF (cuantización Q4_K_M) del modelo allenai/OLMo-2-0425-1B-Instruct, desarrollado originalmente por el Allen Institute for AI (AI2). El repositorio lo mantiene el usuario 1bit-MONSTER, que reempaqueta la cuantización oficial de AI2 y publica mediciones de rendimiento sobre hardware AMD Strix Halo con su propio motor de inferencia denominado "1bit engine". No se trata, por tanto, de un modelo nuevo, sino de una distribución de pesos optimizada para despliegue local en llama.cpp y en el runtime propietario del autor.
+OLMo-2-0425-1B-Instruct-GGUF es un espejo del fichero cuantizado Q4_K_M publicado por AllenAI para el modelo OLMo 2 1B Instruct, re-alojado sin modificaciones por el usuario 1bit-MONSTER. No se trata de una cuantizacion propia: el autor declara explicitamente que los bytes de AllenAI se han re-subido sin cambios en la revision 62f8c19, y que no ha convertido ni re-cuantizado el modelo. El modelo base, allenai/OLMo-2-0425-1B-Instruct, es un transformer decoder-only de 1.484.916.736 parametros (aproximadamente 1,5 mil millones) afinado para instrucciones y conversacion, distribuido bajo licencia Apache 2.0.
 
-El modelo base pertenece a la familia OLMo 2, una línea de modelos de lenguaje completamente abiertos (pesos, datos de entrenamiento y código publicados) diseñada por AI2 para facilitar la investigación reproducible. Con aproximadamente 1.485 millones de parámetros (1,48B), se sitúa en la gama de modelos pequeños orientados a ejecución en dispositivos de consumo, con un equilibrio entre capacidad conversacional y requisitos de memoria muy bajos.
+La relevancia de este repositorio es practica: ofrece un GGUF de ~0,9 GB listo para inferencia en CPU o GPU integrada mediante llama.cpp, con mediciones de rendimiento publicadas sobre hardware AMD Strix Halo (Ryzen AI Max+ 395 con Radeon 8060S). Sin embargo, el propio autor advierte que el fichero Q4_K_M queda por debajo de su umbral de calidad: mide un 86,9 % de coincidencia top-1 y una divergencia KLD media de 0,0625 frente al BF16 del modelo original, cuando su criterio para una cuantizacion publicitada es del 95 %. Para uso sensible a la calidad recomienda un Q8_0 o superior del mismo modelo.
 
-Su relevancia actual radica en tres factores: licencia Apache 2.0 sin restricciones comerciales, tamaño reducido que permite inferencia en CPU y GPU integradas, y la trazabilidad del linaje OLMo, que documenta el proceso de entrenamiento de forma pública. El repositorio incluye datos medidos de throughput (pp512 y tg128) sobre un Ryzen AI Max+ 395, lo que resulta útil para estimar rendimiento en hardware similar.
+El interes actual del repositorio es, por tanto, doble: como artefacto de despliegue ligero para entornos con recursos limitados y como ejemplo de evaluacion honesta de cuantizaciones, ya que incluye metodologia (16 x 512 de wikitext-2, CPU) y cifras reproducibles de throughput.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia OLMo 2; detalles especificos de la variante 1B no disponibles en la informacion proporcionada) |
-| Parametros totales | 1.484.916.736 (aprox. 1,48B) |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | Transformer decoder-only (modelo base OLMo 2 de AllenAI); detalles internos no disponibles en la informacion proporcionada |
+| Parametros totales | 1.484.916.736 (~1,5 B) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unico archivo publicado en este repo) |
-| Idiomas soportados | no disponible (el modelo base esta orientado principalmente al ingles; no confirmado en la informacion proporcionada) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`OLMo-2-0425-1B-Instruct-Q4_K_M.gguf`) |
-| Tamano del repositorio | 0,9 GB |
-| Modelo base | allenai/OLMo-2-0425-1B-Instruct |
-| Fecha de creacion | 2026-09-26 |
-| Ultima actualizacion | 2026-11-27 |
-| Descargas | 53 |
-| Likes | 0 |
+| Tipos de cuantizacion | Q4_K_M (unico fichero incluido); el autor recomienda Q8_0 o superior para calidad |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 (heredada del modelo base) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna de la variante 1B mas alla de su pertenencia a la familia OLMo 2 de AI2, que emplea transformers decoder-only con normalizacion RMSNorm no parametrizada y atencion con RoPE. Tampoco se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de alineacion (SFT, DPO o RLHF) aplicadas al modelo Instruct.
+El repositorio no documenta la arquitectura interna ni el proceso de entrenamiento; esa informacion corresponde al modelo base allenai/OLMo-2-0425-1B-Instruct, que no se detalla en la informacion proporcionada. Lo que si consta es que el artefacto es un transformer de ~1,5 B de parametros afinado para instrucciones (sufijo Instruct) y orientado a uso conversacional, segun las etiquetas del repositorio.
 
-El proceso relevante para este repositorio es la cuantizacion: se trata de la conversion Q4_K_M oficial de AI2, rehospedada sin modificaciones por 1bit-MONSTER. La cuantizacion K-quant de 4 bits con mezcla de precision reduce el peso del modelo a aproximadamente 0,9 GB, lo que permite su ejecucion en memoria unificada de APUs y en GPUs con poca VRAM. El autor documenta el uso del backend llama.cpp integrado en su motor ("1bit engine") con aceleracion por GPU (`--device HRX0 -ngl 99`), aunque no se describe ninguna innovacion arquitectonica propia.
+En cuanto al proceso de cuantizacion, el autor es explicito: no ha habido conversion ni cuantizacion propia. El fichero OLMo-2-0425-1B-Instruct-Q4_K_M.gguf procede del repositorio oficial allenai/OLMo-2-0425-1B-Instruct-GGUF en la revision 62f8c199538474c3e33ed5d7e0580abd66686a27, re-alojado byte a byte. La innovacion tecnica del repositorio no esta en el modelo sino en la medicion: se publica una evaluacion de fidelidad de la cuantizacion (coincidencia top-1 y KLD frente a BF16) y un benchmark de inferencia con llama-bench sobre hardware concreto.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato instruct (el nombre del modelo base incluye el sufijo Instruct).
-- Razonamiento basico y respuesta a preguntas de dominio general, limitado por el tamano de 1,48B parametros.
-- Generacion de codigo y matematicas simples: capacidad esperable por el linaje del modelo base, aunque no se documentan resultados especificos en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado; poco probable en un modelo de este tamano sin entrenamiento especifico.
-- Capacidades multilingues: no disponibles; el modelo base OLMo 2 esta entrenado predominantemente en ingles.
-- Modo "thinking", vision o audio: no disponibles; el modelo es exclusivamente de texto.
-- Inferencia local en CPU, GPU integrada y GPU dedicada mediante llama.cpp y el motor 1bit.
+- Generacion de texto conversacional en formato instruccion, segun la naturaleza Instruct del modelo base.
+- Respuesta a preguntas de conocimiento general (el autor verifica que el fichero responde correctamente a una pregunta conocida).
+- Ejecucion en el motor 1bit engine mediante la ruta llama.cpp GGUF, con soporte del dispositivo HRX GPU.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible del repositorio).
+- Capacidades de razonamiento, codigo, matematicas, vision, tool calling, agentes o multilingue: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes conversacionales en local: el modelo, con 1,48B parametros y cuantizacion Q4_K_M, cabe en menos de 1 GB y permite iterar sobre prompts y flujos conversacionales sin coste de API ni dependencia de la nube.
-- Inferencia en dispositivos de borde y APUs: los datos medidos en Strix Halo (210 tok/s en generacion) lo hacen viable para aplicaciones de escritorio, demos interactivas y entornos con memoria unificada limitada.
-- Filtrado y clasificacion de texto a gran escala: su bajo coste por token permite procesar volumenes elevados de documentos para tareas de etiquetado, resumen corto o extraccion de entidades simples.
-- Educacion e investigacion en IA abierta: al derivar de OLMo 2, con datos y codigo de entrenamiento publicos, sirve para estudiar el comportamiento de modelos pequenos y el efecto de la cuantizacion en la calidad de salida.
-- Pruebas de pipelines de inferencia (benchmarking de runtimes): el repositorio incluye mediciones reproducibles con `llama-bench -p 512 -n 128 -r 3`, utiles para comparar backends (llama.cpp, Vulkan, HRX) en hardware concreto.
-- Generacion de borradores y autocompletado en herramientas de escritura: la baja latencia en hardware de consumo permite sugerencias en tiempo real dentro de editores o IDE, aunque con calidad limitada frente a modelos mayores.
-- Base para fine-tuning ligero: con licencia Apache 2.0 y pesos de 1,48B, es un punto de partida asequible para ajuste en una sola GPU de consumo sobre dominios especializados.
+- Prototipado rapido de asistentes conversacionales en local: con ~0,9 GB de fichero y 1,5 B de parametros, el modelo se carga en minutos y permite iterar sobre prompts y formatos de instruccion sin coste de API.
+- Inferencia en hardware integrado AMD Strix Halo: el autor publica 10.741 tok/s de prefill (pp512) y 210 tok/s de generacion (tg128) en un Ryzen AI Max+ 395 con Radeon 8060S mediante el motor 1bit, lo que lo hace viable para demos interactivas en un equipo de sobremesa compacto.
+- Clasificacion y extraccion de texto en pipelines por lotes: al ser un modelo pequeno y con licencia Apache 2.0, se puede desplegar en CPU para tareas de etiquetado, resumen corto o normalizacion de campos sin depender de servicios externos.
+- Base para experimentos de cuantizacion: el repositorio incluye metodologia reproducible (16 x 512 de wikitext-2, CPU, comparacion top-1 y KLD) util para quien quiera replicar la evaluacion con otros ficheros o motores.
+- Entorno de pruebas para el 1bit engine: sirve como caso de validacion de la ruta llama.cpp GGUF y del backend HRX GPU en Strix Halo, con cifras de referencia ya publicadas.
+- Educacion y analisis de modelos open source: su tamano y su licencia permisiva permiten estudiar el comportamiento de un modelo Instruct de ~1,5 B sin infraestructura dedicada.
+- Generacion de texto de baja latencia en dispositivos con poca VRAM: la cuantizacion Q4_K_M reduce el peso a menos de 1 GB, adecuada para entornos donde no cabe un modelo mayor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El repositorio si incluye mediciones de rendimiento de inferencia sobre AMD Ryzen AI Max+ 395 (Radeon 8060S):
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor solo publica metricas de fidelidad de la cuantizacion y de throughput:
 
-| Metrica | Backend HRX (2026-11-27) | Backend Vulkan (2026-09, retirado) |
+| Metrica | Valor | Condiciones |
 |---|---|---|
-| pp512 (prefill, tok/s) | 10.741 ± 419 | 7.652 |
-| tg128 (generacion, tok/s) | 210 ± 0,3 | 215 |
-
-Configuracion de la medicion: llama.cpp build `5776842df`, `--device HRX0 -ngl 99`, `llama-bench -p 512 -n 128 -r 3`, una ventana en una maquina compartida. Los propios autores advierten que las cifras corresponden a un unico entorno y no son extrapolables directamente a otro hardware.
+| Coincidencia top-1 vs BF16 | 86,9 % | 16 x 512 de wikitext-2, CPU, 2026-11-29 |
+| KLD media vs BF16 | 0,0625 | 16 x 512 de wikitext-2, CPU, 2026-11-29 |
+| Umbral de calidad del autor | 95 % top-1 | Criterio interno para cuantizaciones publicitadas |
+| Prefill pp512 | 10.741 ± 419 tok/s | Ryzen AI Max+ 395 (Radeon 8060S), llama.cpp build 5776842df, --device HRX0 -ngl 99, llama-bench -p 512 -n 128 -r 3, 2026-11-27 |
+| Generacion tg128 | 210 ± 0,3 tok/s | Mismas condiciones |
+| Prefill pp512 (backend Vulkan, retirado) | 7.652 tok/s | 2026-09 |
+| Generacion tg128 (backend Vulkan, retirado) | 215 tok/s | 2026-09 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,9-1,1 GB con Q4_K_M (pesos ~0,9 GB mas overhead de contexto KV). Cabe holgadamente en GPUs con 2 GB o mas.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el autor valida el funcionamiento en AMD Radeon 8060S (memoria unificada de APU Strix Halo). GPUs dedicadas como RTX 3060, RTX 4060 o superiores no suponen ningun problema.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU de consumo de los ultimos diez anos, asi como en CPU con 2 GB de RAM libre.
-- Opciones de despliegue: llama.cpp (ruta validada por el autor), motor 1bit (`1bit serve -m ... --device hrx`), y por compatibilidad de formato GGUF, teoricamente Ollama u otros runners compatibles con GGUF (no verificado en la informacion proporcionada). vLLM y TGI no soportan GGUF de forma nativa en el flujo habitual.
-- Latencia y throughput: 210 tok/s de generacion y 10.741 tok/s de prefill en Strix Halo con el backend HRX; 215 tok/s de generacion con Vulkan. En CPU exclusiva el rendimiento seria sustancialmente menor (no medido en la informacion proporcionada).
+- VRAM estimada: inferior a 1 GB para el fichero Q4_K_M (~0,9 GB de repositorio); con overhead de contexto y runtime, el consumo real sera algo mayor, aunque no se especifica en la informacion disponible.
+- GPU recomendadas: el autor valida el funcionamiento en AMD Ryzen AI Max+ 395 con Radeon 8060S (memoria unificada) mediante el dispositivo HRX del 1bit engine. Para otras GPU (A100, H100, RTX 4090) no hay datos publicados, aunque por tamano el modelo cabe holgadamente en cualquier GPU consumer moderna.
+- Cabe en GPU consumer: si, con amplio margen; tambien en CPU pura, dado el tamano del fichero.
+- Opciones de despliegue: llama.cpp (ruta usada por el autor), 1bit engine (`1bit serve -m OLMo-2-0425-1B-Instruct-Q4_K_M.gguf --device hrx`) y, por ser GGUF estandar, cualquier runtime compatible con GGUF. No se confirma compatibilidad explicita con vLLM, TGI u Ollama en la informacion proporcionada.
+- Latencia y throughput: 10.741 tok/s de prefill y 210 tok/s de generacion en Strix Halo con el motor 1bit; no hay mediciones para otras plataformas.
 
 ## Comparativa con modelos similares
 
+La informacion proporcionada no incluye datos de calidad de modelos comparables, por lo que la comparacion se limita a caracteristicas verificables:
+
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| OLMo-2-0425-1B-Instruct (este repo, GGUF Q4_K_M) | 1,48B | no disponible | Apache 2.0 | GGUF | Redistribucion con mediciones en Strix Halo |
-| allenai/OLMo-2-0425-1B-Instruct (original) | 1,48B | no disponible | Apache 2.0 | safetensors | Pesos completos, cuantizacion oficial en repo GGUF de AI2 |
-| SmolLM (familia, referencia del autor) | 135M-1,7B | no disponible | Apache 2.0 | safetensors/GGUF | Alternativa de Hugging Face para el mismo nicho de modelos pequenos |
-| MiniCPM (familia, referencia del autor) | ~2,4B en adelante | no disponible | variable | safetensors/GGUF | Modelos pequenos con enfasis en eficiencia; licencias no uniformes |
+| OLMo-2-0425-1B-Instruct (Q4_K_M, este repo) | ~1,5 B | no disponible | Apache 2.0 | GGUF | 86,9 % top-1 vs BF16; 210 tok/s en Strix Halo |
+| OLMo-2-0425-1B-Instruct (BF16, AllenAI) | ~1,5 B | no disponible | Apache 2.0 | safetensors | Referencia de calidad para la comparacion KLD |
+| Otros modelos de la familia 1bit (SmolLM, MiniCPM) | no disponible | no disponible | no disponible | GGUF | Mencionados por el autor como familias del mismo catalogo, sin datos comparativos |
 
-La comparacion de calidad entre estos modelos no puede establecerse con la informacion disponible, ya que no se aportan resultados de benchmarks. La diferenciacion principal de este repositorio es la trazabilidad del linaje OLMo (datos abiertos) y las mediciones de rendimiento publicadas para hardware AMD concreto.
+No se dispone de resultados de benchmarks que permitan comparar rendimiento de calidad con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion proporcionada; al derivar de un corpus predominantemente ingles, es esperable un sesgo linguistico y cultural hacia ese idioma.
-- Riesgo de alucinacion: elevado en terminos relativos, dado el tamano de 1,48B parametros; no debe usarse como fuente de verdad sin verificacion externa.
-- Limitaciones de contexto o idioma: la longitud de contexto no esta disponible en la informacion proporcionada; el soporte multilingue no esta confirmado y probablemente sea limitado fuera del ingles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; debe conservarse el aviso de licencia y la atribucion a AI2 y al autor de la cuantizacion.
-- Caveats para produccion: las cifras de rendimiento provienen de una unica maquina compartida y de un backend propietario (HRX); no deben tomarse como garantia en otros entornos. El repositorio tiene muy poca traccion (53 descargas, 0 likes) y no cuenta con validacion independiente de la integridad de los pesos mas alla de la comprobacion puntual mencionada por el autor.
-- Dependencia de un runtime no estandar: la ruta de ejecucion recomendada (`1bit serve`) requiere el motor del autor; para uso general conviene validar el archivo con llama.cpp estandar.
-- El repositorio solo publica Q4_K_M; no hay variantes de mayor o menor precision en este repo.
+- Calidad de cuantizacion por debajo del umbral del autor: 86,9 % de coincidencia top-1 frente al BF16, lejos del 95 % que el propio autor exige; para uso sensible a la calidad recomienda Q8_0 o superior.
+- El repositorio es un espejo, no una cuantizacion propia: cualquier problema del fichero original se hereda sin cambios.
+- Riesgo de alucinacion: inherente a un modelo Instruct de ~1,5 B; no hay evaluaciones publicadas en la informacion disponible que lo cuantifiquen.
+- Sesgos conocidos: no documentados en la informacion proporcionada.
+- Idiomas soportados: no disponibles; no se debe asumir un buen rendimiento en castellano sin evaluacion previa.
+- Longitud de contexto: no disponible; conviene verificarla antes de disenar flujos multi-turno largos.
+- Licencia Apache 2.0: permite uso comercial, pero se debe conservar la atribucion a AllenAI y al autor del re-alojamiento segun los terminos de la licencia.
+- Las mediciones de rendimiento proceden de una unica ventana en una maquina compartida (Strix Halo), por lo que no deben extrapolarse a otros equipos.
+- El backend Vulkan usado en las mediciones de 2026-09 fue retirado del motor; las cifras actuales corresponden al backend HRX.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/OLMo-2-0425-1B-Instruct-GGUF
 - Modelo base: https://huggingface.co/allenai/OLMo-2-0425-1B-Instruct
-- Cuantizacion oficial de AI2: https://huggingface.co/allenai/OLMo-2-0425-1B-Instruct-GGUF
-- Motor 1bit: https://github.com/1bit-MONSTER/engine
-- Pagina de familias del autor: https://huggingface.co/1bit-MONSTER#families
+- GGUF original de AllenAI: https://huggingface.co/allenai/OLMo-2-0425-1B-Instruct-GGUF
+- Revision del espejo: 62f8c199538474c3e33ed5d7e0580abd66686a27
+- Motor 1bit engine: https://github.com/1bit-MONSTER/engine
+- Catalogo de familias del autor: https://huggingface.co/1bit-MONSTER#families
 - Punto de entrada del autor: https://huggingface.co/1bit-MONSTER#start-here

@@ -2,97 +2,112 @@
 
 ## Resumen
 
-shrew-ocr-preview-GPTQ-8bit es una cuantización GPTQ de 8 bits del modelo shrew-ocr-preview, un fine-tune del vision-language model ibm-granite/granite-vision-4.1-4b desarrollado por el usuario btbtyler09. El modelo convierte una página de documento escaneada (imagen) en un único objeto JSON estructurado que incluye metadatos, resumen, chunks semánticos listos para ingestión en RAG, y figuras/tablas con bounding boxes y HTML. También acepta entrada de texto (HTML, markdown o texto plano) y produce el mismo esquema de salida.
+shrew-ocr-preview-GPTQ-8bit es la cuantizacion INT8 del modelo shrew-ocr-preview, un modelo vision-lenguaje especializado en inteligencia documental desarrollado por el usuario btbtyler09. El modelo recibe como entrada la imagen de una pagina y devuelve como salida JSON estructurado, lo que lo orienta a tareas de OCR, extraccion de campos y construccion de pipelines RAG sobre documentos. Esta variante concreta aplica GPTQ de 8 bits unicamente a las capas lineales del modelo de lenguaje, manteniendo la torre de vision y los proyectores en bf16.
 
-La cuantización afecta únicamente al modelo de lenguaje (INT8 simétrico, group_size 32, desc_act=False), mientras que la torre de visión y los proyectores permanecen en bf16, lo que coincide exactamente con el fine-tune original. Según el autor, el coste medido de la cuantización es de +0,25% de perplexidad de dominio frente al modelo bf16, con un aumento de throughput de aproximadamente 1,8× y una huella de 4,9 GB (2,3 GiB por GPU con tensor parallelism 4), lo que permite ejecutarlo en una GPU de 16 GB con margen de KV cache. Se trata de una versión preliminar ("preview") cuyos pesos pueden actualizarse in-place; se recomienda fijar una revisión (commit) para reproducibilidad.
+El modelo base emplea la arquitectura granite4_vision, con aproximadamente 3.997 millones de parametros totales (unos 4.000 millones) y una ventana de contexto de 32.768 tokens segun la configuracion de servicio indicada en la model card. La version cuantizada reduce el peso del modelo de lenguaje a unos 5,1 GB en dos ficheros safetensors, lo que permite desplegarlo en una GPU de consumo de 12 GB como una RTX 3060, con un consumo medido de 7,9 GB de VRAM en reposo con los flags recomendados.
 
-El modelo está pensado para tareas de inteligencia documental, extracción estructurada y OCR semántico, y se distribuye bajo licencia Apache 2.0. Su idioma de trabajo es el inglés.
+La relevancia de esta ficha radica en que la cuantizacion INT8 busca abaratar el coste de servicio sin degradar de forma apreciable la calidad: la model card reporta unas 1,8 veces mas throughput y una paridad cercana al bf16 en las pruebas de la version v0.3 (92,6 % de paginas limpias en INT8 frente a 93,5 % en bf16). No obstante, la version v0.5 de estos pesos no ha sido arrancada en ninguna imagen de vLLM segun la propia model card, por lo que debe tratarse como un artefacto en previsualizacion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Granite Vision 4.1 (vision-language transformer, 4B) |
-| Parametros totales | 3.997.206.464 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 32768 |
-| Tipos de cuantizacion | GPTQ INT8 (simetrico, group_size 32, desc_act=False); modelo base en bf16 |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | granite4_vision (transformer vision-lenguaje, torre de vision mas modelo de lenguaje) |
+| Parametros totales | 3.997.206.464 (aproximadamente 4.000 millones) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | 32.768 tokens (segun `--max-model-len` en el ejemplo de servicio) |
+| Tipos de cuantizacion | GPTQ INT8, simetrica, group size 32, `desc_act=False`, compensacion de error FOEM, ajuste MSE (mse 2.0); torre de vision en bf16 |
+| Idiomas soportados | ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (GPTQ-8bit) |
+| Formato de pesos | safetensors (dos ficheros `model-00001-of-00002.safetensors` y `model-00002-of-00002.safetensors`, 5,1 GB en total), mas `quantize_config.json` y ficheros de definicion del modelo |
+| Modelo base | btbtyler09/shrew-ocr-preview |
+| Herramienta de cuantizacion | GPTQModel 6.0.3 |
+| Calibracion | 176 secuencias de hasta 8.192 tokens cada una |
+| Pipeline | image-text-to-text |
+| Requiere codigo remoto | si (`--trust-remote-code`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de ibm-granite/granite-vision-4.1-4b, un vision-language model de 4B parámetros con arquitectura transformer multimodal. Sobre esta base se realizó un fine-tune específico para extracción estructurada de documentos, cuyo resultado es shrew-ocr-preview. La cuantización GPTQ de 8 bits se aplica exclusivamente a los bloques del modelo de lenguaje; la torre de visión y los proyectores se mantienen en bf16, replicando las condiciones del fine-tune. El autor indica que toda la adaptación reside en los bloques de lenguaje, por lo que la cuantización no altera el comportamiento de la parte visual.
+El modelo sigue la arquitectura granite4_vision, un diseno vision-lenguaje en el que una torre de vision procesa la imagen de la pagina y un modelo de lenguaje genera la salida estructurada en JSON. En esta variante cuantizada, solo las capas lineales del modelo de lenguaje se han convertido a INT8 mediante GPTQ con tamano de grupo 32 y esquema simetrico; la torre de vision y los proyectores multimodales permanecen en bf16. La cuantizacion se realizo con GPTQModel 6.0.3 sobre 176 secuencias de calibracion de hasta 8.192 tokens, con compensacion de error FOEM y ajuste por error cuadratico medio. La receta se ha mantenido sin cambios desde la version v0.3 hasta la v0.5.
 
-El entrenamiento del fine-tune no está documentado en detalle (no se especifican tokens, dataset ni método de alineación). La model card sí define un contrato de entrada estricto: el system prompt debe ser literalmente `structured_extraction`, la temperatura debe ser 0, `max_tokens` 20000, y se recomienda `presence_penalty` entre 0,3 y 0,6. Además, las imágenes de entrada deben redimensionarse a uno de tres "buckets" de resolución según la altura de glifo medida (B1: 1152×1536, B2: 1536×2304, B3: 2304×3072, o B0 cuadrado 1152×1152 para recortes de tablas). El modelo genera exactamente un objeto JSON por página, con cinco claves siempre presentes: `metadata`, `summary`, `semantic_chunks`, `figures` y `tables`.
+El modelo base se entreno con una mezcla que incluye renders sinteticos de documentos, segun la seccion de atribucion de la model card. La version v0.5 de los pesos incorpora dos etapas adicionales de SFT y una edicion orientada a corregir bucles de generacion. La model card no detalla el numero total de tokens de entrenamiento ni la composicion completa del dataset, y remite a la ficha principal del modelo base para los detalles de esquema, decodificacion y contrato de entrada. La decodificacion recomendada es con temperatura 0,4 y penalizacion de presencia 0,3, nunca greedy.
 
 ## Capacidades
 
-- Extracción estructurada de documentos: convierte una imagen de página en un JSON con metadatos (título, autores, organización, año, tipo de documento), resumen, chunks semánticos auto-contenidos (con `chunk_id`, `title`, `content` y `section_type`), y figuras/tablas con bounding boxes (coordenadas xyxy normalizadas a 0–1000) y HTML para tablas.
-- OCR semántico: los chunks se generan a nivel semántico (secciones, párrafos) y no como líneas OCR crudas, lo que los hace adecuados para ingestión en RAG.
-- Modalidad texto: acepta HTML, markdown o texto plano como entrada y produce el mismo esquema de salida JSON (los bounding boxes son null en esta modalidad).
-- Soporte de agentes y multi-step reasoning: no se menciona explícitamente; el modelo está diseñado para una tarea única de extracción por petición, sin tool calling documentado.
-- Capacidades multilingües: no disponibles; el modelo está entrenado solo en inglés.
-- Capacidades especiales: generación de HTML para tablas, detección de figuras con descripción, y clasificación de secciones por tipo (abstract, introduction, methodology, results, discussion, conclusion, technical_content, appendix).
+- Conversion de imagen de pagina a JSON estructurado, con esquema definido en la ficha del modelo base.
+- OCR sobre documentos impresos, con extraccion de texto y tipos de seccion (`section_type`).
+- Localizacion de elementos mediante cajas generadas por el modelo (figuras, tablas, bloques de texto).
+- Extraccion de tablas, aunque en v0.5 se dividen en tiras apiladas con mas frecuencia que en v0.4.x.
+- Procesamiento de documentos para pipelines RAG, con modos de pipeline como `structured`.
+- Soporte de conversacion multi-turno a traves del pipeline image-text-to-text.
+- Capacidad multilingue limitada: el modelo declara solo ingles, con precision en chino denso inferior a la impresion latina; cirilico y arabe no evaluados y tratados como no soportados.
+- No se documenta soporte de tool calling ni de razonamiento agente multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Ingestión de documentos en pipelines RAG: el modelo genera chunks semánticos auto-contenidos con títulos y tipos de sección, listos para vectorizar e indexar. Se integraría enviando cada página del PDF al modelo vía shrew-server o directamente con vLLM, y almacenando el JSON resultante en una base vectorial.
-- Automatización de extracción de metadatos en bibliotecas digitales: el modelo devuelve título, autores, organización, año y tipo de documento en un JSON, lo que permite catalogar artículos, informes y filings sin intervención manual.
-- Procesamiento de formularios y documentos administrativos: al aceptar entrada de imagen o texto, puede extraer campos estructurados de facturas, contratos o solicitudes, aunque no se especifican campos personalizados más allá del esquema fijo.
-- Generación de resúmenes de páginas de documentos: el campo `summary` proporciona un resumen conciso de cada página, útil para previsualizaciones en gestores documentales o para crear índices.
-- Extracción de tablas y figuras para análisis posterior: las tablas se devuelven en HTML (parseable con herramientas como pandas.read_html) y las figuras con bounding boxes y descripciones, facilitando la conversión de documentos científicos a formatos estructurados.
-- Servicio de conversión de PDF a JSON estructurado: mediante shrew-server (referencia oficial), se puede montar un endpoint HTTP que recibe un PDF y devuelve JSON estructurado por página, integrándose en flujos de trabajo empresariales o de investigación.
+- Digitalizacion de facturas y albaranes: el modelo recibe la imagen de cada pagina y devuelve JSON con los campos extraidos, lo que permite alimentar directamente un ERP o un sistema de contabilidad sin post-procesado manual de texto libre.
+- Construccion de bases de conocimiento para RAG: el pipeline `structured` convierte PDFs en fragmentos con metadatos de seccion y cajas de localizacion, de modo que el recuperador puede citar la region exacta de la pagina de origen.
+- Extraccion de tablas financieras: para informes y estados contables en ingles, el modelo devuelve las tablas en JSON estructurado, aunque conviene validar la division en tiras que introduce la version v0.5.
+- Procesamiento por lotes en GPU de consumo: con 7,9 GB de VRAM en reposo sobre una RTX 3060 de 12 GB y un throughput aproximadamente 1,8 veces superior al bf16, es viable montar un servicio de digitalizacion de bajo coste en una sola tarjeta.
+- Enriquecimiento de archivos documentales: la localizacion de figuras y tablas permite generar indices visuales y miniaturas recortadas, teniendo en cuenta que las cajas deben expandirse hacia fuera porque no son exactas al pixel.
+- Automatizacion de intake documental en atencion al cliente: el modelo clasifica y extrae datos de reclamaciones, contratos o formularios escaneados en ingles, con deteccion de fallos mediante el guard de bucles de la version v0.5.
+- Servicio de OCR como API interna: el ejemplo de la model card expone un endpoint `/v1/convert` con `pipeline_mode=structured`, adecuado para integrarse en flujos de CI/CD o en microservicios de ingestion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card reporta únicamente métricas relativas a la cuantización:
+La model card no publica resultados de benchmarks estandar como MMLU, HumanEval o GSM8K. Los datos disponibles son mediciones de paridad INT8 frente a bf16 y de rendimiento de servicio:
 
-| Metrica | Valor |
-|---|---|
-| Perplexidad de dominio (coste de cuantizacion) | +0,25% frente al modelo bf16 |
-| Throughput de servicio | ~1,8× frente al modelo bf16 |
-| Huella de memoria | 4,9 GB (2,3 GiB por GPU con TP=4) |
-| Distribucion de longitud de salida | sin cambios frente al modelo bf16 |
+| Medicion | Resultado | Condiciones |
+|---|---|---|
+| v0.4.1, paginas OmniDocBench congeladas | 134/134 limpias en primera pasada, 0 reintentos, 0 fallos | Servidor de referencia por defecto, una GPU, `--dtype half` |
+| v0.4, 24 paginas de 4 documentos | 24/24 limpias, 119 s | Servidor de referencia por defecto |
+| v0.3, INT8 frente a bf16 | 92,6 % frente a 93,5 % de paginas limpias | 215 paginas emparejadas, RTX 3060, `--gpu-memory-utilization 0.85 --max-num-seqs 4` |
+| v0.3, paginas vacias | 6,5 % INT8 frente a 5,6 % bf16 | Mismas condiciones |
+| v0.3, coerccion de salida | 0,9 % frente a 0,9 % | Mismas condiciones |
+| v0.3, abortos por repeticion | 4,7 % frente a 4,2 % | Mismas condiciones |
+| v0.3, similitud de texto | mediana 1.000; 93,5 % de pares con similitud mayor o igual a 0,90; acuerdo de `section_type` 0,986 | 199 paginas en las que ambos parsearon |
+| Throughput | aproximadamente 1,8 veces superior al bf16 | Medicion en una version anterior |
+| VRAM en reposo | 7,9 GB | Flags recomendados, tarjeta de 12 GB |
 
-No hay comparaciones con otros modelos de extracción de documentos en la información proporcionada.
+La propia model card advierte de que dos ejecuciones de los mismos pesos INT8 difieren en los mismos margenes (2 de 40 paginas dificiles cambian de resultado), por lo que la diferencia se atribuye a no determinismo del servicio y no a la cuantizacion. Para v0.5 no se ha realizado ninguna medicion de paridad ni de recuperacion a nivel de corpus.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 4,9 GB en total (2,3 GiB por GPU con tensor parallelism 4), lo que cabe en una GPU de 16 GB con margen para KV cache.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para uso básico; para producción con contexto completo (32768 tokens) se recomienda una GPU de 16 GB (por ejemplo, RTX 4090, A100 40GB, L4).
-- Cabe en GPUs de consumo: sí, en tarjetas con 8 GB o más, aunque la ventana de contexto completa puede requerir 16 GB.
-- Opciones de despliegue: vLLM (con flags específicos: `--dtype half`, `--max-model-len 32768`, `--limit-mm-per-prompt '{"image":1}'`, `--no-enable-prefix-caching`), o mediante shrew-server que actúa como proxy hacia un endpoint OpenAI-compatible. También es posible usar llama.cpp u Ollama si se convierte a GGUF, aunque no está documentado.
-- Latencia y throughput: no se proporcionan valores absolutos; solo se indica un aumento de ~1,8× frente al modelo bf16.
+- VRAM estimada: 7,9 GB en reposo con `--gpu-memory-utilization 0.85 --max-num-seqs 4` en una tarjeta de 12 GB; los pesos del modelo de lenguaje ocupan 5,1 GB y la torre de vision se mantiene en bf16.
+- GPU de consumo: cabe en una RTX 3060 de 12 GB, configuracion validada en la version v0.3; tambien deberia caber en RTX 4070, RTX 4080 y RTX 4090.
+- GPU de datacenter: A100 y H100 son compatibles con vLLM, aunque la model card no aporta mediciones especificas para estas tarjetas.
+- Despliegue: vLLM 0.27.2 o superior, necesario para checkpoints multimodales parcialmente cuantizados; requiere `--trust-remote-code`, `--dtype half` (no bfloat16, porque el kernel rapido de GPTQ es solo fp16), `--max-model-len 32768`, `--limit-mm-per-prompt '{"image":1}'` y `--no-enable-prefix-caching`.
+- Servidor complementario: shrew-server version 0.5.0 o superior para el endpoint `/v1/convert`.
+- Imagen validada: `btbtyler09/vllm-rocm-gfx908:v0.27.2rc1.dev` para v0.4.1; la imagen `btbtyler09/vllm-rocm-gfx908:v0.28.0rc10.dev-q38fn` falla al arrancar el motor con `qzeros shape mismatch`.
+- Estado de v0.5: los pesos v0.5 no se han arrancado en ninguna imagen segun la model card, aunque comparten nombres, formas y tipos de tensor con v0.4.1 (0 diferencias en 1.924 tensores).
+- Latencia y throughput: aproximadamente 1,8 veces el throughput del bf16 en una version anterior; 24 paginas procesadas en 119 s en la prueba de v0.4.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con otros modelos. Como referencia cualitativa, se puede comparar con el modelo base sin cuantizar y con alternativas del mismo dominio:
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| shrew-ocr-preview-GPTQ-8bit | aproximadamente 4.000 millones | 32.768 tokens | Apache 2.0 | safetensors INT8 | Salida JSON estructurada; vision en bf16 |
+| shrew-ocr-preview (bf16) | aproximadamente 4.000 millones | 32.768 tokens | Apache 2.0 | safetensors bf16 | Referencia de calidad; benchmarks OmniDocBench publicados en su ficha |
+| Alternativas OCR de proposito general | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| shrew-ocr-preview-GPTQ-8bit | ~4B | 32768 | Extraccion estructurada de documentos (JSON) | Apache 2.0 |
-| ibm-granite/granite-vision-4.1-4b (base) | ~4B | 32768 | VLM general | Apache 2.0 |
-| Qwen3-VL (familia) | 2B–235B (dense y MoE) | hasta 131072 | VLM general con agentes | Apache 2.0 (algunos) |
-
-La comparación con Qwen3-VL es orientativa: este modelo es generalista y no está especializado en extracción estructurada de documentos con esquema JSON fijo. No hay datos de rendimiento comparativo entre ambos en tareas de inteligencia documental.
+No se dispone de datos de benchmarks comparativos con otros modelos de OCR o de inteligencia documental en la informacion proporcionada, por lo que la comparativa se limita a las dos variantes del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- Versión preliminar ("preview"): los pesos pueden actualizarse in-place bajo el mismo nombre; se recomienda fijar un commit (`revision=`) para reproducibilidad.
-- Idioma: solo inglés. No se soportan otros idiomas de forma fiable.
-- Dominio de aplicación: funciona bien en documentos impresos convencionales (artículos, informes, filings, manuales). No se garantiza buen rendimiento en manuscritos, documentos con maquetación muy compleja o imágenes de baja calidad.
-- Contrato de entrada estricto: el modelo solo produce resultados correctos si se usa el system prompt literal `structured_extraction`, temperatura 0, `max_tokens` 20000, y el preprocesado de imagen por buckets. Desviarse de estas condiciones degrada la calidad de salida.
-- Una petición = una página: no procesa documentos multipágina de una sola vez; se necesita ensamblar las salidas por página (shrew-server ofrece esta función).
-- Sin tool calling ni capacidades de agente: el modelo está especializado en extracción estructurada y no soporta funciones adicionales.
-- Riesgo de alucinación en metadatos: los campos `metadata` pueden ser null si no se detectan, pero el modelo podría inventar valores si la información es ambigua; se recomienda validación posterior.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo deriva de Granite Vision 4.1 (también Apache 2.0), por lo que no hay restricciones adicionales conocidas.
+- Los pliegos densos de gran formato, los escaneos densos de baja resolucion y las paginas que la torre de vision no resuelve pueden entrar en bucles o detenerse antes de tiempo; el guard de la version v0.5 hace detectables estos fallos, pero no los elimina.
+- La version v0.5 divide tablas grandes (y ocasionalmente figuras) en tiras apiladas con mas frecuencia que v0.4.x, presenta mas falsos positivos lejanos en figuras y tablas y tiene menor recall de figuras; el efecto de la edicion de bucles no es estadisticamente significativo en paginas reservadas.
+- La paridad INT8, la recuperacion a nivel de corpus y el orden de lectura en pliegos grandes no se han vuelto a medir para v0.5.
+- La precision de caracteres en chino denso es inferior a la de impresion latina; cirilico y arabe no se evaluaron y deben tratarse como no soportados; la escritura manual tiene evaluacion limitada (300 paginas) y sin puntuacion publicada.
+- Las cajas de localizacion proceden de etiquetas generadas por el modelo: deben expandirse hacia fuera al recortar, ya que los bordes no son exactos al pixel.
+- Se procesa una pagina por peticion, sin estado entre paginas, por lo que los documentos multipagina deben ensamblarse en etapas posteriores.
+- Los pesos v0.5 no se han arrancado en ninguna imagen de vLLM; la imagen v0.28.0rc10 falla con `qzeros shape mismatch`, y la model card recomienda usar la imagen v0.27.2.
+- El modelo se actualiza en el mismo nombre de repositorio: conviene fijar la etiqueta `v0.5` o un commit concreto mediante `revision=` para reproducir resultados.
+- Riesgo de alucinacion en campos no presentes en la pagina: la salida es JSON generado y debe validarse contra el esquema antes de usarse en produccion.
+- La licencia Apache 2.0 permite uso comercial, pero la model card no ofrece garantias de calidad para la version cuantizada en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/btbtyler09/shrew-ocr-preview-GPTQ-8bit
-- Modelo sin cuantizar: https://huggingface.co/btbtyler09/shrew-ocr-preview
-- Modelo base: https://huggingface.co/ibm-granite/granite-vision-4.1-4b
-- Repositorio shrew-server (servidor de referencia): https://github.com/btbtyler09/shrew-server
-- Qwen3-VL (modelo comparable, referencia): https://github.com/QwenLM/Qwen3-VL
+- Modelo base (ficha principal, benchmarks, esquema y changelog): https://huggingface.co/btbtyler09/shrew-ocr-preview
+- Servidor shrew-server: https://github.com/btbtyler09/shrew-server
+- Imagen de vLLM validada: `btbtyler09/vllm-rocm-gfx908:v0.27.2rc1.dev`

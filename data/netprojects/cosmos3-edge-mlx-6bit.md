@@ -2,105 +2,106 @@
 
 ## Resumen
 
-Cosmos3-Edge-mlx-6bit es una conversión a MLX del razonador del modelo Cosmos3-Edge de NVIDIA, publicada por NetProjects (Internet Projects Ltd). Se trata de un modelo vision-language de tipo image-text-to-text que acepta texto, imágenes y vídeo, y devuelve texto, con modo de razonamiento (thinking) opcional. La conversión cuantiza el modelo de lenguaje a 6 bits (afín, grupo 64) y mantiene el tower de visión SigLIP2 y el proyector en bf16, dando un peso total de 2,6 GB.
+Cosmos3-Edge-mlx-6bit es una conversión a formato MLX del razonador multimodal de Cosmos3-Edge, publicado originalmente por NVIDIA. Lo distribuye NetProjects (Internet Projects Ltd), que no tiene vinculación con NVIDIA. El modelo acepta texto, imágenes y vídeo como entrada y produce texto, con un modo de razonamiento opcional (thinking). Esta build cuantiza el modelo de lenguaje a 6 bits (afín, grupo 64) y mantiene la torre de visión SigLIP2 y el proyector en bf16, dando un tamaño total de 2,6 GB.
 
-El modelo base, nvidia/Cosmos3-Edge, es un world model de 4.000 millones de parámetros orientado a ejecución on-device, pensado para que robots y agentes de visión artificial comprendan el entorno, razonen en tiempo real y generen acciones localmente. Forma parte de la familia Cosmos 3, junto a Nano (16B) y Super (64B), y es el tier más pequeño. Esta conversión concreta, sin embargo, solo incluye el razonador: los tensores del generador de vídeo del checkpoint original no forman parte de este build.
+La relevancia de esta ficha es doble: por un lado, permite ejecutar un modelo visión-lenguaje-vídeo de NVIDIA en Apple Silicon mediante MLX, sin necesidad de GPU dedicada; por otro, ofrece un punto de comparación cuantificado frente al modelo original. Sobre 19 prompts de paridad (texto, imagen única, múltiples imágenes y vídeo) la build de 6 bits reproduce el siguiente token de NVIDIA en un 97,7 % de los casos, con una KL media de 0,007 sobre el top 64 de tokens.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo multimodal de razonamiento de NVIDIA en Apple Silicon mediante MLX, con un tamaño contenido (2,6 GB) y una paridad de siguiente token del 97,7 % respecto a la implementación de referencia en transformers. Es una opción práctica para prototipado local de pipelines de visión-lenguaje en Macs con chip M-series.
+El modelo base tiene 2.435.616.496 parámetros (dato real de los safetensors) y una arquitectura de decoder de 28 capas con visión SigLIP2 de 27 capas. La licencia es OpenMDW-1.1, la misma del checkpoint original de NVIDIA, e incluye los documentos de sesgos, explicabilidad, privacidad y seguridad sin modificar.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder de 28 capas (hidden 2048, 16 query / 8 key-value heads, MLP ReLU², vocabulario 131.072) con M-RoPE 3D intercalado (secciones 24/20/20, theta 1e8); tower de visión SigLIP2 de 27 capas (patch 16) y merger 2×2 |
-| Parametros totales | 2.435.616.496 (razonador; el checkpoint original completo incluye además el generador de vídeo, no incluido en este build) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible como cifra oficial; se han validado pruebas de aguja hasta 16K tokens con resultados equivalentes o mejores que la implementación de NVIDIA |
-| Tipos de cuantizacion | 6 bits afín con grupo 64 para el LM; bf16 para el tower de visión y el proyector. Existe también un build de 8 bits |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder multimodal (28 capas, hidden 2048, 16 cabezas query / 8 key-value, MLP ReLU², vocabulario 131.072) + torre de visión SigLIP2 (27 capas, patch 16) + proyector 2×2 |
+| Parámetros totales | 2.435.616.496 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible de forma explícita; probado con éxito en needle test hasta 8K tokens y con prompts de 16K y 32K en pruebas de memoria |
+| Tipos de cuantización | 6 bits afín, grupo 64 (modelo de lenguaje); bf16 (torre de visión y proyector) |
+| Idiomas soportados | No disponible |
 | Licencia | OpenMDW-1.1 (openmdw1.1-license) |
-| Formato de pesos | safetensors (librería MLX) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El razonador sigue una arquitectura de decoder transformer de 28 capas con dimensión oculta 2048, 16 cabezas de consulta y 8 de clave-valor, MLP con activación ReLU al cuadrado y vocabulario de 131.072 tokens. Usa M-RoPE 3D intercalado con secciones 24/20/20 y theta 1e8, lo que permite codificar posiciones espaciales y temporales de forma conjunta, algo necesario para el procesamiento de vídeo. La torre de visión es de estilo SigLIP2, con 27 capas y patch de 16 píxeles, procesando a resolución nativa; la rejilla de posiciones aprendida de 16×16 se redimensiona por imagen o fotograma con el mismo filtro bilineal antialias que el original, y la atención queda restringida a cada imagen o fotograma. Un merger de parches 2×2 proyecta las representaciones visuales al espacio del modelo de lenguaje.
+El modelo de lenguaje es un decoder de 28 capas con dimensión oculta 2048, 16 cabezas de consulta y 8 de clave-valor, activación ReLU² en el MLP y vocabulario de 131.072 tokens. Usa RoPE 3D intercalado (M-RoPE) con secciones 24/20/20 y theta 1e8, siguiendo la implementación de NVIDIA. La torre de visión es de estilo SigLIP2, con 27 capas y patch de 16 píxeles, procesando a resolución nativa: la rejilla de posición aprendida de 16×16 se redimensiona por imagen o fotograma con el mismo filtro bilineal antialiasing del original, y la atención se mantiene dentro de cada imagen o fotograma. Un merger de parches 2×2 proyecta las características visuales al modelo de lenguaje.
 
-En vídeo, los fotogramas se codifican uno a uno con las marcas de tiempo de NVIDIA entre ellos y las posiciones siguen la función `get_rope_index` del código original. El preprocesamiento de entrada utiliza el processor propio de NVIDIA en transformers 5.22.2 o superior, de modo que el redimensionado de imágenes, el muestreo de fotogramas y las marcas de tiempo coinciden con el modelo original; los vídeos se decodifican con PyAV. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de RLHF/DPO del modelo base en la información proporcionada.
+El vídeo se procesa fotograma a fotograma con las marcas de tiempo de NVIDIA entre ellos, y las posiciones siguen la función `get_rope_index` del código original. Esta build contiene únicamente el razonador: los tensores del generador de vídeo que también incluye el checkpoint de Cosmos3-Edge no forman parte de esta conversión (están en las builds Omni del mismo autor). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; la model card no lo detalla.
+
+La innovación técnica destacable es la propia conversión: cuantización afín de 6 bits con grupo 64 sobre el modelo de lenguaje, preservando bf16 en visión, y un pipeline de paridad reproducible (`parity.py`, `bench.py`, `convert.py`) que permite verificar que la build se comporta como el modelo de NVIDIA en transformers 5.22.2.
 
 ## Capacidades
 
-- Generación de texto con razonamiento opcional (thinking mode), activado por defecto como en la plantilla de chat de NVIDIA; se desactiva con `--no-think` o con `"chat_template_kwargs": {"enable_thinking": false}`.
-- Comprensión de imágenes a resolución nativa, incluyendo múltiples imágenes en un mismo prompt.
-- Comprensión de vídeo con muestreo de fotogramas configurable (por ejemplo, `--fps 4`) y marcas de tiempo entre fotogramas.
-- Respuesta en texto a entradas multimodales (image-text-to-text).
-- Servidor compatible con la API de OpenAI (`/v1/chat/completions`) con partes de texto, `image_url` y `video_url`, y streaming.
-- El texto de razonamiento se devuelve en el campo `reasoning_content` del servidor.
-- Capacidades de agente y tool calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto a partir de texto, imágenes y vídeo (pipeline image-text-to-text).
+- Razonamiento multimodal con modo thinking activado por defecto, desactivable con `--no-think` o `enable_thinking: false`.
+- Comprensión de vídeo con muestreo de fotogramas configurable (`--fps`) y marcas de tiempo entre fotogramas.
+- Soporte de múltiples imágenes en una misma petición.
+- Servidor compatible con OpenAI (`/v1/chat/completions`) con partes `text`, `image_url` y `video_url`, y streaming.
+- Devuelve el texto de razonamiento como `reasoning_content` en la respuesta del servidor.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Descripción y análisis de imágenes en local: el modelo acepta una imagen y un prompt de texto y devuelve una descripción; útil para prototipar asistentes visuales en un Mac sin depender de la nube, con un peso de solo 2,6 GB.
-- Comprensión de vídeo para resumen de escenas: con `--video clip.mp4 --fps 4` y un prompt como "What happens?", el modelo procesa fotogramas con marcas de tiempo y responde en texto, adecuado para análisis de clips cortos en investigación.
-- Evaluación de razonamiento visual: el modo thinking por defecto permite obtener cadenas de razonamiento antes de la respuesta, útil para estudiar el comportamiento del modelo en tareas de RealWorldQA o CV-Bench.
-- Servicio local compatible con OpenAI: el servidor MLX expone `/v1/chat/completions` con streaming, lo que permite integrar el modelo en aplicaciones existentes que ya usan el SDK de OpenAI apuntando a `localhost:8796`.
-- Prototipado de agentes robóticos y de visión: al ser la conversión del razonador de un world model on-device, sirve para experimentar con pipelines de percepción y razonamiento en tiempo real sobre hardware Apple antes de pasar a despliegues en edge con TensorRT Edge-LLM.
-- Investigación de paridad y cuantización: los scripts `parity.py` y `bench.py` permiten reproducir la comparación con la implementación de referencia de NVIDIA y medir el impacto de la cuantización a 6 bits frente a 8 bits y bf16.
-- Pruebas de contexto largo: con límites de memoria configurables (`COSMOS_MEMORY_LIMIT_GB`, por defecto 24) y pruebas de aguja validadas hasta 16K tokens, es adecuado para tareas de recuperación de información en prompts largos multimodales.
+- Descripción y análisis de imágenes en local en Apple Silicon: el modelo acepta una imagen y un prompt de texto y devuelve una descripción; con 2,6 GB y MLX se ejecuta en un MacBook sin GPU dedicada, útil para prototipado y herramientas de escritorio.
+- Preguntas y respuestas sobre vídeo: con `--fps 4` y el prompt adecuado, el modelo resume qué ocurre en un clip; encaja en aplicaciones de análisis de contenido grabado, moderación o indexación de archivos audiovisuales.
+- Asistente visual con razonamiento explícito: el modo thinking por defecto permite obtener la cadena de razonamiento (expuesta como `reasoning_content`) para tareas de inspección, depuración de respuestas o auditoría de decisiones del modelo.
+- Servicio compatible con OpenAI para integración en aplicaciones existentes: el servidor MLX expone `/v1/chat/completions` con streaming, de modo que un cliente que ya hable con la API de OpenAI puede apuntar a este endpoint sin cambios de código.
+- Evaluación comparativa de cuantizaciones: investigadores pueden reproducir el pipeline de paridad (`parity.py`, `bench.py`) contra el modelo de NVIDIA en transformers y medir el impacto de 6 bits frente a 8 bits y bf16 en sus propios prompts.
+- Procesamiento de documentos con varias imágenes: el soporte de múltiples imágenes por petición permite pasar páginas o capturas y obtener una respuesta agregada, por ejemplo para extracción de información de formularios o comparación de figuras.
+- Desarrollo y pruebas en portátil antes de desplegar en servidor: la build de 6 bits cabe en memoria unificada modesta y permite iterar sobre prompts y preprocesado sin consumir recursos de GPU en la nube.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor de la conversión, medidos en un MacBook Pro M5 Max (128 GB) el 7 de noviembre de 2026, con thinking desactivado, decodificación greedy y puntuación de respuesta exacta. CV-Bench usa cada cuarto ítem de cada fuente. La columna "mismo siguiente token" compara cada build con el modelo de NVIDIA en transformers 5.22.2 (bf16, CPU) sobre 19 prompts y 48 tokens con teacher forcing.
+Resultados publicados por el autor, medidos en un MacBook Pro M5 Max (128 GB) el 7 de noviembre de 2026, con thinking desactivado, decodificación greedy y puntuación de respuesta exacta. CV-Bench usa una muestra del 25 % (cada cuarto ítem).
 
-| Build | Tamano | Mismo siguiente token | RealWorldQA (765) | CV-Bench (25 % de muestra) |
+| Build | Tamaño | Mismo siguiente token que NVIDIA | RealWorldQA (765) | CV-Bench (25 %) |
 |---|---|---|---|---|
-| mlx-8bit (recomendado) | 3,1 GB | 98,4 % | 69,2 | 87,0 |
-| mlx-6bit | 2,6 GB | 97,7 % | 68,6 | 87,3 |
-| bf16 (pesos originales, mismo código) | 4,9 GB | 98,7 % | 68,9 | 87,2 |
+| MLX 8 bits (recomendada) | 3,1 GB | 98,4 % | 69,2 | 87,0 |
+| MLX 6 bits (esta build) | 2,6 GB | 97,7 % | 68,6 | 87,3 |
+| bf16 (pesos originales) | 4,9 GB | 98,7 % | 68,9 | 87,2 |
 | Puntuaciones publicadas por NVIDIA | — | — | 70,5 | 85,3 (conjunto completo) |
 
-La KL media sobre los 64 tokens más probables es de 0,002 para el build de 8 bits y 0,007 para el de 6 bits. El autor advierte que los ajustes de evaluación de NVIDIA no están publicados, por lo que las puntuaciones muestran que el port se comporta como el modelo, no que reproduzca la configuración de NVIDIA.
+La paridad se mide sobre 19 prompts (texto, imagen única, múltiples imágenes y vídeo) con 48 tokens forzados por prompt; la KL media sobre el top 64 es 0,002 para 8 bits y 0,007 para 6 bits. El autor advierte que NVIDIA no publica sus ajustes de evaluación, por lo que estas cifras muestran que el port se comporta como el modelo, no que reproduzcan la configuración de NVIDIA.
 
 ## Requisitos de hardware
 
-- VRAM (memoria unificada en Apple Silicon): el build de 6 bits ocupa 2,6 GB en disco; con el build de 8 bits, un prompt de 16K tokens alcanzó un pico de 5,5 GB y uno de 32K tokens, 7,3 GB.
-- El límite de memoria se controla con `COSMOS_MEMORY_LIMIT_GB` (por defecto 24 GB) y la caché de buffers MLX con `COSMOS_CACHE_LIMIT_GB` (por defecto 2 GB), que se limpia tras cada petición.
-- GPU recomendadas: exclusivamente Apple Silicon (MLX); el autor midió en un MacBook Pro M5 Max de 128 GB. No hay soporte para GPU NVIDIA, AMD ni CPU en esta conversión.
-- Cabe en GPUs de consumo Apple: sí, con 2,6 GB de pesos y picos de memoria de 5,5-7,3 GB para contextos de 16K-32K, es viable en Macs con 16 GB o más de memoria unificada.
-- Opciones de despliegue: el repositorio `internet-projects/cosmos3-edge-mlx` incluye un CLI de generación (`python -m cosmos3_edge_mlx.generate`) y un servidor compatible con OpenAI (`python -m cosmos3_edge_mlx.server`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM/memoria: el repo pesa 2,6 GB; con la build de 8 bits, un prompt de 16K tokens alcanzó un pico de 5,5 GB y uno de 32K, 7,3 GB. Para 6 bits se espera un consumo algo menor, aunque no se publica cifra exacta.
+- GPU recomendadas: Apple Silicon con memoria unificada; el autor midió en un MacBook Pro M5 Max de 128 GB. No se soportan GPU NVIDIA ni AMD mediante esta build (es MLX).
+- Cabe en GPU de consumo: sí, en equipos Apple Silicon; el límite de memoria por defecto es 24 GB (`COSMOS_MEMORY_LIMIT_GB`) y la caché de MLX está limitada a 2 GB (`COSMOS_CACHE_LIMIT_GB`), limpiándose tras cada petición.
+- Opciones de despliegue: MLX con el repositorio `internet-projects/cosmos3-edge-mlx` (scripts `generate` y `server`); servidor compatible con OpenAI en el puerto indicado. No se mencionan vLLM, llama.cpp, Ollama ni TGI para esta build.
 - Latencia y throughput: no disponibles en la información proporcionada.
+- Dependencias: Python 3.12, transformers 5.22.2 o superior para el procesador de NVIDIA, PyAV para decodificar vídeo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | RealWorldQA | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | RealWorldQA | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cosmos3-Edge-mlx-6bit (esta ficha) | 2,44B (razonador) | validado hasta 16K en pruebas de aguja | 68,6 | OpenMDW-1.1 | Hugging Face, MLX |
-| Cosmos3-Edge-mlx-8bit | 2,44B (razonador) | validado hasta 16K | 69,2 | OpenMDW-1.1 | Hugging Face, MLX |
-| Cosmos3-Edge bf16 (original) | ~4B (familia) | no disponible | 68,9 (medido por el autor); 70,5 (publicado por NVIDIA) | OpenMDW-1.1 | Hugging Face, NVIDIA |
-| Cosmos 3 Nano | 16B | no disponible | no disponible | no disponible | GTC Taipei, mayo de 2026 |
-| Cosmos 3 Super | 64B | no disponible | no disponible | no disponible | GTC Taipei, mayo de 2026 |
+| Cosmos3-Edge-mlx-6bit | 2.435.616.496 | No disponible (probado hasta 8K en needle test) | 68,6 | OpenMDW-1.1 | Hugging Face, MLX |
+| Cosmos3-Edge-mlx-8bit | 2.435.616.496 | Igual | 69,2 | OpenMDW-1.1 | Hugging Face, MLX |
+| Cosmos3-Edge bf16 (original) | 2.435.616.496 | Igual | 68,9 (medido por el autor); 70,5 (publicado por NVIDIA) | OpenMDW-1.1 | Hugging Face, transformers |
 
-La comparación directa más relevante es entre los tres builds de la misma conversión (6 bits, 8 bits y bf16), donde la pérdida de precisión del 6 bits es de aproximadamente 0,3 puntos en RealWorldQA respecto a bf16 y de 0,6 respecto al 8 bits, con CV-Bench prácticamente idéntico. Frente a Nano y Super de la misma familia, Edge es el tier más pequeño (aproximadamente una dieciseisava parte de Super), pero no se dispone de sus puntuaciones para una comparación cuantitativa.
+Las tres variantes comparten arquitectura y licencia; la diferencia está en el tamaño (2,6 / 3,1 / 4,9 GB), la fidelidad de paridad (97,7 % / 98,4 % / 98,7 %) y el consumo de memoria. No se dispone de datos de otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo incluye el razonador: los tensores del generador de vídeo del checkpoint original de Cosmos3-Edge no forman parte de este build, por lo que no puede generar vídeo.
-- Exclusivo de Apple Silicon: depende de MLX y no funciona en GPU NVIDIA, AMD ni CPU genérica; para despliegue en edge con NVIDIA existe la vía TensorRT Edge-LLM.
-- La cuantización a 6 bits introduce una divergencia medible respecto al modelo de referencia (97,7 % de mismo siguiente token, KL media 0,007 sobre los 64 tokens más probables), mayor que la del build de 8 bits.
-- El autor no está afiliado a NVIDIA; es una conversión de terceros y no una versión oficial.
-- Riesgo de alucinación y sesgos: no se detallan en la información proporcionada; el repositorio incluye los documentos `BIAS.md`, `EXPLAINABILITY.md`, `PRIVACY.md` y `SAFETY.md` de NVIDIA sin modificar, que conviene consultar.
-- Idiomas soportados: no disponibles; no se puede garantizar un rendimiento multilingüe más allá de lo que indique la documentación de NVIDIA.
-- Longitud de contexto oficial: no disponible; las pruebas de aguja del autor solo validan hasta 16K tokens.
-- Licencia OpenMDW-1.1: es una licencia de tipo "other" con términos propios; debe revisarse en https://openmdw.ai/license/1-1/ antes de cualquier uso comercial.
-- Los benchmarks del autor no reproducen la configuración de evaluación de NVIDIA, que no está publicada, por lo que las cifras no son directamente comparables con las oficiales.
+- Solo razonador: los tensores del generador de vídeo del checkpoint original no están incluidos; para generación hay que usar las builds Omni del mismo autor.
+- Idiomas soportados no documentados; no se puede garantizar calidad fuera de los idiomas con los que se entrenó el modelo base.
+- Riesgo de alucinación inherente a los modelos generativos; no se publican tasas de error ni evaluaciones de fidelidad factual.
+- Sesgos: la model card remite a `BIAS.md` de NVIDIA, incluido sin modificar, pero no se resume su contenido; conviene revisarlo antes de usar en producción.
+- Licencia OpenMDW-1.1: es una licencia con condiciones; hay que leer el texto completo (`LICENSE` y `NOTICE`) para confirmar los términos de uso comercial antes de desplegar.
+- El modelo no está afiliado a NVIDIA; el mantenimiento y los posibles fallos de la conversión corresponden a NetProjects.
+- La cuantización a 6 bits introduce una divergencia media de KL de 0,007 frente al original; en tareas sensibles a tokens exactos conviene usar la build de 8 bits o bf16.
+- El preprocesado depende de transformers 5.22.2 o superior y de PyAV para vídeo; versiones distintas pueden alterar el redimensionado y el muestreo de fotogramas.
+- No hay información sobre tool calling, agentes multi-paso ni uso en producción a escala; las pruebas publicadas son de paridad y benchmarks acotados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/netprojects/Cosmos3-Edge-mlx-6bit
-- Build de 8 bits: https://huggingface.co/netprojects/Cosmos3-Edge-mlx-8bit
 - Modelo base: https://huggingface.co/nvidia/Cosmos3-Edge
-- Repositorio del port: https://github.com/internet-projects/cosmos3-edge-mlx
+- Build de 8 bits: https://huggingface.co/netprojects/Cosmos3-Edge-MLX-8bit
+- Build Omni 8 bits (generador de vídeo): https://huggingface.co/netprojects/Cosmos3-Edge-Omni-MLX-8bit
+- Build Omni bf16 (generador de vídeo): https://huggingface.co/netprojects/Cosmos3-Edge-Omni-MLX-bf16
+- Repositorio de código: https://github.com/internet-projects/cosmos3-edge-mlx
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- Documentación de TensorRT Edge-LLM para Cosmos3: https://nvidia.github.io/TensorRT-Edge-LLM/developer_guide/models/cosmos3.html
-- Artículo sobre el lanzamiento de Cosmos 3 Edge: https://www.marktechpost.com/2026/07/21/nvidia-releases-cosmos-3-edge-a-4b-parameter-open-world-model-that-reasons-and-generates-robot-actions-on-device/
 - NetProjects: https://netprojects.com

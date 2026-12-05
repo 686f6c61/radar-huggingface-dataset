@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "bishesMaharjan/whisper-small-nepali",
+  "slug": "bishesmaharjan-whisper-small-nepali",
+  "author": "bishesMaharjan",
+  "url": "https://huggingface.co/bishesMaharjan/whisper-small-nepali",
+  "created_at": "2025-12-22T03:34:41.000Z",
+  "updated_at": "2026-12-05T08:29:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "ne"
+  ],
+  "tags": [
+    "tensorboard",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "speech-to-text",
+    "generated_from_trainer",
+    "ne",
+    "dataset:custom",
+    "base_model:openai/whisper-small",
+    "base_model:finetune:openai/whisper-small",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 7,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 2417543618,
+  "storage_human": "2.4 GB",
+  "context_length": null,
+  "base_model": "openai/whisper-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Speech Recognition",
+      "dataset": "Custom Nepali Dataset",
+      "metric": "Word Error Rate",
+      "value": 13.69
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "Custom Nepali Dataset",
+      "metric": "Character Error Rate",
+      "value": 3.43
+    }
+  ],
+  "sources": []
+}

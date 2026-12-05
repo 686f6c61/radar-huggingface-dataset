@@ -2,103 +2,118 @@
 
 ## Resumen
 
-Decision Model 4B es un ajuste fino del modelo Qwen/Qwen3.5-4B desarrollado por Mercity, diseñado específicamente como un "modelo de decisión": recibe una evidencia, un criterio y una lista de opciones, y devuelve una probabilidad calibrada para cada opción. Su rasgo diferencial es que la inferencia rápida se realiza en un único forward pass (aproximadamente 40 ms en una A100), sin generar texto, leyendo directamente los logits de los tokens correspondientes a las letras de cada opción.
+Decision Model 4B es un ajuste fino supervisado del modelo de texto Qwen/Qwen3.5-4B, desarrollado por Mercity, orientado a la toma de decisiones calibrada. El modelo recibe una evidencia, un criterio y una lista de opciones (entre 2 y 26) y devuelve, en un único forward pass, una distribución de probabilidad calibrada sobre cada opción. No genera texto libre en ese modo rápido: lee directamente los logits de las letras de opción y los normaliza tras aplicar una temperatura por tipo de pregunta.
 
-El modelo conserva la capacidad de razonamiento del Qwen3.5 original mediante un modo "thinking": cuando la pregunta es ambigua, puede escribir una cadena de razonamiento dentro de etiquetas `<think>...</think>` antes de emitir la respuesta. Además, incorpora un mecanismo de enrutamiento que decide, en función del margen entre las dos opciones más probables, qué preguntas merecen pasar por el modo thinking, recuperando así la mayor parte de la precisión del razonamiento a una fracción del coste.
+La innovación principal es el modo dual. Para preguntas con margen amplio entre las dos mejores opciones, el modelo responde en modo rápido (unos 40 ms en una A100). Para preguntas con margen pequeño, el mismo modelo activa un modo de razonamiento en el que escribe una cadena dentro de etiquetas think y después emite la letra de la opción, lo que permite obtener probabilidades calibradas también en ese modo. El sistema de enrutado por margen envía el 30 % de preguntas menos seguras a razonamiento y recupera el 79 % de la brecha de precisión entre ambos modos.
 
-Con 4.205.751.296 parámetros y licencia Apache 2.0, el modelo está pensado para sistemas de clasificación, enrutamiento y toma de decisiones con calibración explícita, un nicho poco cubierto por los LLM generativos convencionales. Su entrenamiento combina LoRA supervisado sobre 42K preguntas de decisión y 11K cadenas de razonamiento, seguido de 60 pasos de GRPO sobre el modo thinking.
+El modelo está pensado para tareas de clasificación, enrutado y decisión con requisitos de calibración, no como un asistente conversacional general. Su licencia Apache 2.0 y su tamaño de 4.205 millones de parámetros lo hacen desplegable en GPUs de consumo. La model card reporta una precisión de lectura rápida del 72,5 % frente al 62,7 % del Qwen3.5-4B sin entrenar, con un error de calibración (ECE) de 0,030.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en Qwen3.5 (con capas Gated DeltaNet), clase `Qwen3_5ForCausalLM` |
+| Arquitectura | Transformer con capas Gated DeltaNet (Qwen3.5), clase `Qwen3_5ForCausalLM` |
 | Parametros totales | 4.205.751.296 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible (pesos publicados en bf16 safetensors) |
-| Idiomas soportados | inglés (en) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (bf16) |
+| Tipo de pregunta | choice (1 de 2-26 opciones), yes/no, score (escala ordenada) |
+| Version minima de transformers | >= 5.19 |
+| Tamano del repo | 8,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer de la familia Qwen3.5 que incorpora capas Gated DeltaNet, lo que requiere el paquete `flash-linear-attention` y `causal-conv1d` para disponer de kernels rápidos; en caso contrario, transformers recurre a una ruta PyTorch más lenta. El ajuste se realizó mediante LoRA de rango 32, con entrenamiento supervisado sobre 42.000 preguntas de decisión y 11.000 cadenas de razonamiento, seguido de 60 pasos de GRPO centrados en el modo thinking. Los adaptadores LoRA se fusionaron posteriormente en los pesos finales, de modo que el checkpoint se distribuye como un modelo denso estándar en bf16.
+El modelo parte de Qwen/Qwen3.5-4B, un transformer de texto con capas Gated DeltaNet. El ajuste fino se realizó con LoRA de rango 32, con supervisión sobre 42.000 preguntas de decisión y 11.000 cadenas de razonamiento, seguido de 60 pasos de GRPO sobre el modo de razonamiento. Los adaptadores se fusionaron en los pesos finales, por lo que el checkpoint es un modelo denso estándar en bf16.
 
-La innovación principal no reside en la arquitectura sino en el paradigma de uso: el prompt (con el modo thinking desactivado) termina justo donde iría la letra de la respuesta, y el modelo aplica un softmax sobre los logits de los tokens `A`, `B`, etc., divididos por una temperatura específica por tipo de pregunta almacenada en `calibration.json`. El modo thinking reutiliza el mismo prompt con el razonamiento activado y lee las probabilidades de la letra inmediatamente después de la cadena. El enrutamiento se basa en el margen (diferencia de log-probabilidad entre las dos mejores opciones): las preguntas con margen pequeño se derivan al modo thinking.
+El mecanismo de lectura rápida no genera tokens: el prompt termina justo donde va la letra de la opción y los logits del siguiente token para las letras A, B, etc. se dividen por una temperatura específica por tipo de pregunta (almacenada en `calibration.json`) y se pasan por softmax. El modo de razonamiento usa el mismo prompt con thinking activado: el modelo escribe una cadena dentro de etiquetas think, después la letra, y la lectura de probabilidades inmediatamente después de la cadena produce probabilidades calibradas. El enrutado se basa en el margen, es decir, la diferencia de log-probabilidad entre las dos opciones mejor clasificadas.
+
+Para kernels rápidos de las capas Gated DeltaNet se requieren `flash-linear-attention` y `causal-conv1d`; en su ausencia, transformers cae a una ruta lenta en PyTorch. El formato de prompt es fijo y debe construirse con el helper `decision.py` incluido en el repositorio.
 
 ## Capacidades
 
-- Clasificación de opción múltiple (choice) entre 2 y 26 opciones, devolviendo una probabilidad calibrada por opción.
-- Preguntas de sí/no (yes/no) con probabilidad de verdadero y falso.
-- Puntuación sobre escalas ordenadas (score), por ejemplo niveles de riesgo o severidad.
-- Inferencia rápida en un solo forward pass sin generación de texto (fast readout).
-- Modo thinking con cadena de razonamiento explícita dentro de `<think>...</think>` y lectura posterior de probabilidades.
-- Enrutamiento adaptativo basado en margen para derivar preguntas inciertas al modo thinking.
-- Calibración explícita de probabilidades mediante temperaturas por tipo de pregunta.
-- Capacidad multilingüe: únicamente inglés según la model card.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
+- Lectura rápida calibrada: devuelve una probabilidad por opción en un único forward pass, sin generación de texto.
+- Modo de razonamiento: escribe una cadena de razonamiento en etiquetas think y después la letra de la opción, con probabilidades calibradas tras la cadena.
+- Enrutado por margen: envía a razonamiento solo las preguntas con menor margen entre las dos mejores opciones.
+- Tres tipos de pregunta: elección entre 2 y 26 opciones, sí/no y puntuación sobre escala ordenada.
+- Clasificación y enrutado de decisiones con evidencia y criterio explícitos.
+- Calibración de probabilidades con error ECE de 0,030 en lectura rápida.
+- No soporta tool calling ni function calling según la información disponible.
+- No soporta visión ni audio: es un modelo solo de texto.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: dado el texto de una incidencia y un criterio de categorización, el modelo devuelve en un forward pass la probabilidad de cada categoría (facturación, técnico, reembolso), lo que permite priorizar y derivar al equipo adecuado con latencias de decenas de milisegundos.
-- Moderación y evaluación de riesgo: usando el tipo de pregunta "score" con niveles como benigno, bajo, moderado y alto, se puede puntuar una acción propuesta por un agente antes de ejecutarla, aprovechando la calibración para fijar umbrales de bloqueo.
-- Verificación de presupuestos y condiciones: con preguntas yes/no (por ejemplo, si un pedido cabe en un presupuesto), el modelo ofrece una probabilidad de verdadero/falso que puede integrarse en un pipeline de validación automática.
-- Sistemas de decisión con presupuesto de cómputo variable: el enrutamiento por margen permite enviar solo el 30% de las consultas más inciertas al modo thinking, recuperando cerca del 79% de la brecha de precisión entre ambos modos a una fracción del coste.
-- Clasificación de documentación técnica y procedimental: los resultados por conjunto de evaluación muestran una precisión del 89,5% en preguntas de tipo procedimental, lo que lo hace adecuado para decidir el siguiente paso en asistentes de soporte o flujos guiados.
-- Investigación en calibración y evaluación de LLM: con un ECE de 0,030 en fast readout, sirve como componente de referencia para estudiar la fiabilidad de probabilidades en modelos pequeños y para comparar estrategias de razonamiento condicionado.
-- Automatización de decisiones en agentes: al devolver distribuciones de probabilidad en lugar de texto libre, facilita la integración con políticas de decisión que requieren umbrales y estimaciones de incertidumbre.
+- Enrutado de tickets de soporte: el modelo clasifica cada ticket entre opciones como reembolso, reemplazo o escalado a humano, con probabilidad calibrada por opción que permite fijar umbrales de derivación automática.
+- Moderación de acciones de agentes: con el tipo score sobre una escala de riesgo (benigno, bajo, moderado, alto), el modelo puntúa acciones propuestas por un agente antes de ejecutarlas, y el margen bajo activa razonamiento.
+- Verificación de presupuestos y reglas de negocio: dada una evidencia estructurada (por ejemplo, un pedido con importes) y un criterio (¿cabe en 250 $?), devuelve sí/no con probabilidad calibrada, útil en pipelines de validación.
+- Clasificación de documentos con muchas categorías: el tipo choice admite hasta 26 opciones, lo que permite etiquetar documentos en taxonomías amplias en un solo forward pass.
+- Evaluación de calidad de respuestas: el tipo score sobre escalas ordenadas permite puntuar salidas de otros modelos con probabilidades calibradas para comparar candidatos.
+- Sistemas de decisión con presupuesto de latencia: el enrutado envía solo el 30 % menos seguro a razonamiento, lo que reduce el coste medio manteniendo una precisión del 81,8 % en el subconjunto enrutado.
+- Investigación en calibración: el ECE de 0,030 y los helpers de lectura hacen del modelo una base para experimentos de decisión calibrada frente a modelos generativos.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de la model card del autor. El conjunto de evaluación contiene 5.442 preguntas de cuatro fuentes; las cifras de modo thinking y enrutado usan un subconjunto fijo de 1.498 preguntas.
+Evaluación propia de Mercity sobre 5.442 preguntas de cuatro fuentes; los números de modo de razonamiento y enrutado usan un subconjunto fijo de 1.498 preguntas.
 
-| Metrica | Qwen3.5-4B (sin entrenar) | Decision Model 4B |
+| Metrica | Qwen3.5-4B (sin entrenar) | Este modelo |
 |---|---|---|
-| Precisión fast readout | 62,7% | 72,5% |
-| Precisión modo thinking | 84,0% | 83,1% |
-| Cadenas que no terminan (bucles) | 0,9% | 0,2% |
-| Enrutado: 30% a thinking | 73,0% con 1.069 tokens de thinking/pregunta | 81,8% con 729 tokens de thinking/pregunta |
-| Error de calibración fast readout (ECE) | no disponible | 0,030 |
-| S1MB Task Avg, fast readout (137 tareas) | 32,8 | 47,9 |
-| S1MB Task Avg, enrutado 30% | no disponible | 55,2 |
+| Precision en lectura rapida | 62,7 % | 72,5 % |
+| Precision en modo de razonamiento | 84,0 % | 83,1 % |
+| Cadenas que nunca terminan (bucles) | 0,9 % | 0,2 % |
+| Enrutado: 30 % a razonamiento | 73,0 % con 1.069 tokens de razonamiento por pregunta | 81,8 % con 729 tokens de razonamiento por pregunta |
+| ECE en lectura rapida | no disponible | 0,030 |
+| S1MB Task Avg, lectura rapida (137 tareas) | 32,8 | 47,9 |
+| S1MB Task Avg, enrutado 30 % | no disponible | 55,2 |
 
-Precisión fast readout por conjunto de evaluación (sin entrenar → este modelo): procedural 46,8 → 89,5%, tasksource 60,4 → 72,3%, OpenDecisions 66,5 → 73,9%, LocalLLaMA 63,0 → 66,3%. En Jevals (suite 0.1.0, Decision Score), el fast readout obtiene 58,6 en PubMedQA, 61,3 en Banking77 y 2,4 en HelpSteer2, situándose 6-10 puntos por detrás de Jev pero entre las entradas mejor calibradas del tablero.
+Precisión en lectura rápida por conjunto (sin entrenar → este modelo): procedural 46,8 → 89,5 %, tasksource 60,4 → 72,3 %, OpenDecisions 66,5 → 73,9 %, LocalLLaMA 63,0 → 66,3 %.
+
+En Jevals (suite 0.1.0, Decision Score), la lectura rápida obtiene 58,6 en PubMedQA, 61,3 en Banking77 y 2,4 en HelpSteer2; el autor lo sitúa en la zona media, 6-10 puntos por detrás de Jev, pero entre las entradas mejor calibradas del ranking.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 8,4 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda al menos 12-16 GB para comodidad.
-- GPU recomendadas: A100 (referencia de latencia del autor, ~40 ms por forward pass en fast readout), H100 para mayor throughput, y GPUs consumer de gama alta como RTX 4090 (24 GB) que permiten bf16 sin cuantización.
-- Cabe en GPU consumer: sí, en RTX 4090, RTX 3090 y modelos con 16 GB o más en bf16; en GPUs de 8-12 GB sería necesario cuantizar, aunque el autor no publica pesos cuantizados.
-- Opciones de despliegue: transformers (>=5.19), con `accelerate` para `device_map`; para kernels rápidos de las capas Gated DeltaNet se requieren `flash-linear-attention` y `causal-conv1d`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~40 ms por forward pass en A100 para el fast readout según el autor; el modo thinking consume hasta 8.192 tokens nuevos con temperature 0.6, top_p 0.95 y top_k 20.
+- VRAM estimada en bf16: alrededor de 8,5 GB solo para pesos (4.205 millones de parámetros); con overhead de activaciones y caché, prever 10-12 GB en inferencia.
+- GPU recomendadas: A100 o H100 para el modo rápido a unos 40 ms por pregunta según el autor; RTX 4090 (24 GB) y RTX 3090 (24 GB) son suficientes para bf16.
+- GPU de consumo: cabe en tarjetas de 12 GB o más en bf16; en 8 GB requeriría cuantización, no documentada en la información disponible.
+- Opciones de despliegue: transformers >= 5.19 con torch y accelerate; para kernels rápidos de Gated DeltaNet, instalar `flash-linear-attention` y `causal-conv1d`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: unos 40 ms por forward pass en A100 en modo rápido; el modo de razonamiento consume 729 tokens de media por pregunta en el subconjunto enrutado.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Decision Model 4B (este) | 4.205.751.296 | no disponible | Decisión con probabilidades calibradas y thinking opcional | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.5-4B | ~4B | no disponible | LLM generativo base | no disponible en la información | Hugging Face |
-| Mercity/decision-model-minicpm5-2b-lora | no disponible | no disponible | Decisión, versión menor con LoRA | no disponible en la información | Hugging Face |
-| Jev (referencia en Jevals) | no disponible | no disponible | Decisión, 6-10 puntos por delante en Decision Score | no disponible en la información | Jevals |
+| Decision Model 4B (este) | 4.205 M | no disponible | Decision calibrada con lectura rapida y razonamiento enrutado | Apache 2.0 | Hugging Face |
+| Qwen3.5-4B (base) | 4.205 M (mismo backbone) | no disponible | Generacion de texto general | no disponible | Hugging Face |
+| Decision Model MiniCPM5-2B LoRA | no disponible | no disponible | Decision calibrada, hermano menor del mismo autor | no disponible | Hugging Face |
+| Jev | no disponible | no disponible | Decision con Decision Score en Jevals | no disponible | Jevals |
+
+El modelo base Qwen3.5-4B es la referencia directa: este ajuste mejora la lectura rápida en 9,8 puntos y reduce los bucles de razonamiento del 0,9 % al 0,2 %, a costa de 0,9 puntos en modo de razonamiento. El hermano menor MiniCPM5-2B LoRA comparte metodología con menor tamaño. Jev se usa como referencia externa en el ranking Jevals, donde este modelo queda 6-10 puntos por detrás pero con mejor calibración.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se documenta rendimiento en otros idiomas.
-- El formato de prompt es crítico: el modelo fue entrenado con un formato fijo y debe construirse con `decision.py`; un formato distinto degrada los resultados.
-- Requiere `transformers>=5.19`; versiones anteriores no cargarán el checkpoint correctamente.
-- Sin `flash-linear-attention` y `causal-conv1d`, la inferencia cae a una ruta PyTorch lenta, lo que afecta a la latencia de los ~40 ms anunciados.
-- El modo thinking puede no terminar la cadena; en ese caso el código de ejemplo conserva la respuesta del fast readout, pero conviene gestionar el fallo explícitamente.
-- El rendimiento en dominios alejados de los datos de entrenamiento es menor: LocalLLaMA solo mejora de 63,0% a 66,3% y HelpSteer2 obtiene 2,4 en Jevals.
-- Riesgo de alucinación y sesgos: no se documentan evaluaciones específicas de sesgo ni de robustez frente a entradas adversarias.
-- No se publican datos de contexto máximo, cuantizaciones ni soporte de tool calling, lo que limita su planificación en producción sin pruebas adicionales.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B debe verificarse por separado.
+- Solo inglés: no hay soporte documentado para otros idiomas.
+- Formato de prompt fijo: el modelo fue entrenado con un único formato y debe construirse con `decision.py`; usarlo con otro formato degrada los resultados.
+- No es un asistente conversacional: en modo rápido no genera texto, solo probabilidades sobre letras de opción.
+- Precisión en modo de razonamiento ligeramente inferior a la del base (83,1 % frente a 84,0 %).
+- Rendimiento desigual por dominio: las fuentes menos parecidas a los datos de entrenamiento ganan menos (LocalLLaMA 63,0 → 66,3 %), y en HelpSteer2 el Decision Score es de solo 2,4.
+- Riesgo de alucinación en las cadenas de razonamiento del modo thinking; el autor reporta un 0,2 % de cadenas que no terminan.
+- Sesgos: no documentados en la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero no se documentan garantías ni evaluación de sesgos para producción.
+- Dependencia de versiones: requiere transformers >= 5.19; sin `flash-linear-attention` y `causal-conv1d` la inferencia cae a una ruta lenta.
+- Longitud de contexto no documentada, lo que impide planificar entradas largas con garantías.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Mercity/decision-model-qwen3.5-4b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Modelo hermano menor: https://huggingface.co/Mercity/decision-model-minicpm5-2b-lora
-- Blog de Mercity sobre el entrenamiento: https://www.mercity.ai/blog-post/how-to-train-your-own-decision-model/
+- Blog de Mercity: https://www.mercity.ai/blog-post/how-to-train-your-own-decision-model/
+- Dataset de entrenamiento: https://huggingface.co/datasets/Mercity/decision-model-data
+- Dataset tasksource procedural: https://huggingface.co/datasets/tasksource/procedural-typed-decisions
+- Dataset tasksource JEV: https://huggingface.co/datasets/tasksource/tasksource-jev-typed-decisions
+- Hermano menor (MiniCPM5-2B LoRA): https://huggingface.co/Mercity/decision-model-minicpm5-2b-lora
+- Codigo, logs, checkpoints e informe tecnico: https://huggingface.co/buckets/Mercity/Desicion-Model-Custom
 - Dataset S1MB: https://huggingface.co/datasets/hotchpotch/S1MB-english-v1
 - Jevals: https://jevals.com

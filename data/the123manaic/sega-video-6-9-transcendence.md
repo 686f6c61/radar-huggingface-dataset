@@ -2,86 +2,87 @@
 
 ## Resumen
 
-Sega-Video-6.9-Transcendence es un modelo publicado en Hugging Face por el usuario the123manaic bajo el identificador `the123manaic/Sega-Video-6.9-Transcendence`, etiquetado con el pipeline `text-to-video` y la arquitectura declarada `SegaVideoSpatioTemporal`. La model card lo presenta como un lanzamiento de "Segacopter Technology" de generación 6.9, con licencia Apache 2.0 y pesos en formato safetensors compatibles con la librería `transformers`. No hay información verificable sobre el origen del equipo, el proceso de entrenamiento ni la composición del dataset.
+Sega-Video-6.9-Transcendence es un modelo publicado en Hugging Face por el usuario the123manaic bajo el identificador `the123manaic/Sega-Video-6.9-Transcendence`. La model card lo presenta como un lanzamiento de pesos abiertos de "Segacopter Technology", generación 6.9, orientado a la generación de vídeo a partir de texto (pipeline `text-to-video`). Se distribuye con licencia Apache 2.0 y con la librería transformers como interfaz de carga declarada.
 
-La ficha presenta una contradicción técnica grave que conviene señalar de entrada: la model card afirma 52 000 millones de parámetros (52B), mientras que el recuento real de tensores en safetensors que reporta Hugging Face es de 1792 parámetros totales. Esa discrepancia de casi ocho órdenes de magnitud indica que, o bien los pesos publicados no corresponden al modelo descrito, o bien la model card es ficticia o generada automáticamente. Cualquier evaluación práctica debe partir del dato real de safetensors, no de las cifras declaradas.
+La información disponible es muy limitada y en buena parte contradictoria. La model card afirma una arquitectura denominada `SegaVideoSpatioTemporal` con 52B parámetros, mientras que el recuento real de parámetros de los ficheros safetensors publicados es de 1792 parámetros, un valor incompatible con cualquier modelo generativo funcional. Las métricas que declara la model card (320 tokens/s, "Epistemic IQ" del 99.98%, 23 pasadas de verificación tree-of-thought) no son verificables ni se corresponden con magnitudes estándar de la literatura.
 
-El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 15 de noviembre de 2026. Por tanto, se trata de un artefacto sin validación comunitaria, sin benchmarks publicados y con afirmaciones de rendimiento (320 tokens/s, "Epistemic IQ 99.98%", "Tree-of-Thought Verification 23 Passes / 384 Speculative Branches") que no son métricas estándar ni verificables. Se documenta aquí como ficha descriptiva, con las advertencias correspondientes.
+Por todo ello, esta ficha debe interpretarse como una descripción de lo que el autor declara, marcando explícitamente qué datos están confirmados y cuáles no. No hay evidencia de que el repositorio contenga un modelo entrenado capaz de generar vídeo; el interés actual del artefacto es documental y de análisis crítico, no práctico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SegaVideoSpatioTemporal (según model card); no verificable |
+| Arquitectura | `SegaVideoSpatioTemporal` (según model card); no verificable |
 | Parametros totales | 1792 (recuento real en safetensors); la model card declara 52B |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card declara una arquitectura denominada `SegaVideoSpatioTemporal`, orientada a la síntesis de vídeo a 60 FPS, con un supuesto módulo de razonamiento basado en Tree-of-Thought y verificación especulativa (23 pasadas sobre 384 ramas). No se aporta ninguna descripción del bloque transformer, del mecanismo de atención, del tokenizador visual ni del esquema de difusión o autoregresivo empleado. Tampoco se indica el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF, DPO o ajuste fino supervisado.
+La model card describe una arquitectura propietaria llamada `SegaVideoSpatioTemporal`, con soporte declarado de 60 FPS y una supuesta velocidad de síntesis de 320 tokens por segundo. No se aporta ninguna especificación técnica verificable: no hay información sobre el tipo de bloque (transformer, MoE, SSM o híbrido), el número de capas, la dimensionalidad de los embeddings, el mecanismo de atención ni la representación latente del vídeo.
 
-El dato objetivo disponible es el recuento de parámetros en safetensors: 1792. Ese tamaño es incompatible con un modelo de vídeo funcional y sugiere que el repositorio contiene pesos vacíos, de prueba o un placeholder. No hay información sobre innovaciones técnicas reales (atención lineal, decodificación especulativa efectiva, destilación, etc.) más allá de las afirmaciones de la model card, que no vienen acompañadas de paper, blog técnico ni código de entrenamiento.
+Tampoco se documenta el proceso de entrenamiento: no se indica el volumen de tokens o de clips de vídeo, la composición del dataset, si hubo ajuste por instrucciones, RLHF o DPO, ni qué innovaciones técnicas (decodificación especulativa, atención lineal, destilación) se habrían empleado. Las referencias a "tree-of-thought" y "nano-banana" en las etiquetas no van acompañadas de explicación alguna. El recuento real de 1792 parámetros en los ficheros safetensors hace inviable que exista un entrenamiento sustantivo detrás del repositorio.
 
 ## Capacidades
 
-- Generación de texto a vídeo según la etiqueta `pipeline_tag: text-to-video` de Hugging Face.
-- Razonamiento declarado con Tree-of-Thought y verificación especulativa (no verificable).
-- Etiquetas del repositorio que mencionan `nano-banana` y `segacopter`, sin documentación asociada.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (solo la afirmación de ToT en la model card).
+- Generación de vídeo a partir de texto: es la única capacidad declarada mediante el pipeline `text-to-video`; no hay demos, muestras ni ejemplos que la respalden.
+- Razonamiento con tree-of-thought: la model card menciona "23 pasadas / 384 ramas especulativas", sin detallar el mecanismo.
+- Carga mediante transformers: el snippet de la model card usa `AutoModelForCausalLM` y `AutoTokenizer`, lo que sugiere una interfaz de modelo de lenguaje, en contradicción con la tarea de vídeo declarada.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible más allá de la mención a tree-of-thought.
 - Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Evaluación de reproducibilidad de model cards: el caso más realista hoy es usar este repositorio como ejemplo de discrepancia entre parámetros declarados (52B) y reales (1792) para formar a revisores en la detección de fichas no verificadas.
-- Pruebas de carga de `transformers` y safetensors: sirve para validar pipelines de descarga y carga de pesos en entornos de CI antes de apuntar a modelos reales.
-- Docencia sobre licencias abiertas: permite ilustrar el uso de Apache 2.0 en un artefacto publicado sin validación comunitaria.
-- Análisis de taxonomías de tags en Hugging Face: útil para estudiar cómo se etiquetan modelos con `text-to-video`, `tree-of-thought` o `nano-banana` sin documentación de respaldo.
-- Auditoría de seguridad de la cadena de suministro de modelos: caso de estudio para detectar repositorios con 0 descargas y afirmaciones de rendimiento no sustentadas antes de integrarlos en producción.
-- No se recomienda su uso en generación de vídeo real, atención al cliente, generación de código ni ninguna aplicación de producción mientras no se publique documentación técnica verificable.
+- Auditoría de repositorios de Hugging Face: revisar la coherencia entre la model card, las etiquetas y el recuento real de parámetros para detectar publicaciones engañosas o generadas automáticamente.
+- Docencia sobre verificación de artefactos de IA: usar el repositorio como ejemplo práctico de por qué hay que inspeccionar los safetensors y no fiarse de las métricas declaradas.
+- Pruebas de pipelines de catalogación: ejercitar herramientas que indexan modelos por pipeline, licencia y tamaño para comprobar cómo tratan metadatos contradictorios.
+- Desarrollo de filtros de calidad para hubs de modelos: implementar heurísticas que marquen repositorios con discrepancias entre parámetros declarados y reales.
+- Investigación sobre desinformación técnica: analizar patrones lingüísticos y de metadatos en model cards que declaran métricas inverificables.
+- Pruebas de integración de transformers: verificar cómo se comporta `AutoModelForCausalLM` al cargar un checkpoint de 1792 parámetros con arquitectura no estándar.
+
+No se recomienda su uso para generación de vídeo, texto ni ninguna tarea productiva.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye cifras no estándar (320 tokens/s, 98,1 % de eficiencia de tokens, "Epistemic IQ 99,98 %") que no corresponden a métricas reconocidas (MMLU, HumanEval, GSM8K, VBench, FVD) y que no pueden contrastarse.
+No se han publicado resultados de benchmarks verificables en la información disponible. La model card incluye cifras no contrastadas que se recogen a continuación únicamente como declaraciones del autor, no como resultados medidos:
+
+| Metrica declarada | Valor | Verificable |
+|---|---|---|
+| Velocidad de síntesis | 320 tokens/s | No |
+| Eficiencia de tokens | 98,1 % | No |
+| Pasadas tree-of-thought | 23 | No |
+| Ramas especulativas | 384 | No |
+| "Epistemic IQ" | 99,98 % | No (métrica no estándar) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Con 1792 parámetros reales, el modelo cabe en cualquier GPU consumer, pero no es funcional como generador de vídeo.
-- GPU recomendadas: no disponible para el escenario declarado de 52B; para el artefacto real bastaría una GPU integrada o CPU.
-- Cabe en consumer GPU: sí, el artefacto de 1792 parámetros; el modelo de 52B declarado no cabe en ninguna GPU consumer.
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM` y `AutoTokenizer` según la model card; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible; la cifra de 320 tokens/s de la model card no es verificable.
+- VRAM estimada para inferencia: no disponible; con 1792 parámetros reales el checkpoint ocupa unos pocos kilobytes, pero no constituye un modelo funcional.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: el checkpoint cabe en cualquier GPU, pero no hay evidencia de que produzca salidas válidas.
+- Opciones de despliegue: la model card solo documenta carga vía transformers con safetensors; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: la cifra de 320 tokens/s es una declaración del autor sin metodología de medición.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado modelos comparables verificables en la información proporcionada; las alternativas reales de text-to-video (Sora, Veo, Kling, HunyuanVideo, CogVideoX, LTX-Video, etc.) no aparecen referenciadas en la model card ni en los metadatos del repositorio.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Sega-Video-6.9-Transcendence | 1792 reales / 52B declarados | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| Alternativas text-to-video | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría con especificaciones verificables. La categoría declarada (text-to-video de pesos abiertos) incluye proyectos conocidos, pero este repositorio no ofrece datos suficientes para establecer una comparación rigurosa de parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Discrepancia crítica entre parámetros declarados (52B) y reales (1792): el artefacto publicado no puede ejecutar las capacidades descritas.
-- Model card con afirmaciones no verificables ("Epistemic IQ", "Tree-of-Thought Verification", "320 tokens/s") sin paper, código ni benchmarks estándar.
-- Cero descargas y cero likes: sin validación de la comunidad ni revisión independiente.
-- Sin información sobre sesgos, datos de entrenamiento ni evaluación de alucinación.
-- Idiomas soportados no documentados; no se puede garantizar cobertura multilingüe.
-- Licencia Apache 2.0 permite uso comercial del artefacto, pero la ausencia de documentación técnica impide evaluar riesgos de propiedad intelectual o de calidad.
-- No apto para producción en generación de vídeo, atención al cliente, código ni agentes hasta que se publique documentación reproducible.
-- Riesgo de confusión si se integra en pipelines automáticos que confíen en los metadatos de la model card sin validar el recuento real de parámetros.
+- Discrepancia crítica entre los 52B parámetros declarados y los 1792 parámetros reales en safetensors: el repositorio no contiene un modelo entrenado de escala significativa.
+- Métricas no estándar o inverificables ("Epistemic IQ", "Token Efficiency") sin definición ni metodología.
+- Contradicción entre el pipeline declarado (`text-to-video`) y el snippet de carga (`AutoModelForCausalLM`), propio de modelos de lenguaje.
+- Ausencia total de información sobre datos de entrenamiento, sesgos, evaluación o limitaciones por parte del autor.
+- Riesgo alto de que el repositorio sea una publicación automática o de broma; no debe desplegarse en producción.
+- La licencia Apache 2.0 permite uso comercial del artefacto, pero al no haber modelo funcional la cuestión es moot; conviene verificar siempre la licencia en el repositorio antes de cualquier uso.
+- No hay garantía de que el código de ejemplo de la model card funcione con el contenido real del repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/the123manaic/Sega-Video-6.9-Transcendence
-- Paper: no disponible
-- Blog técnico: no disponible
-- Repositorio de código: no disponible
-- Demo: no disponible
+- Repositorio en Hugging Face: https://huggingface.co/the123manaic/Sega-Video-6.9-Transcendence
+- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información proporcionada.

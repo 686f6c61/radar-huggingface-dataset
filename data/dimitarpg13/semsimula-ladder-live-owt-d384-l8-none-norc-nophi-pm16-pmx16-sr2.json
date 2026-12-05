@@ -5,7 +5,7 @@
   "author": "dimitarpg13",
   "url": "https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l8-none-norc-nophi-pm16-pmx16-sr2",
   "created_at": "2026-12-02T23:01:51.000Z",
-  "updated_at": "2026-12-03T22:01:48.000Z",
+  "updated_at": "2026-12-04T19:51:52.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -53,7 +53,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 458,
+  "downloads_30d": 984,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

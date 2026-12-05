@@ -28,11 +28,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 250,
   "trending_score": 0,
   "parameters": 228065280,
   "parameters_human": "228.1M",
-  "storage_bytes": 22385079333,
+  "storage_bytes": 22384058955,
   "storage_human": "22.4 GB",
   "context_length": null,
   "base_model": "mistralai/Mistral-Nemo-Instruct-2407",

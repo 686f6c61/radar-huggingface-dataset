@@ -2,84 +2,89 @@
 
 ## Resumen
 
-MOSS-VL-Base-0708 es un checkpoint base multimodal de la familia MOSS-VL, desarrollado por el equipo OpenMOSS. Se trata de un modelo de visión-lenguaje que combina comprensión de imagen, vídeo largo y entrada de texto en un pipeline unificado, con una arquitectura basada en atención cruzada (cross-attention) que desacopla el codificador visual del razonamiento lingüístico. El modelo cuenta con aproximadamente 11.300 millones de parámetros (11,3B) y una ventana de contexto de 256.000 tokens, lo que lo posiciona como una base sólida para tareas offline de comprensión multimodal.
+MOSS-VL-Base-0708 es un checkpoint base de la familia MOSS-VL, un modelo vision-lenguaje open source desarrollado por MOSS AI, OpenMOSS y el Shanghai Innovation Institute (SII). Se trata de un modelo de 11.336 millones de parámetros orientado a la comprensión de imágenes y vídeo, con una ventana de contexto de texto de 256K tokens. Su propósito principal es servir como base de alto rendimiento para ajuste supervisado, alineamiento y adaptación a dominio, más que como modelo listo para producción conversacional.
 
-Este checkpoint se construye únicamente mediante pretraining multimodal en cuatro etapas progresivas: alineación visión-lenguaje, pretraining multimodal a gran escala, pretraining de alta calidad y, finalmente, annealing con extensión de contexto largo. Al ser un modelo base, no está ajustado para seguir instrucciones, por lo que su uso principal es como punto de partida para fine-tuning supervisado, alineación con preferencias humanas (RLHF/DPO) o adaptación a dominios específicos. Su relevancia actual radica en ofrecer una alternativa abierta (licencia Apache 2.0) para investigación y desarrollo en comprensión de vídeo e imagen, con soporte nativo de resolución dinámica y entrada intercalada de imágenes y vídeos.
+La relevancia del modelo radica en su arquitectura de atención cruzada que desacopla la codificación visual del razonamiento lingüístico, junto con un mecanismo de RoPE tridimensional (XRoPE) que unifica coordenadas de tiempo, altura y anchura para parches visuales y tokens de texto. Esto permite procesar secuencias intercaladas de imagen, vídeo y texto en un único pipeline, con resolución dinámica nativa y marcas de tiempo absolutas en los vídeos.
+
+El checkpoint 0708 actualiza los datos y la receta de preentrenamiento respecto a la versión anterior (0408), manteniendo el diseño de atención cruzada. Se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial y su integración en flujos de investigación aplicada.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con atención cruzada (cross-attention) visión-lenguaje, XRoPE |
-| Parametros totales | 11.336.371.208 (11,3B) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 256.000 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | inglés, chino |
+| Arquitectura | Transformer vision-lenguaje con atención cruzada (cross-attention) y XRoPE |
+| Parámetros totales | 11.336.371.208 (11B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256K tokens (texto) |
+| Tipos de cuantización | no disponible (pesos publicados en BF16; cuantizaciones GGUF/AWQ no publicadas) |
+| Idiomas soportados | inglés (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16) |
+| Formato de pesos | safetensors (BF16), con código personalizado (`trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-MOSS-VL-Base-0708 adopta una arquitectura de atención cruzada que separa el procesamiento visual del razonamiento lingüístico. Los tokens de texto se conectan con las representaciones visuales mediante capas de atención cruzada, lo que permite procesar imágenes, vídeos y texto en un único pipeline. El modelo incorpora dos innovaciones técnicas destacadas: los timestamps absolutos, que se inyectan junto a los fotogramas de vídeo para que el modelo aprenda orden de eventos, duración y localización temporal; y la Cross-attention Rotary Position Embedding (XRoPE), que mapea tokens de texto y parches visuales en un espacio tridimensional unificado definido por tiempo (t), altura (h) y anchura (w), proporcionando una representación posicional coherente para imagen y vídeo.
+MOSS-VL-Base-0708 emplea una arquitectura de atención cruzada que separa el codificador visual del modelo de lenguaje: los tokens de texto se conectan con las representaciones visuales mediante capas de atención cruzada, evitando que la información visual contamine el espacio de razonamiento lingüístico. La innovación posicional es XRoPE (Cross-attention Rotary Position Embedding), que proyecta tanto tokens de texto como parches visuales en un espacio tridimensional (tiempo, altura, anchura), proporcionando una representación posicional coherente para imágenes y vídeo. El parche visual es de 16 píxeles, con parche temporal de 1, FPS por defecto de 1.0 y un máximo de 256 fotogramas por vídeo.
 
-El entrenamiento se realizó en cuatro etapas progresivas de pretraining multimodal: alineación visión-lenguaje, pretraining multimodal a gran escala, pretraining multimodal de alta calidad y, finalmente, annealing con extensión de contexto largo. El modelo procesa imágenes y fotogramas de vídeo a su resolución y relación de aspecto originales (resolución dinámica nativa), con un tamaño de parche visual de 16 píxeles y un tamaño de parche temporal de 1. La configuración por defecto para vídeo es de 1,0 FPS con un máximo de 256 fotogramas. No se han publicado detalles sobre el volumen total de tokens de entrenamiento ni la composición exacta del dataset.
+El preentrenamiento se estructura en cuatro etapas progresivas: alineamiento visión-lenguaje, preentrenamiento multimodal a gran escala, preentrenamiento multimodal de alta calidad y, finalmente, annealing con extensión de contexto largo hasta los 256K tokens. El modelo incorpora marcas de tiempo absolutas junto a los fotogramas muestreados, lo que permite aprender orden de eventos, duración, ritmo y localización temporal. No se especifica en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO (este checkpoint es únicamente base, sin alineamiento).
 
 ## Capacidades
 
-- Comprensión de imagen: procesa imágenes individuales a resolución nativa, manteniendo la relación de aspecto original sin redimensionado forzado.
-- Comprensión de vídeo: admite vídeos de larga duración con hasta 256 fotogramas por defecto, muestreados a 1,0 FPS, con timestamps absolutos para localización temporal.
-- Entrada intercalada: soporta secuencias mixtas de imagen, vídeo y texto en un pipeline unificado, útil para documentos multimodales o conversaciones con múltiples referencias visuales.
-- Contexto largo: ventana de 256.000 tokens, adecuada para vídeos extensos o documentos con muchas imágenes intercaladas.
-- Resolución dinámica nativa: procesa cada imagen o fotograma a su resolución original, lo que preserva detalles finos como texto pequeño o elementos de baja escala.
-- Representaciones base: al ser un checkpoint de pretraining, ofrece representaciones visuales-lenguaje generales aptas para fine-tuning posterior, pero no responde a instrucciones sin ajuste previo.
+- Comprensión de imágenes con resolución dinámica nativa: procesa cada imagen a su relación de aspecto y resolución originales.
+- Comprensión de vídeo de formato largo: hasta 256 fotogramas por defecto a 1 FPS, con inyección de marcas de tiempo absolutas para razonamiento temporal.
+- Entrada intercalada de imagen, vídeo y texto en un mismo pipeline unificado.
+- Extracción de características y representaciones visión-lenguaje de propósito general (pipeline `feature-extraction`).
+- Generación de texto condicionada a entrada visual (pipeline `video-text-to-text`).
+- Soporte multilingüe limitado a inglés y chino.
+- Capacidad de servir como base para ajuste supervisado, alineamiento y adaptación a dominio.
+- No se documenta en la información disponible soporte de tool calling, function calling, modo thinking ni capacidades de audio.
 
 ## Casos de uso
 
-- Fine-tuning para respuesta visual de preguntas (VQA): el modelo base puede ajustarse con datasets etiquetados de preguntas sobre imágenes para crear un asistente especializado en dominios concretos como medicina, industria o documentación técnica.
-- Adaptación a dominios con vídeo: empresas que necesiten analizar vídeos de vigilancia, inspección industrial o contenido generado por usuarios pueden fine-tunear el modelo para tareas específicas como detección de anomalías o resumen de eventos.
-- Base para alineación con RLHF/DPO: al ser un checkpoint de pretraining, es adecuado como punto de partida para pipelines de alineación con preferencias humanas, obteniendo un modelo asistente con mejor comportamiento conversacional.
-- Investigación en comprensión de vídeo largo: su contexto de 256K tokens y soporte de hasta 256 fotogramas lo convierten en una base útil para experimentar con tareas de razonamiento temporal, orden de eventos y localización de momentos.
-- Pretraining continuado en dominios específicos: organizaciones con datos propios multimodales pueden continuar el pretraining del modelo para adaptarlo a vocabulario o estilos visuales particulares.
-- Desarrollo de sistemas de documentación visual: el modelo puede ajustarse para generar descripciones de imágenes técnicas, diagramas o capturas de pantalla, aprovechando su resolución dinámica nativa para preservar detalles.
+- Indexación y búsqueda semántica de vídeo: usar las representaciones del modelo para generar embeddings de fotogramas y segmentos con marcas de tiempo, permitiendo búsquedas por contenido temporal en archivos audiovisuales largos.
+- Análisis de vídeo de vigilancia o monitorización: procesar secuencias de hasta 256 fotogramas con timestamps absolutos para detectar eventos, medir duraciones y localizar momentos concretos en el metraje.
+- Punto de partida para fine-tuning en dominios verticales: al ser un checkpoint base Apache 2.0, sirve para adaptar la comprensión visual a sectores como medicina, industria o teledetección mediante ajuste supervisado.
+- Descripción automática de imágenes y vídeos en pipelines de accesibilidad: generar texto alternativo y descripciones temporales para plataformas de contenido, aprovechando la resolución dinámica para preservar detalles.
+- Análisis de documentos con contenido visual mixto: procesar páginas escaneadas, capturas o presentaciones con texto e imágenes intercaladas en una sola secuencia.
+- Investigación en alineamiento multimodal: emplear el checkpoint como base para experimentos de RLHF/DPO específicos de visión-lenguaje, dado que no incluye alineamiento previo.
+- Moderación de contenido audiovisual: clasificar y describir contenido de vídeo en inglés o chino para sistemas de revisión automatizada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que las tablas de evaluación detalladas para la versión 0708 se mantendrán en los recursos del proyecto MOSS-VL, pero no se proporcionan cifras concretas en la documentación actual. No se incluyen datos de MMLU, HumanEval, GSM8K u otras pruebas estándar para este checkpoint.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que las tablas detalladas de benchmarks de la release 0708 se mantendrán en los recursos del proyecto MOSS-VL, pero no se incluyen cifras concretas en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en BF16 ocupan aproximadamente 22,7 GB (11,3B parámetros × 2 bytes). Con overhead de activaciones, KV cache y memoria del runtime, se recomienda al menos 32 GB de VRAM para inferencia básica sin cuantización.
-- GPU recomendadas: NVIDIA A100 (40/80 GB), H100 (80 GB) o GPUs con 40 GB o más de VRAM para ejecución en BF16 sin particionado. En GPUs de consumo como la RTX 4090 (24 GB) sería necesario cuantizar a 8 bits o menos, aunque no se han publicado pesos cuantizados oficialmente.
-- Opciones de despliegue: el modelo se carga mediante transformers con `trust_remote_code=True` y soporta `attn_implementation="flash_attention_2"` para acelerar la atención. También se puede servir con frameworks compatibles con modelos de transformers, como vLLM, aunque no se ha confirmado oficialmente su soporte.
-- Latencia y throughput: no se han publicado cifras oficiales. La inferencia con vídeo de hasta 256 fotogramas puede ser intensiva en cómputo; se recomienda procesar los fotogramas en lotes (el parámetro `vision_chunked_length` del código de ejemplo sugiere procesamiento por fragmentos de 64 parches visuales).
+- VRAM estimada para inferencia en BF16: aproximadamente 23 GB solo para pesos, más overhead de activaciones y caché KV para contexto largo, lo que en la práctica requiere GPUs de 40-80 GB para contextos extensos.
+- GPU recomendadas: A100 80GB o H100 para contexto de 256K completo y vídeo de 256 fotogramas; A100 40GB para contextos moderados.
+- En GPU de consumo: no cabe en BF16 en tarjetas de 24 GB (RTX 4090) sin cuantización; no se han publicado pesos cuantizados oficiales.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` y `flash_attention_2`; el repositorio oficial de GitHub (OpenMOSS/MOSS-VL) proporciona instrucciones de instalación con Python 3.12. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Tipo |
-|---|---|---|---|---|
-| MOSS-VL-Base-0708 | 11,3B | 256K | Apache 2.0 | Base multimodal (imagen + vídeo) |
-| MOSS-VL-Base-0408 | 11B (estimado) | 256K (estimado) | Apache 2.0 | Base multimodal (versión anterior) |
-| MOSS-VL-Instruct | 11B | 256K | Apache 2.0 | Instruido multimodal (misma familia) |
-| MOSS-VL-Realtime | 11B | 256K | Apache 2.0 | Streaming en tiempo real (misma familia) |
-
-No se dispone de datos de benchmarks públicos para comparar el rendimiento de este modelo con alternativas de otros equipos (como Qwen2-VL, InternVL o LLaVA). La comparativa se limita a los modelos de la misma familia MOSS-VL, donde la diferencia principal es el estado de entrenamiento: el checkpoint 0708 es la versión base más reciente, mientras que las variantes Instruct y Realtime ya han pasado por etapas de ajuste adicionales.
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| MOSS-VL-Base-0708 | 11B | 256K | en, zh | Apache 2.0 | Checkpoint base, atención cruzada, vídeo largo |
+| MOSS-VL-Base-0408 | no disponible | no disponible | en, zh | Apache 2.0 | Checkpoint base anterior de la misma familia |
+| Alternativas de la categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados de modelos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- No es un modelo instruido: al ser un checkpoint de pretraining, no responde adecuadamente a instrucciones conversacionales sin un fine-tuning previo. Su uso directo como asistente producirá respuestas incoherentes o incompletas.
-- Limitaciones en OCR y comprensión de documentos: la model card indica que la comprensión de texto en imágenes y documentos es un área de mejora continua, por lo que puede fallar en tareas de extracción de texto o lectura de documentos complejos.
-- Dificultad con vídeos extremadamente largos: aunque soporta hasta 256 fotogramas, la comprensión de vídeos de muy larga duración o con eventos muy espaciados en el tiempo sigue siendo un reto no resuelto.
-- Razonamiento matemático y de código limitado: el modelo base no ha sido optimizado para tareas de razonamiento simbólico o generación de código, por lo que su rendimiento en estas áreas será inferior al de modelos especializados.
-- Idiomas limitados: solo soporta inglés y chino; no hay soporte declarado para otros idiomas, incluido el español.
-- Riesgo de alucinación visual: al ser un modelo base sin alineación, puede generar descripciones inexactas de contenidos visuales, especialmente en escenarios ambiguos o con baja resolución.
-- Requisitos de hardware elevados: la inferencia en BF16 requiere al menos 32 GB de VRAM, lo que limita su uso en entornos con GPUs de consumo sin cuantización adicional.
+- Es un checkpoint exclusivamente base: no ha pasado por alineamiento ni ajuste instructivo, por lo que su salida no está calibrada para conversación directa ni para seguir instrucciones de forma fiable.
+- Riesgo elevado de alucinación y de respuestas incoherentes si se usa sin fine-tuning.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está garantizado ni documentado.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código personalizado del repositorio; conviene auditar el código antes de desplegarlo en producción.
+- El contexto de 256K y el procesamiento de 256 fotogramas implican un coste computacional y de memoria elevado; el rendimiento puede degradarse en contextos muy largos.
+- No se publican datos de sesgos, evaluaciones de seguridad ni cuantizaciones oficiales.
+- Aunque la licencia Apache 2.0 permite uso comercial, la ausencia de alineamiento hace necesario un proceso de ajuste y evaluación propio antes de cualquier despliegue en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OpenMOSS-Team/MOSS-VL-Base-0708
-- GitHub (repositorio MOSS-VL): https://github.com/OpenMOSS/MOSS-VL
-- ModelScope: https://www.modelscope.cn/models/openmoss/MOSS-VL-Base-0708
-- Página del proyecto OpenMOSS: https://openmoss.ai/MOSS-VL/moss-vl.html
-- Informe técnico (arXiv): https://arxiv.org/pdf/2608.15045
-- Checkpoint anterior (MOSS-VL-Base-0408): https://huggingface.co/OpenMOSS-Team/MOSS-VL-Base-0408
+- Modelo en Hugging Face: https://huggingface.co/OpenMOSS-Team/MOSS-VL-Base-0708
+- Checkpoint base anterior: https://huggingface.co/OpenMOSS-Team/MOSS-VL-Base-0408
+- Informe técnico: https://arxiv.org/pdf/2608.15045
+- Referencia arXiv adicional: arxiv:2606.07639
+- Repositorio GitHub: https://github.com/OpenMOSS/MOSS-VL
+- Web de MOSS AI: https://www.moss-ai.com/models/moss-vl
+- Documentación de API: https://platform.moss.cn/en/docs/scenarios/image-video-understanding
+- OpenMOSS: https://openmoss.ai/

@@ -2,92 +2,94 @@
 
 ## Resumen
 
-El modelo `brineylab/35M_full_checkpoint-500000` es un modelo de lenguaje de proteinas basado en la arquitectura ESM-2, desarrollado por el laboratorio brineylab para el analisis de secuencias de anticuerpos. Forma parte de un estudio sistematico sobre las leyes de escalado (scaling laws) de los modelos de lenguaje de anticuerpos (AbLMs), en el que se entrenaron 15 variantes que combinan cinco tamanos de modelo (de 8M a 650M parametros) con tres escalas de dataset de secuencias de anticuerpos emparejadas (hasta 1,6 millones de secuencias en total). El objetivo es determinar como equilibrar el tamano del modelo con la disponibilidad de datos para evitar rendimientos decrecientes en el dominio de la biologia computacional.
+El modelo `brineylab/35M_full_checkpoint-500000` es un modelo de lenguaje de proteinas basado en la arquitectura ESM-2, desarrollado por el laboratorio Briney (brineylab) como parte de un estudio sobre leyes de escalado en modelos de lenguaje de anticuerpos (AbLMs). Concretamente, es uno de los 15 modelos que componen el estudio "AbLMs scaling laws", que entrena modelos ESM-2 de cinco tamanos distintos (de 8M a 650M parametros) sobre tres escalas de datasets de secuencias de anticuerpos emparejadas.
 
-Esta variante concreta cuenta con 33,6 millones de parametros (12 capas transformer, dimension oculta de 480 y 20 cabezas de atencion) y fue entrenada sobre el dataset completo de 1.648.726 secuencias de anticuerpos emparejadas, alcanzando el paso de entrenamiento 500.000. Su tarea principal es el enmascaramiento de tokens (fill-mask) sobre secuencias de aminoacidos, lo que permite su uso tanto para representaciones de proteinas como para ajuste fino en tareas de clasificacion.
+Este checkpoint concreto tiene 33.656.098 parametros y fue entrenado sobre el dataset completo de 1.648.726 secuencias de anticuerpos emparejadas (cadena pesada y cadena ligera), hasta el paso de entrenamiento 500.000. Su proposito es servir como modelo de representacion de secuencias de anticuerpos para tareas de descubrimiento terapeutico: prediccion de especificidad, clasificacion de pares cadena pesada-ligera y enmascaramiento de aminoacidos (fill-mask).
 
-La relevancia de este modelo radica en su caracter abierto (licencia MIT) y en su inclusion dentro de una coleccion documentada y reproducible que aborda una pregunta practica: cuanto invertir en tamano de modelo frente a cantidad de datos en el dominio de anticuerpos. El checkpoint esta disponible en formato safetensors y es compatible con la libreria transformers de Hugging Face.
+Es relevante ahora porque forma parte de un esfuerzo sistematico por entender como escalar modelos de lenguaje especializados en anticuerpos, un area con aplicaciones directas en inmunologia y desarrollo de farmacos. El estudio concluye que el escalado efectivo requiere equilibrar el tamano del modelo con la disponibilidad de datos para evitar rendimientos decrecientes. El modelo se distribuye bajo licencia MIT y esta disponible en Hugging Face con pesos en formato safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ESM-2 (transformer encoder, masked language modeling) |
-| Parametros totales | 33.656.098 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 320 tokens (longitud de entrenamiento; padding/truncado a 320) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de secuencias de aminoacidos, no de lenguaje natural) |
+| Arquitectura | ESM-2 (transformer encoder, fill-mask) |
+| Parametros totales | 33.656.098 (aproximadamente 35M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 320 tokens (padding/truncado durante entrenamiento) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (secuencias de aminoacidos, no lenguaje natural) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
+| Capas transformer | 12 |
+| Dimension oculta | 480 |
+| Cabezas de atencion | 20 |
+| Tamano del repo | 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura ESM-2, un transformer encoder disenado para proteinas y entrenado con el objetivo de masked language modeling (fill-mask). En esta variante de 35M de parametros, la red consta de 12 capas transformer, una dimension oculta de 480 y 20 cabezas de atencion. El tokenizador es el ESM-2 estandar, y la entrada se construye concatenando la cadena pesada del anticuerpo, dos tokens `<cls>` como separador y la cadena ligera, con padding o truncado a 320 tokens durante el entrenamiento.
+El modelo sigue la arquitectura ESM-2 (Evolutionary Scale Modeling v2), un transformer encoder disenado originalmente para proteinas. En esta adaptacion cuenta con 12 capas transformer, dimension oculta de 480 y 20 cabezas de atencion, lo que resulta en aproximadamente 33,6 millones de parametros. La tarea de preentrenamiento es fill-mask (enmascaramiento de aminoacidos), el objetivo estandar de los modelos ESM. El tokenizador es el ESM-2 estandar.
 
-El entrenamiento se realizo sobre el dataset completo de 1.648.726 secuencias de anticuerpos nativamente emparejadas, y este checkpoint corresponde al paso 500.000, tal como se detalla en la Tabla S1 del preprint asociado. El estudio marco entrena 15 modelos que cruzan cinco tamanos (8M a 650M) con tres escalas de datos, con el objetivo de caracterizar las leyes de escalado especificas del dominio de anticuerpos. No se especifica en la informacion disponible si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion, algo poco habitual en modelos de proteinas.
+El entrenamiento se realizo sobre el dataset completo del estudio, compuesto por 1.648.726 secuencias de anticuerpos emparejadas de forma nativa (cadena pesada y cadena ligera). El formato de entrada es: secuencia de cadena pesada, dos tokens `<cls>` como separador y secuencia de cadena ligera, con padding o truncado a 320 tokens. El checkpoint corresponde al paso de entrenamiento 500.000, tal como se documenta en la Tabla S1 del preprint. El estudio entrena 15 modelos en total (cinco tamanos por tres escalas de datos) y concluye que el escalado efectivo de AbLMs requiere equilibrar el tamano del modelo con la disponibilidad de datos para evitar rendimientos decrecientes.
 
 ## Capacidades
 
-- Modelado de lenguaje enmascarado (fill-mask) sobre secuencias de aminoacidos de anticuerpos.
-- Generacion de representaciones contextuales de cadenas pesadas y ligeras emparejadas.
-- Prediccion de tokens enmascarados en secuencias de anticuerpos, util para imputacion o analisis de mutaciones.
-- Ajuste fino para tareas de clasificacion de secuencias (por ejemplo, especificidad y clasificacion de pares), mediante `EsmForSequenceClassification`.
-- Procesamiento de secuencias emparejadas heavy-light con separador de doble `<cls>`.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje natural).
-- No dispone de capacidades multimodales (vision, audio) ni de modo de razonamiento explicito.
-- Capacidades multilingues no aplicables: opera sobre el alfabeto de aminoacidos, no sobre lenguaje natural.
+- Enmascaramiento y prediccion de aminoacidos en secuencias de anticuerpos (fill-mask).
+- Generacion de representaciones (embeddings) de secuencias de cadena pesada y ligera de anticuerpos.
+- Procesamiento de secuencias de anticuerpos emparejadas de forma nativa mediante el formato con separador de doble token `<cls>`.
+- Fine-tuning para tareas de clasificacion de secuencias, como prediccion de especificidad y clasificacion de pares cadena pesada-ligera (mediante `EsmForSequenceClassification`).
+- Capacidad de congelar los pesos base para fine-tuning con cabezas de clasificacion.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues en el sentido de lenguaje natural; opera exclusivamente sobre secuencias de aminoacidos.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Prediccion de residuos enmascarados en secuencias de anticuerpos: el modelo puede rellenar posiciones ocultas en cadenas pesadas o ligeras para analizar la plausibilidad de mutaciones o completar regiones desconocidas en repertorios.
-- Clasificacion de especificidad de anticuerpos: mediante ajuste fino con `EsmForSequenceClassification` y congelacion del modelo base, se puede entrenar un clasificador para predecir si un anticuerpo es especifico frente a un antigeno, replicando los experimentos del paper.
-- Clasificacion de pares heavy-light: el formato de entrada con doble `<cls>` permite entrenar clasificadores que evaluen la compatibilidad o el emparejamiento correcto de cadenas pesadas y ligeras.
-- Filtrado y priorizacion en pipelines de descubrimiento: el modelo puede puntuar secuencias candidatas de repertorios inmunitarios para descartar aquellas con baja verosimilitud bajo el modelo, reduciendo el espacio de busqueda antes de validacion experimental.
-- Generacion de embeddings para clustering de repertorios: las representaciones internas del encoder pueden extraerse para agrupar anticuerpos por similitud funcional o estructural en estudios de repertorio.
-- Punto de partida para ajuste fino en tareas downstream: al ser un checkpoint de 35M con licencia MIT, es adecuado como base ligera para experimentos academicos con recursos computacionales limitados.
-- Estudio de scaling laws: util como referencia reproducible para comparar el efecto del tamano y los datos en tareas de anticuerpos, dado que forma parte de una coleccion documentada de 15 modelos.
+- Prediccion de especificidad de anticuerpos: mediante fine-tuning con `EsmForSequenceClassification` y congelacion de los pesos base, el modelo puede clasificar si un anticuerpo es especifico frente a un antigeno determinado, aprovechando las representaciones aprendidas sobre 1,6 millones de secuencias emparejadas.
+- Clasificacion de pares cadena pesada-ligera: el formato de entrada con doble token `<cls>` como separador permite al modelo aprender relaciones entre ambas cadenas, util para predecir si un par pesada-ligera es funcional o compatible.
+- Filtrado de repertorios inmunitarios: el modelo puede puntuar secuencias de anticuerpos de repertorios masivos (por ejemplo, de secuenciacion de celula unica) para priorizar candidatos antes de sintesis o validacion experimental.
+- Anotacion de aminoacidos enmascarados: dado que es un modelo fill-mask, puede predecir aminoacidos faltantes o mutados en regiones de anticuerpos, util en tareas de imputacion de secuencias o analisis de variantes.
+- Generacion de embeddings para busqueda de similitud: las representaciones internas del modelo pueden usarse para agrupar o recuperar anticuerpos con propiedades similares en espacios latentes, alimentando pipelines de descubrimiento.
+- Punto de partida para modelos mayores del estudio: al ser el checkpoint de 35M sobre el dataset completo, sirve como referencia para comparar el efecto del escalado de parametros frente al de datos en tareas downstream de anticuerpos.
+- Investigacion en leyes de escalado: util para reproducir o extender los experimentos del preprint sobre como el tamano del modelo y la cantidad de datos interactuan en el rendimiento de AbLMs.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al preprint en bioRxiv y a la Tabla S1 para los resultados del estudio, pero no se incluyen cifras concretas en los datos proporcionados.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al preprint en bioRxiv y a la Tabla S1 del paper para los resultados del estudio, pero no se incluyen cifras concretas de MMLU, HumanEval, GSM8K ni metricas equivalentes en la informacion proporcionada. Tampoco se detallan metricas especificas de tareas de anticuerpos (como AUROC en prediccion de especificidad) en el material disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa (33,6M de parametros, aproximadamente 135 MB en fp32), y del orden de decenas de MB en cuantizaciones de 8 o 4 bits.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en tarjetas con 4 GB o menos, e incluso puede ejecutarse en CPU para inferencia puntual.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090, etc.) y en CPU.
-- Opciones de despliegue: transformers (libreria nativa), y potencialmente ONNX o TorchScript si se exporta; no se documentan integraciones especificas con vLLM, llama.cpp u Ollama para este modelo.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano reducido, se espera una latencia muy baja en GPU, pero no se aportan cifras oficiales.
-- Tamano del repositorio: 0,2 GB.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa (33,6M parametros en fp32 ocupan aproximadamente 135 MB; en fp16, unos 67 MB), mas el overhead del tokenizador y del framework.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se requiere hardware de datacenter. Una RTX 3060, RTX 4090 o incluso una GPU integrada pueden ejecutar el modelo.
+- Cabe en cualquier GPU consumer y tambien en CPU para inferencia por lotes pequenos.
+- Opciones de despliegue: transformers (libreria nativa, con `EsmForMaskedLM` y `EsmTokenizer`), y potencialmente ONNX u otras rutas de exportacion no documentadas en la model card.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; dado el tamano reducido, se espera baja latencia en GPU, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| brineylab/35M_full_checkpoint-500000 | 33,6M | 320 tokens | fill-mask (anticuerpos) | MIT | Hugging Face |
-| ESM-2 (variante 35M) | ~35M | ~1024 tokens (segun variante) | fill-mask (proteinas generales) | MIT | Hugging Face (facebook/esm2) |
-| Otras variantes de la coleccion AbLMs Scaling Laws (8M-650M) | 8M-650M | 320 tokens | fill-mask (anticuerpos) | MIT | Hugging Face (coleccion brineylab) |
+| brineylab/35M_full_checkpoint-500000 | 33,6M | 320 tokens | Fill-mask de anticuerpos | MIT | Hugging Face |
+| Otros modelos de la coleccion AbLMs Scaling Laws (8M–650M) | 8M–650M | 320 tokens | Fill-mask de anticuerpos | MIT (segun coleccion) | Hugging Face (coleccion brineylab) |
+| ESM-2 base (modelo original de proteinas) | ~650M (version grande) | variable | Fill-mask de proteinas generales | MIT | Hugging Face (facebook/esm2) |
 
-La comparacion con ESM-2 generico es la mas directa, ya que el modelo deriva de esa arquitectura y tokenizador. La diferencia principal es el entrenamiento especifico sobre secuencias de anticuerpos emparejadas, que puede ofrecer mejores representaciones en ese dominio a costa de un contexto mas corto (320 frente a ~1024 tokens) y de un sesgo hacia el subdominio de anticuerpos. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+La comparacion mas directa es con los otros 14 modelos del mismo estudio (coleccion AbLMs Scaling Laws), que varian en tamano (8M a 650M) y escala de datos. Frente al ESM-2 original de Meta, este modelo esta especializado en anticuerpos emparejados y entrenado sobre un corpus especifico de 1,6 millones de secuencias, mientras que ESM-2 se entrena sobre proteinas generales. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en secuencias de anticuerpos: su uso fuera de ese dominio (proteinas generales o lenguaje natural) no esta validado y probablemente ofrezca un rendimiento inferior a ESM-2 generico.
-- Contexto limitado a 320 tokens, lo que restringe el analisis de cadenas muy largas o construcciones que excedan esa longitud.
-- Riesgo de sobreajuste a la distribucion del dataset de entrenamiento (1,6 millones de secuencias emparejadas), con posible peor generalizacion a anticuerpos atipicos o de especies poco representadas.
-- No se documentan sesgos especificos, pero el dataset puede reflejar sesgos de muestreo de los repertorios incluidos.
-- Riesgo de alucinacion en el sentido de generar secuencias plausibles pero no funcionales; las predicciones deben validarse experimentalmente.
-- Licencia MIT: permite uso comercial y modificacion con atribucion, sin restricciones adicionales conocidas.
-- Modelo de investigacion con solo 80 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion ni de validacion externa independiente.
-- No se especifican tecnicas de alineacion ni filtrado de datos mas alla de la descripcion del dataset; conviene revisar el preprint para conocer las limitaciones metodologicas.
-- No dispone de cuantizaciones oficiales publicadas; cualquier cuantizacion seria responsabilidad del usuario.
+- Sesgos conocidos: no documentados en la model card; al entrenarse sobre un corpus concreto de anticuerpos, puede reflejar sesgos de composicion de ese dataset (por ejemplo, sobrerrepresentacion de ciertos repertorios o especies).
+- Riesgo de alucinacion: en el contexto de fill-mask, puede predecir aminoacidos plausibles pero incorrectos biologicamente; no debe usarse como sustituto de validacion experimental.
+- Limitaciones de contexto: la ventana es de 320 tokens, con padding o truncado; secuencias de anticuerpos mas largas que ese limite se truncan, lo que puede degradar las representaciones.
+- Limitaciones de idioma: no aplica a lenguaje natural; opera exclusivamente sobre secuencias de aminoacidos y no procesa texto.
+- Restricciones de licencia: licencia MIT, que permite uso comercial con atribucion; no obstante, conviene revisar los terminos del estudio y del dataset original en Zenodo para el uso de los datos subyacentes.
+- Caveat para produccion: es un checkpoint de investigacion (paso 500.000) dentro de un estudio de escalado; no se documentan procesos de validacion en produccion ni garantias de robustez fuera de las tareas del paper.
+- No soporta tool calling, agentes ni razonamiento multi-paso, por lo que no es adecuado para pipelines de agentes.
+- El modelo esta pensado para fine-tuning en tareas downstream; su uso directo como fill-mask es limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/brineylab/35M_full_checkpoint-500000
 - Coleccion AbLMs Scaling Laws: https://huggingface.co/collections/brineylab/ablms-scaling-laws-6824e4beaabf4b16107cac4f
 - Preprint en bioRxiv: https://doi.org/10.1101/2025.09.02.673765
-- Datasets en Zenodo: https://doi.org/10.5281/zenodo.16938681
+- Datasets y modelos en Zenodo: https://doi.org/10.5281/zenodo.15447078
 - Codigo en GitHub: https://github.com/brineylab/AbLMs-scaling-laws
-- Paper de ESM-2: https://www.science.org/doi/10.1126/science.ade2574
+- Paper de ESM-2 (referencia): https://www.science.org/doi/10.1126/science.ade2574

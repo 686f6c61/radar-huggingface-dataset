@@ -5,7 +5,7 @@
   "author": "huggingface-mic",
   "url": "https://huggingface.co/huggingface-mic/got_ocr2-mic",
   "created_at": "2026-10-12T15:26:02.000Z",
-  "updated_at": "2026-11-20T10:29:45.000Z",
+  "updated_at": "2026-12-04T11:40:52.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 3905,
+  "downloads_30d": 3948,
   "trending_score": 0,
   "parameters": 13027200,
   "parameters_human": "13.0M",

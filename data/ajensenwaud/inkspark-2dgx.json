@@ -5,7 +5,7 @@
   "author": "ajensenwaud",
   "url": "https://huggingface.co/ajensenwaud/inkspark-2dgx",
   "created_at": "2026-11-17T11:48:48.000Z",
-  "updated_at": "2026-11-17T21:58:52.000Z",
+  "updated_at": "2026-12-04T12:50:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 92,
+  "downloads_30d": 105,
   "trending_score": 0,
   "parameters": 83137867648,
   "parameters_human": "83.14B",

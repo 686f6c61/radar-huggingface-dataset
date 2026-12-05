@@ -2,84 +2,95 @@
 
 ## Resumen
 
-`hectorvh/gpradar-hyperbola-yolo` es un repositorio de Hugging Face publicado por el usuario hectorvh que, a pesar de su identificador y de la etiqueta "yolo" en el nombre, no contiene un modelo de lenguaje ni un modelo de visión entrenado con pesos publicados. La model card describe un proyecto de procesamiento de radar de penetración terrestre (GPR, *ground-penetrating radar*) que combina simulación con gprMax, procesamiento de señal con GPRPy y SciPy, y un pipeline de detección de hipérbolas mediante YOLO. El repositorio tiene un tamaño de 0.0 GB, lo que indica que no incluye artefactos de pesos.
+GPRadar hyperbola detector es un modelo de deteccion de objetos basado en YOLO11n, desarrollado por hectorvh como parte del prototipo GPRadar, una herramienta de procesado y deteccion de radar de penetracion terrestre (GPR). El modelo detecta reflexiones hiperbolicas producidas por objetivos enterrados, como tuberias y cavidades, en imagenes de B-scan de GPR. Se trata de un detector de una sola clase (`target`) entrenado sobre imagenes reales de B-scan en escala de grises.
 
-El contenido documentado es fundamentalmente un conjunto de herramientas, notebooks y scripts organizados por etapas numeradas: generación de escenas sintéticas, carga de salidas HDF5 de gprMax, preprocesado (time zero, dewow, eliminación de fondo, band-pass, ganancia), comparación con la referencia de GPRPy, inventario y partición del conjunto de imágenes de Mendeley, y renderizado de recortes sintéticos de 224×224 en escala de grises para entrenamiento de YOLO. No se documenta ningún checkpoint, arquitectura de red neuronal concreta ni resultados de entrenamiento.
+El modelo parte del checkpoint COCO de YOLO11n y se ajusta finamente sobre datos reales, sin preentrenamiento sintetico. La entrada es una imagen de B-scan en escala de grises replicada a 3 canales y redimensionada a 224 px. Se distribuye en dos formatos: `best.pt` para uso con la libreria Ultralytics y `best.onnx` para inferencia en CPU sin PyTorch.
 
-Por tanto, esta ficha debe interpretarse como la descripción de un repositorio de código y datos para un pipeline de detección de hipérbolas en GPR, no como la de un modelo listo para inferencia. La información disponible sobre el propio modelo YOLO (arquitectura, pesos, métricas) es prácticamente nula en la model card proporcionada.
+Su relevancia radica en abordar una tarea de geofisica aplicada con un modelo compacto y desplegable en entornos sin GPU, aunque se trata de un prototipo de investigacion con un conjunto de datos real pequeno (156 imagenes de entrenamiento y 83 de test) y sin validacion de campo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio documenta un pipeline GPR + YOLO, sin especificar la variante de YOLO) |
+| Arquitectura | YOLO11n (Ultralytics), detector de objetos de una etapa |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (tamano del repo: 0.0 GB; no se publican pesos) |
+| Longitud de contexto | no aplica (modelo de vision, entrada fija de 224 x 224 px) |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos en punto flotante via `.pt` y `.onnx`) |
+| Idiomas soportados | no disponible (no procesa texto) |
+| Licencia | AGPL-3.0 |
+| Formato de pesos | PyTorch (`best.pt`) y ONNX (`best.onnx`, opset 12) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura del detector YOLO empleado. Lo que sí detalla es el pipeline de datos que lo alimenta. La simulación se realiza con gprMax 4.0.1 compilado desde fuente con OpenMP, usando modelos 2D con celdas de 2 mm, fuente Ricker de 1.5 GHz y B-scans de 60 trazas. El estudio de variantes (`src/01a_pipe_bscan_study.py`) explora 8 de las 36 combinaciones posibles de 3 frecuencias (0.9, 1.5 y 2.1 GHz), 3 permitividades (4, 6 y 12), 2 conductividades (0 y 0.05 S/m) y 2 profundidades del centro de la tubería (5 cm y 9 cm). Cada B-scan de 60 trazas tarda aproximadamente 32 s en una CPU de portátil con 16 hilos.
+El modelo emplea la arquitectura YOLO11n de Ultralytics, un detector de objetos de una etapa con backbone convolucional y cabeza de deteccion. La salida de la version ONNX es un tensor de 1 x 5 x 1029, con coordenadas de caja (cx, cy, w, h) y puntuacion en pixeles de la entrada de 224 px; el grafo no incluye NMS, que debe aplicarse externamente. La paridad entre `best.pt` y `best.onnx` se verifico sobre 20 imagenes de entrenamiento con entrada cuadrada (`rect=False`), obteniendo cajas y puntuaciones identicas.
 
-El preprocesado incluye time zero, dewow, eliminación de fondo, filtro band-pass y ganancia, con una comparación explícita contra la implementación de dewow y AGC de GPRPy (`src/02c_gprpy_reference.py`, `src/03b_compare_gprpy.py`). Para el entrenamiento del detector se construye un conjunto sintético a partir de escenas de campo a 400 MHz renderizadas a recortes YOLO en escala de grises de 224×224 (`src/05a_render_synthetic.py`), con estadísticas de cajas calculadas solo sobre el conjunto de entrenamiento real (`data/synth/real_train_box_stats.json`). También se documenta un inventario de solo lectura del conjunto de imágenes GPR de Mendeley (285 originales), una partición bloqueada con lock SHA-256 del conjunto de test (`configs/mendeley_test_lock.txt`) y conversión entre formatos YOLO y VOC. No se especifica el número de tokens, el volumen de datos de entrenamiento del detector ni si hubo ajuste fino o aumento de datos más allá del renderizado sintético.
+El entrenamiento se realizo exclusivamente con datos reales (configuracion `A_f100_seed2`, semilla 2, 100% de las etiquetas reales), partiendo del checkpoint COCO. Los datos provienen de Mojahid et al. (2025), un conjunto de imagenes de perfiles GPR publicado en Mendeley Data. Se usaron solo las 285 imagenes originales, excluyendo las copias aumentadas para evitar fuga de datos; las imagenes de cavidad y utilidad se etiquetaron a mano con la clase unica `target`, y las imagenes intactas actuan como negativos. Los casi duplicados se agruparon y se mantuvieron en el mismo split, con una division 70% entrenamiento / 30% test estratificada por clase a nivel de grupo. Las 83 imagenes de test quedaron bloqueadas y se usaron una sola vez tras finalizar el entrenamiento.
+
+El proyecto tambien experimento con preentrenamiento sintetico mediante B-scans gprMax (escenas de campo a 400 MHz) antes del ajuste fino con datos reales. El resultado no mejoro la deteccion: la diferencia (sintetico + real menos solo real) fue de -0,026 y -0,024 mAP@0.5 al 25% y 100% de las etiquetas reales, con intervalos bootstrap del 95% que incluyen el cero. Un modelo entrenado solo con datos sinteticos alcanzo 0,16 mAP@0.5 sobre imagenes reales.
 
 ## Capacidades
 
-- Generación de perfiles GPR sintéticos (B-scans) mediante gprMax con geometrías y parámetros configurables.
-- Procesamiento de señal GPR: time zero, dewow, eliminación de fondo, band-pass y ganancia.
-- Comparación y validación cruzada contra la implementación de referencia de GPRPy (dewow y AGC).
-- Carga de salidas HDF5 de gprMax en un formato de scan manejable.
-- Inventario y partición estratificada de conjuntos de imágenes GPR reales (Mendeley), con bloqueo del conjunto de test.
-- Conversión entre anotaciones YOLO y VOC, y cálculo de hashes perceptuales (dHash).
-- Renderizado de escenas sintéticas a recortes de 224×224 en escala de grises listos para YOLO.
-- Detección de hipérbolas con YOLO (documentada en `gpr_yolo.md`, sin detalles de arquitectura ni pesos en la información disponible).
+- Deteccion de reflexiones hiperbolicas en imagenes de B-scan de GPR, con una unica clase `target` que agrupa utilidades enterradas y cavidades.
+- Procesamiento de imagenes de B-scan en escala de grises, replicadas a 3 canales y redimensionadas a 224 x 224 px.
+- Inferencia en CPU sin PyTorch mediante el modelo ONNX con onnxruntime.
+- Inferencia con GPU o CPU mediante la libreria Ultralytics con el checkpoint `best.pt`.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues ni de generacion de texto.
+- No procesa archivos de radar en bruto; requiere imagenes de B-scan preprocesadas.
 
 ## Casos de uso
 
-- Detección automática de tuberías y cavidades en perfiles GPR: el pipeline renderiza escenas sintéticas a recortes de 224×224 y entrena un detector YOLO para localizar hipérbolas, lo que permite sustituir la interpretación manual de B-scans por un flujo reproducible.
-- Generación de datos sintéticos para aumentar un conjunto real pequeño: partiendo de 285 imágenes originales de Mendeley, el renderizador de escenas a 400 MHz produce recortes etiquetados adicionales, con estadísticas de cajas calculadas solo sobre el train real para evitar fuga de información.
-- Validación de cadenas de preprocesado: los scripts de dewow y AGC se comparan numéricamente contra GPRPy (`figures/gprpy_comparison.csv`), lo que sirve para auditar implementaciones propias antes de desplegarlas en campo.
-- Estudio paramétrico de detectabilidad: el barrido de frecuencias, permitividades, conductividades y profundidades permite analizar en qué condiciones físicas una hipérbola es visible y, por tanto, detectable por el modelo.
-- Reproducibilidad de experimentos GPR: la partición bloqueada con lock SHA-256 y los tests por etapa (`test/01c_test_scene_generator.py`, `test/02b_test_preprocessing.py`, etc.) permiten repetir experimentos y comparar resultados entre equipos.
-- Formación e investigación: los notebooks numerados por etapa (01a, 01b, 02a, 03a) sirven como material didáctico para aprender simulación con gprMax, procesamiento con SciPy/GPRPy y anotación YOLO en un mismo flujo.
+- Deteccion asistida de tuberias enterradas: el modelo localiza reflexiones hiperbolicas compatibles con utilidades en B-scans preprocesados, sirviendo como primera pasada para priorizar la revision por parte de un geofisico.
+- Identificacion preliminar de cavidades y huecos: aunque con menor recall (aproximadamente 0,51), el modelo puede senalar candidatos a cavidad en imagenes de B-scan para su inspeccion posterior.
+- Despliegue en equipos de campo sin GPU: la version ONNX permite ejecutar la inferencia en CPU con onnxruntime, integrable en portatiles o dispositivos de campo.
+- Preprocesado por lotes en pipelines de geofisica: el modelo puede procesar lotes de imagenes de B-scan para generar candidatos de deteccion que alimenten herramientas de interpretacion.
+- Prototipado e investigacion en deteccion GPR: sirve como base de referencia para comparar tecnicas de deteccion, preprocesado o aumento de datos en estudios academicos.
+- Integracion en la herramienta GPRadar: el checkpoint se usa dentro del prototipo GPRadar para el procesado y la deteccion de B-scans, como componente de un flujo mas amplio.
+- Evaluacion de estrategias de entrenamiento: el modelo y sus resultados documentados permiten reproducir experimentos sobre preentrenamiento sintetico y su efecto en datos reales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente aporta un dato de rendimiento de simulación: un B-scan de 60 trazas de `src/pipe.in` tarda aproximadamente 32 s en una CPU de portátil con 16 hilos usando gprMax 4.0.1 con OpenMP.
+Conjunto de test bloqueado: 83 imagenes reales. Recall y falsos positivos a confianza 0,25 e IoU 0,5.
+
+| Configuracion | mAP@0.5 (media ± desv., 3 semillas) | Recall utilidad | Recall cavidad | FP por imagen |
+|---|---|---|---|---|
+| Solo real, 100% etiquetas (configuracion de este modelo) | 0,756 ± 0,042 | 0,90 | 0,51 | 0,55 |
+
+Este checkpoint (semilla 2) por si solo: mAP@0.5 = 0,786, mAP@0.5:0.95 = 0,438.
 
 ## Requisitos de hardware
 
-- No se publican pesos del detector, por lo que no es posible estimar VRAM de inferencia del modelo YOLO.
-- La simulación con gprMax 4.0.1 requiere compilador C con soporte OpenMP (GCC) y se ejecuta en CPU; el ejemplo documentado usa 16 hilos.
-- Se necesitan dos entornos conda separados: `environment-gprmax.yml` (gprMax, procesamiento y tests) y `environment-gprpy.yml` (script de referencia GPRPy).
-- GPRPy abre una ventana interactiva y requiere entorno gráfico para perfiles (`p`) o CMP/WARR (`c`).
-- Opciones de despliegue del detector: no disponibles en la información proporcionada (no se documenta vLLM, llama.cpp, Ollama ni TGI, al no tratarse de un modelo de lenguaje).
-- Latencia y throughput del detector: no disponibles.
+- VRAM estimada para inferencia: muy baja; el modelo es YOLO11n con entrada de 224 x 224 px, por lo que cabe holgadamente en cualquier GPU de consumo. No se proporciona una cifra exacta de VRAM.
+- GPU recomendadas: cualquier GPU moderna; no se especifican modelos concretos en la informacion disponible.
+- Cabe en GPU de consumo: si, al tratarse de un modelo compacto de deteccion con entrada pequena.
+- Opciones de despliegue: Ultralytics con `best.pt` (GPU o CPU) y onnxruntime con `best.onnx` (CPU, sin PyTorch).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de detección de hipérbolas en GPR ni variantes de YOLO con las que contrastar parámetros, contexto, rendimiento o licencia.
+No se han publicado comparaciones con otros modelos de deteccion de hiperbolas en GPR en la informacion disponible. Como referencia de categoria, el modelo se basa en YOLO11n de Ultralytics, pero no se aportan datos comparativos con otras variantes YOLO ni con detectores especializados en GPR.
+
+| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GPRadar hyperbola YOLO11n | no disponible | 224 x 224 px | mAP@0.5 = 0,786 (semilla 2); 0,756 ± 0,042 (3 semillas) | AGPL-3.0 | Hugging Face |
+| Alternativas de deteccion GPR | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos publicados (tamaño 0.0 GB); no es un modelo descargable y listo para inferencia.
-- No se especifica la licencia, lo que impide determinar si el uso comercial está permitido.
-- No se declaran idiomas soportados ni pipeline de Hugging Face; la etiqueta `region:us` es la única metadato adicional.
-- El conjunto real de partida es pequeño (285 originales de Mendeley), lo que limita la generalización del detector a otros suelos, antenas o frecuencias.
-- Las escenas sintéticas se generan con un conjunto acotado de parámetros (3 frecuencias, 3 permitividades, 2 conductividades, 2 profundidades); el dominio simulado puede no cubrir la variabilidad de campo.
-- El estudio de variantes ejecuta solo 8 de 36 combinaciones, por lo que la cobertura paramétrica es parcial.
-- Riesgo de sesgo hacia las condiciones simuladas (2 mm de celda, Ricker de 1.5 GHz en el modelo base, escenas de campo a 400 MHz) y hacia el formato de anotación YOLO/VOC empleado.
-- No se documentan métricas de precisión, recall o mAP del detector, por lo que no es posible evaluar su fiabilidad en producción.
-- Dependencia de versiones concretas: gprMax 4.0.1 compilado desde fuente y entornos conda específicos; cambios de versión pueden romper la reproducibilidad.
+- Conjunto de datos real pequeno (156 imagenes de entrenamiento y 83 de test), con incertidumbre amplia en los resultados.
+- Las cavidades son el caso dificil, con recall de aproximadamente 0,5; las cavidades reales suelen aparecer como grupos de arcos en lugar de una hiperbola unica.
+- La frecuencia de antena de los datos de entrenamiento no esta registrada; el rendimiento con otras antenas, suelos o configuraciones de adquisicion es desconocido.
+- Espera imagenes de B-scan preprocesadas similares al conjunto de entrenamiento; no procesa archivos de radar en bruto.
+- Es un prototipo de investigacion no validado para uso de campo ni para localizacion de utilidades en entornos criticos de seguridad.
+- La licencia AGPL-3.0 impone obligaciones de copyleft para uso comercial y distribucion, siguiendo la licencia de Ultralytics.
+- Las puntuaciones pueden diferir ligeramente entre `best.pt` y `best.onnx` (hasta aproximadamente 0,01 en 20 imagenes de entrenamiento), ya que Ultralytics rellena solo a multiplos de 32 mientras que el ONNX usa una entrada cuadrada fija de 224 x 224.
+- No se dispone de informacion sobre sesgos especificos del modelo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/hectorvh/gpradar-hyperbola-yolo
-- gprMax (código fuente): https://github.com/gprMax/gprMax
-- Documentación interna citada en la model card: `gpr_basics.md`, `gpr_signal_processing.md`, `gpr_yolo.md` (sin URL pública en la información disponible)
-- Conjunto de imágenes GPR de Mendeley: no disponible la URL en la información proporcionada
-- GPRPy: no disponible la URL en la información proporcionada
+- Modelo en Hugging Face: https://huggingface.co/hectorvh/gpradar-hyperbola-yolo
+- Repositorio GPRadar: https://github.com/hectorvh/GPRadar
+- Resultados del conjunto de test bloqueado: https://github.com/hectorvh/GPRadar#results-locked-test-set-83-real-images-3-seeds-per-setting
+- Dataset (Mojahid et al., 2025), Mendeley Data: https://doi.org/10.17632/ww7fd9t325.1
+- DOI del modelo en Hugging Face: 10.57967/hf/11716

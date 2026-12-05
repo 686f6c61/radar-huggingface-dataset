@@ -5,7 +5,7 @@
   "author": "Thox-ai",
   "url": "https://huggingface.co/Thox-ai/ThoxQwen-Field-Mobile-GGUF",
   "created_at": "2026-12-02T18:04:02.000Z",
-  "updated_at": "2026-12-02T18:04:11.000Z",
+  "updated_at": "2026-12-04T05:40:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -39,7 +39,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 380,
+  "downloads_30d": 501,
   "trending_score": 0,
   "parameters": 1942653248,
   "parameters_human": "1.94B",

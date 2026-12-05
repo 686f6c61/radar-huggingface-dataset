@@ -2,132 +2,114 @@
 
 ## Resumen
 
-Jeff-Gemma4-E2B es un modelo de decisión (decision model) publicado por el usuario mstrasser en Hugging Face, obtenido por fine-tuning de google/gemma-4-E2B-it. No es un modelo generativo: recibe la descripción en lenguaje natural de una situación y una lista de opciones, y devuelve una probabilidad calibrada para cada opción en una sola pasada hacia delante (single forward pass), sin generar texto ni requerir parseo posterior. Su tarea declarada es la clasificación zero-shot, de modo que las categorías no tienen que aparecer en los datos de entrenamiento: basta con describirlas en palabras.
+Jeff-Gemma4-E2B es un ajuste fino (fine-tune) del modelo Gemma 4 E2B de Google, desarrollado por mstrasser, orientado a la clasificación zero-shot como modelo de decisión. A diferencia de los modelos generativos convencionales, Jeff no produce texto libre: recibe una descripción de situación y una lista de opciones en lenguaje natural, y devuelve una probabilidad calibrada para cada opción en un único forward pass. Esto elimina la necesidad de parsear salidas y permite integrarlo directamente en código de producción como un componente de decisión.
 
-El modelo ocupa 4.628.569.344 parámetros (unos 4,63 mil millones) según los pesos safetensors, con un repositorio de 9,3 GB, licencia declarada apache-2.0 y soporte únicamente de inglés. Forma parte de la familia Jeff, que aplica la misma receta a modelos Qwen3.5 y Gemma 4 con el objetivo de ofrecer "juicios" rápidos y bien calibrados para integrarlos directamente en código local: el autor reporta 29 ms por decisión en una RTX PRO 6000 y un error de calibración (ECE) de 0,031.
+El modelo está pensado para tomar decisiones rápidas y bien calibradas entre alternativas arbitrarias: intenciones de usuario, etiquetas de moderación, comandos de voz o movimientos de juego. Con 4.628 millones de parámetros y una latencia de aproximadamente 29 ms por decisión en una RTX PRO 6000, se posiciona como una alternativa local y de baja latencia frente a soluciones basadas en APIs de modelos cerrados.
 
-Su relevancia actual está en el nicho de los modelos System 1: tareas de enrutado, etiquetado y desambiguación que no necesitan razonamiento multi-paso, sino latencia baja, coste reducido y probabilidades fiables. En los benchmarks de clasificación y grounding iguala o supera a modelos mucho mayores, mientras que en los de razonamiento queda claramente por debajo, tal y como el propio autor reconoce.
+Es relevante en el contexto actual de despliegue local de IA porque demuestra que un modelo de 4,6B parámetros puede alcanzar una precisión de panel del 81,6% en un conjunto de cinco benchmarks públicos, acercándose a sistemas publicados de mayor tamaño como Jev (83,0%) o AutoJev-27B (84,9%), con un error de calibración (ECE) de 0,031. El proyecto es independiente y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer; fine-tuning de google/gemma-4-E2B-it. La model card no detalla variantes de atención ni esquema de activación |
-| Parametros totales | 4.628.569.344 (aprox. 4,63 mil millones), dato real de safetensors |
-| Parametros activos | no disponible (el nombre del modelo base usa el prefijo E2B, pero no se documenta el esquema de activación) |
+| Arquitectura | Transformer (Gemma 4 E2B, fine-tune) |
+| Parametros totales | 4.628.569.344 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio solo publica pesos safetensors; no hay variantes GGUF, AWQ, GPTQ ni MLX) |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 en el repositorio, con license_link a la licencia de Gemma 4 (https://ai.google.dev/gemma/docs/gemma_4_license) |
-| Formato de pesos | safetensors (librería transformers; tamaño del repositorio 9,3 GB) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 | Modelo base | google/gemma-4-E2B-it |
-| Tarea declarada | zero-shot-classification / feature-extraction |
-| Formato de salida | probabilidad por opción, opción elegida y nivel de confianza; sin texto generado |
+| Pipeline | zero-shot-classification |
+| Tamano del repo | 9,3 GB |
+| Libreria | transformers |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un fine-tuning sobre el modelo instruct Gemma 4 E2B. El autor no publica detalles sobre la arquitectura interna más allá de la librería (transformers) y el pipeline (zero-shot-classification), por lo que no hay información disponible sobre número de capas, tipo de atención, ventana de contexto ni esquema de mezcla de expertos. La innovación funcional no está en la arquitectura, sino en el formato de interacción: tres tipos de pregunta (`choice`, con hasta 255 opciones; `noul`, un sí/no devuelto como probabilidad; y `score`, un punto en una escala descrita en palabras), varios de ellos resolubles en una sola petición mediante una única pasada, y una salida estructurada como vector de probabilidades en lugar de texto libre.
+El modelo parte de Gemma 4 E2B, un transformer de 4.628 millones de parámetros. El fine-tune convierte el modelo base generativo en un clasificador de decisión que emite probabilidades por opción en un solo forward pass, sin generación de texto ni parsing posterior. Soporta tres tipos de pregunta: `choice` (selección entre opciones, hasta 26 con este modelo), `noul` (sí/no devuelto como probabilidad) y `score` (un punto en una escala descrita por el usuario). Varias preguntas independientes pueden responderse conjuntamente en una misma petición.
 
-El entrenamiento se realizó íntegramente en hardware local: una única GPU RTX PRO 6000, con un tiempo de aproximadamente 3,5 horas para la variante 2B (2 horas para la 0,8B). Los datos de entrenamiento son sintéticos y fueron generados por un modelo abierto (Qwen3.8-Flash-Next) sobre dos DGX Sparks, con las pruebas ejecutadas en un MacBook. El autor afirma que no se usaron GPUs en la nube ni salidas de modelos cerrados en los datos de entrenamiento, y que un modelo cerrado se empleó únicamente para verificar por muestreo la calidad de los datos sintéticos. La receta de entrenamiento parte del repositorio open source AutoJev. No se especifican el número de tokens, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO: no disponible.
+El entrenamiento se realizó íntegramente en hardware local: una GPU de estación de trabajo RTX PRO 6000 (aproximadamente 3,5 horas para el modelo de 2B), con datos sintéticos generados por un modelo abierto (Qwen3.8-Flash-Next) sobre dos DGX Sparks y pruebas en un MacBook. No se emplearon GPUs en la nube ni salidas de modelos cerrados en los datos de entrenamiento; un modelo cerrado se usó únicamente para verificar la calidad de una muestra de los datos sintéticos. El código de entrenamiento parte de la receta open source AutoJev. Este modelo concreto (Jeff-Gemma4-E2B) no fue reentrenado en la versión v1.1 y permanece en v1.0.
 
 ## Capacidades
 
-- Clasificación zero-shot con categorías definidas libremente en el prompt: colas de soporte, intenciones de usuario, etiquetas de moderación, comandos de voz o movimientos de juego.
-- Salida calibrada: probabilidad por opción, opción ganadora y confianza; el autor reporta un ECE de 0,031.
-- Tres tipos de pregunta: `choice` (selección entre hasta 255 opciones), `noul` (sí/no como probabilidad) y `score` (valoración sobre una escala descrita en lenguaje natural).
-- Resolución de varias preguntas independientes dentro de una misma petición.
-- Inferencia en una sola pasada, sin decodificación autorregresiva: 29 ms por decisión en una RTX PRO 6000.
-- Rendimiento alto en clasificación y grounding: Financial PhraseBank (96,1) y RAGTruth (87,4), donde iguala o supera a modelos mucho mayores.
-- Capacidad limitada de razonamiento: BBH (66,4), JudgeBench (60,6), WinoGrande (77,4) y JevBench hard (48,6).
-- Uso como modelo de decisión en juegos y entornos simulados: Doom, Frogger y Pac-Man, describiendo el estado y los movimientos legales en palabras.
+- Clasificación zero-shot: asigna probabilidades calibradas a opciones descritas en lenguaje natural, sin necesidad de que las categorías aparezcan en el entrenamiento.
+- Decisión entre opciones: selección de una opción entre hasta 26 alternativas con este modelo (los modelos Qwen de la familia v1.1 aceptan hasta 254).
+- Preguntas de sí/no: devuelve una probabilidad para respuestas binarias.
+- Puntuación en escala: asigna un punto en una escala definida por el usuario.
+- Múltiples preguntas por petición: responde varias preguntas independientes en una sola llamada.
+- Salida estructurada: probabilidad por opción, opción elegida y nivel de confianza, sin texto generado que requiera parsing.
+- Calibración: error de calibración (ECE) de 0,031, lo que permite usar las probabilidades directamente como umbrales de decisión.
 - Idiomas: únicamente inglés.
-- Soporte de tool calling / function calling: no documentado; la salida es un vector de probabilidades, no llamadas a funciones.
-- Capacidades de agente multi-paso: no documentadas; el modelo está pensado para decisiones puntuales dentro de un bucle externo.
-- Visión, audio o modo "thinking": no documentados.
+- No dispone de tool calling, capacidades de agente multi-paso, visión ni audio según la información disponible.
 
 ## Casos de uso
 
-- Clasificación de intenciones en asistentes de voz: el propio autor muestra el ejemplo de un transcript ("open the engagment leter" con la pantalla actual como contexto) que se resuelve devolviendo `{"1": 0.94, "2": 0.03, "3": 0.03}`. Con 29 ms por decisión, encaja en un bucle interactivo sin que el usuario perciba latencia.
-- Enrutado de tickets de soporte: se describen las colas disponibles y el texto del ticket, y el modelo devuelve la probabilidad de cada cola. Al ser zero-shot, se pueden añadir o renombrar colas sin reentrenar.
-- Moderación de contenido: se definen las políticas como opciones con una descripción en palabras y el modelo emite una probabilidad por política, lo que permite fijar umbrales de actuación automática a partir de la confianza.
-- Detección de alucinaciones en pipelines RAG: con 87,4 en RAGTruth, puede actuar como filtro de grounding entre la respuesta generada y el contexto recuperado, antes de mostrar la respuesta al usuario.
-- Análisis de sentimiento financiero: con 96,1 en Financial PhraseBank, resulta adecuado para etiquetar titulares, notas de prensa o comentarios de analistas dentro de un pipeline de ingesta.
-- Evaluación automática tipo LLM-as-judge: con 60,6 en JudgeBench puede usarse como primer filtro barato de calidad de respuestas, reservando el modelo grande para los casos dudosos; conviene tener en cuenta que en esta tarea está por debajo de Jev (78,6) y AutoJev-27B (78,9).
-- Priorización y scoring: el tipo de pregunta `score` permite puntuar leads, incidencias o candidaturas sobre una escala descrita en palabras, devolviendo un valor comparable entre elementos.
-- Desambiguación y preprocesado lingüístico: con 77,4 en WinoGrande puede resolver correferencias y ambigüedades sencillas antes de enviar el texto a un modelo mayor.
-- Agentes en entornos simulados o videojuegos: el autor lo probó en Doom, Frogger y Pac-Man describiendo el estado y las consecuencias de cada movimiento legal, como test de generalización zero-shot.
+- Enrutamiento de intenciones en asistentes de voz: el modelo recibe la transcripción y la pantalla actual, y devuelve la probabilidad de cada intención (por ejemplo, "carta de compromiso", "bandeja de entrada", "ajustes del acuerdo"), integrándose en el flujo de decisión con latencias de decenas de milisegundos.
+- Moderación de contenido: clasificación de textos o mensajes en etiquetas de moderación definidas por el usuario, con probabilidades calibradas que permiten fijar umbrales de revisión humana.
+- Clasificación de tickets de soporte: asignación de colas o categorías de soporte a partir de descripciones en lenguaje natural, sin necesidad de entrenar un clasificador específico por dominio.
+- Comandos de juego o interfaces: selección entre movimientos o acciones posibles en un juego o interfaz, aprovechando la capacidad de decisión rápida y local.
+- Filtrado previo en pipelines de LLM: uso como modelo de decisión barato que descarta o enruta peticiones antes de invocar un modelo generativo mayor, reduciendo coste y latencia.
+- Clasificación de intenciones en dominios personalizados: dado que las opciones se describen en texto, se puede adaptar a nuevos dominios sin reentrenamiento; el autor documenta que un fine-tune corto sobre ejemplos propios eleva la precisión retenida del 31,7% al 95,8% en menos de media hora en una GPU.
+- Evaluación automática de respuestas: uso del tipo `score` para puntuar respuestas o candidatos en una escala definida, como componente de un pipeline de evaluación.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 4.599 preguntas de cinco benchmarks públicos (valores en precisión, salvo ECE y tiempos). Se comparan con el modelo base sin entrenar y con los modelos de referencia citados en la model card:
+Resultados publicados por el autor sobre 4.599 preguntas de cinco benchmarks públicos, más el nivel difícil público de JevBench (105 ítems, puntuado por separado):
 
-| Benchmark | Gemma 4 E2B sin entrenar | Jeff-Gemma4-E2B | Jeff-Qwen3.5-2B | Jev (publicado) | AutoJev-27B (publicado) |
-|---|---|---|---|---|---|
-| Overall (5 benchmarks) | 62,5 | 81,6 | 83,1 | 83,0 | 84,9 |
-| BBH | 51,3 | 66,4 | 68,0 | 94,3 | 82,8 |
-| Financial PhraseBank | 86,0 | 96,1 | 96,3 | 77,0 | 84,2 |
-| JudgeBench | 46,9 | 60,6 | 64,6 | 78,6 | 78,9 |
-| RAGTruth | 63,8 | 87,4 | 88,9 | 77,3 | 88,9 |
-| WinoGrande | 51,0 | 77,4 | 79,0 | 90,7 | 83,3 |
-| JevBench hard (105 ítems, puntuación aparte) | 41,0 | 48,6 | 53,3 | 73,3 | 70,3 |
+| Benchmark | Gemma 4 E2B sin entrenar | Jeff-Gemma4-E2B | Jev (publicado) | AutoJev-27B (publicado) |
+|---|---|---|---|---|
+| Overall (5 benchmarks) | 62,5 | 81,6 | 83,0 | 84,9 |
+| BBH | 51,3 | 66,4 | 94,3 | 82,8 |
+| Financial PhraseBank | 36,0 | no disponible en el extracto | no disponible | no disponible |
 
-Datos adicionales aportados en la model card:
-
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Precisión de panel del modelo base sin entrenar | 62,5% |
-| Precisión de panel de Jeff-Gemma4-E2B | 81,6% |
+| Precisión de panel (Jeff-Gemma4-E2B) | 81,6% |
 | Error de calibración (ECE) | 0,031 |
-| Tiempo de decisión | 29 ms en RTX PRO 6000 |
-| ECE de Jeff-Qwen3.5-0.8B / Jeff-Qwen3.5-2B | 0,049 / 0,028 |
-| ECE aproximado de Jev | ≈0,06 (media de sus cifras por benchmark) |
-| Latencia de Jev vía API | 212 ms por llamada (arnés de Doom) |
+| Tiempo de decisión (RTX PRO 6000) | 29 ms |
+| Precisión del modelo base sin entrenar | 62,5% |
 
-El autor señala que la puntuación global de Jeff procede de tareas de clasificación y grounding (Financial PhraseBank, RAGTruth), donde iguala o supera a modelos grandes, mientras que en los benchmarks de razonamiento (BBH, JudgeBench, JevBench) queda muy por debajo. Los resultados de la sección de juegos (Doom, Frogger, Pac-Man) aparecen truncados en la información disponible, por lo que no se reproducen.
+La tabla completa de benchmarks por benchmark no está disponible en el extracto proporcionado; los datos de Financial PhraseBank y siguientes quedaron truncados en la información recibida.
 
 ## Requisitos de hardware
 
-- Peso de los pesos en precisión completa: 9,3 GB (tamaño del repositorio en safetensors), de modo que la inferencia en fp16/bf16 requiere algo más de 9,3 GB de VRAM solo para los pesos, más el overhead de activaciones.
-- Estimaciones de VRAM según cuantización, derivadas del número de parámetros y no publicadas por el autor: aproximadamente 4,7 GB en 8 bits y 2,5-2,8 GB en 4 bits. Al no existir variantes cuantizadas en el repositorio, habría que generarlas.
-- GPU medida por el autor: RTX PRO 6000, con 29 ms por decisión.
-- GPU recomendadas por rango: A100, H100, L40S o RTX PRO 6000 para fp16 sin cuantizar y despliegues con concurrencia; RTX 4090, RTX 4080 o RTX 4070 Ti para fp16 en nodo único.
-- Cabe en GPU de consumo: sí, con cuantización de 8 o 4 bits en tarjetas de 8-12 GB (RTX 3060 12 GB, RTX 4060, RTX 3070). Sin cuantizar, se necesita una GPU de 12 GB o más.
-- Backend MLX en Mac: según la model card, el backend MLX de la familia Jeff solo cubre los modelos Qwen, no esta variante.
-- Opciones de despliegue documentadas: transformers, con la etiqueta `endpoints_compatible`. No hay soporte documentado de vLLM, llama.cpp, Ollama, TGI ni formatos GGUF.
-- Latencia: 29 ms por decisión en RTX PRO 6000. Throughput agregado y comportamiento bajo batching concurrente: no disponible.
+- VRAM estimada: no disponible de forma explícita; con 4.628 millones de parámetros en safetensors (9,3 GB de repo), la inferencia en fp16 requiere del orden de 9-10 GB de VRAM, y en cuantizaciones de 8 o 4 bits se reduce sustancialmente, aunque el autor no publica cifras de cuantización.
+- GPU recomendadas: RTX PRO 6000 (medición oficial de 29 ms por decisión); el autor menciona también entrenamiento en una RTX PRO 6000 y pruebas en un MacBook.
+- GPU de consumo: no se especifica compatibilidad con RTX 4090 u otras GPU de consumo en la información disponible.
+- Opciones de despliegue: transformers (librería indicada en la model card); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: aproximadamente 29 ms por decisión en RTX PRO 6000; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision media (5 benchmarks) | ECE | Tiempo de decision | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| Jeff-Gemma4-E2B | 4,63B | no disponible | 81,6 | 0,031 | 29 ms (RTX PRO 6000) | apache-2.0 (repo), enlaza licencia de Gemma 4 | Pesos safetensors en Hugging Face |
-| Jeff-Qwen3.5-2B | no disponible (base 2B) | no disponible | 83,1 | 0,028 | 24 ms (RTX PRO 6000) | no disponible en la informacion | Pesos en Hugging Face |
-| Jeff-Qwen3.5-0.8B | no disponible (base 0,8B) | no disponible | 79,1 | 0,049 | 22 ms (RTX PRO 6000) | no disponible en la informacion | Pesos en Hugging Face |
-| Jev (TypeSafe) | no disponible | no disponible | 83,0 | ≈0,06 | 212 ms por llamada vía API | propietario | API |
-| AutoJev-27B | 27B | no disponible | 84,9 | no disponible | no disponible | no disponible | Publicado (referencia) |
+| Modelo | Parametros | Precisión de panel | ECE | Tiempo de decisión | Licencia |
+|---|---|---|---|---|---|
+| Jeff-Gemma4-E2B | 4,63B | 81,6% | 0,031 | 29 ms (RTX PRO 6000) | Apache 2.0 |
+| Jeff-Qwen3.5-2B | no disponible | 82,0% | 0,026 | 24 ms (RTX PRO 6000) | no disponible |
+| Jeff-Qwen3.5-0.8B | no disponible | 79,1% | 0,021 | 22 ms (RTX PRO 6000) | no disponible |
+| Jev (publicado) | no disponible | 83,0% | ≈0,06 | 212 ms por llamada vía API | no disponible |
+| AutoJev-27B (publicado) | 27B (aproximado por el nombre) | 84,9% | no disponible | no disponible | no disponible |
 
-Con modelos de clasificación generalistas del mismo tamaño (por ejemplo, encoder tipo BERT o DeBERTa) no hay comparación publicada en la información disponible, ya que la ventaja declarada de Jeff es precisamente el carácter zero-shot frente a los clasificadores que requieren entrenamiento supervisado por etiqueta.
+Jeff-Gemma4-E2B ofrece una precisión de panel cercana a Jev y AutoJev-27B con un modelo de 4,6B parámetros, una calibración mejor que la de Jev (0,031 frente a ≈0,06) y una latencia muy inferior (29 ms frente a 212 ms por llamada de API). Frente a los modelos Qwen de la misma familia, la precisión es similar pero el límite de opciones es menor (26 frente a 254).
 
 ## Limitaciones y advertencias
 
-- No genera texto: su salida es un vector de probabilidades. No sirve para generación, resumen, traducción ni diálogo.
-- Razonamiento multi-paso limitado: 66,4 en BBH frente a 94,3 de Jev, y 48,6 en JevBench hard frente a 73,3. El propio autor lo atribuye al tamaño del modelo.
-- Solo inglés (`language: en`). No hay resultados publicados en otros idiomas.
-- Datos de entrenamiento sintéticos, generados por otro modelo (Qwen3.8-Flash-Next), con riesgo de heredar sesgos y artefactos del generador. No se documenta el dataset ni su composición.
-- Licencia potencialmente ambigua: el repositorio declara apache-2.0, pero enlaza la licencia de Gemma 4 y deriva de google/gemma-4-E2B-it, con sus propios términos. Conviene revisar ambos antes de un uso comercial.
-- Repositorio sin descargas ni "likes" en el momento de la consulta y sin validación independiente de los resultados; todas las cifras proceden del autor.
-- El autor recomienda explícitamente un fine-tune con ejemplos propios si la precisión zero-shot no es suficiente: cita un caso de navegación por voz que pasó de 31,7% a 95,8% de precisión en datos retenidos en menos de media hora en una GPU.
-- La calidad de la decisión depende de cómo se describan las opciones: opciones mal redactadas o solapadas degradan el resultado.
-- No se documentan cuantizaciones oficiales, longitud de contexto máxima ni comportamiento en producción bajo carga, lo que dificulta el dimensionamiento previo.
-- Aunque reutiliza el formato de petición de Jev, el proyecto es independiente y no está afiliado ni respaldado por TypeSafe.
-- La información sobre los experimentos en juegos está incompleta en los datos disponibles, por lo que no se puede evaluar esa parte.
+- Modelo superado: la model card indica que esta versión está superseded y ya no se actualiza; la release actual es Jeff v1.3 (mstrasser/jeff-base).
+- Modelo muy pequeño: el autor advierte que su razonamiento no iguala al de Jev, que se ejecuta sobre un modelo mucho mayor.
+- Límite de opciones: acepta como máximo 26 opciones, frente a las 254 de los modelos Qwen de la familia v1.1.
+- Idioma: solo inglés.
+- Precisión zero-shot limitada: si la precisión no es suficiente para el caso de uso, el autor recomienda un fine-tune corto con ejemplos propios.
+- Benchmarks débiles en tareas de razonamiento: BBH queda en 66,4 frente a 94,3 de Jev, lo que indica limitaciones en razonamiento complejo.
+- Sin datos publicados sobre sesgos, alucinación o cuantización en la información disponible.
+- Licencia Apache 2.0 para el fine-tune, pero el modelo base Gemma 4 tiene su propia licencia enlazada (gemma_4_license), que conviene revisar para uso comercial.
+- Proyecto independiente no afiliado a TypeSafe, fabricante de Jev.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mstrasser/Jeff-Gemma4-E2B
-- Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Receta de entrenamiento AutoJev: https://github.com/denis-pplx/autojev
-- Modelo hermano Jeff-Qwen3.5-0.8B: https://huggingface.co/mstrasser/Jeff-Qwen3.5-0.8B
-- Modelo hermano Jeff-Qwen3.5-2B: https://huggingface.co/mstrasser/Jeff-Qwen3.5-2B
-- Las búsquedas web realizadas no devolvieron ningún enlace relevante sobre este modelo: los resultados obtenidos corresponden a códigos de canje de un videojuego y no guardan relación con la ficha.
+- Hugging Face: https://huggingface.co/mstrasser/Jeff-Gemma4-E2B
+- Release actual Jeff v1.3: https://huggingface.co/mstrasser/jeff-base
+- Jeff-Qwen3.5-0.8B: https://huggingface.co/mstrasser/Jeff-Qwen3.5-0.8B
+- Jeff-Qwen3.5-2B: https://huggingface.co/mstrasser/Jeff-Qwen3.5-2B
+- Repositorio AutoJev: https://github.com/denis-pplx/autojev
+- Issue reportado sobre listas largas: https://github.com/firelex/jeff/issues/1
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

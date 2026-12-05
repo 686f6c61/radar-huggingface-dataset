@@ -5,7 +5,7 @@
   "author": "iwr-redmond",
   "url": "https://huggingface.co/iwr-redmond/Qwen3.8-27B-Uncensored-Q4-GGUF",
   "created_at": "2026-11-24T21:36:04.000Z",
-  "updated_at": "2026-11-24T22:21:35.000Z",
+  "updated_at": "2026-12-04T10:39:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -19,7 +19,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 748,
+  "downloads_30d": 802,
   "trending_score": 0,
   "parameters": 1924404480,
   "parameters_human": "1.92B",

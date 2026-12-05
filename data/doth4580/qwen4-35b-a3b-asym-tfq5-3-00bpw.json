@@ -5,7 +5,7 @@
   "author": "doth4580",
   "url": "https://huggingface.co/doth4580/Qwen4-35B-A3B-Asym-TFQ5-3.00bpw",
   "created_at": "2026-12-04T11:22:45.000Z",
-  "updated_at": "2026-12-04T11:27:25.000Z",
+  "updated_at": "2026-12-04T11:53:15.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -52,7 +52,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 12,
   "trending_score": 0,
   "parameters": 3325242003,
   "parameters_human": "3.33B",

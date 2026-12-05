@@ -2,122 +2,117 @@
 
 ## Resumen
 
-Winzling-Embed-a8m-64k es un modelo de embeddings de texto (feature extraction / sentence similarity) desarrollado por el usuario kyr0 a partir de `hotchpotch/bekko-embedding-v1-a8m`. Se trata de un encoder denso de tipo mmBERT / ModernBERT de 4 capas y 384 dimensiones, cuyo vocabulario multilingüe original de 256.000 tokens se ha recortado a 65.536 tokens seleccionados específicamente para alemán, inglés y ruso. El transformer se exporta a ONNX con pesos UINT4 asimétricos y la tabla de embeddings de tokens en INT8 por filas.
+Winzling-Embed-a8m-64k es un modelo de embeddings de frases (sentence-similarity) desarrollado por kyr0, pensado para despliegue en el borde (edge) y en entornos sin GPU. Se deriva del modelo base `hotchpotch/bekko-embedding-v1-a8m` mediante una reduccion agresiva del vocabulario (de 256.000 a 65.536 tokens) especializada en aleman, ingles y ruso, manteniendo intacto el codificador transformer de 4 capas y 384 dimensiones.
 
-El problema que resuelve es el despliegue de recuperación semántica multilingüe en entornos con recursos muy limitados: el grafo ONNX ocupa 29,1 MiB en disco (26,4 MiB comprimido con zstd nivel 19) y conserva 7.671.168 parámetros activos del transformer original. Frente a los 105.975.168 parámetros totales del modelo base, la reducción es del 69,0 %, y la mayor parte proviene de eliminar filas del vocabulario innecesarias para el conjunto de idiomas seleccionado, no de podar el encoder.
+El resultado es un grafo ONNX de 30,46 MB (27,94 MB con Brotli nivel 11) que conserva 7.671.168 parametros activos del transformer original, con pesos cuantizados a UINT4 asimetrico por bloques y tabla de embeddings de tokens en INT8. El modelo total declarado en safetensors es de 32.836.992 parametros, frente a los 105.975.168 del modelo original, gracias a la poda del vocabulario.
 
-Es relevante porque demuestra que la especialización de vocabulario más la cuantización agresiva permiten llevar un modelo de embeddings multilingüe a dispositivos de borde, asumiendo una pérdida medible de calidad: 54,979 de media en una suite de regresión fija de 10 tareas de/en/ru, frente a 61,887 del Bekko a8m original de 256k. No hay que confundir esa cifra con la puntuación oficial del benchmark MMTEB Multilingual v2.
+Su relevancia actual reside en la combinacion de tamano minimo (menos de 30 MB transferidos al cliente), soporte multilingue para tres idiomas de alto uso, contexto de hasta 8.192 tokens y ejecucion en CPU o WebAssembly sin acelerador. Esta orientado a recuperacion de informacion (retrieval), busqueda semantica y similitud de frases en aplicaciones cliente, navegador o dispositivos con recursos limitados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder tipo mmBERT / ModernBERT (transformer denso), 4 capas, dimensión oculta/embedding 384 |
-| Parámetros totales | 32.836.992 (original: 105.975.168; reducción del 69,0 %) |
-| Longitud de contexto | 8.192 tokens de entrada |
-| Tipos de cuantización | Transformer: UINT4 asimétrica (`MatMulNBits`, block size 32); tabla de embeddings de tokens: INT8 por filas; existe variante FP32 sin cuantizar |
-| Idiomas soportados | Alemán (`de`), inglés (`en`), ruso (`ru`) |
+| Arquitectura | Encoder tipo mmBERT / ModernBERT (4 capas, 384 dimensiones) |
+| Parametros totales | 32.836.992 |
+| Parametros activos | 7.671.168 (transformer, sin contar embeddings) |
+| Longitud de contexto | Hasta 8.192 tokens (heredado de Bekko) |
+| Tipos de cuantizacion | UINT4 asimetrico por bloques (tamano de bloque 32) en pesos MatMul; INT8 por filas en tabla de embeddings de tokens; exportacion ONNX |
+| Idiomas soportados | Aleman (de), ingles (en), ruso (ru) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`onnx/model_uint4.onnx`, 29,1 MiB; 26,4 MiB como `.onnx.zst` con zstd-19) y safetensors para la variante FP32 |
-| Dimensión de embedding | 384 |
-| Vocabulario | 65.536 tokens (original: 256.000) |
+| Formato de pesos | ONNX (`model_uint4.onnx`), safetensors, artefactos Brotli (`.br`) y Zstandard (`.zst`) |
 | Pooling | Mean pooling |
 | Similitud | Coseno |
-| Prefijos de consulta/documento | Ninguno |
-| Parámetros activos del transformer | 7.671.168 (sin cambios respecto al modelo base) |
-| Descomposición del recuento | 65.536 × 384 = 25.165.824 (tabla de tokens) + 7.671.168 (transformer) = 32.836.992 |
+| Prefijos de consulta/documento | No requiere |
+| Dimension del embedding | 384 |
+| Vocabulario | 65.536 tokens (reducido desde 256.000) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un encoder transformer denso de estilo ModernBERT (denominado mmBERT en la documentación) con 4 capas y dimensión oculta de 384. La linaje documentado es: `mmBERT-small` → poda estructural → `hotchpotch/mmBERT-L4H384-pruned` → entrenamiento de embeddings → `hotchpotch/bekko-embedding-v1-a8m` → recorte de vocabulario selectivo por idioma (de/en/ru, 65.536 tokens) → `Winzling-Embed-a8m-64k` FP32 → cuantización INT8 de la tabla de tokens y UINT4 de los pesos MatMul.
+El modelo emplea un encoder transformer de 4 capas y 384 dimensiones de tipo mmBERT / ModernBERT, heredado de `hotchpotch/bekko-embedding-v1-a8m`. La innovacion principal es la reduccion del vocabulario multilingue de 256.000 a 65.536 tokens, seleccionados especificamente para aleman, ingles y ruso, lo que reduce el tamano del modelo de 105,9 millones a 32,8 millones de parametros totales sin tocar los 7,67 millones de parametros activos del transformer.
 
-La transformación aplicada por Winzling no incluye entrenamiento basado en gradientes ni fine-tuning: es exclusivamente un recorte de vocabulario seguido de exportación y cuantización. El encoder no se poda en ninguna etapa; el ahorro de tamaño procede casi por completo de la eliminación de filas del vocabulario. Los pesos del transformer se exportan con cuantización asimétrica UINT4 por bloques de tamaño 32, mientras que la tabla de embeddings de tokens se mantiene en INT8 por filas para preservar mejor la representación léxica.
-
-La validación de la exportación frente al modelo FP32 recortado reporta una similitud coseno media de 0,989615 y un peor caso de 0,986063. El modelo no usa prefijos de consulta ni de documento, usa mean pooling y similitud coseno, y hereda del modelo base una longitud máxima de secuencia de 8.192 tokens. No se documentan en la información disponible detalles sobre el dataset de entrenamiento original de Bekko (número de tokens, composición, uso de RLHF/DPO), ya que ese entrenamiento corresponde al modelo base, no a esta transformación.
+La exportacion se realiza a ONNX con pesos UINT4 asimetricos por bloques (tamano 32) y tabla de embeddings en INT8 por filas. El fichero UINT4 por defecto no es una simple cuantizacion post-entrenamiento: sus codigos de 4 bits fueron recuantizados con GPTQ y sus escalas de bloque en float32 se entrenaron para imitar a un modelo profesor mas potente, en un proceso de destilacion de conocimiento. Los datos de entrenamiento y evaluacion citados incluyen `deepset/germandpr`, `deepset/germanquad`, `sentence-transformers/natural-questions`, `miracl/miracl`, `miracl/miracl-corpus`, `HuggingFaceFW/fineweb` y `HuggingFaceFW/fineweb-2`. No se detalla en la informacion disponible el numero exacto de tokens de entrenamiento ni la composicion completa del dataset.
 
 ## Capacidades
 
-- Generación de embeddings de frases y pasajes de 384 dimensiones, normalizables, para similitud coseno.
-- Recuperación semántica (retrieval) monolingüe y cross-lingüe dentro del conjunto de idiomas soportado: de, en, ru.
-- Búsqueda semántica sobre corpus largos: soporta entradas de hasta 8.192 tokens, lo que permite indexar documentos de tamaño medio sin troceado agresivo.
-- Clasificación y agrupamiento de textos (clustering, deduplicación, detección de near-duplicates) mediante similitud coseno.
-- Funciona como extractor de características (`feature-extraction`) para pipelines posteriores.
-- Inferencia en CPU y en dispositivos de borde gracias al grafo ONNX cuantizado de 29,1 MiB.
-- Compatibilidad declarada con Text Embeddings Inference y con endpoints de Hugging Face (etiquetas `text-embeddings-inference` y `endpoints_compatible`).
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio, modo de pensamiento ni decodificación especulativa.
-- El tokenizador conserva los mecanismos de respaldo, por lo que otros idiomas pueden tokenizarse y producir un embedding, pero la calidad semántica fuera de de/en/ru no está validada.
+- Generacion de embeddings de frases y documentos de 384 dimensiones con mean pooling y similitud coseno.
+- Recuperacion de informacion (retrieval) y busqueda semantica en aleman, ingles y ruso.
+- Similitud de frases y deteccion de duplicados o parafrasis.
+- Extraccion de caracteristicas (`feature-extraction`) para pipelines de NLP.
+- Soporte multilingue limitado a los tres idiomas del vocabulario especializado.
+- Contexto de hasta 8.192 tokens, adecuado para pasajes largos y documentos extensos.
+- Despliegue en CPU y en navegador mediante ONNX Runtime y WebAssembly, sin GPU.
+- Compatibilidad con `text-embeddings-inference` y endpoints compatibles.
+- No se documenta soporte de tool calling, razonamiento multi-paso ni capacidades de vision o audio, al tratarse de un modelo exclusivamente de embeddings.
 
 ## Casos de uso
 
-- Búsqueda semántica en aplicaciones de escritorio o móviles: con 29,1 MiB de grafo ONNX y 384 dimensiones por vector, el índice de embeddings cabe en memoria de un dispositivo de usuario y permite búsqueda local sin enviar datos a un servidor.
-- Atención al cliente multilingüe de/en/ru: el modelo vectoriza consultas y artículos de base de conocimiento en los tres idiomas soportados y permite enrutar tickets por similitud coseno con el histórico de casos resueltos.
-- Deduplicación y agrupamiento de corpus multilingües: al soportar entradas de hasta 8.192 tokens, se pueden procesar documentos completos de tamaño medio y agruparlos por similitud sin depender de solapamiento entre fragmentos.
-- Recuperación aumentada (RAG) en despliegues de borde: el modelo puede actuar como recuperador local en un pipeline RAG donde el generador se ejecuta en el servidor, reduciendo el coste de enviar documentos completos a la nube.
-- Filtrado y moderación de contenido en pipelines de ingesta: la similitud con un conjunto de ejemplos etiquetados permite clasificar textos de entrada en alemán, inglés y ruso antes de que entren al sistema principal.
-- Indexación offline en dispositivos sin GPU: la variante UINT4 con `CPUExecutionProvider` permite construir índices vectoriales en un portátil o en un servidor sin acelerador, útil para procesamiento batch nocturno.
-- Sistemas de memoria de agentes con presupuesto de recursos ajustado: usar un modelo de 29 MiB para decidir qué recuerdos recuperar deja la mayor parte de la memoria del sistema al modelo generador.
-- Prototipado rápido de aplicaciones de similitud de frases: al no usar prefijos de consulta o documento y usar mean pooling estándar, la integración con `sentence-transformers` no requiere plantillas específicas.
+- Busqueda semantica en navegador: el grafo ONNX de 30,46 MB puede descargarse al cliente y ejecutarse con WebAssembly, permitiendo busquedas locales sobre indices de documentos sin enviar consultas al servidor.
+- Recuperacion aumentada (RAG) en dispositivos con recursos limitados: con 7,67 millones de parametros activos y cuantizacion UINT4, el modelo cabe en entornos edge y puede indexar y consultar corpus de aleman, ingles o ruso en CPU.
+- Atencion al cliente multilingue: el modelo puede alimentar la capa de recuperacion de una base de conocimiento en los tres idiomas soportados, con embeddings de 384 dimensiones y similitud coseno para seleccionar respuestas relevantes.
+- Deduplicacion y agrupacion de documentos: la similitud coseno sobre embeddings permite detectar contenido duplicado o casi duplicado en corpus multilingues de aleman, ingles y ruso.
+- Clasificacion y enrutado de tickets: los embeddings sirven como entrada a clasificadores ligeros para dirigir consultas al equipo adecuado segun su contenido semantico.
+- Busqueda en aplicaciones de escritorio o moviles: la inferencia en CPU (6,6 ms por consulta en Node.js nativo y 21 ms en Chromium con WebAssembly, segun el benchmark del autor) hace viable la busqueda semantica en tiempo real sin backend dedicado.
+- Filtrado previo en pipelines de recuperacion: al ser un modelo pequeno, puede actuar como primera etapa de recuperacion antes de un reranker mas costoso, reduciendo el numero de candidatos.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados sobre una suite de regresión fija y compacta de 10 tareas en de/en/ru, no sobre el benchmark MMTEB Multilingual v2 completo. Los valores son medias de esa suite y solo son comparables entre sí.
+Resultados publicados en la model card (nDCG@10 salvo indicacion). La columna "Original UINT4" corresponde al fichero UINT4 original y "Default UINT4" al fichero por defecto del repositorio.
 
-| Modelo | Media en la suite de regresión (10 tareas de/en/ru) |
-|---|---|
-| Bekko a8m original (vocabulario de 256.000) | 61,887 |
-| Winzling-Embed-a8m-64k, 64k FP32 | 55,609 |
-| Winzling-Embed-a8m-64k, 64k UINT4 ONNX | 54,979 |
+| Benchmark | Original UINT4 | Default UINT4 | FP32 |
+|---|---:|---:|---:|
+| 23 tareas Nano retrieval, macro | 0,6172 | 0,6260 | 0,6233 |
+| Nano, aleman (15 tareas) | 0,5662 | 0,5767 | 0,5718 |
+| Nano, ingles (6 tareas) | 0,6619 | 0,6681 | 0,6700 |
+| Nano, ruso (2 tareas) | 0,8649 | 0,8699 | 0,8694 |
+| Subconjunto MTEB de 10 tareas (de, en, ru), media | 71,478 | 72,006 | no medido |
+| belebele-tiny-20, de/en/ru (150 preguntas) | 0,8764 | 0,8802 | no medido |
+| belebele-tiny-20, fr/id/nl/it/pt/es (300) | 0,7829 | 0,7791 | no medido |
+| belebele-tiny-20, otros 11 idiomas (550) | 0,3061 | 0,3140 | no medido |
+| belebele-tiny-20, 20 idiomas (1.000) | 0,5347 | 0,5385 | no medido |
 
-Datos de validación de la exportación (similitud coseno frente al FP32 recortado):
-
-| Métrica | Valor |
-|---|---|
-| Media | 0,989615 |
-| Peor caso | 0,986063 |
-
-Advertencia del propio autor: la puntuación de 54,979 no es la del benchmark oficial MMTEB Multilingual v2. El modelo base Bekko reporta 56,7 Mean(Task) sobre las 131 tareas oficiales de MMTEB Multilingual v2; ambos agregados no son directamente comparables.
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otras tareas generativas en la información disponible, ya que se trata de un modelo de embeddings y no de generación.
+Advertencias del autor: ninguna de estas cifras es una puntuacion oficial completa de MMTEB Multilingual v2. La cifra MTEB es la media de un subconjunto limitado de 10 tareas evaluado solo en subconjuntos de idioma aleman, ingles o ruso. El modelo upstream Bekko reporta 56,7 Mean(Task) en el benchmark oficial de 131 tareas, no directamente comparable. En el total Nano, el fichero por defecto gana 0,0075 nDCG@10 (IC 95% +0,0003 a +0,0148) y en MTEB esta por delante en 7 de 10 tareas (p = 0,036). En belebele-tiny-20 ninguna diferencia por grupo es significativa.
 
 ## Requisitos de hardware
 
-- Peso del modelo: 29,1 MiB en disco para el grafo ONNX UINT4 y 26,4 MiB comprimido con zstd-19; los pesos en memoria son del orden de decenas de megabytes, muy por debajo de cualquier límite práctico de VRAM.
-- VRAM estimada: no publicada de forma explícita. Con 7.671.168 parámetros activos de transformer y una tabla de tokens en INT8, cualquier GPU con unos pocos cientos de megabytes disponibles es suficiente; el modelo está pensado para CPU.
-- GPU recomendadas: no hay ninguna recomendación publicada. El modelo es funcional en CPU (`CPUExecutionProvider`) y no requiere A100, H100 ni RTX 4090.
-- GPU de consumo: cabe sin problema en cualquier GPU de consumo, e incluso en iGPU y aceleradores de borde. El caso de uso declarado es `edge`.
-- Despliegue: `sentence-transformers` con backend ONNX (`pip install "sentence-transformers[onnx]"`), ONNX Runtime, Text Embeddings Inference (etiqueta del repositorio) y endpoints de Hugging Face.
-- No hay soporte documentado de llama.cpp, Ollama, GGUF ni vLLM en la información disponible.
-- Latencia y throughput: no disponibles. No se publican medidas de tokens por segundo ni de latencia por lote en la información proporcionada.
+- VRAM estimada para inferencia: no requiere GPU; el grafo ONNX UINT4 ocupa 30,46 MB en disco y puede ejecutarse en CPU o WebAssembly.
+- GPU recomendadas: no aplica; el modelo esta disenado para CPU. Cualquier GPU moderna (A100, H100, RTX 4090) puede ejecutarlo sobradamente, pero no es necesario.
+- Cabe en cualquier GPU de consumo e incluso en dispositivos sin GPU dedicada.
+- Opciones de despliegue: ONNX Runtime (nativo y WebAssembly), `text-embeddings-inference`, endpoints compatibles, `sentence-transformers` para los pesos safetensors.
+- Latencia y throughput: 6,6 ms por consulta en Node.js con ONNX Runtime nativo y 21 ms en Chromium con WebAssembly, en un solo hilo (medianas medidas en un Apple M5 Max, 2026-11-08).
+- Transferencia al cliente: 39,76 MB para el grafo y ambos ficheros de tokenizer, o 28,81 MB con Brotli nivel 11.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Contexto | Media suite de regresión de/en/ru | Licencia | Formato |
-|---|---|---|---|---|---|
-| Winzling-Embed-a8m-64k (UINT4 ONNX) | 32.836.992 | 8.192 tokens | 54,979 | MIT | ONNX |
-| Winzling-Embed-a8m-64k (FP32) | 32.836.992 | 8.192 tokens | 55,609 | MIT | safetensors |
-| hotchpotch/bekko-embedding-v1-a8m | 105.975.168 | 8.192 tokens | 61,887 | no disponible | no disponible |
-| Otras alternativas multilingües pequeñas (por ejemplo, multilingual-e5-small o paraphrase-multilingual-MiniLM-L12-v2) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros totales | Contexto | Idiomas | Licencia | Formato |
+|---|---|---:|---|---|---|
+| Winzling-Embed-a8m-64k | 32.836.992 | 8.192 | de, en, ru | MIT | ONNX UINT4, safetensors |
+| hotchpotch/bekko-embedding-v1-a8m (base) | 105.975.168 | 8.192 | multilingue (vocabulario 256.000) | no disponible en la informacion proporcionada | safetensors |
+| Modelos de embeddings multilingues de gran tamano (p. ej. familia MMTEB) | no disponible | no disponible | multilingue | no disponible | no disponible |
 
-El modelo base Bekko reporta además 56,7 Mean(Task) en las 131 tareas oficiales de MMTEB Multilingual v2, agregado no comparable con la suite de 10 tareas usada aquí. Para el resto de alternativas no se dispone de datos en la información proporcionada.
+La comparacion directa con alternativas de la misma categoria no esta disponible en la informacion proporcionada. El modelo base Bekko es el referente inmediato: Winzling reduce parametros totales en un 69% y el tamano del grafo a 30,46 MB, a costa de limitar el vocabulario a tres idiomas y de una evaluacion parcial.
 
 ## Limitaciones y advertencias
 
-- Cobertura lingüística restringida: solo de, en y ru están validados. Otros idiomas pueden tokenizarse y producir embeddings, pero su calidad semántica no está comprobada y no debe asumirse.
-- Pérdida de calidad medible: 61,887 → 54,979 en la suite de regresión, es decir, unos 6,9 puntos menos que el Bekko a8m original de 256k. El recorte de vocabulario aporta la mayor parte de esa caída (61,887 → 55,609) y la cuantización UINT4 añade una pérdida menor (55,609 → 54,979).
-- La suite de evaluación es compacta (10 tareas) y específica para de/en/ru; no cubre las 131 tareas de MMTEB Multilingual v2 ni otros dominios.
-- La cuantización UINT4 introduce distorsión: la similitud coseno frente al FP32 recortado baja a 0,986063 en el peor caso, lo que puede afectar a rankings muy ajustados en recuperación.
-- No hay entrenamiento ni fine-tuning en esta transformación: solo recorte de vocabulario y cuantización. Cualquier sesgo presente en el modelo base Bekko se hereda íntegramente. En la información disponible no se detallan sesgos concretos.
-- Riesgo de alucinación: no aplica en el sentido generativo, ya que el modelo no genera texto; el riesgo equivalente es recuperar pasajes semánticamente próximos pero incorrectos para la consulta.
-- No usar prefijos de consulta o documento: el modelo está entrenado sin ellos y añadirlos puede degradar los resultados.
-- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta, creado y actualizado el 16 de septiembre de 2026. No hay validación por parte de la comunidad.
-- La model card disponible parece truncada en la sección de inicio rápido (se corta en "For direct Hub loading, repl..."), por lo que las instrucciones de carga directa desde el Hub no están completas en la información proporcionada.
-- La licencia MIT permite uso comercial, pero conviene verificar la licencia del modelo base `hotchpotch/bekko-embedding-v1-a8m`, que no consta en la información disponible.
-- No hay variantes GGUF ni soporte de llama.cpp/Ollama documentados, lo que limita su integración en herramientas que esperan esos formatos.
+- El vocabulario esta especializado en aleman, ingles y ruso; el rendimiento en otros idiomas cae drasticamente (0,3140 nDCG@10 en los otros 11 idiomas de belebele-tiny-20 frente a 0,8802 en de/en/ru).
+- Las cifras MTEB publicadas corresponden a un subconjunto limitado de 10 tareas y no son comparables con puntuaciones oficiales completas de MMTEB Multilingual v2.
+- La cuantizacion UINT4 y la recuantizacion con GPTQ introducen perdidas respecto a FP32, aunque en las tareas medidas el fichero por defecto supera al original UINT4 y se acerca al FP32.
+- No se documentan sesgos especificos del modelo en la informacion disponible; al derivar de un modelo multilingue entrenado con datos web, es previsible que herede sesgos de esos corpus.
+- Riesgo de alucinacion no aplica en sentido generativo, pero los embeddings pueden producir similitudes erroneas en dominios muy especializados o en textos fuera de los tres idiomas soportados.
+- La licencia MIT permite uso comercial, pero el modelo base y los datasets de entrenamiento pueden tener condiciones propias que conviene revisar.
+- El modelo no genera texto ni soporta tool calling; su uso esta limitado a representaciones vectoriales.
+- El contexto maximo de 8.192 tokens implica truncamiento en documentos mas largos, lo que puede degradar la recuperacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kyr0/Winzling-Embed-a8m-64k
 - Modelo base: https://huggingface.co/hotchpotch/bekko-embedding-v1-a8m
-- Modelo intermedio del linaje: https://huggingface.co/hotchpotch/mmBERT-L4H384-pruned
-- Referencia arXiv incluida en las etiquetas del repositorio (`arxiv:2607.25180`): https://arxiv.org/abs/2607.25180 (identificador tal y como aparece en las etiquetas; no verificado)
-- Búsqueda web: no se han encontrado resultados relevantes sobre este modelo. Los resultados devueltos por la búsqueda corresponden a sitios de pronósticos deportivos (Loto Foot) y no guardan relación con el modelo.
+- Repositorio defuss-vectorsearch y benchmark: https://github.com/kyr0/defuss-vectorsearch#benchmark
+- Paper de referencia (arxiv:2604.01694): https://arxiv.org/abs/2604.01694
+- Paper de referencia (arxiv:2607.25180): https://arxiv.org/abs/2607.25180
+- Dataset deepset/germandpr: https://huggingface.co/datasets/deepset/germandpr
+- Dataset deepset/germanquad: https://huggingface.co/datasets/deepset/germanquad
+- Dataset sentence-transformers/natural-questions: https://huggingface.co/datasets/sentence-transformers/natural-questions
+- Dataset miracl/miracl: https://huggingface.co/datasets/miracl/miracl
+- Dataset miracl/miracl-corpus: https://huggingface.co/datasets/miracl/miracl-corpus
+- Dataset HuggingFaceFW/fineweb: https://huggingface.co/datasets/HuggingFaceFW/fineweb
+- Dataset HuggingFaceFW/fineweb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2

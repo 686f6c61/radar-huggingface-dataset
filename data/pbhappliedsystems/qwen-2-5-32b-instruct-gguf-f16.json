@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 62,
+  "downloads_30d": 1236,
   "trending_score": 0,
   "parameters": 32763876352,
   "parameters_human": "32.76B",
@@ -46,55 +46,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "Agentic behavioral evaluation (quant_eval)",
-      "dataset": "quant_eval golden oracle fixtures (v7.22.22)",
-      "metric": "json pass rate",
-      "value": 62
-    },
-    {
-      "task": "Agentic behavioral evaluation (quant_eval)",
-      "dataset": "quant_eval golden oracle fixtures (v7.22.22)",
-      "metric": "json_multistep pass rate",
-      "value": 60
-    },
-    {
-      "task": "Agentic behavioral evaluation (quant_eval)",
-      "dataset": "quant_eval golden oracle fixtures (v7.22.22)",
-      "metric": "stateful_followup pass rate",
-      "value": 100
-    },
-    {
-      "task": "Agentic behavioral evaluation (quant_eval)",
-      "dataset": "quant_eval golden oracle fixtures (v7.22.22)",
-      "metric": "mixed_brief_json pass rate",
-      "value": 100
-    },
-    {
-      "task": "Agentic behavioral evaluation (quant_eval)",
-      "dataset": "quant_eval golden oracle fixtures (v7.22.22)",
-      "metric": "mcq pass rate",
-      "value": 100
-    },
-    {
-      "task": "Agentic behavioral evaluation (quant_eval)",
-      "dataset": "quant_eval golden oracle fixtures (v7.22.22)",
-      "metric": "toolcall pass rate",
-      "value": 94.5
-    },
-    {
-      "task": "Agentic behavioral evaluation (quant_eval)",
-      "dataset": "quant_eval golden oracle fixtures (v7.22.22)",
-      "metric": "toolcall_only pass rate",
-      "value": 99
-    },
-    {
-      "task": "Agentic behavioral evaluation (quant_eval)",
-      "dataset": "quant_eval golden oracle fixtures (v7.22.22)",
-      "metric": "fuzz pass rate",
-      "value": 63
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

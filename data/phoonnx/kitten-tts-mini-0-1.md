@@ -2,83 +2,92 @@
 
 ## Resumen
 
-kitten-tts-mini-0.1 es un modelo de síntesis de voz (text-to-speech) publicado por el usuario Phoonnx en Hugging Face. Se trata de un subconjunto extraído del repositorio agregador `Phoonnx/phoonnx-kitten-tts`, concretamente la carpeta `mini-0.1`, y está empaquetado para su uso con la librería `phoonnx` (repositorio GitHub de TigreGotico). El modelo se distribuye en formato ONNX, con un tamaño de repositorio de 0,2 GB, lo que sugiere un modelo compacto orientado a inferencia ligera.
+Kitten TTS Mini 0.1 es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura StyleTTS2, desarrollado originalmente por KittenML y empaquetado en formato ONNX por Phoonnx para su uso con la libreria phoonnx. El modelo convierte texto en ingles estadounidense (en-US) en audio, tomando como entrada fonemas espeak en alfabeto IPA en lugar de texto crudo, lo que lo hace dependiente de una etapa de fonemizacion previa.
 
-La relevancia de esta ficha es limitada: el modelo cuenta con cero descargas y cero likes en el momento de la consulta, y la model card es extremadamente escueta. No se documentan arquitectura, número de parámetros, datos de entrenamiento ni resultados de benchmarks. La información disponible se reduce a la licencia (Apache 2.0), el pipeline (`text-to-speech`), el formato (ONNX) y una lista de ocho identificadores de voz que combinan variantes expresivas y de género (femenino y masculino, etiquetas 2 a 5).
+Este repositorio concreto no contiene los pesos originales de KittenML, sino una version reempaquetada y optimizada para inferencia ONNX dentro del ecosistema phoonnx, una libreria Python de TTS orientada a asistentes de voz (OVOS). El modelo se distribuye con licencia Apache 2.0 y un tamano de repositorio de 0,2 GB, lo que sugiere un modelo compacto disenado para despliegue ligero en CPU o GPU de baja capacidad.
 
-Por tanto, esta ficha debe interpretarse como una descripción de disponibilidad y empaquetado más que como una evaluación técnica del modelo. Cualquier dato no presente en la información proporcionada se marca explícitamente como "no disponible".
+Su relevancia radica en la integracion con el stack OVOS y en la disponibilidad de ocho voces predefinidas (cuatro femeninas y cuatro masculinas) con etiqueta "expr", orientadas a sintesis expresiva. Es una opcion practica para proyectos de asistentes de voz open source en ingles que necesiten un TTS local, ligero y con licencia permisiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS; sin detalle en la model card) |
+| Arquitectura | StyleTTS2 |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (no aplica de forma estándar en TTS) |
-| Tipos de cuantizacion | no disponible (pesos en ONNX; sin detalle de precisión) |
-| Idiomas soportados | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en-US (ingles estadounidense) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
+| Entrada de texto | Fonemas espeak en alfabeto IPA |
+| Voces incluidas | 8 (expr-voice-2-f, 2-m, 3-f, 3-m, 4-f, 4-m, 5-f, 5-m) |
 | Tamano del repositorio | 0,2 GB |
-| Pipeline | text-to-speech |
 | Libreria | phoonnx |
-| Voces disponibles | 8 (expr-voice-2-f, 2-m, 3-f, 3-m, 4-f, 4-m, 5-f, 5-m) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo. La model card no describe si se trata de un transformer, un modelo basado en difusión, un VITS, un FastSpeech o cualquier otra familia de TTS. El único dato estructural es que los pesos se distribuyen en formato ONNX, lo que indica que el modelo ha sido exportado para inferencia en el runtime ONNX Runtime y que probablemente se ejecuta en CPU o GPU sin necesidad de frameworks de entrenamiento como PyTorch.
+El modelo emplea la arquitectura StyleTTS2, un sistema de sintesis neuronal que combina un generador acustico con modulos de estilo para controlar la prosodia y la expresividad de la voz. StyleTTS2 se caracteriza por usar difusion estilistica y un discriminador de estilo para producir habla mas natural que los modelos TTS clasicos, manteniendo un coste computacional moderado. El modelo toma fonemas IPA generados por espeak-ng como entrada, no texto directo, por lo que la calidad final depende de la precision del fonemizador.
 
-Tampoco se documentan los datos de entrenamiento: ni número de horas de audio, ni composición del dataset, ni si hubo ajuste fino con RLHF, DPO o preferencias humanas. La nomenclatura "expr-voice" sugiere variantes expresivas, pero no se especifica qué control expresivo ofrecen ni cómo se selecciona. No hay información sobre innovaciones técnicas como decodificación especulativa, atención lineal o mecanismos de control de prosodia.
+No se dispone de informacion sobre el numero de horas de audio de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o ajuste fino especifico. El repositorio es un reempaquetado ONNX del modelo original de KittenML (KittenML/kitten-tts-mini-0.1), por lo que los detalles de entrenamiento corresponden al modelo upstream y no se documentan en esta ficha. La innovacion principal de este empaquetado es la conversion a ONNX y la integracion con phoonnx y scriptconv para normalizacion de texto y fonemizacion.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto (pipeline `text-to-speech`).
-- Ocho voces predefinidas identificadas como `kittentts/mini-0.1-expr-voice-{2,3,4,5}-{f,m}`, con variantes femeninas y masculinas.
-- Etiqueta "expr" en los identificadores de voz, que sugiere variantes expresivas, aunque no se detalla su comportamiento.
-- Ejecución mediante la librería `phoonnx`, con pesos en ONNX.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, visión, audio de entrada ni modo "thinking".
-- Capacidades multilingües: no disponibles (no se especifican idiomas).
+- Sintesis de voz (text-to-speech) en ingles estadounidense a partir de fonemas IPA.
+- Ocho voces predefinidas con etiqueta "expr" (expresivas), cuatro femeninas y cuatro masculinas.
+- Generacion de audio en formato WAV mediante la API de phoonnx (`synthesize_wav`).
+- Integracion como plugin TTS en OVOS (`ovos-tts-plugin-phoonnx`).
+- Normalizacion de texto y conversion a fonemas mediante scriptconv y espeak-ng.
+- Inferencia ONNX, apta para despliegue en CPU sin GPU dedicada.
+- No soporta tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso (es un modelo puramente TTS).
 
 ## Casos de uso
 
-- Lectura de artículos y documentos en aplicaciones de accesibilidad: el modelo puede convertir texto plano en audio mediante la librería `phoonnx`, con un tamaño de 0,2 GB que facilita su inclusión en entornos de escritorio o servidores modestos.
-- Generación de avisos y notificaciones por voz en sistemas embebidos: al distribuirse en ONNX, puede ejecutarse con ONNX Runtime en dispositivos con recursos limitados, siempre que se valide el idioma y la calidad de las voces.
-- Prototipado de asistentes conversacionales: las ocho voces permiten alternar entre géneros y variantes expresivas para pruebas de experiencia de usuario, sin necesidad de entrenar un modelo propio.
-- Doblaje y locución de contenido corto: para clips de vídeo o pódcasts de prueba, el modelo puede generar pistas de voz a partir de guiones, sujeto a la licencia Apache 2.0.
-- Integración en pipelines de CI/CD para pruebas de regresión de audio: al ser un artefacto ONNX pequeño, puede incorporarse a tests automatizados que verifiquen la generación de audio en cada build.
-- Investigación en TTS: como punto de partida reproducible con licencia permisiva, útil para comparar variantes expresivas o para experimentar con el ecosistema `phoonnx`.
-- Generación de voz para entornos sin conectividad: al no requerir servicios en la nube, puede desplegarse localmente en aplicaciones de escritorio o kioscos.
+- Asistentes de voz en OVOS: el modelo se integra como plugin TTS nativo mediante `ovos-tts-plugin-phoonnx`, permitiendo anadir sintesis de voz local a un asistente sin depender de servicios en la nube. Es adecuado por su licencia Apache 2.0 y su formato ONNX ligero.
+- Lectura de notificaciones y alertas en ingles: el modelo puede sintetizar mensajes cortos en en-US para sistemas de monitorizacion o domotica, con latencia baja gracias al modelo compacto (0,2 GB).
+- Prototipado de interfaces conversacionales: desarrolladores que construyan chatbots de voz en ingles pueden usar las ocho voces para generar respuestas de audio en pruebas de concepto sin coste de API.
+- Generacion de audiolibros o contenido narrado en ingles: las voces expresivas permiten producir narraciones con cierta variacion prosodica, aunque la calidad dependera del fonemizador espeak.
+- Accesibilidad: conversion de texto a voz para aplicaciones de lectura de pantalla en ingles, ejecutable en local en equipos sin GPU.
+- Investigacion en TTS: al ser un modelo StyleTTS2 empaquetado en ONNX, sirve como base para experimentos de comparacion de fonemizadores (espeak-ng frente a espyak) y evaluacion de calidad de sintesis.
+- Integracion en pipelines de audio por lotes: la API de phoonnx permite sintetizar frases de forma programatica y escribir WAV, util para generar datasets de audio o pruebas automatizadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio ocupa 0,2 GB, por lo que el modelo es ligero y probablemente quepa en GPU de gama baja o incluso en CPU.
-- GPU recomendadas: no disponible. Dado el tamaño, cualquier GPU con soporte ONNX Runtime (por ejemplo, GTX 1650, RTX 3060, RTX 4090, A100, H100) podría ejecutarlo, pero no hay datos de rendimiento que lo confirmen.
-- Cabe en GPU de consumo: probablemente sí, por el tamaño del repositorio, aunque no se especifica el consumo real de memoria durante la inferencia.
-- Opciones de despliegue: ONNX Runtime y la librería `phoonnx` (repositorio GitHub de TigreGotico). No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, que están orientados a modelos de lenguaje.
+- VRAM estimada para inferencia: no disponible; el modelo es de 0,2 GB en disco y esta pensado para ejecucion en CPU mediante ONNX Runtime.
+- GPU recomendadas: no se especifican; al ser un modelo ONNX compacto, puede ejecutarse en CPU y en GPU consumer de gama baja.
+- Cabe en GPU consumer: previsiblemente si, al tratarse de un modelo de 0,2 GB, aunque no se confirma en la documentacion.
+- Opciones de despliegue: phoonnx (Python) y el plugin OVOS `ovos-tts-plugin-phoonnx`; requiere espeak-ng instalado en el sistema o el extra `phoonnx[espeak]` (espyak).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (TTS ligero en ONNX) ni datos de rendimiento que permitan una comparación rigurosa. Se puede señalar que el ecosistema `phoonnx` y la familia `kitten-tts` incluyen otras variantes (carpetas del repositorio `Phoonnx/phoonnx-kitten-tts`), pero no se detallan sus especificaciones.
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Kitten TTS Mini 0.1 (este repo) | StyleTTS2 | en-US | Apache 2.0 | ONNX | Empaquetado phoonnx, 8 voces |
+| KittenML/kitten-tts-mini-0.1 (upstream) | StyleTTS2 | en-US | Apache 2.0 | no disponible en esta ficha | Modelo original de KittenML |
+| Otros modelos StyleTTS2 de la coleccion Phoonnx | StyleTTS2 | variable | variable | ONNX | Misma libreria, distintas voces/idiomas |
+
+No se dispone de datos de rendimiento comparativo (MOS, latencia) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card es mínima: no hay información sobre arquitectura, parámetros, datos de entrenamiento ni evaluación, lo que dificulta valorar su calidad.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validación externa.
-- Idiomas soportados no disponibles: no se puede confirmar que el modelo genere voz en castellano ni en ningún otro idioma concreto.
-- Riesgo de alucinación y artefactos de audio: no evaluado; sin benchmarks ni muestras publicadas no se puede descartar pronóstico defectuoso, ruido o errores de pronunciación.
-- Sesgos: no documentados. Las ocho voces cubren géneros femenino y masculino, pero no se detalla la diversidad de acentos, edades o registros.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero conviene verificar la procedencia de los datos de entrenamiento originales, que no se documentan.
-- Dependencia de la librería `phoonnx`: el modelo está empaquetado para ese ecosistema concreto; su uso fuera de él requeriría adaptar la carga de los archivos ONNX.
-- Fecha de creación futura (2026-11-14) en los metadatos: conviene verificar la autenticidad y vigencia del repositorio antes de usarlo en producción.
+- Solo soporta ingles estadounidense (en-US); no es multilingue.
+- Depende de espeak-ng para la fonemizacion; si se usa espyak, algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras.
+- No acepta texto crudo directamente: requiere la etapa de normalizacion y fonemizacion de scriptconv.
+- Riesgo de prosodia poco natural o errores de pronunciacion en palabras fuera de vocabulario o nombres propios.
+- No se documentan sesgos del dataset de entrenamiento; al ser un TTS, puede reproducir sesgos acusticos de las voces originales.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo upstream de KittenML y de espeak-ng (GPL) si se redistribuye.
+- El repositorio tiene pocas descargas (131) y cero likes, lo que sugiere poca validacion comunitaria; no se han publicado evaluaciones de calidad.
+- No apto para tareas de razonamiento, codigo, vision ni agentes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/kitten-tts-mini-0.1
-- Repositorio agregador: https://huggingface.co/Phoonnx/phoonnx-kitten-tts
-- Librería phoonnx (GitHub): https://github.com/TigreGotico/phoonnx
+- Hugging Face: https://huggingface.co/Phoonnx/kitten-tts-mini-0.1
+- Modelo upstream: https://huggingface.co/KittenML/kitten-tts-mini-0.1
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion StyleTTS2 de Phoonnx: https://huggingface.co/collections/Phoonnx/styletts2-6af8ea97037f3d7eaf4b89c7

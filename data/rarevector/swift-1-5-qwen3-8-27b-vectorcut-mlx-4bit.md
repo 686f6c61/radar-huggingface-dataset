@@ -2,98 +2,116 @@
 
 ## Resumen
 
-Swift-1.5-Qwen3.8-27B-VectorCut-MLX-4bit es una cuantizacion en 4 bits (4,695 bpw, unos 15 GB) para Apple Silicon mediante MLX del modelo `rarevector/Swift-1.5-Qwen3.8-27B-VectorCut-BF16`, que a su vez deriva de `ukisai/Swift-1.5-Qwen3.8-27b` y, en ultima instancia, de `Qwen/Qwen3.8-27B`. Lo publica rarevector (Rare Vector Labs) y esta disenado para ejecutarse a plena velocidad en el runtime oMLX sobre chips de Apple.
+Swift-1.5-Qwen3.8-27B-VectorCut-MLX-4bit es una cuantizacion en 4 bits para Apple Silicon (formato MLX) del modelo multimodal Swift-1.5-Qwen3.8-27B-VectorCut-BF16, publicado por rarevector (Rare Vector Labs). Se construye sobre Qwen3.8-27B de Qwen (Apache 2.0) y aplica el pipeline propio "VectorCut", una ablacion quirurgica que modifica 105 tensores de la MLP con compuerta (gated MLP) para producir una variante sin censura, preservando intactos los 333 tensores de vision y los 15 tensores del cabezal MTP (multi-token prediction).
 
-El modelo es multimodal (image-text-to-text): conserva intacto el codificador de vision (333 tensores en BF16) y las 15 cabezas MTP (multi-token prediction) que otros procesos de cuantizacion suelen degradar o eliminar. El pipeline "VectorCut" del autor aplica una ablacion quirurgica sobre 105 tensores de las capas MLP con compuerta (gated MLP), manteniendo sin cambios el resto de la red.
+El modelo resuelve un problema concreto del ecosistema Apple Silicon: muchas cuantizaciones de modelos sin censura degradan o eliminan accidentalmente el cabezal MTP (que acelera la decodificacion) y el codificador de vision. Esta version mantiene ambos en BF16 y ofrece un peso compacto de aproximadamente 15 GB con 4,695 bits por peso (group_size=64), lo que permite ejecutar un VLM de 27.781 millones de parametros en Macs con memoria unificada generosa.
 
-Con 27.356.728.560 parametros totales (unos 27,36 mil millones), esta pensado para desarrolladores e investigadores que quieran un modelo de gran tamano, sin censura declarada y con vision, ejecutandose localmente en Macs con memoria unificada suficiente. La licencia es propietaria (Swift Open License v1.0) sobre una base Apache 2.0, lo que condiciona su uso comercial.
+Es relevante por su combinacion de tres factores poco frecuentes: capacidades de vision preservadas tras la cuantizacion, decodificacion acelerada por MTP y una licencia propia (Swift Open License 1.0) que se aparta de las licencias permisivas habituales, lo que obliga a revisar condiciones antes de un uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3.8) con codificador de vision y cabezas MTP (multi-token prediction); no se detalla la configuracion exacta de capas |
-| Parametros totales | 27.356.728.560 (~27,36 B) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX 4-bit (4,695 bpw, group_size=64); vision en BF16. La familia incluye tambien 6-bit, 8-bit y BF16 |
-| Idiomas soportados | multilingue; en, zh, ja, ko, pt, ru, ar, fr, de, es |
-| Licencia | swift-open-license-1.0 (derivada de Qwen3.8-27B, Apache 2.0) |
-| Formato de pesos | safetensors (MLX), libreria mlx |
-| Tamano del repo | 16,1 GB |
-| Tensores totales | 1199 (105 gated MLP modificados; 333 de vision y 15 de MTP identicos al original) |
+| Arquitectura | Transformer multimodal (VLM) basado en Qwen3.8-27B, con cabezal MTP y codificador de vision |
+| Parametros totales | 27.781.427.952 (27,78 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible de forma explicita; los benchmarks del autor llegan a prefill de 65.536 tokens |
+| Tipos de cuantizacion | MLX 4-bit (4,695 bpw, group_size=64); la familia incluye 6-bit, 8-bit y BF16 |
+| Idiomas soportados | Multilingue: en, zh, ja, ko, pt, ru, ar, fr, de, es |
+| Licencia | Swift Open License 1.0 (derivada de Qwen3.8-27B, Apache 2.0) |
+| Formato de pesos | MLX safetensors (libreria mlx) |
+| Tamano del repo | 33,6 GB |
+| Pipeline | image-text-to-text |
+| Vision | 333 tensores en BF16 (preservados) |
+| MTP | 15 tensores preservados |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de que pertenece a la familia Qwen3.8 (transformer denso de ~27 B) con un codificador de vision integrado y un cabezal MTP para decodificacion multi-token. El pipeline VectorCut del autor aplica una ablacion quirurgica sobre 105 tensores de las capas MLP con compuerta, mientras que los 333 tensores de vision y los 15 de MTP se mantienen byte a byte identicos al modelo de origen, verificado mediante auditoria SHA-256 contra `ukisai/Swift-1.5-Qwen3.8-27b` (PROTECTED_CHANGED: 0).
+El modelo hereda la arquitectura de Qwen3.8-27B: un transformer denso de aproximadamente 27,8 mil millones de parametros con atencion estandar y un codificador de vision para entrada image-text-to-text. Sobre esa base, Rare Vector Labs aplica "VectorCut", una ablacion quirurgica que modifica 105 tensores de la gated MLP para eliminar comportamientos de rechazo o censura. La auditoria SHA-256 del autor contra el modelo upstream ukisai/Swift-1.5-Qwen3.8-27b confirma 1.199 tensores totales, 333 tensores de vision identicos, 15 tensores MTP identicos y cero tensores protegidos alterados.
 
-No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. La model card solo indica que el modelo base es una variante "uncensored" de Qwen3.8-27B, lo que sugiere un ajuste fino orientado a reducir rechazos, pero sin detallar el proceso. La cuantizacion MLX 4-bit usa group_size=64 y preserva la vision en BF16 para evitar la perdida de calidad visual tipica de las cuantizaciones agresivas.
+La innovacion tecnica principal no esta en el entrenamiento (no se documentan tokens de entrenamiento, composicion del dataset ni fases de RLHF/DPO en la informacion disponible), sino en el proceso de cuantizacion: se preserva el cabezal MTP intacto para mantener la decodificacion especulativa nativa y se mantiene el codificador de vision en BF16, evitando la degradacion tipica de las cuantizaciones agresivas. El resultado es una build MLX de 4 bits que conserva velocidad y capacidades visuales.
 
 ## Capacidades
 
-- Generacion de texto conversacional multilingue en al menos diez idiomas (en, zh, ja, ko, pt, ru, ar, fr, de, es).
-- Comprension de imagenes y texto combinados (pipeline image-text-to-text): descripcion, respuesta a preguntas visuales y razonamiento sobre imagenes.
-- Decodificacion multi-token (MTP) preservada, lo que acelera la generacion en oMLX.
-- Modo "uncensored": menor tendencia a rechazar peticiones que otros modelos alineados rechazarian.
-- Razonamiento y conversacion multi-turno.
-- Capacidad de vision intacta gracias a los 333 tensores en BF16.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de audio: no disponible.
+- Generacion de texto conversacional multi-turno en diez idiomas (en, zh, ja, ko, pt, ru, ar, fr, de, es).
+- Comprension de imagenes y texto combinados (pipeline image-text-to-text) con codificador de vision preservado en BF16.
+- Razonamiento y generacion de codigo, heredados de la base Qwen3.8-27B (los benchmarks del autor usan contexto de codigo Python).
+- Decodificacion acelerada mediante el cabezal MTP preservado, con soporte nativo en oMLX.
+- Modo sin censura: la ablacion VectorCut reduce los rechazos del modelo base.
+- Soporte de tool calling y function calling: no confirmado de forma explicita en la informacion disponible.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas de forma explicita en la informacion disponible.
+- Procesamiento de contexto largo: los benchmarks alcanzan prefill de 65.536 tokens, aunque la ventana nominal no se declara.
 
 ## Casos de uso
 
-- Asistente visual local en Mac: analizar capturas de pantalla, documentos escaneados o fotografias y responder preguntas sobre ellas, aprovechando el codificador de vision preservado en BF16 y la ejecucion nativa en oMLX.
-- Procesamiento de documentos multilingues: extraer y resumir informacion de imagenes de documentos en espanol, ingles, chino, arabe o japones, gracias a la cobertura de diez idiomas.
-- Investigacion sobre modelos sin censura: estudiar el comportamiento de un modelo con rechazos reducidos en tareas de analisis de contenido sensible, util para equipos de seguridad y alineacion que necesitan medir sesgos y negativas.
-- Desarrollo y prototipado offline en Apple Silicon: integrar el modelo en aplicaciones macOS o iOS mediante MLX sin depender de la nube, con un peso de ~15 GB que cabe en Macs de 32 GB o mas.
-- Generacion de contenido asistida por imagen: redactar descripciones, pies de foto o resumenes de material visual para publicacion o catalogacion.
-- Evaluacion comparativa de cuantizaciones: usar las variantes 4-bit, 6-bit y 8-bit de la misma familia para medir el impacto de la precision en calidad y velocidad sobre hardware Apple.
-- Traduccion y localizacion con contexto visual: traducir texto incrustado en imagenes o interfaces entre los idiomas soportados.
+- Asistencia de codigo en local sobre Mac: con contexto de hasta decenas de miles de tokens y throughput de generacion de 92-201 tok/s en un M5 Ultra, el modelo puede gestionar revisiones de repositorios y generacion de funciones Python sin salir del equipo.
+- Analisis de documentos con imagenes: al conservar el codificador de vision en BF16, es adecuado para extraer informacion de capturas, diagramas o PDFs renderizados combinados con texto.
+- Investigacion sobre modelos sin censura: util para estudiar el efecto de la ablacion VectorCut sobre el comportamiento de rechazo manteniendo el resto de capacidades intactas.
+- Prototipado de asistentes multilingues: cubre diez idiomas, lo que permite construir demos de atencion al cliente o traduccion asistida en una sola maquina.
+- Despliegue en estaciones de trabajo Apple Silicon: con ~15 GB de pesos y picos de 18-24 GB de memoria MLX segun contexto, cabe en Macs con 32 GB o mas de memoria unificada.
+- Servicio con batching continuo: el benchmark del autor muestra batching continuo hasta 4 peticiones con speedup de 1,42x en TG, apto para pequenos servicios internos.
+- Evaluacion comparativa de cuantizaciones: sirve como referencia para medir la perdida de calidad entre 4, 6 y 8 bits en el mismo modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los unicos datos publicados por el autor son de rendimiento de inferencia en oMLX sobre un M5 Ultra de 256 GB, con el modelo Swift-1.5-Qwen3.8-27B-VectorCut-oQ4e-mtp:
+
+| Test (prefill/generacion) | TTFT (ms) | TPOT (ms) | PP tok/s | TG tok/s | E2E (s) | Pico MLX |
+|---|---|---|---|---|---|---|
+| PP1024 / TG128 | 782,9 | 9,10 | 1307,9 | 110,7 | 1,945 | 18,16 GB |
+| PP4096 / TG128 | 2646,5 | 10,58 | 1547,7 | 95,2 | 3,996 | 19,20 GB |
+| PP16384 / TG128 | 11079,4 | 10,35 | 1478,8 | 97,4 | 12,406 | 20,07 GB |
+| PP32768 / TG128 | 23601,3 | 5,00 | 1388,4 | 201,7 | 24,253 | 21,23 GB |
+| PP65536 / TG128 | 54639,9 | 10,86 | 1199,4 | 92,8 | 56,057 | 23,61 GB |
+
+Batching continuo (PP1024 / TG128):
+
+| Batch | TG tok/s | Speedup | PP tok/s | PP tok/s por peticion | TTFT (ms) | E2E (s) |
+|---|---|---|---|---|---|---|
+| 1x | 110,7 | 1,00x | 1307,9 | 1307,9 | 782,9 | 1,945 |
+| 2x | 93,6 | 0,85x | 1361,4 | 680,7 | 1483,1 | 4,207 |
+| 4x | 157,7 | 1,42x | 1371,8 | 342,9 | 2562,6 | 6,168 |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: unos 15 GB de pesos en 4-bit; con overhead de contexto y vision, se recomienda al menos 24-32 GB de memoria unificada.
-- Hardware objetivo: Apple Silicon (series M1/M2/M3/M4 y superiores) con runtime oMLX o MLX.
-- GPU NVIDIA (A100, H100, RTX 4090): no es el objetivo de este artefacto; el formato MLX no esta pensado para CUDA. Para esas GPUs habria que usar el maestro BF16 u otra cuantizacion.
-- Cabe en consumer hardware Apple: si, en Macs con 32 GB o mas de memoria unificada; en 24 GB puede ser ajustado segun la longitud de contexto.
-- Opciones de despliegue: oMLX y MLX (libreria declarada). vLLM, llama.cpp, Ollama o TGI no estan indicados para este formato en la informacion disponible.
-- Latencia y throughput: no disponibles; la model card afirma velocidad nativa "a plena velocidad" en oMLX gracias a la preservacion de MTP, pero sin cifras.
+- Memoria: aproximadamente 15 GB de pesos en 4 bits; pico medido de 18,16 GB con contexto de 1.024 tokens y 23,61 GB con 65.536 tokens.
+- Hardware objetivo: Apple Silicon con memoria unificada; el autor reporta pruebas en un M5 Ultra de 256 GB. Se recomienda un minimo de 32 GB de memoria unificada para margen con contexto largo.
+- GPU dedicadas: no es el objetivo de esta build MLX; para NVIDIA convendria usar el maestro BF16 o una cuantizacion GGUF/AWQ equivalente (no disponible en la informacion).
+- Despliegue: libreria MLX y motor oMLX (https://github.com/jundot/omlx). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en esta build.
+- Latencia y throughput: TTFT de 783 ms con prefill de 1.024 tokens; generacion de 92-201 tok/s en single request; batching continuo hasta 4 peticiones con 1,42x de speedup en TG.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Formato |
-|---|---|---|---|---|---|
-| Swift-1.5-Qwen3.8-27B-VectorCut-MLX-4bit | ~27,36 B | no disponible | Si (BF16) | swift-open-license-1.0 | MLX safetensors 4-bit |
-| Swift-1.5-Qwen3.8-27B-VectorCut-MLX-8bit | ~27,36 B | no disponible | Si (BF16) | swift-open-license-1.0 | MLX safetensors 8-bit |
-| Swift-1.5-Qwen3.8-27B-VectorCut-BF16 | ~27,36 B | no disponible | Si | swift-open-license-1.0 | safetensors BF16 (~55 GB) |
-| Qwen/Qwen3.8-27B (modelo de origen) | ~27 B | no disponible | no disponible | Apache 2.0 | safetensors |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Vision | MTP | Licencia |
+|---|---|---|---|---|---|---|
+| Swift-1.5-Qwen3.8-27B-VectorCut-MLX-4bit | 27,78 B | No declarado (hasta 65.536 en benchmarks) | MLX 4-bit (~15 GB) | Si, BF16 | Si, preservado | Swift Open License 1.0 |
+| Swift-1.5-Qwen3.8-27B-VectorCut-BF16 (mismo autor) | 27,78 B | No declarado | BF16 (~55 GB) | Si | Si | Swift Open License 1.0 |
+| Swift-1.5-Qwen3.8-27B-VectorCut-MLX-8bit (mismo autor) | 27,78 B | No declarado | MLX 8-bit (~28 GB) | Si, BF16 | Si | Swift Open License 1.0 |
+| Qwen3.8-27B (base upstream) | ~27,8 B | No disponible | Safetensors BF16 | Si | No disponible | Apache 2.0 |
 
-La comparativa se limita a la propia familia del autor porque la informacion proporcionada no incluye datos de rendimiento ni de otros modelos de la misma categoria. No se dispone de cifras de benchmarks para contrastar calidad entre variantes.
+No se dispone de datos de benchmarks de calidad para comparar el rendimiento frente a alternativas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo declarado "uncensored": puede generar contenido que otros modelos alineados rechazarian; requiere filtros y politicas de uso en produccion.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no hay datos de evaluacion en la informacion disponible.
-- La ablacion quirurgica sobre 105 tensores de gated MLP puede alterar el comportamiento respecto al modelo de origen; no se documentan evaluaciones de calidad tras el corte.
-- Longitud de contexto no documentada: limita la planificacion de casos con ventanas largas.
-- Licencia propietaria (Swift Open License v1.0): es necesario revisar los terminos antes de cualquier uso comercial; no es una licencia de codigo abierto estandar.
-- Formato exclusivo MLX: no es portable directamente a CUDA ni a otros runtimes sin conversion.
-- Cobertura de idiomas declarada pero sin evaluacion publica por idioma; el rendimiento en espanol o arabe puede variar.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: ecosistema y soporte comunitario practicamente inexistentes.
-- La fecha de creacion indicada (2026-11-26) debe tomarse con cautela respecto a la madurez y validacion externa del artefacto.
+- La ablacion VectorCut elimina mecanismos de rechazo; el modelo puede generar contenido sensible sin filtros, lo que exige politicas de uso y moderacion externa en produccion.
+- Riesgo de alucinacion inherente a los modelos de 27 B; no se han publicado evaluaciones de fidelidad en la informacion disponible.
+- La ventana de contexto nominal no se declara; los benchmarks llegan a 65.536 tokens de prefill, pero no se garantiza ese limite como contexto efectivo.
+- Licencia Swift Open License 1.0: no es una licencia permisiva estandar; es obligatorio revisar LICENSE y NOTICE antes de cualquier uso comercial. La base Qwen3.8-27B es Apache 2.0, pero la obra derivada impone condiciones adicionales.
+- Build especifica para Apple Silicon (MLX); no es portable a CUDA sin reconvertir pesos.
+- El modelo esta pensado para oMLX; otros motores MLX pueden no aprovechar el cabezal MTP preservado.
+- Solo 167 descargas y 0 likes en el momento de la ficha: ecosistema de validacion muy limitado, sin evaluaciones independientes conocidas.
+- Fecha de creacion del repositorio (2026-11-26) posterior a la mayoria de referencias publicas; conviene verificar la procedencia del modelo base upstream ukisai/Swift-1.5-Qwen3.8-27b.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/rarevector/Swift-1.5-Qwen3.8-27B-VectorCut-MLX-4bit
+- Modelo en Hugging Face: https://huggingface.co/rarevector/Swift-1.5-Qwen3.8-27B-VectorCut-MLX-4bit
 - Modelo base BF16: https://huggingface.co/rarevector/Swift-1.5-Qwen3.8-27B-VectorCut-BF16
 - Variante MLX 8-bit: https://huggingface.co/rarevector/Swift-1.5-Qwen3.8-27B-VectorCut-MLX-8bit
 - Variante MLX 6-bit: https://huggingface.co/rarevector/Swift-1.5-Qwen3.8-27B-VectorCut-MLX-6bit
-- Modelo de origen del ajuste: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27b
-- Modelo Qwen de referencia: https://huggingface.co/Qwen/Qwen3.8-27B
-- Pagina del autor: https://huggingface.co/RareVector
+- Repositorio upstream citado por el autor: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27b
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.8-27B
+- Motor oMLX: https://github.com/jundot/omlx
+- Pagina del autor en Hugging Face: https://huggingface.co/RareVector
 - Apoyo al autor: https://ko-fi.com/rarevector

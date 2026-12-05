@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "RachelYANG/hw3-web-attack-detection",
+  "slug": "rachelyang-hw3-web-attack-detection",
+  "author": "RachelYANG",
+  "url": "https://huggingface.co/RachelYANG/hw3-web-attack-detection",
+  "created_at": "2026-12-05T08:56:38.000Z",
+  "updated_at": "2026-12-05T08:58:25.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "bert",
+    "text-classification",
+    "en",
+    "dataset:YangYang-Research/web-attack-detection",
+    "base_model:prajjwal1/bert-tiny",
+    "base_model:finetune:prajjwal1/bert-tiny",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4386178,
+  "parameters_human": "4.4M",
+  "storage_bytes": 17555281,
+  "storage_human": "18 MB",
+  "context_length": null,
+  "base_model": "prajjwal1/bert-tiny",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

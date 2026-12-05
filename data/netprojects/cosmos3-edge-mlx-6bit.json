@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 135,
+  "downloads_30d": 140,
   "trending_score": 0,
   "parameters": 2435616496,
   "parameters_human": "2.44B",
@@ -48,16 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Cosmos3-Edge Design — TensorRT Edge-LLM",
-      "url": "https://nvidia.github.io/TensorRT-Edge-LLM/developer_guide/models/cosmos3.html",
-      "snippet": "The only model-specific pieces on the export side are the Nemotron-H squared-ReLU MLP (Cosmos3ReasonerCausalLM) and the mapping from the checkpoint’s native flat schema to the shared decoder names."
-    },
-    {
-      "title": "NVIDIA Releases Cosmos 3 Edge: A 4B-Parameter Open World Model That ...",
-      "url": "https://www.marktechpost.com/2026/07/21/nvidia-releases-cosmos-3-edge-a-4b-parameter-open-world-model-that-reasons-and-generates-robot-actions-on-device/",
-      "snippet": "NVIDIA has released Cosmos 3 Edge, a 4-billion-parameter open world model built to run on-device. It helps robots and vision AI agents understand surroundings, reason in real time, and generate robot actions locally. The Cosmos 3 family included Cosmos 3 Nano (16B) and Cosmos 3 Super (64B) shipped on May 31, 2026 at GTC Taipei. Edge is the third and smallest tier, at roughly one-sixteenth the ..."
-    }
-  ]
+  "sources": []
 }

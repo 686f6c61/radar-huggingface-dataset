@@ -2,118 +2,92 @@
 
 ## Resumen
 
-OpenStems Models es un repositorio de recursos de modelo publicados por OpenStems para su motor nativo de separación de fuentes musicales escrito en C++. No se trata de un modelo de lenguaje ni de un modelo multimodal generativo, sino de un conjunto de cuatro pesos en formato GGUF destinados al pipeline `audio-to-audio` de separación de pistas (music source separation). Los cuatro artefactos son T400, B400, BS Karaoke y BS SW, con tamaños extraídos de 270.145.408, 206.407.520, 204.258.848 y 698.768.832 bytes respectivamente, todos ellos preservados en precisión FP32 y empaquetados en archivos ZIP que no alteran los bytes ni la precisión del modelo.
+OpenStems-Models es el repositorio de pesos y constantes que alimenta StemDeck Ultra, una aplicación de escritorio para Windows dedicada a la separación de fuentes musicales (stems), transcripción de letras y análisis de audio. No se trata de un modelo de lenguaje único, sino de una colección de 17 artefactos de distinto origen que el autor, OpenStems, empaqueta y versiona de forma inmutable: modelos de separación propios en formato GGUF, el ASR Whisper large-v3-turbo en GGML F16, un modelo de superresolución de audio (LavaSR v2) y utilidades de análisis rítmico y estructural. El repositorio declara 203.069.771 parámetros en safetensors, cifra que corresponde a las constantes de análisis y no al conjunto completo de pesos.
 
-El repositorio está pensado como dependencia de instalación, no como modelo de uso directo: el instalador de OpenStems descarga y verifica automáticamente los recursos, y las ediciones de CPU y NVIDIA comparten exactamente los mismos pesos. Los perfiles de uso declarados son Fast (T400), Pro (B400) y Ultra (que selecciona la receta necesaria entre Karaoke y SW según el caso). El repositorio incluye manifiestos `model-files.json` y ficheros `.sha256` para verificación de integridad, e indica explícitamente que los instaladores deben fijar un commit y validar tanto el ZIP descargado como el modelo extraído.
+La relevancia del proyecto es práctica: ofrece un pipeline de audio-to-audio reproducible, con SHA256 y manifiestos (`models.json`) para cada fichero, pensado para ejecutarse mediante un motor nativo en C++ (CPU y GPU NVIDIA) en lugar de frameworks de Python. El pipeline declarado es audio-to-audio, con etiquetas de separación de fuentes, ASR, superresolución y multilingüismo (inglés y chino). La licencia no está disponible en la información proporcionada, lo que constituye un punto crítico antes de cualquier uso comercial.
 
-La relevancia actual del repositorio es acotada pero concreta: publica artefactos de inferencia en un formato legible por runtimes nativos con controles de integridad, algo poco habitual en herramientas de separación distribuidas como binarios. Como contrapartida, no publica arquitectura, datos de entrenamiento, métricas ni licencia de los pesos, lo que limita seriamente su evaluación técnica y su adopción comercial.
+El conjunto ocupa 7,0 GB en el repositorio y 3.705.369.284 bytes en la revisión concreta documentada (`f2da66683f7a0fddcd772ccd5fbf0b460378daef`, actualizada el 2026-11-05). La model card es explícita sobre un punto que suele malinterpretarse: el formato GGUF aquí es solo un contenedor y no implica cuantización entera; esta versión no incluye modelos INT8.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (no se especifica en la model card) |
-| Parametros totales | no disponible (estimacion derivada del tamaño FP32: ~67,5 M para T400; ~51,6 M para B400; ~51,1 M para Karaoke; ~174,7 M para SW) |
-| Parametros activos | no aplica (no se describe una arquitectura MoE) |
-| Longitud de contexto | no aplica / no disponible (modelo de separacion de audio, no de texto) |
-| Tipos de cuantizacion | FP32 unicamente (unica precision declarada) |
-| Idiomas soportados | en, zh (etiquetas declaradas; en un modelo de audio probablemente referidas a la documentacion) |
-| Licencia | no disponible; la model card indica que los pesos siguen sujetos a los terminos upstream aplicables y que el empaquetado no establece una licencia nueva |
-| Formato de pesos | GGUF (FP32), distribuidos dentro de archivos ZIP |
-| Pipeline | audio-to-audio (music-source-separation) |
-| Tamaño del repositorio | 0,9 GB |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-09-21 |
-| Ultima actualizacion | 2026-09-21 |
-
-Ficheros publicados:
-
-| Modelo | Perfil declarado | Fichero extraido | Bytes extraidos | Estimacion de parametros (FP32) |
-|---|---|---|---|---|
-| T400 | Fast | T400.gguf | 270.145.408 | ~67,5 M |
-| B400 | Pro | B400.gguf | 206.407.520 | ~51,6 M |
-| BS Karaoke | Receta Ultra (karaoke) | karaoke.gguf | 204.258.848 | ~51,1 M |
-| BS SW | Receta Ultra (SW) | sw.gguf | 698.768.832 | ~174,7 M |
-
-La columna de parametros es una estimacion calculada dividiendo el tamaño extraido entre 4 bytes por parametro, asumiendo la precision FP32 declarada. El autor no publica el numero de parametros.
+| Arquitectura | Colección heterogénea: modelos de separación propios (B400, B62, karaoke, sw) en GGUF; Whisper large-v3-turbo (transformer encoder-decoder) en GGML F16; LavaSR v2 (superresolución) en FP32; Beat-this y All-In-One Harmonix para análisis |
+| Parámetros totales | 203.069.771 (dato de safetensors, corresponde a constantes de análisis); el conjunto completo de pesos no se expresa como un único recuento |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio; ventana dependiente del motor nativo) |
+| Tipos de cuantización | GGUF sin cuantización entera en esta versión; ASR en F16 GGML; LavaSR en FP32; no se incluyen modelos INT8 |
+| Idiomas soportados | en, zh (declarados); etiqueta multilingual en la model card |
+| Licencia | no disponible |
+| Formato de pesos | GGUF (separación), GGML `.bin` (ASR), `.pt` FP32 (superresolución), `.ckpt` (beat), `.pth` x8 (secciones), `.safetensors` (constantes) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. No se indica si se trata de un transformer, de una arquitectura U-Net, de un modelo de dominio espectral, de un modelo hibrido ni de ninguna otra familia concreta. Tampoco se detalla el tipo de representacion de audio utilizada (forma de onda, espectrograma, STFT u otras), ni la estrategia de separacion (enmascaramiento, prediccion directa de fuentes, etc.).
+El repositorio no documenta la arquitectura interna de los modelos de separación B400, B62, karaoke y sw más allá de su formato GGUF y de los pasos de entrenamiento seleccionados (step 38200 para B400, step 27000 para B62). No se especifican número de tokens, composición del dataset, ni si hubo RLHF o DPO; en el dominio de separación de fuentes estos detalles rara vez se publican, y aquí no están disponibles. El componente ASR es un artefacto upstream reconocible: Whisper large-v3-turbo en F16 GGML, de 1.624.555.275 bytes, con arquitectura transformer encoder-decoder y decodificación autoregresiva estándar de Whisper.
 
-Tampoco hay datos sobre entrenamiento: no se especifica el numero de tokens o de horas de audio, la composicion del dataset, si hubo ajuste fino con RLHF/DPO (poco aplicable en separacion de fuentes) ni cualquier otra innovacion tecnica. Lo unico verificable es que se trata de artefactos de inferencia empaquetados en GGUF FP32 para un runtime nativo en C++, con cuatro variantes que responden a distintos perfiles de uso (Fast, Pro y Ultra con receta Karaoke/SW). La model card advierte de forma explicita que la extension `.gguf` por si sola no garantiza compatibilidad con otro runtime distinto del de OpenStems, lo que sugiere un formato GGUF con extensiones o convenciones propias no documentadas.
+La innovación técnica del paquete es de ingeniería de despliegue más que de modelado: inferencia nativa en C++ con backend seleccionable CPU/NVIDIA GPU compartiendo los mismos pesos y SHA256, un modo Ensemble que encadena karaoke y sw en dos etapas, y una etapa opcional de mejora a 48 kHz (LavaSR v2) desactivada por defecto e independiente de la elección Fast/Pro/Ensemble. El análisis rítmico usa Beat-this final0 y el de secciones musicales All-In-One Harmonix con ocho folds. La model card advierte que los GGUF requieren el motor y los manifiestos correspondientes y que la extensión por sí sola no garantiza compatibilidad con runtimes GGUF ajenos.
 
 ## Capacidades
 
-- Separacion de fuentes musicales (music source separation): es la funcion principal declarada por las etiquetas del repositorio y el pipeline `audio-to-audio`.
-- Procesamiento de audio a audio: entrada de audio y salida de audio, sin generacion de texto.
-- Perfil de separacion vocal/instrumental orientado a karaoke mediante el modelo `karaoke.gguf`.
-- Receta adicional `sw.gguf` para el perfil Ultra; la model card no expande la abreviatura ni describe que fuentes separa exactamente.
-- Ejecucion en CPU y en GPU NVIDIA con los mismos pesos: las ediciones de CPU y NVIDIA del motor OpenStems comparten un unico conjunto de pesos.
-- Verificacion de integridad: manifiesto `model-files.json` con tamaños y sumas SHA-256 de archivo comprimido y extraido, mas ficheros `.sha256` independientes.
-- Precisión FP32 completa, sin variantes cuantizadas declaradas.
-
-Capacidades no disponibles o no aplicables segun la informacion proporcionada: generacion de texto, razonamiento, generacion de codigo, matematicas, vision, audio comprensivo (speech-to-text), tool calling, function calling, uso como agente, razonamiento multi-paso y modo "thinking". No hay ninguna indicacion de soporte multilingue en el propio procesamiento de audio; las etiquetas `en` y `zh` figuran como idiomas del repositorio.
+- Separación de fuentes musicales en modo Fast (B400) y Pro (B62), con pesos distintos y pasos de entrenamiento fijados.
+- Modo Ensemble en dos etapas: separación karaoke seguida de una segunda etapa sw.
+- Reconocimiento automático de voz y transcripción de letras mediante Whisper large-v3-turbo, con soporte multilingüe (inglés y chino declarados).
+- Superresolución de audio opcional hasta 48 kHz mediante LavaSR v2, desactivada por defecto.
+- Análisis de tempo y beats con Beat-this final0.
+- Análisis de estructura musical (secciones de canción) con All-In-One Harmonix en ocho folds.
+- Ejecución en CPU y en GPU NVIDIA con el mismo conjunto de pesos.
+- No dispone de tool calling, function calling, razonamiento multi-paso ni modo thinking: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Produccion musical y remezclas: extraer pistas vocales e instrumentales de una mezcla para reutilizarlas en una nueva produccion. El perfil Pro (B400) seria el punto de partida por equilibrio entre tamaño y calidad, mientras que el perfil Fast (T400) sirve para preescuchas rapidas durante la sesion de edicion.
-- Generacion de pistas de karaoke: el modelo `karaoke.gguf` dentro de la receta Ultra esta pensado para eliminar la voz principal y dejar la base instrumental. Es el caso de uso mas directamente identificable a partir de los nombres de los ficheros publicados.
-- Postproduccion de audio para video: separar dialogo, musica y efectos para reequilibrar niveles o sustituir la banda sonora sin volver a mezclar desde el material original. La disponibilidad de pesos compartidos entre CPU y NVIDIA permite procesar en estaciones sin GPU dedicada.
-- Preprocesado para reconocimiento automatico del habla (ASR): aislar la componente vocal antes de enviar el audio a un sistema de transcripcion, con el objetivo de reducir el ruido musical. Encaja con el perfil SW, aunque la model card no documenta su comportamiento para este fin.
-- Restauracion y archivo de grabaciones: separar capas de una mezcla antigua para conservar cada componente por separado en un archivo de patrimonio sonoro, procesando por lotes en CPU con el modelo de menor tamaño (B400, ~206 MB).
-- Generacion de datasets de entrenamiento: producir pares mezcla/fuente a partir de material ya separado o parcialmente separado para alimentar otros modelos de separacion o de etiquetado musical. La precision FP32 evita artefactos de cuantizacion en el material generado.
-- Integracion en un plugin o DAW mediante el runtime nativo: el repositorio esta diseñado como dependencia de un motor C++ en lugar de como modelo suelto, por lo que el caso natural es el empaquetado dentro de una aplicacion de escritorio que descarga y verifica los pesos en la instalacion.
-- Procesado por lotes en servidor sin GPU: con ficheros de entre ~204 MB y ~699 MB y precision FP32, los cuatro modelos caben sin dificultad en memoria de sistema y permiten colas de procesamiento en CPU cuando no hay acelerador disponible.
+- Producción de karaokes y pistas instrumentales: el modo Ensemble encadena karaoke y sw para aislar la voz principal y generar una versión instrumental utilizable en ensayos o publicaciones, con dos etapas que reducen el sangrado de voces en la mezcla.
+- Remezcla y edición musical: separar batería, bajo, voz y otros elementos permite a un técnico de estudio reequilibrar niveles o sustituir una pista sin acceso a las multipistas originales.
+- Transcripción de letras para catálogos musicales: el ASR Whisper large-v3-turbo integrado genera letras sincronizables para archivos de audio existentes, útil en plataformas de streaming o archivos personales.
+- Restauración de grabaciones de baja calidad: la etapa opcional LavaSR v2 a 48 kHz mejora el ancho de banda de material con muestreo limitado antes de la masterización o el archivo.
+- Análisis musical asistido por ordenador: Beat-this y All-In-One Harmonix permiten extraer beats y estructura de secciones para anotación de datasets, investigación en music information retrieval o generación de mapas de canción.
+- Docencia e investigación en procesamiento de audio: el repositorio ofrece pesos versionados con SHA256 y manifiesto reproducible, lo que facilita experimentos comparables entre máquinas y configuraciones CPU/GPU.
+- Preprocesado para pipelines de ASR en producción: separar la voz del acompañamiento antes de transcribir reduce errores en grabaciones musicales o con música de fondo, un patrón habitual en la industria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card no incluye metricas objetivas habituales en separacion de fuentes (SDR, SI-SDR, SIR, SAR, BSS Eval), ni comparaciones con otras herramientas, ni resultados de evaluacion subjetiva tipo MUSHRA. Tampoco se publican cifras de latencia ni de throughput.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia, a partir del tamaño de los pesos en FP32 mas el espacio de trabajo del runtime: aproximadamente 0,3 GB para T400, 0,25 GB para B400, 0,25 GB para Karaoke y 0,75 GB para SW, siempre añadiendo el margen del búfer de audio y del propio motor. Son estimaciones derivadas del tamaño de fichero, no cifras publicadas por el autor.
-- GPU: cualquier GPU NVIDIA moderna con al menos 2 GB de VRAM deberia ser suficiente por tamaño de pesos. No se publican modelos recomendados concretos ni versiones minimas de CUDA.
-- GPU de consumo: si, cabe holgadamente en cualquier GPU de consumo actual (serie RTX 40, RTX 30 o inferior) e incluso en GPUs integradas con memoria compartida, dado que el mayor artefacto no llega a 1 GB.
-- CPU: existe una edicion de CPU del motor OpenStems que usa los mismos pesos, por lo que el despliegue sin acelerador es una opcion soportada.
-- Opciones de despliegue: el runtime nativo de OpenStems es la via soportada. La model card advierte explicitamente de que la extension `.gguf` no garantiza compatibilidad con otros runtimes; no hay confirmacion de funcionamiento en llama.cpp, Ollama, vLLM ni TGI, y por el tipo de tarea (separacion de audio) estos motores no serian los adecuados en cualquier caso.
+- VRAM estimada: no disponible de forma oficial. Como referencia de tamaño, el conjunto completo son 3,7 GB en disco; el ASR F16 ocupa 1,62 GB y el modelo Pro de separación 812 MB, de modo que una ejecución simultánea razonable se mueve en el orden de pocos GB de memoria, aunque no hay cifras publicadas de VRAM.
+- GPU recomendadas: la model card solo distingue backend CPU y NVIDIA GPU, sin listar modelos concretos (A100, H100, RTX 4090 u otros).
+- GPU de consumo: no confirmado por el autor; por tamaño de pesos, cabría esperar que quepa en GPUs de consumo con suficiente VRAM, pero es una inferencia y no un dato publicado.
+- Opciones de despliegue: motor nativo C++ de StemDeck Ultra con sus manifiestos; los GGUF no están garantizados para vLLM, llama.cpp, Ollama o TGI, y la model card advierte explícitamente contra asumir compatibilidad con runtimes GGUF no relacionados.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos de la misma categoria en la informacion disponible. El repositorio no incluye metricas frente a alternativas conocidas de separacion de fuentes (Demucs, Spleeter, Open-Unmix u otras) ni frente a servicios comerciales. La busqueda web realizada no devolvio ningun enlace relevante sobre el modelo o su ecosistema, por lo que no es posible construir una comparativa externa verificada.
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| OpenStems-Models | Suite de separación + ASR + análisis | 203 M (safetensors) y pesos múltiples | no disponible | no disponible | Hugging Face, repo de 7,0 GB |
+| Demucs (referencia de la categoría) | Separación de fuentes | no disponible en esta ficha | no disponible | no disponible | no disponible |
+| Whisper large-v3-turbo (upstream) | ASR | no disponible en esta ficha | no disponible | no disponible | no disponible |
 
-Comparativa interna entre las cuatro variantes publicadas (datos procedentes unicamente del repositorio):
-
-| Variante | Perfil declarado | Bytes extraidos | Precision | Uso previsto segun el autor |
-|---|---|---|---|---|
-| T400 | Fast | 270.145.408 | FP32 | Modo rapido |
-| B400 | Pro | 206.407.520 | FP32 | Modo profesional |
-| BS Karaoke | Ultra (receta karaoke) | 204.258.848 | FP32 | Separacion vocal/instrumental para karaoke |
-| BS SW | Ultra (receta SW) | 698.768.832 | FP32 | Componente de la receta Ultra; funcion no detallada |
+No se dispone de datos de rendimiento comparativo en la información proporcionada; la comparación se limita a categoría y formato.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se declara licencia para los pesos. La model card indica que los ficheros siguen sujetos a los terminos upstream aplicables y que el empaquetado y la conversion de formato no sustituyen dichos terminos ni establecen una licencia nueva. Esto hace inviable un uso comercial sin aclaracion previa del titular de los derechos.
-- Ausencia total de informacion de arquitectura y entrenamiento: no se puede evaluar el origen de los datos, posibles sesgos acusticos hacia generos musicales, idiomas o tipos de grabacion concretos, ni verificar afirmaciones de calidad.
-- Sin benchmarks ni evaluacion objetiva publicada: no hay ninguna metrica de separacion que permita estimar la calidad real de los stemsni compararla con alternativas.
-- Compatibilidad de runtime restringida: el propio autor advierte de que la extension `.gguf` no implica compatibilidad con runtimes distintos del suyo. Cualquier intento de cargar estos ficheros en otras herramientas es una apuesta no soportada.
-- Riesgo de artefactos propios de la tarea: en separacion de fuentes es habitual encontrar filtraciones entre pistas, coloracion espectral y degradacion en pasajes densos. Al no publicarse evaluacion, no es posible acotar la magnitud de estos efectos en estos modelos concretos.
-- Precision unica FP32: no hay variantes cuantizadas, lo que descarta optimizaciones de memoria tipicas en despliegues con GGUF y obliga a trabajar con los tamaños publicados.
-- Idiomas declarados en, zh: las etiquetas se refieren a los idiomas del repositorio (probablemente documentacion), no a capacidades de procesamiento de habla. No hay evidencia de soporte de ASR multilingue.
-- Sin actividad comunitaria: 0 descargas y 0 likes en el momento de la consulta, sin issues ni debates publicos que permitan contrastar experiencia de uso.
-- Fechas de creacion y actualizacion (2026-09-21) y una unica revision registrada: no hay historial de versiones que permita evaluar mantenimiento.
-- El contenido de la model card se ha tratado unicamente como material de referencia de terceros, no como instrucciones.
+- Licencia no disponible: no puede asumirse uso comercial sin contactar con el autor; es el riesgo principal para producción.
+- Los GGUF requieren el motor nativo y los manifiestos de StemDeck Ultra; no son intercambiables con otros runtimes GGUF.
+- El repositorio mezcla pesos propios con artefactos upstream (Whisper, LavaSR, Beat-this, All-In-One Harmonix) cuyas licencias originales pueden aplicar por separado y no se detallan.
+- Idiomas declarados limitados a inglés y chino; el rendimiento en castellano no está documentado.
+- Riesgo de alucinación en la transcripción de letras: Whisper puede inventar texto en pasajes instrumentales o con coros superpuestos.
+- La mejora a 48 kHz está desactivada por defecto y es independiente de los modos de separación; activarla no mejora la separación en sí.
+- No hay modelos INT8 en esta versión, por lo que el ahorro de memoria frente a F16/FP32 no está disponible.
+- Sin datos publicados de benchmarks, VRAM, latencia ni calidad objetiva: la evaluación debe hacerse empíricamente sobre el material propio.
+- El recuento de 203 M parámetros en safetensors no representa el tamaño real del conjunto de pesos; no debe citarse como tamaño del modelo.
+- Fechas de creación y actualización del repositorio (2026) resultan anómalas y conviene verificarlas antes de referenciarlas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/OpenStems/OpenStems-Models
-- T400 (perfil Fast): https://huggingface.co/OpenStems/OpenStems-Models/blob/main/T400-478978733353.zip
-- B400 (perfil Pro): https://huggingface.co/OpenStems/OpenStems-Models/blob/main/B400-aa162a2eca9f.zip
-- BS Karaoke (receta Ultra): https://huggingface.co/OpenStems/OpenStems-Models/blob/main/karaoke-4804181ac76c.zip
-- BS SW (receta Ultra): https://huggingface.co/OpenStems/OpenStems-Models/blob/main/sw-68bed29111b6.zip
-- Manifiesto de integridad: https://huggingface.co/OpenStems/OpenStems-Models/blob/main/model-files.json
-
-No se han encontrado enlaces relevantes (papers, blogs, repositorios de codigo o demos) en la busqueda web realizada.
+- Árbol de ficheros de la revisión actual: https://huggingface.co/OpenStems/OpenStems-Models/tree/f2da66683f7a0fddcd772ccd5fbf0b460378daef/ultra-20261105
+- Manifiesto exacto: https://huggingface.co/OpenStems/OpenStems-Models/blob/f2da66683f7a0fddcd772ccd5fbf0b460378daef/ultra-20261105/models.json
+- Documentación de la carpeta de versión: https://huggingface.co/OpenStems/OpenStems-Models/blob/f2da66683f7a0fddcd772ccd5fbf0b460378daef/ultra-20261105/README.md
+- ASR Whisper large-v3-turbo (GGML F16): https://huggingface.co/OpenStems/OpenStems-Models/blob/f2da66683f7a0fddcd772ccd5fbf0b460378daef/ultra-20261105/assets/1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69/ggml-large-v3-turbo.bin
+- Descarga directa del ASR: https://huggingface.co/OpenStems/OpenStems-Models/resolve/f2da66683f7a0fddcd772ccd5fbf0b460378daef/ultra-20261105/assets/1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69/ggml-large-v3-turbo.bin?download=true

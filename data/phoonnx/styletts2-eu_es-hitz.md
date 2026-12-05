@@ -2,11 +2,11 @@
 
 ## Resumen
 
-styletts2-eu_es-hitz es un modelo de sintesis de voz (text-to-speech) en euskera (eu-ES) basado en la arquitectura StyleTTS2, desarrollado originalmente por el HiTZ Center y empaquetado en formato ONNX por Phoonnx para su uso con la libreria phoonnx. El modelo toma como entrada texto en euskera, lo normaliza y lo convierte a fonemas IPA mediante el fonemizador AhoTTS de la libreria scriptconv, y genera audio con dos voces disponibles: `hitz/eu-antton` y `hitz/eu-maider`.
+styletts2-eu_es-hitz es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura StyleTTS2, desarrollado originalmente por el centro HiTZ (Universidad del Pais Vasco) y empaquetado por Phoonnx en formato ONNX para su uso con la libreria phoonnx. El modelo convierte texto en euskera (variante eu-ES) en audio, partiendo de fonemas IPA generados por el fonemizador AhoTTS. Se trata de un modelo especializado en una unica lengua, no multilingue, orientado a la sintesis de voz de calidad en euskera.
 
-El modelo resuelve la necesidad de sintesis de voz de calidad en una lengua de bajos recursos como el euskera, ofreciendo una alternativa ligera (0,3 GB de repositorio) y desplegable localmente sin dependencias de servicios en la nube. Su empaquetado en ONNX y su integracion con phoonnx y el ecosistema OVOS facilitan su uso tanto en Python como en asistentes de voz.
+El modelo resuelve la necesidad de sintesis de voz en euskera dentro de ecosistemas de asistentes de voz open source, en particular OVOS (Open Voice OS), donde se integra mediante el plugin ovos-tts-plugin-phoonnx. Al estar empaquetado en ONNX y con un tamano de repositorio de 0,3 GB, esta pensado para inferencia ligera y despliegue en entornos con recursos limitados, sin necesidad de GPU dedicada.
 
-La relevancia actual radica en la escasez de modelos TTS open source para lenguas minoritarias y en la licencia Apache-2.0, que permite uso comercial sin restricciones adicionales. El modelo esta orientado a inferencia eficiente y no requiere GPU de altas prestaciones.
+Su relevancia actual radica en que cubre un idioma con escasa representacion en el ecosistema TTS open source, con licencia Apache-2.0 que permite uso comercial, y con una integracion directa en pipelines de asistentes de voz. El autor del empaquetado es Phoonnx, mientras que el modelo original procede de HiTZ/StyleTTS2-eu.
 
 ## Especificaciones tecnicas
 
@@ -14,44 +14,44 @@ La relevancia actual radica en la escasez de modelos TTS open source para lengua
 |---|---|
 | Arquitectura | StyleTTS2 |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto textual) |
 | Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
 | Idiomas soportados | euskera (eu-ES) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (empaquetado para phoonnx) |
 | Entrada de texto | fonemas ahotts en alfabeto IPA |
-| Voces incluidas | hitz/eu-antton, hitz/eu-maider |
 | Tamano del repositorio | 0,3 GB |
-| Libreria de inferencia | phoonnx |
 | Pipeline | text-to-speech |
+| Libreria | phoonnx |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en StyleTTS2, una arquitectura de sintesis de voz que combina un generador acustico con un discriminador de estilo y que emplea difusion para el modelado de prosodia y estilo. StyleTTS2 se caracteriza por separar el contenido linguistico del estilo del habla, lo que permite generar voces con entonacion natural a partir de fonemas de entrada. El modelo original fue entrenado por el HiTZ Center para euskera y posteriormente exportado a ONNX por Phoonnx.
+El modelo se basa en StyleTTS2, una arquitectura de sintesis de voz que combina un generador acustico con un discriminador de estilo y que emplea representaciones de estilo para controlar prosodia y timbre. StyleTTS2 se caracteriza por usar un enfoque de difusion estilistica y un entrenamiento adversario con multiples discriminadores, lo que permite generar voz natural con control de estilo. El modelo original fue entrenado por HiTZ Center para euskera; los detalles concretos sobre el numero de horas de audio, la composicion del dataset y si se aplico RLHF o DPO no estan disponibles en la informacion proporcionada.
 
-No se dispone en la informacion proporcionada de datos sobre el numero de horas de audio de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o fine-tuning especifico. La unica innovacion documentada es el empaquetado ONNX para inferencia portable y la integracion del front-end de texto mediante el fonemizador AhoTTS de scriptconv, que normaliza el texto y lo convierte a fonemas IPA antes de la sintesis.
+El empaquetado de Phoonnx convierte el modelo a ONNX para inferencia en Python y en OVOS. La entrada de texto no es texto crudo, sino fonemas generados por el fonemizador AhoTTS (AhoTTSPhonemizer del paquete scriptconv_copyleft.phonemizers.eu), que normaliza el texto y lo convierte al alfabeto IPA. Esta cadena de procesamiento (scriptconv -> fonemas ahotts -> StyleTTS2 ONNX) es la innovacion practica del empaquetado: abstrae al usuario de la conversion fonetica y permite sintetizar directamente desde texto en euskera.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto en euskera (eu-ES), con salida en formato WAV.
-- Dos voces preentrenadas: `hitz/eu-antton` y `hitz/eu-maider`.
-- Normalizacion y fonemizacion automatica del texto mediante AhoTTS (scriptconv).
-- Generacion de audio con modelado de estilo y prosodia propio de StyleTTS2.
-- Integracion con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
-- Uso programatico en Python a traves de `TTSModelManager` de phoonnx.
-- No soporta tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso (es un modelo exclusivamente TTS).
-- Capacidad multilingue limitada al euskera.
+- Sintesis de voz (text-to-speech) a partir de texto en euskera (eu-ES).
+- Generacion de audio WAV mediante la API de phoonnx (`synthesize_wav`).
+- Conversion texto a fonemas IPA mediante el fonemizador AhoTTS integrado en scriptconv.
+- Integracion con OVOS mediante el plugin ovos-tts-plugin-phoonnx.
+- Dos voces empaquetadas: `hitz/eu-antton` y `hitz/eu-maider`.
+- Inferencia en ONNX, apta para CPU y entornos sin GPU.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo TTS, no un LLM).
+- No soporta vision ni audio de entrada; solo genera audio de salida.
+- Capacidad multilingue: no, unicamente euskera.
 
 ## Casos de uso
 
-- Lectura de contenido en euskera: el modelo convierte articulos, noticias o documentacion a audio para accesibilidad o consumo en movilidad, gracias a su front-end de fonemizacion especifico para euskera.
-- Asistentes de voz locales: integrado en OVOS mediante `ovos-tts-plugin-phoonnx`, permite dotar de voz en euskera a asistentes domesticos sin conexion a la nube.
-- Senalizacion y avisos automatizados: generacion de mensajes de voz para transporte publico, aeropuertos o edificios publicos en euskera, con las dos voces disponibles para alternar locutores.
-- Audiolibros y narracion: sintesis de textos largos en euskera para produccion de audiolibros, aprovechando el modelado de estilo de StyleTTS2 para una prosodia mas natural.
-- Pruebas de accesibilidad web: generacion de audio bajo demanda para lectores de pantalla en sitios web institucionales del Pais Vasco.
-- Investigacion en TTS para lenguas de bajos recursos: el modelo sirve como base para experimentos de fine-tuning, evaluacion de prosodia o comparacion de arquitecturas en euskera, al estar disponible en ONNX y con licencia permisiva.
-- Prototipado de interfaces conversacionales: desarrollo de chatbots de voz en euskera en entornos de prueba, con despliegue local y sin coste por API.
+- Asistentes de voz en euskera con OVOS: el modelo se integra como modulo TTS en `mycroft.conf` mediante el plugin ovos-tts-plugin-phoonnx, permitiendo que un asistente domestico responda en euskera con las voces `hitz/eu-antton` o `hitz/eu-maider`.
+- Lectura de contenido en euskera: conversion de articulos, noticias o documentacion a audio para accesibilidad o consumo pasivo, usando la API de phoonnx para generar WAV por frase.
+- Sistemas de navegacion o avisos por voz en euskera: sintesis de instrucciones cortas en aplicaciones de transporte o industria, donde la latencia de un modelo ONNX de 0,3 GB es adecuada para respuestas en tiempo real en CPU.
+- Prototipado de interfaces de voz: desarrolladores que necesitan una voz en euskera para pruebas de usabilidad o demos sin depender de servicios en la nube, gracias a la licencia Apache-2.0 y al despliegue local.
+- Generacion de audiolibros o podcasts en euskera: sintesis por lotes de textos largos divididos en frases, con las dos voces disponibles para alternar narradores.
+- Investigacion en TTS para lenguas minoritarias: uso del modelo como linea base o componente en experimentos de sintesis en euskera, al ser un modelo open source con pesos ONNX y licencia permisiva.
+- Integracion en pipelines de CI/CD para pruebas de regresion de audio: generacion automatizada de muestras de voz para verificar que las actualizaciones de scriptconv o phoonnx no degradan la salida.
 
 ## Benchmarks y rendimiento
 
@@ -59,37 +59,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 0,3 GB, por lo que la huella en memoria es reducida y compatible con GPUs de gama baja o incluso CPU.
-- GPU recomendadas: no se especifican; por el tamano del modelo, es viable en GPUs consumer como RTX 3060, RTX 4060 o superiores, asi como en CPU.
-- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con al menos 2-4 GB de VRAM disponible, aunque el dato exacto no esta publicado.
-- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS. Al estar en formato ONNX, puede ejecutarse con ONNX Runtime.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de 0,3 GB, es probable que funcione en CPU sin GPU dedicada, pero no se confirma en la informacion proporcionada.
+- GPU recomendadas: no disponible.
+- Cabe en GPU consumer: no confirmado; el tamano del repositorio (0,3 GB) sugiere que si, pero no hay datos oficiales.
+- Opciones de despliegue: phoonnx (Python), plugin ovos-tts-plugin-phoonnx para OVOS. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idiomas | Arquitectura | Formato | Licencia | Contexto/Tamano |
-|---|---|---|---|---|---|
-| styletts2-eu_es-hitz | euskera (eu-ES) | StyleTTS2 | ONNX | Apache-2.0 | 0,3 GB repo |
-| HiTZ/StyleTTS2-eu (upstream) | euskera | StyleTTS2 | no disponible | Apache-2.0 | no disponible |
-| Otros modelos StyleTTS2 de la coleccion Phoonnx | varios | StyleTTS2 | ONNX | variable | variable |
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Contexto | Disponibilidad |
+|---|---|---|---|---|---|---|
+| styletts2-eu_es-hitz (este modelo) | StyleTTS2 | eu-ES | Apache-2.0 | ONNX | no aplica | Hugging Face, phoonnx |
+| HiTZ/StyleTTS2-eu | StyleTTS2 | eu | Apache-2.0 | no disponible | no aplica | Hugging Face |
+| Otros modelos StyleTTS2 de la coleccion Phoonnx | StyleTTS2 | varios | variable | ONNX | no aplica | Hugging Face (coleccion Phoonnx) |
 
-No se dispone de datos de rendimiento comparativo (MOS, RTF) entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada. La comparativa se limita a parametros estructurales y de licencia.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta euskera; no es multilingue y no debe usarse con texto en otros idiomas sin esperar resultados incorrectos.
-- La entrada debe pasar por el fonemizador AhoTTS de scriptconv; un texto mal normalizado o con caracteres no soportados puede producir fonemas incorrectos y audio defectuoso.
-- Riesgo de alucinacion acustica: como todo modelo TTS, puede generar prosodia o pronunciacion incorrecta en palabras poco frecuentes, nombres propios o neologismos.
-- No se han publicado evaluaciones de sesgo, calidad (MOS) ni robustez en la informacion disponible.
-- Solo hay dos voces disponibles (`hitz/eu-antton` y `hitz/eu-maider`), lo que limita la variedad de locutores.
-- La licencia Apache-2.0 permite uso comercial, pero se recomienda verificar la procedencia de los datos de entrenamiento originales del HiTZ Center para cumplir con posibles restricciones de los corpus utilizados.
-- El modelo esta empaquetado para phoonnx; su uso fuera de esa libreria requiere adaptar la inferencia ONNX manualmente.
-- No dispone de control explicito de emocion o estilo en la interfaz documentada, aunque la arquitectura StyleTTS2 lo permita tecnicamente.
+- Modelo monoidioma: solo sintetiza euskera (eu-ES); no admite otros idiomas.
+- Depende de un front-end fonetico especifico (AhoTTS via scriptconv); errores en la normalizacion o fonemizacion degradan la calidad del audio.
+- No hay datos publicados sobre sesgos, calidad percibida ni evaluaciones MOS en la informacion disponible.
+- Riesgo de alucinacion acustica: como todo TTS, puede generar prosodia o pronunciacion incorrecta en palabras fuera del dominio de entrenamiento o en prestamos linguisticos.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo upstream (HiTZ/StyleTTS2-eu) debe verificarse por separado; la model card indica que el upstream declara Apache-2.0.
+- El empaquetado es de tipo "pre" (`pip install --pre phoonnx`), lo que indica que la libreria puede no ser estable para produccion.
+- Tamano de repo pequeno (0,3 GB) y solo 138 descargas: ecosistema y validacion comunitaria limitados.
+- No apto para tareas de NLP (razonamiento, codigo, etc.); es exclusivamente un modelo de sintesis de voz.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/styletts2-eu_es-hitz
-- Modelo upstream (HiTZ Center): https://huggingface.co/HiTZ/StyleTTS2-eu
-- Coleccion StyleTTS2 de Phoonnx: https://huggingface.co/collections/Phoonnx/styletts2-6af8ea97037f3d7eaf4b89c7
+- Modelo upstream: https://huggingface.co/HiTZ/StyleTTS2-eu
 - Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
 - Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion StyleTTS2 de Phoonnx: https://huggingface.co/collections/Phoonnx/styletts2-6af8ea97037f3d7eaf4b89c7
